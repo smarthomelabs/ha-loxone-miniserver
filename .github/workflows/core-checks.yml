@@ -1,0 +1,59 @@
+# Real core validators on demand (R7 §7.3, last paragraph): hassfest skips
+# quality_scale.yaml for custom integrations, so the only way to run core's
+# rule validators and the pylint plugin against this integration is to put
+# it inside a core checkout. Manual only - core moves weekly and the job is
+# advisory (continue-on-error): run it before a core submission, not per push.
+name: Core checks (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.14"
+  INTEGRATION: loxone_miniserver
+
+jobs:
+  core-checks:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: integration
+      - name: Check out Home Assistant core (dev)
+        uses: actions/checkout@v7
+        with:
+          repository: home-assistant/core
+          ref: dev
+          path: core
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Core test environment
+        working-directory: core
+        run: |
+          uv venv
+          uv pip install -r requirements_test.txt
+      - name: Copy the integration into core
+        run: |
+          cp -r integration/custom_components/${INTEGRATION} core/homeassistant/components/${INTEGRATION}
+          # custom-integration keys a core PR must drop anyway; hassfest should still
+          # be run against a tree a human will actually submit.
+          echo "copied; expect hassfest findings for version/requirements until the core PR"
+      - name: hassfest (real rule validators)
+        working-directory: core
+        run: |
+          .venv/bin/python -m script.hassfest \
+            --integration-path homeassistant/components/${INTEGRATION}
+      - name: pylint with the core plugin
+        working-directory: core
+        # The plugin lives in core (packages/pylint-home-assistant); its import
+        # name is as of 2026-10 - adjust if core renames it.
+        run: |
+          .venv/bin/python -m pip install ./packages/pylint-home-assistant
+          .venv/bin/python -m pylint homeassistant/components/${INTEGRATION} \
+            --load-plugins=pylint_home_assistant \
+            --disable=import-error
