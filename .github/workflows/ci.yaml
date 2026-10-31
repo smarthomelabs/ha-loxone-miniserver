@@ -22,6 +22,13 @@ env:
   UV_FROZEN: "1"
   PYTHON_VERSION: "3.14"
   INTEGRATION: custom_components/loxone_miniserver
+  # uv resolves aioloxone from ../aioloxone (pyproject [tool.uv.sources]), so
+  # jobs that run `uv sync` check the library out there. Until aioloxone 0.1.0
+  # is tagged, use main; flip AILOXONE_REF to the tag matching the manifest
+  # pin at the switch-over (docs/development.md "aioloxone in CI").
+  # <org> is decision D3, still a placeholder.
+  AILOXONE_REPO: <org>/aioloxone
+  AILOXONE_REF: main
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -31,6 +38,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Check out aioloxone at ../aioloxone (uv source path)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.AILOXONE_REPO }}
+          ref: ${{ env.AILOXONE_REF }}
+          path: ../aioloxone
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -49,6 +62,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Check out aioloxone at ../aioloxone (uv source path)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.AILOXONE_REPO }}
+          ref: ${{ env.AILOXONE_REF }}
+          path: ../aioloxone
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -71,6 +90,12 @@ jobs:
         ha: [min, latest, beta]
     steps:
       - uses: actions/checkout@v7
+      - name: Check out aioloxone at ../aioloxone (uv source path)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.AILOXONE_REPO }}
+          ref: ${{ env.AILOXONE_REF }}
+          path: ../aioloxone
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -87,12 +112,24 @@ jobs:
         if: matrix.ha == 'min'
         run: |
           uv run --no-sync python - <<'PY'
-          import json, sys
+          import json, re, sys
           from homeassistant.const import __version__
           wanted = json.load(open("hacs.json"))["homeassistant"]
-          if not __version__.startswith(wanted.rsplit(".", 1)[0]):
-              sys.exit(f"requirements/ha-min.txt installs {__version__}, hacs.json declares {wanted}")
-          print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
+          def key(v):
+              y, m, d = re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()
+              return (int(y), int(m), int(d))
+          if key(__version__) >= key(wanted):
+              if not __version__.startswith(wanted.rsplit(".", 1)[0]):
+                  sys.exit(f"min row installs {__version__}, above the hacs.json floor {wanted}: "
+                           "update the floor or requirements/ha-min.txt")
+              print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
+          else:
+              # Known phcc lag (docs/decisions/B.1-ha-floor.md): no
+              # pytest-homeassistant-custom-component release supports the
+              # 2026.11 floor yet, so the min row runs what phcc can install.
+              # Remove this branch at the phcc switch-over.
+              print(f"::warning::min row runs HA {__version__}, below the hacs.json floor "
+                    f"{wanted}: phcc has no release for the floor yet (see docs/development.md)")
           PY
       - name: pytest
         run: >-
@@ -186,6 +223,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Check out aioloxone at ../aioloxone (uv source path)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.AILOXONE_REPO }}
+          ref: ${{ env.AILOXONE_REF }}
+          path: ../aioloxone
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -210,6 +253,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Check out aioloxone at ../aioloxone (uv source path)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.AILOXONE_REPO }}
+          ref: ${{ env.AILOXONE_REF }}
+          path: ../aioloxone
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
