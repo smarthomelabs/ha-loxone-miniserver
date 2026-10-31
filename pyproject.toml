@@ -1,0 +1,118 @@
+# Loxone Miniserver for Home Assistant: a custom integration, not a
+# distributable Python package. There is no [build-system] on purpose: uv
+# treats this as a virtual project and installs the dependencies only.
+# The integration itself is shipped as a zip built by .github/workflows/release.yml.
+
+[project]
+name = "ha-loxone-miniserver"
+# Informational here; the shipped version is custom_components/loxone_miniserver/manifest.json
+# ("version"), and release.yml checks the git tag against it (decision D9: SemVer, start 0.1.0).
+version = "0.1.0"
+description = "Loxone Miniserver integration for Home Assistant (domain loxone_miniserver)"
+requires-python = ">=3.14.2" # HA 2026.10/2026.11 declare >=3.14.2; ruff still targets py314 (README §4.3.9, D5)
+dependencies = [
+    # The only runtime requirement; manifest.json pins the same exact version.
+    # Until aioloxone is on PyPI, [tool.uv.sources] below resolves it from the
+    # local checkout (see docs/development.md and scripts/link-aioloxone.sh).
+    "aioloxone==0.0.1",
+]
+
+[dependency-groups]
+# The only group; CI installs it with `uv sync --group test`.
+test = [
+    # Tracks Home Assistant 2026.11.0b0 (the D2 floor 2026.11.0 is not released
+    # yet; the mapping lives in docs/development.md). Never install
+    # pytest-home-assistant next to this (R2 §3): conflicting fixtures.
+    "pytest-homeassistant-custom-component==0.13.375",
+    "freezegun>=1.5",
+    "mypy>=1.15",
+    "prek>=0.3",
+    "pytest>=9",
+    "pytest-cov>=6",
+    "ruff==0.15.20", # keep equal to the ruff hook in .pre-commit-config.yaml
+    "syrupy>=4.8",
+]
+
+[tool.uv]
+default-groups = ["test"]
+# Floor-vs-reality (D2, docs/decisions/B.1-ha-floor.md): the declared floor is
+# 2026.11.0 (hacs.json), but 2026.11.0 is not final and NO
+# pytest-homeassistant-custom-component release supports it yet - 0.13.375
+# pins homeassistant==2026.10.4 and breaks on 2026.11.0b0 (httpx/httpx2 alias
+# clash). So the lock resolves HA 2026.10.4, the floor is exercised locally on
+# the patched prebuilt venv (docs/development.md), and the CI "min" row runs
+# what phcc can install until the switch-over documented there.
+
+[tool.uv.sources]
+# Worktrees resolve ../aioloxone relative to the project; the main checkout is
+# ~/github/aioloxone. scripts/link-aioloxone.sh rewrites this line when a
+# worktree sits somewhere else. CI checks <org>/aioloxone out next to the
+# project at main until 0.1.0 exists, then at the pinned tag (docs/development.md).
+aioloxone = { path = "../aioloxone", editable = true }
+
+[tool.ruff]
+# py314, unlike aioloxone's py313 (D5, README §4.3.9): HA's floor is 3.14 here.
+# With this target `except A, B:` (PEP 758) is the formatted form; do not "fix" it back.
+target-version = "py314"
+line-length = 120
+src = ["custom_components", "tests", "scripts"]
+
+[tool.ruff.lint]
+# Base is HA core's rule set: ALL minus a short list; every ignore carries its reason.
+select = ["ALL"]
+ignore = [
+    "ANN401", # typing.Any is sometimes the honest type for raw payloads
+    "COM812", # missing trailing comma: conflicts with ruff-format
+    "ISC001", # single-line implicit string concat: conflicts with ruff-format
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+# Test suites may be less strict about style, docs, magic numbers and asserts
+# (convention carried over from the fork and the library).
+"tests/**" = ["S101", "ANN", "D", "PLR2004", "ARG", "ERA001", "PTH", "INP001", "S603", "TC002", "TC003", "PLC0415"]
+# One-off command-line helpers print on purpose and take paths from argv.
+"scripts/**" = ["T201", "PTH", "INP001", "PLR0913", "TRY003", "EM102", "D401", "TRY300", "TRY004"]
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false
+
+[tool.ruff.lint.pyupgrade]
+keep-runtime-typing = true
+
+[tool.mypy]
+# strict for the integration and its tests from day one (R7 §5.2, strict-typing).
+python_version = "3.14"
+strict = true
+files = ["custom_components", "tests", "scripts"]
+# custom_components/ has no __init__.py (HA integration layout): pin the
+# import root so modules resolve once, as custom_components.<domain>.<module>.
+explicit_package_bases = true
+mypy_path = "."
+namespace_packages = true
+
+[[tool.mypy.overrides]]
+# phcc ships no py.typed marker; its API is used only in tests.
+module = ["pytest_homeassistant_custom_component.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# "." so `custom_components.loxone_miniserver` imports from the repository root.
+pythonpath = ["."]
+# Bare `async def test_*` runs without an explicit marker (fork pytest.ini).
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = """
+    --cov=custom_components/loxone_miniserver
+    --cov-report=json
+    --cov-report=term-missing:skip-covered
+"""
+markers = [
+    "slow: long-running tests, deselected by the fast prek subset (pytest-fast)",
+]
+
+[tool.coverage.run]
+branch = true
