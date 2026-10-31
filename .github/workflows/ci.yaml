@@ -140,29 +140,11 @@ jobs:
           --cov-report=json:coverage.json
           -p no:cacheprovider
       - name: coverage-gate
-        # quality scale: test-coverage (above 95 % in every module) and
-        # config-flow-test-coverage (100 %); diagnostics at 100 % as core's Codecov requires.
-        run: |
-          python - <<'PY'
-          import json, sys
-          files = json.load(open("coverage.json"))["files"]
-          full = ("config_flow.py", "diagnostics.py")
-          problems = []
-          for path, data in sorted(files.items()):
-              summary = data["summary"]
-              if summary["num_statements"] == 0:
-                  continue
-              pct = summary["percent_covered"]
-              if path.endswith(full) and pct < 100.0:
-                  problems.append(f"{pct:6.2f} %  {path}  (needs 100 %)")
-              elif pct <= 95.0:
-                  problems.append(f"{pct:6.2f} %  {path}  (needs above 95 %)")
-          if problems:
-              print("Coverage gate failed:")
-              print("\n".join(problems))
-              sys.exit(1)
-          print(f"Coverage gate passed for {len(files)} modules.")
-          PY
+        # quality scale test-coverage (above 95 % in every module, not the
+        # average, R7 §5.1) and the 100 % files (config_flow/options_flow/
+        # subentry_flow/takeover flow, diagnostics); each part fails only
+        # once its rule in quality_scale.yaml is done, see the script.
+        run: uv run --no-sync python scripts/check_coverage.py coverage.json
       - uses: actions/upload-artifact@v5
         if: always()
         with:
