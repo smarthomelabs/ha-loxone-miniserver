@@ -10,6 +10,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The Integration Quality Scale self-check: `quality_scale.yaml` now states
+  the Platinum ambition rule by rule, `tests/test_quality_scale.py` re-runs
+  the quality checks Home Assistant's own tooling skips for custom
+  integrations (hassfest does not read a custom `quality_scale.yaml`), and
+  `scripts/check_coverage.py` gates coverage per module. Each check enforces
+  itself the moment its rule is flipped to `done`; two rules are `done` from
+  day one (`brands`, `integration-owner`) and `docs/quality-scale.md` names
+  the work package that flips every other.
 - Repository created. This is the first skeleton of the rebuilt Loxone
   Miniserver integration: the domain `loxone_miniserver` loads in Home
   Assistant, and every config entry parks in "retry" with a translated
