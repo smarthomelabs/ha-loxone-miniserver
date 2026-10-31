@@ -1,0 +1,7 @@
+{
+  "exceptions": {
+    "not_implemented": {
+      "message": "The Loxone Miniserver integration loads but cannot connect yet; setup is retried automatically."
+    }
+  }
+}

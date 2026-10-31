@@ -1,0 +1,50 @@
+name: Release
+
+# One job, on a published GitHub release: check the tag against the manifest
+# version (decision D9: tag == manifest `version`) and attach the HACS zip.
+# Nothing else publishes; the HACS repository picks up the release asset.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  INTEGRATION: custom_components/loxone_miniserver
+
+jobs:
+  attach-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3"
+      - name: Tag equals the manifest version
+        run: |
+          TAG="${GITHUB_REF#refs/tags/v}"
+          MANIFEST="$(python -c 'import json,os;print(json.load(open(os.environ["INTEGRATION"]+"/manifest.json"))["version"])')"
+          echo "tag=v${TAG} manifest=${MANIFEST}"
+          test "${TAG}" = "${MANIFEST}"
+      - name: Build loxone_miniserver.zip
+        run: |
+          # hacs.json declares zip_release with this filename; the zip holds the
+          # integration folder at its root (loxone_miniserver/...), no
+          # custom_components/ prefix.
+          python - <<'PY'
+          import os, pathlib, zipfile
+          src = pathlib.Path("custom_components/loxone_miniserver")
+          name = "loxone_miniserver.zip"
+          skip = {"__pycache__", ".mypy_cache", ".ruff_cache"}
+          with zipfile.ZipFile(name, "w", zipfile.ZIP_DEFLATED) as z:
+              for path in sorted(src.rglob("*")):
+                  if path.is_file() and not skip & set(path.parts):
+                      z.write(path, path.relative_to("custom_components"))
+          print(name, pathlib.Path(name).stat().st_size, "bytes")
+          PY
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" loxone_miniserver.zip --clobber --repo "$GITHUB_REPOSITORY"

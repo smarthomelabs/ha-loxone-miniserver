@@ -1,0 +1,14 @@
+{
+  "config": {
+    "abort": {
+      "not_implemented": {
+        "reason": "The Loxone Miniserver integration is being rebuilt and cannot be set up yet."
+      }
+    }
+  },
+  "exceptions": {
+    "not_implemented": {
+      "message": "The Loxone Miniserver integration loads but cannot connect yet; setup is retried automatically."
+    }
+  }
+}

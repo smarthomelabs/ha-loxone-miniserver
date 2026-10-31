@@ -14,3 +14,12 @@ HERMES.md
 .env
 .env.*
 .lox/
+
+# --- Python and tooling ---
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage.json
+.coverage
