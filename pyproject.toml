@@ -98,6 +98,12 @@ namespace_packages = true
 module = ["pytest_homeassistant_custom_component.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# PyYAML (an HA runtime dependency, so present in every test venv) keeps its
+# stubs in the separate types-PyYAML package; we do not add it as a dependency.
+module = ["yaml"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # "." so `custom_components.loxone_miniserver` imports from the repository root.

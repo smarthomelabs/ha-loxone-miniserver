@@ -1,0 +1,104 @@
+"""Readers for the quality-scale rule file and the vendored reference lists.
+
+``custom_components/loxone_miniserver/quality_scale.yaml`` is the single
+claim of truth; ``tiers.json``, ``mdi_icons.txt`` and ``ownership.json`` next
+to this module are the vendored inputs (see their own headers for the
+provenance). Pure file readers — the pass/fail logic lives in ``checks.py``.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
+HERE = Path(__file__).resolve().parent
+
+RULES_FILE = INTEGRATION / "quality_scale.yaml"
+TIERS_FILE = HERE / "tiers.json"
+MDI_FILE = HERE / "mdi_icons.txt"
+OWNERSHIP_FILE = HERE / "ownership.json"
+EN_JSON = INTEGRATION / "translations" / "en.json"
+MANIFEST = INTEGRATION / "manifest.json"
+ICONS_JSON = INTEGRATION / "icons.json"
+BRAND_DIR = INTEGRATION / "brand"
+DOCS_FILE = REPO_ROOT / "docs" / "integration.md"
+COVERAGE_SCRIPT = REPO_ROOT / "scripts" / "check_coverage.py"
+
+#: The only statuses core's ``quality_scale.yaml`` accepts.
+VALID_STATUSES = frozenset({"done", "todo", "exempt"})
+
+
+@dataclass(frozen=True)
+class RuleEntry:
+    """One rule row of ``quality_scale.yaml`` (shorthand and long form both)."""
+
+    rule: str
+    status: str
+    comment: str
+
+
+def load_json(path: Path) -> Any:
+    """Parse a JSON file."""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_rule_file(path: Path = RULES_FILE) -> dict[str, RuleEntry]:
+    """Parse ``quality_scale.yaml``; anything unparseable degrades to a bad status."""
+    raw: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
+    rules: Any = raw.get("rules", {}) if isinstance(raw, dict) else {}
+    entries: dict[str, RuleEntry] = {}
+    for name, value in rules.items():
+        if isinstance(value, str):
+            entries[name] = RuleEntry(str(name), value, "")
+        elif isinstance(value, dict):
+            entries[name] = RuleEntry(str(name), str(value.get("status", "")), str(value.get("comment", "") or ""))
+        else:
+            entries[name] = RuleEntry(str(name), str(value), "")
+    return entries
+
+
+def load_tiers(path: Path = TIERS_FILE) -> dict[str, str]:
+    """Rule id -> tier for all 54 rules; ``_``-keys are metadata, not tiers."""
+    raw: dict[str, Any] = load_json(path)
+    tiers: dict[str, str] = {}
+    for tier, items in raw.items():
+        if tier.startswith("_") or not isinstance(items, list):
+            continue
+        for item in items:
+            rule_id = item["id"] if isinstance(item, dict) else item
+            tiers[str(rule_id)] = tier
+    return tiers
+
+
+def mdi_version(path: Path = MDI_FILE) -> str:
+    """The vendored MDI source version (first non-comment line)."""
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    return lines[0] if lines else "?"
+
+
+def load_mdi_names(path: Path = MDI_FILE) -> frozenset[str]:
+    """Vendored MDI icon names (no ``mdi:`` prefix); comments and the version line are skipped."""
+    names = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            continue
+        if len(line) > 3 and "/" not in line and " " not in line:
+            names.add(line)
+    return frozenset(names)
+
+
+def load_ownership(path: Path = OWNERSHIP_FILE) -> dict[str, dict[str, str]]:
+    """Rule -> ``{"flipped_by": ..., "notes": ...}`` (``_``-keys are metadata)."""
+    raw: dict[str, Any] = load_json(path)
+    return {rule: value for rule, value in raw.items() if not rule.startswith("_")}
+
+
+def owner_of(rule: str) -> str:
+    """Who flips *rule* to ``done``; for skip reasons and the todo listing."""
+    return load_ownership().get(rule, {}).get("flipped_by", "?")
