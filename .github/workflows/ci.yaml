@@ -1,0 +1,243 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly run against the Home Assistant beta, so 2026.12 / 2027.x breakage
+    # shows up before the release does.
+    - cron: "17 4 * * 1"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_FROZEN: "1"
+  PYTHON_VERSION: "3.14"
+  INTEGRATION: custom_components/loxone_miniserver
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # lint: ruff (rule set in pyproject.toml), format, every prek hook.
+  # ---------------------------------------------------------------------------
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --group test
+      - name: ruff check
+        run: uv run --no-sync ruff check --output-format=github .
+      - name: ruff format --check
+        run: uv run --no-sync ruff format --check .
+      - name: prek (all hooks, all files)
+        run: uv run --no-sync prek run --all-files --show-diff-on-failure
+
+  # ---------------------------------------------------------------------------
+  # typing: mypy --strict over the integration and its tests (strict-typing).
+  # ---------------------------------------------------------------------------
+  typing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --group test
+      - name: mypy --strict
+        run: uv run --no-sync mypy
+
+  # ---------------------------------------------------------------------------
+  # test: the suite on the minimum Home Assistant (hacs.json), the latest
+  # release (uv.lock) and the current beta. Beta may fail without blocking.
+  # Only pytest-homeassistant-custom-component is installed, never also
+  # pytest-home-assistant.
+  # ---------------------------------------------------------------------------
+  test:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.ha == 'beta' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: [min, latest, beta]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --group test
+      - name: Select Home Assistant (${{ matrix.ha }})
+        run: |
+          case "${{ matrix.ha }}" in
+            min)    uv pip install -r requirements/ha-min.txt ;;
+            latest) echo "using the versions pinned in uv.lock" ;;
+            beta)   uv pip install --pre --upgrade pytest-homeassistant-custom-component ;;
+          esac
+          uv run --no-sync python -c "from homeassistant.const import __version__ as v; print('Home Assistant', v)"
+      - name: The minimum matches hacs.json
+        if: matrix.ha == 'min'
+        run: |
+          uv run --no-sync python - <<'PY'
+          import json, sys
+          from homeassistant.const import __version__
+          wanted = json.load(open("hacs.json"))["homeassistant"]
+          if not __version__.startswith(wanted.rsplit(".", 1)[0]):
+              sys.exit(f"requirements/ha-min.txt installs {__version__}, hacs.json declares {wanted}")
+          print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
+          PY
+      - name: pytest
+        run: >-
+          uv run --no-sync pytest
+          --cov=${{ env.INTEGRATION }}
+          --cov-branch
+          --cov-report=term-missing:skip-covered
+          --cov-report=json:coverage.json
+          -p no:cacheprovider
+      - name: coverage-gate
+        # quality scale: test-coverage (above 95 % in every module) and
+        # config-flow-test-coverage (100 %); diagnostics at 100 % as core's Codecov requires.
+        run: |
+          python - <<'PY'
+          import json, sys
+          files = json.load(open("coverage.json"))["files"]
+          full = ("config_flow.py", "diagnostics.py")
+          problems = []
+          for path, data in sorted(files.items()):
+              summary = data["summary"]
+              if summary["num_statements"] == 0:
+                  continue
+              pct = summary["percent_covered"]
+              if path.endswith(full) and pct < 100.0:
+                  problems.append(f"{pct:6.2f} %  {path}  (needs 100 %)")
+              elif pct <= 95.0:
+                  problems.append(f"{pct:6.2f} %  {path}  (needs above 95 %)")
+          if problems:
+              print("Coverage gate failed:")
+              print("\n".join(problems))
+              sys.exit(1)
+          print(f"Coverage gate passed for {len(files)} modules.")
+          PY
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: coverage-ha-${{ matrix.ha }}
+          path: coverage.json
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------
+  # translations: the shipped en.json equals strings.json; every config-flow
+  # field has data and data_description (config-flow rule).
+  # ---------------------------------------------------------------------------
+  translations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: strings.json and translations/en.json are in sync
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          base = os.environ["INTEGRATION"]
+          strings = json.load(open(f"{base}/strings.json"))
+          english = json.load(open(f"{base}/translations/en.json"))
+          if strings != english:
+              sys.exit("translations/en.json differs from strings.json; copy strings.json over it")
+          missing = []
+          for flow in ("config", "options"):
+              for step_id, step in strings.get(flow, {}).get("step", {}).items():
+                  for field in step.get("data", {}):
+                      if field not in step.get("data_description", {}):
+                          missing.append(f"{flow}.step.{step_id}.data_description.{field}")
+          if missing:
+              sys.exit("missing data_description:\n" + "\n".join(missing))
+          print("translations OK")
+          PY
+
+  # ---------------------------------------------------------------------------
+  # hassfest and HACS validation.
+  # ---------------------------------------------------------------------------
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: HACS validation
+        uses: hacs/action@22.5.0
+        with:
+          category: integration
+
+  # ---------------------------------------------------------------------------
+  # agent-files: AGENTS.md, CLAUDE.md, Copilot instructions, skills, wrappers.
+  # ---------------------------------------------------------------------------
+  agent-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --group test
+      - name: Generated files are current
+        run: uv run --no-sync python scripts/sync-agent-files.py --check
+      - name: Meta test
+        run: uv run --no-sync pytest tests/meta -q --no-cov -p no:cacheprovider
+      - name: Agent Skills spec validation (advisory until the validator is pinned)
+        continue-on-error: true
+        run: |
+          for skill in .agents/skills/*/; do
+            uvx --from skills-ref skills-ref validate "$skill"
+          done
+
+  # ---------------------------------------------------------------------------
+  # secrets: gitleaks over the whole history with the Loxone rules.
+  # ---------------------------------------------------------------------------
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --group test
+      - name: gitleaks (history)
+        run: uv run --no-sync prek run gitleaks --all-files
+
+  # ---------------------------------------------------------------------------
+  # manifest: exact aioloxone pin always; on a tag, version equals the tag.
+  # ---------------------------------------------------------------------------
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: aioloxone is pinned exactly (dependency-transparency)
+        run: |
+          python - <<'PY'
+          import json, os, re, sys
+          manifest = json.load(open(f"{os.environ['INTEGRATION']}/manifest.json"))
+          pins = [r for r in manifest["requirements"] if r.startswith("aioloxone")]
+          if len(pins) != 1 or not re.fullmatch(r"aioloxone==\d+\.\d+\.\d+(?:[abrc.]+\d+)?", pins[0]):
+              sys.exit(f"manifest requirements must pin aioloxone==x.y.z exactly, got {pins}")
+          print(f"pin OK: {pins[0]}")
+          PY
+      - name: Version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF#refs/tags/v}"
+          MANIFEST="$(python -c 'import json,os;print(json.load(open(os.environ["INTEGRATION"]+"/manifest.json"))["version"])')"
+          echo "tag=${TAG} manifest=${MANIFEST}"
+          test "${TAG}" = "${MANIFEST}"

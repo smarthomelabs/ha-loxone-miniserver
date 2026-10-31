@@ -1,0 +1,28 @@
+# Bronze (20 rules)
+
+Rule text: `https://contributors.home-assistant.io/core/quality-scale/<rule-id>/`. "QS test" means a test
+in `tests/test_quality_scale.py` (see [custom-substitutes.md](custom-substitutes.md)). Paths are
+relative to `custom_components/loxone_miniserver/` unless they start with `tests/` or `docs/`.
+
+| Rule | Requirement | How this project meets it | Check |
+|---|---|---|---|
+| `action-setup` | Actions registered in `async_setup`, exist at all times, validate the target entry in the handler | `services.py: async_setup_services(hass)` called from `async_setup`; never removed on unload; handler resolves the entry and raises translated `ServiceValidationError` if not loaded; entity services via `async_register_platform_entity_service` | QS `test_services_registered_in_async_setup`; `tests/test_services.py` calls each action with an unloaded entry and asserts `ServiceValidationError` |
+| `appropriate-polling` | Sensible polling interval | **exempt**: push over the Miniserver websocket, `iot_class: local_push`, no `SCAN_INTERVAL`/`update_interval` | `quality_scale.yaml` comment present (QS `test_exempt_rules_have_comment`); `rg -n "SCAN_INTERVAL|update_interval" custom_components` returns nothing |
+| `brands` | Icon and logo exist | `brand/icon.png` 256×256 (required), `icon@2x.png` 512×512, `logo.png`, `logo@2x.png`, `dark_*` only if needed; original artwork, no Loxone green, no HA logo, no symlinks | QS `test_brand_icon` (PNG header size); HACS action `brands` check |
+| `common-modules` | Coordinator in `coordinator.py`, base entity in `entity.py` | `coordinator.py` (connection state), `entity.py` (`LoxoneEntity`), plus `services.py`, `diagnostics.py`, `repairs.py` | QS `test_common_modules` (files exist, `LoxoneEntity` defined in `entity.py`) |
+| `config-flow` | UI setup, `data_description` for every field, selectors, connection data in `data`, preferences in `options` | user step host/port/username/password/verify-TLS with selectors; credentials in `entry.data`; few options | QS `test_config_flow_fields_translated`; hassfest job |
+| `config-flow-test-coverage` | 100 % of `config_flow.py`; each error recovers to `CREATE_ENTRY`; duplicate abort; unique id asserted; options flow included | `tests/test_config_flow.py` one parametrized test per step × error (`cannot_connect`, `invalid_auth`, `unknown`) ending in success | coverage gate (100 % `config_flow.py`); review the tests for recovery |
+| `dependency-transparency` | Library OSI-licensed, on PyPI, built and published by public CI with trusted publishing, tag = version, sdist, exact pin | `aioloxone` repo publishes from GitHub Actions (OIDC); `manifest.json` `requirements: ["aioloxone==x.y.z"]` | QS `test_dependency_pinned_exactly`; check PyPI `https://pypi.org/pypi/aioloxone/<ver>/json` has an sdist and the tag exists |
+| `docs-actions` | Every action documented | `docs/integration.md` "Actions" section lists every `services.yaml` key with fields | QS `test_docs_actions_complete` |
+| `docs-triggers` | Integration triggers documented, or exempt | `done` if `triggers.yaml` ships; otherwise **exempt** "no integration triggers; events are `event` entities" | QS `test_target_tier_rules_done_or_exempt`; if done, QS `test_docs_sections` includes "Triggers" |
+| `docs-conditions` | Conditions documented, or exempt | **exempt**: the integration provides no conditions | `quality_scale.yaml` comment |
+| `docs-high-level-description` | Intro explains the product, links the manufacturer | First section of `docs/integration.md` with a link to loxone.com and the trademark disclaimer | QS `test_docs_sections` |
+| `docs-installation-instructions` | Step-by-step install incl. prerequisites | "Prerequisites" (numbered: create a Loxone user, its rights) and "Configuration" | QS `test_docs_sections` |
+| `docs-removal-instructions` | How to remove, and what stays behind | "Removing the integration": Miniserver user, token on the Miniserver, takeover leftovers | QS `test_docs_sections` |
+| `entity-event-setup` | Subscribe in `async_added_to_hass`, unsubscribe via `async_on_remove` | `LoxoneEntity` wraps every `client.subscribe(uuid, cb)` in `async_on_remove` | review `entity.py`; `tests/test_entity.py` removes an entity and asserts no callback fires afterwards |
+| `entity-unique-id` | Stable unique id | `uuidAction` and the fork's formats, verbatim (takeover contract) | snapshot `.ambr` per platform; `tests/test_takeover.py` 1:1 mapping test; QS `test_unique_id_set` |
+| `has-entity-name` | `_attr_has_entity_name = True` | on `LoxoneEntity` | QS `test_has_entity_name_on_base_entity` |
+| `runtime-data` | Typed `ConfigEntry[...]` and `entry.runtime_data` | `type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]`; no `hass.data[DOMAIN]` | QS `test_runtime_data_assigned_and_typed`, `test_no_hass_data_domain` |
+| `test-before-configure` | Flow connects and authenticates before creating the entry | user/dhcp/takeover steps call the library connect + auth and close it | `tests/test_config_flow.py` error cases; QS `test_config_flow_steps_exist` |
+| `test-before-setup` | Setup maps failures to `ConfigEntryNotReady` / `ConfigEntryAuthFailed` / `ConfigEntryError`, no logging before raising | `async_setup_entry` maps `LoxoneConnectionError` / `LoxoneAuthError` with translation keys | QS `test_test_before_setup_raises`, `test_no_log_and_raise`; `tests/test_init.py` setup-failure cases |
+| `unique-config-entry` | `async_set_unique_id(serial)` + `_abort_if_unique_id_configured()`; no entry without a unique id | serial from `msInfo.serialNr` / `cfg/apiKey`; abort when unreadable | QS `test_config_flow_steps_exist`; duplicate-abort test |
