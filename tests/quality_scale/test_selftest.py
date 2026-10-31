@@ -1,0 +1,533 @@
+"""Prove every quality-scale check on small synthetic trees (WP-B.2).
+
+Each check in ``checks.py`` is run twice: once on a tree carrying the defect
+it guards (the assertion names the problem) and once on the clean tree (no
+problem). This is the non-vacuity proof of the whole suite *before* any rule
+is done — when a WP flips a rule, the check is already known to bite; the two
+end-to-end proofs on the real tree (parallel-updates, deleted rule row) are
+recorded in the commit bodies of WP-B.2.
+"""
+
+from __future__ import annotations
+
+import os
+import struct
+from pathlib import Path
+from typing import Any
+
+from tests.quality_scale import checks
+from tests.quality_scale.ast_helpers import Tree, parse_sources
+from tests.quality_scale.rulefile import RuleEntry, load_mdi_names, mdi_version
+
+DOMAIN = "loxone_miniserver"
+
+
+def _tree(**files: str) -> Tree:
+    """A parsed synthetic tree; keyword names are module file names without ``.py``
+    (``init`` stands for ``__init__.py``)."""
+    return parse_sources({("__init__.py" if name == "init" else f"{name}.py"): code for name, code in files.items()})
+
+
+def _statuses(**rules: str) -> dict[str, RuleEntry]:
+    return {rule: RuleEntry(rule, status, "comment") for rule, status in rules.items()}
+
+
+# ----------------------------------------------------------------- rule file
+
+
+def test_rule_file_detects_missing_unknown_bad_status_and_comment() -> None:
+    tiers = {"action-setup": "bronze", "docs-triggers": "bronze"}
+    entries = {
+        "action-setup": RuleEntry("action-setup", "done", ""),
+        "docs-triggers": RuleEntry("docs-triggers", "exempt", ""),
+        "made-up-rule": RuleEntry("made-up-rule", "wip", ""),
+    }
+    problems = checks.check_rule_file(entries, tiers)
+    assert not any("action-setup" in p for p in problems)
+    assert any("made-up-rule" in p and "not a rule" in p for p in problems)
+    assert any("made-up-rule" in p and "status" in p for p in problems)
+    assert any("docs-triggers" in p and "without a comment" in p for p in problems)
+
+
+# --------------------------------------------------------------------- manifest
+
+
+def test_manifest_checks() -> None:
+    assert checks.check_manifest_flow({"config_flow": False}) != []
+    assert checks.check_manifest_flow({"config_flow": True, "dhcp": [{"macaddress": "504F94*"}]}) == []
+    assert checks.check_dependency_pins({"requirements": ["aioloxone>=0.1"]}) != []
+    assert checks.check_dependency_pins({"requirements": ["aioloxone==0.1.0"]}) == []
+    assert checks.check_integration_owner({}) != []
+    assert (
+        checks.check_integration_owner(
+            {
+                "codeowners": ["@someone"],
+                "integration_type": "hub",
+                "iot_class": "local_push",
+                "categories": ["hubs_protocols"],
+                "loggers": ["aioloxone"],
+            }
+        )
+        == []
+    )
+
+
+def test_integration_owner_requires_aioloxone_logger() -> None:
+    manifest = {
+        "codeowners": ["@someone"],
+        "integration_type": "hub",
+        "iot_class": "local_push",
+        "categories": ["hubs_protocols"],
+        "loggers": ["custom_components.x"],
+    }
+    assert any("loggers" in p for p in checks.check_integration_owner(manifest))
+
+
+# ---------------------------------------------------------------------- flows
+
+
+_FLOW_HEAD = """
+class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
+    async def async_step_user(self, user_input=None):
+        await self.async_set_unique_id("serial")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title="MS", data={})
+
+    async def async_step_dhcp(self, discovery_info=None):
+        return await self.async_step_user()
+
+    async def async_step_reauth(self, entry_data=None):
+        return await self.async_step_user()
+
+    async def async_step_reconfigure(self, user_input=None):
+        return await self.async_step_user()
+"""
+
+
+def test_flow_steps_detects_missing_steps_and_unpaired_unique_id() -> None:
+    missing_dhcp = _FLOW_HEAD.replace("async_step_dhcp", "async_step_zeroconf")
+    assert any("async_step_dhcp" in p for p in checks.check_flow_steps(_tree(config_flow=missing_dhcp)))
+    unpaired = _FLOW_HEAD.replace("        self._abort_if_unique_id_configured()\n", "")
+    assert any("_abort_if_unique_id_configured" in p for p in checks.check_flow_steps(_tree(config_flow=unpaired)))
+    assert checks.check_flow_steps(_tree(config_flow=_FLOW_HEAD)) == []
+
+
+def test_flow_fields_detect_missing_data_description() -> None:
+    steps = {"config": {"user": ["host", "password"]}}
+    en = {
+        "config": {
+            "step": {
+                "user": {
+                    "data": {"host": "Host", "password": "Password"},
+                    "data_description": {"host": "The address of the Miniserver"},
+                }
+            }
+        }
+    }
+    problems = checks.check_flow_fields_translated(steps, en)
+    assert problems == ["config.step.user.data_description is missing the field 'password'"]
+    en["config"]["step"]["user"]["data_description"]["password"] = "The user secret"  # noqa: S105
+    assert checks.check_flow_fields_translated(steps, en) == []
+
+
+# ----------------------------------------------------------------- runtime data
+
+
+def test_runtime_data_detection() -> None:
+    missing = _tree(init="async def async_setup_entry(hass, entry):\n    return None\n")
+    assert any("runtime_data" in p for p in checks.check_runtime_data_assigned(missing))
+    ok = _tree(init="async def async_setup_entry(hass, entry):\n    entry.runtime_data = object()\n")
+    assert checks.check_runtime_data_assigned(ok) == []
+
+
+def test_entry_annotations() -> None:
+    bad = _tree(
+        init="async def async_setup_entry(hass, entry: ConfigEntryType) -> None:\n    return None\n",
+        light="async def async_setup_entry(hass, entry, async_add_entities) -> None:\n    return None\n",
+    )
+    problems = checks.check_entry_annotations(bad)
+    assert any("__init__.py" in p for p in problems)
+    assert any("light.py" in p for p in problems)
+    ok = _tree(
+        init="async def async_setup_entry(hass, entry: LoxoneConfigEntry) -> None:\n    return None\n",
+        light="async def async_setup_entry(hass, entry: LoxoneConfigEntry, add_entities) -> None:\n    return None\n",
+    )
+    assert checks.check_entry_annotations(ok) == []
+
+
+def test_hass_data_domain_detection() -> None:
+    bad = _tree(
+        init=(
+            "async def async_setup_entry(hass, entry):\n"
+            "    hass.data[DOMAIN] = {}\n"
+            "    hass.data.setdefault(DOMAIN, {})\n"
+            "    return hass.data['other']\n"
+        )
+    )
+    problems = checks.check_no_hass_data_domain(bad, DOMAIN)
+    assert len(problems) == 2, problems
+    assert checks.check_no_hass_data_domain(_tree(init="x = 1\n"), DOMAIN) == []
+
+
+# --------------------------------------------------------------------- setup
+
+
+_SETUP_HEAD = """
+class NotImplementedYet(ConfigEntryNotReady):
+    pass
+"""
+
+
+def test_test_before_setup_raises_detection() -> None:
+    wrong = _tree(init=_SETUP_HEAD + "async def async_setup_entry(hass, entry):\n    raise HomeAssistantError('no')\n")
+    assert any("never raises" in p for p in checks.check_test_before_setup_raises(wrong))
+    via_class = _tree(init=_SETUP_HEAD + "async def async_setup_entry(hass, entry):\n    raise NotImplementedYet\n")
+    assert checks.check_test_before_setup_raises(via_class) == []
+    direct = _tree(
+        init="async def async_setup_entry(hass, entry):\n    raise ConfigEntryNotReady(translation_key='x')\n"
+    )
+    assert checks.check_test_before_setup_raises(direct) == []
+
+
+def test_log_and_raise_detection() -> None:
+    bad = _tree(
+        init=(
+            "async def async_setup_entry(hass, entry):\n"
+            "    try:\n"
+            "        await connect()\n"
+            "    except OSError:\n"
+            "        _LOGGER.exception('failed')\n"
+            "        raise ConfigEntryNotReady from None\n"
+        )
+    )
+    assert any("raises after a _LOGGER call" in p for p in checks.check_no_log_and_raise(bad))
+    good = _tree(
+        init=(
+            "async def async_setup_entry(hass, entry):\n"
+            "    try:\n"
+            "        await connect()\n"
+            "    except OSError:\n"
+            "        raise ConfigEntryNotReady from None\n"
+        )
+    )
+    assert checks.check_no_log_and_raise(good) == []
+
+
+# ------------------------------------------------------------------ platforms
+
+
+def test_parallel_updates_detection() -> None:
+    platforms = frozenset({"light", "sensor"})
+    bad = _tree(light="PARALLEL_UPDATES_MISSING = 1\n", sensor="PARALLEL_UPDATES = 1\n", helpers="x = 1\n")
+    problems = checks.check_parallel_updates(bad, platforms)
+    assert len(problems) == 1, problems
+    assert "light.py" in problems[0]
+    ok = _tree(light="PARALLEL_UPDATES = 0\n", sensor="PARALLEL_UPDATES = 1\n", helpers="x = 1\n")
+    assert checks.check_parallel_updates(ok, platforms) == []
+
+
+# ------------------------------------------------------------------- entities
+
+
+_ENTITY_BASE = """
+from homeassistant.helpers.entity import Entity
+
+
+class LoxoneEntity(Entity):
+    def __init__(self, coordinator, description):
+        self.entity_description = description
+        self._attr_has_entity_name = True
+        self._attr_unique_id = description.key
+"""
+
+
+def test_has_entity_name_detection() -> None:
+    bad = _tree(entity=_ENTITY_BASE + "\nclass Orphan(LightEntity):\n    pass\n")
+    assert any("Orphan" in p for p in checks.check_has_entity_name(bad))
+    ok = _tree(entity=_ENTITY_BASE + "\nclass LoxoneLight(LoxoneEntity):\n    pass\n")
+    assert checks.check_has_entity_name(ok) == []
+
+
+def test_unique_id_detection() -> None:
+    bad = _tree(entity=_ENTITY_BASE + "\nclass NoId(LightEntity):\n    pass\n")
+    assert any("NoId" in p for p in checks.check_unique_id_set(bad))
+    ok = _tree(entity=_ENTITY_BASE + "\nclass WithId(LoxoneEntity):\n    pass\n")
+    assert checks.check_unique_id_set(ok) == []
+    via_property = _tree(
+        entity="""
+class WithProperty(Entity):
+    @property
+    def unique_id(self):
+        return "x"
+"""
+    )
+    assert checks.check_unique_id_set(via_property) == []
+
+
+# --------------------------------------------------------------- exceptions
+
+
+def _en(**exceptions: str) -> dict[str, Any]:
+    return {"exceptions": {key: {"message": message} for key, message in exceptions.items()}}
+
+
+def test_exceptions_translated_defects() -> None:
+    bad = _tree(button="raise HomeAssistantError('the device said no')\n")
+    problems = checks.check_exceptions_translated(bad, _en(), DOMAIN)
+    assert any("positional message" in p for p in problems)
+    assert any("translation_domain" in p for p in problems)
+    assert any("translation_key" in p for p in problems)
+
+
+def test_exceptions_translated_placeholder_mismatch_and_missing_key() -> None:
+    tree = _tree(
+        button=(
+            "raise HomeAssistantError(\n"
+            "    translation_domain=DOMAIN,\n"
+            "    translation_key='cannot_connect',\n"
+            "    translation_placeholders={'port': port},\n"
+            ")\n"
+            "raise ServiceValidationError(translation_domain=DOMAIN, translation_key='gone')\n"
+        )
+    )
+    en = _en(cannot_connect="No route to {host}.")
+    problems = checks.check_exceptions_translated(tree, en, DOMAIN)
+    assert any("cannot_connect" in p and "placeholders" in p for p in problems)
+    assert any("exceptions.gone.message is missing" in p for p in problems)
+
+
+def test_exceptions_translated_clean_including_init_pattern() -> None:
+    tree = _tree(
+        exceptions=(
+            "class Locked(HomeAssistantError):\n"
+            "    def __init__(self):\n"
+            "        super().__init__(translation_domain=DOMAIN, translation_key='locked')\n"
+        ),
+        button=(
+            "raise Locked\n"
+            "raise HomeAssistantError(\n"
+            "    translation_domain=DOMAIN,\n"
+            "    translation_key='cannot_connect',\n"
+            "    translation_placeholders={'host': host},\n"
+            ")\n"
+        ),
+    )
+    en = _en(locked="The control is locked.", cannot_connect="No route to {host}.")
+    assert checks.check_exceptions_translated(tree, en, DOMAIN) == []
+
+
+def test_bare_raise_of_untranslated_class_is_a_problem() -> None:
+    tree = _tree(
+        exceptions="class Raw(HomeAssistantError):\n    pass\n",
+        button="raise Raw\n",
+    )
+    assert any("without translation arguments" in p for p in checks.check_exceptions_translated(tree, _en(), DOMAIN))
+
+
+# ------------------------------------------------------------ entity strings
+
+
+def test_entity_translations_detection() -> None:
+    tree = _tree(
+        light=(
+            "class Description(LightEntityDescription):\n"
+            "    pass\n"
+            "def build():\n"
+            "    return Description(key='night', translation_key='night')\n"
+        ),
+        sensor="class Sensor(SensorEntity):\n    def __init__(self):\n        self._attr_translation_key = 'meter'\n",
+        switch="class Switch(SwitchEntity):\n    def __init__(self):\n        self._attr_name = 'Night mode'\n",
+    )
+    en: dict[str, Any] = {"entity": {"sensor": {"meter": {"name": "Energy meter"}}}}
+    platforms = frozenset({"light", "sensor", "switch"})
+    problems = checks.check_entity_translations(tree, en, platforms)
+    assert any("entity.light.night.name" in p for p in problems)
+    assert not any("sensor" in p for p in problems)
+    assert any("_attr_name" in p for p in problems)
+    assert not any("meter" in p for p in problems)
+
+
+# -------------------------------------------------------------------- icons
+
+
+def test_icons_detection() -> None:
+    tree = _tree(
+        sensor=(
+            "class Sensor(SensorEntity):\n"
+            "    def __init__(self):\n"
+            "        self._attr_icon = 'mdi:dashboard'\n"
+            "def build():\n"
+            "    return SensorEntityDescription(key='k', icon='mdi:bell')\n"
+        )
+    )
+    icons = {"entity": {"sensor": {"states": {"off": "mdi:notifications", "on": "mdi:bell"}}}}
+    problems = checks.check_icons(tree, icons, load_mdi_names())
+    assert any("_attr_icon" in p for p in problems)
+    assert any("icon=" in p for p in problems)
+    assert any("mdi:notifications" in p for p in problems)
+    assert not any("mdi:bell" in p and "icons.json" in p for p in problems)
+    clean = _tree(sensor="x = 1\n")
+    assert checks.check_icons(clean, {}, load_mdi_names()) == []
+
+
+def test_vendored_mdi_list_is_complete_and_versioned() -> None:
+    assert mdi_version().startswith("@mdi/svg ")
+    names = load_mdi_names()
+    assert "bell" in names
+    assert "notifications" not in names  # the fork's non-existent icon (R7 §8.2)
+    assert "dashboard" not in names  # ditto; the real name is gauge/dashboard variants
+
+
+# ------------------------------------------------------------------ services
+
+
+_SERVICES_BAD = """
+async def async_setup(hass, config):
+    return True
+
+async def async_setup_entry(hass, entry):
+    services.async_setup_services(hass)
+    return True
+
+async def async_unload_entry(hass, entry):
+    hass.services.async_remove(DOMAIN, 'x')
+    return True
+"""
+
+
+def test_action_setup_detection() -> None:
+    problems = checks.check_action_setup(_tree(init=_SERVICES_BAD))
+    assert any("async_setup does not call" in p for p in problems)
+    assert any("in async_setup_entry" in p for p in problems)
+    assert any("never be removed" in p for p in problems)
+    ok = _tree(
+        init=(
+            "async def async_setup(hass, config):\n"
+            "    services.async_setup_services(hass)\n"
+            "    return True\n"
+            "\n"
+            "async def async_setup_entry(hass, entry):\n"
+            "    return True\n"
+        )
+    )
+    assert checks.check_action_setup(ok) == []
+
+
+# --------------------------------------------------------------------- brand
+
+
+def _png(width: int, height: int) -> bytes:
+    return b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", width, height) + b"\x08\x06\x00\x00\x00"
+
+
+def _brand(tmp_path: Path) -> Path:
+    brand = tmp_path / "brand"
+    brand.mkdir()
+    (brand / "icon.png").write_bytes(_png(256, 256))
+    (brand / "icon@2x.png").write_bytes(_png(512, 512))
+    (brand / "logo.png").write_bytes(_png(320, 160))
+    (brand / "logo@2x.png").write_bytes(_png(640, 320))
+    return brand
+
+
+def test_brand_art_sizes(tmp_path: Path) -> None:
+    brand = _brand(tmp_path)
+    assert checks.check_brand_art(brand) == []
+    (brand / "icon.png").write_bytes(_png(255, 255))
+    assert any("icon.png" in p for p in checks.check_brand_art(brand))
+    (brand / "icon.png").write_bytes(_png(256, 256))
+    (brand / "logo.png").write_bytes(_png(200, 100))
+    assert any("logo.png" in p for p in checks.check_brand_art(brand))
+
+
+def test_brand_art_rejects_symlinks_and_missing(tmp_path: Path) -> None:
+    brand = _brand(tmp_path)
+    (brand / "logo.png").unlink()
+    os.symlink(brand / "icon.png", brand / "logo.png")
+    problems = checks.check_brand_art(brand)
+    assert any("symlink" in p for p in problems)
+    assert checks.check_brand_art(tmp_path / "nowhere") != []
+
+
+# ---------------------------------------------------------------------- docs
+
+
+def _md_in_order(titles: list[str], **sections: str) -> str:
+    parts = ["# Loxone Miniserver", "Intro text."]
+    for title in titles:
+        parts.extend([f"## {title}", sections.get(title, "Description.")])
+    return "\n".join(parts) + "\n"
+
+
+def _md(**sections: str) -> str:
+    return _md_in_order([t for t in checks.DOCS_ORDER if t != "(intro)"], **sections)
+
+
+def test_docs_sections_order_and_todo() -> None:
+    ok = _md()
+    assert checks.check_docs_sections(ok, _statuses(**{"docs-examples": "done"})) == []
+    missing = ok.replace("## Data updates", "## Something else")
+    assert any("'Data updates'" in p for p in checks.check_docs_sections(missing, {}))
+    titles = [t for t in checks.DOCS_ORDER if t != "(intro)"]
+    index = titles.index("Examples")
+    titles[index], titles[index + 1] = titles[index + 1], titles[index]
+    swapped = _md_in_order(titles)
+    assert any("out of template order" in p for p in checks.check_docs_sections(swapped, {}))
+    todo_mark = _md(**{"Known limitations": "TODO (WP-C.9): limits."})
+    problems = checks.check_docs_sections(todo_mark, _statuses(**{"docs-known-limitations": "done"}))
+    assert any("TODO" in p for p in problems)
+
+
+# --------------------------------------------------------- modules and polling
+
+
+def test_common_modules_detection() -> None:
+    empty = _tree(init="x = 1\n")
+    problems = checks.check_common_modules(empty, _statuses(**{"action-setup": "done"}))
+    assert any("entity.py is missing" in p for p in problems)
+    assert any("services.py is missing" in p for p in problems)
+    no_base = _tree(entity="class Thing:\n    pass\n")
+    assert any("does not hold the base entity" in p for p in checks.check_common_modules(no_base, {}))
+    ok = _tree(
+        entity=_ENTITY_BASE,
+        init="x = 1\n",
+        services="x = 1\n",
+        diagnostics="x = 1\n",
+        repairs="x = 1\n",
+    )
+    assert checks.check_common_modules(ok, _statuses(**{"action-setup": "done", "diagnostics": "done"})) == []
+
+
+def test_config_entry_unloading_detection() -> None:
+    bad = _tree(init="async def async_unload_entry(hass, entry):\n    return True\n")
+    assert any("async_unload_platforms_or_raise" in p for p in checks.check_config_entry_unloading(bad))
+    ok = _tree(
+        init=(
+            "async def async_unload_entry(hass, entry):\n"
+            "    return await async_unload_platforms_or_raise(hass, entry)\n"
+        )
+    )
+    assert checks.check_config_entry_unloading(ok) == []
+
+
+def test_polling_detection() -> None:
+    bad = _tree(
+        sensor="SCAN_INTERVAL = timedelta(minutes=15)\n",
+        coordinator="DataUpdateCoordinator(hass, logger=None, update_interval=delta)\n",
+    )
+    problems = checks.check_polling(bad, "health.py polls every 15 minutes")
+    assert len(problems) == 2, problems
+    allowed = checks.check_polling(bad, "sensor.py polls /jdev/sys/info every 15 minutes (D20)")
+    assert len(allowed) == 1
+    assert "coordinator.py" in allowed[0]
+    assert checks.check_polling(_tree(sensor="x = 1\n"), "") == []
+
+
+# ----------------------------------------------------------- library promises
+
+
+def test_local_session_detection() -> None:
+    bad = _tree(runtime="import aiohttp\n\nasync def connect(hass):\n    return aiohttp.ClientSession()\n")
+    assert any("ClientSession" in p for p in checks.check_local_session(bad))
+    ok = _tree(runtime="async def connect(hass):\n    return async_get_clientsession(hass)\n")
+    assert checks.check_local_session(ok) == []

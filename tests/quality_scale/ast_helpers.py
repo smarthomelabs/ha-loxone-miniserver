@@ -184,8 +184,12 @@ def keyword_of(call: ast.Call, name: str) -> ast.keyword | None:
     return next((kw for kw in call.keywords if kw.arg == name), None)
 
 
-def string_value(node: ast.expr) -> str | None:
-    """The literal value of a string constant expression, else ``None``."""
+def string_value(node: ast.expr | None) -> str | None:
+    """The literal value of a string constant expression, else ``None``.
+
+    Accepts ``None`` because dict keys and keyword values are optional in the
+    AST (``ast.Dict.keys`` is ``expr | None``).
+    """
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     return None
