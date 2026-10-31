@@ -29,7 +29,7 @@ The project rules follow verbatim.
 8. Never change a unique_id format or device identifier outside a tested migration (skill `takeover-migration`).
 9. No hard-coded English or icons: `translation_key`, translated exceptions, `icons.json`. Never set `entity_id`, never `_attr_icon`.
 10. Never push, tag, publish, or open, comment on or close issues and PRs. Never touch Home Assistant core or JoDehli/PyLoxone; a human sends every upstream interaction.
-11. Never add `Signed-off-by:`; the human signs the DCO. Disclose AI help with `Assisted-by:` or `Co-Authored-By:`.
+11. Commit messages carry no AI attribution trailers (no `Co-Authored-By:`, no `Assisted-by:`) and no `Signed-off-by:` added by an agent; the human signs the DCO. AI help is disclosed once, in the PR description.
 12. Done means `uv run prek run --all-files` and `uv run pytest` pass on the pinned HA versions, `CHANGELOG.md` `## Unreleased` is updated, and the PR states the non-vacuity proof.
 
 ## What this is
@@ -117,8 +117,9 @@ any new hardware assumption.
 ## Commits and pull requests
 
 Small single-topic PRs; generated churn is closed. Subject
-`area: imperative summary`; body says why; the human's `Signed-off-by:` plus
-`Assisted-by: <tool>:<model>` or `Co-Authored-By:`. The PR names its evidence
+`area: imperative summary`; body says why; the only trailer is the human's
+`Signed-off-by:` (no AI attribution trailers; AI help is disclosed in the PR
+description). The PR names its evidence
 (capture, `LC-<n>`, or doc reference) and the non-vacuity proof.
 
 ## AI policy
