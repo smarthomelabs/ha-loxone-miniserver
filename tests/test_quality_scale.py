@@ -1,0 +1,343 @@
+"""The gated quality-scale self-checks (WP-B.2).
+
+Home Assistant's own quality-scale checks do not run for a custom
+integration: hassfest returns early for non-core integrations and the core
+pylint plugin only knows core's layout (R7 §1 [O]). This module re-implements
+them (R7 §7.3) so they run on every push, and gates each check on its rule's
+status in ``quality_scale.yaml``: a check for a ``todo`` rule is skipped with
+the owning WP named, a check for a ``done`` rule is enforced. The suite lands
+now and tightens itself as WPs flip their rules — no WP can mark a rule done
+without its check passing (see docs/quality-scale.md).
+
+The checks themselves live in ``tests/quality_scale/checks.py`` and are
+proved on synthetic trees in ``tests/quality_scale/test_selftest.py``; this
+module only loads the real inputs and applies the gate. Keep it free of the
+``hass`` fixture except for the flow-manager check, so the fast ``prek``
+subset stays fast.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from custom_components.loxone_miniserver.const import DOMAIN
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+from tests.quality_scale import checks
+from tests.quality_scale.ast_helpers import Tree, parse_tree
+from tests.quality_scale.rulefile import (
+    BRAND_DIR,
+    DOCS_FILE,
+    EN_JSON,
+    ICONS_JSON,
+    MANIFEST,
+    RULES_FILE,
+    load_json,
+    load_mdi_names,
+    load_ownership,
+    load_rule_file,
+    load_tiers,
+    owner_of,
+)
+
+#: Parsed sources of the integration under test.
+PACKAGE: Tree = parse_tree(RULES_FILE.parent)
+
+#: Rule -> entry (status + comment), read once at collection.
+STATUS = load_rule_file()
+
+TIERS = load_tiers()
+OWNERSHIP = load_ownership()
+PLATFORM_NAMES = frozenset(platform.value for platform in Platform)
+
+
+def require(*rules: str) -> None:
+    """Skip the calling test while any of *rules* is not ``done`` (the ownership gate)."""
+    for rule in rules:
+        status = STATUS[rule].status
+        if status != "done":
+            pytest.skip(f"rule {rule} is {status}, owned by {owner_of(rule)}")
+
+
+def _skip_while_todo(*rules: str) -> str | None:
+    """Reason for a module-load-time skipif while any rule is not done (hass tests)."""
+    for rule in rules:
+        status = STATUS[rule].status
+        if status != "done":
+            return f"rule {rule} is {status}, owned by {owner_of(rule)}"
+    return None
+
+
+def _en() -> dict[str, Any]:
+    en: dict[str, Any] = load_json(EN_JSON)
+    return en
+
+
+# ------------------------------------------------------------------ the rule file
+
+
+def test_rule_file_lists_all_rules() -> None:
+    """All 54 ids present, no unknown id, statuses valid, every exempt has a comment."""
+    assert not checks.check_rule_file(STATUS, TIERS)
+
+
+def test_every_rule_has_an_owner() -> None:
+    """ownership.json covers exactly the rules of the scale (skip reasons and the docs table)."""
+    unowned = sorted(set(STATUS) - set(OWNERSHIP))
+    extra = sorted(set(OWNERSHIP) - set(STATUS))
+    assert not unowned, f"rules without an owning WP: {unowned}"
+    assert not extra, f"ownership rows for unknown rules: {extra}"
+
+
+def test_todo_rules_are_listed() -> None:
+    """Informational: the skip reason lists every todo rule and who flips it. Never fails."""
+    todo = sorted(rule for rule, entry in STATUS.items() if entry.status == "todo")
+    if todo:
+        pytest.skip("; ".join(f"{rule} -> {owner_of(rule)}" for rule in todo))
+
+
+# ---------------------------------------------------------------- manifest rules
+
+
+def test_integration_owner_manifest() -> None:
+    """``integration-owner``: codeowners plus the hub identity of the manifest."""
+    require("integration-owner")
+    assert not checks.check_integration_owner(load_json(MANIFEST))
+
+
+def test_brand_art() -> None:
+    """``brands``: brand/icon.png 256x256, icon@2x.png 512x512, logos in bounds, no symlinks.
+
+    Proof this is not vacuous (WP-B.2 run): flipping a brand PNG to a wrong
+    size fails it; the synthetic case is in test_selftest.py (a 255x255 icon).
+    """
+    require("brands")
+    assert not checks.check_brand_art(BRAND_DIR)
+
+
+def test_dependency_pinned_exactly() -> None:
+    """``dependency-transparency``: every manifest requirement is an exact == pin."""
+    require("dependency-transparency")
+    assert not checks.check_dependency_pins(load_json(MANIFEST))
+
+
+# ------------------------------------------------------------------------ flows
+
+
+def test_manifest_config_flow_and_dhcp() -> None:
+    """``config-flow`` + ``discovery`` manifest half: config_flow true and a dhcp matcher."""
+    require("config-flow", "discovery")
+    assert not checks.check_manifest_flow(load_json(MANIFEST))
+
+
+def test_config_flow_steps_exist() -> None:
+    """``config-flow``/``discovery``/``reconfiguration-flow``/``unique-config-entry``: the
+    user, dhcp, reauth and reconfigure steps, unique id always followed by the abort."""
+    require("config-flow", "discovery", "reconfiguration-flow", "unique-config-entry")
+    assert not checks.check_flow_steps(PACKAGE)
+
+
+_TODO_CONFIG_FLOW = _skip_while_todo("config-flow")
+
+
+@pytest.mark.skipif(_TODO_CONFIG_FLOW is not None, reason=_TODO_CONFIG_FLOW or "")
+async def test_config_flow_fields_translated(hass: HomeAssistant) -> None:
+    """pylint config-flow-field-not-translated via the real flow manager.
+
+    Every step form the manager shows must give every field a ``data`` label
+    and a ``data_description`` in translations/en.json. The options flow is
+    covered by the same check in WP-B.4's own tests (its manager needs a
+    loaded entry); the CI translations job cross-checks the strings side.
+    """
+    assert await async_setup_component(hass, DOMAIN, {})
+    steps = await _flow_form_fields(hass)
+    assert steps, "the flow manager showed no forms at all; the extractor is broken"
+    assert not checks.check_flow_fields_translated({"config": steps}, _en())
+
+
+async def _flow_form_fields(hass: HomeAssistant) -> dict[str, list[str]]:
+    """step_id -> field names, for every first-screen form reachable per discovery source."""
+    fields: dict[str, list[str]] = {}
+    for source in ("user", "dhcp", "reauth", "reconfigure", "integration_discovery"):
+        try:
+            result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": source})
+        # steps may demand source data a bare init does not supply; the source stays unchecked today
+        except Exception:  # noqa: BLE001, S112
+            continue
+        await _collect_forms(hass, result, fields, depth=0)
+    return fields
+
+
+async def _collect_forms(hass: HomeAssistant, result: Any, fields: dict[str, list[str]], depth: int) -> None:
+    """Follow form and menu results of one flow run; record each step's schema fields once."""
+    if depth > 3:
+        return
+    if result["type"] == "form":
+        step_id = str(result["step_id"])
+        names = fields.setdefault(step_id, [])
+        schema: Any = result.get("data_schema")
+        for key in list(getattr(schema, "schema", {}) or {}):
+            if str(key) not in names:
+                names.append(str(key))
+        return
+    if result["type"] == "menu":
+        for option in result.get("menu_options") or []:
+            try:
+                sub = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": option})
+            # an option that needs more data is not lost, just unshown from this walk
+            except Exception:  # noqa: BLE001, S112
+                continue
+            await _collect_forms(hass, sub, fields, depth + 1)
+
+
+# ------------------------------------------------------------------- entry setup
+
+
+def test_runtime_data_assigned() -> None:
+    """``runtime-data``: async_setup_entry assigns entry.runtime_data."""
+    require("runtime-data")
+    assert not checks.check_runtime_data_assigned(PACKAGE)
+
+
+def test_entry_points_annotated() -> None:
+    """``runtime-data`` + ``strict-typing``: every entry point annotates LoxoneConfigEntry."""
+    require("runtime-data", "strict-typing")
+    assert not checks.check_entry_annotations(PACKAGE)
+
+
+def test_no_hass_data_domain() -> None:
+    """pylint use-runtime-data: no hass.data[DOMAIN] anywhere."""
+    require("runtime-data")
+    assert not checks.check_no_hass_data_domain(PACKAGE, DOMAIN)
+
+
+def test_test_before_setup_raises() -> None:
+    """``test-before-setup``: setup raises a ConfigEntry* error on library failures."""
+    require("test-before-setup")
+    assert not checks.check_test_before_setup_raises(PACKAGE)
+
+
+def test_no_log_and_raise() -> None:
+    """pylint log-and-raise: no _LOGGER call immediately before a raise in the same block."""
+    require("test-before-setup")
+    assert not checks.check_no_log_and_raise(PACKAGE)
+
+
+def test_config_entry_unloading() -> None:
+    """``config-entry-unloading``: async_unload_entry uses async_unload_platforms_or_raise."""
+    require("config-entry-unloading")
+    assert not checks.check_config_entry_unloading(PACKAGE)
+
+
+def test_appropriate_polling() -> None:
+    """``appropriate-polling``: no SCAN_INTERVAL/update_interval outside the comment's modules."""
+    require("appropriate-polling")
+    assert not checks.check_polling(PACKAGE, STATUS["appropriate-polling"].comment)
+
+
+# --------------------------------------------------------------------- platforms
+
+
+def test_parallel_updates_every_platform() -> None:
+    """pylint missing-parallel-updates: every platform module defines PARALLEL_UPDATES."""
+    require("parallel-updates")
+    assert not checks.check_parallel_updates(PACKAGE, PLATFORM_NAMES)
+
+
+# ---------------------------------------------------------------------- entities
+
+
+def test_has_entity_name_on_base_entity() -> None:
+    """pylint missing-has-entity-name: every entity class reaches True (WP-B.5 base included)."""
+    require("has-entity-name")
+    assert not checks.check_has_entity_name(PACKAGE)
+
+
+def test_unique_id_set() -> None:
+    """pylint missing-entity-unique-id: every entity class reaches a unique id."""
+    require("entity-unique-id")
+    assert not checks.check_unique_id_set(PACKAGE)
+
+
+def test_exceptions_translated() -> None:
+    """pylint exception-not-translated / key-missing / placeholder-mismatch (live once flipped)."""
+    require("exception-translations")
+    assert not checks.check_exceptions_translated(PACKAGE, _en(), DOMAIN)
+
+
+def test_entity_translations() -> None:
+    """``entity-translations``: every translation_key exists in en.json; no _attr_name literals."""
+    require("entity-translations")
+    assert not checks.check_entity_translations(PACKAGE, _en(), PLATFORM_NAMES)
+
+
+def test_no_attr_icon_and_mdi_icons_exist() -> None:
+    """pylint mdi-icon-not-found: no _attr_icon/icon=, every icons.json mdi: is a real name
+
+    The vendored name list is tests/quality_scale/mdi_icons.txt; this is the
+    check that would have caught the fork's mdi:notifications and
+    mdi:dashboard (R7 §8.2 [O]).
+    """
+    require("icon-translations")
+    assert not checks.check_icons(PACKAGE, load_json(ICONS_JSON), load_mdi_names())
+
+
+# ---------------------------------------------------------------------- services
+
+
+def test_services_registered_in_async_setup() -> None:
+    """``action-setup``: registered from async_setup, never in async_setup_entry, never removed."""
+    require("action-setup")
+    assert not checks.check_action_setup(PACKAGE)
+
+
+# ------------------------------------------------------------------ common layout
+
+
+def test_common_modules() -> None:
+    """``common-modules``: entity.py holds the base entity; later modules exist when needed."""
+    require("common-modules")
+    assert not checks.check_common_modules(PACKAGE, STATUS)
+
+
+# ------------------------------------------------------------------------- docs
+
+
+def test_docs_sections() -> None:
+    """``docs-*``: docs/integration.md has the template sections in order; done sections have no TODO."""
+    done_docs = [rule for rule, entry in STATUS.items() if rule.startswith("docs-") and entry.status == "done"]
+    if not done_docs:
+        pytest.skip("no docs-* rule is done yet (owned by WP-C.9); the heading check runs with the first flip")
+    assert not checks.check_docs_sections(DOCS_FILE.read_text(encoding="utf-8"), STATUS)
+
+
+# ---------------------------------------------------------------- library promises
+
+
+def test_py_typed_in_aioloxone() -> None:
+    """``strict-typing`` hassfest half: the pinned library ships py.typed."""
+    require("strict-typing")
+    assert not checks.check_py_typed()
+
+
+def test_session_injected() -> None:
+    """``inject-websession`` review substitute: the integration builds no ClientSession itself."""
+    require("inject-websession")
+    assert not checks.check_local_session(PACKAGE)
+
+
+# ---------------------------------------------------------------------- coverage
+
+
+def test_coverage_gates_run_in_the_coverage_job() -> None:
+    """``test-coverage`` / ``config-flow-test-coverage`` are scripts/check_coverage.py, not pytest.
+
+    The CI coverage job runs the gate after pytest; locally:
+    ``uv run pytest && uv run python scripts/check_coverage.py``. Informational
+    skip so the rules are visible here; the script enforces the 100 % files as
+    soon as their rule is done and the per-module gate once test-coverage is.
+    """
+    statuses = ", ".join(f"{rule}={STATUS[rule].status}" for rule in ("test-coverage", "config-flow-test-coverage"))
+    pytest.skip(f"implemented in scripts/check_coverage.py (CI coverage job); statuses: {statuses}")

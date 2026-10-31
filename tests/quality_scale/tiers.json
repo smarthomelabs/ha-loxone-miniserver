@@ -1,0 +1,78 @@
+{
+  "_source": "Rule ids per tier, vendored verbatim from home-assistant/developers.home-assistant (archived), docs/core/integration-quality-scale/_includes/tiers.json at 50b5188 (last commit), fetched 2026-10-31; cross-checked with contributors.home-assistant.io/core/quality-scale/ on 2026-10-30 (R7 \u00a72). Compared with home-assistant/core script/hassfest/quality_scale.py ALL_RULES at 56d268c2a67efa2df4f053fa4eb89d3a0a165e99 (dev, 2026-10-31): identical, 54 ids, no tier difference. Keys starting with '_' are metadata; entries were normalised to plain ids (the single subchecks object for config-flow moved to _subchecks).",
+  "_counts": {
+    "bronze": 20,
+    "silver": 10,
+    "gold": 21,
+    "platinum": 3,
+    "total": 54
+  },
+  "_subchecks": {
+    "config-flow": [
+      "Uses `data_description` to give context to fields",
+      "Uses `ConfigEntry.data` and `ConfigEntry.options` correctly"
+    ]
+  },
+  "bronze": [
+    "action-setup",
+    "appropriate-polling",
+    "brands",
+    "common-modules",
+    "config-flow-test-coverage",
+    "config-flow",
+    "dependency-transparency",
+    "docs-actions",
+    "docs-triggers",
+    "docs-conditions",
+    "docs-high-level-description",
+    "docs-installation-instructions",
+    "docs-removal-instructions",
+    "entity-event-setup",
+    "entity-unique-id",
+    "has-entity-name",
+    "runtime-data",
+    "test-before-configure",
+    "test-before-setup",
+    "unique-config-entry"
+  ],
+  "silver": [
+    "action-exceptions",
+    "config-entry-unloading",
+    "docs-configuration-parameters",
+    "docs-installation-parameters",
+    "entity-unavailable",
+    "integration-owner",
+    "log-when-unavailable",
+    "parallel-updates",
+    "reauthentication-flow",
+    "test-coverage"
+  ],
+  "gold": [
+    "devices",
+    "diagnostics",
+    "discovery-update-info",
+    "discovery",
+    "docs-data-update",
+    "docs-examples",
+    "docs-known-limitations",
+    "docs-supported-devices",
+    "docs-supported-functions",
+    "docs-troubleshooting",
+    "docs-use-cases",
+    "dynamic-devices",
+    "entity-category",
+    "entity-device-class",
+    "entity-disabled-by-default",
+    "entity-translations",
+    "exception-translations",
+    "icon-translations",
+    "reconfiguration-flow",
+    "repair-issues",
+    "stale-devices"
+  ],
+  "platinum": [
+    "async-dependency",
+    "inject-websession",
+    "strict-typing"
+  ]
+}
