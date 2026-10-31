@@ -1,0 +1,21 @@
+Loxone Miniserver for Home Assistant
+Copyright 2026 the ha-loxone-miniserver authors
+
+This product includes software developed as part of PyLoxone:
+  Copyright 2019-2026 Joachim Dehli and contributors
+  Licensed under the Apache License, Version 2.0
+  https://github.com/JoDehli/PyLoxone (the fork's work continues at
+  https://github.com/alxzndr/PyLoxone, commit d266d8e used as the porting
+  source)
+Ported material: the live-check entries in LIVE-CHECKS.md (F# entries),
+entity-level hardware findings recorded during PyLoxone 1.0/1.1 development.
+
+This product's agent rule files and skills (AGENTS.md, .agents/skills/) are
+original to this project, modelled on Home Assistant core's Integration
+Quality Scale checklists and `script/scaffold` conventions
+(R9 §8.2); Home Assistant core is licensed under the Apache License,
+Version 2.0 by the Open Home Foundation.
+
+Home Assistant is a trademark of the Open Home Foundation; Loxone and
+Miniserver are trademarks of Loxone Electronics GmbH. This project is not
+affiliated with, endorsed by or supported by Loxone.
