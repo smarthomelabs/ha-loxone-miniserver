@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Build the shipped translation and icon files from per-area fragments.
+
+Parallel platform work packages must never edit the same generated JSON
+(prompts README §2). They edit their own fragment instead:
+
+    strings/<lang>/<area>.json   ->  custom_components/loxone_miniserver/
+        merged (deep, sorted)     translations/<lang>.json   and strings.json
+    icons/<area>.json             custom_components/loxone_miniserver/icons.json
+
+``strings.json`` is the English merge (HA's source of truth); the CI
+``translations`` job requires ``translations/en.json`` to equal it, so this
+script writes both. A language may lack keys; Home Assistant falls back to
+English (WP-B.30 completes de/nl/cs).
+
+Fails when one key path is defined in two fragments: an accidental shadow is
+worse than a merge conflict. ``--check`` regenerates in memory and exits 1
+when any generated file on disk differs (CI and the prek hook run it).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
+
+LANGUAGES = ("en", "de", "nl", "cs")
+AREAS = (
+    "config",
+    "options",
+    "exceptions",
+    "issues",
+    "services",
+    "entry",
+    "light",
+    "scene",
+    "cover",
+    "climate",
+    "fan",
+    "sensor",
+    "energy",
+    "binary_sensor",
+    "switch",
+    "button",
+    "event",
+    "select",
+    "number",
+    "text",
+    "alarm_control_panel",
+    "media_player",
+    "camera",
+    "image",
+    "weather",
+    "lock",
+    "valve",
+    "health",
+    "unsupported",
+    "value_links",
+    "diagnostics",
+    "takeover",
+)
+
+
+class DuplicateKeyError(ValueError):
+    """A key path is defined in two fragments; refuse to pick a winner."""
+
+
+def _merge_into(
+    target: dict[str, Any], source: dict[str, Any], *, source_name: str, path: tuple[str, ...] = ()
+) -> None:
+    """Deep-merge ``source`` into ``target``, erroring on any leaf defined twice."""
+    for key, value in source.items():
+        where = ".".join((*path, key))
+        if key not in target:
+            target[key] = value
+            continue
+        if isinstance(target[key], dict) and isinstance(value, dict):
+            _merge_into(target[key], value, source_name=source_name, path=(*path, key))
+            continue
+        raise DuplicateKeyError(f"{where} is defined in two fragments (second: {source_name})")
+
+
+def merge_fragments(fragments: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """Merge ``(name, tree)`` fragments in order; a duplicate leaf key raises."""
+    merged: dict[str, Any] = {}
+    for name, tree in fragments:
+        _merge_into(merged, tree, source_name=name)
+    return merged
+
+
+def _load_fragments(directory: Path) -> list[tuple[str, dict[str, Any]]]:
+    fragments: list[tuple[str, dict[str, Any]]] = []
+    for fragment in sorted(directory.glob("*.json")):
+        data = json.loads(fragment.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError(f"{fragment} must contain a JSON object")
+        fragments.append((fragment.name, data))
+    return fragments
+
+
+def render(tree: dict[str, Any]) -> str:
+    """Serialise like the formatter expects: sorted keys, 2-space indent, trailing newline."""
+    return json.dumps(tree, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def build_targets(root: Path) -> dict[Path, str]:
+    """Return every generated file path and its expected content, given a repo root."""
+    integration = root / "custom_components" / "loxone_miniserver"
+    strings_dir, icons_dir = root / "strings", root / "icons"
+    targets: dict[Path, str] = {}
+    for lang in LANGUAGES:
+        merged = merge_fragments(_load_fragments(strings_dir / lang))
+        if lang == "en":
+            targets[integration / "strings.json"] = render(merged)
+        targets[integration / "translations" / f"{lang}.json"] = render(merged)
+    targets[integration / "icons.json"] = render(merge_fragments(_load_fragments(icons_dir)))
+    return targets
+
+
+def generate(root: Path) -> list[Path]:
+    """Write every generated file; return what changed."""
+    changed: list[Path] = []
+    for path, content in build_targets(root).items():
+        if not path.is_file() or path.read_text(encoding="utf-8") != content:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+            changed.append(path)
+    return changed
+
+
+def check(root: Path) -> list[Path]:
+    """Return generated files that are missing or stale."""
+    stale: list[Path] = []
+    for path, content in build_targets(root).items():
+        if not path.is_file() or path.read_text(encoding="utf-8") != content:
+            stale.append(path)
+    return stale
+
+
+def main() -> int:
+    """Run the build (default) or the drift check (``--check``)."""
+    parser = argparse.ArgumentParser(description=__doc__ or None)
+    parser.add_argument("--check", action="store_true", help="fail (exit 1) when a generated file drifts")
+    parser.add_argument("--root", type=Path, default=REPO_ROOT, help="repository root holding strings/ and icons/")
+    args = parser.parse_args()
+    try:
+        if args.check:
+            stale = check(args.root)
+            for path in stale:
+                print(f"stale generated file: {path.relative_to(args.root)}")
+            if stale:
+                print("run `uv run python scripts/build_strings.py` and commit the result")
+                return 1
+            print("generated translations and icons are up to date")
+            return 0
+        changed = generate(args.root)
+        for path in changed:
+            print(f"wrote {path.relative_to(args.root)}")
+        return 0
+    except DuplicateKeyError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
