@@ -1,0 +1,28 @@
+{
+  "domain": "loxone_miniserver",
+  "name": "Loxone Miniserver",
+  "codeowners": [
+    "@alxzndr"
+  ],
+  "categories": [
+    "hubs_protocols.building_automation"
+  ],
+  "config_flow": true,
+  "dhcp": [
+    {
+      "macaddress": "504F94*"
+    }
+  ],
+  "documentation": "https://github.com/<org>/ha-loxone-miniserver/blob/main/docs/integration.md",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/<org>/ha-loxone-miniserver/issues",
+  "loggers": [
+    "custom_components.loxone_miniserver",
+    "aioloxone"
+  ],
+  "requirements": [
+    "aioloxone==0.0.1"
+  ],
+  "version": "0.1.0"
+}
