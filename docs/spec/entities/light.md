@@ -23,9 +23,13 @@ Live checks: `F#13`, `F#22`, `F#29`, `F#30`, and the 2026-09-10 baseline sweep.
 | `Switch` circuit | one light | `<uuidAction>` | controller device | `ONOFF` |
 | `LightsceneRGB` | one light | `<uuidAction>` | its own device, `model = LightsceneRGB` | see §5 |
 
-Circuits of a controller are **disabled by default** unless the entry's option
-"create sub-controls of a lighting controller" is on (an installed entry without
-that option key keeps its previous behaviour). A circuit's entity name is the
+Circuits of a controller are **disabled by default**: the entry option that
+creates them ("create sub-controls of a lighting controller") is off for new
+entries, and an entry whose options do not carry the key is read as off. The
+one legacy population that sees circuits on: entries that were migrated from
+entry version 1, which the migration stamped `true` (the three cases are
+pinned in `storage-layout.md` §1, and C.3 must read them from stored data,
+not assume). A circuit's entity name is the
 circuit's own name from the structure file; the shared device is named after
 the controller even when the circuit entity is registered first.
 

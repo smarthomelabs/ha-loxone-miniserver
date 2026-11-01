@@ -47,7 +47,7 @@ integrations and make revocation untraceable.
 | `generate_groups` | build Home Assistant groups from Loxone groups | off for new entries; **an entry that predates the option has no key and means "on"** |
 | `generate_scenes` | create scene entities for lighting moods | on |
 | `generate_scenes_delay` | seconds to wait before creating the scene entities | `3` |
-| `generate_lightcontroller_subcontrols` | one light per lighting-controller circuit | on |
+| `generate_lightcontroller_subcontrols` | one light per lighting-controller circuit | **off** for new entries, and off when the key is absent (the code reads a missing key as off); an entry migrated from version 1 carries `true` — see the chain below |
 | `verify_ssl` | (entries that never reached version 5 only) | |
 | `alarm_code_format` | `text` or `number` — what a *secured* alarm asks for | `text` |
 | `hvac_auto_mode` | legacy room-controller auto-mode setting | |
