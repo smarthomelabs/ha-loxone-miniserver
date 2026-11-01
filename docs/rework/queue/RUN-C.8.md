@@ -1,6 +1,7 @@
-# Run WP-C.8: Fork bridge release 1.2.0
+# Run WP-C.8: Legacy bridge release 1.2.0
 
-Repo `PyLoxone (the old fork)` · wave 12 · depends on C.2 · size M · owner marks: ships with 1.0
+Repo `the legacy loxone integration (checkout path from the owner)` · wave 12 ·
+depends on C.2 · size M · owner marks: ships with 1.0, MANUAL
 
 Paste everything below the line into a fresh coding agent.
 
@@ -8,24 +9,36 @@ Paste everything below the line into a fresh coding agent.
 
 You are implementing one work package of a planned rewrite: the Home Assistant
 integration **Loxone Miniserver** (`~/github/ha-loxone-miniserver`) and its
-protocol library **aioloxone** (`~/github/aioloxone`). Both are local git
-repositories with no remote. Nothing is pushed, tagged or published without the
-owner's explicit instruction. You never contact the owner's live Miniserver or
-Home Assistant, and never use any `mcp__loxone__*` tool.
+protocol library **aioloxone** (`~/github/aioloxone`). Both have a private
+`origin` on the `smarthomelabs` GitHub organisation, and that remote is the
+owner's, not yours: you work on a branch in your own worktree, you never push,
+and you never open, comment on or close an issue or pull request (AGENTS.md rule
+10). Nothing is pushed, tagged or published without the owner's explicit
+instruction. You never contact the owner's live Miniserver or Home Assistant, and
+never use any `mcp__loxone__*` tool.
 
-This package changes the OLD fork, not the new integration. Its checkout is `~/github/PyLoxone`, branch `master`; create your worktree from `master` there.
+This package changes the **legacy integration**, not the new integration: it is
+the plan's one exception, because a bridge can only live where the users already
+are. Work in the checkout the owner supplies, off that project's default branch.
+The exception is about where you edit, never about where requirements come from —
+the package's own section "The one exception, stated plainly" governs, and
+nothing in the legacy integration is a specification source for
+`loxone_miniserver`. The guard hooks refuse edits outside the integration
+checkout, so this package runs only once the owner has opened that checkout to
+you; otherwise your whole report is `BLOCKED: legacy checkout not open`.
 
-**Your package:** WP-C.8, Fork bridge release 1.2.0.
-**Repository:** `~/github/PyLoxone`.
+**Your package:** WP-C.8, Legacy bridge release 1.2.0.
+**Repository:** the legacy integration checkout the owner supplies (`L=<path>`).
 **Prerequisites:** C.2 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):
 
 ```bash
-cd ~/github/PyLoxone
-git worktree add ~/github/wt/PyLoxone-C.8 -b wp/C.8-fork-bridge-1.2.0 master
-cd ~/github/wt/PyLoxone-C.8
+L=<the path the owner supplies>
+git -C "$L" fetch --all --prune
+git -C "$L" worktree add "$HOME/github/wt/legacy-bridge-1.2.0" -b wp/C.8-legacy-bridge-1.2.0 "<default branch>"
+cd "$HOME/github/wt/legacy-bridge-1.2.0"
 ```
 
 **Read first, in this order:**
@@ -60,18 +73,17 @@ cd ~/github/wt/PyLoxone-C.8
 you report the blocker instead of skipping it:**
 
 ```bash
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run pytest                                  # pinned HA (see pyproject)
-D=~/Library/Caches/pyloxone; $D/pytest-ha2026.9 -q; $D/pytest-ha2026.11b -q   # the HA matrix, if present
-uv run python scripts/check_coverage.py        # if the repo has it
-uv run prek run --all-files
-# hassfest, if Docker runs: see docs/rework/prompts/README.md §4.6
+# That project has its own tooling — run what it ships, from that worktree:
+V="$L/.venv"                                      # the owner supplies it
+"$V/bin/python" -m pytest -q                      # its pinned HA
+PATH="$V/bin:$PATH" scripts/lint --check          # if it has a lint entry point
+# plus its HA matrix: the versions its CI already tests, and the current beta
+# (the throwaway-virtualenv recipe is docs/rework/prompts/README.md §4.6)
 ```
 
 **Report** (write it to `docs/rework/reports/WP-C.8.md` in your worktree, commit
 it, and also print it): what changed and why, the commits, the non-vacuity
 evidence per test, live-check entries added, assumed decisions and placeholders,
 out-of-scope findings, the exact commands run with results, and notes for the
-packages that depend on this one. Do not merge to `master`; leave the branch
-`wp/C.8-fork-bridge-1.2.0` for review.
+packages that depend on this one. Do not merge, tag or publish anything; leave the
+branch `wp/C.8-legacy-bridge-1.2.0` for review.
