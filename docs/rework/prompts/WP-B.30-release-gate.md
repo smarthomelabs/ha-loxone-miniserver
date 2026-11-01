@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Repository | `ha-loxone-miniserver` (reads the fork read-only) |
+| Repository | `ha-loxone-miniserver` (specs, fixtures and tests only) |
 | Branch | `wp/B.30-release-gate` off `main` |
 | Depends on | WP-B.6 to WP-B.29 merged (B.24 may be absent: post-1.0) |
 | Runs in parallel with | C.4, C.5, C.6, C.9 (this WP owns `tests/parity/`, `strings/{de,nl,cs}/`, `quality_scale.yaml` flips listed below) |
@@ -17,8 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.30
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/ha-quality-scale/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/00-rework-proposal.md` §6 (phase 2 exit criterion: "every
 unique id in `entity_names.json` reproduced; snapshots green on
 min/latest/beta HA"); `docs/rework/research/08-domain-switch-workplan.md`
@@ -31,8 +30,8 @@ ownership table).
 
 The phase-2 exit gate, made executable:
 
-1. **Parity complete:** `tests/parity/pending/` is gone; every one of the
-   fork's 110 snapshot records is reproduced with the same domain,
+1. **Parity complete:** `tests/parity/pending/` is gone; every one of the 110
+   records in the frozen identity list is reproduced with the same domain,
    entity_id, unique_id, `has_entity_name`, original name and
    disabled-by-default state. Any record that cannot be reproduced is in an
    explicit, reasoned exception list: the per-platform files
@@ -41,17 +40,19 @@ The phase-2 exit gate, made executable:
    entry names the WP and the decision record), which C.7's takeover
    "not continued" list must equal.
 2. **Extended contract:** for the same fixture, `unit_of_measurement`,
-   `state_class`, `device_class` and `suggested_display_precision` equal
-   what the fork produces, so a takeover never triggers the recorder's
-   "units changed / state class removed" issues (R8 §2.1). Produce the
-   fork's values by running the fork's own test harness read-only, and
+   `state_class`, `device_class` and `suggested_display_precision` equal the
+   values the takeover replaces, so a takeover never triggers the recorder's
+   "units changed / state class removed" issues (R8 §2.1). Produce the expected
+   values from the specs — each platform file's identity and attribute sections
+   plus `storage-layout.md` §3 — applied to the frozen identity list, never by
+   running another project's code and never from the implementation under test;
    commit them as `tests/parity/entity_contract.json`. B.12 committed an
    energy-only subset as `tests/parity/energy_contract.json`: fold it into
    the new file (values must agree; a difference is a finding) and delete it.
 3. **Translations complete** in `de`, `nl` and `cs` for every key in `en`
    (`build_strings.py` gains a `--require-complete` flag used by CI from
-   now on); fork `de`/`cs` strings are reused where the meaning is
-   unchanged; `nl` is new.
+   now on); every `de`/`cs`/`nl` string is ours — machine translation is allowed
+   and reviewed, nothing is lifted from another project's translation files.
 4. **Coverage:** every module > 95 %, flow and diagnostics modules 100 %;
    flip `test-coverage`.
 5. **Quality scale:** flip `entity-category`, `entity-device-class`,
@@ -66,29 +67,38 @@ The phase-2 exit gate, made executable:
 
 ## Inputs
 
-### Port from (fork at `d266d8e`, read-only)
+### Specification sources (clean room — WP-R §3)
 
-- `tests/snapshots/entity_names.json` (already copied by B.5).
-- `tests/test_entity_name_snapshot.py:20,102-130`: the generator,
-  controlled by `LOXONE_ENTITY_SNAPSHOT_OUT`. To produce the extended
-  contract, copy that test to the scratch directory, extend the record
-  with `unit_of_measurement`, `state_class`, `device_class`,
-  `options.sensor.suggested_display_precision` (from the entity registry
-  and the state attributes), and run it **with the fork's venv against the
-  fork's fixture** without modifying the fork:
-  ```
-  V=/Users/alexandergeeraerts/github/PyLoxone/.venv
-  cd /Users/alexandergeeraerts/github/PyLoxone
-  LOXONE_ENTITY_SNAPSHOT_OUT=/tmp/entity_contract.json \
-    $V/bin/python -m pytest -q -p no:cacheprovider --rootdir=. <scratch>/test_entity_contract.py
-  ```
-  (adapt the path so pytest uses the fork's `tests/conftest.py`; if that
-  needs the file inside `tests/`, use a temporary copy and delete it, and
-  confirm `git -C /Users/alexandergeeraerts/github/PyLoxone status` is
-  unchanged afterwards).
-- `custom_components/loxone/translations/de.json`, `cs.json` (200 and 126
-  lines): wording to reuse.
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/storage-layout.md` §3 and §4 — the frozen unique ids, the new
+  ids, and the oracle rule for `tests/snapshots/entity_names.json`.
+- The identity and attribute sections of every platform file in
+  `docs/spec/entities/` — they are the parity contract a takeover depends on.
+- `docs/spec/entities/services-and-events.md` §5 for the shared state attributes.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.5 `tests/parity/`, B.1 `scripts/build_strings.py`, B.2
@@ -99,8 +109,8 @@ platform module.
 
 - `tests/parity/test_parity.py`: pending mechanism removed; asserts the
   directory is gone; exception list support; extended-contract assertions.
-- `tests/parity/entity_contract.json` with a header field naming the fork
-  commit and the command that produced it.
+- `tests/parity/entity_contract.json` with a header field naming the spec files
+  and sections each row comes from (and the script that assembled it).
 - `tests/parity/exceptions.json` (likely `[]`).
 - `strings/de/*.json`, `strings/nl/*.json`, `strings/cs/*.json` complete;
   `scripts/build_strings.py --require-complete`; CI uses it.
@@ -119,7 +129,7 @@ platform module.
 |---|---|---|---|---|
 | Statistics are keyed by entity_id; a changed unit or state class raises recorder issues but loses no data | [O] core code | R8 §2.1 | extended contract | – |
 | Unique ids verbatim (D16) | decision | R8 §3 | `unique_ids.py` | – |
-| Intercom outputs were `switch` upstream and `button` in the fork; upstream ids cannot be continued | [O] | R8 §3 last paragraph | exception list only if the fork snapshot is affected (it is not: the fork already uses `button`) | – |
+| Intercom outputs were `switch` upstream and `button` in the stamped legacy shape; upstream ids cannot be continued | [O] | R8 §3 last paragraph | exception list only if the frozen identity list is affected (it is not: the frozen list already uses `button`) | – |
 
 ## Tests
 
@@ -144,9 +154,15 @@ tests (C.7), the release (C.10).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
-- The fork stays unchanged (`git status` clean before and after).
+- Nothing outside this repository changes; no other checkout is touched.
 - Machine translation is allowed; mark strings you are unsure of in the
   report, never leave English in a non-English file.
 - Small commits (`test(parity): …`, `i18n: …`, `chore(quality-scale):
@@ -162,13 +178,13 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check --require-complete
 uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0 (beta row of the matrix)
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
-git -C /Users/alexandergeeraerts/github/PyLoxone status --short   # must be unchanged
+# nothing outside this worktree changes: the report states that the legacy
+# project was never opened (WP-R §3), and the provenance job’s citations check runs next.
 ```
 
 If HA 2026.11.x stable has shipped, create a throwaway venv for it in your

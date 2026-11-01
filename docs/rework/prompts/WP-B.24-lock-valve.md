@@ -19,12 +19,11 @@ git -C ~/github/aioloxone worktree add ~/github/wt/aioloxone-B.24 -b wp/B.24-irr
 ```
 
 Read first: both repos' `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
-`.agents/skills/loxone-protocol/SKILL.md`; in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+`.agents/skills/loxone-protocol/SKILL.md`; in this repository:
 `docs/rework/research/04-loxone-protocol-and-features.md` §2.9 (control
 fields: `jLockable`, `lockcontrol`), §3.7 (Irrigation), §5 C2 and C3; the
-Structure File v17 Irrigation section and the lock commands (around line
-586 of `~/Library/Caches/pyloxone/StructureFile-v17.txt`).
+Structure File v17 Irrigation section and the lock commands (around line 586 of
+the owner's capture at `~/Library/Caches/pyloxone/StructureFile-v17.txt` — a Loxone document kept in a cache directory named after the old project, not that project's code (WP-R §3)).
 
 ## Goal
 
@@ -53,16 +52,41 @@ delivers:
    `ValveDeviceClass.WATER`, unique id `<uuidAction>/zone<id>`;
    `PARALLEL_UPDATES = 1`. `lock.py` stays a stub with an empty `SCHEMAS`
    and a comment pointing to the ADR.
-4. No parity records for either platform (the fork had neither).
+4. No parity records for either platform (no legacy version had either).
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-Nothing to port: the fork has no Irrigation support and no lock platform.
-`custom_components/loxone/helpers.py:591` `parse_control_lock` (already
-ported in A.8) shows what "locked" means.
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/lock.md` — why neither lock-shaped thing becomes a `lock`
+  entity, and what is delivered instead.
+- `docs/spec/entities/valve.md` — one valve per irrigation zone, the zone numbering
+  (`LC-R.5a-17` is blocking), state, rain awareness.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 `aioloxone.structure` (A.8: `jLocked`, restrictions), `aioloxone.controls`
@@ -112,6 +136,12 @@ durations from HA (`setDuration`, follow-up as a `number`).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
   Never contact the Miniserver or the owner's Home Assistant; never call
   `mcp__loxone__*` tools.
@@ -131,6 +161,9 @@ uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/check_coverage.py
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 ```
 
 Integration worktree (with `L` pointing at the library **worktree** until
@@ -144,11 +177,7 @@ uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
 L=~/github/wt/aioloxone-B.24/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
 # below the recommended floor; only if D2 allows, else report "skipped: below floor"
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 

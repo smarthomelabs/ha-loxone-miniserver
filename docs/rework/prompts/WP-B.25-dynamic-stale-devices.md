@@ -17,8 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.25
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/research/07-platinum-gap-audit.md` §2.3 rows `dynamic-devices`
 and `stale-devices`; `docs/rework/research/02-ha-best-practices.md` §1
 (Gold rows), §2.6, §2.7 (esphome/hue patterns), §3 ("Init");
@@ -39,7 +38,7 @@ a restart or reload (proposal §5.1 item 4):
    → re-subscription), and **removes** devices and entities of controls that
    are gone.
 2. Stale-device removal also runs at setup against the loaded structure,
-   with the fork's safety share: if more than half of the integration's
+   with a safety share: if more than half of the integration's
    devices would go, remove nothing and raise a repair issue instead.
 3. `async_remove_config_entry_device` lets the user delete a device that
    is no longer in the structure (and refuses one that is).
@@ -48,22 +47,38 @@ a restart or reload (proposal §5.1 item 4):
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/__init__.py:1173-1215`
-  `_async_remove_stale_entries` (the >50 % guard, the
-  `leading_loxone_id` rule for ids that start with a Loxone uuid; the
-  serial-prefixed Miniserver diagnostics are outside that rule on
-  purpose), `:1219-1240` `async_remove_config_entry_device` (reads the
-  deprecated `device.config_entries`; the new code receives
-  `dr.AnyDeviceEntry`).
-- `custom_components/loxone/helpers.py:33` `structure_ids`, `:59`
-  `leading_loxone_id`.
-- `custom_components/loxone/coordinator.py:39` `_collect_structure_uuids`
-  (`known_uuids` set once at setup, `:233` area: the reason new controls
-  never appeared).
-- Fork tests: `tests/test_stale_entries.py` (89 lines).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/foundation.md` §1 (identity, devices) and §3 (state fan-out,
+  availability) — the entity side of a structure that changes under your feet.
+- `docs/spec/entities/storage-layout.md` §2 and §4 — the device identifiers that must
+  not change, and what a takeover writes, so dynamic add/remove never collides with
+  adoption.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.3 `dynamic.py` stubs (`async_watch_structure`,
@@ -94,7 +109,7 @@ reason)`; A.6 structure-cache hooks (e.g. `cached_structure=` /
     deploy): 5 s, owned task, cancelled on unload.
 - `stale.py`: `async_remove_stale(hass, entry, structure)` used at setup
   (called from `async_watch_structure`) and after a diff; the safety share
-  constant `STALE_REMOVAL_MAX_SHARE = 0.5` with the fork's rationale;
+  constant `STALE_REMOVAL_MAX_SHARE = 0.5` and the reason in its comment;
   issue `stale_removal_skipped` (translated, `config_entry_id=`).
 - `__init__.py`: `async_remove_config_entry_device(hass, entry, device:
   dr.AnyDeviceEntry) -> bool` delegating to `stale.py` (true only when no
@@ -115,7 +130,7 @@ reason)`; A.6 structure-cache hooks (e.g. `cached_structure=` /
 | `jdev/sps/LoxAPPversion3` returns the `lastModified` of the current structure; download only on change | [D] | R4 §2.4 step 5 | library (A.6) + `structure_cache.py` | `LC-B.25-1` (read-only): owner compares `LoxAPPversion3` before and after a Loxone Config "save to Miniserver" without changes |
 | `globalStates.modifications` changes when the program changes | [D] Structure File §globalStates | R4 §2.9 | library event → `async_handle_structure_changed` | `LC-B.25-2`: owner adds a virtual input in Config, deploys, and watches the HA entity appear within 30 s (no HA restart) |
 | The structure file is the complete list of controls, so automatic removal is safe | [D] rule page | R2 §1 `stale-devices` | `stale.py` | – |
-| Remove nothing when > 50 % would go (a partial structure during a Miniserver update) | [O] fork decision | fork `__init__.py:1173-1215` | `STALE_REMOVAL_MAX_SHARE` | – |
+| Remove nothing when > 50 % would go (a partial structure during a Miniserver update) | [I] safety choice | `foundation.md` §1 (devices) plus this package's ADR | `STALE_REMOVAL_MAX_SHARE` | – |
 
 ## Tests (real `hass`, fake Miniserver)
 
@@ -157,6 +172,12 @@ guard (C.4), child devices (D13).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - Only non-deprecated device-registry APIs (`async_get_device_by_identifier`,
@@ -174,11 +195,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

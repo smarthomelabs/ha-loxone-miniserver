@@ -18,7 +18,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.27
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`;
-in the fork (`/Users/alexandergeeraerts/github/PyLoxone`):
+in this repository:
 `docs/rework/00-rework-proposal.md` §5.1 item 7 and §5.3 (never rewrite
 the Miniserver program); `docs/rework/research/05-community-and-competitors.md`
 §5.2 (differentiator 3) and the "HA to Loxone data flow" row (issues #125,
@@ -26,7 +26,7 @@ the Miniserver program); `docs/rework/research/05-community-and-competitors.md`
 §2.8 (Code 200 proves nothing), §3.7 (Slider, Switch, Pushbutton,
 UpDownAnalog), §6.1 (smartmacherei UDP push, as a user need);
 `docs/rework/research/02-ha-best-practices.md` §2.5 (subentries).
-Structure File v17 (`~/Library/Caches/pyloxone/StructureFile-v17.txt`):
+Structure File v17 (the owner's capture at `~/Library/Caches/pyloxone/StructureFile-v17.txt` — a Loxone document kept in a cache directory named after the old project, not that project's code (WP-R §3)):
 the "Covered Config Items" of `Pushbutton` (~line 4756: "Virtual Input
 (Pushbutton)"), `Slider` (~5193: "Virtual Input (Slider)"), `Switch`
 (~5701: "Virtual Input (Switch)"), `TextInput` (~5758: "Virtual text
@@ -65,16 +65,38 @@ and never changes the customer's program:
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/__init__.py:245-351`: the
-  `event_websocket_command` routing (`uuid` xor `device`), which users use
-  today for this purpose; `docs` recipes in the fork `README.md:451-556`
-  (look for the virtual input examples) as the user story.
-- `custom_components/loxone/number.py:46-234` (`LoxoneNumber`,
-  `LoxoneValueSelector`): min/max/step handling; `text.py:25`
-  `text_input_command` (the encoding rule, F#31).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/foundation.md` §4 (commands, and why a reply is not a result)
+  and §5 (a locked control does not act on commands).
+- `docs/spec/entities/services-and-events.md` §1 for the raw-command action the picker
+  uses, and the inventories in `number.md`, `switch.md`, `text.md`, `button.md` for the
+  input controls an owner can link.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.4 `subentry_flow.py` (`async_get_supported_subentry_types` returns
@@ -116,7 +138,7 @@ reconnect events.
 | Slider/UpDownAnalog command is the value itself; Switch `on`/`off`; Pushbutton `pulse`; TextInput the text | [D] | R4 §3.7; Structure File | A.9 builders | `LC-B.27-1`: owner links an HA number helper to a virtual input Slider (if the house has none, a volunteer), sets 3 values, reads the Loxone value back in the app |
 | A reply `Code 200` does not prove the value arrived | [O] | R4 §2.8 | read-back via `verify=True` | – |
 | Rounding to the control's `step` and clamping to min/max is what the Loxone UI does | [I] | R4 §3.7 | `transform_numeric()` | covered by `LC-B.27-1` (send 21.37 to a step-0.5 slider) |
-| Text needs encoding only for `%`, `/`, `?`, `#` | [I] F#31 | fork `text.py:25` | A.9 `text_input_command` | F#31 |
+| Text needs encoding only for `%`, `/`, `?`, `#` | [I] F#31 | `text.md` §3 | A.9 `text_input_command` | F#31 |
 
 ## Tests (real `hass`, fake Miniserver; real subentry flow through `hass.config_entries.subentries`)
 
@@ -152,6 +174,12 @@ any FTP or program change (proposal §5.3), bulk import of links.
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - All writes go through `commands.async_send`; no direct library calls.
@@ -168,10 +196,6 @@ uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report     # subentry_flow.py must be 100 %
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

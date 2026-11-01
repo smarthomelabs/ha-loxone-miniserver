@@ -19,10 +19,9 @@ cd ~/github/wt/ha-loxone-miniserver-B.18
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`;
-in the fork (`/Users/alexandergeeraerts/github/PyLoxone`):
+in this repository:
 `docs/rework/research/04-loxone-protocol-and-features.md` §3.7 (Slider,
-UpDownAnalog, ValueSelector) and the Structure File v17
-(`~/Library/Caches/pyloxone/StructureFile-v17.txt`: Slider p.120,
+UpDownAnalog, ValueSelector) and the Structure File v17 (the owner's capture at `~/Library/Caches/pyloxone/StructureFile-v17.txt` — a Loxone document kept in a cache directory named after the old project, not that project's code (WP-R §3): Slider p.120,
 "UpDownLeftRight analog" p.135, ValueSelector p.135).
 
 ## Goal
@@ -31,8 +30,9 @@ UpDownAnalog, ValueSelector) and the Structure File v17
    `<uuidAction>` and the snapshot's entity ids.
 2. New: the analog up/down and left/right virtual inputs ("UpDownLeftRight
    analog", R4 S14 "UpDownAnalog") as numbers. Confirm the wire `type`
-   strings in the Structure File (and in `~/github/loxone-mac/docs/pyloxone/control-types.json`,
-   read-only); register every spelling it lists.
+   strings in the Structure File (and in the reverse-engineering notes
+   `~/github/loxone-mac/docs/pyloxone/control-types.json`, read-only — LoxoneConfig
+   research, not legacy integration code); register every spelling it lists.
 3. Range and step: Slider and the analog inputs from `details.min/max/step`
    (static); ValueSelector from its **states** `min`/`max`/`step` (dynamic,
    they can change at runtime). Unit from `details.format` through the A.8
@@ -45,15 +45,37 @@ UpDownAnalog, ValueSelector) and the Structure File v17
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/number.py:22` `DEFAULT_SLIDER_STEP`; `:25-45`
-  setup; `:46-177` `LoxoneNumber` (Slider; sends the bare value at
-  `:171`); `:178-234` `LoxoneValueSelector` (defaults `0/100` at
-  `:178-179`, range from states).
-- Fork tests to mine: `tests/test_value_selector.py`,
-  `tests/test_simple_platforms.py`, `tests/test_units_from_formats.py`.
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/number.md` — inventory, range/step/unit (including the rule
+  that a maximum is never repurposed as a step), commands and state, which control
+  becomes what.
+- `docs/spec/entities/sensor.md` §1 for the same format rules on the read side.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 `aioloxone.controls.inputs` (Slider, ValueSelector, UpDownAnalog / the
@@ -78,7 +100,7 @@ entity and command decorator.
 | Slider: state `value`, details `min/max/step/format`, command `{value}` | D | Structure File v17 p.120 | A.9 | – |
 | ValueSelector: range in **states** `min/max/step`, `increaseOnly` detail | D | p.135-136 | A.9 | – |
 | Analog virtual input: `value`, `error`, `{value}` between min and max | D | p.135 | A.9 | – |
-| Number formatting of the command (no exponent, `.` decimal, trailing zeros trimmed) | I | fork sends `f"{value}"` (`number.py:171`) | `number_command(value)` in A.9 | `LC-B.18-1` (volunteer: write 0.5 and 1e-07 style values to a Slider, read back) |
+| Number formatting of the command (no exponent, `.` decimal, trailing zeros trimmed) | I | `number.md` §3 | `number_command(value)` in A.9 | `LC-B.18-1` (volunteer: write 0.5 and 1e-07 style values to a Slider, read back) |
 | A write is confirmed only by the next `value` | O | R4 §2.8 | entity base | – |
 
 The owner's house has none of these blocks: everything here is fixture
@@ -86,7 +108,8 @@ fiction until a volunteer checks it; say so in the live-check entry.
 
 ## Tests (real `hass` + fake Miniserver)
 
-- Slider and ValueSelector from the fork fixture: `unknown` after setup;
+- Slider and ValueSelector from the frozen fixture `tests/fixtures/LoxAPP3.json`:
+  `unknown` after setup;
   `feed` → value; `hass.services.async_call("number", "set_value", {...},
   blocking=True)` sends the formatted value; state unchanged until fed.
 - ValueSelector range follows fed `min`/`max`/`step` states.
@@ -111,6 +134,12 @@ presence min/max; post-1.0 or their own platform WPs), EnergyManager2
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
   Never contact the Miniserver or the owner's Home Assistant; never call
   `mcp__loxone__*` tools.
@@ -128,12 +157,11 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
 # below the recommended floor; only if D2 allows, else report "skipped: below floor"
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 

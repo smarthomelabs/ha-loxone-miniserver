@@ -21,65 +21,75 @@ cd ~/github/wt/ha-loxone-miniserver-B.6
 Read first: `AGENTS.md`, `custom_components/loxone_miniserver/AGENTS.md`,
 `.agents/skills/ha-integration-dev/SKILL.md`, `.agents/skills/ha-testing/SKILL.md`,
 `.agents/skills/loxone-protocol/SKILL.md`; the prompts README
-(`/Users/alexandergeeraerts/github/PyLoxone/docs/rework/prompts/README.md`
+(`docs/rework/prompts/README.md`
 §2 file ownership, §4 conventions); research
-`/Users/alexandergeeraerts/github/PyLoxone/docs/rework/research/04-loxone-protocol-and-features.md`
+`docs/rework/research/04-loxone-protocol-and-features.md`
 §3.1 (lighting) and `01-current-state-audit.md` §3.2, §4.3.
 
 ## Goal
 
-1. Every light the fork creates is created again with the same unique id
-   and entity id: 18 records of domain `light` in the fork's
+1. Every light the specs list is created with the same unique id and entity id:
+   the 18 `light` records in the frozen identity list
    `entity_names.json`.
 2. LightControllerV2 (LCV2): on/off from moods, master and circuits
    (unknown until `activeMoods` arrives); plain turn-on through the named
    helper; moods exposed as `effect` list; `effect` selects a mood
    (`changeTo/{id}`); turn-off `changeTo/0`.
 3. LCV2 circuits (sub-controls `<uuid>/AI<n>`, `masterValue`,
-   `masterColor`) as their own lights, **disabled by default** (fork
+   `masterColor`) as their own lights, **disabled by default** (`light.md` §1,
    parity: the 9 circuit records are `disabled: true`); the option
-   `generate_lightcontroller_subcontrols` from B.4 keeps its fork meaning.
+   `generate_lightcontroller_subcontrols` from B.4 keeps its stored meaning
+   (`storage-layout.md` §1: off for new entries and when the key is absent, true
+   only on entries migrated from version 1).
 4. Dimmer / EIBDimmer: brightness rescaled to the control's `min`/`max`
    both ways; brightness 1–2 never rounds to off (live-verified).
 5. ColorPickerV2: `Rgb` → HS + brightness, `TunableWhite` → color_temp
    (Kelvin range from `TWMin`/`TWMax`), `Lumitech` → both; explicit
    `supported_color_modes`; no mireds.
-6. LightsceneRGB as a light (on/off, RGB channels) exactly as the fork,
+6. LightsceneRGB as a light (on/off, RGB channels) as `light.md` §5 specifies,
    its write path kept behind the existing helpers (F#22 inconclusive).
 7. Every write is sent through the B.5 command decorator; the state
    changes only when the Miniserver confirms it.
 
 ## Inputs
 
-### Port from (fork at `d266d8e`; port behaviour, not structure)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/light.py:28-60` LoxoneLights / ColorPickerTypes
-  / `picker_class_for`; `:79-136` LightsceneRGB channel helpers;
-  `:138-222` `LoxoneLightsceneRGB`; `:239-357` `async_setup_entry`
-  (which controls become lights, sub-control handling, `enabled_default`).
-- `custom_components/loxone/lights/lightcontroller.py:22-210`
-  (`OFF_MOOD_IDS`, `ALL_ON_MOOD_ID`, `lcv2_mood_id`, `lcv2_is_on`,
-  `lcv2_plain_turn_on_command`, `lcv2_circuit_level`) and `:211-515`
-  `LoxoneLightControllerV2` (effects, event handler, turn on/off).
-  The helpers themselves live in `aioloxone.controls.lighting` after A.9;
-  do not copy them again.
-- `custom_components/loxone/lights/dimmer.py:17-173` (`LoxoneDimmer`,
-  `EIBDimmer`), `helpers.py:279-340` range mapping (now in A.9).
-- `custom_components/loxone/lights/colorpickers.py:23-381`
-  (`color_temp_range`, `plan_turn_on`, `plan_temp_turn_on`,
-  `TunableWhiteLight`, `RGBColorPicker`, `LumiTech`).
-- `custom_components/loxone/lights/switch.py:10-86` (`LoxoneLightSwitch`).
-- Fork tests to mine for cases (rewrite on the new harness, do not copy
-  their mocks): `tests/test_lights.py` (747 lines), `tests/test_lcv2_state.py`,
-  `tests/test_colorpicker_range.py`, `tests/test_cov_event_handlers_lights.py`,
-  `tests/test_wp610_nfc_lightscene.py` (LightsceneRGB part).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/light.md` — entity inventory and identity, on/off semantics,
+  brightness, colour pickers, LightsceneRGB, controller moods, attributes, and its
+  "Needs evidence"/"Improvements" rows.
+- `docs/spec/entities/scene.md` §1 for the moods a controller exposes.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Research
 
 - R4 §3.1: LCV2 states/commands, ColorPickerV2 `hsv()` / `temp()`, Dimmer
   `min`/`max`/`step`, LightsceneRGB "no colour-set command is documented".
 - R1 §3.2 rows LCV2, Dimmer; R2 §2.11 (light kelvin, explicit color modes).
-- Fork `docs/review/LIVE-MINISERVER-CHECKS.md` #13, #22, #29, #30.
+- `LIVE-CHECKS.md` rows `F#13`, `F#22`, `F#29`, `F#30` (and `LC-R.5a-6`).
 
 ### Code from earlier WPs
 
@@ -110,7 +120,7 @@ Read first: `AGENTS.md`, `custom_components/loxone_miniserver/AGENTS.md`,
 - Delete `tests/parity/pending/light.txt` after every id in it is produced.
 - `LIVE-CHECKS.md` entries, `CHANGELOG.md` `## Unreleased`.
 
-## Parity target (fork `tests/snapshots/entity_names.json`, domain `light`: 18)
+## Parity target (`tests/snapshots/entity_names.json`, domain `light`: 18)
 
 | Pattern | Count | Example source |
 |---|---|---|
@@ -122,17 +132,17 @@ Read first: `AGENTS.md`, `custom_components/loxone_miniserver/AGENTS.md`,
 | `<uuidAction>` LightsceneRGB | 2 | |
 
 The circuit entities carry `original_name` (the circuit name); the
-primary entities have `name None`. Keep `disabled` exactly as the fork.
+primary entities have `name None`. Keep `disabled` exactly as `light.md` §1 says.
 
 ## Semantics and evidence
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Moods 0 and 778 are off; manual mode follows master, then circuits; unknown until `activeMoods` | [O] shape / [I] 778 | fork `lightcontroller.py:22-125`, F#29 | `aioloxone.controls.lighting.lcv2_is_on` | F#29 (keep open) |
+| Moods 0 and 778 are off; manual mode follows master, then circuits; unknown until `activeMoods` | [O] shape / [I] 778 | `light.md` §2 and §6, F#29 | `aioloxone.controls.lighting.lcv2_is_on` | F#29 (keep open) |
 | Plain turn-on: first non-off mood of `moodList`, else `plus`; nothing when already on | [I] | upstream `466ea0e`, F#29 | `lcv2_plain_turn_on_command` | F#29 |
 | `changeTo/{moodId}` plays a mood, `changeTo/0` off | [D] | Structure File v17, LightControllerV2 | A.9 builder | – |
-| Dimmer HA↔Loxone rescale over `min..max`; 1–2 not off | [O] live-verified | fork `helpers.py:302-340`, R1 §3.2 | A.9 range helpers | – |
-| ColorPickerV2 Kelvin range from `TWMin`/`TWMax`, default 2700–6500, TunableWhite plain turn-on | [D] details / [I] default | fork `colorpickers.py:23-127`, F#30 | `color_temp_range`, `plan_temp_turn_on` | F#30 |
+| Dimmer HA↔Loxone rescale over `min..max`; 1–2 not off | [O] live-verified | `light.md` §3, R1 §3.2, the 2026-09-10 baseline sweep | A.9 range helpers | – |
+| ColorPickerV2 Kelvin range from `TWMin`/`TWMax`, default 2700–6500, TunableWhite plain turn-on | [D] details / [I] default | `light.md` §4, F#30 | the library's colour-temperature range and turn-on plan helpers | F#30 |
 | Picker type mapping and default Kelvin | [I] | F#13 | `picker_class_for` equivalent | F#13 |
 | LightsceneRGB writes (`on`, `off`, channel commands) | [I] inconclusive | F#22 | A.9 lightscene builders | F#22 |
 | Moods as `effect` list from `moodList` (names are project text) | [D] | R4 §3.1 | entity | LC-B.6-1: effect selection activates the mood and `activeMoods` reads back |
@@ -144,7 +154,7 @@ Fiction removed: none known for lights. Do not invent mood ids (no `99`).
 All through `setup_integration` and `hass.services.async_call("light", …, blocking=True)`;
 assert on `hass.states.get(...)` and `sent_commands`.
 
-- Parity: the 18 unique ids above exist with the fork entity ids; the 9
+- Parity: the 18 unique ids above exist with the entity ids the spec freezes; the 9
   circuits are disabled by default; `tests/parity/pending/light.txt` gone.
 - LCV2 state: unknown before `activeMoods`; `[0]`, `[778]`, `[0, 778]`
   off; `[3]`, `[0, 3]` on; `[]` with master 0 / 57; masterless controller
@@ -157,7 +167,8 @@ assert on `hass.states.get(...)` and `sent_commands`.
   position.
 - ColorPickerV2: `hsv(…)` and `temp(…)` values parse into HS / Kelvin;
   Kelvin outside `TWMin..TWMax` is clamped; color modes per picker type.
-- LightsceneRGB: on/off/channel command strings unchanged from the fork.
+- LightsceneRGB: on/off/channel command strings exactly as `light.md` §5 states
+  them (`F#22`/`LC-R.5a-6` decide whether colour ships at all).
 - Locked control (`jLocked.locked = 1`) refuses `turn_on` with the
   translated `ServiceValidationError`; read-only `restrictions` creates
   no writable light (B.5 rule, asserted here for one light).
@@ -185,11 +196,17 @@ effects, `addMood` / `removeMood`, child-device modelling (D13).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, open PRs or post on GitHub. Do not contact the live
   Miniserver or Home Assistant; never call `mcp__loxone__*` tools.
 - No raw structure dicts in the entity; no hard-coded English names; no
   `_attr_icon`; never set `entity_id`.
-- Small commits (`feat(light): …`, `test(light): …`), bodies citing fork
+- Small commits (`feat(light): …`, `test(light): …`), bodies citing the spec
   paths and lines, live-check numbers and the non-vacuity evidence; no AI attribution trailers
   (`AGENTS.md` rule 11).
   No `Signed-off-by`.
@@ -204,16 +221,16 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # only if D2 floor <= 2026.9, else report "skipped: below floor"
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # same rule (HA 2026.8.1)
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+L=~/github/aioloxone/src
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
 ## Report
 
-README §4.8, plus: the parity table above ticked off, which fork
+README §4.8, plus: the parity table above ticked off, which
 behaviours you changed on purpose (and why), and the live checks the owner
 should run on the house first (F#29 on one controller with and one
 without master).

@@ -18,7 +18,7 @@ cd ~/github/wt/ha-loxone-miniserver-C.6
 
 Read first: `AGENTS.md`, `.agents/skills/takeover-migration/SKILL.md`,
 `.agents/skills/ha-integration-dev/SKILL.md`, `.agents/skills/ha-testing/SKILL.md`;
-in the fork `docs/rework/research/08-domain-switch-workplan.md` §1.1 (rows
+in this repository `docs/rework/research/08-domain-switch-workplan.md` §1.1 (rows
 for services and events), §4.1, §4.2, §2.5 step 1; R6 §6.4.
 
 ## Goal
@@ -38,22 +38,38 @@ Taken-over users' automations keep working for one minor release while the
 
 ## Inputs
 
-### Port from the fork (`d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- Services and their fields: `custom_components/loxone/services.yaml`;
-  routing contract (`uuid` xor `device`) `__init__.py:246-283`
-  (`_resolve_outbound_target`); domain services `:290-351` with the
-  `has_service` guard at `:301`; cover entity services `cover.py:189-203`,
-  names in `const.py:168-170`.
-- Event payloads (R1 §4.4): `loxone_event` = `{<uuid>: value, …, entry_id}`
-  plus `keep_alive`; `loxone_nfc_auth` = `uuid, name, user, code_date,
-  entry_id` (fork `sensor.py:688` `nfc_auth_event_payload`, fired at `:782`).
-- Inbound listener filtered by known uuids: fork `__init__.py:1086-1129`.
-- Credential stripping (1.1.1 hotfix): fork `pyloxone_api/redaction.py:57-92`
-  (`redact_states`, `redacted_state_uuids`) and
-  `tests/test_111_nfc_credential_leak.py`; in the new stack the redacted set
-  comes from `aioloxone` structure (A.8).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/services-and-events.md` — this package's whole specification:
+  the legacy services and their fields, `loxone_event` and `loxone_nfc_auth`, the
+  opt-in rule for taken-over entries, the credential-stripping guarantee, and the
+  migration story for every legacy name.
+- `docs/spec/entities/storage-layout.md` §5 for what must never leave the integration.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Research
 
 - R8 §4.1 code sketch (`LEGACY_SERVICES`, gating with
@@ -64,7 +80,7 @@ Taken-over users' automations keep working for one minor release while the
   `blocking=True`).
 - No alias for `loxone.refresh_token` (upstream only); listed by C.5.
 - R8 §4.2: reuse the **same** event type so users' `recorder: exclude:
-  event_types: [loxone_event]` keeps working (fork README:424-431).
+  event_types: [loxone_event]` keeps working (`services-and-events.md` §2).
 
 ### Code from earlier WPs
 
@@ -96,8 +112,9 @@ Taken-over users' automations keep working for one minor release while the
    - `async_remove_legacy_aliases(hass)`: removes only the aliases this
      module registered (track them).
    - `LegacyEventBridge`: per taken-over entry with the option on, fires
-     `loxone_event` with the fork payload shape and `entry_id`, and
-     `loxone_nfc_auth` with the fork payload; **drops credential state uuids
+     `loxone_event` with the payload shape in `services-and-events.md` §2 and
+     `entry_id`, and `loxone_nfc_auth` with the same fields the legacy event
+     carried (never credentials); **drops credential state uuids
      before firing** (proposal §3 rule 5, §9); listens to `loxone_send` /
      `loxone_send_secured` while no `loxone` entry is loaded and only for
      uuids in this Miniserver's structure; secured sends go through the
@@ -117,10 +134,10 @@ Taken-over users' automations keep working for one minor release while the
 
 | Rule | Tag | Source |
 |---|---|---|
-| Aliases only when no `loxone` entry is loaded and the service is free | design | R8 §4.1; fork `__init__.py:301` guard explains the collision |
+| Aliases only when no `loxone` entry is loaded and the service is free | design | R8 §4.1; `services-and-events.md` §1 explains the collision the old guard existed for |
 | Reuse `loxone_event` type | design | R8 §4.2 |
-| Never fire `lastcode`/`lasttag` | [O] fork 1.1.1 fix | fork `redaction.py`, `tests/test_111_nfc_credential_leak.py` |
-| `loxone_send` only for known uuids | [O] fork | fork `__init__.py:1086-1129` |
+| Never fire `lastcode`/`lasttag` | security, [O] `F#21` | `services-and-events.md` §2 (strip in one place), `storage-layout.md` §5 |
+| `loxone_send` only for known uuids | design | `services-and-events.md` §1 (the target must be a control this entry knows) |
 
 ## Tests (real `hass`, fake Miniserver, C.1 fixtures)
 
@@ -132,10 +149,11 @@ Taken-over users' automations keep working for one minor release while the
 - Not registered when a stub `loxone` integration entry is loaded, or when
   `loxone.event_websocket_command` already exists.
 - Cover alias calls the entity method on the right entity.
-- Legacy events fired only for taken-over entries with the option on;
-  payload shape equals the fork's; an `NfcCodeTouch` update with
-  `lastcode`/`lasttag` never appears in any captured `loxone_event` (port
-  the assertions of fork `tests/test_111_nfc_credential_leak.py`).
+- Legacy events fired only for taken-over entries with the option on; the payload
+  equals the shape in `services-and-events.md` §2; an `NfcCodeTouch` update with
+  `lastcode`/`lasttag` never appears in any captured `loxone_event` — write that
+  test yourself, from §2's guarantee, and prove it fails when the strip is
+  removed.
 - `loxone_send` for a known uuid is sent; for an unknown uuid it is
   ignored; ignored while a `loxone` entry is loaded.
 - Removal APIs leave no alias and no listener (`hass.bus.async_listeners()`
@@ -153,11 +171,17 @@ Taken-over users' automations keep working for one minor release while the
 
 ## Out of scope
 
-Device-trigger aliases (none exist upstream or in the fork, R8 §0),
-`loxone.refresh_token`, auto-group recreation, the fork bridge (C.8).
+Device-trigger aliases (none exist in either legacy variant, R8 §0),
+`loxone.refresh_token`, auto-group recreation, the legacy bridge (C.8).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - No push, tag, PR or posting. No live Miniserver or owner HA.
 - Commits `feat(takeover): …`; no AI attribution trailers
   (`AGENTS.md` rule 11).
@@ -171,8 +195,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+L=~/github/aioloxone/src
 ```
 
 ## Report

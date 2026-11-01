@@ -7,7 +7,7 @@
 | Depends on | WP-B.3 (merged); WP-A.8 (structure model, locks, restrictions); A.9–A.12 not required (no platform is implemented here) |
 | Runs in parallel with | WP-B.4 (file-disjoint: this WP never touches the flow modules or `strings/*/config.json`/`options.json`) |
 | Size | M (≈ 2 days) |
-| Owner | **D13** device model (if unanswered: one device per control with `via_device_id`, fork parity), **D16** unique ids (if unanswered: verbatim fork formats) |
+| Owner | **D13** device model (if unanswered: one device per control with `via_device_id`, the shape a takeover finds today), **D16** unique ids (if unanswered: the verbatim formats frozen in `docs/spec/entities/storage-layout.md` §3) |
 
 ```
 R=~/github/ha-loxone-miniserver
@@ -18,7 +18,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.5
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`;
-in the fork (`/Users/alexandergeeraerts/github/PyLoxone`):
+in this repository:
 `docs/rework/00-rework-proposal.md` §3 (design rules 1–6);
 `docs/rework/research/01-current-state-audit.md` §1.3, §2.2, §2.3, §4.2–§4.4,
 §6.2; `docs/rework/research/02-ha-best-practices.md` §2.2–§2.4, §2.6, §2.7;
@@ -48,57 +48,57 @@ that every platform WP is "data plus a thin entity class":
    `ServiceValidationError`, refuses locked or read-only controls with a
    translated error, and handles read-back verification (`verified` False
    → debug log and a hook B.29 can turn into a repair). No fire-and-forget
-   (R7 `action-exceptions`, fork `__init__.py:1493`).
-4. **Unique ids** (`unique_ids.py`): one function per fork format,
-   byte-for-byte (R1 §4.3, R8 §3); **no serial prefix** (D16).
+   (R7 `action-exceptions`).
+4. **Unique ids** (`unique_ids.py`): one function per frozen shape in
+   `docs/spec/entities/storage-layout.md` §3, byte-for-byte (R8 §3); **no serial
+   prefix** (D16).
 5. **Devices** (`devices.py`): one device per control
    `(DOMAIN, uuidAction)`, `via_device_id` to the hub, `suggested_area`
    from the Loxone room, model = Loxone type; window-monitor contacts get
-   their own device; the fork's name-stripping rule.
+   their own device; the name-stripping rule (`foundation.md` §2).
 6. **Platform stubs** for every platform (README §2), each with
    `PARALLEL_UPDATES` and an empty `SCHEMAS` tuple, and generic platform
    setup that instantiates entities from the registry.
-7. **Parity scaffold**: the fork's 110-entity snapshot as the oracle,
-   with per-platform pending lists that only shrink.
+7. **Parity scaffold**: the frozen identity list — every unique id and entity id
+   the specs freeze (`storage-layout.md` §3 plus each platform file's identity
+   section), materialised as `tests/snapshots/entity_names.json` — with
+   per-platform pending lists that only shrink.
 
 ## Inputs
 
-### Port from (fork at `d266d8e`; port behaviour, not structure)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/__init__.py`: `LoxoneEntity` `:1250-1587` —
-  `name` with the device-name stripping `:1277-1294`; subscriptions
-  `async_added_to_hass` `:1334-1380`; flag states `:1382-1390`; lock state
-  `:1391-1408`; `_state_uuids` `:1428`; `_send` `:1456-1509` (locked
-  refusal `:1468`, executor hop, fire-and-forget to replace); `available`
-  `:1539-1550`; `async_write_ha_state` `:1552`. Stale cleanup
-  `_async_remove_stale_entries` `:1173-1215` (B.25 ports it; note the
-  `leading_loxone_id` rule).
-- `custom_components/loxone/helpers.py`: `device_info_for` `:195-250`,
-  `get_or_create_device` `:267` (the variant without `via_device`; do not
-  port), `parse_control_lock` `:591` (now in `aioloxone`, A.8),
-  `leading_loxone_id` `:59`.
-- `custom_components/loxone/const.py:180-196` `DEVICE_TYPE_*` strings
-  (user-visible as `device_type`; decide below).
-- Unique-id formats (R1 §4.3 table; verify each in the fork code before
-  writing the function): `<uuidAction>`; sub-control uuid (`…/AI1`,
-  `<alarm>/sensors`); `<state uuid>`; `<uuid>/answer|/bell|/mute|/up|/down|/scene|/sun-auto`;
-  `<uuid>-code_date|-history_date|-device_state` (`sensor.py` NFC
-  classes `:713-923`); `<contact uuid>-window|-lock|-state`
-  (`window_monitor.py:326-420`); `<uuid>_override` (`switch.py:340`
-  area, `LoxoneRoomControllerOverride` `:323`); `<lcv2 uuid>-<moodId>`
-  (`scene.py:144` area); `<serial>-loxone_keep_alive_sensor_uuid`,
-  `-loxone_software_version_uuid`, `-loxone_traffic_inbound`,
-  `-loxone_traffic_outbound` (`sensor.py` `:1227-1385`).
-- `tests/snapshots/entity_names.json` (110 records; per domain: sensor 53,
-  light 18, binary_sensor 8, button 7, switch 5, cover 4, climate 3,
-  alarm_control_panel 2, event 2, fan 2, number 2, select 2,
-  media_player 1, text 1) and `tests/test_entity_name_snapshot.py`
-  (how it was produced).
-- Fork tests to mine: `tests/test_loxone_entity.py`,
-  `tests/test_entity_naming.py`, `tests/test_devices.py`,
-  `tests/test_control_lock.py`, `tests/test_entity_id_change.py`,
-  `tests/test_send_thread_safety.py`.
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/foundation.md` **in full** — it is this package's
+  specification: identity (§1), naming (§2), state fan-out and availability (§3),
+  commands (§4), locked controls (§5), units (§6), the shared decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- `docs/spec/entities/storage-layout.md` §3 — the frozen unique-id shapes and the
+  ids that are explicitly **new**, plus the note on the legacy notifications sensor.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.3 `runtime.py` (`LoxoneRuntime`, `add_entities`), `devices.py`
@@ -149,18 +149,26 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   (`/answer`, `/bell`, `/mute`, `/up`, `/down`, `/scene`, `/sun-auto`,
   `-code_date`, `-history_date`, `-device_state`, `-window`, `-lock`,
   `-state`, `_override`), `mood(lcv2_uuid, mood_id)`,
-  `miniserver_diag(serial, kind)` with the four kinds; a module docstring
-  table mapping each to the fork source line. Fork formats are frozen.
-  Platform WPs may add **new** formats for entities the fork never had
+  `miniserver_diag(serial, kind)` with the four hub diagnostics —
+  `<serial>-loxone_keep_alive_sensor_uuid`, `<serial>-loxone_software_version_uuid`,
+  `<serial>-loxone_traffic_inbound`, `<serial>-loxone_traffic_outbound` — and a
+  module docstring table naming the spec section each shape comes from
+  (`storage-layout.md` §3). Those shapes are **frozen (takeover)**.
+  Two ids that look like they belong to that table do **not**: the legacy
+  notifications *sensor* is a `<state uuid>` id (the
+  `globalStates.notifications` state uuid, on the `sensor` platform), and no
+  legacy variant has a weather entity at all — so there is no frozen weather id.
+  Platform WPs add **new** formats for entities no legacy version had
   (e.g. `/access`, `/press`, `/entries`, `/level`, `/camera`,
   `/last_bell`, `/zone<id>`, `-cause_<name>`, `-locked`,
-  `<serial>-loxone_notifications`, `<serial>-loxone_weather`): provide
+  `<serial>-loxone_notifications`, `<serial>-loxone_weather` — the two serial
+  ones are new ids with no history, see §3's "New ids"): provide
   `NEW_SUFFIXES: dict[str, str]` (suffix → owning WP) that they extend
-  one line each, and a test that no new suffix collides with a fork one.
+  one line each, and a test that no new suffix collides with a frozen one.
 - `devices.py` (extend): `control_device_info(control, runtime)` and
   `contact_device_info(contact, runtime)`; device name = control name;
-  name stripping helper `strip_device_prefix(name, device_name)` (fork
-  `:1277-1294`); `via_device_id` from `runtime.hub_device_id`; never
+  name stripping helper `strip_device_prefix(name, device_name)` (`foundation.md` §2);
+  `via_device_id` from `runtime.hub_device_id`; never
   `async_get_device` (deprecated), only `async_get_device_by_identifier`.
   Duplicate-uuid guard hook: `def claim_unique_id(hass, platform, uid,
   entry_id) -> bool` returning True today (C.4 implements the guard and
@@ -179,10 +187,13 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   that platform, stores `async_add_entities` in
   `runtime.add_entities[platform]` for B.25, applies the
   `writes`/read-only rule and the `claim_unique_id` hook, catches **no**
-  broad exceptions (the fork had 78 `except Exception`).
+  broad exceptions (the legacy entity base swallowed them by the dozen).
   `const.py`: `PLATFORMS` with all of the above (lock/valve included with
   empty schemas; B.24 decides).
-- `tests/parity/entity_names.json` (copied verbatim from the fork),
+- `tests/snapshots/entity_names.json` — the frozen identity list, generated by a
+  small script from `docs/spec/entities/storage-layout.md` §3 and the platform
+  specs' identity sections (interface data a takeover must reproduce verbatim;
+  the spec is its source, and the script is reviewed against the spec rows), and
   `tests/parity/pending/<platform>.txt` generated by
   `scripts/gen_parity_pending.py` (one unique id per line, sorted), and
   `tests/parity/test_parity.py`: sets up the integration against the
@@ -192,7 +203,7 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   disabled-by-default; asserts every pending id is still absent (a WP that
   produces an id must also remove it from pending) and that pending files
   only contain ids from the snapshot. Records that a platform WP decides
-  not to reproduce (fork fiction, deliberate domain changes) move to
+  not to reproduce (an artefact the spec calls fiction, or a deliberate domain change) move to
   `tests/parity/declared_exceptions/<platform>.yaml` (one entry per unique
   id: `reason`, evidence tag and source, owning WP, decision record);
   `test_parity.py` asserts each declared id is absent and appears in no
@@ -216,10 +227,10 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 |---|---|---|---|---|
 | A `Code 200` reply never proves a write; read the state back | [O] | R4 §2.8 LL algebra | `async_send(verify=True)` | – |
 | `restrictions` bit 1/5 = read-only (internal/external); 0/4 = referenced only | [D] | R4 §2.9 | `writes` rule in `platform_setup` | `LC-B.5-1`: none in the house carry it? owner checks the house structure for any control with restrictions 1/5 (read-only inspection of the private file) |
-| `jLocked.locked` 0 none, 1 visu, 2 logic; commands to a locked control are refused | [D] v16 | R4 §2.9, fork `__init__.py:1468` | `control_locked` error | F#28 (ported in B.1) |
+| `jLocked.locked` 0 none, 1 visu, 2 logic; commands to a locked control are refused | [D] v16 | R4 §2.9, `foundation.md` §5 | `control_locked` error | F#28 |
 | Unique ids belong to the project, the serial to the hardware: keep them verbatim | decision | R8 §3 | `unique_ids.py` | – |
 | State unknown until the Miniserver confirms | design | proposal §3 rule 3 | `LoxoneEntity` | – |
-| Name stripping of a leading device name | [O] fork | `__init__.py:1277-1294` | `strip_device_prefix` | – |
+| Name stripping of a leading device name | [O] | `foundation.md` §2 | `strip_device_prefix` | – |
 
 ## Tests (real `hass`, fake Miniserver)
 
@@ -236,10 +247,12 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 - Command path: fake replies `Code 500` → `HomeAssistantError
   command_failed`; connection down → `not_connected`; timeout →
   `command_timeout`; success with read-back → no error, verified.
-- Unique ids: one parametrised test per fork format against literal
-  strings from `entity_names.json`.
+- Unique ids: one parametrised test per frozen shape against literal strings
+  from `entity_names.json`, including the hyphen/underscore/slash differences
+  §3's notes call out.
 - Devices: control device has `via_device_id` = hub, area from the room;
-  name stripping cases from fork `tests/test_entity_naming.py`.
+  name stripping cases from `foundation.md` §2: a name that starts with the
+  device name, one that is only the device name, one that merely contains it.
 - Parity: `test_parity.py` passes with every record pending (B.5 produces
   none) and the scaffold detects a produced-but-pending id (test with the
   dummy schema).
@@ -264,6 +277,12 @@ Any production schema or platform behaviour (B.6–B.24), dynamic add/remove
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - Platforms never parse raw structure dicts; they use `aioloxone` control
@@ -281,16 +300,16 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
 ## Report
 
 README §4.8, plus: the public names platform WPs will use, the pending
-file sizes per platform, the D13/D16 answers used, and any fork unique-id
-format you found that R1 §4.3 does not list.
+file sizes per platform, the D13/D16 answers used, and any unique-id shape you
+needed that no spec section lists (that is a spec gap — report it, do not invent
+an id in code).

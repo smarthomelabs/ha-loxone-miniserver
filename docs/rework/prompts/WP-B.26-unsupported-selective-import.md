@@ -17,8 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.26
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/00-rework-proposal.md` §5.1 items 14–15;
 `docs/rework/research/05-community-and-competitors.md` (differentiators 4
 and 6; `grep -n "differentiator" …`);
@@ -54,17 +53,38 @@ tolerant of unknown types"), §3 (the catalogue: what is supported);
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- No fork code: the fork drops unknown types silently (R5 differentiator
-  6). Use the fork's README "Supported functions" table
-  (`README.md:162-210`) and `docs/fork-vs-upstream.md` only as wording
-  references.
-- `custom_components/loxone/diagnostics.py:34-57` (`REDACT_KEYS`,
-  `_jsononly`): the redaction idea for the snippet; the new snippet comes
-  from the library anonymiser (A.15) if exported, else build a shape-only
-  summary here.
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- The **Entity inventory** section of every file in `docs/spec/entities/` — together
+  they are the supported-control list the docs page and the selective-import options
+  are built from; anything not in an inventory is unsupported and must be listed as
+  such, not dropped in silence.
+- `docs/spec/entities/foundation.md` §1 for how a control becomes an entity at all.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.5 `registry.unmatched_controls`, `platform_setup`, `ControlSchema`;
@@ -143,6 +163,12 @@ excluding single entities of a control (users disable entities in HA).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - No content from the owner's private structure file in tests or docs.
@@ -160,11 +186,10 @@ uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/gen_supported.py --check
 uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

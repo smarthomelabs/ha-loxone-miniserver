@@ -17,7 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-C.3
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/takeover-migration/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`, and in the fork
+`.agents/skills/ha-testing/SKILL.md`, and in this repository
 `docs/rework/research/08-domain-switch-workplan.md` §2.1 (all four sharp
 edges), §2.2 (Marketplace pattern), §2.3 "Adoption" steps 1–7 and
 "Idempotency", §2.4, §3 (decision A: verbatim ids).
@@ -33,6 +33,39 @@ and device labels. History and statistics are untouched because entity_ids
 do not change. The engine is idempotent and survives a crash at any step.
 
 ## Inputs
+### Specification sources (clean room — WP-R §3)
+
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
+
+- `docs/spec/entities/storage-layout.md` §2, §3 and §4 — the device identifiers, the
+  frozen unique ids (verbatim, including the hyphen/underscore/slash differences), the
+  legacy notifications sensor the engine must decide about, and exactly what a takeover
+  writes.
+- `docs/spec/entities/foundation.md` §1 — the identity the moved entities get here.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
+
 
 ### Research (R8; core paths are `home-assistant/core` at 2026.11.0b2 = dev `6c90c2b`)
 
@@ -105,7 +138,7 @@ do not change. The engine is idempotent and survives a crash at any step.
         new_config_entry_id=…, new_unique_id=uid_new if uid_new != uid else UNDEFINED)`.
      5. **Legacy issues**: `ir.async_delete_issue(hass, LEGACY_DOMAIN, id)` for
         every legacy issue whose id embeds `old_id`, plus `yaml_config_present`
-        (fork issue ids: R8 §1.1 "Repair issues" row).
+        (the stored issue ids: R8 §1.1 "Repair issues" row, `services-and-events.md` §4).
      6. **Persist**: `phase = "adopted"` via `async_update_entry`; create the
         `takeover_review` issue (C.5 fills its content; here create it with
         placeholders from a `scanner` stub) and `takeover_finish` (C.4 owns the
@@ -135,7 +168,7 @@ do not change. The engine is idempotent and survives a crash at any step.
 
 ## Tests (real `hass`, `hass_storage` + `load_registries=False`)
 
-Per variant (`fork_v5`, `upstream_v4`, `two_miniservers`, each also with
+Per variant (`legacy_v5`, `upstream_v4`, `two_miniservers`, each also with
 `customise`): boot with the C.1 storage, create the taken-over entry as C.2
 would (call the flow, not a hand-made entry, for at least one variant), set
 up against `fake_miniserver` serving the same `LoxAPP3.json`, then assert:
@@ -175,6 +208,12 @@ Finish and rollback flows (C.4), scanner content (C.5), shims (C.6), the
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, open PRs or post. No contact with the live Miniserver
   or the owner's HA.
 - Only public registry APIs; no writes to `.storage` files directly except
@@ -192,8 +231,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+L=~/github/aioloxone/src
 ```
 
 ## Report

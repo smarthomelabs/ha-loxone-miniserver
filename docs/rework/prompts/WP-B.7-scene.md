@@ -24,31 +24,55 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 ## Goal
 
 1. One `scene` entity per LCV2 mood, unique id `<lcv2 uuidAction>-<moodId>`
-   (fork format, `scene.py:144`), on the LCV2's device. Activating it sends
+   (`<uuidAction>-<moodId>`, frozen: `scene.md` §2; the id spelling is `LC-R.5a-8`),
+   on the LCV2's device. Activating it sends
    `changeTo/<moodId>` to the controller through the B.5 command path:
-   **no bus event** (the fork fired `loxone_send`, `scene.py:153`).
+   **no bus event** (a legacy scene fired `loxone_send` on the bus; the rewrite
+   sends the command and publishes nothing).
 2. The mood list comes from the LCV2's `moodList` **state** (runtime text
    state), not the structure file; moods that appear or disappear at runtime
-   add or remove scene entities live (the fork created them by listening
+   add or remove scene entities live (a legacy version created them by listening
    to `loxone_event`, `scene.py:127`). Off moods (0, 778) produce no scene.
 3. Pushbuttons with `details.type == 511` additionally get a `scene`
    entity (`pulse`) [D] (R4 S10). Decide the unique id and write it down;
    it is new, so it must not collide with the pushbutton's `button`
    (`<uuidAction>` in another domain is allowed; prefer `<uuidAction>` and
    document why).
-4. The option `generate_scenes` (fork default True) keeps its meaning
+4. The option `generate_scenes` (default True, `storage-layout.md` §1) keeps its meaning
    (defined in B.4's options flow).
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/scene.py:22-41` `parse_mood_list` (now in
-  `aioloxone.controls.lighting` after A.9), `:42-131` setup (mood
-  discovery via the bus, `generate_scenes`), `:132-156` `Loxonelightscene`.
-- Fork tests: `tests/test_lights.py` (scene parts), `tests/test_simple_platforms.py`
-  (search for `scene`), `tests/test_wp66_controls.py` (Pushbutton).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/scene.md` — what becomes a scene, the frozen identity, how a
+  scene activates, and what this rewrite does differently.
+- `docs/spec/entities/light.md` §6 for the moods themselves.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 `aioloxone.controls.lighting.LightControllerV2` (mood list, off ids),
@@ -67,7 +91,7 @@ B.25.
   text: moods use the mood name with `has_entity_name` and
   `name=<mood name>` taken from the Miniserver, not translated).
 - `tests/platforms/test_scene.py` + snapshot.
-- `tests/parity/pending/scene.txt` deleted if B.5 created it (the fork snapshot has **0**
+- `tests/parity/pending/scene.txt` deleted if B.5 created it (the frozen identity list has **0**
   scene records: its fixture carries no runtime `moodList`; parity here is
   the unique-id format, asserted by a unit test of the B.5 builder).
 
@@ -75,7 +99,7 @@ B.25.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| `moodList` is a runtime text state (JSON list of `{id, name, …}`) | [O] shape | R4 §3.1, fork `scene.py:22` | `parse_mood_list` (A.9) | – |
+| `moodList` is a runtime text state (JSON list of `{id, name, …}`) | [O] shape | R4 §3.1, `scene.md` §1 | `parse_mood_list` (A.9) | – |
 | Off moods 0 / 778 are not scenes | [I] 778 | F#29 | `OFF_MOOD_IDS` (A.9) | F#29 |
 | Pushbutton `type 511` is a scene | [D] | Structure File v17 Pushbutton details | A.9 `Pushbutton.is_scene` | LC-B.7-1 (volunteer with a scene pushbutton) |
 
@@ -105,6 +129,12 @@ The LCV2 `effect` list (B.6), LightsceneRGB scene select (B.17), central
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 No push/PR/tag/posting; no device contact; no `mcp__loxone__*`. Commits
 `feat(scene): …`; no AI attribution trailers
   (`AGENTS.md` rule 11).
@@ -120,10 +150,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # only if D2 floor <= 2026.8
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+L=~/github/aioloxone/src
 ```
 
 ## Report

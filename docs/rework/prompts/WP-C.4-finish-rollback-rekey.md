@@ -17,7 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-C.4
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/takeover-migration/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/research/08-domain-switch-workplan.md` §2.1 ("Old entries when
 the old code is uninstalled", "Disabling vs removing"), §2.5, §3 (the two
 guards), §7.2 R2/R4; R6 §6.5.
@@ -39,13 +39,45 @@ guards), §7.2 R2/R4; R6 §6.5.
    (R8 §3 guard 1, copied Loxone projects).
 
 ## Inputs
+### Specification sources (clean room — WP-R §3)
+
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
+
+- `docs/spec/entities/storage-layout.md` §4 (what a takeover writes, the snapshot,
+  rollback while the legacy entry exists) and §1 (what must never be rewritten).
+- `docs/spec/entities/services-and-events.md` §5 for the names that keep resolving
+  after the finish step.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
+
 
 ### Research and core behaviour
 
 - R8 §2.5 rollback order, exactly:
   1. remove the `loxone.*` service aliases and legacy event listeners
-     (otherwise the old integration's `has_service` guard, fork
-     `custom_components/loxone/__init__.py:301`, keeps our aliases and its
+     (otherwise the old integration's `has_service` guard, which returns early
+     when the domain already has the service, keeps its own handlers and drops our
      own services never register);
   2. `async_set_disabled_by(new_id, USER)` (unloads; entities leave
      `entity_sources`);
@@ -96,7 +128,7 @@ guards), §7.2 R2/R4; R6 §6.5.
 2. `takeover/rollback.py`: `async_rollback(hass, new_entry, snapshot)` holding
    the algorithm, separate from the flow for testability. Before step 5
    (re-enabling the legacy entry) set `data.takeover.phase = "rollback"` on
-   the new entry: the fork bridge 1.2.0 (C.8) refuses to set up a legacy
+   the new entry: the bridge release 1.2.0 (C.8) refuses to set up a legacy
    entry that a `loxone_miniserver` entry has taken over unless that phase
    is `"rollback"`. Keep the exact string; C.8 matches it.
 3. Issue lifecycle (in `takeover/adopt.py` or `takeover/issues.py`):
@@ -129,10 +161,11 @@ guards), §7.2 R2/R4; R6 §6.5.
   legacy entry, every moved entity and device still exists with the same
   ids, the snapshot is kept unless the second step says delete.
 - Rollback round trip per variant: registries equal the C.1 fixture except
-  `modified_at` (compare full dicts); the legacy entry loads with the fork
-  code present in `custom_components/loxone` of the test config (copy the
-  fork at `d266d8e` into a tmp `custom_components` via `hass.config.config_dir`
-  fixture, or a minimal stub integration with domain `loxone` that registers
+  `modified_at` (compare full dicts); the legacy entry loads against a **minimal
+  stub integration** with domain `loxone` in the test config dir (created here:
+  `hass.config.config_dir` fixture, a manifest, registered services and a no-op
+  setup — enough for core to load the entry again). Never copy another project's
+  integration into the test config; the registers
   `event_websocket_command` with the same `has_service` guard); aliases are
   removed **before** the old services register (assert
   `hass.services.has_service("loxone", "event_websocket_command")` is
@@ -164,6 +197,12 @@ rebuilding from `deleted_entities` (stretch for 1.1, R8 §7.2 R2).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, open PRs or post. No live Miniserver or owner HA.
 - Commits `feat(takeover): …`, `feat(config_flow): …`, `test(…)`; no AI attribution trailers
   (`AGENTS.md` rule 11).
@@ -177,12 +216,11 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py      # config_flow.py stays at 100 %
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
+L=~/github/aioloxone/src
 ```
 
 ## Report
 
 README §4.8, plus: the registry diff after a rollback (should be empty
-except `modified_at`), whether the legacy stub or the real fork code was
-used in the rollback test and why, and the exact repair texts.
+except `modified_at`), how the `loxone` stub integration was built for the
+rollback test, and the exact repair texts.
