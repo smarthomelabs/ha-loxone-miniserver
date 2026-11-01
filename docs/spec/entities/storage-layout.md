@@ -124,8 +124,6 @@ are reproduced **verbatim** by the new integration, on the new domain, with the 
 | `<serial>-loxone_keep_alive_sensor_uuid` | hub diagnostic: keepalive |
 | `<serial>-loxone_software_version_uuid` | hub diagnostic: firmware version |
 | `<serial>-loxone_traffic_inbound`, `<serial>-loxone_traffic_outbound` | hub diagnostics: message rates |
-| `<serial>-loxone_notifications` | hub notification event |
-| `<serial>-loxone_weather` | hub weather entity |
 
 Notes that matter for the migration tests:
 
@@ -135,11 +133,20 @@ Notes that matter for the migration tests:
 * Serial-bearing ids use the **raw serial**, no prefix, no hash.
 * A `<state uuid>`-based id carries no control uuid at all, so the adoption engine must
   map state uuid → parent control to know which device it belongs to.
+* The legacy notifications **sensor** is not the new notifications event entity. The
+  legacy sensor's unique id is the `globalStates.notifications` **state uuid** (the
+  `<state uuid>` row above, on the `sensor` platform); the new event entity uses a
+  serial-bearing id on the `event` platform (New ids below, `event.md` §1). C.3 adopts or
+  removes that legacy sensor deliberately — silently re-pairing it with the event
+  entity would move `sensor` history into a different platform and break both.
 
 ### New ids (no legacy counterpart, free to choose)
 
-`<uuidAction>/access` (NFC access event), `/press` (pushbutton event), `/entries`
-(tracker event), `/level` (alarm level event), `<uuidAction>-camera`,
+`<serial>-loxone_notifications` (notification event) and `<serial>-loxone_weather`
+(hub weather entity) are **new**: neither legacy variant has a notifications event nor
+any weather entity, so these ids have no history to keep and are free, not frozen.
+They join: `<uuidAction>/access` (NFC access event), `/press` (pushbutton event),
+`/entries` (tracker event), `/level` (alarm level event), `<uuidAction>-camera`,
 `<uuidAction>-last-visitor`, `<uuidAction>/zone<id>` (irrigation valve),
 `<uuidAction>-cause_<name>`, `<uuidAction>-locked`, `<uuidAction>/last_bell`. They are
 listed in one module with tests, so a later package cannot invent a second spelling.
