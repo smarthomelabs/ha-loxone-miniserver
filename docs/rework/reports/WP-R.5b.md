@@ -18,9 +18,9 @@ capture and research directories, named as such.
 
 | Area | Files | What |
 |---|---:|---|
-| `docs/rework/prompts/WP-B.3…WP-B.30`, `WP-C.1…WP-C.9` | 37 | `### Port from (fork at d266d8e)` replaced by `### Specification sources (clean room — WP-R §3)` pointing at the spec files, the Loxone documents, the plan documents and `LIVE-CHECKS.md`; clean-room rule first under `## Rules`; legacy paths, legacy prompt-archive pointers and legacy venv pointers removed; capture/research paths labelled for what they are |
+| `docs/rework/prompts/WP-B.3…WP-B.30`, `WP-C.1…WP-C.9` | 37 | `### Port from (fork at d266d8e)` replaced by `### Specification sources (clean room — WP-R §3)` pointing at the spec files, the Loxone documents, the plan documents and `LIVE-CHECKS.md`; clean-room rule under `## Rules`, first in all but `WP-B.10`; legacy paths, legacy prompt-archive pointers and legacy venv pointers removed; capture/research paths labelled for what they are |
 | `docs/rework/queue/RUN-B.3…30`, `RUN-C.1…9` | 37 | "Both are local git repositories with no remote" replaced by the true private-`origin` wording (agents never push, never open issues/PRs); the hard-coded HA-matrix venv shortcut replaced by a pointer to `prompts/README.md` §4.6; `RUN-C.8` rewritten for the legacy-bridge exception |
-| `LIVE-CHECKS.md` | 1 | every `**Fork code:**` bullet deleted, `**Settles:**` added for each open row (+ the two that were missed in the first pass), preamble corrected, +110/−95 lines |
+| `LIVE-CHECKS.md` | 1 | every `**Fork code:**` bullet deleted, `**Settles:**` added for each open row (+ the two that were missed in the first pass), preamble corrected, +113/−96 lines |
 | `docs/provenance/README.md`, `owner-patches/{NOTICE-clean-room.patch,guard-bash-push-policy.patch,guard-push-cases.sh}` | 4 | the gate explained with its measured baseline, and the two protected-file changes drafted as patches with a 25-case evidence script |
 | `.github/workflows/ci.yaml`, `.gitignore` | 2 | report-only `provenance` job; `/provenance/` ignored for report output |
 | `CHANGELOG.md` | 1 | `## Unreleased`: one Added bullet (gate + patches), three Changed bullets (prompts/cards, `LIVE-CHECKS.md`, remotes) |
@@ -50,6 +50,10 @@ ca545bc ci: run the provenance gate, report-only
   `automatic()` / `ventilation_set_timer_command`. The rules section now states the
   names the library actually ships — `command_timer` and `command_automatic` — and says
   plainly that a name not in `aioloxone`'s control model is not to be invented here.
+  The rules-section fix left one survivor: `:95`, in the older `### Code from
+  earlier WPs` block, still named `set_timer(...)` / `automatic()` until
+  `REVIEW-R.5b.md` F1 caught it; the re-run commit replaces them with the
+  shipped names.
 * **C interoperability.** The takeover packages no longer ask for the legacy
   integration's code or for a run of it. `WP-C.1` builds each `.storage` fixture by hand
   from `docs/spec/entities/storage-layout.md` §1–§3 (or takes an owner's anonymised
@@ -60,7 +64,7 @@ ca545bc ci: run the provenance gate, report-only
   variants renamed `FORK_V5` → `LEGACY_V5`, `fork_v5` → `legacy_v5`,
   `fork_v5_dr2026_10` → `legacy_v5_dr2026_10`. `WP-C.5`, `WP-C.6` and `WP-C.9` cite the
   spec sections for the names a takeover must keep resolving.
-* **B.5 carry-over.** Traffic entity ids are `<uuid>-loxone_traffic_inbound` /
+* **B.5 carry-over.** Traffic entity ids are `<serial>-loxone_traffic_inbound` /
   `_outbound`; the legacy notifications sensor keeps `globalStates.notifications`'
   state uuid as its id; no frozen weather id is claimed; `<serial>-loxone_notifications`
   and `<serial>-loxone_weather` are marked **new**, not parity.
@@ -87,7 +91,7 @@ grep -niE 'fork|d266d8e|PyLoxone|pyloxone|JoDehli' LIVE-CHECKS.md
 | `LIVE-CHECKS.md` | **0 lines**, 0 `Fork code:` bullets, 25 `Settles` bullets over 29 `F#` rows (4 closed rows carry a dated result instead) |
 | `### Port from (fork at …)` sections left in scope | 0 (37 `Specification sources (clean room — WP-R §3)` sections in their place) |
 | pointers to the legacy project's `docs/review/…` live-check log | 0 in the amended files (B.19 → `F#31`, B.20 → `F#1`/`F#33`/`LC-R.5a-12`, B.21 → `F#5,F#6,F#7,F#14`) |
-| legacy venv paths (`…/.venv`, `Caches/pyloxone/venv-*`) | 0 in the amended files and cards |
+| legacy venv paths (`…/.venv`, `Caches/pyloxone/venv-*`) | 0 hard-coded legacy paths; 2 relative to `$L`, in the `WP-C.8` exception (`WP-C.8:193`, `RUN-C.8:77`) |
 | "repositories with no remote" in the amended cards | 0; 19 still sit in `RUN-A.*`, `RUN-B.1/B.2`, `RUN-C.10` (out of scope, §6) |
 
 ## 4. Verification
@@ -180,13 +184,13 @@ commands and the five-step flip to blocking in R.4.
 | 2 | Decide the canonical push pattern: this superset, or the library's shorter `01-guard-push-policy.patch`. `guard_bash.sh` is byte-identical in both repositories, so whichever lands second should be replaced by the first | owner |
 | 3 | Whether an orchestrator may ever fast-forward `main` (WP-R §7.2). If yes, AGENTS.md rule 10 and the guard change in one commit; if no, delete the commented block and this line | owner |
 | 4 | Set `PROVENANCE_REFERENCE_URL`/`_REV` + deploy key, or accept that the similarity scan is local-only until then. Note D3 blocks both: CI cannot clone a private `smarthomelabs` repository with the default token, which also affects the `../aioloxone` checkout in five existing jobs | owner |
-| 5 | Rename `WP-C.8-fork-bridge-1.2.0.md` → `WP-C.8-legacy-bridge-1.2.0.md` and fix its two references (`prompts/README.md` line 102, `RUN-C.8.md` line 39), plus `queue/QUEUE.md`'s row "Fork bridge release 1.2.0 \| PyLoxone (the old fork)" | agent |
+| 5 | Rename `WP-C.8-fork-bridge-1.2.0.md` → `WP-C.8-legacy-bridge-1.2.0.md` and fix its two references (`prompts/README.md` line 102, `RUN-C.8.md` line 52), plus `queue/QUEUE.md`'s row "Fork bridge release 1.2.0 \| PyLoxone (the old fork)" | agent |
 | 6 | `docs/rework/prompts/README.md` §1/§4 still describes fork-porting conventions, the legacy evidence table ([O]/[R] rows name the legacy log and its `docs/review/` path) and the legacy venvs in §4.6; `queue/REVIEW-template.md` still says "local, no remote" | agent |
 | 7 | The same two stale lines in `RUN-A.*`, `RUN-B.1`, `RUN-B.2`, `RUN-C.10` (19 occurrences) | agent |
 | 8 | `WP-A.*` prompts (A.1–A.16) still carry `### Port from (fork at d266d8e)` sections and legacy `docs/review/…` live-check pointers; the A wave is finished, so the honest fix is a header saying those pointers are history, not a rewrite | agent |
 | 9 | `docs/rework/research/01…09` still cite legacy file paths; the amended prompts already say to read them for Home Assistant findings only. R.2-style stripping, or a banner on each | agent |
 | 10 | Spec fixes F1–F10 from `REVIEW-R.5a-pass2.md` (F1 blocks C.6), and the `F#17` renumbering with its spec citations | agent (R.2) |
-| 11 | Reconcile `tests/snapshots/entity_names.json` vs `tests/parity/` for B.5/B.30/C.7, then make the prompts say one thing | agent (R.4) |
+| 11 | Reconcile `tests/snapshots/entity_names.json` vs `tests/parity/` for B.5/B.30/C.7, then make the prompts say one thing; include `WP-B.5:161-163` (`REVIEW-R.5b.md` F8): its new-id examples list `/camera` and omit `-last-visitor`, while `camera.md` §1 and `storage-layout.md` §3 freeze `<uuidAction>-camera` and `<uuidAction>-last-visitor` — settle it there so the B.22 worker is not forced to pick between B.5's table and the spec | agent (R.4) |
 | 12 | CI baseline to zero: integration allow-list + term subset, drop `--report-only`, drop `continue-on-error`, reword `const.py`'s `LEGACY_DOMAIN` comment and the four test comments | agent (R.4) |
 
 ## 9. Owner questions this package could not answer
