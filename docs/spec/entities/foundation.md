@@ -24,7 +24,7 @@ use.
 | `<light-controller uuid>-<mood id>` | One scene per light-controller mood | Mood id as it appears in the mood list (usually a decimal string) |
 | `<serial>-loxone_keep_alive_sensor_uuid` | Hub: last state message received | |
 | `<serial>-loxone_software_version_uuid` | Hub: firmware version | |
-| `<serial>-loxone_traffic_in`, `<serial>-loxone_traffic_out` | Hub: message rate | |
+| `<serial>-loxone_traffic_inbound`, `<serial>-loxone_traffic_outbound` | Hub: message rate | the id suffix is `inbound`/`outbound`, not the display direction |
 
 Any new entity the legacy code never had (access reads, camera, weather,
 notifications) picks a **new** suffix and registers it in the new-suffix table,

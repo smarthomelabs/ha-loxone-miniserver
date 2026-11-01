@@ -185,8 +185,8 @@ set of credential-carrying states cannot be sourced from the document → `F#21`
 |---|---|---|---|
 | Last state message | `<serial>-loxone_keep_alive_sensor_uuid` | timestamp, diagnostic | **disabled** |
 | Firmware version | `<serial>-loxone_software_version_uuid` | diagnostic | enabled |
-| Messages in | `<serial>-loxone_traffic_in` | measurement, `msg/min`, 1 decimal, diagnostic | enabled |
-| Messages out | `<serial>-loxone_traffic_out` | measurement, `msg/min`, 1 decimal, diagnostic | enabled |
+| Messages in | `<serial>-loxone_traffic_inbound` | measurement, `msg/min`, 1 decimal, diagnostic | enabled |
+| Messages out | `<serial>-loxone_traffic_outbound` | measurement, `msg/min`, 1 decimal, diagnostic | enabled |
 
 * All four sit on the hub device and need the serial for a stable id; without a
   serial they are not created.
