@@ -326,8 +326,8 @@ redacted everywhere.
   payload is the reliable authentication marker, change the trigger (one place) to
   that stream.
 - **Confirmed meanwhile:** `lastcode`/`lasttag` are treated as credentials and are
-  *not* published as state, attribute or event payload (the credential rule; a test
-  here enforces it).
+  *not* published as state, attribute or event payload (the credential rule; no
+  test exists yet — enforcement lands with `WP-B.16` and `WP-C.6`).
 - **Result:** open.
 
 ### F#22. light: LightsceneRGB colour authority, write commands and scene shape (WP-6.10, PS-27)
