@@ -204,3 +204,43 @@ commands and the five-step flip to blocking in R.4.
 3. `docs/spec/entities/storage-layout.md` keeps `PyLoxone (<host>)` as a *stored title*
    value a takeover may re-title. That string is data, not a citation; the citation lint
    flags it. Confirm it stays verbatim (R.4 would then allow-list that one line).
+
+## 10. Re-run — fixes for the first review (`REVIEW-R.5b.md`)
+
+Re-run after the first review returned **NOT MERGED** with one blocking finding.
+Four commits on top of `3391fd7`, history not rewritten, nothing pushed or
+merged; `ci.yaml` untouched by them. Per finding:
+
+* **F1 (blocking)** — `WP-B.10:95` now names the shipped builders
+  `command_timer` / `command_preset` / `command_automatic` (re-verified
+  read-only against `aioloxone` `main`: `controls/climate.py:2084/:2088/:2103`;
+  no `set_timer`/`automatic` anywhere in `src/`). The whole-file grep leaves
+  only the prohibition sentence at `:157` ("there is no `set_timer()` or
+  `automatic()`"), which is the N6 rule itself.
+* **F3** — `LIVE-CHECKS.md` F#21 now reads "(the credential rule; no test
+  exists yet — enforcement lands with `WP-B.16` and `WP-C.6`)". Verified:
+  `lastcode`/`lasttag` appear in no test, and both named packages carry the
+  guarantee with a test.
+* **F4** — §2 B.5 bullet: traffic ids are `<serial>-loxone_traffic_inbound` /
+  `_outbound`, not `<uuid>-`.
+* **F5** — §3 venv row now reads "0 hard-coded legacy paths; 2 relative to
+  `$L`, in the `WP-C.8` exception (`WP-C.8:193`, `RUN-C.8:77`)".
+* **F6** — `LIVE-CHECKS.md` is `+113/−96` over the branch (re-measured with
+  `git diff --numstat` from the merge-base); follow-up #5's pointer now says
+  `RUN-C.8.md` line 52.
+* **N6 note (review §5 step 3)** — §2 now records that the rules-section fix
+  left `:95` behind until review caught it.
+* **F7** — changelog softened: the clean-room rule is first in every prompt
+  but `WP-B.10`, which leads with the library-names rule; the §1 scope table
+  carries the same correction.
+* **F8** — named in follow-up #11 (`WP-B.5:161-163` lists `/camera` and omits
+  `-last-visitor` against `camera.md` §1 / `storage-layout.md` §3), so the
+  B.22 worker does not rediscover it.
+* **F2** — deliberately unchanged: the `ci.yaml` hunk stays and the owner
+  ratifies it in the merge message (review §3.2, accepted option).
+* **F9** — skipped as not mechanical: the review marks it informational and
+  only "considers" a hedge; phrasing a forward reference to a client class
+  that has not landed is a prompt-author decision, not a one-line citation fix.
+
+Verification of this re-run: `uv sync --frozen` pass; `uv run pytest -q` 78
+passed, 24 skipped, coverage 100 %; `uv run prek run --all-files` 16/16.
