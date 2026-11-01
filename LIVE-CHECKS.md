@@ -771,6 +771,34 @@ grep for the id, do not assume a missing number means a missing row.
 - **Why it matters:** the whole entity set for that input depends on the type string.
 - **Result:** open. Bundle with `F#18`.
 
+### LC-R.5a-17. valve: irrigation — which `select` argument opens which zone
+
+- **Blocking:** yes (the open action sends a command; an off-by-one waters a zone
+  the owner never named, and the wrong "close" can mean deactivate-all).
+  Owned by: WP-B.24 (valve)
+- **Spec:** `docs/spec/entities/valve.md` §zone numbering; §open, closed, opening
+- **The doubt:** `zones[].id` and `currentZone` are zero-based (`0` is the first
+  zone, `-1` off, `8` all), while the documented `select` argument list starts at
+  `0 - Deactivate all` and ends at `9 - Activate all`. The spec sends
+  `select/{id+1}` [I]: the document never puts a zone's id and its select
+  argument side by side, and if the raw id were the argument, `select/0` would
+  mean both "the first zone" and "deactivate everything" at once.
+- **Observe first (read-only):** record the `zones` state (ids and names) and
+  `currentZone` while running each zone once from the Loxone app.
+- **Test (owner runs it):** from HA open each configured zone in turn (short
+  durations), and confirm in the app that the zone which runs is the one whose
+  valve was pressed; then "close" a zone that is not active (nothing may
+  change), then close the active one (`stop`).
+- **Pass:** every valve opens its own zone; `stop` only ever affects the running
+  zone; after a close `currentZone` is `-1` (or the next scheduled zone).
+- **Fail:** the neighbour of the pressed zone runs → correct the id→argument
+  mapping in the one valve command helper and pin the true mapping here; a
+  valve that deactivates everything → the id premise is wrong, re-open the
+  unique-id scheme too.
+- **Why it matters:** irrigation commands water physical zones; a systematic
+  off-by-one is invisible until the lawn or the beds show it.
+- **Result:** open.
+
 ### LC-R.5a-4. media_player: audio zone — power stream, the `-1` sentinels, external volume, `tts`
 
 - Owned by: WP-B.21 (media_player); answers part of `F#5`

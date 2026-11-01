@@ -4,36 +4,59 @@ One control: the irrigation controller, which opens one zone at a time. Sources:
 Structure File v17 `Irrigation` p. 85–87. The legacy fork had no valve platform.
 Shared rules: `foundation.md`.
 
-## 1. Entity inventory
+## 1. Entity inventory and zone numbering
 
 | Control | Entity | Unique id | Device | Default |
 |---|---|---|---|---|
 | `Irrigation`, one per configured zone | one valve, name = the zone's own name | `<uuidAction>/zone<id>` | the irrigation control | enabled |
 
-Zone names and durations come from the control's `zones` state: a JSON array of objects
-with `id` (starting at zero), `name`, `duration` in seconds, and `setByLogic` when the
-duration is driven by logic [D] p. 86. The zone list is parsed once per push; a zone
-that disappears from the list has its entity removed by the dynamic-device rules
-(`foundation.md` §11), not left as a dead card.
+**Zone id**, written *z* in this file, is the zero-based `id` from the control's
+`zones` state: a JSON array of objects with `id` (starting at zero), `name`,
+`duration` in seconds, and `setByLogic` when the duration is driven by logic
+[D] p. 86. That zero-based id is the integration's **only** zone numbering: it
+names the unique id (`zone0` is the first zone), it is what `currentZone`
+reports, and every other zone number is derived from it. The zone list is
+parsed once per push; a zone that disappears from the list has its entity
+removed by the dynamic-device rules (`foundation.md` §11), not left as a dead
+card.
+
+Three numberings exist around this control and implementers must not mix them
+up: the Structure File names zones for people one-based ("Zone 1" is what the
+first entry of `zones` will be called in the app), `zones[].id` and
+`currentZone` are zero-based, and the `select` command takes its own argument
+list (§2). Only *z* is used in entity ids, states and code.
 
 One valve per **zone**, not one per controller: the controller's own state ("which zone
 is open") is not something a Home Assistant user wants to open and close.
 
 ## 2. Open, closed, opening
 
-The control reports which zone is active [D] p. 86: `currentZone` is `-1` off, `0` =
-zone 1, `1` = zone 2, …, `8` = all active. "Irrigation is running when `currentZone` is
-not -1" [D] p. 86 — that sentence is the definition of *open* for every zone entity.
+`currentZone` names the active zone in the same zero-based numbering as
+`zones[].id`: `-1` means none, `0` is the first zone (the document labels it
+"Zone 1"), `1` the second, …, `8` means all zones are active together
+[D] p. 86. "Irrigation is running when `currentZone` is not -1" [D] p. 86 —
+that sentence is the definition of *open* for every zone entity.
 
-| Question | Rule | Evidence |
+The `select` command does **not** take *z* directly. Its documented argument
+list is `0 - Deactivate all`, then the individual zones, then
+`9 - Activate all` [D] p. 86: an argument space in which `0` is already taken
+by a whole-system action, so the first zone cannot be argument `0`. Opening
+the zone with id *z* therefore sends **`select/{z+1}`**. [I] the +1 mapping is
+inferred from that argument table — the document never writes a zone's id and
+its select argument side by side → `LC-R.5a-17`, which settles it on hardware.
+
+| Question | Rule (*z* = the zone's zero-based id) | Evidence |
 |---|---|---|
-| Is zone *n* open? | `currentZone` equals *n*, or `currentZone` is `8` (all zones) | [D] p. 86 |
-| Open zone *n* | `select/<n>` | [D] p. 86: "Activate a zone manually … Activates the zone until stopped" |
-| Close zone *n* | `stop` — **and only when this zone is the active one** | [D] p. 86: "Stops running irrigation" |
-| Close everything | `select/0` deactivates all (the documented argument `0` in the `select` list) or `stop` | [D] p. 86 |
+| Is this zone open? | `currentZone` equals *z*, or `currentZone` is `8` (all at once) | [D] p. 86 |
+| Open this zone | `select/{z+1}` | [D] p. 86: "Activate a zone manually … Activates the zone until stopped"; the id→argument mapping [I] → `LC-R.5a-17` |
+| Close this zone | `stop` — **and only when this zone is the active one** | [D] p. 86: "Stops running irrigation" |
+| Close everything | `stop`; `select/0` (deactivate all) is an explicit whole-system action (`services-and-events.md`), never a valve command | [D] p. 86 |
 | Position | none — `reports_position` is false | the control reports a zone index, not a percentage |
 | Device class | water | — |
 
+* `select/0` is **never** "close the first zone": it deactivates every zone.
+  A per-zone valve only ever sends `select/{z+1}` and `stop`, so the first
+  zone's id (`0`) cannot collide with it.
 * Closing a zone that is not the active one is a **no-op with an explanation**, not a
   `stop`: sending `stop` while zone 3 is running because the owner pressed "close" on
   zone 1 shuts off the irrigation the owner did not touch. The error text names the
@@ -81,7 +104,7 @@ logic") and `rainTime` ("total seconds it was raining in the last 24 hours").
 
 | Question | Tag | Entry |
 |---|---|---|
-| `select/<n>` per-zone activation and `stop` semantics on hardware | [D] + confirm | `LC-R.5a-3` (same irrigation/valve command family as ventilation stop: both are "does this documented word behave as documented") |
+| The `select/{z+1}` id→argument mapping, per-zone activation and `stop` semantics on hardware | [D] + confirm | `LC-R.5a-17` (only hardware lines up the zone ids, `currentZone` and the `select` argument list; `LC-R.5a-3` is the ventilation `stop` check and cannot answer this) |
 | Whether `currentZone` 8 ("all active") is reachable on the owner's controller | [I] | `LC-R.5a-10` |
 | Whether a zone valve should also expose the duration as a number entity | [I] | `LC-R.5a-11` |
 
