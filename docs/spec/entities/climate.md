@@ -1,11 +1,17 @@
 # climate (WP-B.9)
 
-Room controllers (`IRoomControllerV2`, and the legacy `IRoomController`) and
-air-conditioning controls (`AcControl`). Sources: Structure File v17 —
-`IRoomControllerV2` p. 84–86, the room-controller family p. 78–83, `AcControl`
-p. 45–46. Live checks: `F#4` (legacy controller modes, open), `F#27` (command
-casing, confirmed), `F#26` (override reasons), `F#32` (schedule preset during an
-override).
+Room controllers (Intelligent Room Controller v2, and the legacy generation)
+and air-conditioning controls. Sources: Structure File v17 — Intelligent Room
+Controller v2 p. 72–78, Intelligent Room Controller p. 79–81, `ACControl`
+p. 150–153. Live checks: `F#4` (legacy controller modes, open), `F#27` (command
+casing, confirmed), `F#26` (override reasons), `F#32` (schedule preset during
+an override), `LC-R.5a-18` (AC type string and mode ids).
+
+* **Type-name caution** for the air-conditioning control: the Structure File
+  heads its section `ACControl`; the older integrations filtered on
+  `AcControl`. Which spelling real structure files carry decides whether any
+  AC entity is created at all — a silent feature loss if it never matches, the
+  same risk `button.md` flags for its rocker input → `LC-R.5a-18`.
 
 One climate entity per control, unique id `<uuidAction>`, main entity on the
 control's device. Sub-entities (override reason, comfort temperatures) are
@@ -15,7 +21,7 @@ sensors — see `sensor.md`.
 
 ### 1.1 Operating mode and HVAC mode
 
-Documented operating modes (`states.operatingMode`) [D] p. 84–85:
+Documented operating modes (`states.operatingMode`) [D] p. 73–74:
 
 | Value | Meaning | HVAC mode |
 |---|---|---|
@@ -34,7 +40,7 @@ Documented operating modes (`states.operatingMode`) [D] p. 84–85:
 * Read: an *automatic* operating mode that is not currently overridden reads as
   `auto`; mode 3 that **is** overridden reads as `heat_cool` (the override makes
   it a manual target pair); otherwise the table above.
-* Write: `setOperatingMode/{value}` [D] p. 85. `auto` maps to the operating mode
+* Write: `setOperatingMode/{value}` [D] p. 78. `auto` maps to the operating mode
   the user configured as their automatic mode (an entry option), because 0 is not
   always what the user means by "automatic". If a mode has no documented code,
   nothing is sent and the reason is logged — an unmapped mode must not silently
@@ -46,9 +52,9 @@ Documented operating modes (`states.operatingMode`) [D] p. 84–85:
 
 `states.activeMode` is a single number: below 112 it is one of
 0 = economy, 1 = comfort, 2 = building protect (frost/heat protection),
-3 = manual, 4 = off; 14 = fixed, and 112 plus an offset encodes a **dynamic
-fixed** value where the fractional part carries the fixed temperature [D]
-p. 84–85. Values ≥ 112 decode as "fixed dynamic" with the remainder divided by
+3 = manual, 4 = off [D] p. 73; 14 = fixed, and 112 plus an offset encodes a
+**dynamic fixed** value where the fractional part carries the fixed temperature
+[I] (codes beyond 0–4 are not in the document) → `F#32`. Values ≥ 112 decode as "fixed dynamic" with the remainder divided by
 2560 to recover the temperature [I] the exact encoding is inferred from
 documented examples → `F#32`.
 
@@ -67,13 +73,13 @@ active mode, and a dual-mode controller has a heating and a cooling target.
 | building protect | `frostProtectTemperature` | `heatProtectTemperature` |
 | manual / fixed | the manual or fixed value | the same value |
 
-[D] p. 84–85 for the state names; the offset arithmetic [I] → `F#32`.
+[D] p. 75 for the state names; the offset arithmetic [I] → `F#32`.
 
 * Step: 0.5 °C. Limits: the controller's own documented comfort range; where a
   structure file gives none, use a wide plausible span (5–40 °C) and treat
   reading them from the device as the goal, not a hard-coded pair. [I] the
   fallback span → `LC-R.5a-15`.
-* Writes [D] p. 84–85: `setComfortTemperature/{t}`,
+* Writes [D] pp. 77–78: `setComfortTemperature/{t}`,
   `setComfortTemperatureCool/{t}`, `setAbsentMinTemperature/{offset}`,
   `setAbsentMaxTemperature/{offset}`, `setecoplusmintemperature/{t}`,
   `setecoplusmaxtemperature/{t}`, `setManualTemperature/{t}`,
@@ -94,9 +100,9 @@ active mode, and a dual-mode controller has a heating and a cooling target.
 
 * The controller's timer modes (`details.timerModes`, a JSON list of
   `{id, name}`) are the presets, plus one permanent preset for **returning to
-  schedule** [D] p. 84. Activating a timer-mode preset sends
+  schedule** [D] p. 72. Activating a timer-mode preset sends
   `override/{modeId}`; activating "schedule" ends the current override.
-* Returning to schedule [D] p. 84–85: if the controller is overridden, send
+* Returning to schedule [D] p. 77 for the stop command: if the controller is overridden, send
   `stopOverride` (which stops the override and leaves the operating mode alone);
   if it is not overridden, send `setOperatingMode/0` so that the preset always
   does something. Accepted trade-off: from automatic-heating-only or
@@ -125,10 +131,11 @@ active mode, and a dual-mode controller has a heating and a cooling target.
 
 ## 2. Legacy room controller (`IRoomController`)
 
-Modes [D] p. 78–83: 0 automatic (heating or cooling by schedule), 1/2 automatic
+Modes [D] p. 80: 0 automatic (heating or cooling by schedule), 1/2 automatic
 and currently heating/cooling (read-only states), 3 automatic heating,
 4 automatic cooling, 5 manual heating, 6 manual cooling. There is **no off mode**:
-"off" is the *service* mode 1 ("heating and cooling off") [D].
+"off" is the *service* mode 1 ("heating and cooling off") [D] p. 80, written
+through the `service` command [D] p. 81.
 
 | Home Assistant mode | Write |
 |---|---|
@@ -154,17 +161,22 @@ is assumed.
 - This whole family is unverified on hardware; if `F#4` cannot be run, **ship
   the legacy controller read-only** rather than with guessed writes.
 
-## 3. Air-conditioning control (`AcControl`)
+## 3. Air-conditioning control (`ACControl`)
 
-* On/off comes from the `status` state (non-zero = on); `mode` selects the
-  operation: 1 automatic, 2 heating, 3 cooling, 4 drying, 5 fan-only [D] p. 45–46.
-* Write: `on` then `setMode/{code}`; `off` for off. [D] p. 45–46 for the command
-  words; the code table is the read table.
+* On/off comes from the `status` power state [D] p. 151 (non-zero = on). The
+  document says `mode` is the "active mode (1-5)" [D] p. 151 but never names
+  the five; the conventional reading — 1 automatic, 2 heating, 3 cooling,
+  4 drying, 5 fan-only — is [I] → `LC-R.5a-18`. Whatever the ids mean, the
+  names the control itself publishes in `operatingmodes` are what the UI
+  shows [D] p. 151.
+* Write: `on` then `setMode/{code}`; `off` for off [D] pp. 152–153; the code
+  table is the read table.
 * Target temperature from `targetTemperature`, current from `temperature`,
-  step 0.5, write `setTarget/{t}` [D].
+  step 0.5, write `setTarget/{t}` [D] pp. 152–153.
 * Fan and swing options are **lists the control itself publishes**: the
-  `fanspeeds` and `airflows` states carry JSON arrays of `{id, name}` [D]
-  p. 45–46. Parse them once from the pushed value; the option list must not be
+  `fanspeeds` and `airflows` states carry JSON arrays of the configured names
+  [D] p. 151; whether the entries are plain names or `{id, name}` objects is
+  [I] → `LC-R.5a-18`. Parse them once from the pushed value; the option list must not be
   re-parsed per state update, and a control that publishes no list offers no fan
   or swing feature. Selecting one writes `setFan/{id}` and the airflow command
   for the chosen id [D].
@@ -187,6 +199,7 @@ attributes, not handed out as a raw string.
 | Override-reason codes beyond the documented set | [I] | `F#26` |
 | Command casing | [O] case-insensitive | `F#27` |
 | Fallback temperature span when the structure file gives none | [I] | `LC-R.5a-15` |
+| AC control type string (`ACControl` vs `AcControl`), mode 1–5 meanings, fan/airflow list shape | [I] | `LC-R.5a-18` |
 
 ## 6. Improvements
 

@@ -799,6 +799,36 @@ grep for the id, do not assume a missing number means a missing row.
   off-by-one is invisible until the lawn or the beds show it.
 - **Result:** open.
 
+### LC-R.5a-18. climate: AC control — the real type string and what modes 1–5 mean
+
+- **Blocking:** yes (if the filter string matches nothing, no AC entity can exist;
+  and the mode ids drive `setMode` writes). Owned by: WP-B.9 (climate)
+- **Spec:** `docs/spec/entities/climate.md` §type-name caution; §air-conditioning
+  control
+- **The doubt:** the Structure File heads its AC section `ACControl`; the older
+  integrations filtered on `AcControl`, and no capture shows which spelling real
+  structure files carry. The document numbers the modes "active mode (1-5)"
+  without naming them; the spec's reading (1 automatic, 2 heating, 3 cooling,
+  4 drying, 5 fan-only) is [I]. The document also only says `fanspeeds`/`airflows`
+  are "JSON-array with configured … names"; whether the entries carry ids is
+  unrecorded.
+- **Observe first (read-only):** list every distinct `Type` string in the structure
+  file (this also feeds the `EIBDimmer` question in `light.md`); on an AC control,
+  set each mode from the Loxone app and record `mode`, `operatingmodes`,
+  `fanspeeds` and `airflows` raw.
+- **Test (owner runs it):** after implementation, switch modes from HA and confirm
+  the app shows the same mode; confirm the fan/swing dropdowns match the app's
+  lists.
+- **Pass:** the filter string matches the structure file, each HA mode lands on the
+  same app mode, and the lists parse with ids.
+- **Fail:** wrong spelling → correct the one control-type constant; an id lands on
+  the wrong mode → replace the [I] table with the observed mapping and pin it here;
+  plain-name lists → the option ids come from position, and the mapping rule is
+  recorded here.
+- **Why it matters:** a mismatched type string silently drops a whole control
+  family; a wrong mode table writes heating when the owner asked for cooling.
+- **Result:** open.
+
 ### LC-R.5a-4. media_player: audio zone — power stream, the `-1` sentinels, external volume, `tts`
 
 - Owned by: WP-B.21 (media_player); answers part of `F#5`
@@ -881,10 +911,14 @@ grep for the id, do not assume a missing number means a missing row.
   and which meter register is energy vs power) comes from the state's name and unit,
   not from a documented field; the message-centre severity mapping (which of the
   pushed severities are warnings vs errors vs alarms) and the request verb the spec
-  uses to ask for the message list are [I].
+  uses to ask for the message list are [I]. Also settle here, in the same session:
+  the raw value of the `changed` counter (the document calls it a "Unixtimestamp",
+  the spec follows `F#21` in reading 2009-epoch milliseconds — one raw sample
+  decides), and whether the section really holds one control per message category.
 - **Observe first (read-only):** for each meter/percent control on the installation,
   record the state names, units and `details` the server pushes; trigger one warning
-  and one error in the message centre and record the pushed payload keys.
+  and one error in the message centre and record the pushed payload keys, plus one
+  raw `changed` value (before and after triggering).
 - **Test (owner runs it):** after implementation, compare each entity's device class
   and unit with the Loxone app's own label for the same number, and confirm HA shows
   the warning and error at sensible severities.

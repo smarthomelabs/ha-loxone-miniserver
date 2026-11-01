@@ -161,10 +161,15 @@ empty string means unlocked. [D] `SF17` (locking of controls).
 * The error sentinel: a numeric state whose value is exactly `-1` means
   "no reading" and maps to `unknown`, not to −1. [D] the Miniserver's error
   value; [O] confirmed for meter registers in the 2026-09-10 baseline sweep.
-* The Loxone internal epoch: a *counter of milliseconds since
-  2009-01-01T00:00:00Z* (used by the Message Center's change counter). Do not
-  confuse it with NFC timestamps, which are **Unix** milliseconds. [D]/[O] —
-  `F#21`; a wrong epoch put a 2026 event in 2065.
+* Two epochs coexist. The **Loxone epoch** counts from 2009-01-01T00:00:00Z
+  and appears as seconds in override timers [D] p. 74 ("Seconds since 2009")
+  and as the unit of the message centre's `changed` counter: the document
+  calls that one a "Unixtimestamp" [D] p. 15, but the recorded evidence has
+  it on the 2009 epoch in **milliseconds** [O] `F#21` — do not "fix" it to
+  Unix on the strength of the document's wording alone; `LC-R.5a-10` records
+  the raw value. **Unix** time appears where the document says so explicitly,
+  e.g. the NFC reader's `codeDate`/`historyDate` in **milliseconds**
+  [D] p. 90. Mixing the families put a 2026 event in 2065.
 
 ## 7. 0/1 and text state decoding — the shared decoder
 

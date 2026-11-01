@@ -3,10 +3,10 @@
 Numeric, text and enum sensors, meters and the diagnostic sensors of the
 Miniserver itself. Sources: Structure File v17 — `msInfo` p. 9, `InfoOnlyAnalog`
 p. 70, `InfoOnlyText` p. 71, `Status` p. 125, `Meter` p. 101, `EnergyManager`
-p. 60, `EnergyManager2` p. 61, `PowerUnit` p. 143, `Wallbox` p. 66,
+p. 60, `EnergyManager2` p. 61, `PowerUnit` p. 143, `Wallbox` (Gen 1) p. 41–42,
 `PresenceDetector` p. 113, `Tracker` p. 134, `WindowMonitor` p. 142,
-`IRoomControllerV2` p. 84–86, `ClimateController` p. 50–51, and the message
-centre section p. 20–22. Live checks: `F#17` (tracker payload), `F#19` (meter
+Intelligent Room Controller v2 p. 72–78, `ClimateController` p. 45–48, and
+the `messageCenter` section p. 14–15. Live checks: `F#17` (tracker payload), `F#19` (meter
 registers), `F#21` (NFC timestamps), `F#23` (presence sub-readings), `F#25`
 (status icon payload), the 2026-09-10 baseline sweep (meter registers).
 
@@ -51,7 +51,7 @@ registers), `F#21` (NFC timestamps), `F#23` (presence sub-readings), `F#25`
 `Meter` and the newer metering controls (`EnergyManager`, `EnergyManager2`,
 `PowerUnit`, `Wallbox`) expose the same register set; only the registers the
 control actually advertises as states become sensors. [D] p. 101 (Meter),
-p. 60–61, p. 143, p. 66; live check `F#19`.
+p. 60–61, p. 143, p. 41–42; live check `F#19`.
 
 | Register | Meaning | Name | Device class | State class | Format detail |
 |---|---|---|---|---|---|
@@ -100,16 +100,17 @@ p. 60–61, p. 143, p. 66; live check `F#19`.
 * Window-monitor contact position: options `closed` / `tilted` / `open`,
   translated (`translation_key`), unique id `<uuid>-state` — see
   `binary_sensor.md` §4. [D] p. 142.
-* Room-controller **override reason**: an enumeration with translated state
-  values for reasons 0–20 (none, presence, window open, comfort override, eco,
-  eco+, prepare heat up, prepare cool down, overridden by source, cooling
-  forbidden, heating forbidden, manual, no cooling available, no heating
-  available, low request, pause timer, different mode, load shedding, locked,
-  device offline, different mode than central) plus `unknown` for anything
-  outside the list; the option list grows when an unseen code arrives so the
-  value is never dropped. Diagnostic. Unique id = the `overrideReason` **state
-  uuid**. [D] p. 84–86 for the state, [I] for reason numbers beyond the
-  documented range → `F#26`.
+* Room-controller **override reason**: an enumeration of the twenty-one codes
+  the document lists for `overrideEntries.reason` (p. 74: none, presence →
+  comfort, window open → eco+, comfort/eco/eco+ overrides, the two prepare
+  states, source demand, heating or cooling forbidden, manual, no heating or
+  cooling available, low request, pause timer, different mode, load shedding,
+  locked, device offline, mode differs from the central one), each shown
+  through a translated state value, plus `unknown` for any code outside the
+  list — the option list grows when an unseen code arrives so the value is
+  never dropped. Diagnostic. Unique id = the `overrideReason` **state uuid**.
+  [D] p. 75 for the state and p. 74 for the code list; behaviour of codes a
+  firmware sends beyond the documented set → `F#26`.
 * Tracker entries: the control publishes its entry list as a JSON list of
   strings on the `entries` state; the sensor offers them as enum options
   (translated labels are not possible — these are installer strings) [D] p. 134,
@@ -127,7 +128,7 @@ p. 60–61, p. 143, p. 66; live check `F#19`.
 
 * All sub-sensors of one control share the **parent's** device.
 * The climate controller's list state is a JSON array of per-room objects with a
-  `demand` field (1 = heating, −1 = cooling, 0 = idle) [D] p. 50–51; an unparsable
+  `demand` field (1 = heating, −1 = cooling, 0 = idle) [D] p. 46; an unparsable
   payload is logged at debug and leaves the previous summary.
 
 ## 6. NFC reader (`NfcCodeTouch`) — credential rules
@@ -147,10 +148,10 @@ set of credential-carrying states cannot be sourced from the document → `F#21`
 | Last access | `<uuidAction>-history_date` | diagnostic | timestamp: `historyDate`; only created when that state exists |
 | Device state | `<uuidAction>-device_state` | diagnostic | the reader's online/offline text |
 
-* Timestamps: `codeDate` and `historyDate` are **Unix milliseconds** [D] (the
-  reader section of the Structure File lists them as date values) — not the 2009
-  Loxone epoch. Reading them as 2009-epoch milliseconds put a 2026 event in 2065.
-  [O] `F#21`.
+* Timestamps: `codeDate` and `historyDate` are **Unix milliseconds** — the
+  reader section says exactly that ("unix timestamp in milliseconds",
+  [D] p. 90) — not the 2009 Loxone epoch. Reading them as 2009-epoch
+  milliseconds put a 2026 event in 2065. [O] `F#21`.
 * A per-authentication **event** is fired when the code/history date changes,
   carrying the control uuid, the control name, the owning config entry id, the
   user and the parsed instant (ISO-8601 UTC). Nothing credential-shaped is in
@@ -162,19 +163,24 @@ set of credential-carrying states cannot be sourced from the document → `F#21`
 
 ## 7. Message centre and notifications
 
-* One diagnostic sensor per message-centre control (the structure file carries a
-  top-level `messageCenter` section, one control per key) [D] p. 20–22: the state
-  is the highest active severity class (0 = nothing active) and an attribute
-  carries the per-severity counts. Unique id = that control's `uuidAction`.
+* The document gives the top-level `messageCenter` section as the System
+  Status with one state, `changed` [D] p. 14–15. That the section holds one
+  control per message category, and what the entry fields are once the
+  entries are fetched, are not documented [I] → `LC-R.5a-10`, which records
+  the payload keys from a live reply. On that shape the platform builds one
+  diagnostic sensor per message-centre control: the state is the highest
+  active severity class (0 = nothing active) and an attribute carries the
+  per-severity counts. Unique id = that control's `uuidAction`.
 * An entry whose severity is high enough is mirrored as a **repair issue**
   (non-persistent, per config entry and per message-centre entry) so the user is
-  told in the UI; when the entry is resolved the issue is removed. [D] p. 20–22
-  for the entry fields, [I] for which severities deserve an issue → `LC-R.5a-10`.
-* Re-sync is event-driven: a newer value on the control's `changed` counter (a
-  millisecond counter on the 2009 Loxone epoch, `foundation.md` §6) triggers one
-  request for the entries; the reply arrives without a stream uuid, so it is
-  delivered on the entry's whole-message signal [I] the request verb and the
-  reply shape → `LC-R.5a-10`.
+  told in the UI; when the entry is resolved the issue is removed. [I] which
+  entry fields exist and which severities deserve an issue → `LC-R.5a-10`.
+* Re-sync is event-driven: a newer value on the `changed` counter triggers one
+  request for the entries. The document calls `changed` a "Unixtimestamp"
+  [D] p. 15; the recorded evidence has it as milliseconds on the 2009 Loxone
+  epoch — see `foundation.md` §6 before "correcting" it. The reply arrives
+  without a stream uuid, so it is delivered on the entry's whole-message
+  signal [I] the request verb and the reply shape → `LC-R.5a-10`.
 * The Miniserver's global notification text (the `notifications` entry of
   `globalStates` [D] p. 11) is one diagnostic sensor on the hub device,
   unique id = that state uuid.
