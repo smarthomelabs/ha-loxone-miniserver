@@ -226,12 +226,14 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "freezegun", specifier = ">=1.5" },
+    { name = "jsonschema", extras = ["format"], specifier = ">=4.23" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "prek", specifier = ">=0.3" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-asyncio", specifier = ">=1.0" },
     { name = "pytest-cov", specifier = ">=6.0" },
     { name = "ruff", specifier = "==0.15.20" },
+    { name = "types-jsonschema", specifier = ">=4.26.0.20261006" },
 ]
 
 [[package]]
