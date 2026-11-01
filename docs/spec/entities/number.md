@@ -22,7 +22,7 @@ control's value: the same number must not exist twice on one device.
 | Minimum | `min` from the control's details [D] | the `min` **state** [D] |
 | Maximum | `max` from the control's details [D] | the `max` **state** [D] |
 | Step | `step` from the details, default 1 [D] | the `step` **state**, default 1 |
-| Unit / precision | from the `format` detail, same rules as the analog sensors (`sensor.md` §4) | same |
+| Unit / precision | from the `format` detail, same rules as the analog sensors (`sensor.md` §1) | same |
 | Extra detail | — | "only a `+` input" (`increaseOnly`) [D] |
 
 * A control whose minimum or maximum is missing is skipped with one log line: a
@@ -75,11 +75,12 @@ decides this.
 
 ## 6. Improvements
 
-* **Range from the control, never from a constant.** The legacy path read the slider's
-  limits from its details and the selector's limits from its details as well — where
-  the Structure File publishes them as states for the selector — and used the maximum
-  as the step for a selector, which made every write land on a multiple of the
-  maximum. Both are fixed by the table above.
+* **Range and step from the control, never from a constant or a derivation.** The
+  table in §2 reads each limit where its control actually publishes it — details for
+  the slider, states for the selector — and the step always comes from the step
+  value. A maximum is never repurposed as a step: it would pin every accepted value
+  to multiples of the maximum. The 0–100 placeholder exists only until the real
+  values arrive and is never actionable.
 * **Skip, don't half-build.** Missing limits mean no entity plus one log line, not an
   entity with a fictional range.
 * **Format-aware unit and precision** shared with the sensors, so a slider showing
