@@ -1,4 +1,4 @@
-# text (WP-B.14)
+# text (WP-B.19)
 
 One control: the virtual text input, used in Loxone configurations for a command
 string, a device name, or a value the installer wants to type. Source: Structure File

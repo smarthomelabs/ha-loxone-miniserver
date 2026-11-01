@@ -1,4 +1,4 @@
-# select (WP-B.14)
+# select (WP-B.17)
 
 Three unrelated controls want a dropdown: a radio-button block (pick one of up to
 sixteen outputs), a lighting controller's sun-automation mode, and a scene light's

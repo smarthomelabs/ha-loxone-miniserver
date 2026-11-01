@@ -29,7 +29,7 @@ it", the rule is tagged **[I]** and has a live-check entry in
 | [`binary_sensor.md`](binary_sensor.md) | Presence, smoke, contact and status inputs, window contacts and locks | B.13 |
 | [`switch.md`](switch.md) | Switches, timed switches, intercom mute, room-controller and presence overrides | B.14 |
 | [`button.md`](button.md) | Pushbuttons, rocker sides, intercom outputs, answer | B.15 |
-| [`event.md`](event.md) | Doorbell rings, NFC authentications | B.16 |
+| [`event.md`](event.md) | Doorbell rings, NFC accesses, button presses, tracker lines, notifications, alarm level | B.16 |
 | [`select.md`](select.md) | Radio selectors, sun-automation modes, RGB scene choice | B.17 |
 | [`number.md`](number.md) | Sliders, up/down value selectors | B.18 |
 | [`text.md`](text.md) | Text inputs | B.19 |
@@ -37,7 +37,7 @@ it", the rule is tagged **[I]** and has a live-check entry in
 | [`media_player.md`](media_player.md) | Audio zones | B.21 |
 | [`camera.md`](camera.md) · [`image.md`](image.md) | Intercom video and bell pictures | B.22 |
 | [`weather.md`](weather.md) | Cloud weather feed | B.23 |
-| [`lock.md`](lock.md) · [`valve.md`](valve.md) | Locked objects, valve-like analogues | B.24 |
+| [`lock.md`](lock.md) · [`valve.md`](valve.md) | Why there is no lock entity; one valve per irrigation zone | B.24 |
 | [`storage-layout.md`](storage-layout.md) | The legacy `loxone` domain's stored data: entry keys, versions, unique ids, device identifiers | C.1, C.3, C.4 |
 | [`services-and-events.md`](services-and-events.md) | Legacy services and event types the compatibility shims must honour | C.6, B.28 |
 
@@ -60,7 +60,7 @@ Rules the legacy code was the only witness for are **[I]** and carry their
 live-check id in the same line. Older entries already in `LIVE-CHECKS.md`
 (`F#13`–`F#34`, `LC-B.1-1`) are referred to by id rather than duplicated.
 
-**Open [I] rules added by this specification: 13** (`LC-R.5a-1` … `LC-R.5a-13`,
+**Open [I] rules added by this specification: 14** (`LC-R.5a-1` … `LC-R.5a-14`,
 of which 6 send commands to hardware and are filed under *Blocking*). Roughly
 half of the [I] rules in these files instead point at an existing entry
 (`F#13`, `F#16`–`F#26`, `F#28`–`F#34`); those are listed per file in

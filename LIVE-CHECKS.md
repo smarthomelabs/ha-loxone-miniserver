@@ -628,7 +628,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 ### LC-R.5a-1. event: intercom doorbell — one `ring` per press, including re-triggers
 
 - **Blocking:** yes (it is the integration's headline event; a missed ring is invisible
-  to the owner). Owned by: WP-B.19 (event) / WP-B.20 (intercom)
+  to the owner). Owned by: WP-B.16 (event) / WP-B.22 (camera, image)
 - **Spec:** `docs/spec/entities/event.md` §doorbell; `intercom` state table
 - **The doubt:** [I] the doorbell is detected as a rising edge on the intercom's
   `bell` output. The spec does not know whether a second press while `bell` is still
@@ -651,7 +651,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 ### LC-R.5a-2. binary_sensor: presence detector — both presence bits and `presence/{on,off}`
 
 - **Blocking:** yes (a wrong bit silently inverts an occupancy automation). Owned by:
-  WP-B.7 (binary_sensor) / WP-B.8 (sensor)
+  WP-B.13 (binary_sensor) / WP-B.11 (sensor)
 - **Spec:** `docs/spec/entities/binary_sensor.md` §presence;
   `docs/spec/entities/sensor.md` §presence
 - **The doubt:** the presence detector reports two presence bits in its status word
@@ -675,7 +675,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 ### LC-R.5a-3. fan: ventilation — `stop`, the zero-speed reading and the level sentinels
 
 - **Blocking:** yes (the spec refuses to invent commands, so the off/stop control is
-  unspecified until this is answered). Owned by: WP-B.12 (fan)
+  unspecified until this is answered). Owned by: WP-B.10 (fan)
 - **Spec:** `docs/spec/entities/fan.md` §stop and off; §levels
 - **The doubt:** for a ventilation unit the confirmed speed command is the timed
   override `setTimer/<interval>/<speed>/<mode>/<idx>` with `-1` as the manual
@@ -699,7 +699,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 ### LC-R.5a-5. cover: Gate — `manualPosition` orientation and the self-close report
 
 - **Blocking:** yes (an inverted position moves a gate the wrong way). Owned by:
-  WP-B.10 (cover)
+  WP-B.8 (cover)
 - **Spec:** `docs/spec/entities/cover.md` §gate; §position mapping
 - **The doubt:** a Gate reports `actualPosition` and accepts `manualPosition/<value>`,
   but the spec does not know whether 0 is closed and 100 open (like the Jalousie,
@@ -724,7 +724,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 ### LC-R.5a-6. light / scene: LightsceneRGB — scene numbering, `off`, colour authority
 
 - **Blocking:** yes (it decides whether colour writes and scene entities ship at all).
-  Owned by: WP-B.6 (light) / WP-B.17 (scene)
+  Owned by: WP-B.6 (light) / WP-B.7 (scene)
 - **Spec:** `docs/spec/entities/light.md` §LightsceneRGB;
   `docs/spec/entities/scene.md` §LightsceneRGB scenes
 - **The doubt:** the block reports `scene` (current scene number), `color` and
@@ -749,7 +749,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 ### LC-R.5a-9. button / light: rocker inputs — `PulseUp`/`PulseDown` and the real type string
 
 - **Blocking:** yes (an unknown command word makes the buttons dead, and a wrong type
-  string means no entities at all). Owned by: WP-B.14 (button)
+  string means no entities at all). Owned by: WP-B.15 (button)
 - **Spec:** `docs/spec/entities/button.md` §rockers;
   `docs/spec/entities/foundation.md` §control type strings
 - **The doubt:** the spec offers up/down press buttons for the up/down-left/right
@@ -822,7 +822,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 
 ### LC-R.5a-8. scene: mood identifiers — the id spelling inside the unique id
 
-- Owned by: WP-C.2 (takeover) and WP-B.17 (scene); blocks nothing new but the
+- Owned by: WP-C.2 (takeover) and WP-B.7 (scene); blocks nothing new but the
   unique-id shape is frozen
 - **Spec:** `docs/spec/entities/scene.md` §moods;
   `docs/spec/entities/storage-layout.md` §frozen unique ids
@@ -844,7 +844,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 
 ### LC-R.5a-10. sensor / binary_sensor: classification — percent vs meter, severities, message centre
 
-- Owned by: WP-B.7 / WP-B.8; the registry table's device classes and icons
+- Owned by: WP-B.11 / WP-B.13; the registry table's device classes and icons
 - **Spec:** `docs/spec/entities/sensor.md` §classification;
   `docs/spec/entities/binary_sensor.md` §message centre
 - **The doubt:** how a numeric state is classified (percent vs power vs energy meter,
@@ -890,9 +890,33 @@ does or whether an entity can exist at all; the rest are correctness of detail.
   day, and the takeover cannot fix a name the owner dislikes later without work.
 - **Result:** open — the first build's entity list is the review artefact.
 
+### LC-R.5a-14. weather: condition mapping, wind direction and the forecast cadence
+
+- Owned by: WP-B.23 (weather)
+- **Spec:** `docs/spec/entities/weather.md` §units and condition
+- **The doubt:** the weather entry layout and the 96-hour forecast are documented
+  [D], but the numeric `weatherType` ids have no published meaning (the document only
+  ships localised texts), `windDirection` may be degrees or a cardinal string, and the
+  hourly entries may not be gapless on a free weather subscription. The condition table
+  is therefore the spec's judgement.
+- **Observe first (read-only):** with debug logging for the library, let one weather
+  update arrive and note the `weatherType` value, the `windDirection` value and the
+  timestamps of the forecast entries; compare with the sky outside and the Loxone app's
+  weather page.
+- **Test (owner runs it):** after implementation, watch the weather entity over a day
+  and compare its condition, wind and precipitation with the app.
+- **Pass:** each observed id maps to a condition the owner would have chosen, wind
+  direction is a bearing the compass in HA renders correctly, entries are hourly.
+- **Fail:** an id that means something else → correct the table entry (one table, no
+  code branches); cardinal strings → convert in the mapping helper; gaps → keep the
+  hourly forecast but let the entity publish the entries it got, do not interpolate.
+- **Why it matters:** the weather entity feeds automations (shading, ventilation,
+  watering); a wrong condition is a wrong decision later in the chain.
+- **Result:** open.
+
 ### LC-R.5a-13. select: sun automation — what the automation state reports after `shade`
 
-- Owned by: WP-B.14 (select) / WP-B.10 (cover)
+- Owned by: WP-B.17 (select) / WP-B.8 (cover)
 - **Spec:** `docs/spec/entities/select.md` §sun automation;
   `docs/spec/entities/cover.md` §one-shot actions
 - **The doubt:** the Structure File (v17, `Jalousie` p. 87–90) documents `NoAuto`,
@@ -916,7 +940,7 @@ does or whether an entity can exist at all; the rest are correctness of detail.
 
 ### LC-R.5a-12. alarm: state before the first report, and the code prompt
 
-- Owned by: WP-B.6 (alarm_control_panel)
+- Owned by: WP-B.20 (alarm_control_panel)
 - **Spec:** `docs/spec/entities/alarm_control_panel.md` §state; §code
 - **The doubt:** the spec reports `unknown` until the Miniserver pushes the alarm's
   status (never an assumed "disarmed"), which is a behaviour change the owner will

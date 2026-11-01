@@ -1,4 +1,4 @@
-# alarm_control_panel (WP-B.6)
+# alarm_control_panel (WP-B.20)
 
 One control: the burglar alarm block. Sources: Structure File v17 `Alarm` p. 27–29,
 `AalSmartAlarm` p. 26, `securedDetails` p. 24–25. Confirmed on hardware: `F#1`

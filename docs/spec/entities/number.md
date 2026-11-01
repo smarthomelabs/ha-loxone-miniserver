@@ -1,4 +1,4 @@
-# number (WP-B.14)
+# number (WP-B.18)
 
 Two virtual-input controls become numbers: a slider and a +/- push button. Both write
 a bare numeric command and both read their value from a state that is *not* the
