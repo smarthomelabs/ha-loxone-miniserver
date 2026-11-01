@@ -52,10 +52,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The work-package prompts and dispatch cards for the platform and takeover waves
   no longer tell a worker to port from the legacy implementation. Each names what it
   is built from — `docs/spec/entities/` and the platform identity sections, the
-  Loxone documents, `LIVE-CHECKS.md`, the plan — and carries the clean-room rule as
-  its first rule. Two hand-offs the R.5a review flagged are fixed at the source: the
-  fake Miniserver is imported from `aioloxone.testing` and never copied into this
-  repository, and the fan keeps the timer command names the library actually ships.
+  Loxone documents, `LIVE-CHECKS.md`, the plan — and carries the clean-room rule
+  as its first rule in every prompt but `WP-B.10`, which leads with the rule to
+  use the names the library ships. Two hand-offs the R.5a review flagged are
+  fixed at the source: the fake Miniserver is imported from `aioloxone.testing`
+  and never copied into this repository, and the fan keeps the timer command
+  names the library actually ships.
   The takeover packages build their fixtures from
   `docs/spec/entities/storage-layout.md`, or from a recording the owner makes on a
   test installation and anonymises — never by installing and running the old
