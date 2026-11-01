@@ -92,8 +92,8 @@ enabled-by-default free, improve it and say so in the report.
 
 `aioloxone.controls.climate.Ventilation` (A.11: typed states `speed`,
 `mode`, `activeTimerProfile`, `ventReason`, `overwriteUntil`, timer
-profiles, `set_timer(...)` builder, `automatic()`), B.5 modules, `fan.py`
-stub, B.3 harness.
+profiles, `command_timer` / `command_preset` / `command_automatic`), B.5 modules,
+`fan.py` stub, B.3 harness.
 
 ## Deliverables
 
