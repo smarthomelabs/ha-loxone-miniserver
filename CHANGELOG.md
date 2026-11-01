@@ -10,6 +10,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The entity behaviour specification (`docs/spec/entities/`): prose, platform by
+  platform, for what the integration must do — the identity and naming a takeover has
+  to reproduce, the Loxone state and command names behind every entity, and an evidence
+  tag on every rule (documented page, recorded live check, or an open `LC-R.5a-<n>`
+  question in `LIVE-CHECKS.md`). Implementers of the platform and takeover packages work
+  from these files instead of reading the legacy implementation, and each file ends with
+  the behaviour the rewrite intends rather than a list of old defects.
 - The Integration Quality Scale self-check: `quality_scale.yaml` now states
   the Platinum ambition rule by rule, `tests/test_quality_scale.py` re-runs
   the quality checks Home Assistant's own tooling skips for custom
