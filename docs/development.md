@@ -110,7 +110,7 @@ homeassistant>=2026.11, bump the pin in `pyproject.toml` and
 
 ### aioloxone in CI
 
-Jobs that run `uv sync` check `<org>/aioloxone` out to `../aioloxone`
+Jobs that run `uv sync` check `smarthomelabs/aioloxone` out to `../aioloxone`
 (`env.AILOXONE_REPO` / `env.AILOXONE_REF`) because uv's `[tool.uv.sources]`
 path is relative to the project root. **Switch-over:** while aioloxone has
 no release, `AILOXONE_REF: main`; once `v0.1.0` (or the version in

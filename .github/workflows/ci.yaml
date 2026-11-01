@@ -26,8 +26,8 @@ env:
   # jobs that run `uv sync` check the library out there. Until aioloxone 0.1.0
   # is tagged, use main; flip AILOXONE_REF to the tag matching the manifest
   # pin at the switch-over (docs/development.md "aioloxone in CI").
-  # <org> is decision D3, still a placeholder.
-  AILOXONE_REPO: <org>/aioloxone
+  # smarthomelabs: decision D3 (2026-11-01).
+  AILOXONE_REPO: smarthomelabs/aioloxone
   AILOXONE_REF: main
 
 jobs:

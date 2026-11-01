@@ -46,7 +46,7 @@ default-groups = ["test"]
 [tool.uv.sources]
 # Worktrees resolve ../aioloxone relative to the project; the main checkout is
 # ~/github/aioloxone. scripts/link-aioloxone.sh rewrites this line when a
-# worktree sits somewhere else. CI checks <org>/aioloxone out next to the
+# worktree sits somewhere else. CI checks smarthomelabs/aioloxone out next to the
 # project at main until 0.1.0 exists, then at the pinned tag (docs/development.md).
 aioloxone = { path = "../aioloxone", editable = true }
 

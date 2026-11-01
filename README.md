@@ -10,11 +10,11 @@ A custom Home Assistant integration for the Loxone Miniserver: domain
 to the Platinum rules of the Integration Quality Scale as a
 self-assessment (custom integrations always show as "Custom"). The protocol
 lives in the separate, MIT-family Apache-2.0 library
-[`aioloxone`](https://github.com/<org>/aioloxone).
+[`aioloxone`](https://github.com/smarthomelabs/aioloxone).
 
 ## Install (once it is usable)
 
-1. HACS → Custom repositories → add `https://github.com/<org>/ha-loxone-miniserver`
+1. HACS → Custom repositories → add `https://github.com/smarthomelabs/ha-loxone-miniserver`
    (category: integration) → install "Loxone Miniserver".
 2. Or download `loxone_miniserver.zip` from a release and unpack
    `custom_components/loxone_miniserver/` into your Home Assistant config.
