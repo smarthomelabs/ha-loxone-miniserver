@@ -25,4 +25,4 @@ coverage.json
 .coverage
 
 # --- Provenance gate reports (CI uploads them; a local run is scratch) ---
-provenance/
+/provenance/

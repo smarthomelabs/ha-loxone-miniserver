@@ -255,19 +255,21 @@ jobs:
   # does not vendor them, so the job checks the library out side by side like the
   # other jobs and runs them against this tree.
   #
-  # Report-only because every finding today is a known one, not a regression:
-  #   * `custom_components` is one of the citation terms, so the lint reports a
-  #     path hit on this integration's own package directory - an integration-side
-  #     term subset, not a rename, is the fix;
-  #   * `tests/quality_scale/mdi_icons.txt` is the generated Material Design Icons
-  #     list, and `fork` is a substring of `forklift`, `pitchfork` and
-  #     `silverware-fork`;
-  #   * `docs/spec/entities/*.md` still says "the legacy fork had no camera
-  #     platform" in places - that wording belongs to WP-R R.2, and it is
-  #     description of what a takeover must reproduce, not a citation of code.
-  # Baseline when the job was written: 53 findings in 28 files, all three
-  # families. R.4 adds an integration allow-list (`--allowlist`), drops
-  # `--report-only`, and removes `continue-on-error` below.
+  # Report-only because every finding today is a known one, not a regression.
+  # Baseline when the job was written: 53 findings in 28 files, in five families -
+  #   * 16 self-references to `custom_components.loxone_miniserver` (imports,
+  #     manifest loggers, test paths) and 12 path hits on that same directory,
+  #     because `custom_components` is itself a citation term: the fix is an
+  #     integration-side term subset, not a rename of Home Assistant's layout;
+  #   * 7 hits inside the generated `tests/quality_scale/mdi_icons.txt`, where
+  #     `fork` is a substring of `forklift`, `pitchfork` and `silverware-fork`;
+  #   * 11 in `docs/spec/entities/*.md` prose about what the legacy integration did
+  #     not have - WP-R R.2's wording to change, not this gate's to enforce;
+  #   * 7 remaining comments and notes that name the integration a user takes over
+  #     from, to reword or allow with a reason.
+  # `docs/provenance/README.md` carries the table and what fixes each family. R.4
+  # adds the integration allow-list (`--allowlist`), drops `--report-only`, and
+  # removes `continue-on-error` below.
   #
   # The similarity scan needs the reference project as a corpus. It is not on a
   # runner, and CI cannot clone a private smarthomelabs repository with the
