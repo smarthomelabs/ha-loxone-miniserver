@@ -25,6 +25,8 @@ orchestrator mistake recorded in WP-R §7.2 and is not repeated.
 | 18:11 | R.5b | review dispatched | — | R.5 |
 | 19:00 | R.5b | **NOT MERGED (1st pass)** — 1 blocking: `WP-B.10-fan.md:95` still asserts the library ships `set_timer()`/`automatic()` (it ships `command_timer`/`command_automatic`; contradicts the same file's new N6 rule); 9 findings total. Adjudications: guard deny-all deviation **upheld** (§7.2 flip ships as commented one-edit tied to an AGENTS.md change); `ci.yaml` in-place edit = protected-file ratification question for the owner (advisory guard lists workflows, binding hook does not). `.git/` helper claim verified: no residue. Review on branch as `3391fd7` | `docs/rework/reports/REVIEW-R.5b.md` | R.5 |
 | 19:01 | R.5b | re-run dispatched (one-shot): fix F1 + F3 false claim + cheap nits; second NOT MERGED parks R.5b | — | R.5 |
+| 19:40 | R.5b | re-run reported (first attempt died on an HTTP 502 without commits; re-dispatched clean): 5 commits to `a64be6c` — F1 fixed verbatim (`WP-B.10:95` → `command_timer`/`command_preset`/`command_automatic`, library facts re-derived), F3 truthful (enforcement → B.16/C.6), F4–F7 mechanical fixes, F8 named follow-up #11, F2 kept for owner ratification, F9 skipped as prompt-author judgement; verification green | branch tip `a64be6c`, report §10 | R.5 |
+| 19:41 | R.5b | second-pass review dispatched — merge or park | — | R.5 |
 
 Frozen: B.3…B.30, C.1…C.9 (blocked on R.5 merge + owner deny profile; B.3
 additionally on library A.7). Carried follow-ups unchanged (B.30: short MDI
