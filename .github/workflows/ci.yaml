@@ -249,6 +249,93 @@ jobs:
         run: uv run --no-sync prek run gitleaks --all-files
 
   # ---------------------------------------------------------------------------
+  # provenance: the clean-room gate (WP-R §4). Report-only by design.
+  #
+  # The gate's scripts live in aioloxone (`scripts/provenance/`); this repository
+  # does not vendor them, so the job checks the library out side by side like the
+  # other jobs and runs them against this tree.
+  #
+  # Report-only because every finding today is a known one, not a regression.
+  # Baseline when the job was written: 53 findings in 28 files, in five families -
+  #   * 16 self-references to `custom_components.loxone_miniserver` (imports,
+  #     manifest loggers, test paths) and 12 path hits on that same directory,
+  #     because `custom_components` is itself a citation term: the fix is an
+  #     integration-side term subset, not a rename of Home Assistant's layout;
+  #   * 7 hits inside the generated `tests/quality_scale/mdi_icons.txt`, where
+  #     `fork` is a substring of `forklift`, `pitchfork` and `silverware-fork`;
+  #   * 11 in `docs/spec/entities/*.md` prose about what the legacy integration did
+  #     not have - WP-R R.2's wording to change, not this gate's to enforce;
+  #   * 7 remaining comments and notes that name the integration a user takes over
+  #     from, to reword or allow with a reason.
+  # `docs/provenance/README.md` carries the table and what fixes each family. R.4
+  # adds the integration allow-list (`--allowlist`), drops `--report-only`, and
+  # removes `continue-on-error` below.
+  #
+  # The similarity scan needs the reference project as a corpus. It is not on a
+  # runner, and CI cannot clone a private smarthomelabs repository with the
+  # default token (decision D3), so the step runs only when the owner sets the
+  # repository variables and a read-only deploy key; otherwise it prints a notice
+  # instead of looking green. The corpus never lands here: `similarity.py` keeps
+  # fingerprint sets in the user cache, and the clone is deleted in the step.
+  # Locally it is one command - see docs/provenance/README.md.
+  # ---------------------------------------------------------------------------
+  provenance:
+    runs-on: ubuntu-latest
+    continue-on-error: true # report-only until WP-R R.4 (see the block above)
+    env:
+      REF_URL: ${{ vars.PROVENANCE_REFERENCE_URL }}
+      REF_REV: ${{ vars.PROVENANCE_REFERENCE_REV }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out aioloxone at ../aioloxone (the gate scripts live there)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.AILOXONE_REPO }}
+          ref: ${{ env.AILOXONE_REF }}
+          path: ../aioloxone
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Citation lint (report-only)
+        run: |
+          mkdir -p provenance
+          uv run --no-project --python ${{ env.PYTHON_VERSION }} python \
+            ../aioloxone/scripts/provenance/citations.py \
+            custom_components tests docs/spec \
+            --report-only --json provenance/citations.json
+      - name: Similarity scan (only when a reference corpus is configured)
+        env:
+          REF_KEY: ${{ secrets.PROVENANCE_REFERENCE_KEY }}
+        run: |
+          set -uo pipefail
+          if [ -z "$REF_URL" ]; then
+            echo "::notice::similarity scan skipped: set PROVENANCE_REFERENCE_URL and PROVENANCE_REFERENCE_REV to run it here (one command locally, see docs/provenance/README.md)"
+            exit 0
+          fi
+          if [ -z "$REF_KEY" ]; then
+            echo "::notice::similarity scan skipped: the read-only deploy key PROVENANCE_REFERENCE_KEY is not set"
+            exit 0
+          fi
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$REF_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          ssh-keyscan github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/id_ed25519 -o StrictHostKeyChecking=yes"
+          git clone --quiet --bare "$REF_URL" /tmp/reference
+          uv run --no-project --python ${{ env.PYTHON_VERSION }} python \
+            ../aioloxone/scripts/provenance/similarity.py \
+            --ref "reference=/tmp/reference@${REF_REV}:custom_components/loxone" \
+            custom_components tests docs/spec \
+            --report-only --json provenance/similarity.json
+          rm -rf /tmp/reference "$HOME/.ssh/id_ed25519"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: provenance-reports
+          path: provenance/
+          if-no-files-found: warn
+
+  # ---------------------------------------------------------------------------
   # manifest: exact aioloxone pin always; on a tag, version equals the tag.
   # ---------------------------------------------------------------------------
   manifest:

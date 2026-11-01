@@ -34,3 +34,41 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   old PyLoxone integration collected are ported to `LIVE-CHECKS.md` as
   `F#<n>` entries; one new open question (`LC-B.1-1`, the Gen 1 DHCP OUI)
   waits on a read-only look at your router.
+- The provenance gate runs in CI, report-only: `citations.py` (no citations of the
+  reference project in shipped code, tests or `docs/spec/`) and `similarity.py`
+  (winnowing fingerprints against a corpus built from git refs, kept as fingerprints
+  only) come from the `aioloxone` repository and scan this tree on every pull
+  request, uploading both reports as one artefact. `docs/provenance/README.md` says
+  what each scan hunts, lists the 53 findings the first run counts and what retires
+  each, and names the two changes that make the job blocking. The same page holds
+  two patches for files an agent may not edit and a human applies: NOTICE, whose
+  "used as the porting source" line reads as a build instruction, and a `git push`
+  pattern in the agent guard that today misses `/usr/bin/git push` and
+  `git -C <worktree> push` — with the 25 command lines that show the patch closes
+  those seven misses while leaving `git checkout -b wip push-notes` alone.
+
+### Changed
+
+- The work-package prompts and dispatch cards for the platform and takeover waves
+  no longer tell a worker to port from the legacy implementation. Each names what it
+  is built from — `docs/spec/entities/` and the platform identity sections, the
+  Loxone documents, `LIVE-CHECKS.md`, the plan — and carries the clean-room rule
+  as its first rule in every prompt but `WP-B.10`, which leads with the rule to
+  use the names the library ships. Two hand-offs the R.5a review flagged are
+  fixed at the source: the fake Miniserver is imported from `aioloxone.testing`
+  and never copied into this repository, and the fan keeps the timer command
+  names the library actually ships.
+  The takeover packages build their fixtures from
+  `docs/spec/entities/storage-layout.md`, or from a recording the owner makes on a
+  test installation and anonymises — never by installing and running the old
+  integration, whose behaviour is not an oracle.
+- `LIVE-CHECKS.md`: the ported `F#` rows are restated in this repository's own words,
+  each with a **Settles** line naming what its answer decides here (which spec
+  section, which platform, which option default). The doubts, the owner's test steps
+  and the pass/fail wording are unchanged; the pointers into another project's source
+  are gone.
+- The dispatch cards tell the truth about remotes — both repositories have a private
+  `origin` on `smarthomelabs` that only the owner pushes, and agents never open
+  issues or pull requests — and point the Home Assistant matrix at
+  `docs/rework/prompts/README.md` §4.6 instead of hard-coding shared virtualenvs that
+  silently no-op when absent.

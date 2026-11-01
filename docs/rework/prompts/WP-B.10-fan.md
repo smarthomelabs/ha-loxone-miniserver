@@ -19,13 +19,13 @@ cd ~/github/wt/ha-loxone-miniserver-B.10
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`,
 the prompts README §2/§4, R4 §1 item 1, §3.3 (Ventilation,
-ClimateController), §5 M1, M2; fork `docs/review/LIVE-MINISERVER-CHECKS.md`
+ClimateController), §5 M1, M2; `LIVE-CHECKS.md` rows
 "CONFIRMED 2026-09-13: ventilation preset/speed model … is wrong on
 hardware" and #2, #3.
 
 ## Goal
 
-**Redesign, do not port.** The fork's fan was verified broken on
+**Redesign, do not reproduce.** The legacy fan entity was verified broken on
 hardware: `setMode` does nothing; speed is a self-reverting `setTimer`
 override; presets are `timerProfiles` (R1 §3.2).
 
@@ -38,11 +38,11 @@ override; presets are `timerProfiles` (R1 §3.2).
    B.11 as sensors and say so); off only if the control documents it,
    otherwise no `TURN_OFF` feature.
 2. ClimateController (and ClimateControllerUS) belongs to HVAC: decide
-   here whether it stays the fork's summary **sensor** (parity, owned by
+   here whether it stays a summary **sensor** (parity, owned by
    B.11) or gets a `select` for `autoMode` (post-1.0, S14). Default: leave
    the sensor to B.11, ship nothing on the fan platform for it, record the
    decision in the ADR.
-3. **Parity break to declare:** the fork adds its Ventilation presence
+3. **Parity break to declare:** the legacy integration added a Ventilation presence
    `LoxoneDigitalSensor` through the **fan** platform's
    `async_add_entities` (`fan.py:137-150`), so the registry holds a
    `fan.kitchen_kitchen_ventilation_presence` entity (unique id = the
@@ -50,27 +50,50 @@ override; presets are `timerProfiles` (R1 §3.2).
    really a binary sensor. The new integration creates it as a
    `binary_sensor` (B.13). Because the entity domain changes, the entity
    id cannot be kept: add it to `tests/parity/declared_exceptions/fan.yaml`
-   (`unique_id`, `fork_entity_id`, `reason`, `replacement`) and the
+   (`unique_id`, `legacy_entity_id`, `reason`, `replacement`) and the
    takeover "not continued" list consumes that file (C.3/C.7). Sub-sensors
    for humidity, air quality and temperature (`fan.py:151-194`) were added
    the same way; they are not in the fixture snapshot, but list the rule.
 
 ## Inputs
 
-### Port from (fork at `d266d8e`) — mostly to learn what not to do
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/fan.py:24-96` (constants, `fan_speed_percentage`,
-  `ventilation_set_mode_command` (fiction), `ventilation_set_timer_command`,
-  `ventilation_profile_id`), `:108-197` setup with the sub-entities,
-  `:200-341` `LoxoneVentilation`.
-- Fork tests: `tests/test_fan_alarm_media.py` (fan parts).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/fan.md` — what a ventilation control actually is, speed,
+  presets, on and off, the diagnostics attributes. The spec already records the two
+  live-check results that made the old design wrong (`F#2`, `F#3`), and
+  `LC-R.5a-3` is blocking for the off/stop commands.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 `aioloxone.controls.climate.Ventilation` (A.11: typed states `speed`,
 `mode`, `activeTimerProfile`, `ventReason`, `overwriteUntil`, timer
-profiles, `set_timer(...)` builder, `automatic()`), B.5 modules, `fan.py`
-stub, B.3 harness.
+profiles, `command_timer` / `command_preset` / `command_automatic`), B.5 modules,
+`fan.py` stub, B.3 harness.
 
 ## Deliverables
 
@@ -97,9 +120,9 @@ uuid, **declared exception**, re-created as `binary_sensor` by B.13).
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
 | `setTimer/{interval}/{speed}/{modeId}/{profileIdx}`; `setTimer/0` = back to automatic | [D] v17 | R4 §1 item 1, §3.3 | A.11 builders | LC-B.10-1 (speed via timer, read back `speed`, reverts after interval) |
-| `setMode` has no effect | [O] negative | fork LIVE-CHECKS "CONFIRMED 2026-09-13" | removed | – |
+| `setMode` has no effect | [O] negative | `F#2` (CONFIRMED 2026-09-13) | removed | – |
 | Presets are `timerProfiles` | [D] | R4 §3.3 | A.11 | LC-B.10-2 (preset → `activeTimerProfile`) |
-| Default interval for a percentage change | [I] | fork `VENTILATION_SET_TIMER_INTERVAL = 3600` | named constant + ADR | LC-B.10-3 |
+| Default interval for a percentage change | [I] | `fan.md` §2 (an hour is a guess) | named constant + ADR | LC-B.10-3 |
 
 ## Tests
 
@@ -129,6 +152,18 @@ post-1.0), ClimateController controls (post-1.0).
 
 ## Rules
 
+- **Use the names the library ships** (night-report N6): the ventilation command
+  builders are `command_timer` and `command_automatic` — there is no
+  `set_timer()` or `automatic()`, and no `ventilation_set_timer_command` either.
+  Check the shipped exports (`git -C ~/github/aioloxone show main:src/aioloxone/controls/climate.py`
+  and its `docs/spec/`) rather than a name from an older prompt; if a builder this
+  package needs is missing, report the gap instead of inventing a call.
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 No push/PR/tag/posting; no device contact; no `mcp__loxone__*`. Commits
 `feat(fan): …`; no AI attribution trailers
   (`AGENTS.md` rule 11).
@@ -144,10 +179,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # only if D2 floor <= 2026.8
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+L=~/github/aioloxone/src
 ```
 
 ## Report

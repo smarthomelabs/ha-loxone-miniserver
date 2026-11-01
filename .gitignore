@@ -23,3 +23,6 @@ __pycache__/
 .mypy_cache/
 coverage.json
 .coverage
+
+# --- Provenance gate reports (CI uploads them; a local run is scratch) ---
+/provenance/

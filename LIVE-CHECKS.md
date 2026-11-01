@@ -4,11 +4,15 @@ This file tracks hardware questions for the `loxone_miniserver` integration — 
 behaviour that is inferred rather than proven on a real Miniserver, and that only the
 owner can settle by observing real hardware. **Agents never run checks; the owner does**
 (AGENTS.md rule 1: no agent ever contacts the Miniserver or Home Assistant). Entries
-ported from the legacy fork (`PyLoxone`/HA fork, `docs/review/LIVE-MINISERVER-CHECKS.md`
-at commit `d266d8e`) keep their fork number as `F#<n>`; new entries here are
-`LC-<WP>-<n>`. Protocol-level fork checks (`F#8`–`F#12`, `F#15`, `F#20` in the fork's
-numbering) are not ported — they belong to `aioloxone`. Each entry names the work
-package (`WP-B.<n>`) that will resolve it. Results hold only for the Miniserver
+ported from the legacy project's own live-check log keep that log's number as `F#<n>`
+(so two entries can carry the same number — the two `F#17` rows; cite the subject with
+the number); new entries here are `LC-<WP>-<n>`. Protocol-level checks (`F#8`–`F#12`,
+`F#15`, `F#20` in that log's numbering) are not ported — they belong to `aioloxone`.
+Every ported row was restated in this repository's own words: the observation, the doubt
+and the expected effect are kept, no pointer into another project's source is. Each open
+row says what its answer settles here, under **Settles**; a row the owner has already
+closed carries its dated result instead. Each entry names the work package (`WP-B.<n>`)
+that will resolve it. Results hold only for the Miniserver
 generation and firmware pair recorded with them.
 
 Debug logging while observing (never while guessing — observe first):
@@ -35,9 +39,9 @@ redacted everywhere.
 ### F#4. climate: legacy `IRoomController` mode table and commands (PC-26, upstream #530)
 
 - **Owned by:** WP-B.9
-- **Fork code:** `LEGACY_ROOM_CONTROLLER_MODES`, `HVAC_TO_LEGACY_ROOM_CONTROLLER_MODE`,
-  `legacy_mode_to_hvac`, `LoxoneRoomController.async_set_hvac_mode` /
-  `async_set_temperature` in `custom_components/loxone/climate.py`
+- **Settles:** the legacy room-controller mode table and the climate platform's two
+  command paths for it (set HVAC mode, set target temperature) —
+  `docs/spec/entities/climate.md` §2.
 - **The doubt:** [I] per the Structure File (v16, "Intelligent Room Controller"):
   `mode` 0 = automatic, 1/2 = automatic currently heating/cooling (not selectable),
   3/4 = automatic heating/cooling, 5/6 = manual heating/cooling; `serviceMode` 1 =
@@ -55,8 +59,8 @@ redacted everywhere.
   back to automatic heating, and that the active comfort temperature changed.
 - **Pass:** the app agrees with each command's effect.
 - **Fail:** a `Message not handled` reply (this one *does* show the name is unknown —
-  but see the `Code 200` caveat under F#27) → fix the command shape in the two
-  methods (one place each).
+  but see the `Code 200` caveat under F#27) → fix the command shape where the climate
+  platform builds the mode command and the temperature command (one place each).
 - **Why it matters:** wrong mode commands silently put heating/cooling into the wrong
   operating mode.
 - **Result:** open. Not testable on the 2026-09-10 installation (no legacy
@@ -65,7 +69,8 @@ redacted everywhere.
 ### F#5. media_player: audio zone on-off commands (WP-6.7, PC-43)
 
 - **Owned by:** WP-B.21
-- **Fork code:** `audio_zone_power_command` in `custom_components/loxone/media_player.py`
+- **Settles:** which stream carries an audio zone's power and which command turns it on
+  and off — `docs/spec/entities/media_player.md` §2 and §3.
 - **The doubt:** [I] `turn_on`/`turn_off` on an AudioZoneV2 sent `on` / `off`
   (mirroring power sub-command naming seen in other LoxApp integrations), and the zone
   read `off` when its `active` stream reported 0. Structure file (v16, p. 41–44,
@@ -89,7 +94,8 @@ redacted everywhere.
 ### F#6. media_player: audio zone mute / unmute commands (WP-6.7, PC-43)
 
 - **Owned by:** WP-B.21
-- **Fork code:** `audio_zone_mute_command` in `custom_components/loxone/media_player.py`
+- **Settles:** the mute read and the `volume_mute` write, including whether the flag is
+  inverted — `docs/spec/entities/media_player.md` §2 and §3.
 - **The doubt:** [I] `volume_mute` sent `mute` / `unmute`, and the `mute` stream was
   read as a 0/1 mute flag. Per F#7's structure-file pass, `mute` is neither a
   documented state nor a documented command.
@@ -107,8 +113,9 @@ redacted everywhere.
 ### F#7. media_player: audio zone source selection and stream shapes (WP-6.7, PC-43)
 
 - **Owned by:** WP-B.21
-- **Fork code:** `audio_zone_source_command`, `audio_zone_stream_names_list`,
-  `audio_zone_metadata` in `custom_components/loxone/media_player.py`
+- **Settles:** whether source selection and now-playing exist at all, and in which
+  streams — `docs/spec/entities/media_player.md` §4; it decides whether a source list
+  ships or stays out.
 - **The doubt:** [I] `select_source` sent `source/<name>`; the `sourceList` /
   `favouriteList` streams are assumed to push JSON name lists; the `metadata` stream is
   assumed to be a JSON object with `title` / `artist` / `album`. Structure file (v16,
@@ -117,9 +124,9 @@ redacted everywhere.
   command; `details` documents no `sources` or `favourites` either. The
   `LoxoneConfig.exe` serializer (2026-10 reverse-engineering pass) writes none of
   `favouriteList`, `favourites`, `fadeIn`, `fadeOut` or `metadata`, so those branches
-  cannot fire on a Miniserver configured by it. The fork's audio-zone fixture entry
-  encodes these keys, so its tests pass against a shape no real Miniserver is known to
-  send. Favourites are probably played with `playZoneFav/{id}`; track metadata comes
+  cannot fire on a Miniserver configured by it. The legacy project's audio-zone fixture
+  encoded these keys, so its own tests passed against a shape no real Miniserver is
+  known to send. Favourites are probably played with `playZoneFav/{id}`; track metadata comes
   from the Audio Server, not the Miniserver.
 - **Test (owner runs it):** play something from two different sources; switch the
   source in the Loxone app and in HA. Watch the debug log for the real payloads of
@@ -139,9 +146,12 @@ redacted everywhere.
 ### F#13. light: colour picker type mapping and default Kelvin (WP-4.3)
 
 - **Owned by:** WP-B.6
-- **The doubt:** the fork's `PICKER_TYPE_TO_CLASS` also maps integer `pickerType`
-  values (`0 = RGB`, `1`/`2 = kelvin`), and `DEFAULT_TURN_ON_KELVIN = 4000` is a chosen
-  cold-start default for turning on a picker with no prior temperature. Half settled
+- **Settles:** whether `pickerType` is read as the documented strings only or also as
+  the integers 0/1/2, and the cold-start Kelvin constant a picker with no prior
+  temperature turns on with — `docs/spec/entities/light.md` §4.
+- **The doubt:** the legacy integration also mapped integer `pickerType` values
+  (`0 = RGB`, `1`/`2 = kelvin`), and a 4000 K constant is a chosen cold-start default
+  for turning on a picker with no prior temperature. Half settled
   from the Structure File text (v16/v17, ColorPickerV2 Details): the documented
   `pickerType` values are the **strings** `Rgb` / `Lumitech` / `TunableWhite`, and the
   maintainer's real device (fw 17.2.8.28) sends the string `"Rgb"` on all three
@@ -159,6 +169,9 @@ redacted everywhere.
 ### F#14. media_player: stop uses `pause` (PC-43)
 
 - **Owned by:** WP-B.21
+- **Settles:** whether the stop feature keeps sending `pause` as its accepted
+  substitute or is dropped from the feature list — `docs/spec/entities/media_player.md`
+  §3.
 - **The doubt:** [I] `MediaPlayerEntityFeature.STOP` is implemented by sending `pause`,
   because no distinct stop command is known for AudioZoneV2.
 - **Test (owner runs it):** press stop on a media player entity.
@@ -169,10 +182,12 @@ redacted everywhere.
 ### F#16. binary_sensor: `InfoOnlyDigital` device-class inference table (WP-6.4, #402)
 
 - **Owned by:** WP-B.13
-- **Fork code:** `infer_digital_device_class` in `custom_components/loxone/binary_sensor.py`
+- **Settles:** the keyword tables that give an information-only digital control a device
+  class — `docs/spec/entities/binary_sensor.md` §3.
 - **The doubt:** [I] the keyword tables are a guess at the labels and category names
-  LoxConfig authors actually use. Expected outcomes are pinned in fork tests with
-  hand-derived literals; coverage of the tables themselves is an assumption.
+  LoxConfig authors actually use. Expected outcomes were pinned in the legacy project's
+  own tests with hand-derived literals; coverage of the tables themselves is an
+  assumption.
 - **Test (owner runs it):** on a real Miniserver, inspect a few `InfoOnlyDigital`
   controls (their `details.text` and category name) and check the `device_class` their
   binary sensors end up with.
@@ -187,7 +202,9 @@ redacted everywhere.
 ### F#17. sensor: `Tracker` entries payload shape (WP-6.6, PS-26)
 
 - **Owned by:** WP-B.11
-- **Fork code:** `tracker_entries` in `custom_components/loxone/sensor.py`
+- **Settles:** how the tracker `entries` payload is parsed into the sensor's state and
+  attributes — `docs/spec/entities/sensor.md` §4 (and the event entity's line diffing,
+  `docs/spec/entities/event.md` §2).
 - **The doubt:** [I] the `entries` stream of a Tracker control is assumed to push a
   JSON array of name/id strings (e.g. the sensor names an `Alarm`'s `sensors` tracker
   holds), as a JSON string or an already-parsed list. If the Miniserver instead
@@ -200,24 +217,23 @@ redacted everywhere.
 - **Pass:** the sensor's comma-joined state and `entries`/`count` attributes match the
   raw payload for the same list.
 - **Fail:** the payload is another shape (objects with names, device uuids, …) → parse
-  it in `tracker_entries` (one place) so the sensor reads the intended value.
+  it in the one tracker-entries helper so the sensor reads the intended value.
 - **Result:** open.
 
 ### F#17. intercom: outputs, doorbell and mute (WP-6.3, #466)
 
 - **Owned by:** WP-B.15 (outputs as buttons; the doorbell event half → WP-B.16, the
-  mute switch half → WP-B.14). *The fork file numbers this entry `#17` a second time —
-  duplicate number, ported as-is.*
-- **Fork code:** `custom_components/loxone/intercom.py`, `LoxoneIntercomOutputButton` /
-  `LoxoneIntercomAnswerButton` in `button.py`, `LoxoneIntercomDoorbell` in `event.py`,
-  `LoxoneIntercomMuteSwitch` in `switch.py`. The fork fixture entries for `Intercom`
-  and `IntercomV2` follow the structure file (v16, pp. 90–93).
-- **The doubt:** [D] the shape comes from the structure file, not from a real
-  Miniserver. Outputs are documented as `Pushbutton` sub-controls (state `active`,
+  mute switch half → WP-B.14). *That log numbers this entry `#17` a second time: cite
+  it as the intercom `F#17`; the sensor `F#17` is the Tracker payload row.*
+- **Settles:** the intercom output buttons, the doorbell event entity, the answer button
+  and the mute switch — `docs/spec/entities/button.md` §2, `event.md` §2 and §4,
+  `switch.md` §2.
+- **The doubt:** [D] the shape comes from the structure file (v16, pp. 90–93), not from
+  a real Miniserver. Outputs are documented as `Pushbutton` sub-controls (state `active`,
   commands `pulse` / `on` / `off`; `Intercom` handles `pulse` since 8.0); the doorbell
   reads `bell` (0/1); `answer` deactivates the bell; `IntercomV2` mutes with `mute/1` /
-  `mute/0` and reports `muted`. Up to fork 0.10.9 the outputs were switches sending
-  `on`, which held a door strike until a `turn_off`.
+  `mute/0` and reports `muted`. Up to the legacy project's 0.10.9 the outputs were
+  switches sending `on`, which held a door strike until a `turn_off`.
 - **Observe first (read-only):** with debug logging on, compare the structure file's
   intercom `states`/`subControls` against the fixture entries.
 - **Test (owner runs it):** (a) press the door-opener button once and watch the door:
@@ -227,14 +243,14 @@ redacted everywhere.
   or reconnect while the bell is idle fires nothing; (c) press `Answer` while it rings
   and check the bell stops; (d) on an `IntercomV2`, toggle `Mute` and check the block's
   Qb output follows and the switch reflects `muted`; (e) on an install upgraded from
-  fork 0.10.x, check the old output switches are gone, the log has one WARNING per
+  the legacy project's 0.10.x, check the old output switches are gone, the log has one WARNING per
   switch and the repair issue lists them.
 - **Pass:** each of (a)–(e) as described, no `Message not handled`.
 - **Fail:** an output ignores `pulse` (firmware before 8.0 on a legacy `Intercom`) →
-  the press needs `on` followed by `off` after a short delay in
-  `LoxoneIntercomOutputButton`; `bell` stays at 1 between rings or replays differently
-  → adjust the edge rule in `LoxoneIntercomDoorbell.event_handler` (one place); other
-  state or command names go into the intercom helpers / the three entity classes.
+  the press needs `on` followed by `off` after a short delay in the output button
+  entity; `bell` stays at 1 between rings or replays differently → adjust the edge rule
+  in the doorbell event entity (one place); other state or command names go into the
+  intercom command helpers and the three entity classes.
 - **Why it matters:** a stuck `on` holds the door strike; a missed doorbell event is
   invisible to the user.
 - **Result:** open.
@@ -242,8 +258,9 @@ redacted everywhere.
 ### F#18. button: `UpDownDigital` rocker on-press semantics (WP-6.6, PS-26)
 
 - **Owned by:** WP-B.15
-- **Fork code:** `LoxoneUpDownDigitalButton.async_press` in
-  `custom_components/loxone/button.py` (sends `UpOn` / `DownOn`)
+- **Settles:** what a rocker-side button sends on press, and whether it grows a state to
+  release the latch — `docs/spec/entities/button.md` §2; the command words themselves are
+  `LC-R.5a-9`.
 - **The doubt:** [X] the control has no state streams, so pressing an HA button only
   emits the `<side>On` command. The openHAB binding models the same control as *toggle
   switches* (`On` to latch, another `On` to unlatch), because the rocker side latches.
@@ -263,8 +280,8 @@ redacted everywhere.
 ### F#19. sensor: Meter-family register set (WP-6.5, PS-26)
 
 - **Owned by:** WP-B.12
-- **Fork code:** `METER_STATE_CLASSES` / `METER_FORMAT_KEYS` / `meter_sub_sensor_kwargs`
-  in `custom_components/loxone/sensor.py`
+- **Settles:** which register states, format keys, device classes and units the
+  meter-family sub-sensors use — `docs/spec/entities/sensor.md` §2.
 - **The doubt:** [D] the generalised loop assumes `EnergyManager`, `EnergyManager2`,
   `PowerUnit` and `Wallbox` advertise the same register states as the legacy `Meter`
   (`actual`, `total`, `totalNeg`, `storage`, with
@@ -278,15 +295,17 @@ redacted everywhere.
 - **Pass:** registers appear as "Actual" / "Total" / "Total Neg" / "Level" with the
   right units and classes.
 - **Fail:** a real control uses different register names or format keys → extend the
-  three tables (one place each); a control with no matching states simply yields no
-  sub-registers today, so the failure mode is missing data, never a crash.
+  register table, its format keys and its class map (one place each); a control with no
+  matching states simply yields no sub-registers today, so the failure mode is missing
+  data, never a crash.
 - **Result:** open.
 
 ### F#21. event: NfcCodeTouch `codeDate` format and auth-event trigger (WP-6.10, PS-27)
 
 - **Owned by:** WP-B.16
-- **Fork code:** `nfc_code_date`, `nfc_auth_event_payload` and
-  `LoxoneNfcCodeTouchSensor.event_handler` in `custom_components/loxone/sensor.py`
+- **Settles:** the NFC code-date parser, what marks "an authentication happened", and how
+  the raw `deviceState` value is surfaced — `docs/spec/entities/sensor.md` §6,
+  `docs/spec/entities/event.md` §3.
 - **The doubt:** (1) [I] nothing documents the wire format of the NFC reader's
   `codeDate` state; the parser assumes either a Loxone-epoch millisecond counter (the
   epoch family of the Message Center's `changed` state) or a
@@ -303,21 +322,20 @@ redacted everywhere.
 - **Pass:** the parse yields the actual authentication instant, and one event per
   authentication lands on the bus.
 - **Fail:** a different format (Unix timestamp, ISO with local offset, LoxApp date
-  string) → correct `nfc_code_date` (one place); if a *separate* `lastid`/`events`
+  string) → correct the code-date parser (one place); if a *separate* `lastid`/`events`
   payload is the reliable authentication marker, change the trigger (one place) to
   that stream.
 - **Confirmed meanwhile:** `lastcode`/`lasttag` are treated as credentials and are
-  *not* published as state, attribute or event payload (PS-27 rule, fork-test-enforced).
+  *not* published as state, attribute or event payload (the credential rule; no
+  test exists yet — enforcement lands with `WP-B.16` and `WP-C.6`).
 - **Result:** open.
 
 ### F#22. light: LightsceneRGB colour authority, write commands and scene shape (WP-6.10, PS-27)
 
 - **Owned by:** WP-B.6
-- **Fork code:** `lightscene_channel_value`, `lightscene_channel_command`,
-  `lightscene_on_command`, `lightscene_off_command` in
-  `custom_components/loxone/light.py`; `lightscene_scene_lookup`,
-  `lightscene_active_scene_option`, `lightscene_scene_command` in
-  `custom_components/loxone/select.py`
+- **Settles:** which colour source is authoritative, the channel and power command shapes,
+  and the scene-list/scene-select shape — `docs/spec/entities/light.md` §5 and
+  `docs/spec/entities/select.md` §4; the numbering and colour authority are `LC-R.5a-6`.
 - **The doubt:** (1) [I] authoritative colour source: the control advertises both a
   combined `color` state and separate `red`/`green`/`blue` channels; the light entity
   uses **the three channels** (they map 1:1 to `ColorMode.RGB`) and ignores `color` —
@@ -344,8 +362,8 @@ redacted everywhere.
 ### F#23. sensor: `PresenceDetector` illuminance / noise sub-sensors (WP-6.1, #461)
 
 - **Owned by:** WP-B.11
-- **Fork code:** `PRESENCE_SUB_SENSOR_SPECS` / `presence_sub_sensor_kwargs` in
-  `custom_components/loxone/sensor.py`
+- **Settles:** whether a presence detector publishes illuminance and noise at all, and so
+  whether those sub-sensors exist — `docs/spec/entities/sensor.md` §10.
 - **The doubt:** [D] the structure file (v16, p. 124) lists only `activeSince`,
   `active`, `locked`, `infoText` and `time`, and the upstream discussion of #461 says
   the block does not publish brightness or noise. The `illuminance` / `noise` states
@@ -362,8 +380,8 @@ redacted everywhere.
 ### F#24. binary_sensor: `WindowMonitor` decoding (#524)
 
 - **Owned by:** WP-B.13
-- **Fork code:** `parse_window_states`, `window_position`, `window_unlocked`,
-  `window_contacts` in `custom_components/loxone/window_monitor.py`
+- **Settles:** the window-monitor state decoding and the three entities built from it —
+  `docs/spec/entities/binary_sensor.md` §4.
 - **The doubt:** [D] (1) the order of `windowStates` matches `details.windows`
   (structure file and reporter agree); (2) a lockable door reports single values
   `8` / `16` / `4` (reporter-observed) rather than combinations such as `9` / `17`;
@@ -375,14 +393,15 @@ redacted everywhere.
   contact; compare with the Loxone app.
 - **Pass:** `State` follows closed / tilted / open, the window binary sensor is on for
   tilted and open, `Lock` is on while unlocked or open.
-- **Fail:** change the decoding in the two helpers (one place each).
+- **Fail:** change the decoding in the position parse and the lock parse (one place
+  each).
 - **Result:** open.
 
 ### F#25. sensor: `TextState` icon payload (#529)
 
 - **Owned by:** WP-B.11
-- **Fork code:** `text_state_icon_and_color` / `LoxoneTextStateSensor` in
-  `custom_components/loxone/sensor.py`
+- **Settles:** how the text-state icon payload is parsed into an icon and a colour —
+  `docs/spec/entities/sensor.md` §3.
 - **The doubt:** [D] `iconAndColor` is documented as a text state holding
   `{"icon": "Icons/xxxx.svg", "color": "#45864A"}` since 13.1; no real payload was
   held at the time of writing.
@@ -395,7 +414,8 @@ redacted everywhere.
 ### F#26. climate: `IRoomControllerV2` override reasons 9–20 (upstream #530)
 
 - **Owned by:** WP-B.9
-- **Fork code:** `OVERRIDE_REASON_SLUGS` in `custom_components/loxone/sensor.py`
+- **Settles:** the override-reason code → label table for a room controller —
+  `docs/spec/entities/sensor.md` §4.
 - **The doubt:** [X] the Structure File (v16) lists `overrideEntries.reason` 0–8 only.
   Codes 9–20 (cooling/heating forbidden, manual, no cooling/heating available, low
   request = 14, pause timer, different mode, load shedding, locked, device offline,
@@ -412,8 +432,8 @@ redacted everywhere.
 
 - **Owned by:** WP-B.29 (cross-platform: the lock refusal lives in the generic entity's
   send path, so it is a system-level check; every platform's commands are affected)
-- **Fork code:** `parse_control_lock` in `custom_components/loxone/helpers.py`,
-  `LoxoneEntity._on_lock_state` / `_send` in `__init__.py`
+- **Settles:** the `jLocked` parse and the refusal in the generic entity's command path —
+  `docs/spec/entities/foundation.md` §5; it affects every platform's commands.
 - **The doubt:** [D] the structure file (v16) describes `jLocked` as a text state with
   JSON `{"locked": 0|1|2, "reason": ...}` (empty = not locked); no locked control has
   been observed live.
@@ -429,9 +449,8 @@ redacted everywhere.
 ### F#29. light: LightControllerV2 off moods, manual mode and plain turn-on (WP-7.1, amended by WP-7.1b)
 
 - **Owned by:** WP-B.6
-- **Fork code:** `OFF_MOOD_IDS`, `ALL_ON_MOOD_ID`, `lcv2_is_on` and
-  `lcv2_plain_turn_on_command` in
-  `custom_components/loxone/lights/lightcontroller.py`
+- **Settles:** the off-mood id set, the all-on mood id, the light-controller is-on rule
+  and what a plain `turn_on` sends — `docs/spec/entities/light.md` §2, §5 and §6.
 - **The doubt:** the mood *ids* are no longer guessed: the maintainer installation's
   HA registry generates one scene per mood and reads mood **777** as "all on"
   (bright/on) and mood **778** as "off" on every controller (777/778 appear in no
@@ -461,7 +480,7 @@ redacted everywhere.
   without changing an already-lit one — only a controller without a 777 falls back to
   the first non-off mood or `plus`.
 - **Fail:** a wrong off id → add it to the off-mood set (with a comment naming where
-  it came from); manual mode misread → the is-on helper (fallback chain is circuits →
+  it came from); manual mode misread → the is-on rule (fallback chain is circuits →
   master → unknown); plain turn-on dark instead of bright, or jumps to a surprise mood
   → the plain-turn-on command and the all-on id are the one place to change.
 - **Result:** open.
@@ -469,12 +488,12 @@ redacted everywhere.
 ### F#30. light: colour temperature range from TWMin/TWMax and the TunableWhite plain turn-on (WP-7.2)
 
 - **Owned by:** WP-B.6
-- **Fork code:** `color_temp_range` and `plan_temp_turn_on` in
-  `custom_components/loxone/lights/colorpickers.py`
+- **Settles:** the colour-temperature span read from `TWMin`/`TWMax` and the plan a plain
+  TunableWhite turn-on follows — `docs/spec/entities/light.md` §4.
 - **The doubt:** two halves, only one checkable here. Confirmed in the Structure File
   text (v16/v17, ColorPickerV2): `TWMin`/`TWMax` are the block's colour-temperature
   limits with spec defaults 2700/6500 (v16 names the same details `minKelvin`/
-  `maxKelvin`; the real device sends `TWMin`/`TWMax`), and `color_temp_range` reads
+  `maxKelvin`; the real device sends `TWMin`/`TWMax`), and the range helper reads
   `TWMin`/`TWMax` first with per-end fallback to the `minKelvin`/`maxKelvin` naming.
   The documented Commands list has `setBrightness`, `hsv()`, `temp()`, `daylight()`
   and the `setFav`/`setSequence` words — **no** `on` — so the plain TunableWhite
@@ -495,10 +514,9 @@ redacted everywhere.
   `temp(<b>,2200)`.
 - **Fail:** the lamp stays at the warmest achievable 2700 or the state reads a clamped
   value → the block ignores its own `TWMin`; note the real floor and clamp
-  `color_temp_range` accordingly. TunableWhite half: the plain turn-on must bring the
-  light back at its previous level — not full brightness, not dark; if it stays dark,
-  the picker wants `temp()` instead, and the plan helper is the one place to change
-  the command.
+  the span accordingly. TunableWhite half: the plain turn-on must bring the light back
+  at its previous level — not full brightness, not dark; if it stays dark, the picker
+  wants `temp()` instead, and the turn-on plan is the one place to change the command.
 - **Result:** open (RGB 2200 K half testable at the house; TunableWhite half needs
   another installation).
 
@@ -506,15 +524,15 @@ redacted everywhere.
 
 - **Owned by:** WP-B.29 (no `text` platform in the WP-B plan; whoever implements text
   entities picks this up)
-- **Fork code:** `text_input_command` and `LoxoneText._value_uuid` in
-  `custom_components/loxone/text.py`
+- **Settles:** which characters a text write escapes on the way out —
+  `docs/spec/entities/text.md` §3.
 - **The doubt:** [D] the structure file (v16 p. 145) confirms the value comes as the
   `text` state and the command is the new text itself, as one path segment of
   `jdev/sps/io/<uuid>/<text>` — but nowhere says whether the Miniserver URL-decodes
-  that segment. The fork first encoded the *whole* value, then relaxed it to the
+  that segment. The legacy integration first encoded the *whole* value, then relaxed it to the
   characters that break the path (`%`, `/`, `?`, `#`): the structure file marks
   encoding explicitly where it wants it (`{uriEncodedReason}`), upstream `6911e14`
-  does not encode at all, and the fork README's own recipe has for years sent
+  does not encode at all, and the legacy project's own README recipe has for years sent
   `SET(Ap;Fav;4)` — parentheses and semicolons raw — through the raw-command service on
   real hardware. Whether a percent sign *inside* the value survives is what remains
   open; there is no TextInput in the maintainer's house.
@@ -532,8 +550,8 @@ redacted everywhere.
 ### F#32. climate: "Schedule" preset during an override (WP-7.4, PC-20/PC-32)
 
 - **Owned by:** WP-B.9
-- **Fork code:** `schedule_preset_commands` in `custom_components/loxone/climate.py`,
-  used by `LoxoneRoomControllerV2.async_set_preset_mode`
+- **Settles:** which command the "Schedule" preset sends, during an override and outside
+  one — `docs/spec/entities/climate.md` §1.
 - **The doubt:** [D] the Structure File (v16 pp. 84–85) documents `stopOverride` as
   "Stops a currently running override timer" and `setOperatingMode/{opMode}` with
   0 = "Automatic, heating and cooling allowed", but `overrideReason` also counts
@@ -558,8 +576,8 @@ redacted everywhere.
 ### F#33. alarm: secured alarm with a letter in the visualisation password (WP-7.5, upstream d13ef23, #413)
 
 - **Owned by:** WP-B.20
-- **Fork code:** `alarm_code_format` in
-  `custom_components/loxone/alarm_control_panel.py`, the entry option `alarm_code_format`
+- **Settles:** the `alarm_code_format` option's default and what a secured alarm's code
+  field accepts — `docs/spec/entities/alarm_control_panel.md` §4.
 - **The doubt:** [R] the code a secured `Alarm` demands is the user's `visupass`; the
   reverse-engineering note `secured-controls.md` §3 saw no digit restriction in
   Config's serializer, but that is an observation of the binary, not of a live
@@ -578,8 +596,7 @@ redacted everywhere.
 ### F#34. cover: Gate `stop` stops a moving gate (WP-7.7, PC-07, upstream a802e1b)
 
 - **Owned by:** WP-B.8
-- **Fork code:** `gate_stop_command` in `custom_components/loxone/cover.py`, used by
-  `LoxoneGate.async_stop_cover`
+- **Settles:** the stop command a Gate cover sends — `docs/spec/entities/cover.md` §3.
 - **The doubt:** [X] PC-07 replaced the opposite-direction heuristic (which parked the
   gate at the other end instead of stopping) with a plain `stop`, never checked on
   hardware. Upstream `a802e1b` cites the Structure File's Gate section: an unversioned
@@ -1077,7 +1094,7 @@ grep for the id, do not assume a missing number means a missing row.
 
 ## Regression sweep
 
-User-visible symptoms to confirm fixed before a release (fork upstream-issue numbers
+User-visible symptoms to confirm fixed before a release (the upstream issue numbers are
 kept; the connection-level rows depend on `aioloxone` transport behaviour):
 
 | Upstream | Symptom to confirm fixed |
@@ -1102,13 +1119,13 @@ Loxone app and watch Home Assistant recover on its own.
 ## CONFIRMED 2026-10-18: F#27. climate command casing is case-insensitive on hardware
 
 - **Owned by:** WP-B.9
-- **Fork code:** the `jdev/sps/io/<uuid>/<command>` words in
-  `custom_components/loxone/climate.py` (`IRoomControllerV2`, `AcControl`)
+- **Settles:** whether command casing matters for the climate command words —
+  `docs/spec/entities/foundation.md` §4 (every platform builds commands the same way).
 - **The doubt (was):** [R] Loxone Config itself writes these command words in lower
   case (`setcomforttemperature/`, `setcomforttemperaturecool/`,
   `setabsentmintemperature/`, `setabsentmaxtemperature/`, `setmanualtemperature/`,
   `setoperatingmode/`, `setcomfortmodetemp/`; found in `LoxoneConfig.exe` 2026-10 by a
-  reverse-engineering pass). The fork sent the camel-case Structure-File spelling for
+  reverse-engineering pass). The legacy integration sent the camel-case Structure-File spelling for
   most of them and lower case for others. Harmless if the Miniserver matches
   case-insensitively.
 - **Result (2026-10-18, read-only, fw 17.2.8.28, run by the owner):** the Miniserver
@@ -1135,13 +1152,13 @@ Loxone app and watch Home Assistant recover on its own.
     The block's airflow modes come from `details.modes`:
     `0=Exhaust air, 1=Supply air, 2=Heat Exchanger Activated, 3=Heat exchanger
     deactivated` — they are not user-settable presets and `setMode` is not the command.
-    The fork's `set_preset_mode` is non-functional on this block.
-  - The fork also read the wrong state for the current mode: it read `mode` (a static
+    The legacy integration's preset-mode command did nothing on this block.
+  - It also read the wrong state for the current mode: it read `mode` (a static
     config value, 2 here). The live status is `activeMode`, an **override enum**
     (0 = automatic, 6 = manual override), *not* the airflow mode. Neither the read
     source nor the label map (`{2:Low,3:Medium,4:High,5:Auto,6:Away}`) is correct.
   - The real user-facing presets are the **`timerProfiles`** (e.g. Resting), which the
-    fork ignores entirely.
+    legacy integration ignored entirely.
   - Not fixed in code at port time: the fan entity needs a redesign grounded in this
     data — presets from `timerProfiles`, `activeMode`/`ventReason` as diagnostics,
     modes read from `details.modes`. The exact command verbs to select a timer profile
@@ -1175,13 +1192,13 @@ Loxone app and watch Home Assistant recover on its own.
   the movement flag, and **`/0` suppresses movement, `/1` leaves it on** — the opposite
   of what PC-31 assumed. Correct: ARMED_HOME (inside, interior motion off) =
   `delayedon/0`; ARMED_AWAY = `delayedon/1`. This is what **upstream 0.9.23 already
-  did**; the fork's WP-4.4 change swapped the values on an unverified guess (home
+  did**; a later change in the legacy project (its WP-4.4) swapped the values on an unverified guess (home
   armed away) and was reverted. The read mapping (`armed and disabledMove ->
   ARMED_HOME`) was correct and unchanged; night (=home) and vacation (=away) follow.
 - **Also observed:** `delayedon` starts a ~594 s (~10 min) exit-delay countdown on this
   block before `armed` flips; `on` arms immediately. The delay and the movement flag
   are independent axes. `off` disarms cleanly from either.
-- **Lesson recorded honestly:** the fork's 707-test suite was green throughout because
+- **Lesson recorded honestly:** the legacy project's 707-test suite was green throughout because
   the tests encoded the same wrong assumption as the code. Only the live Miniserver
   settled it.
 
@@ -1215,7 +1232,7 @@ Loxone app and watch Home Assistant recover on its own.
   four candidate commands were sent and **none produced any state change** on `red`,
   `green`, `blue`, `color` or `activeScene`:
 
-      red/100                 (the shape the fork's channel command assumes)
+      red/100                 (the shape the legacy channel command assumed)
       hsv(0,100,100)          (the ColorPickerV2 shape; `color` is reported as hsv(...))
       setColor/hsv(0,100,100)
       color/hsv(0,100,100)

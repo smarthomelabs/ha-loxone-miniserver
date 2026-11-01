@@ -17,8 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.28
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/research/07-platinum-gap-audit.md` §2.1 `action-setup`,
 §2.2 `action-exceptions`, §7.2 (Bronze/Silver rows);
 `docs/rework/research/02-ha-best-practices.md` §2.8;
@@ -42,12 +41,12 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
    per platform (R7 §7.2 row `action-setup`).
 5. `services.yaml` with selectors, `strings` with names/descriptions,
    `icons.json` service icons.
-6. A constant `LEGACY_SERVICE_MAP` for C.6, mapping each fork service to
-   its new action.
+6. A constant `LEGACY_SERVICE_MAP` for C.6, mapping each legacy service name in
+   `services-and-events.md` §1 to its new action.
 
 ### Actions
 
-| New action | Kind | Fields | Replaces (fork) |
+| New action | Kind | Fields | Replaces (legacy name) |
 |---|---|---|---|
 | `send_command` | hub | `config_entry_id` (optional when the target is a device), `uuid` xor `device_id`, `value` | `loxone.event_websocket_command` (`uuid` xor `device`) |
 | `send_secured_command` | hub, admin (`async_register_admin_service`) | as above + `code` (password selector, never logged) | `loxone.event_secured_websocket_command` |
@@ -60,20 +59,37 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/__init__.py:236-351`:
-  `_loxone_coordinator_by_uuid` `:236`, `_resolve_outbound_target`
-  `:245-289` (the routing contract: a uuid must belong to the entry's
-  structure; `device` resolves to the control uuid), handlers `:304-327`,
-  `sync_areas_with_loxone` `:361-399`, registration `:290-302`, removal on
-  last unload `:224-232` (do **not** port the removal).
-- `custom_components/loxone/services.yaml` (97 lines; fields and
-  selectors), `const.py:160-170` (feature bits, names),
-  `cover.py:185-209` (entity-service registration per platform, to move).
-- Fork tests: `tests/test_service_smoke.py`,
-  `tests/test_no_sync_service_handlers.py` (all handlers async).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/services-and-events.md` — the legacy services and events, what
+  replaces each and why, the rules for the raw-command actions, and the repair keys.
+  This file is both this package's replacement list and C.6's shim list.
+- `docs/spec/entities/foundation.md` §4 and §5 for the command path behind an action.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.5 `commands.async_send`, error keys; B.8 `SUPPORT_SUN_AUTOMATION`,
@@ -102,7 +118,7 @@ media-player methods; B.3 runtime (structure for uuid ownership).
 |---|---|---|---|---|
 | A raw command reply `Code 200` proves nothing; the raw `send_command` cannot verify a state it does not know | [O] | R4 §2.8 | `send_command` returns the LL code as service response (`SupportsResponse.OPTIONAL`) and documents that it is not proof | – |
 | Secured command: Code 500 = wrong visualisation password | [D] | R4 §2.6 | B.5 `secured_code_wrong` | – |
-| Only uuids of this Miniserver's structure are accepted | [O] fork | `__init__.py:245-289` | `_resolve_target` | – |
+| Only uuids of this Miniserver's structure are accepted | [D] rule + design | `services-and-events.md` §1 | `_resolve_target` | – |
 | Service registration must survive unloading the last entry | [D] rule page | R7 `action-setup` | `async_setup` | – |
 
 ## Tests (real `hass`, fake Miniserver, `hass.services.async_call(..., blocking=True)`)
@@ -128,8 +144,8 @@ media-player methods; B.3 runtime (structure for uuid ownership).
 
 ## Documentation
 
-- `CHANGELOG.md` `## Unreleased`: actions with their fork names in prose
-  voice ("`loxone.event_websocket_command` is now
+- `CHANGELOG.md` `## Unreleased`: actions with the legacy names they replace in
+  prose voice ("`loxone.event_websocket_command` is now
   `loxone_miniserver.send_command`").
 - `docs/integration.md` "Actions": one subsection per action (C.9
   polishes; `docs-actions`).
@@ -141,6 +157,12 @@ beyond the table, integration triggers (`triggers.yaml`).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - Small commits (`feat(services): …`), no `Signed-off-by`; no AI attribution trailers
@@ -155,11 +177,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

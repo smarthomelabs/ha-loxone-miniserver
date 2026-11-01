@@ -18,7 +18,7 @@ cd ~/github/wt/ha-loxone-miniserver-C.2
 
 Read first: `AGENTS.md`, `.agents/skills/takeover-migration/SKILL.md`,
 `.agents/skills/ha-integration-dev/SKILL.md`, `.agents/skills/ha-testing/SKILL.md`,
-and in the fork `docs/rework/research/08-domain-switch-workplan.md` §2.1
+and in this repository `docs/rework/research/08-domain-switch-workplan.md` §2.1
 ("Disabling vs removing", "Discovery card from the bridge"), §2.3 "Config
 flow", §7.1 step 3.
 
@@ -26,7 +26,7 @@ flow", §7.1 step 3.
 
 A user with an existing `loxone` installation can start the takeover from
 **Add integration → Loxone Miniserver**, or from the "Discovered" card the
-fork bridge (C.8) raises, and ends with:
+bridge release (C.8) raises, and ends with:
 
 1. a new `loxone_miniserver` entry with the copied credentials, validated by
    a real connection, unique id = Miniserver serial;
@@ -38,13 +38,37 @@ fork bridge (C.8) raises, and ends with:
 
 ## Inputs
 
-### Fork / upstream behaviour to respect
+### Specification sources (clean room — WP-R §3)
 
-- Fork token keys `const.py:63` (`TOKEN_DATA_KEYS`) are never copied (R8 §2.3:
-  a token is issued to a client UUID; `aioloxone` uses its own).
-- The fork entry title / host formats: fork `config_flow.py:181`
-  (`_entry_title`).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/storage-layout.md` §1 (versions, which keys sit where, why the
+  token is never copied) and §3 (the ids the flow must keep intact).
+- `docs/spec/entities/services-and-events.md` §1 for the service names a legacy user's
+  automations still call.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Research
 
 - R8 §2.3 "Config flow": `user` menu, `takeover_select`, `takeover_confirm`,
@@ -129,7 +153,7 @@ Use the C.1 fixtures (`hass_storage`, `load_registries=False`) plus the
 `fake_miniserver` fixture so the connection test is real.
 
 - No legacy entry → the plain user form (no menu).
-- Fork v5 and upstream v4: menu → select → confirm → `CREATE_ENTRY`; the
+- Legacy v5 and upstream v4: menu → select → confirm → `CREATE_ENTRY`; the
   created entry has the credentials, `takeover` data with variant and phase
   `pending`, unique id = fake serial, **no** token keys; the legacy entry is
   `disabled_by=USER` and `NOT_LOADED`.
@@ -162,6 +186,12 @@ Moving entities or devices (C.3), the scanner (C.5, stub only), rollback
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, open PRs or post. No contact with the live Miniserver or
   the owner's HA; the fake Miniserver only.
 - Commits `feat(takeover): …`, `test(takeover): …`; cite R8 sections and
@@ -177,8 +207,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py      # takeover/flow.py and config_flow.py at 100 %
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
+L=~/github/aioloxone/src
 ```
 
 ## Report

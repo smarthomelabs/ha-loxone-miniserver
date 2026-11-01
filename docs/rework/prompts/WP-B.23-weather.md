@@ -19,17 +19,20 @@ cd ~/github/wt/ha-loxone-miniserver-B.23
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`;
-in the fork (`/Users/alexandergeeraerts/github/PyLoxone`):
+in this repository:
 `docs/rework/research/04-loxone-protocol-and-features.md` §1 finding 3,
 §2.7 (weather table layout), §2.11 (weather structure), §4 row "Weather",
-§5 M4; `~/github/loxone-mac/docs/pyloxone/statistics-weather-visibility.md`
-(read-only, [R]).
+§5 M4; the reverse-engineering notes
+`~/github/loxone-mac/docs/pyloxone/statistics-weather-visibility.md` (read-only,
+[R]: LoxoneConfig research, not legacy integration code).
 
 ## Goal
 
 1. One `weather` entity per Miniserver with a `weatherServer` section, on
-   the hub device, unique id `<serial>-loxone_weather` (follows the fork's
-   `<serial>-loxone_*` pattern for hub entities; add it to `unique_ids.py`).
+   the hub device, unique id `<serial>-loxone_weather` — a **new** id, listed in
+   `storage-layout.md` §3's "New ids": no legacy variant has a weather entity, so
+   there is no history to keep and no frozen shape (add it to `unique_ids.py`'s
+   `NEW_SUFFIXES`).
 2. Current conditions from the newest entry of the weather table
    (identifier 7): temperature, apparent temperature, dew point, humidity,
    pressure, wind speed and bearing, precipitation, condition. Units from
@@ -44,18 +47,41 @@ in the fork (`/Users/alexandergeeraerts/github/PyLoxone`):
 5. Values `None` until the first table; unavailable when disconnected.
 6. Optional diagnostic sensors that HA weather lacks (solar radiation) are
    **not** in this WP; list them as a follow-up for B.11.
-7. No parity records (the fork discarded the table, `message.py:284-290`);
-   no pending file.
+7. No parity records (the legacy integration read the weather table and dropped
+   it); no pending file.
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/pyloxone_api/message.py:284-290`
-  `WeatherStatesTable.as_dict()` returns `{}`: the gap this WP closes.
-- No other fork code; fixture `tests/fixtures/LoxAPP3.json` has no
-  `weatherServer` (use an overlay).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/weather.md` — inventory, where the numbers come from, units and
+  condition mapping, attributes; its condition table is the spec's judgement and
+  `LC-R.5a-14` is the row that settles it.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 `aioloxone.controls.weather` (A.12: `WeatherServer` model, field types,
@@ -112,6 +138,12 @@ subscription itself.
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
   Never contact the Miniserver or the owner's Home Assistant; never call
   `mcp__loxone__*` tools. Never copy the owner's `weatherServer` content.
@@ -128,12 +160,11 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
 # below the recommended floor; only if D2 allows, else report "skipped: below floor"
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 

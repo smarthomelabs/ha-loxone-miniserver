@@ -18,8 +18,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.3
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`; the library's `docs/contract.md`
-(`~/github/aioloxone/docs/contract.md`, WP-A.2); in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+(`~/github/aioloxone/docs/contract.md`, WP-A.2); in this repository:
 `docs/rework/research/02-ha-best-practices.md` §2.2, §2.5 (migrations,
 return `None`), §2.6, §2.7, §3; `docs/rework/research/07-platinum-gap-audit.md`
 §2 rows `runtime-data`, `test-before-setup`, `config-entry-unloading`,
@@ -38,17 +37,18 @@ every later WP a wire-level test harness on the real `hass` fixture.
    loaded), maps library errors to `ConfigEntryNotReady`,
    `ConfigEntryAuthFailed` (reauth starts) and `ConfigEntryError`, all with
    translation keys and **no log before raising**.
-2. The websocket session starts only after the platforms are forwarded
-   (fork #527 behaviour), as a background task owned by the entry.
+2. The websocket session starts only after the platforms are forwarded (an early
+   websocket drops the first pushes, the complaint behind upstream issue #527), as a
+   background task owned by the entry.
 3. `entry.runtime_data` is a `LoxoneRuntime` dataclass; the alias
    `type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]` is used in every
    signature. Nothing goes into `hass.data[DOMAIN]`; nothing is stamped
    onto the `ConfigEntry` object.
 4. Availability comes from one connection signal; the loss is logged once
-   at **info** and the recovery once (R7 `log-when-unavailable`; the fork
-   logs at warning, `coordinator.py:250-269`).
+   at **info** and the recovery once (R7 `log-when-unavailable`: a warning per
+   disconnect is the noise that rule exists to stop).
 5. Token changes are persisted into `entry.data` without a reload; there
-   is **no update listener** at all (the fork's listener plus
+   is **no update listener** at all (a listener plus
    `async_update_reload_and_abort` breaks in 2026.12, R7 §8.1). Unload
    never kills the token.
 6. The hub device has full `DeviceInfo` (dataclass, 2026.11).
@@ -57,36 +57,36 @@ every later WP a wire-level test harness on the real `hass` fixture.
 
 ## Inputs
 
-### Port from (fork at `d266d8e`; port behaviour, not structure)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/__init__.py`: `async_setup_entry` `:857-1072`
-  (order of steps, unique-id stamping `:972-975` must become an abort in
-  the flow instead, B.4), `run_loxone_session` `:1020`,
-  `async_unload_entry` `:169-233`, `_persist_token_and_close` `:796`,
-  `_entry_config_snapshot` `:841` (the token-only-write rule becomes "no
-  listener"), the auth-failure tracker `:634-720` (the bounded escalation
-  now lives in the library, A.7; the integration only reacts to
-  `AuthRequired`), firmware repair `:759-795` (keep the check, B.29 owns
-  the issue text).
-- `custom_components/loxone/coordinator.py`: `_on_token_changed` /
-  `_persist_token_data` `:135-195`, `_async_setup` `:196-244`,
-  `set_connected_state` `:250-269`, `handle_message` `:271-322` (the bus
-  firehose is **not** ported; entities subscribe per uuid, B.5).
-- `custom_components/loxone/miniserver.py:56-138`: hub device fields;
-  `configuration_url` must read the host from `entry.data` (R7 §8.3 bug).
-- `custom_components/loxone/helpers.py:140-230`: `loxone_via*` attributes
-  on the entry (do not port; use `runtime_data.hub_device_id`).
-- `custom_components/loxone/system_health.py` (B.29 owns the new one).
-- Fork tests to mine for cases: `tests/conftest.py:29-215`
-  (`mock_connection.feed`, `drop`, `sent`), `tests/test_init.py`,
-  `tests/test_setup_retry.py`, `tests/test_reconnect.py`,
-  `tests/test_runtime_data.py`, `tests/test_multi_instance.py` (shifted
-  second fixture), `tests/test_connection_lifecycle.py`,
-  `tests/test_ha_2026_11_compat.py`.
-- Fixture: `tests/fixtures/LoxAPP3.json` (hand-written, synthetic, 41
-  control types; copy verbatim to `tests/fixtures/LoxAPP3.json` here and
-  freeze it, README §2).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/foundation.md` §1 (identity, the hub device), §3 (state fan-out
+  and availability) and §4 (the command path) — what the runtime, the hub device and
+  the entity base must expose to every platform.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 - A.2 `aioloxone.contract` (`MiniserverSession`, `ConnectionState`,
@@ -153,13 +153,30 @@ every later WP a wire-level test harness on the real `hass` fixture.
 - Exceptions in `strings/en/exceptions.json`: `cannot_connect`,
   `invalid_auth`, `user_blocked`, `user_disabled`, `firmware_unsupported`,
   `unknown_entry_version`, `not_implemented` removed.
+  The synthetic structure fixture `tests/fixtures/LoxAPP3.json` is **authored
+  here**: control types, states and details from the Structure File v17 sections
+  and the inventories in `docs/spec/entities/`, uuids from the
+  `00000000-0000-0000-0000-000000000001` family, serial `504F94000001`. It is
+  then frozen (README §2); a WP that needs more controls adds
+  `tests/fixtures/controls/<WP>.json`. Nothing is copied in from another
+  project's fixture.
+
+  **N2 (night-report decision): the fake Miniserver comes from the library.**
+  `tests/conftest.py` imports it — `from aioloxone.testing import FakeMiniserver`
+  and its pytest fixture. This package never copies a harness file out of the
+  library repository (`tests/testing/harness.py` stays there): the shipped
+  `aioloxone.testing` package is the single harness, so a library fix reaches
+  every integration test without a re-sync. If it lacks something a B test needs
+  (a fault injection, a decrypted command log), that is a library gap: report it
+  with the exact signature, and open a library issue; do not keep a duplicate copy here.
 - `tests/conftest.py` (owned by this WP; later WPs only add fixtures in
   their own `tests/<area>/conftest.py`):
   - `loxapp3` (session-scoped, deep-copied per test) loaded from
     `tests/fixtures/LoxAPP3.json`;
   - `loxapp3_with(*overlays: str | dict) -> dict`: deep-merges
     `tests/fixtures/controls/<name>.json` files (or dicts) into
-    `controls`, the way the fork's WP-7.3 module overrides did;
+    `controls`, so a platform test can add one control without touching the
+    shared fixture;
   - `fake_miniserver`: the `aioloxone.testing.FakeMiniserver` on
     `aiohttp`'s test server with the fixture structure, credentials
     `test`/`test`, serial `504F94000001` (synthetic);
@@ -184,9 +201,9 @@ every later WP a wire-level test harness on the real `hass` fixture.
 
 | Rule | Tag | Source | Where | Live check |
 |---|---|---|---|---|
-| Open the websocket only after platforms are ready | [O] fork | upstream #527, R1 §3.1 bootstrap row | `entry.py` order | – |
-| Token persisted on every change, not killed on reload | [O] fork | R1 §3.1 token row, `coordinator.py:135-195` | `TokenChanged` handler | – |
-| Transient 401 during a Miniserver reboot must not start reauth at once | [O] incident | `docs/incidents/2026-09-02-…`; A.7 owns the window | only react to `AuthRequired` | – |
+| Open the websocket only after platforms are ready | [O] | upstream #527, R1 §3.1 bootstrap row | `entry.py` order | – |
+| Token persisted on every change, not killed on reload | [O] | R1 §3.1 token row, `storage-layout.md` §1 (the integration-owned keys a refresh writes) | `TokenChanged` handler | – |
+| Transient 401 during a Miniserver reboot must not start reauth at once | [O] incident | the 2026-09-02 401-during-reboot incident in the owner's notes; A.7 owns the window | only react to `AuthRequired` | – |
 | Firmware version from `/jdev/cfg/apiKey`, not msInfo | [O] | R4 §2.4 | `hub_device_info` | – |
 | serial = MAC without colons | [O] | R4 §2.2 | hub connections | `LC-B.3-1` read-only: compare the house's `msInfo.serialNr` with the router's MAC (owner, ipscope) |
 | HA logs `ConfigEntryNotReady` itself; log-and-raise is a violation | [D] rule | R7 `test-before-setup` | `entry.py` | – |
@@ -211,8 +228,7 @@ every later WP a wire-level test harness on the real `hass` fixture.
 - Unload → `NOT_LOADED`, websocket closed, no `killtoken` sent, no pending
   tasks (`hass.async_block_till_done` and assert the session task done).
 - Two entries against two fake servers with disjoint structures
-  (`loxapp3_with` + uuid shift, fork `tests/test_multi_instance.py`
-  idea): unloading one leaves the other connected.
+  (`loxapp3_with` + uuid shift): unloading one leaves the other connected.
 - Migration: an entry at `VERSION 2` → `MIGRATION_ERROR` with translated
   reason.
 - Harness self-tests: `feed()` reaches a subscriber registered on
@@ -240,10 +256,18 @@ diagnostics/system health/repairs (B.29), structure diff (B.25), takeover
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - No workaround for a library bug in the integration (R9 §6.4): if
-  `aioloxone` lacks something, stop and report the exact gap.
+  `aioloxone` lacks something, stop and report the exact gap. The same holds for
+  the test harness: it is imported from `aioloxone.testing` and never copied
+  into this repository (night-report N2).
 - Secrets never in logs, events or test output.
 - Small commits (`feat(entry): …`, `test(harness): …`), no
   `Signed-off-by`; no AI attribution trailers
@@ -258,11 +282,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

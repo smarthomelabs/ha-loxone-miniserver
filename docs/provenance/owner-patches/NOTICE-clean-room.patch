@@ -1,0 +1,68 @@
+From: WP-R R.5b (prompt and repository amendments)
+Subject: [PATCH] NOTICE: credit what is credited, and say how the rest was built
+
+NOTICE is protected (`scripts/guard/check_protected.sh`: "licence and policy
+files change only by the owner"), so the change is recorded here for a human to
+apply:
+
+    git apply docs/provenance/owner-patches/NOTICE-clean-room.patch
+    git diff -- NOTICE            # read it, then commit as the owner
+
+Why: the file as written reads as a build instruction — "commit d266d8e used as
+the porting source". Nothing in the clean-room rewrite is ported from that
+commit, and a licence note that points a reader at a checkout the project's own
+rule forbids opening is exactly the pointer this rewrite exists to remove. What
+NOTICE has to keep is kept: the Apache-2.0 attribution for the material this
+distribution really does carry (the restated hardware live-check findings), the
+relationship to the older integration a user takes over from, and the trademark
+lines.
+
+Owner, before applying: if any *released* code of this integration was derived
+from PyLoxone's custom component, add that line back. The changelog describes
+this tree as the first skeleton of the rebuild, so NOTICE should say what is
+actually shipped.
+
+Context (`git diff -U2`): two lines, and the last hunk line is prose, not a
+blank. The repository's `trailing-whitespace` hook strips the leading space of a
+blank context line and `end-of-file-fixer` rstrips the file, so a patch that ends
+on a blank context line arrives corrupted — `git apply` then reports "corrupt
+patch". `git apply --check` passes on the file as generated and after both hooks
+have had their way with it.
+
+diff --git a/NOTICE b/NOTICE
+index a894fe7..0fa4dc1 100644
+--- a/NOTICE
++++ b/NOTICE
+@@ -2,12 +2,24 @@ Loxone Miniserver for Home Assistant
+ Copyright 2026 the ha-loxone-miniserver authors
+
+-This product includes software developed as part of PyLoxone:
+-  Copyright 2019-2026 Joachim Dehli and contributors
+-  Licensed under the Apache License, Version 2.0
+-  https://github.com/JoDehli/PyLoxone (the fork's work continues at
+-  https://github.com/alxzndr/PyLoxone, commit d266d8e used as the porting
+-  source)
+-Ported material: the live-check entries in LIVE-CHECKS.md (F# entries),
+-entity-level hardware findings recorded during PyLoxone 1.0/1.1 development.
++This integration interoperates with, and takes over from, PyLoxone — the older
++Home Assistant Loxone integration by Joachim Dehli and contributors (Apache
++License, Version 2.0; https://github.com/JoDehli/PyLoxone, whose maintained
++continuation is https://github.com/alxzndr/PyLoxone). That project is why this
++one exists: its users, its issue tracker and its recorded hardware findings
++shaped the specification in docs/spec/.
++
++Material in this distribution that is derived from PyLoxone, and stays credited
++under that licence:
++
++  - the hardware live-check entries restated in LIVE-CHECKS.md (the `F#`
++    entries), from entity-level hardware findings recorded during PyLoxone
++    1.0/1.1 development.
++
++Everything else here is implemented from that specification, from Loxone's own
++documents ("Communicating with the Miniserver" and the Loxone Config structure
++file) and from live checks recorded in this repository. Nothing is copied from
++PyLoxone's source and no behaviour in this integration is justified by reading
++it: the clean-room rule and its provenance gate (docs/rework/,
++docs/provenance/) say so and check it.
+
+ This product's agent rule files and skills (AGENTS.md, .agents/skills/) are

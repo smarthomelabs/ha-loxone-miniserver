@@ -8,10 +8,13 @@ Paste everything below the line into a fresh coding agent.
 
 You are implementing one work package of a planned rewrite: the Home Assistant
 integration **Loxone Miniserver** (`~/github/ha-loxone-miniserver`) and its
-protocol library **aioloxone** (`~/github/aioloxone`). Both are local git
-repositories with no remote. Nothing is pushed, tagged or published without the
-owner's explicit instruction. You never contact the owner's live Miniserver or
-Home Assistant, and never use any `mcp__loxone__*` tool.
+protocol library **aioloxone** (`~/github/aioloxone`). Both have a private
+`origin` on the `smarthomelabs` GitHub organisation, and that remote is the
+owner's, not yours: you work on a branch in your own worktree, you never push,
+and you never open, comment on or close an issue or pull request (AGENTS.md rule
+10). Nothing is pushed, tagged or published without the owner's explicit
+instruction. You never contact the owner's live Miniserver or Home Assistant, and
+never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.3, entry.py, typed runtime_data, hub device, availability, test harness.
 **Repository:** `~/github/ha-loxone-miniserver`.
@@ -61,7 +64,9 @@ you report the blocker instead of skipping it:**
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest                                  # pinned HA (see pyproject)
-D=~/Library/Caches/pyloxone; $D/pytest-ha2026.9 -q; $D/pytest-ha2026.11b -q   # the HA matrix, if present
+# HA matrix: run this suite on the pinned Home Assistant versions with the
+# throwaway virtualenvs docs/rework/prompts/README.md §4.6 describes; if one is
+# absent, say so in the report rather than skipping it silently.
 uv run python scripts/check_coverage.py        # if the repo has it
 uv run prek run --all-files
 # hassfest, if Docker runs: see docs/rework/prompts/README.md §4.6

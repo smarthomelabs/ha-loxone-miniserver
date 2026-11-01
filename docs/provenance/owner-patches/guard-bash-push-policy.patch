@@ -1,0 +1,81 @@
+From: WP-R R.5b (prompt and repository amendments)
+Subject: [PATCH] guard: catch every spelling of `git push` that this repo can reach
+
+`scripts/guard/` is guarded by the agent adapters and reviewed as policy, so an
+agent records the change here and a human applies it:
+
+    git apply docs/provenance/owner-patches/guard-bash-push-policy.patch
+    bash docs/provenance/owner-patches/guard-push-cases.sh
+
+Why: the pattern in `guard_bash.sh` is
+
+    (^|[;&|[:space:]])git[[:space:]]+push([[:space:]]|$)
+
+which needs `git` to follow `;`, `&`, `|` or whitespace. WP-R §7.2 records what
+that let through in the integration repository in October 2026: a full path
+(`/usr/local/bin/git push`) pushed `main`. The same line also misses
+`command git push`, `env git push`, `\git push` — and, in a repository whose
+workers are told to work in a second worktree, the spelling they reach for most:
+`git -C ~/github/wt/<something> push`.
+
+The replacement matches `git` behind a path, behind `command `, `env ` or a
+backslash, anywhere in the command line, with the global options that point at
+another repository (`-C`, `--git-dir`, `--work-tree`, `-c key=value`) between it
+and `push`. It stays narrow on purpose: `git checkout -b wip push-notes`,
+`git branch -d push-experiment` and `git rebase --onto main push-branch` must
+stay allowed, or the guard teaches people to work around it. All twenty-five
+cases are in `guard-push-cases.sh`; run before and after applying, it reports
+seven failures against the guard as it stands today (two path spellings, one
+backslash, four global-option spellings) and none after the patch — that is the
+defect this patch closes.
+
+What it does **not** change is the policy. AGENTS.md rule 10 says an agent never
+pushes, so the rule denies every push. WP-R §7.2 also floats the opposite policy
+for an orchestrator — allow exactly `git push origin main`, whole command, fast
+forward, nothing else — and those lines ship commented below, so the flip is one
+edit. It is a policy edit, not a bug fix: AGENTS.md is protected, so the owner
+changes the rule and the guard in the same commit.
+
+This patch uses one line of context (`git diff -U1`) and its last hunk line is
+code, not a blank: `trailing-whitespace` strips the leading space of a blank
+context line and `end-of-file-fixer` rstrips the file, so a patch ending on a
+blank context line would arrive corrupted. `git apply --check` passes before and
+after both hooks run.
+
+Relation to the library: `scripts/guard/guard_bash.sh` is byte-identical in
+`aioloxone`, which carries its own `01-guard-push-policy.patch` for the same §7.2
+finding. This patch is a superset of that one — everything it catches, plus the
+`-C`/`--git-dir`/`--work-tree`/`-c` spellings — so if the owner applies both, the
+two files end up differing only in comments. One canonical pattern for both
+repositories is the follow-up worth doing (whoever applies first writes the
+other's copy).
+
+diff --git a/scripts/guard/guard_bash.sh b/scripts/guard/guard_bash.sh
+index 30d4ed0..e3d80d9 100755
+--- a/scripts/guard/guard_bash.sh
++++ b/scripts/guard/guard_bash.sh
+@@ -21,4 +21,22 @@ deny_if() {  # deny_if <extended regex> <reason>
+
+-deny_if '(^|[;&|[:space:]])git[[:space:]]+push([[:space:]]|$)' \
+-    "git push is human-only. Leave the branch ready and tell the user."
++# Push (AGENTS.md rule 10: no agent push at all). Match `git` however it is
++# spelled or reached — behind a path (`/usr/local/bin/git push`), behind
++# `command ` or `env `, behind a backslash, anywhere inside a compound command —
++# and with the global options that point at another repository (`-C <dir>`,
++# `--git-dir`, `--work-tree`, `-c key=value`) between it and `push`. WP-R §7.2:
++# a full path is how an orchestrator pushed `main` in the integration repository
++# in October 2026; the pattern this replaces only matched `git` after `;`, `&`,
++# `|` or whitespace.
++deny_if '(^|[^[:alnum:]_])(command[[:space:]]+|env[[:space:]]+|\\)?([[:alnum:]/._-]+/)?git(([[:space:]]+-C[[:space:]]+[^[:space:]]+)|([[:space:]]+--git-dir(=|[[:space:]]+)[^[:space:]]+)|([[:space:]]+--work-tree(=|[[:space:]]+)[^[:space:]]+)|([[:space:]]+-c[[:space:]]+[^[:space:]]+))*[[:space:]]+push([[:space:]]|$)' \
++    "git push is human-only (AGENTS.md rule 10). Leave the branch ready and tell the user."
++# The other policy WP-R §7.2 floats, for an orchestrator that may fast-forward
++# the trunk and nothing else: allow exactly `git push origin main`, as the whole
++# command — no force, no other ref, never part of a compound command — and deny
++# every other push. It ships commented because AGENTS.md rule 10 forbids every
++# agent push today; flipping it is a policy change, so AGENTS.md (a protected
++# file the owner edits) and this guard move in the same commit.
++# if printf '%s' "$cmd" | grep -Eiq '(^|[^[:alnum:]_])(command[[:space:]]+|env[[:space:]]+|\\)?([[:alnum:]/._-]+/)?git[[:space:]]+push'; then
++#     printf '%s' "$cmd" | grep -Eq '^[[:space:]]*(([[:alnum:]/._-]+/)?git|command[[:space:]]+git|env[[:space:]]+git|\\git)[[:space:]]+push[[:space:]]+origin[[:space:]]+main[[:space:]]*$' \
++#         || guard_deny "Only \`git push origin main\`, as the whole command, is allowed."
++# fi
+ if printf '%s' "$cmd" | grep -Eiq '(^|[;&|[:space:]])git[[:space:]]+tag([[:space:]]|$)' &&

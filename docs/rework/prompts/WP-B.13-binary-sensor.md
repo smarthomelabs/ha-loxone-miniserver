@@ -20,26 +20,27 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`,
 the prompts README §2/§4, R4 §3.2 (WindowMonitor), §3.5 (SmokeAlarm,
 PresenceDetector), §3.7 (InfoOnlyDigital), §4 "Locks", §5 M8, S6;
-fork review WP-7.3 (binary sensors unknown until the first value).
+`F#16`, `F#24` and `LC-R.5a-16` (unknown until the first value, the decoding of a
+window monitor, the word set a digital state can arrive in).
 
 ## Goal
 
-1. The 8 fork binary sensors reappear with identical unique ids and
-   entity ids.
+1. The 8 binary sensors in the frozen identity list reappear with identical
+   unique ids and entity ids.
 2. Every binary sensor is `unknown` (`is_on is None`) until its first
    value; one pure parser (A.9 `digital_value_is_on`): numbers `> 0` on;
    numeric strings as numbers (`"0"`, `"0.0"` off); `"on"`/`"off"` any
    case; anything else keeps the previous state. No override of HA's final
    `state` property.
-3. InfoOnlyDigital device class from the fork's inference table (details
-   `text.on/off` labels, category; F#16 open).
+3. InfoOnlyDigital device class from the inference table in `binary_sensor.md` §3
+   (details `text.on/off` labels, category; `F#16` open).
 4. PresenceDetector occupancy (`active`); the Ventilation presence state
    becomes a **binary_sensor** with unique id
    `2d646464-7265-9c005-4cff-0526a55d76f4` on the Ventilation's device
-   (the fork put it on the fan platform; B.10 declares the old
+   (a legacy version put it on the fan platform; B.10 declares the old
    `fan.…_presence` entity id as a parity exception; the new entity id is
    whatever HA derives, document it).
-5. SmokeAlarm: the fork's primary binary sensor (`smoke`) plus, new,
+5. SmokeAlarm: a primary binary sensor (`smoke`, `binary_sensor.md` §1) plus, new,
    cause-specific sensors from `alarmCause` bits (smoke / water /
    temperature / arc) as `smoke`, `moisture`, `heat`, `problem` device
    classes, unique ids `<uuidAction>-cause_<name>` (new format; add the
@@ -47,8 +48,8 @@ fork review WP-7.3 (binary sensors unknown until the first value).
    put it in this module and say so).
 6. Window contacts (`<contact uuid>-window`, device class window, on when
    tilted or open) and lock sensors (`<contact uuid>-lock`, device class
-   lock, on = unlocked, only when the monitor reports lock bits), as the
-   fork.
+   lock, on = unlocked, only when the monitor reports lock bits), as
+   `binary_sensor.md` §4 says.
 7. A diagnostic, disabled-by-default "locked" binary sensor per lockable
    control (`details.jLockable`), reason as attribute (R4 §4 "Locks"); new
    id `<uuidAction>-locked`. Decide with B.5's lock handling; if B.5
@@ -56,22 +57,36 @@ fork review WP-7.3 (binary sensors unknown until the first value).
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/binary_sensor.py:95-128` `digital_value_is_on`,
-  `:129-168` label/category device-class inference (in A.9 now),
-  `:185-234` setup, `:235-282` `_setup_window_locks`, `:283-414`
-  `LoxoneDigitalSensor`; `:415-458` `LoxoneCustomBinarySensor` (YAML,
-  **deleted**, R1 §6.3).
-- `custom_components/loxone/window_monitor.py:165-415` (`WindowStatesFeed`,
-  `WindowContact`, `window_contacts`, `window_device_info`,
-  `LoxoneWindowContactSensor`, `LoxoneWindowLockSensor`).
-- `custom_components/loxone/fan.py:137-150` (Ventilation presence built on
-  the fan platform).
-- Fork tests: `tests/test_digital_device_class.py`, `tests/test_presence_sensors.py`,
-  `tests/test_window_monitor.py`, `tests/test_cov_event_handlers_sensors.py`,
-  `tests/test_wp73_entity_state.py`, `tests/test_control_lock.py`.
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/binary_sensor.md` — inventory, the on semantics (which shared
+  decoder rule applies), device-class inference, the window-monitor contacts,
+  attributes.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 `aioloxone.controls.inputs` (InfoOnlyDigital), `.security`
@@ -107,8 +122,8 @@ new ids from Goal 5 and 7.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Unknown until first value; string/number parsing | [O]/[I] | fork WP-7.3, upstream `127f42a` | A.9 `digital_value_is_on` | – |
-| InfoOnlyDigital device-class inference | [I] | F#16, upstream #402 | A.9 `infer_digital_device_class` | F#16 |
+| Unknown until first value; string/number parsing | [O]/[I] | `foundation.md` §7, upstream `127f42a` | A.9 `digital_value_is_on` | `LC-R.5a-16` |
+| InfoOnlyDigital device-class inference | [I] | `binary_sensor.md` §3, upstream #402 | A.9 `infer_digital_device_class` | F#16 |
 | Window bitmask, lock only with lock bits | [D] | R4 §3.2, F#24 | A.10 | F#24 |
 | SmokeAlarm `alarmCause` bits | [D] v17 | R4 §3.5 | A.10 `smoke_causes` | LC-B.13-1 (volunteer, test alarm) |
 | PresenceDetector `active` | [D] | R4 §3.5 | A.10 | – |
@@ -120,7 +135,8 @@ new ids from Goal 5 and 7.
   `binary_sensor` with the carried unique id.
 - Unknown before first value, then on/off for numbers, `"0"`, `"1"`,
   `"On"`, `"off"`, `""` (keeps previous).
-- Device class inference cases from the fork test.
+- Device class inference cases from `binary_sensor.md` §3, one per keyword table
+  entry plus a labelled control that must stay classless.
 - Window contact: tilted/open on, closed off; lock sensor only when lock
   bits are present.
 - Smoke causes: each bit sets its sensor.
@@ -143,6 +159,12 @@ merged and listed them (then add them here with evidence).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 No push/PR/tag/posting; no device contact; no `mcp__loxone__*`. Commits
 `feat(binary_sensor): …`; no AI attribution trailers
   (`AGENTS.md` rule 11).
@@ -158,10 +180,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # only if D2 floor <= 2026.8
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+L=~/github/aioloxone/src
 ```
 
 ## Report

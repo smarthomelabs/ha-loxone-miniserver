@@ -17,8 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.29
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/research/07-platinum-gap-audit.md` §2.3 rows `diagnostics`,
 `repair-issues`, §2.1 `appropriate-polling`;
 `docs/rework/research/02-ha-best-practices.md` §1 (Gold `repair-issues`,
@@ -38,8 +37,8 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
    counters (messages, reconnects, last close code, token valid-until as a
    relative time), structure summary (type counts, unsupported types),
    options, last N library errors. Snapshot-tested.
-2. **System health**: per entry, redacted (the fork shows serial, project
-   name and URLs unredacted, R7 `diagnostics` row): reachable, connected
+2. **System health**: per entry, redacted — never a serial, project name or URL
+   in the clear (R7 `diagnostics`): reachable, connected
    since, firmware, event slots in use if known.
 3. **Repairs** module with a fix-flow registry keyed by issue-id prefix
    (README §2: C.4 registers `takeover/repairs.py`), and the issues:
@@ -64,28 +63,38 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 
 ## Inputs
 
-### Port from (fork at `d266d8e`)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/diagnostics.py` (109 lines): `REDACT_KEYS`
-  `:34-57`, `_jsononly` `:58`, `_connection_diagnostics` `:69-92` (reads a
-  private library attribute `api._refresh_failures`: the new library must
-  expose counters publicly; if A.7 did not, report the gap, do not read
-  privates), `async_get_config_entry_diagnostics` `:93-109`.
-- `custom_components/loxone/system_health.py` (53 lines).
-- `custom_components/loxone/__init__.py:409-418` (`yaml_config_present`:
-  not ported), `:721-795` (auth-failed issue: not ported, HA's reauth
-  notice covers it, R7 `repair-issues`; firmware issue: ported).
-- `custom_components/loxone/sensor.py:384-497` (`message_center_summary`,
-  `message_center_issue_severity`, `message_center_entry_timestamp`,
-  `_is_get_entries_response`, `message_center_issue_id`) and
-  `:1939-2196` (`LoxoneMessageCenterSensor`, issue creation `:2123`). The
-  model is in A.12; this WP owns the issues, B.11 owns the sensor.
-- `custom_components/loxone/intercom.py:126-175` (`intercom_switches_replaced`:
-  not ported; it was a fork-internal migration).
-- Fork tests: `tests/test_diagnostics.py`, `tests/test_repairs.py` (459
-  lines), `tests/test_message_center.py`, `tests/test_cov_system_health.py`,
-  `tests/test_111_nfc_credential_leak.py` (the redaction cases to keep).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/storage-layout.md` §1 and §5 — what a stored entry holds and
+  the redaction guarantees diagnostics, logs and events all share.
+- `docs/spec/entities/services-and-events.md` §4 — the repair keys that already exist
+  and the rule that a repair never carries a credential.
+- `docs/spec/entities/foundation.md` §10.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.3 runtime/client, B.5 `commands.on_unverified` hook, A.12
@@ -108,8 +117,9 @@ connection counters and `SlotsExhausted` event, A.4 token fields
   (confirm-and-dismiss).
 - `issues.py`: one function per issue (`async_raise_…`/`async_clear_…`),
   all with `config_entry_id=`, translated, `learn_more_url` to the docs
-  page where it helps; Message Center issue ids keep the fork format
-  `message_center_<entry>_<uuid>` (R8 §1.1).
+  page where it helps; Message Center issue ids keep the stored format
+  `message_center_<entry>_<uuid>` so an owner's existing automation keeps
+  matching (R8 §1.1, `services-and-events.md` §4).
 - `health.py`: descriptions for the sys/info sensors and the poller.
 - `strings/en/{diagnostics,health,issues}.json`, `icons/health.json`.
 - `quality_scale.yaml`: flip `diagnostics`, `repair-issues`,
@@ -125,7 +135,7 @@ connection counters and `SlotsExhausted` event, A.4 token fields
 | `httpsStatus` 2 = certificate expired | [D] | R4 §2.1 | `certificate_expired` | – (no TLS on the house) |
 | 4008 / LL 901 = no event slot free (31 clients) | [D] | R4 §2.1, §2.8 | `event_slots_exhausted` | – |
 | `unsecurePass` in the `getjwt` reply flags a weak password | [D] | R4 §2.5 | `weak_password` | `LC-B.29-2` (read-only): owner reads whether the house user is flagged |
-| NFC `lastcode`/`lasttag` must never leave the library | security | proposal §3 rule 5, fork 1.1.1 fix | `redacted_state_uuids` + `async_redact_data` | – |
+| NFC `lastcode`/`lasttag` must never leave the library | security | proposal §3 rule 5, `storage-layout.md` §5, `F#21` | `redacted_state_uuids` + `async_redact_data` | – |
 | An issue must be something the user can fix | [D] rule page | R7 `repair-issues` | no `auth_failed` issue (reauth covers it) | – |
 
 ## Tests (real `hass`, fake Miniserver)
@@ -161,6 +171,12 @@ Center sensor itself (B.11), statistics (A.13), an `update` entity.
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - No private library attributes; report missing public counters.
@@ -178,10 +194,6 @@ uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report     # diagnostics.py must be 100 %
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

@@ -17,7 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-C.5
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/takeover-migration/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/research/08-domain-switch-workplan.md` §1.1 (what is keyed on
 `loxone`), §2.4, §4.3 (the scanner, authoritative), §7.3 step 5.
 
@@ -30,6 +30,38 @@ read-only and repeats when automations or scripts reload. The fix flow
 re-scans and closes the issue when nothing remains.
 
 ## Inputs
+### Specification sources (clean room — WP-R §3)
+
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
+
+- `docs/spec/entities/services-and-events.md` §1, §2 and §5 — the service calls, event
+  types, group and attribute references an automation can hold; the scanner's pattern
+  list is that file's contents, nothing else.
+- `docs/spec/entities/storage-layout.md` §3 — the entity ids a YAML file may name.
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
+
 
 ### Research
 
@@ -50,17 +82,17 @@ re-scans and closes the issue when nothing remains.
   template text); event triggers with `event_type` in `{loxone_event,
   loxone_nfc_auth, loxone_send, loxone_send_secured}`; fired events
   `event: loxone_send[_secured]`; any `domain: loxone` key (device
-  automations; neither upstream nor the fork ships them, kept for third-party
-  forks); templates containing `integration_entities('loxone')` /
+  automations; neither legacy variant ships them, kept for third-party
+  variants); templates containing `integration_entities('loxone')` /
   `("loxone")` or reading the `platform` attribute of Loxone entities
-  (fork `__init__.py:1325`); `group.loxone_*` references (D8; fork
-  `__init__.py:551-565`); legacy YAML sensors = registry entries with
+  `services-and-events.md` §5); `group.loxone_*` references (D8,
+  `services-and-events.md` §5); legacy YAML sensors = registry entries with
   `platform == "loxone"` and `config_entry_id is None`
-  (fork `sensor.py:92,950,1197`).
+  (`storage-layout.md` §3, `services-and-events.md` §5).
 - Also listed as text (no scan possible): `logger:` keys
   `custom_components.loxone` → `custom_components.loxone_miniserver` and
   `aioloxone`; the `recorder: exclude: event_types: [loxone_event]` advice
-  (fork README:424-431) stays valid while the C.6 shim fires `loxone_event`.
+  `services-and-events.md` §2) stays valid while the C.6 shim fires `loxone_event`.
 - Not findings: device ids and entity ids (they survive).
 - "Not continued" entities from C.3 (`takeover/adopt.py`) are included in
   the same issue.
@@ -104,11 +136,12 @@ re-scans and closes the issue when nothing remains.
 
 ## Semantics and evidence
 
-All patterns are [D] HA behaviour (core paths above) or [O] fork/upstream
-code (fork paths above). The auto-group handling is decision D8.
+All patterns are [D] HA behaviour (core paths above) or [O] the legacy names and
+stored shapes in `services-and-events.md` §1, §2 and §5 and `storage-layout.md`
+§3. The auto-group handling is decision D8.
 
 One extra pattern beyond R8 §4.3, from B.17: the Jalousie sun-automation
-`select` changes its option values from the fork's `Off`/`Auto`/`Shade` to
+`select` changes its option values from the stored `Off`/`Auto`/`Shade` to
 the translated keys `off`/`auto`/`shade`. Report any `select.select_option`
 call or state condition/trigger on a `select.*` entity taken over from
 `loxone` whose option/state literal is one of the old capitalised values
@@ -148,6 +181,12 @@ Rewriting any automation (never), shims (C.6), dashboards/Lovelace scan
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Read-only towards user configuration. No live Miniserver or owner HA.
 - Commits `feat(takeover): …`; no AI attribution trailers
   (`AGENTS.md` rule 11).
@@ -161,8 +200,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-L=~/github/aioloxone/src; D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+L=~/github/aioloxone/src
 ```
 
 ## Report

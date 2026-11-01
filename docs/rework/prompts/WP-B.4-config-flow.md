@@ -17,8 +17,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.4
 ```
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
-`.agents/skills/ha-testing/SKILL.md`; in the fork
-(`/Users/alexandergeeraerts/github/PyLoxone`):
+`.agents/skills/ha-testing/SKILL.md`; in this repository:
 `docs/rework/research/02-ha-best-practices.md` §2.4 (central abort
 reasons), §2.5, §3 ("Config flow, 100 %"); `docs/rework/research/07-platinum-gap-audit.md`
 §2 rows `config-flow`, `config-flow-test-coverage`, `unique-config-entry`,
@@ -37,8 +36,9 @@ menu this WP prepares an extension point for).
    entry the flow connects and authenticates through `aioloxone`
    (test-before-configure), reads the serial and calls
    `async_set_unique_id(serial)` + `_abort_if_unique_id_configured()`. No
-   serial → abort `no_serial` (the fork creates the entry without one and
-   stamps it later, R7 `unique-config-entry`).
+   serial → abort `no_serial` (a legacy entry could be created without a serial and
+   got it stamped at setup — `storage-layout.md` §1 says a v4 entry may have none; a
+   flow decides identity up front, R7 `unique-config-entry`).
 2. **dhcp**: manifest matcher `504F94*`. Probe `/jdev/cfg/apiKey`
    (abort `not_loxone_miniserver` when it fails: Intercom and Audioserver
    share the OUI, R2 §2.5), set the unique id from the MAC,
@@ -55,10 +55,11 @@ menu this WP prepares an extension point for).
    (serial changed on purpose) is C.4; leave a clear extension point.
 5. **options**: `OptionsFlowWithReload` in `options_flow.py`. Keep options
    few (R2 §2.5): `generate_lightcontroller_subcontrols` (bool, default
-   False: fork parity), `generate_scenes` (bool, default True),
+   `False` — the per-case meaning in `storage-layout.md` §1), `generate_scenes`
+   (bool, default True),
    `alarm_code_format` (`text`/`number`, default per D14 = `text`). Drop
    `generate_groups` and `generate_scenes_delay` (dead option, R1 §2.2
-   item 9). Saving the form never flips a stored value (fork CORE-15).
+   item 9). Saving the form never flips a stored value the form did not show.
 6. **Extension points** for later WPs (README §2):
    - `custom_components/loxone_miniserver/takeover/flow.py`:
      `class TakeoverFlowMixin` with `async def async_step_takeover_select(...)`
@@ -78,26 +79,38 @@ menu this WP prepares an extension point for).
 
 ## Inputs
 
-### Port from (fork at `d266d8e`; port behaviour)
+### Specification sources (clean room — WP-R §3)
 
-- `custom_components/loxone/config_flow.py`:
-  `_connection_fields` `:84`, `_user_form_schema` `:96`,
-  `_discovered_prefill` / `_discover_miniserver` `:113-163` (LoxLIVE in the
-  form; the new code calls `aioloxone.discovery` and must not block the
-  loop), `_reauth_confirm_schema` `:164`, `_entry_title` `:181`,
-  `_normalise` `:186`, `_encoding_error` `:210` (credentials must be
-  latin-1 encodable today; F#8 is open: keep the check behind a named
-  helper `credential_encoding_error()`), `_serial_from` `:223`,
-  `test_loxone_connection` `:234-300` (error mapping:
-  `cannot_connect`, `invalid_auth`, `invalid_host`), `LoxoneConfigFlow`
-  `:301-447`, `LoxoneOptionsFlow` `:448-497`.
-- `custom_components/loxone/translations/en.json` `config`/`options`
-  sections (wording only; add `data_description`, which the fork lacks).
-- Fork tests: `tests/test_config_flow.py` (316 lines; the two error tests
-  that never recover, R7 `config-flow-test-coverage`),
-  `tests/test_wp69_discovery.py`, `tests/test_wp75_alarm_code_format.py`,
-  `tests/test_config_entry_migration.py` (only for the option keys).
+Implement from these and nothing else; a rule you cannot point at one of them
+for becomes a live-check entry, not a guess.
 
+- `docs/spec/entities/storage-layout.md` §1 (what a stored config entry looks like,
+  which keys are integration-owned, why a token is never copied) and §3 (the identity
+  a flow must not accidentally change) — the flow writes *our* keys; the legacy layout
+  is what C.* reads, not what this flow produces.
+- `docs/spec/entities/foundation.md` §1 (serial, hub identity) and §2 (naming).
+- `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
+  device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
+  locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
+  attributes (§8), the frozen `device_type` labels (§9).
+- The library, read-only: `git -C ~/github/aioloxone show main:<path>` for
+  `docs/contract.md` and the library's `docs/spec/` — what `aioloxone` exposes and
+  promises, so the platform stays thin.
+- `LIVE-CHECKS.md` — recorded results (`F#<n>`, `LC-<WP>-<n>`). A result is a fact; an
+  `[I]` rule waits for its row.
+- Home Assistant's own developer documentation, and `AGENTS.md`'s deprecation calendar
+  for which API is current.
+- The Loxone documents — *Structure File* v17 and *Communicating with the Miniserver*
+  v16, cited by page — and the research copies in this repository
+  (`docs/rework/research/01…09`) for the Home Assistant findings. Where a research copy
+  cites another project's files, read that as provenance only: the spec owns the
+  behaviour.
+- Test cases come from the spec's rules, its "Needs evidence" rows and the live-check
+  rows this package owns — never from another project's test suite.
+
+Where the spec marks a shape **frozen (takeover)** — unique ids, device identifiers,
+legacy names — reproduce it byte for byte. Where it leaves naming, icons or
+enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.3 harness (`fake_miniserver`, `mock_config_entry`), `entry.py`,
@@ -190,6 +203,12 @@ selective import (B.26), value links (B.27), legacy-event option (C.6).
 
 ## Rules
 
+- Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
+  live-check results. Never open, grep, `git show` or `git log -p` the legacy
+  project's code — not its checkout (`~/github/PyLoxone`), not an installed
+  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
+  needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - `step_id` on every result; selectors for every field; no advanced mode.
@@ -206,11 +225,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 L=~/github/aioloxone/src
-D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
