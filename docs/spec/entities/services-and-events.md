@@ -119,13 +119,15 @@ families matter for a takeover:
   device's **area**, and an owner who wants a group makes one. Taken-over entries that
   had them get a repair issue listing the affected group names and the area that replaces
   each, and nothing more — deleting an owner's automation silently is not an upgrade.
-* **`device_type` state attributes.** Legacy entities carried `platform`, `state_uuid`
-  and a `device_type` label (`Sensor analog`, `digital_sensor`, `TimeSwitch`, `analog`,
+* **Shared state attributes.** Legacy entities carried `uuid`, `state_uuid`, a
+  `device_type` label (`Sensor analog`, `digital_sensor`, `TimeSwitch`, `analog`,
   `RoomController`, `presence`, `smoke`, `WindowMonitor`, …, see
-  `storage-layout.md` §2). Those attributes were diagnostic noise; they are not
-  reproduced on new entities. If an owner's automation reads one, the compatibility
-  answer is the device's model field or a state attribute of the entity itself — decided
-  per report, not pre-emptively kept for everyone.
+  `storage-layout.md` §2), `room`, `category` and `platform`. The rule lives in
+  one place — `foundation.md` §8: the first five stay on every entity (the
+  `device_type` labels of §9 frozen verbatim), and `platform` is the single
+  attribute not reproduced, because the entity's own domain says the same
+  thing. If an owner's automation reads `platform` directly, that is a report
+  to handle case by case — not a reason to keep it for everyone.
 
 ## 6. Improvements
 

@@ -217,10 +217,16 @@ Every entity carries:
 | `room` | Resolved room name, when known | no |
 | `category` | Resolved category name, when known | no |
 
-The five above are noise in the recorder and are excluded from it. Platform
-files list only their extra attributes. `device_type` values are frozen
-(takeover): users filter on them and the legacy auto-groups were built from
-them — see `services-and-events.md`.
+These five are the **complete shared set** and the whole answer to "which
+attributes does every entity carry": platform files list only their extras and
+never restate this rule. They stay on the state because users and existing
+automations filter on them and the legacy auto-groups were built from
+`device_type` (§9 freezes its label values; `storage-layout.md` §2 lists the
+legacy ones). They are noise in the *recorder* and excluded there — excluding
+from the recorder is not dropping from the state. Legacy entities carried one
+more shared attribute, `platform`, repeating what the entity's own domain
+already says; it is the only legacy shared attribute not reproduced.
+`services-and-events.md` §5 points here for compatibility reports.
 
 ## 9. Naming of the control type in `device_type` — frozen (takeover)
 

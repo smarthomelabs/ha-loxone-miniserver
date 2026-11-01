@@ -116,10 +116,12 @@ Therefore, in this specification:
 
 ## 5. Attributes
 
-`device_type` label for the takeover (`foundation.md` §9), plus `server_state`,
-`client_state`, `volume_step`, `max_volume`, `group_name`, `valid_outputs`,
-`bluetooth`, `is_locked`. The legacy `state_uuid`/`platform` attributes are not
-reproduced.
+The five shared attributes (`foundation.md` §8 — `uuid`, `device_type` with the
+takeover label for this family, `state_uuid`, `room`, `category`; the label
+itself per `foundation.md` §9), plus `server_state`, `client_state`,
+`volume_step`, `max_volume`, `group_name`, `valid_outputs`, `bluetooth`,
+`is_locked`. The legacy `platform` attribute is not reproduced here either, as
+on every platform (`foundation.md` §8).
 
 ## 6. Needs evidence
 
