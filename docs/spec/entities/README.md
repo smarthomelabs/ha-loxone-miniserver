@@ -61,7 +61,7 @@ live-check id in the same line. Older entries already in `LIVE-CHECKS.md`
 (`F#13`–`F#34`, `LC-B.1-1`) are referred to by id rather than duplicated.
 
 **Open [I] rules added by this specification: 11** (`LC-R.5a-1` … `LC-R.5a-11`,
-of which 3 send commands to hardware and are filed under *Blocking*). Roughly
+of which 5 send commands to hardware and are filed under *Blocking*). Roughly
 half of the [I] rules in these files instead point at an existing entry
 (`F#13`, `F#16`–`F#26`, `F#28`–`F#34`); those are listed per file in
 "Needs evidence".
