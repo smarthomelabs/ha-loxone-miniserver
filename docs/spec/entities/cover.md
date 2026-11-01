@@ -114,15 +114,27 @@ supported" must not be mapped to a shutter.
 
 ## 6. Extra attributes
 
-`device_type` (the control type), plus:
+`device_type` (the control type, `foundation.md` §8), plus:
 
 | Control | Attribute | Meaning |
 |---|---|---|
 | Jalousie | `target_position`, `current_position_loxone_style` | the reported target, and the raw Loxone-oriented position (0 = up) |
-| Jalousie, automatic | `automatic_text`, `sun_automation_enabled`, `target_position` | from `infoText` and `autoActive` [D] p. 88 |
+| Jalousie, automatic | `automatic_text`, `is_sun_automation_enabled`, `target_position` | from `infoText` and `autoActive` [D] p. 88; the leading `is_` is part of the frozen spelling |
 | Jalousie | `safety_active`, `movement_locked` | booleans from `safetyActive` / `locked` [D] p. 88 |
 | Gate | `prevent_open`, `prevent_close` | booleans from `preventOpen` / `preventClose` [D] p. 68 |
 | Window | `target_position` | from `targetPosition` [D] p. 142 |
+
+**Complete legacy attribute set of a jalousie**, because C.5's automation
+scanner must know what installed automations could read, not just what the
+rewrite keeps: `device_type`, `current_position`, `current_shade_mode`,
+`current_position_loxone_style`, and on an automatic block also `automatic_text`,
+`auto_state`, `is_sun_automation_enabled`, `target_position`. Everything not in
+the table above is dropped deliberately, and the drops are: `current_position`
+(it repeated the entity's own position), `current_shade_mode` (a text rendering
+of the slat angle; the numeric position stays native) and `auto_state` (the raw
+value behind `is_sun_automation_enabled`). A report about an automation that
+reads one of the three is handled case by case, like the attribute reports in
+`services-and-events.md` §5.
 
 Boolean flag states are exposed as booleans derived with the shared decoder
 (`> 0` is true), never as raw 0/1 numbers or strings. The attribute spellings
