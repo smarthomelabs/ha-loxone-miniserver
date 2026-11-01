@@ -32,3 +32,57 @@ Frozen: B.3…B.30, C.1…C.9 (blocked on R.5 merge + owner deny profile; B.3
 additionally on library A.7). Carried follow-ups unchanged (B.30: short MDI
 names in `tests/quality_scale/rulefile.py`; `docs/integration.md` platform WP
 numbering off by one).
+| 20:20 | R.5b | **MERGED** (2nd pass) — merge `e37eac1`, review report `846560c`; F1 re-derived against library main (`command_timer:2084`, `command_preset:2088`, `command_automatic:2103`, zero `def set_timer/automatic`); 0 non-prohibition builder names in all 74 files; F3–F8 verified, F2 kept for owner, F9 skip accepted; merged-result battery green (78/24, prek 16/16) | `docs/rework/reports/REVIEW-R.5b-pass2.md` | **R.5 done** |
+| 20:25 | — | night run ends: R.5 complete; B/C stay frozen per plan change | this file | — |
+
+## Final state (2026-11-02 ~20:25)
+
+**Merged this session (nothing pushed — `main` is 55 commits ahead of
+`origin/main` for the owner):**
+
+| Phase | Merge | Review passes |
+|---|---|---|
+| R.5a entity behaviour spec (24 files `docs/spec/entities/`, 18 live-check rows) | `c01660c` | 1st NOT MERGED (18 findings, all fixed in re-run); 2nd MERGED, report `fbb71be` (`REVIEW-R.5a-pass2.md`) |
+| R.5b prompt + repo amendments (37 prompts + 37 RUN cards, LIVE-CHECKS F# restatement, CI provenance gate, owner patches) | `e37eac1` | 1st NOT MERGED (1 blocking: stale `set_timer()`/`automatic()` in `WP-B.10:95`, fixed); 2nd MERGED, report `846560c` (`REVIEW-R.5b-pass2.md`) |
+
+**Owner patches waiting (apply or reject; unapplied by design):**
+
+1. `docs/provenance/owner-patches/NOTICE-clean-room.patch` — drops the
+   ported-material claim, keeps the R-D4 courtesy line.
+2. `docs/provenance/owner-patches/guard-bash-push-policy.patch` — §7.2
+   detection widened (`/git`, `command git`, `env git`, `\git`); ships
+   deny-all with the §7.2 allow-`git push origin main` option as a
+   one-edit commented flip, because AGENTS.md rule 10 is hard and
+   protected (adjudication in both reviews). Evidence script
+   `guard-push-cases.sh` (7→0) included.
+3. Ratification for the in-place `.github/workflows/ci.yaml` hunk (R.5b
+   F2): report-only provenance job, advisory-guard path, binding hook
+   clear.
+4. F9 judgement: whether `WP-B.3` needs a forward-reference hedge about
+   the not-yet-landed session client class.
+
+**Open [I] rules:** 18 live-check rows `LC-R.5a-1…18` in `LIVE-CHECKS.md`,
+**blocking: 1, 2, 3, 5, 6, 9, 17, 18** (the original six — incl. the
+doorbell re-trigger and ventilation direction — plus 17, the valve
+`select/{z+1}` zone numbering, and 18, the ACControl mode names, added by
+the fix round). None run —
+hardware truth is the owner's.
+
+**Follow-ups for B.30 and later (carried):** `rulefile.py:91` drops 77
+short MDI names (must fix before the icon flip); `docs/integration.md`
+platform WP numbers off by one; R.5b follow-up list (12 items) in
+`WP-R.5b.md`; R.5a-pass2 spec findings **F1–F10** in
+`REVIEW-R.5a-pass2.md` — F1 (`loxone_climate` is an upstream bus event;
+`services-and-events.md` §2 says it is not) **must be fixed before C.6**.
+
+**What still blocks B.3 (and all B/C):** (1) the owner installs the
+clean-room deny profile (§3 paths into `PyLoxone`/`legacy/`) in this
+repo's protected agent files — R.0 step 2, owner-only; (2) library **A.7**
+is far off: aioloxone main is at WP-R R.2 (spec) with R.3 rebuilds next
+(A.3–A.12 will be re-implemented clean; A.6+ await the owner opening the
+A.5 gate after R.1, which is merged `5909b56`); (3) per the plan change,
+no B/C dispatch until R.5 merged (done) **and** the deny profile is in.
+
+Nothing was pushed, tagged or published; no live Miniserver or Home
+Assistant contact; `~/github/aioloxone` and `~/github/PyLoxone` were
+touched read-only; AI help disclosed in the run reports.
