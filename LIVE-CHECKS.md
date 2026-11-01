@@ -617,6 +617,326 @@ redacted everywhere.
 
 ---
 
+## WP-R.5a — entity behaviour spec sweep
+
+Rows raised while writing the entity behaviour spec (`docs/spec/entities/`, phase
+R.5a). These are the places where the spec states behaviour that the Structure File
+does not settle, so an implementer needs hardware truth before shipping it. Each row
+names the spec file and section that cites it. **Blocking** rows change what a command
+does or whether an entity can exist at all; the rest are correctness of detail.
+
+### LC-R.5a-1. event: intercom doorbell — one `ring` per press, including re-triggers
+
+- **Blocking:** yes (it is the integration's headline event; a missed ring is invisible
+  to the owner). Owned by: WP-B.19 (event) / WP-B.20 (intercom)
+- **Spec:** `docs/spec/entities/event.md` §doorbell; `intercom` state table
+- **The doubt:** [I] the doorbell is detected as a rising edge on the intercom's
+  `bell` output. The spec does not know whether a second press while `bell` is still
+  1 re-triggers (a short drop to 0 between presses, or an `alertImage`/`doorbell`
+  stream that pulses per press), nor how long `bell` stays 1. A single baseline edge
+  per entity means: press, don't answer, press again → the second press is lost.
+- **Observe first (read-only):** watch the intercom's output stream (and any
+  `alertImage` push) while pressing the doorbell twice in a row and then three times
+  quickly. Note the timestamps, not just the values.
+- **Test (owner runs it):** subscribe to `loxone_event`/the event entity, press the
+  doorbell once, wait, press twice quickly. Count the rings.
+- **Pass:** one `ring` per press with the timestamps above.
+- **Fail:** the second press produces nothing → drive the event off a per-press
+  signal instead (the alert-image push, or a counter/timestamp state) and record the
+  real signal here.
+- **Why it matters:** doorbell notifications are the reason the intercom is in Home
+  Assistant at all.
+- **Result:** open.
+
+### LC-R.5a-2. binary_sensor: presence detector — both presence bits and `presence/{on,off}`
+
+- **Blocking:** yes (a wrong bit silently inverts an occupancy automation). Owned by:
+  WP-B.7 (binary_sensor) / WP-B.8 (sensor)
+- **Spec:** `docs/spec/entities/binary_sensor.md` §presence;
+  `docs/spec/entities/sensor.md` §presence
+- **The doubt:** the presence detector reports two presence bits in its status word
+  (the Structure File documents the bits but not which one is the visible motion/
+  presence flag) and a `presence/{on,off}` input that the docs describe as the manual
+  override. Which bit is "someone is here right now", and whether the override turns
+  the light or only the detection, is inferred.
+- **Observe first (read-only):** watch all status-word bits of one detector while you
+  walk past it, while the room stays empty, and while the Loxone app shows "presence".
+- **Test (owner runs it):** call the integration's presence-on/off service (or the
+  Loxone app's manual override) and observe whether the detector's presence state and
+  the attached lighting follow.
+- **Pass:** one named bit is 1 exactly while the app shows presence; `presence/on`
+  does what the spec's `presence` control claims.
+- **Fail:** the other bit is the live one, or `presence/{on,off}` is the *input* only
+  (never readable) → drop the on/off control and derive occupancy from the observed
+  bit; update both spec files.
+- **Why it matters:** occupancy drives lighting, heating and the alarm delay.
+- **Result:** open.
+
+### LC-R.5a-3. fan: ventilation — `stop`, the zero-speed reading and the level sentinels
+
+- **Blocking:** yes (the spec refuses to invent commands, so the off/stop control is
+  unspecified until this is answered). Owned by: WP-B.12 (fan)
+- **Spec:** `docs/spec/entities/fan.md` §stop and off; §levels
+- **The doubt:** for a ventilation unit the confirmed speed command is the timed
+  override `setTimer/<interval>/<speed>/<mode>/<idx>` with `-1` as the manual
+  index (`F#3`, `F#2`), and `setMode` does nothing (`F#2`). Unresolved: whether
+  `stop` is a real command word, whether `setTimer/0` (the spec's "back to
+  automatic") is what the Loxone app's "off" means, and how a unit that is off
+  reports its level (0? `-1`? the last speed with the timer expired?).
+- **Observe first (read-only):** watch `level`, `levelStat`, `boostLevelStat` and any
+  running timer while you switch the unit off, to level 1, and to boost from the
+  Loxone app.
+- **Test (owner runs it):** from HA: set level 1, then "off"; confirm in the app that
+  the unit stops and returns to automatic afterwards.
+- **Pass:** the app agrees; an off unit reports a level the spec can render as
+  `OFF`/0 %.
+- **Fail:** `stop` is unknown (a `Message not handled` reply — see the `Code 200`
+  caveat under `F#27`) or off reports a stale level → implement off as the documented
+  zero-timer command and mark a level of `-1`/stale as unknown, then re-sync the spec.
+- **Why it matters:** the fan entity's off and preset buttons are all command words.
+- **Result:** open.
+
+### LC-R.5a-5. cover: Gate — `manualPosition` orientation and the self-close report
+
+- **Blocking:** yes (an inverted position moves a gate the wrong way). Owned by:
+  WP-B.10 (cover)
+- **Spec:** `docs/spec/entities/cover.md` §gate; §position mapping
+- **The doubt:** a Gate reports `actualPosition` and accepts `manualPosition/<value>`,
+  but the spec does not know whether 0 is closed and 100 open (like the Jalousie,
+  whose open-full value maps to HA 0) or the other way round, and whether a gate that
+  self-closes reports the move through `actualPosition` or only through
+  `doorState`/`positionIndicator`. A wrong orientation makes "open" command a closing
+  gate.
+- **Observe first (read-only):** with the Loxone app, open the gate halfway and record
+  `actualPosition`; note the value at fully closed and fully open, and which state
+  changes during a self-close.
+- **Test (owner runs it):** command a partly-open gate to a position through HA and
+  compare the physical result with the position HA asked for.
+- **Pass:** 0 = closed / 100 = open and `actualPosition` tracks every move, including
+  self-close.
+- **Fail:** inverted → flip the mapping in the cover's position helper (one place)
+  and record the formula here; if only `doorState` moves, drive open/closed from it
+  and report the position as unknown during a self-close.
+- **Why it matters:** a gate is the one cover where a wrong direction is a safety
+  issue.
+- **Result:** open.
+
+### LC-R.5a-6. light / scene: LightsceneRGB — scene numbering, `off`, colour authority
+
+- **Blocking:** yes (it decides whether colour writes and scene entities ship at all).
+  Owned by: WP-B.6 (light) / WP-B.17 (scene)
+- **Spec:** `docs/spec/entities/light.md` §LightsceneRGB;
+  `docs/spec/entities/scene.md` §LightsceneRGB scenes
+- **The doubt:** the block reports `scene` (current scene number), `color` and
+  `activeColor`, and the spec exposes read-only scene *selection* plus colour from the
+  reported colour. Whether the scene numbers are 0-based (the `F#22` attempt could not
+  conclude, `INCONCLUSIVE 2026-09-10`), whether writing the scene number is a real
+  command, whether `off` is the right command word, and whether a colour write is
+  honoured at all (the Loxone app writes scenes, not colours) is unresolved.
+- **Observe first (read-only):** call up scenes 1..n from the Loxone app and record
+  the exact value the `scene` state carries for each (is the first scene `0`?).
+- **Test (owner runs it):** with a configured block, send the colour write the spec
+  describes and a scene-number write; watch the lights and then `scene`/`color`.
+- **Pass:** `scene` numbers start where the spec says, and the writes do what the spec
+  claims.
+- **Fail:** numbers start elsewhere → shift the reported number (one helper, and the
+  scene entities' names); the colour write is ignored → drop colour entirely, ship the
+  block as scene selection only, and say so in both spec files.
+- **Why it matters:** it decides whether the entity offers colour that does nothing.
+- **Result:** open. Re-attempt `F#22` on a configured block first; the two rows are
+  answered by the same session.
+
+### LC-R.5a-9. button / light: rocker inputs — `PulseUp`/`PulseDown` and the real type string
+
+- **Blocking:** yes (an unknown command word makes the buttons dead, and a wrong type
+  string means no entities at all). Owned by: WP-B.14 (button)
+- **Spec:** `docs/spec/entities/button.md` §rockers;
+  `docs/spec/entities/foundation.md` §control type strings
+- **The doubt:** the spec offers up/down press buttons for the up/down-left/right
+  digital input type, using `PulseUp` / `PulseDown` (mirroring the documented
+  `Pulse`/`PulseUp`/`PulseDown` commands of the roller-shutter input types). Neither
+  the exact `Type` string of that input block nor the command words are confirmed on
+  hardware, and `F#18` (the rocker on-press semantics) is still open.
+- **Observe first (read-only):** list the control types in a structure file and copy
+  the exact `Type` string of the up/down input; watch which states change when the
+  physical rocker is pressed up vs down.
+- **Test (owner runs it):** press each button and confirm the attached blind/lamp
+  moves in that direction and only while pressed.
+- **Pass:** the type string matches and both buttons behave like the physical rocker.
+- **Fail:** `Message not handled` or the wrong direction → use the state names seen in
+  the observe step (they are pushed by the block) and correct the type string in the
+  control table; if only one direction is supported, ship one button.
+- **Why it matters:** the whole entity set for that input depends on the type string.
+- **Result:** open. Bundle with `F#18`.
+
+### LC-R.5a-4. media_player: audio zone — power stream, the `-1` sentinels, external volume, `tts`
+
+- Owned by: WP-B.21 (media_player); answers part of `F#5`
+- **Spec:** `docs/spec/entities/media_player.md` §playback state; §commands
+- **The doubt:** the spec reads the zone's on/off from the documented `power` state and
+  its reachability from `serverState`/`clientState`, and treats a negative `playState`
+  or volume as "unknown". Three further points are unproven: whether a zone whose
+  volume-mode bitmask says "external up/down pulses" rejects an absolute
+  `volume/{value}` command (the document says the step commands are to be sent
+  *instead*, so the entity wants to advertise only the step buttons there), whether
+  `tts/{text}` is something the owner wants as an action at all, and whether
+  `pause`/`Pause` differ in effect.
+- **Observe first (read-only):** subscribe to one zone's stream with the player idle,
+  playing and with the volume at its minimum; write down the keys that appear and the
+  volume-mode bitmask of each zone.
+- **Test (owner runs it):** turn the zone on/off from the Loxone app and check which
+  key changes; on an external-volume zone set a volume from HA and see whether the app
+  agrees; send one `tts` text and confirm the announcement is audible and wanted.
+- **Pass:** `power` exists and tracks the app, `-1` is the only sentinel, an
+  external-volume zone accepts nothing but the step commands, and `tts` works.
+- **Fail:** no `power` state → read power from `playState`/`clientState` and drop the
+  off button; an external-volume zone accepts absolute values anyway → keep absolute
+  volume and record it here; `tts` unwanted or inaudible → drop the action. Re-sync the
+  spec either way.
+- **Why it matters:** it is the difference between a working player and one that shows
+  the wrong volume and a dead power button.
+- **Result:** open.
+
+### LC-R.5a-7. camera: intercom — the snapshot URL and the doorbell alert image
+
+- Owned by: WP-B.22 (camera/image)
+- **Spec:** `docs/spec/entities/camera.md` §intercom; `docs/spec/entities/image.md`
+  §doorbell image
+- **The doubt:** the intercom's details carry a video/stream URL, which the spec turns
+  into a stream camera, and the doorbell alert image arrives as a push whose URL the
+  spec rebuilds as a snapshot request. Whether that rebuilt URL works unauthed, needs
+  the visualisation credentials, or expires, and whether the alert image is
+  JPEG/HEIC, is [I].
+- **Observe first (read-only):** take the URL from the alert push and fetch it once in
+  a browser on the LAN, with and without credentials; note the content type and any
+  expiry.
+- **Test (owner runs it):** press the doorbell, then open the camera and the image
+  entity in the HA dashboard.
+- **Pass:** the camera streams and the image entity shows the doorbell snapshot.
+- **Fail:** 401 → authenticate the fetch with the visualisation credentials in the
+  integration (never put them in the URL handed to the frontend); 404/expired →
+  serve the image bytes captured from the push instead of re-fetching.
+- **Why it matters:** a broken camera entity is a permanent error card in the
+  dashboard.
+- **Result:** open.
+
+### LC-R.5a-8. scene: mood identifiers — the id spelling inside the unique id
+
+- Owned by: WP-C.2 (takeover) and WP-B.17 (scene); blocks nothing new but the
+  unique-id shape is frozen
+- **Spec:** `docs/spec/entities/scene.md` §moods;
+  `docs/spec/entities/storage-layout.md` §frozen unique ids
+- **The doubt:** mood scenes get a unique id built from the mood's identifier. The
+  captured structures list moods with keys that differ in case between firmware
+  generations (`id` vs `uuid`, upper-case hex vs lower). The takeover must reproduce
+  the legacy string character for character, so the spelling of the id inside the
+  unique id has to be observed on the owner's firmware.
+- **Observe first (read-only):** list the moods from the structure file and print the
+  exact id each mood carries (never a serial or a name in a public file — mask them).
+- **Test (owner runs it):** not needed beyond the observation; the migration test
+  compares strings.
+- **Pass:** ids are lower-case hex UUIDs as the spec assumes.
+- **Fail:** ids are something else (or differ per firmware) → build the unique id from
+  the observed raw string and pin that in the migration test, so a re-pair does not
+  orphan the entities.
+- **Why it matters:** a changed unique id drops history and statistics.
+- **Result:** open.
+
+### LC-R.5a-10. sensor / binary_sensor: classification — percent vs meter, severities, message centre
+
+- Owned by: WP-B.7 / WP-B.8; the registry table's device classes and icons
+- **Spec:** `docs/spec/entities/sensor.md` §classification;
+  `docs/spec/entities/binary_sensor.md` §message centre
+- **The doubt:** how a numeric state is classified (percent vs power vs energy meter,
+  and which meter register is energy vs power) comes from the state's name and unit,
+  not from a documented field; the message-centre severity mapping (which of the
+  pushed severities are warnings vs errors vs alarms) and the request verb the spec
+  uses to ask for the message list are [I].
+- **Observe first (read-only):** for each meter/percent control on the installation,
+  record the state names, units and `details` the server pushes; trigger one warning
+  and one error in the message centre and record the pushed payload keys.
+- **Test (owner runs it):** after implementation, compare each entity's device class
+  and unit with the Loxone app's own label for the same number, and confirm HA shows
+  the warning and error at sensible severities.
+- **Pass:** the classification table matches the app's labels; severities map 1:1.
+- **Fail:** misclassified → move the affected entries into the named override list in
+  the registry (one table, no code branches) and record the corrected rule here.
+- **Why it matters:** a wrong device class breaks the energy dashboard and long-term
+  statistics.
+- **Result:** open.
+
+### LC-R.5a-11. naming, model labels and enabled-by-default: the bundle
+
+- Owned by: WP-B.5 (entity base) and every platform; WP-C.1 decides the outcome
+- **Spec:** `docs/spec/entities/foundation.md` §naming, §enabled by default
+- **The doubt:** the naming rules (prefer the room and the control name, no
+  "Miniserver" prefix, main entity unnamed, sub-entities named after their state, no
+  duplicated room in the name) and the enabled-by-default choices are the spec's
+  judgement: they are free to improve over legacy (takeover does not pin names), but
+  only the owner can say whether the resulting entity names and the set of entities
+  that are on out of the box are what they want. Same for the model labels the
+  devices carry.
+- **Observe first (read-only):** not needed — this is a review of the generated name
+  list, not a measurement.
+- **Test (owner runs it):** after the first build, read the entity list of a few
+  representative rooms (cover, climate, sensor) and the device cards' model fields,
+  and note any name you would not write yourself.
+- **Pass:** the owner recognises every entity in one read and the enabled-by-default
+  set does not need disabling.
+- **Fail:** any name the owner would not write → change the rule in the entity base
+  (one place) and re-render the snapshot oracle; too many entities off/on → move the
+  platform's default flag.
+- **Why it matters:** names are the only part of the integration the owner reads every
+  day, and the takeover cannot fix a name the owner dislikes later without work.
+- **Result:** open — the first build's entity list is the review artefact.
+
+### LC-R.5a-13. select: sun automation — what the automation state reports after `shade`
+
+- Owned by: WP-B.14 (select) / WP-B.10 (cover)
+- **Spec:** `docs/spec/entities/select.md` §sun automation;
+  `docs/spec/entities/cover.md` §one-shot actions
+- **The doubt:** the Structure File (v17, `Jalousie` p. 87–90) documents `NoAuto`,
+  `auto` and `shade` as commands and an automation state that says whether the sun
+  automation is on [D], but `shade` is a one-shot action with no documented reported
+  state. The spec shows `Shade` only until the next automation-state push; what that
+  push actually says (0? unchanged 1? a separate "shading" value?) decides whether the
+  dropdown snaps back to `Off`/`Auto` immediately or looks stuck.
+- **Observe first (read-only):** trigger the shade action from the Loxone app and
+  watch the blind's automation state before, during and after the move.
+- **Test (owner runs it):** choose `Shade` in HA, then read the entity once the blind
+  has stopped moving.
+- **Pass:** the reported value is one the spec can map, so the option settles on
+  `Off` or `Auto` without a timer.
+- **Fail:** the state stays at the automation value (so `Shade` would snap back at
+  once, which is fine) or the control pushes nothing at all (then the select must
+  re-read the state after the reply) → adjust the option mapping, no other change.
+- **Why it matters:** cosmetic-only if it snaps back; a stuck dropdown is what users
+  report as "the integration lies to me".
+- **Result:** open.
+
+### LC-R.5a-12. alarm: state before the first report, and the code prompt
+
+- Owned by: WP-B.6 (alarm_control_panel)
+- **Spec:** `docs/spec/entities/alarm_control_panel.md` §state; §code
+- **The doubt:** the spec reports `unknown` until the Miniserver pushes the alarm's
+  status (never an assumed "disarmed"), which is a behaviour change the owner will
+  notice on every restart and during a reconnect; and whether a *non-secured* alarm
+  should ask for a code at all is a choice, not a fact.
+- **Observe first (read-only):** restart HA with debug logging for the integration and
+  note how long the alarm entity stays `unknown` before the first status arrives.
+- **Test (owner runs it):** watch the entity through a restart and a network blip; try
+  to arm a non-secured alarm and see whether the prompt is acceptable.
+- **Pass:** the window is short enough to be honest, and the code prompt matches the
+  installation.
+- **Fail:** the window is long or the prompt is in the way → keep `unknown` (never a
+  guessed state) but surface the reason in the entity's translation, and make the code
+  prompt follow the entry option only.
+- **Why it matters:** an alarm that shows "disarmed" while it is armed is a safety
+  lie.
+- **Result:** open.
+
+---
+
 ## Regression sweep
 
 User-visible symptoms to confirm fixed before a release (fork upstream-issue numbers
