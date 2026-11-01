@@ -156,8 +156,8 @@ usual slash-separated path arguments are assumed.
   variants (modes 2/4/6) [D]. A target write therefore addresses a specific
   index; sending it to the wrong one changes the other half of the schedule.
   [I] → `F#4`.
-* `details.restrictedToMode` (0 = heating and cooling, 1 = cooling only,
-  2 = heating only) [D] restricts the offered modes.
+* `details.restrictedToMode` restricts the offered modes [D] p. 79: value 0
+  lets the controller show both directions, 1 only cooling, 2 only heating.
 * This whole family is unverified on hardware; if `F#4` cannot be run, **ship
   the legacy controller read-only** rather than with guessed writes.
 

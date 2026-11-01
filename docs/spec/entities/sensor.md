@@ -178,8 +178,8 @@ set of credential-carrying states cannot be sourced from the document → `F#21`
   (non-persistent, per config entry and per message-centre entry) so the user is
   told in the UI; when the entry is resolved the issue is removed. [I] which
   entry fields exist and which severities deserve an issue → `LC-R.5a-10`.
-* Re-sync is event-driven: a newer value on the `changed` counter triggers one
-  request for the entries. The document calls `changed` a "Unixtimestamp"
+* Resync is driven by the counter: whenever `changed` moves forward, exactly one
+  request for the entries goes out. The document calls `changed` a "Unixtimestamp"
   [D] p. 15; the recorded evidence has it as milliseconds on the 2009 Loxone
   epoch — see `foundation.md` §6 before "correcting" it. The reply arrives
   without a stream uuid, so it is delivered on the entry's whole-message
