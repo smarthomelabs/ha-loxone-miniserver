@@ -13,6 +13,8 @@ orchestrator mistake recorded in WP-R §7.2 and is not repeated.
 |---|---|---|---|---|
 | 14:40 | — | session start; main `c9df26a` (B.1 `077ee9b`, B.2 `68e6d4a`); library main `6e41f54` (R.1 not merged: no `docs/spec/`/`docs/provenance/`); A.7 poller killed; B/C queue frozen | this file | R.5 |
 | 14:42 | R.5a | run dispatched: fresh runner, worktree `~/github/wt/ha-loxone-miniserver-R.5a`, branch `wp/R.5a-entity-spec`; spec-team scope (may read fork `d266d8e`), writes `docs/spec/entities/*.md` only + live-check entries | — | R.5 |
+| 15:14 | R.5a | run reported: 13 commits, 29 files +3742 — 24 spec files (20 platforms + `storage-layout.md` + `services-and-events.md` + README), 15 `LC-R.5a-*` entries (6 blocking), 15 open [I] rules, report §4 lists 10 owner-only decisions; runner claims 78/24 green, prek 16/16; **flagged for review**: runner trimmed trailing whitespace in `docs/rework/prompts/WP-A.1*`/`WP-B.15*` (prek was red) — out of the spec-team write scope, reviewer must adjudicate | `docs/rework/reports/WP-R.5a.md` on branch | R.5 |
+| 15:15 | R.5a | review dispatched (REVIEW-template + spec-gate checks: no code/identifiers, rule sourcing, [I]/LC consistency, redaction; shared checkout is clean on main so the template's in-place merge path is allowed; **no push** — owner pushes) | — | R.5 |
 
 Frozen: B.3…B.30, C.1…C.9 (blocked on R.5 merge + owner deny profile; B.3
 additionally on library A.7). Carried follow-ups unchanged (B.30: short MDI
