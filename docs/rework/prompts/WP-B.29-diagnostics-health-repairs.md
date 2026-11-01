@@ -36,7 +36,11 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
    versions, HA version, firmware, Miniserver type, connection state and
    counters (messages, reconnects, last close code, token valid-until as a
    relative time), structure summary (type counts, unsupported types),
-   options, last N library errors. Snapshot-tested.
+   options, last N library errors. Snapshot-tested. Every payload that
+   carries library data goes through the library's redaction hook with
+   redaction on (`aioloxone.redaction`, contract-gate ruling CG-3,
+   2026-11-01): the hook is off by default for general callers, but
+   diagnostics must never call the unredacted path.
 2. **System health**: per entry, redacted — never a serial, project name or URL
    in the clear (R7 `diagnostics`): reachable, connected
    since, firmware, event slots in use if known.
@@ -144,6 +148,10 @@ connection counters and `SlotsExhausted` event, A.4 token fields
   `get_diagnostics_for_config_entry`; a regex test that none of the
   fixture's serial, MAC, user, password, token, room names, control names
   or NFC states appear (feed an NfcCodeTouch `lastcode` first).
+- CG-3 guard: a test that builds the diagnostics with the library's
+  unredacted serialisation forced in fails because a typed personal
+  field (serial, project name, location, user name) leaks — proof that
+  the redaction hook is what keeps them out.
 - System health output redacted.
 - Each issue: raised under its condition on the fake server (old firmware
   in `cfg/apiKey`, 4008 close, `unsecurePass: true`, `httpsStatus: 2`,
