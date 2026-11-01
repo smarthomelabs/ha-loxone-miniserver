@@ -24,10 +24,11 @@ forward (a migration question, `LC-R.5a-11`).
 
 ## 2. On semantics
 
-Every binary sensor uses the shared decoder (`foundation.md` §7):
+Every binary sensor reads its value through the shared decoder
+(`foundation.md` §7):
 
-* numeric greater than zero → on; `0`, `0.0`, `"0"` → off;
-* `"on"` / `"off"` → as they say;
+* a number above zero → on; `0`, `0.0` and `"0"` → off;
+* the words `on` / `off` → their plain meaning;
 * unparseable or missing → **no information**: keep the previous state, stay
   unknown before the first value.
 

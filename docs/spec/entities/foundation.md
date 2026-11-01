@@ -166,18 +166,34 @@ empty string means unlocked. [D] `SF17` (locking of controls).
   confuse it with NFC timestamps, which are **Unix** milliseconds. [D]/[O] —
   `F#21`; a wrong epoch put a 2026 event in 2065.
 
-## 7. 0/1 and text state decoding — the shared rule
+## 7. 0/1 and text state decoding — the shared decoder
 
-Numeric and string states arrive inconsistently typed. One shared decoder is
-used everywhere, and it is **explicit about zero**:
+A state's JSON type is not predictable from the state's kind. Recorded checks
+show the same kind of value arriving structured at one moment and as text at
+another: a list either parsed or carried as a string (`F#17`), a date either
+numeric or a date string (`F#21`), a zero delivered as the string `"0"` in a
+reply (`F#27` note). No document lists the spellings a digital or flag state
+can take; `LC-R.5a-16` records what real structures actually push. [I] Until
+that sweep has run, every platform decodes on/off-style values through exactly
+one shared helper, and no platform may pre-filter a value before the helper
+sees it.
 
-* `None` → no information: keep the previous state.
-* boolean → itself.
-* number → on when the number is greater than zero (so `0.5` on a smoke detector
-  is on, and `0` is off).
-* string that parses as a number → the number rule: `"0"` and `"0.0"` are **off**.
-* `"on"` / `"off"` (any case) → as they say.
-* empty string, or anything else → no information: keep the previous state.
+The helper answers one of three questions — *on*, *off*, *no information* —
+and is explicit about zero at every step:
+
+* a value that never arrived, and the empty string → no information;
+* a boolean → itself;
+* a number → on exactly when it is above zero (a smoke detector level of `0.5`
+  is on; `0` is off);
+* text that reads as a number → that number decides, so `"0"` and `"0.0"` are
+  **off** and `"2"` is on;
+* the words `on` and `off`, in any capitalisation → their plain meaning
+  [I] such texts are seen on real streams but documented nowhere →
+  `LC-R.5a-16`;
+* every other text → no information.
+
+"No information" is a designed answer, not a failure: the entity keeps the
+state it had and stays `unknown` before its first value.
 
 Consequences of the rule, stated positively because they are the common defect:
 

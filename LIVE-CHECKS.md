@@ -623,7 +623,9 @@ Rows raised while writing the entity behaviour spec (`docs/spec/entities/`, phas
 R.5a). These are the places where the spec states behaviour that the Structure File
 does not settle, so an implementer needs hardware truth before shipping it. Each row
 names the spec file and section that cites it. **Blocking** rows change what a command
-does or whether an entity can exist at all; the rest are correctness of detail.
+does or whether an entity can exist at all; the rest are correctness of detail. Rows
+are grouped blocking-first, so the ids are deliberately **not** in numeric order —
+grep for the id, do not assume a missing number means a missing row.
 
 ### LC-R.5a-1. event: intercom doorbell — one `ring` per press, including re-triggers
 
@@ -980,6 +982,32 @@ does or whether an entity can exist at all; the rest are correctness of detail.
   prompt follow the entry option only.
 - **Why it matters:** an alarm that shows "disarmed" while it is armed is a safety
   lie.
+- **Result:** open.
+
+### LC-R.5a-16. all platforms: the JSON types states actually arrive in
+
+- Owned by: WP-B.5 (entity base); every platform reads through its decoder
+- **Spec:** `docs/spec/entities/foundation.md` §shared decoder;
+  `docs/spec/entities/binary_sensor.md` §on semantics
+- **The doubt:** [I] the shared decoder answers *on* / *off* / *no information*
+  for numbers, numeric strings and the words `on`/`off`, and treats everything
+  else as no information. The mixed typing itself is recorded (`F#17`, `F#21`,
+  the `F#27` note on a string `"0"`), but no document or capture lists which raw
+  JSON types and literal texts a digital or flag state really pushes per
+  firmware: does any block send the word `on`, a quoted boolean, a level state
+  delivered as text? The accepted set is designed, not measured.
+- **Observe first (read-only):** dump raw state messages with debug logging for a
+  minute while the house runs, and record the JSON type and literal value of
+  every boolean-ish state of a few representative blocks (`InfoOnlyDigital`,
+  `PresenceDetector`, `SmokeAlarm`, jalousie flags, the NFC `deviceState`).
+  NFC credential states stay redacted in the dump (`AGENTS.md` rule 2).
+- **Test (owner runs it):** none beyond the observation — no command is sent.
+- **Pass:** every observed value is one the shared helper decodes as intended,
+  and the word set can be confirmed or shrunk here.
+- **Fail:** a spelling or type the helper would silently treat as "no
+  information" → extend the helper (one place) and pin the observed value here.
+- **Why it matters:** one helper serves every platform; a value it misreads
+  leaves entities stuck at `unknown` across the whole installation.
 - **Result:** open.
 
 ---
