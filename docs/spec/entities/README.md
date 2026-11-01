@@ -60,7 +60,7 @@ Rules the legacy code was the only witness for are **[I]** and carry their
 live-check id in the same line. Older entries already in `LIVE-CHECKS.md`
 (`F#13`–`F#34`, `LC-B.1-1`) are referred to by id rather than duplicated.
 
-**Open [I] rules added by this specification: 14** (`LC-R.5a-1` … `LC-R.5a-14`,
+**Open [I] rules added by this specification: 15** (`LC-R.5a-1` … `LC-R.5a-15`,
 of which 6 send commands to hardware and are filed under *Blocking*). Roughly
 half of the [I] rules in these files instead point at an existing entry
 (`F#13`, `F#16`–`F#26`, `F#28`–`F#34`); those are listed per file in

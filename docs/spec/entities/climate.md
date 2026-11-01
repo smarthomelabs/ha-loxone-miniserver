@@ -72,7 +72,7 @@ active mode, and a dual-mode controller has a heating and a cooling target.
 * Step: 0.5 °C. Limits: the controller's own documented comfort range; where a
   structure file gives none, use a wide plausible span (5–40 °C) and treat
   reading them from the device as the goal, not a hard-coded pair. [I] the
-  fallback span → `LC-R.5a-9`.
+  fallback span → `LC-R.5a-15`.
 * Writes [D] p. 84–85: `setComfortTemperature/{t}`,
   `setComfortTemperatureCool/{t}`, `setAbsentMinTemperature/{offset}`,
   `setAbsentMaxTemperature/{offset}`, `setecoplusmintemperature/{t}`,
@@ -186,7 +186,7 @@ attributes, not handed out as a raw string.
 | Fixed-dynamic encoding, comfort/absent offset arithmetic, schedule preset branches | [I] | `F#32` |
 | Override-reason codes beyond the documented set | [I] | `F#26` |
 | Command casing | [O] case-insensitive | `F#27` |
-| Fallback temperature span when the structure file gives none | [I] | `LC-R.5a-9` |
+| Fallback temperature span when the structure file gives none | [I] | `LC-R.5a-15` |
 
 ## 6. Improvements
 

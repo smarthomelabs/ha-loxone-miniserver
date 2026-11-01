@@ -890,6 +890,29 @@ does or whether an entity can exist at all; the rest are correctness of detail.
   day, and the takeover cannot fix a name the owner dislikes later without work.
 - **Result:** open — the first build's entity list is the review artefact.
 
+### LC-R.5a-15. climate: fallback temperature span when the structure file gives none
+
+- Owned by: WP-B.9 (climate)
+- **Spec:** `docs/spec/entities/climate.md` §temperature range
+- **The doubt:** a room controller should take its minimum, maximum and step from the
+  structure file; where a generation gives none, the spec falls back to a wide,
+  deliberately permissive span (5–40 °C) rather than a pair copied out of a legacy
+  table. Whether the owner's firmware reports the limits at all — and what the Loxone
+  Config dialog allows when it does not — decides whether the fallback is ever used.
+- **Observe first (read-only):** read one room controller's details and states and note
+  whether any temperature limit or step appears; compare with the sliders Loxone Config
+  and the app show for the same controller.
+- **Test (owner runs it):** try to set 5 °C and 40 °C from Home Assistant and see
+  whether the controller accepts, clamps or refuses.
+- **Pass:** the limits come from the structure file, so the fallback never applies.
+- **Fail:** no limits in the data → keep the permissive fallback (a refusal the device
+  never asked for is worse) and record the values the app enforces here, so the fallback
+  can be narrowed in one constant.
+- **Why it matters:** the range is what the thermostat card's +/- buttons do; a range
+  copied from another installation lets an owner request a temperature the hardware
+  ignores.
+- **Result:** open.
+
 ### LC-R.5a-14. weather: condition mapping, wind direction and the forecast cadence
 
 - Owned by: WP-B.23 (weather)
