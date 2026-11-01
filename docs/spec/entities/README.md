@@ -81,8 +81,8 @@ Loxone document or a live check is tagged **[I]**.
    neither are stated as intent, tagged [I], and get a live check.
 3. Write the *intended* behaviour, never "the old code did X". Defects found
    are written up in each file's **Improvements** section as the behaviour the
-   rewrite must have — a defect is never a requirement
-   ([`WP-R` §5.1](../../../../aioloxone/docs/rework/prompts/WP-R-clean-room-rewrite.md)).
+   rewrite must have — a defect is never a requirement (WP-R §5.1 in the
+   library repository).
 4. Naming and identity that a takeover must reproduce are frozen and marked
    **frozen (takeover)**: changing them is only allowed inside a tested
    migration.
