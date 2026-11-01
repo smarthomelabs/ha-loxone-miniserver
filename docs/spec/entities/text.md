@@ -33,31 +33,30 @@ v17 `TextInput` p. 132–133. Shared rules: `foundation.md`.
 
 ## 3. What gets escaped on the way out
 
-The command is one path segment, so only the characters that break the path are
-percent-encoded, in this order:
+A write travels as one path segment (`§2`), so escaping exists for one purpose:
+keeping the value from being read as part of the path. Four characters need it
+— `%` → `%25`, `/` → `%2F`, `?` → `%3F`, `#` → `%23` — and the `%` pass has to
+run before the others: a value that already contains `%2F` must not be mistaken
+on a second pass for a `/` this encoder produced. Nothing else is touched.
+Spaces, parentheses, semicolons and non-ASCII text all go out as typed,
+deliberately:
 
-1. `%` → `%25` — first, so that a text already containing `%2F` cannot masquerade as
-   an escape,
-2. `/` → `%2F`,
-3. `?` → `%3F`,
-4. `#` → `%23`.
+* Where the Structure File wants an encoded payload it says so inside the
+  command template — `{uriEncodedReason}` on the alarm's name-carrying commands
+  and the wallbox profile names; the `TextInput` command is a plain `{text}`
+  [D] p. 133.
+* Real installations have long pushed values like `SET(Ap;Fav;4)` through the
+  raw-command path on live hardware — that is one of `F#31`'s test values — so
+  the punctuation survives untouched in practice.
+* A general-purpose encoder would additionally escape spaces, brackets and
+  every non-ASCII character, ballooning the command beyond what the control was
+  configured to hold; `F#31` records that the older project started there and
+  backed off to the path-breaking characters.
 
-Everything else goes out unchanged, **including spaces and non-ASCII text** ("Küche
-21°C"). This is deliberate [R]:
-
-* The Structure File writes `{uriEncodedReason}` explicitly where it does want an
-  encoded payload (the alarm's name-carrying commands, the wallbox profile names);
-  `TextInput`'s command is plain `{text}` [D] p. 133.
-* The legacy recipe in the project's own README sends a raw `SET(Ap;Fav;4)` through
-  the raw websocket command action on real hardware, so `(`, `)`, `;` and `,` survive.
-* A general percent-encoder would also encode spaces, brackets, semicolons, commas and
-  every non-ASCII character, which is a larger payload than the control was configured
-  to hold and is what the earlier version of this code did.
-
-Whether the Miniserver wants the four escaped characters escaped at all is
-`F#31` — the check is: type a text containing `/`, `?`, `#` and `%` and see what
-the block reports back. Until then the escaping above is the safest guess: the four
-characters cannot be sent raw without breaking the path, whatever the answer.
+Whether even those four need escaping is the open half of `F#31`: the owner
+types a text containing `/`, `?`, `#` and `%` and reads back what the block
+holds. Escaping stays until that answer lands — sent raw, those characters
+break the path with certainty; escaped, the worst case is a literal `%2F`.
 
 ## 4. Mode
 

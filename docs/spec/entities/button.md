@@ -71,5 +71,6 @@ device identity, not their own device.
 * **The impulse verb, not the latch verb.** `PulseUp` / `PulseDown` / `pulse`
   where documented; pressing something must never leave an output engaged.
 * **Obsolete switch entities are cleaned up once, with a repair issue** naming
-  the replacement button — the pattern the project already used when intercom
-  outputs stopped being switches (see `services-and-events.md`).
+  the replacement button — the pattern `services-and-events.md` §5 applies to
+  the deprecated auto-groups, and what the legacy domain did (repair key
+  `intercom_switches_replaced`) when its intercom outputs became buttons.

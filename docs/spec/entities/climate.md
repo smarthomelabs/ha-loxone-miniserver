@@ -148,8 +148,8 @@ Read: service mode 1 wins (`off`) whatever the mode says; otherwise the table
 above, modes 1/2 reading as `auto`. An unknown code reads as `off`
 (a heating system whose state we cannot read should not claim to be heating)
 [D]/[I] → `F#4`, which is still open: no legacy controller exists on the test
-installation, and the argument syntax (`/`-separated like every other command)
-is assumed.
+installation, and no capture records the command argument form either, so the
+usual slash-separated path arguments are assumed.
 
 * The active comfort temperature index selects which of the configured comfort
   temperatures is the target, and the cooling index is used in the cooling
@@ -158,7 +158,7 @@ is assumed.
   [I] → `F#4`.
 * `details.restrictedToMode` (0 = heating and cooling, 1 = cooling only,
   2 = heating only) [D] restricts the offered modes.
-- This whole family is unverified on hardware; if `F#4` cannot be run, **ship
+* This whole family is unverified on hardware; if `F#4` cannot be run, **ship
   the legacy controller read-only** rather than with guessed writes.
 
 ## 3. Air-conditioning control (`ACControl`)

@@ -270,3 +270,7 @@ migration:
   signal is genuinely noise.
 * **No auto-created groups.** The legacy integration created and re-created
   `group.*` entities; the rewrite does not (see `services-and-events.md`).
+* **Credentials are structurally invisible.** The NFC reader's code/tag states
+  and the intercom's secured details share one exclusion rule
+  (`sensor.md` §6, `storage-layout.md` §5); no code path leads from them to a
+  state, attribute, event payload, log line or diagnostic.

@@ -759,9 +759,10 @@ grep for the id, do not assume a missing number means a missing row.
   `Pulse`/`PulseUp`/`PulseDown` commands of the roller-shutter input types). Neither
   the exact `Type` string of that input block nor the command words are confirmed on
   hardware, and `F#18` (the rocker on-press semantics) is still open.
-- **Observe first (read-only):** list the control types in a structure file and copy
-  the exact `Type` string of the up/down input; watch which states change when the
-  physical rocker is pressed up vs down.
+- **Observe first (read-only):** list **every distinct `Type` string** in a
+  structure file (this also settles the `EIBDimmer` question in `light.md` and
+  feeds `LC-R.5a-18`) and copy the exact string of the up/down input; watch
+  which states change when the physical rocker is pressed up vs down.
 - **Test (owner runs it):** press each button and confirm the attached blind/lamp
   moves in that direction and only while pressed.
 - **Pass:** the type string matches and both buttons behave like the physical rocker.

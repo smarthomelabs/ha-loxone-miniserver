@@ -25,13 +25,13 @@ Two documented states mark the weather data [D] p. 13:
 * `forecast` — "the weather data for the future (for the next 96 hours)"
 
 Those two states are markers; the **values arrive in a separate event table** (the
-weather state-event table, identifier 7) [D] CwM p. 22–23:
+weather state-event table, identifier 7) [D] CW16 p. 22–23:
 
 * the table carries its own uuid, a `lastUpdate` (unsigned 32-bit, **seconds since
   2009 UTC**) and an entry count, followed by that many entries;
 * each entry carries `timestamp`, `weatherType`, `windDirection`, `solarRadiation`,
   `relativeHumidity` (integers) and `temperature`, `perceivedTemperature`, `dewPoint`,
-  `precipitation`, `windSpeed`, `barometricPressure` (64-bit floats) [D] CwM p. 23.
+  `precipitation`, `windSpeed`, `barometricPressure` (64-bit floats) [D] CW16 p. 23.
 
 Rules that follow from that layout:
 
@@ -82,7 +82,7 @@ Rules that follow from that layout:
   and, where the value is a cardinal string on some firmware, converted once in the
   mapping helper.
 * **Solar radiation has no weather-entity field.** It is documented in the entry layout
-  [D] CwM p. 23 and Home Assistant's weather entity does not carry it. It is a follow-up
+  [D] CW16 p. 23 and Home Assistant's weather entity does not carry it. It is a follow-up
   diagnostic sensor (`sensor.md`), deliberately not invented into a weather attribute
   here.
 

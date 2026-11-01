@@ -8,6 +8,10 @@ wired directly rather than through a controller. A standalone
 
 Sources: Structure File v17 — `LightControllerV2` p. 95–98, `Dimmer` p. 59–60,
 `ColorPickerV2` p. 54–56, `LightsceneRGB` p. 99, `Pushbutton` p. 110.
+`EIBDimmer` is the one type string in this file with no page behind it: no
+structure-file document has a section by that name; it is what installed
+structures are reported to carry for EIB-wired dimmers [I] — `LC-R.5a-9`'s
+type sweep (it lists every distinct `Type` string) records the truth.
 Live checks: `F#13`, `F#22`, `F#29`, `F#30`, and the 2026-09-10 baseline sweep.
 
 ## 1. Entity inventory
@@ -51,10 +55,11 @@ brightness is followed through the controller entity instead.
   * mood id `0` is the off mood — always [D] p. 97 ("The moodID 0 is always
     'off'");
   * any active mood that is not an off mood → **on**;
-  * an **empty** list means the controller is in manual mode: then the answer
-    comes from the circuits or the master brightness — any circuit level above 0
-    → on; otherwise a master brightness above 0 → on; a master above 0 with
-    every circuit at 0 → off;
+  * an **empty** list means the controller is in manual mode, and there the
+    **circuits have authority**: any reported circuit above 0 → on, even with a
+    master at 0; every reported circuit at 0 → off, even with the master above 0
+    — dimming an already-dark set of circuits does not light a room. Only while
+    no circuit level has ever arrived does the master decide on its own;
   * no `activeMoods` received yet → **unknown**, not off.
   [I] the empty-list-as-manual-mode reading and the master/circuit tie-break are
   not spelled out in the document → `F#29`. A controller without a master
@@ -100,8 +105,8 @@ Levels are percentages 0–100 on the Loxone side [O] (2026-09-10 baseline sweep
 * Colour-temperature limits come from `details.TWMin` / `details.TWMax` in
   kelvin [D] p. 54, whose documented defaults are 2700 and 6500. Structure files
   that use the older names `minKelvin` / `maxKelvin` are read as a fallback per
-  end [D] (v16 names). A missing, null, non-numeric or non-positive end falls
-  back to the documented default **for that end only**; a pair with min ≥ max is
+  end [D] (v16 names). An end that is absent, not a number, or zero-or-negative
+  falls back to the documented default **for that end only**; a pair with min ≥ max is
   rejected and the defaults are used. Sending a request outside the picker's own
   range must be impossible: every kelvin written is clamped into the range.
   [I] the default kelvin used when a tunable-white picker is turned on with no

@@ -80,15 +80,16 @@ the monitor family and [O] observed as a sequence `8 → 16 → 4 → 16 → 8` 
 lockable door, i.e. a lockable contact can report the lock bits **without** the
 closed bit. Live check `F#24`.
 
-Per contact (deduplicated by the contact's uuid across all monitors — a central
-monitor repeats every room monitor's contacts, and the first monitor that lists
-it feeds it):
+One entity per physical contact, keyed by the contact's uuid. Houses commonly
+run a central monitor alongside the room monitors, and the central one reports
+uuids other monitors already reported — each uuid still gets exactly one
+entity, fed by the first monitor seen for it:
 
 | Entity | Unique id | Rule |
 |---|---|---|
 | contact binary sensor, device class `window` | `<uuid>-window` | on when tilted or open |
 | position sensor, enum `closed` / `tilted` / `open` | `<uuid>-state` | see `sensor.md` |
-| lock binary sensor, device class `lock` (on = unlocked) | `<uuid>-lock` | created only once the contact has reported a lock bit, or when the entity is already registered |
+| lock binary sensor, device class `lock` (on = unlocked) | `<uuid>-lock` | the entity appears once the contact has pushed a lock bit at least once — or already exists in the registry, e.g. from a takeover |
 
 * An open or tilted contact cannot be locked → reads unlocked.
 * A contact whose uuid belongs to a motorised `Jalousie`, `Gate` or `Window`

@@ -38,7 +38,7 @@ registers), `F#21` (NFC timestamps), `F#23` (presence sub-readings), `F#25`
   dashboard → `LC-R.5a-10`.
 * A percent value whose name and category say nothing about humidity or battery
   gets **no device class** (plain number) — a bare `%` is not a claim.
-- A percent value that looks like a running total (its name or category contains
+* A percent value that looks like a running total (its name or category contains
   a metering word — total, meter, Zähler, compteur, counter) keeps
   `total_increasing`; everything else with a resetting shape (a "today" counter)
   is `measurement`, so a daily reset does not appear as a spike. [I] the keyword
@@ -63,10 +63,12 @@ p. 60–61, p. 143, p. 41–42; live check `F#19`.
 * All registers of one meter are **one device**: they carry the parent control's
   identifier, name and model, so the device registry merges them. A sub-sensor
   must never be able to rename or re-model the shared device.
-* Device `model` for the meter family: the control type; a legacy `Meter` may
-  carry a free-form `details.type` (for example a module meter), which is
-  capitalised and suffixed with `Meter`. [I] this exact string is a device
-  property users have come to rely on → `LC-R.5a-11`.
+* Device `model` for the meter family: the control type. A legacy `Meter`
+  with a free-form `details.type` (say `Module Meter`) instead shows that text
+  with only its first letter in upper case, followed by a space and the word
+  `Meter` — a literal composition rule, because the string sits on the device
+  card. A `Meter` without that detail is `Meter`. [I] the exact spelling is
+  user-visible data → `LC-R.5a-11`.
 * A missing format detail does not abort the platform: it falls back to one
   neutral default, and the sensor is created with no unit rather than a wrong one.
 * **Energy dashboard eligibility**: `total` and `totalNeg` are the energy
@@ -90,9 +92,10 @@ p. 60–61, p. 143, p. 41–42; live check `F#19`.
   13.1 [D] p. 125. Both are exposed as attributes (`loxone_icon`, `color`) and
   **never** as the entity's icon — a Loxone icon path is not an `mdi:` name.
   [I] the payload shape → `F#25`.
-* A `Status` block is an output: it takes no value, and there is no sensor
-  service that would set it. Any setter reachable only from dead code is removed.
-- Long text is truncated to a bounded length so a huge payload cannot bloat the
+* A `Status` block only ever pushes text; nothing is written into it, so the
+  sensor exposes no setter, and no write path is carried along that nothing
+  can reach.
+* Long text is truncated to a bounded length so a huge payload cannot bloat the
   state machine; the bound is a constant, not a per-call guess.
 
 ## 4. Enum sensors
@@ -134,10 +137,10 @@ p. 60–61, p. 143, p. 41–42; live check `F#19`.
 ## 6. NFC reader (`NfcCodeTouch`) — credential rules
 
 This is an access-control device. The reader's `lastcode` and `lasttag` states
-are **credentials** and are never exposed anywhere: not as a sensor state, not as
-an attribute, not in an event payload, not in a log line, not in diagnostics. The
-`events` text can echo a code as well (an installer can name an action after a
-code), so its **values** are stripped from anything user-visible too. [I] the
+are **credentials**, and every user-facing channel — state, attribute, event
+payload, log line, diagnostics output — runs them through the single exclusion
+list (`foundation.md` §10). The `events` text can carry a code too (an installer
+can name an action after one), so its **values** go through the same list. [I] the
 documented state list of the reader does not include these runtime states, so the
 set of credential-carrying states cannot be sourced from the document → `F#21`.
 
@@ -157,7 +160,7 @@ set of credential-carrying states cannot be sourced from the document → `F#21`
   user and the parsed instant (ISO-8601 UTC). Nothing credential-shaped is in
   the payload. The first value seen in a session is a baseline and fires nothing.
   → `event.md`.
-- The last-user sensor is the **main** entity of the reader device (no name of its
+* The last-user sensor is the **main** entity of the reader device (no name of its
   own); its state is a "who", so it must never be recorded if it could contain a
   code — it cannot, by construction, because it reads `lastuser` only.
 
@@ -199,12 +202,15 @@ set of credential-carrying states cannot be sourced from the document → `F#21`
 * The keep-alive sensor is disabled by default: it is a debugging aid, and an
   always-on per-minute timestamp sensor is noise in the recorder. [I] the
   disabled-by-default choice is ours → `LC-R.5a-11`.
-* Traffic rates are sampled on a fixed interval, an idle link decays to 0
-  instead of freezing at the last rate, and the cumulative counter is an
-  attribute.
-* The firmware string is normalised: the structure file carries it either as a
-  list of parts or as a finished string, and a string must never be split into
-  characters. An unusable value leaves the sensor `unknown` [D] `msInfo` p. 9.
+* Traffic rates are sampled on a fixed interval; when nothing arrives the next
+  sample reads 0 rather than continuing to report the last busy rate, and the
+  cumulative counter is an attribute.
+* The firmware string is normalised: `softwareVersion` arrives as a list of
+  numeric parts on some servers (recorded by the 2026-09-10 baseline sweep) and
+  as one completed string on others, so parts are joined and strings pass
+  through whole — iterating a string as if it were parts produces nonsense
+  built from single characters [O]. An unusable value leaves the sensor
+  `unknown` [D] `msInfo` p. 9.
 
 ## 9. Window-monitor counters
 
