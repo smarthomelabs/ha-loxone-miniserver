@@ -208,3 +208,97 @@ Found while reading, not acted on here:
    (`grep -oh "LC-R\.5a-[0-9]*" docs/spec/entities | sort -u` ⊆ the entries there).
 5. Confirm no real serial, MAC, IP, house name or NFC payload appears anywhere
    (`uv run prek run --all-files` runs gitleaks; the identity strings are placeholders).
+
+## 8. Re-run after `REVIEW-R.5a` (2026-11-01)
+
+The first pass was **NOT MERGED**; `docs/rework/reports/REVIEW-R.5a.md` came in via
+`git merge --ff-only review/R.5a-findings` and became the fix list. All 18 findings
+were addressed in 12 small additive commits on top of `c84f794`; no existing commit was
+rewritten, nothing pushed. Per finding:
+
+1. **Decoder section restated (blocking).** `foundation.md` §7 rewritten: own order and
+   wording, no coined rule name, the mixed-typing premise tagged [O] against the
+   entries that actually record it (`F#17`, `F#21`, `F#27` note) and the accepted word
+   set tagged [I] with a new live-check row, `LC-R.5a-16`. `binary_sensor.md` §2
+   reworded to match ("as they say" is gone from the package).
+2. **Traffic unique ids (blocking).** `foundation.md` §1.1 now states
+   `-loxone_traffic_inbound` / `-loxone_traffic_outbound`. The same wrong strings sat
+   in `sensor.md` §8 (missed by the review, same defect); fixed there too.
+3. **Frozen-table rows (blocking).** `<serial>-loxone_notifications` and
+   `<serial>-loxone_weather` moved from §3's frozen table to the New-ids list with the
+   reason stated; §3's notes gained the C.3 rule: the legacy notifications *sensor*
+   (id = the notifications **state uuid**) is adopted or removed deliberately, never
+   re-paired with the new event entity.
+4. **Subcontrols default (blocking).** `storage-layout.md` §1 now states the three
+   cases (off for new entries, off when the key is absent, `true` on entries migrated
+   from v1); `light.md` §1 says the same and points at the table.
+5. **Irrigation zone numbering (blocking).** `valve.md` declares *z* = the zero-based
+   `zones[].id` once (§1, with the three-numbering warning), and §2 gives the derived
+   command `select/{z+1}` as the [I] inference it is, the never-send-`select/0`-from-a-
+   valve rule, and consistent rows.
+6. **Valve live-check mis-reference.** §5 now points at the new `LC-R.5a-17`
+   (blocking; select mapping + stop semantics on hardware) and names why `LC-R.5a-3`
+   (ventilation) cannot answer it.
+7. **Invented room-demand bus event.** Deleted from `services-and-events.md` §2; the
+   section now says the demand was an internal signal (§3) and the climate action is
+   the answer.
+8. **Attribute contradiction.** One rule in `foundation.md` §8: the five shared
+   attributes stay (`device_type` labels frozen via §9), the legacy `platform`
+   attribute is the only drop; `services-and-events.md` §5 and `media_player.md` §5
+   point at §8 and list only extras.
+9. **Invented number-selector defect.** `number.md` §6 keeps the intended rules
+   (control-sourced range/step, never max-as-step) and drops the claim; the §2
+   cross-reference now names `sensor.md` §1, where the analog format rules are.
+10. **Wrong SF17 pages + ACControl.** All corrected after re-reading the pages in the
+    text copy: IRC v2 pp. 72–78 (operating modes 73–74, activeMode 73, states p. 75,
+    commands 77–78, timerModes 72), legacy controller 79–81 (modes/service 80,
+    commands 81), `ACControl` 150–153, `ClimateController` 45–48 (demand p. 46),
+    Wallbox Gen 1 41–42 (p. 66 is Fronius). `ACControl` vs `AcControl` flagged like
+    `button.md`'s rocker string, mode 1–5 names and fan/airflow entry shape re-tagged
+    [I]; new blocking row `LC-R.5a-18`.
+11. **Message-centre citation and epoch.** Citation is now `messageCenter` pp. 14–15;
+    "one control per key" and the entry fields re-tagged [I] → `LC-R.5a-10`. The
+    `changed` counter is [O] `F#21` with the document's contradicting word
+    ("Unixtimestamp", p. 15) quoted, the 2009 family evidenced from the documented
+    override timers (p. 74) and NFC Unix-ms cited at p. 90; `LC-R.5a-10` records one
+    raw sample.
+12. **Wording echoes.** All named spots reworded (binary_sensor ×3, light ×3, sensor
+    ×7 incl. the override-reason list now keyed to the documented codes p. 74,
+    climate, `text.md` §3 structurally rewritten with its evidence moved to SF17
+    p. 133 + `F#31`). A 6-word shingle scan against the old corpus: 16 runs ≥ 9 words
+    before, **0 now** (the two that survived the first wording commit were broken in
+    a follow-up).
+13. **Jalousie attributes.** `is_sun_automation_enabled` corrected; the complete
+    legacy set is listed for C.5 and the three drops (`current_position`,
+    `current_shade_mode`, `auto_state`) named with reasons.
+14. **Citation form.** `CwM p. n` → `CW16 p. n` in `weather.md` (the *Communicating
+    with the Miniserver* pages themselves were not re-checked — no text extraction —
+    and remain worth the human eye the review asks for).
+15. **"Project's own README"** gone; the escaping recipe cites `F#31`.
+16. **button.md precedent** now points at `services-and-events.md` §5 and names the
+    legacy repair key instead of a claim the file does not make.
+17. **List markers** unified to `*`.
+18. **EIBDimmer** marked as the one type string with no page, [I], folded into
+    `LC-R.5a-9`, whose observe step is now a full `Type`-string sweep.
+
+Also: the live-check section intro says its rows are grouped blocking-first (the
+review's process note); `foundation.md` §10 gained the credentials bullet six files
+cite; `docs/spec/entities/README.md` counts updated to 18 open rows / 8 blocking.
+
+**Left for R.5b, as the review assigns:** restating the 23 ported `F#` rows'
+"Fork code:" lines, and the two wrongly frozen ids in
+`docs/rework/prompts/WP-B.5-registry-and-entity.md` §157. Both stay follow-ups, not
+touched here.
+
+Verification of this re-run (branch tip, docs-only diff over `c84f794`): see §9.
+
+## 9. Re-run verification
+
+`uv sync --frozen` ✓ · `uv run pytest -q` 78 passed, 24 skipped, coverage 100 % ✓ ·
+`uv run ruff check .` ✓ · `uv run mypy` ✓ · `uv run python scripts/build_strings.py
+--check` ✓ · `uv run prek run --all-files` 16/16 ✓. LC ids resolve 18/18 in both
+directions; every `F#` cited exists; the fork class/def-name intersection adds only
+`is_sun_automation_enabled`, which is frozen state-attribute *data* the review itself
+required; shingle scan 0 runs ≥ 9 words; secrets/PII scan clean (same single
+placeholder uuid as before); `git log main..HEAD --format=%B | grep -iE
+'co-authored-by|assisted-by|signed-off-by'` empty.
