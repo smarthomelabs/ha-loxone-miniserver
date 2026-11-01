@@ -9,9 +9,10 @@ ported from the legacy project's own live-check log keep that log's number as `F
 the number); new entries here are `LC-<WP>-<n>`. Protocol-level checks (`F#8`–`F#12`,
 `F#15`, `F#20` in that log's numbering) are not ported — they belong to `aioloxone`.
 Every ported row was restated in this repository's own words: the observation, the doubt
-and the expected effect are kept, no pointer into another project's source is. Each
-entry says what its answer settles here, under **Settles**. Each entry names the work
-package (`WP-B.<n>`) that will resolve it. Results hold only for the Miniserver
+and the expected effect are kept, no pointer into another project's source is. Each open
+row says what its answer settles here, under **Settles**; a row the owner has already
+closed carries its dated result instead. Each entry names the work package (`WP-B.<n>`)
+that will resolve it. Results hold only for the Miniserver
 generation and firmware pair recorded with them.
 
 Debug logging while observing (never while guessing — observe first):
@@ -145,6 +146,9 @@ redacted everywhere.
 ### F#13. light: colour picker type mapping and default Kelvin (WP-4.3)
 
 - **Owned by:** WP-B.6
+- **Settles:** whether `pickerType` is read as the documented strings only or also as
+  the integers 0/1/2, and the cold-start Kelvin constant a picker with no prior
+  temperature turns on with — `docs/spec/entities/light.md` §4.
 - **The doubt:** the legacy integration also mapped integer `pickerType` values
   (`0 = RGB`, `1`/`2 = kelvin`), and a 4000 K constant is a chosen cold-start default
   for turning on a picker with no prior temperature. Half settled
@@ -165,6 +169,9 @@ redacted everywhere.
 ### F#14. media_player: stop uses `pause` (PC-43)
 
 - **Owned by:** WP-B.21
+- **Settles:** whether the stop feature keeps sending `pause` as its accepted
+  substitute or is dropped from the feature list — `docs/spec/entities/media_player.md`
+  §3.
 - **The doubt:** [I] `MediaPlayerEntityFeature.STOP` is implemented by sending `pause`,
   because no distinct stop command is known for AudioZoneV2.
 - **Test (owner runs it):** press stop on a media player entity.
