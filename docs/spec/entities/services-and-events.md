@@ -77,11 +77,11 @@ accidentally be less safe than the new path.
 
 ### Other bus events
 
-The legacy climate path published a room-demand event for a room controller's heating
-or cooling demand. Home Assistant has a native way to see that (the climate entity's
-action: heating/cooling/idle), so the demand becomes an **attribute/action on the
-climate entity** (`climate.md`) and no bus event; a taken-over entry gets the legacy
-event under the same opt-in switch.
+None. A room controller's heating/cooling demand was never a bus event in the
+legacy domain — it was an internal dispatcher signal (§3), which nothing outside
+the integration could subscribe to — so there is nothing for the opt-in switch
+to keep. Home Assistant already shows the same fact natively as the climate
+entity's action (heating / cooling / idle, `climate.md` §1.5).
 
 ## 3. Internal signals (not an interface)
 
