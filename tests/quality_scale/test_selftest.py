@@ -11,13 +11,15 @@ recorded in the commit bodies of WP-B.2.
 from __future__ import annotations
 
 import os
+import re
 import struct
 from pathlib import Path
 from typing import Any
 
+import pytest
 from tests.quality_scale import checks
 from tests.quality_scale.ast_helpers import Tree, parse_sources
-from tests.quality_scale.rulefile import RuleEntry, load_mdi_names, mdi_version
+from tests.quality_scale.rulefile import MDI_FILE, RuleEntry, load_mdi_names, mdi_version
 
 DOMAIN = "loxone_miniserver"
 
@@ -371,11 +373,29 @@ def test_icons_detection() -> None:
 
 
 def test_vendored_mdi_list_is_complete_and_versioned() -> None:
+    """The loader reaches every declared name — I-13: the old len>3 filter lost 77."""
     assert mdi_version().startswith("@mdi/svg ")
+    header = MDI_FILE.read_text(encoding="utf-8").splitlines()[0]
+    declared_match = re.search(r"(\d+) names", header)
+    assert declared_match is not None, "the header comment must declare the number of names"
+    declared = int(declared_match[1])
     names = load_mdi_names()
+    assert len(names) == declared, f"{len(names)} loaded, {declared} declared in the header comment"
+    for short in ("fan", "key", "lan", "hub"):
+        assert short in names  # three-letter names the old `len(line) > 3` filter dropped
     assert "bell" in names
     assert "notifications" not in names  # the fork's non-existent icon (R7 §8.2)
     assert "dashboard" not in names  # ditto; the real name is gauge/dashboard variants
+
+
+def test_mdi_loader_accepts_short_names_and_rejects_corruption(tmp_path: Path) -> None:
+    good = tmp_path / "good.txt"
+    good.write_text("# comment\n@mdi/svg 7.4.47\nfan\ntv\nab-testing\n", encoding="utf-8")
+    assert load_mdi_names(good) == frozenset({"fan", "tv", "ab-testing"})
+    bad = tmp_path / "bad.txt"
+    bad.write_text("# comment\n@mdi/svg 7.4.47\nfan\nBad_Name\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Bad_Name"):
+        load_mdi_names(bad)
 
 
 # ------------------------------------------------------------------ services
