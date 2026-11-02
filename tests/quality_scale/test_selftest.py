@@ -135,11 +135,136 @@ def test_flow_fields_detect_missing_data_description() -> None:
 # ----------------------------------------------------------------- runtime data
 
 
+#: Platforms the synthetic entry-setup trees treat as platform modules.
+_PLATFORMS = frozenset({"light", "sensor", "switch"})
+
+#: A real entry setup: assigns runtime_data (plain) and raises a ConfigEntry* error.
+_ENTRY_IMPL = (
+    "async def async_setup_entry(hass, entry):\n    entry.runtime_data = object()\n    raise ConfigEntryNotReady\n"
+)
+
+
 def test_runtime_data_detection() -> None:
     missing = _tree(init="async def async_setup_entry(hass, entry):\n    return None\n")
-    assert any("runtime_data" in p for p in checks.check_runtime_data_assigned(missing))
+    assert any("runtime_data" in p for p in checks.check_runtime_data_assigned(missing, _PLATFORMS))
     ok = _tree(init="async def async_setup_entry(hass, entry):\n    entry.runtime_data = object()\n")
-    assert checks.check_runtime_data_assigned(ok) == []
+    assert checks.check_runtime_data_assigned(ok, _PLATFORMS) == []
+
+
+# --------------------------------------------------------- entry setup resolution
+
+
+def test_entry_setup_wrapper_delegates_to_module_and_is_clean() -> None:
+    """The B.3 shape: __init__.py only awaits entry.async_setup_entry — no false report."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        '    """Set up; the real code lives in entry.py."""\n'
+        "    await _e.async_setup_entry(hass, entry)\n"
+        "    return None\n"
+    )
+    tree = _tree(init=wrapper, entry=_ENTRY_IMPL)
+    setups, problems = checks.entry_setup_functions(tree, _PLATFORMS)
+    assert [f.module for f in setups] == ["entry.py"], problems
+    assert problems == []
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_reexport_is_clean() -> None:
+    """__init__.py re-exports the setup (`from .entry import async_setup_entry`)."""
+    tree = _tree(init="from .entry import async_setup_entry\n", entry=_ENTRY_IMPL)
+    setups, problems = checks.entry_setup_functions(tree, _PLATFORMS)
+    assert [f.module for f in setups] == ["entry.py"], problems
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_alias_wrapper_is_clean() -> None:
+    """`from .entry import async_setup_entry as _setup` + a wrapper calling the alias."""
+    wrapper = (
+        "from .entry import async_setup_entry as _setup\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    return await _setup(hass, entry)\n"
+    )
+    tree = _tree(init=wrapper, entry=_ENTRY_IMPL)
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_platform_setups_are_ignored() -> None:
+    """A platform async_setup_entry (three parameters, light.py) belongs to no entry rule."""
+    tree = _tree(
+        init=_ENTRY_IMPL,
+        light="async def async_setup_entry(hass, entry, async_add_entities):\n    return None\n",
+        sensor="async def async_setup_entry(hass, entry, async_add_entities):\n    return None\n",
+    )
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_missing_is_reported_not_vacuous() -> None:
+    """No resolvable entry setup at all: both entry checks say so — never silently green."""
+    tree = _tree(light="async def async_setup_entry(hass, entry, async_add_entities):\n    return None\n")
+    for problems in (
+        checks.check_runtime_data_assigned(tree, _PLATFORMS),
+        checks.check_test_before_setup_raises(tree, _PLATFORMS),
+    ):
+        assert problems, problems
+        assert "entry setup" in problems[0]
+    missing_init = _tree(entry=_ENTRY_IMPL)
+    assert any("__init__.py is missing" in p for p in checks.check_runtime_data_assigned(missing_init, _PLATFORMS))
+
+
+def test_entry_setup_delegation_to_missing_module_is_reported() -> None:
+    """A wrapper delegating to a module outside the tree is a broken delegation, not a setup."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    await _e.async_setup_entry(hass, entry)\n"
+    )
+    tree = _tree(init=wrapper)
+    problems = checks.check_runtime_data_assigned(tree, _PLATFORMS)
+    assert problems, problems
+    assert "entry" in problems[0], problems
+    assert "not in the tree" in problems[0], problems
+
+
+def test_entry_setup_delegation_cycle_is_reported() -> None:
+    """__init__ delegates to entry.py which delegates back — a problem, not a pass."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    await _e.async_setup_entry(hass, entry)\n"
+    )
+    back = (
+        "from . import __init__ as _i\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    await _i.async_setup_entry(hass, entry)\n"
+    )
+    problems = checks.check_runtime_data_assigned(_tree(init=wrapper, entry=back), _PLATFORMS)
+    assert problems, problems
+    assert "cycle" in problems[0], problems
+
+
+def test_entry_setup_annotated_assignment_counts() -> None:
+    """`entry.runtime_data: LoxoneRuntime = runtime` (AnnAssign) is an assignment (I-6)."""
+    tree = _tree(
+        init=(
+            "async def async_setup_entry(hass, entry):\n"
+            "    runtime = build_runtime()\n"
+            "    entry.runtime_data: LoxoneRuntime = runtime\n"
+            "    raise ConfigEntryNotReady\n"
+        )
+    )
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    annotation_only = _tree(init="async def async_setup_entry(hass, entry):\n    entry.runtime_data: LoxoneRuntime\n")
+    assert any("runtime_data" in p for p in checks.check_runtime_data_assigned(annotation_only, _PLATFORMS))
 
 
 def test_entry_annotations() -> None:
@@ -182,13 +307,13 @@ class NotImplementedYet(ConfigEntryNotReady):
 
 def test_test_before_setup_raises_detection() -> None:
     wrong = _tree(init=_SETUP_HEAD + "async def async_setup_entry(hass, entry):\n    raise HomeAssistantError('no')\n")
-    assert any("never raises" in p for p in checks.check_test_before_setup_raises(wrong))
+    assert any("never raises" in p for p in checks.check_test_before_setup_raises(wrong, _PLATFORMS))
     via_class = _tree(init=_SETUP_HEAD + "async def async_setup_entry(hass, entry):\n    raise NotImplementedYet\n")
-    assert checks.check_test_before_setup_raises(via_class) == []
+    assert checks.check_test_before_setup_raises(via_class, _PLATFORMS) == []
     direct = _tree(
         init="async def async_setup_entry(hass, entry):\n    raise ConfigEntryNotReady(translation_key='x')\n"
     )
-    assert checks.check_test_before_setup_raises(direct) == []
+    assert checks.check_test_before_setup_raises(direct, _PLATFORMS) == []
 
 
 def test_log_and_raise_detection() -> None:

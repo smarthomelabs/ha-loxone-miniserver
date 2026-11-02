@@ -198,7 +198,7 @@ async def _collect_forms(hass: HomeAssistant, result: Any, fields: dict[str, lis
 def test_runtime_data_assigned() -> None:
     """``runtime-data``: async_setup_entry assigns entry.runtime_data."""
     require("runtime-data")
-    assert not checks.check_runtime_data_assigned(PACKAGE)
+    assert not checks.check_runtime_data_assigned(PACKAGE, PLATFORM_NAMES)
 
 
 def test_entry_points_annotated() -> None:
@@ -216,7 +216,7 @@ def test_no_hass_data_domain() -> None:
 def test_test_before_setup_raises() -> None:
     """``test-before-setup``: setup raises a ConfigEntry* error on library failures."""
     require("test-before-setup")
-    assert not checks.check_test_before_setup_raises(PACKAGE)
+    assert not checks.check_test_before_setup_raises(PACKAGE, PLATFORM_NAMES)
 
 
 def test_no_log_and_raise() -> None:
