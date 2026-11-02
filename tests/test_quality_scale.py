@@ -6,8 +6,10 @@ pylint plugin only knows core's layout (R7 §1 [O]). This module re-implements
 them (R7 §7.3) so they run on every push, and gates each check on its rule's
 status in ``quality_scale.yaml``: a check for a ``todo`` rule is skipped with
 the owning WP named, a check for a ``done`` rule is enforced. The suite lands
-now and tightens itself as WPs flip their rules — no WP can mark a rule done
-without its check passing (see docs/quality-scale.md).
+now and tightens itself as WPs flip their rules — a rule may be ``done`` only
+while something enforces it: a gated check here, or the evidence tests named
+in ``ownership.json`` (``test_every_done_rule_is_enforced``; see
+docs/quality-scale.md).
 
 The checks themselves live in ``tests/quality_scale/checks.py`` and are
 proved on synthetic trees in ``tests/quality_scale/test_selftest.py``; this
@@ -18,6 +20,8 @@ subset stays fast.
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -36,6 +40,7 @@ from tests.quality_scale.rulefile import (
     EN_JSON,
     ICONS_JSON,
     MANIFEST,
+    REPO_ROOT,
     RULES_FILE,
     load_json,
     load_mdi_names,
@@ -92,6 +97,69 @@ def test_every_rule_has_an_owner() -> None:
     extra = sorted(set(OWNERSHIP) - set(STATUS))
     assert not unowned, f"rules without an owning WP: {unowned}"
     assert not extra, f"ownership rows for unknown rules: {extra}"
+
+
+#: Rules the coverage script enforces, not a pytest check (see the pointer test).
+_COVERAGE_GATED_RULES = frozenset({"test-coverage", "config-flow-test-coverage"})
+
+
+def _enforced_rule_ids() -> set[str]:
+    """Rules something enforces: gated checks here, the coverage gate, the docs check."""
+    rules = {rule for rule in STATUS if rule.startswith("docs-")} | set(_COVERAGE_GATED_RULES)
+    parsed = ast.parse(Path(__file__).read_text(encoding="utf-8"), filename=Path(__file__).name)
+    for node in ast.walk(parsed):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"require", "_skip_while_todo"}
+        ):
+            rules.update(arg.value for arg in node.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str))
+    return rules
+
+
+def _evidence_node_exists(node_id: str) -> bool:
+    """Whether ``tests/<file>.py::<test>`` names a function defined in a present file.
+
+    Module level or one class deep (the way test modules are written), checked
+    by AST — an evidence id that does not resolve to a real test is a lie.
+    """
+    parts = node_id.split("::")
+    if len(parts) != 2 or not parts[0].startswith("tests/"):
+        return False
+    path = REPO_ROOT / parts[0]
+    if not path.is_file():
+        return False
+    parsed = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    defined = [stmt for stmt in parsed.body if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef)]
+    defined += [
+        sub
+        for cls in parsed.body
+        if isinstance(cls, ast.ClassDef)
+        for sub in cls.body
+        if isinstance(sub, ast.FunctionDef | ast.AsyncFunctionDef)
+    ]
+    return any(fn.name == parts[1] for fn in defined)
+
+
+def test_every_done_rule_is_enforced() -> None:
+    """I-12: a ``done`` rule needs a gated check here or evidence tests that exist.
+
+    A rule with neither is a silent gap: nothing fails when the behaviour
+    regresses. ``ownership.json`` rows carry ``"evidence": []`` for exactly the
+    rules without a gated check; the flipping WP fills the list with the test
+    node ids that prove the rule before it flips.
+    """
+    enforced = _enforced_rule_ids()
+    problems = []
+    for rule, entry in sorted(STATUS.items()):
+        if entry.status != "done" or rule in enforced:
+            continue
+        evidence = list(OWNERSHIP.get(rule, {}).get("evidence") or [])
+        if not evidence:
+            problems.append(f"{rule}: done without a gated check and without evidence in ownership.json")
+        elif missing := [node for node in evidence if not _evidence_node_exists(node)]:
+            problems.append(f"{rule}: evidence node ids do not exist: {missing}")
+    assert not problems, "; ".join(problems)
 
 
 def test_todo_rules_are_listed() -> None:

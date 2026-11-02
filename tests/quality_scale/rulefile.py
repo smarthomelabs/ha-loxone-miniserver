@@ -113,12 +113,17 @@ def load_mdi_names(path: Path = MDI_FILE) -> frozenset[str]:
     return frozenset(names)
 
 
-def load_ownership(path: Path = OWNERSHIP_FILE) -> dict[str, dict[str, str]]:
-    """Rule -> ``{"flipped_by": ..., "notes": ...}`` (``_``-keys are metadata)."""
+def load_ownership(path: Path = OWNERSHIP_FILE) -> dict[str, dict[str, Any]]:
+    """Rule -> ``{"flipped_by": ..., "notes": ..., "evidence": [...]}`` (``_``-keys are metadata).
+
+    ``evidence`` lists the node ids (``tests/<file>.py::<test>``) of the tests that
+    prove a rule without a gated check in ``tests/test_quality_scale.py``; the WP
+    that flips such a rule fills the list (``test_every_done_rule_is_enforced``).
+    """
     raw: dict[str, Any] = load_json(path)
-    return {rule: value for rule, value in raw.items() if not rule.startswith("_")}
+    return {rule: value for rule, value in raw.items() if not rule.startswith("_") and isinstance(value, dict)}
 
 
 def owner_of(rule: str) -> str:
     """Who flips *rule* to ``done``; for skip reasons and the todo listing."""
-    return load_ownership().get(rule, {}).get("flipped_by", "?")
+    return str(load_ownership().get(rule, {}).get("flipped_by", "?"))
