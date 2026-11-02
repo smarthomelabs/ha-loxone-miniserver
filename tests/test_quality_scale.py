@@ -22,9 +22,12 @@ from typing import Any
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
+from homeassistant import data_entry_flow
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 from tests.quality_scale import checks
 from tests.quality_scale.ast_helpers import Tree, parse_tree
 from tests.quality_scale.rulefile import (
@@ -147,27 +150,67 @@ async def test_config_flow_fields_translated(hass: HomeAssistant) -> None:
     """pylint config-flow-field-not-translated via the real flow manager.
 
     Every step form the manager shows must give every field a ``data`` label
-    and a ``data_description`` in translations/en.json. The options flow is
-    covered by the same check in WP-B.4's own tests (its manager needs a
-    loaded entry); the CI translations job cross-checks the strings side.
+    and a ``data_description`` in translations/en.json — for the user, dhcp,
+    reauth and reconfigure flows alike (I-11: those sources are started with
+    the data they demand, not bare). The options flow is covered by the same
+    check in WP-B.4's own tests (its manager needs a loaded entry); the CI
+    translations job cross-checks the strings side.
     """
     assert await async_setup_component(hass, DOMAIN, {})
-    steps = await _flow_form_fields(hass)
-    assert steps, "the flow manager showed no forms at all; the extractor is broken"
-    assert not checks.check_flow_fields_translated({"config": steps}, _en())
+    steps, skipped, start_problems = await _flow_form_fields(hass, DOMAIN)
+    listed = ", ".join(skipped) if skipped else "none"
+    assert not start_problems, f"sources the handler defines but that cannot be started: {start_problems}"
+    assert steps, f"the flow manager showed no forms at all (sources skipped as not defined: {listed})"
+    problems = checks.check_flow_fields_translated({"config": steps}, _en())
+    assert not problems, f"; sources skipped as not defined: {listed}"
 
 
-async def _flow_form_fields(hass: HomeAssistant) -> dict[str, list[str]]:
-    """step_id -> field names, for every first-screen form reachable per discovery source."""
+#: Sources the extractor walks; a source the handler does not define is skipped.
+_FLOW_SOURCES = ("user", "dhcp", "reauth", "reconfigure", "integration_discovery")
+
+
+async def _flow_form_fields(hass: HomeAssistant, domain: str) -> tuple[dict[str, list[str]], list[str], list[str]]:
+    """step_id -> field names for every first-screen form, per flow source of *domain*.
+
+    Returns ``(fields, skipped sources, start problems)`` (WP-F.4 / I-11):
+    ``reauth`` and ``reconfigure`` start from a ``MockConfigEntry`` of the
+    domain (the flow manager refuses them without a link to a config entry),
+    ``dhcp`` carries a synthetic ``DhcpServiceInfo`` (invented values, no real
+    hardware, never a real serial or house address). A source whose step the
+    handler defines but that cannot be started is a **problem**; a source the
+    handler does not define raises ``UnknownStep`` and is skipped and listed.
+    """
+    entry = MockConfigEntry(domain=domain, title="Quality-scale probe", data={})
+    entry.add_to_hass(hass)
     fields: dict[str, list[str]] = {}
-    for source in ("user", "dhcp", "reauth", "reconfigure", "integration_discovery"):
+    skipped: list[str] = []
+    problems: list[str] = []
+    for source in _FLOW_SOURCES:
         try:
-            result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": source})
-        # steps may demand source data a bare init does not supply; the source stays unchecked today
-        except Exception:  # noqa: BLE001, S112
+            result = await _start_flow_source(hass, entry, source)
+        except data_entry_flow.UnknownStep:
+            skipped.append(source)
+            continue
+        except Exception as err:  # noqa: BLE001
+            problems.append(f"source {source!r} defines a step but cannot be started: {err!r}")
             continue
         await _collect_forms(hass, result, fields, depth=0)
-    return fields
+    return fields, skipped, problems
+
+
+async def _start_flow_source(hass: HomeAssistant, entry: MockConfigEntry, source: str) -> Any:
+    """Start one flow source of *entry*'s domain with the data that source demands."""
+    if source == "dhcp":
+        return await hass.config_entries.flow.async_init(
+            entry.domain,
+            context={"source": source},
+            data=DhcpServiceInfo(ip="127.0.0.1", hostname="loxone-test", macaddress="504f94000001"),
+        )
+    if source == "reauth":
+        return await entry.start_reauth_flow(hass)
+    if source == "reconfigure":
+        return await entry.start_reconfigure_flow(hass)
+    return await hass.config_entries.flow.async_init(entry.domain, context={"source": source})
 
 
 async def _collect_forms(hass: HomeAssistant, result: Any, fields: dict[str, list[str]], depth: int) -> None:

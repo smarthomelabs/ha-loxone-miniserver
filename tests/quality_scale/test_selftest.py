@@ -16,10 +16,15 @@ import struct
 from pathlib import Path
 from typing import Any
 
+import probatio
 import pytest
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import mock_config_flow, mock_platform
 from tests.quality_scale import checks
 from tests.quality_scale.ast_helpers import Tree, parse_sources
 from tests.quality_scale.rulefile import MDI_FILE, RuleEntry, load_mdi_names, mdi_version
+from tests.test_quality_scale import _flow_form_fields
 
 DOMAIN = "loxone_miniserver"
 
@@ -676,3 +681,67 @@ def test_local_session_detection() -> None:
     assert any("ClientSession" in p for p in checks.check_local_session(bad))
     ok = _tree(runtime="async def connect(hass):\n    return async_get_clientsession(hass)\n")
     assert checks.check_local_session(ok) == []
+
+
+# ------------------------------------------------------------ flow extraction (real hass)
+
+
+_PROBE_DOMAIN = "quality_scale_probe"
+
+
+class _PasswordReauthFlow(ConfigFlow):
+    """Test-domain flow whose reauth_confirm form asks for a password."""
+
+    VERSION = 1
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None:
+            return self.async_show_form(step_id="reauth_confirm", data_schema=probatio.Schema({"password": str}))
+        return self.async_abort(reason="reauth_successful")
+
+
+class _BrokenReauthFlow(ConfigFlow):
+    """Test-domain flow that defines a reauth step which cannot even be started."""
+
+    VERSION = 1
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        msg = "simulated startup crash of the reauth step"
+        raise RuntimeError(msg)
+
+
+def _reauth_en(*, with_description: bool) -> dict[str, Any]:
+    step: dict[str, Any] = {"data": {"password": "Password"}}
+    if with_description:
+        step["data_description"] = {"password": "The account password"}
+    return {"config": {"step": {"reauth_confirm": step}}}
+
+
+async def test_flow_extractor_reports_reauth_field_without_description(hass: HomeAssistant) -> None:
+    """I-11: the extractor reaches the reauth form (started from a MockConfigEntry) and the
+    translation check then reports the field missing its data_description."""
+    mock_platform(hass, f"{_PROBE_DOMAIN}.config_flow")
+    with mock_config_flow(_PROBE_DOMAIN, _PasswordReauthFlow):
+        steps, skipped, start_problems = await _flow_form_fields(hass, _PROBE_DOMAIN)
+    assert not start_problems, start_problems
+    assert "reauth_confirm" in steps, f"the extractor never reached the reauth form; steps={steps} skipped={skipped}"
+    assert steps["reauth_confirm"] == ["password"]
+    problems = checks.check_flow_fields_translated({"config": steps}, _reauth_en(with_description=False))
+    assert problems == ["config.step.reauth_confirm.data_description is missing the field 'password'"]
+    assert checks.check_flow_fields_translated({"config": steps}, _reauth_en(with_description=True)) == []
+    # user/dhcp/integration_discovery come from the ConfigFlow base and abort without a
+    # form; only reconfigure is undefined here (reauth/reconfigure have no base step).
+    assert skipped == ["reconfigure"], skipped
+
+
+async def test_flow_extractor_reports_unstartable_source_as_problem(hass: HomeAssistant) -> None:
+    """I-11: a defined step that cannot be started is a problem, not a silent continue;
+    sources the handler does not define stay skips."""
+    mock_platform(hass, f"{_PROBE_DOMAIN}.config_flow")
+    with mock_config_flow(_PROBE_DOMAIN, _BrokenReauthFlow):
+        _, skipped, start_problems = await _flow_form_fields(hass, _PROBE_DOMAIN)
+    assert any("'reauth'" in p and "cannot be started" in p for p in start_problems), start_problems
+    assert skipped == ["reconfigure"], skipped
