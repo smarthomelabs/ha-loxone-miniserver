@@ -19,7 +19,7 @@ repository rebuilds them (research R7 §7.3).
 | `tests/quality_scale/ast_helpers.py`, `rulefile.py` | Source-tree parsing and rule-file/JSON readers. |
 | `tests/quality_scale/tiers.json` | The 54 rule ids with tier, vendored from `developers.home-assistant` @ `50b5188`; refresh when HA adds a rule (compare against core `script/hassfest/quality_scale.py::ALL_RULES`). |
 | `tests/quality_scale/mdi_icons.txt` | Vendored Material Design Icons names (`@mdi/svg` 7.4.47 `meta.json`); refresh with each MDI major. Icons not in this list render as blanks (the fork shipped two, R7 §8.2). |
-| `tests/quality_scale/ownership.json` | Which WP flips which rule — drives the skip reasons and the table below. |
+| `tests/quality_scale/ownership.json` | Which WP flips which rule — drives the skip reasons and the table below; rules without a gated check carry their `evidence` test node ids there. |
 | `tests/quality_scale/test_selftest.py` | Proves every check on small synthetic defective trees, so a check is known to bite before any rule flips. |
 | `scripts/check_coverage.py` | The coverage gate (below), run by the CI coverage job. |
 
@@ -28,9 +28,23 @@ repository rebuilds them (research R7 §7.3).
 A check for a `todo` rule is skipped with the owning WP named
 (`rule parallel-updates is todo, owned by WP-B.5`); a check for a `done`
 rule is enforced and a red run blocks the flip. The suite therefore lands
-once and tightens itself as WPs flip their rules — **no WP can mark a rule
-`done` without its check passing**. A platform WP flips nothing; it must
-keep every `done` check green.
+once and tightens itself as WPs flip their rules.
+
+**A rule may be `done` only while something enforces it** — and enforcement
+comes in two kinds (WP-F.4, I-12):
+
+1. a **gated check**: `tests/test_quality_scale.py` references the rule in a
+   `require(...)`/`_skip_while_todo(...)` call, or the rule is a coverage rule
+   (`scripts/check_coverage.py`) or a `docs-*` rule (the docs-section check);
+2. **named evidence**: not every rule has a check that can be written as an
+   AST or file rule (`log-when-unavailable`, `devices`, `repair-issues`, …).
+   Those 15 `ownership.json` rows carry `"evidence": []`; the WP flipping the
+   rule fills it with the node ids (`tests/<file>.py::<test>`) of the tests
+   that prove the rule.
+
+`test_every_done_rule_is_enforced` fails any `done` rule with neither — a
+silent gap is now a red suite. A platform WP flips nothing; it must keep
+every `done` check green.
 
 To flip a rule `todo -> done`:
 
@@ -41,7 +55,17 @@ To flip a rule `todo -> done`:
    scripts/check_coverage.py` if the rule is coverage-related.
 3. For `docs-*` rules also drop the `TODO` marker from the section — the
    check fails while a done rule's section still carries one.
-4. Flip the one line in `quality_scale.yaml` (for `appropriate-polling`,
+4. If the rule has no gated check (its `ownership.json` row says
+   `"evidence": []` — today `action-exceptions`, `async-dependency`,
+   `devices`, `discovery-update-info`, `dynamic-devices`, `entity-category`,
+   `entity-device-class`, `entity-disabled-by-default`, `entity-event-setup`,
+   `entity-unavailable`, `log-when-unavailable`, `reauthentication-flow`,
+   `repair-issues`, `stale-devices`, `test-before-configure`), fill
+   `evidence` with the `tests/<file>.py::<test>` ids that prove it — the
+   enforcement test fails a `done` rule whose list is empty or names a test
+   that does not exist. (WP-B.3 flips `async-dependency` and
+   `log-when-unavailable` this way.)
+5. Flip the one line in `quality_scale.yaml` (for `appropriate-polling`,
    list the allowed polling modules in the rule's `comment`), commit with
    the evidence in the body. Never lower a status without the owner.
 
