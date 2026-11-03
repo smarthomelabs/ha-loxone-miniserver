@@ -179,8 +179,8 @@ rule replaces.
   `openWindow`, `prepareState`, `currentMode` [D] p. 74 (prepare: −1 cooling
   down, 0 none, 1 heating up): an active open window reports `idle`; a prepare
   state of heating up reports `preheating`; cooling down reports `cooling` —
-  **there is no `precooling` action** in Home Assistant's vocabulary and none
-  is invented; with no prepare running the action is `idle` while a heating or
+  Home Assistant's action vocabulary has no pre-cooling action and none is
+  invented; with no prepare running the action is `idle` while a heating or
   cooling mode is active and `off` in the off mode. Unknown before the first
   report. Demand and valve-percentage states the library does not model are
   not read and not faked — a demand value that never arrives stays unknown.
