@@ -222,6 +222,8 @@ was re-confirmed by the review itself and no phcc 2026.11 release exists.
     89d1468 Merge branch 'main' into wp/F.3-ha-2026-11-toolchain   # R1 + R2
     eb6118f docs: read the local HA venv runners from the detached aioloxone worktree  # R4
     3652820 test: skip the below-floor toolchain by default, fail on HA_REQUIRE_FLOOR  # R3
+    8dd8019 docs(rework): WP-F.3 re-run - merged tree green unpatched, floor test bites on opt-in  # this report
+    57d9457 build(provenance): keep the F.3 matrix patch's hunk line counts exact  # re-verified after
 
 ### Evidence (merged tree, `uv sync --frozen`; aioloxone detached `main` @
 `73a8774` via a throwaway temp worktree, removed after; no env var and no
