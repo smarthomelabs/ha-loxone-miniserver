@@ -122,7 +122,7 @@ sits in front of it [D] (`LIB security`):
   state locally; the state changes when the Miniserver pushes it, and `arming`
   is what the countdown looks like, not an assumed armed state.
 
-## 4. Code: `isSecured`, not the secured-details flag
+## 4. Code: `isSecured`, not the `securedDetails` flag
 
 * **`isSecured` on the control marks that the visualisation password is
   required** [D] p. 24–25; the library exposes exactly that as

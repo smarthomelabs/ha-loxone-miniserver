@@ -98,7 +98,7 @@ record, nothing else.
   `history` request goes to the control (the library's `history_command()`),
   through the session's `command()` operation, and the entries are read from
   the reply's `CommandResult.value` — there is no unsolicited history push and
-  no whole-message signal to listen on [contract] (`aioloxone`
+  no message-level subscription to fall back on [contract] (`aioloxone`
   `docs/contract.md`). A newer change while a request is in flight supersedes
   it. The reply is parsed, diffed against what was already seen, and the rest is
   discarded. At connect the value is only a baseline: no request is needed to

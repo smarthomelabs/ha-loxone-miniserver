@@ -572,7 +572,7 @@ These have no legacy counterpart, so their ids come from the new-id table of
 
 | Sensor | Unique id | Built by | Rule |
 |---|---|---|---|
-| Health check, one per `/jdev/sys/info` child name | `<serial>-health_<key>` | B.29 | one diagnostic sensor per **known** health key the library's `SysInfo` names (watchdog, reboot reason, carrier/SD/socket/DNS/NTP/mail error counters, `MaxHeap`, …); unknown children stay in diagnostics and get **no** entity, because their set is firmware-specific and incomplete [O + I, `LC-A.12-6`]. Values are integers with no unit; a counter of 0 is a fact, not absence. The `<key>` is the library's field name, not the raw XML tag, so a firmware rename cannot silently fork an id. |
+| Health check, one per `/jdev/sys/info` child name | `<serial>-health_<key>` | B.29 | one diagnostic sensor per **known** health key the library's `SysInfo` names (watchdog, reboot reason, carrier/SD/socket/DNS/NTP/mail error counters, `MaxHeap`, …); unknown children stay in diagnostics and get **no** entity, because their set is firmware-specific and incomplete [O + I, `LC-A.12-6`]. Values are integers with no unit; a counter of 0 is a fact, not absence. The `<key>` is the library's field name, not the raw XML tag, so a firmware rename cannot silently split an id. |
 | Value link, one per config-subentry link | `<uuidAction>-link_<subentry-id>` | B.27 | a diagnostic sensor that shows where a control's input is currently linked; the subentry id is stable across reloads, and a package that stores more than one link per subentry appends that link's own key. The link *name* is project text → attribute only, never the entity name. |
 | Unsupported control | `<uuidAction>-unsupported` | B.26 | diagnostic, on the device the control could not be typed for; **never** the bare `<uuidAction>`, which is a frozen shape (`storage-layout` §3). |
 
@@ -642,7 +642,7 @@ ever an attribute (`foundation.md` §10, `storage-layout.md` §5).
 * **A bitmap is decoded, not printed** (§6): a raw `deviceState` number on a
   card is a number nobody can act on.
 * **Replies are read from the reply** (§7): `command()` and
-  `CommandResult.value`, never a hoped-for whole-message signal.
+  `CommandResult.value`, never a hoped-for listener for whole messages.
 * **Credentials never leave the entity layer** (§6) — enforced by one rule
   shared with the event bus stripping and diagnostics, not by a copy in each
   place.
