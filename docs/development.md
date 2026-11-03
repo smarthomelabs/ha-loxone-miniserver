@@ -88,9 +88,9 @@ en; HA falls back to English (WP-B.30 completes them).
 installed:
 
 ```bash
-L=~/github/aioloxone/src
+L=~/github/wt/aioloxone-main/src   # detached worktree of aioloxone main ("Setup") - NOT ~/github/aioloxone/src, whose working tree can sit on a WIP branch (finding I-5)
 D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q    # HA 2026.11.0b0, phcc 0.13.375 *patched locally* (venv-ha202611b; the runner imports homeassistant before pytest, see its comment)
+PYTHONPATH=$L:. $D/pytest-ha2026.11b -q    # HA 2026.11.0b0, phcc 0.13.375 *patched locally* (venv-ha202611b; the runner imports homeassistant before pytest, see its comment); tests the library's main
 PYTHONPATH=$L:. $D/pytest-ha2026.9 -q      # HA 2026.9.1
 ```
 
