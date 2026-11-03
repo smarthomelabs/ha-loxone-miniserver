@@ -1,0 +1,46 @@
+From: WP-F.2 (docs/rework/prompts/WP-F.2-ci-release-governance.md)
+Subject: [PATCH] ci: skip HACS validation with a notice while the repository is private
+
+Why (finding I-9): `smarthomelabs/ha-loxone-miniserver` is private and the
+HACS action only validates public repositories, so the job failed with
+"the repository is private" on every run (failing run 41356865129). That is
+a state of the repository, not a defect in the integration, and it made a
+red CI unrelated to any change.
+
+What: the job first reads `gh api repos/$GITHUB_REPOSITORY --jq .private`
+(read-only GET with the job's own github.token). Private: the job prints
+"::notice::HACS validation skipped: repository is private" and the action
+step is skipped. Public: the action runs exactly as before - and the day it
+runs, it will next check repository topics (hacs validate/topics.py), so add
+them BEFORE making the repository public (README-F.2.md, owner step 2:
+home-assistant, hacs, loxone, homeassistant-integration).
+
+actionlint passes on the patched file (docs/rework/reports/WP-F.2.md).
+
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index bfe0db6..1eafa84 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -193,7 +193,22 @@ jobs:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v7
++      # hacs/action can only validate public repositories, and this one is
++      # private (finding I-9, failing run 41356865129). A private repository
++      # must not turn the job red, and it must not look validated either:
++      # state the skip as a notice and run the action only once it is public.
++      - name: Repository visibility
++        id: visibility
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
++          echo "private=$private" >> "$GITHUB_OUTPUT"
++          if [ "$private" = true ]; then
++            echo "::notice::HACS validation skipped: repository is private"
++          fi
+       - name: HACS validation
++        if: steps.visibility.outputs.private != 'true'
+         uses: hacs/action@22.5.0
+         with:
+           category: integration
