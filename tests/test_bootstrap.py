@@ -74,10 +74,11 @@ def test_manifest_key_order() -> None:
     """The manifest keys are ordered the way hassfest's sort check wants.
 
     Mirrors ``script/hassfest/manifest.py`` (``sort_manifest``, which delegates
-    to ``hassfest/manifest_util.py``) at Home Assistant ``2026.11.0b3`` -
-    read read-only, tag pinned as far as this machine can, see
-    ``docs/rework/reports/WP-F.1.md``:
-    ``domain``, ``name``, then the rest in alphabetical order. The CI job says
+    to ``sort_manifest`` in ``packages/hassfest/hassfest/manifest_util.py``) at
+    Home Assistant tag ``2026.11.0b3``, read read-only (tag and files listed in
+    ``docs/rework/reports/WP-F.1.md``): that helper sorts with ``domain`` and
+    ``name`` mapped to ``.domain``/``.name``, so those two come first and the
+    rest follows in alphabetical order. The CI job says
     so as ``Manifest keys are not sorted correctly``.
     ``test_manifest_keys_and_values`` compares key *sets*, so it cannot see a
     wrong order; this test can.
@@ -90,15 +91,16 @@ def test_manifest_key_order() -> None:
 def test_strings_shape() -> None:
     """``strings.json`` has the shape hassfest's translations plugin accepts.
 
-    Mirrors ``script/hassfest/translations.py`` at Home Assistant
-    ``2026.11.0b3`` (read read-only, tag as far as this machine can pin it, see
+    Mirrors ``script/hassfest/translations.py`` at Home Assistant tag
+    ``2026.11.0b3``, read read-only (tag and files listed in
     ``docs/rework/reports/WP-F.1.md``):
     ``gen_data_entry_schema()`` marks ``step`` as Required and validates
     ``abort``, ``error`` and ``progress`` as ``{str:
     translation_value_validator}`` - a plain string, so a ``{"reason": ...}``
     object is rejected - while ``data_description_validator()`` refuses a
     ``data_description`` key with no matching ``data`` key, and
-    ``_EXCEPTIONS_SCHEMA`` wants a string ``message`` per exception. The extra
+    ``_EXCEPTIONS_SCHEMA`` validates ``exceptions.*.message`` as a translation
+    string and this test asks for one per exception as well. The extra
     direction - every ``data`` field carries a ``data_description`` - is the
     rule the CI ``translations`` job applies, checked here so it never reaches CI.
     """
@@ -129,13 +131,17 @@ def test_strings_shape() -> None:
 def test_domain_declares_an_entry_only_config_schema() -> None:
     """``async_setup`` means hassfest requires a ``CONFIG_SCHEMA``; ours allows no YAML.
 
-    The rule is the CI ``config_schema`` warning of finding I-2: "Integrations
-    which implement 'async_setup' or 'setup' must define either 'CONFIG_SCHEMA'
-    ...". That plugin source was not readable from this machine (no GitHub
-    access), so this test asserts the requirement itself rather than a copy of
-    the plugin. The schema is ``cv.config_entry_only_config_schema(DOMAIN)``:
-    an empty configuration passes untouched and YAML for the domain is reported
-    instead of half-applied.
+    Mirrors ``script/hassfest/config_schema.py`` at Home Assistant tag
+    ``2026.11.0b3``, read read-only (tag and files listed in
+    ``docs/rework/reports/WP-F.1.md``): when ``__init__.py`` defines
+    ``async_setup`` or ``setup``, the plugin wants an assignment or import of
+    ``CONFIG_SCHEMA``/``PLATFORM_SCHEMA``/``PLATFORM_SCHEMA_BASE``, or a
+    ``config.py`` with ``async_validate_config``, and reports the notice of
+    finding I-2 without one - a warning for a single-integration run, an error
+    otherwise. Its own message names ``cv.config_entry_only_config_schema`` for
+    a domain set up from config entries only, which is what this is: an empty
+    configuration passes untouched and YAML for the domain is reported instead
+    of half-applied.
     """
     from custom_components.loxone_miniserver import CONFIG_SCHEMA
 
