@@ -106,7 +106,11 @@ on reload, per device:
 
 A taken-over device is treated as machine-placed when its area equals the
 legacy integration's room-derived name (adoption seeds the record with it)
-and as owner-placed otherwise. The integration never renames and never
+and as owner-placed otherwise. That the legacy integration's areas were
+named from Loxone rooms is itself a claim about the install, not a recorded
+fact [I] → `LC-F.7-2`, whose registry dump shows the area names a real
+taken-over house carries; until it lands, adoption seeds the record only
+where the equality holds and otherwise leaves every area to the owner. The integration never renames and never
 deletes areas; it only ever chooses which area a device sits in.
 
 ## 2. Naming
@@ -353,3 +357,4 @@ migration:
 | Miniserver type-code → model table (§1.2) and the half-threshold of §1.3 | [I] | `LC-R.5a-11` (naming/model bundle) |
 | Message-centre `changed` timestamp base (§6) | [I] | library `LC-A.12-9` (`F#21` date half open) |
 | NFC `codeDate`/`historyDate` raw wire format (§6) | [I] | library `LC-A.10-4` |
+| Whether a taken-over house's areas really carry the legacy room names (§1.4 seeding rule) | [I] | `LC-F.7-2` (`storage-layout.md` §3a) |
