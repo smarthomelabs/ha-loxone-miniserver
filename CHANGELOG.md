@@ -25,6 +25,16 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `docs/provenance/owner-patches/README-G.3.md` carries the full apply order
   and the owner step to refresh the 2026.11.0b0 floor venv (J-14), and
   `docs/development.md` gains the one-page phcc switch-over checklist.
+- The test harness wiring of WP-G.1 (findings J-1, J-2, J-6): the library's
+  `fake_miniserver` fixtures now reach the suite from one registration
+  (`tests/conftest.py` plus `-p no:aioloxone` in the pytest addopts), so the
+  same tests run on the uv venv and on the PYTHONPATH floor runner;
+  pytest-socket's `socket_enabled` is spliced in ahead of the fake fixtures and
+  for tests that request one, which lets the fake listen on loopback while a
+  `connect` anywhere else is still refused; and the `config-entry-unloading`
+  quality-scale check resolves the entry unload the way the entry setup is
+  resolved, so a thin `__init__.py` that delegates is no longer reported as a
+  defect. `docs/development.md` ("Fake Miniserver in tests") documents both.
 - The honest Home Assistant test toolchain gates of WP-F.3:
   `tests/test_bootstrap.py::test_toolchain_meets_floor` gates the test
   toolchain against the `hacs.json` floor (never warns) — a green suite on

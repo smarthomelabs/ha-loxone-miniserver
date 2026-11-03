@@ -337,9 +337,9 @@ def test_no_log_and_raise() -> None:
 
 
 def test_config_entry_unloading() -> None:
-    """``config-entry-unloading``: async_unload_entry uses async_unload_platforms_or_raise."""
+    """``config-entry-unloading``: the resolved entry unload uses the guarded helper."""
     require("config-entry-unloading")
-    assert not checks.check_config_entry_unloading(PACKAGE)
+    assert not checks.check_config_entry_unloading(PACKAGE, PLATFORM_NAMES)
 
 
 def test_appropriate_polling() -> None:

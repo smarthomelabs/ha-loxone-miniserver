@@ -115,7 +115,16 @@ addopts = """
     --cov=custom_components/loxone_miniserver
     --cov-report=json
     --cov-report=term-missing:skip-covered
+    -p no:aioloxone
 """
+# ``-p no:aioloxone`` (finding J-2, WP-G.1): the library registers
+# ``aioloxone.testing.pytest_plugin`` as a ``pytest11`` entry point, so an
+# installed aioloxone (the uv venv) would load it *and* tests/conftest.py would
+# load it again -> "Plugin already registered under a different name".
+# Switching the auto-load off makes tests/conftest.py the single registration
+# for both toolchains: the uv venv (installed) and the PYTHONPATH floor runner
+# (not installed, so no entry point at all). The library does the same in its
+# own pyproject.toml for the same reason.
 markers = [
     "slow: long-running tests, deselected by the fast prek subset (pytest-fast)",
 ]

@@ -21,7 +21,7 @@ import ast
 import re
 import struct
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from itertools import pairwise
 from pathlib import Path
@@ -69,6 +69,10 @@ _CONFIG_ENTRY_PREFIX = "ConfigEntry"
 
 #: The name of the config-entry setup function the entry-rule checks resolve.
 _ENTRY_SETUP = "async_setup_entry"
+
+#: The name of the config-entry unload function the unload rule resolves (J-6):
+#: the same resolution, the other entry function.
+_ENTRY_UNLOAD = "async_unload_entry"
 
 #: The four brand images and the fixed sizes the Marketplace check uses (R7 §4 [D]).
 _BRAND_FIXED_SIZES = {"icon.png": (256, 256), "icon@2x.png": (512, 512)}
@@ -317,65 +321,96 @@ def _delegation_target(fn: ast.FunctionDef | ast.AsyncFunctionDef, module: ast.M
     return sorted(targets)
 
 
-def _resolve_entry_setup(
-    tree: Tree, module_key: str, platform_names: frozenset[str], seen: set[str]
-) -> tuple[list[FoundFunction], list[str]]:
-    """One hop of the entry-setup resolution (see :func:`entry_setup_functions`)."""
-    module = tree[module_key]
-    if module_key != "__init__.py" and Path(module_key).stem in platform_names:
-        return [], [f"{module_key}: platform modules are not entry setups (async_setup_entry of a platform is ignored)"]
-    found_fn = _module_level_function(module, _ENTRY_SETUP)
-    if found_fn is not None:
-        targets = _delegation_target(found_fn, module, _ENTRY_SETUP)
-        if targets is None:
-            return [FoundFunction(module_key, _ENTRY_SETUP, found_fn, None)], []
-        return _follow_entry_setup(tree, targets, module_key, seen | {module_key}, platform_names)
-    binding = _module_bindings(module).get(_ENTRY_SETUP)
-    if binding is not None and binding[-1] == _ENTRY_SETUP:
-        return _follow_entry_setup(tree, ["/".join(binding[:-1])], module_key, seen | {module_key}, platform_names)
-    return [], [
-        f"{module_key}: no resolvable entry setup (__init__.py defines no async_setup_entry "
-        "and neither re-exports nor delegates to one)"
-    ]
+#: The noun each resolvable entry function is called by in a problem message.
+_ENTRY_NOUNS: dict[str, str] = {_ENTRY_SETUP: "entry setup", _ENTRY_UNLOAD: "entry unload"}
 
 
-def _follow_entry_setup(
-    tree: Tree,
-    stems: list[str],
-    origin: str,
-    seen: set[str],
-    platform_names: frozenset[str],
+@dataclass
+class _EntryResolver:
+    """One config-entry hook (setup or unload), resolved through a thin ``__init__.py``.
+
+    The two entry functions are resolved by the *same* walk (WP-G.1 / J-6): what
+    differs is only the name to look for and the noun the messages use.
+    """
+
+    tree: Tree
+    platform_names: frozenset[str]
+    name: str
+    noun: str
+    seen: set[str] = field(default_factory=set)
+
+    def resolve(self, module_key: str) -> tuple[list[FoundFunction], list[str]]:
+        """The hook as *module_key* means it: its own definition, re-export or wrapper."""
+        module = self.tree[module_key]
+        if module_key != "__init__.py" and Path(module_key).stem in self.platform_names:
+            return [], [f"{module_key}: platform modules are not {self.noun}s ({self.name} of a platform is ignored)"]
+        found_fn = _module_level_function(module, self.name)
+        if found_fn is not None:
+            targets = _delegation_target(found_fn, module, self.name)
+            if targets is None:
+                return [FoundFunction(module_key, self.name, found_fn, None)], []
+            return self._follow(targets, module_key)
+        binding = _module_bindings(module).get(self.name)
+        if binding is not None and binding[-1] == self.name:
+            return self._follow(["/".join(binding[:-1])], module_key)
+        return [], [
+            f"{module_key}: no resolvable {self.noun} (__init__.py defines no {self.name} "
+            "and neither re-exports nor delegates to one)"
+        ]
+
+    def _follow(self, stems: list[str], origin: str) -> tuple[list[FoundFunction], list[str]]:
+        """Follow delegation/re-export hops from *origin*; cycles and holes are problems."""
+        if len(stems) > 1:
+            return [], [f"{origin}: {self.name} delegates to several modules: {stems}"]
+        (stem,) = stems
+        parts = stem.split("/") if stem else []
+        target = _relative_module(self.tree, parts) if parts else "__init__.py"
+        if target is None:
+            return [], [f"{origin}: {self.name} delegates to {stem}.py, which is not in the tree"]
+        if target in self.seen:
+            return [], [f"{origin}: {self.noun.replace(' ', '-')} delegation cycle through {target}"]
+        self.seen = self.seen | {origin}
+        return self.resolve(target)
+
+
+def entry_functions(
+    tree: Tree, platform_names: frozenset[str], want: str = _ENTRY_SETUP
 ) -> tuple[list[FoundFunction], list[str]]:
-    """Follow delegation/re-export hops from *origin*; cycles and holes are problems."""
-    if len(stems) > 1:
-        return [], [f"{origin}: async_setup_entry delegates to several modules: {stems}"]
-    (stem,) = stems
-    parts = stem.split("/") if stem else []
-    target = _relative_module(tree, parts) if parts else "__init__.py"
-    if target is None:
-        return [], [f"{origin}: async_setup_entry delegates to {stem}.py, which is not in the tree"]
-    if target in seen:
-        return [], [f"{origin}: entry-setup delegation cycle through {target}"]
-    return _resolve_entry_setup(tree, target, platform_names, seen)
+    """Resolve one config-entry hook — the ``__init__.py`` ``async_*_entry`` only.
+
+    *want* is :data:`_ENTRY_SETUP` (the entry ``async_setup_entry``,
+    :func:`entry_setup_functions`) or :data:`_ENTRY_UNLOAD` (the entry
+    ``async_unload_entry``, :func:`entry_unload_functions`): the same walk
+    resolves both, which is the point (WP-G.1 / J-6 — the
+    ``config-entry-unloading`` check must accept the thin ``__init__.py`` that
+    WP-B.3 is told to write).
+
+    The hook is the module-level function of that name in ``__init__.py``. Two
+    delegating shapes of a thin ``__init__.py`` (WP-B.3 keeps the real code in
+    ``entry.py``) are followed to the module that defines it: a re-export
+    (``from .entry import async_setup_entry``, aliased or not) and a wrapper
+    whose body only awaits/returns a call to another package module's function
+    of the same name (``_e.async_setup_entry(hass, entry)`` or a bare imported
+    name). Platform modules (stem in *platform_names*) are never entry hooks —
+    a platform's ``async_setup_entry`` has three parameters and belongs to no
+    entry rule, and a platform's ``async_unload_entry`` is not the entry's
+    either. Without any resolvable hook an empty list comes with a problem; the
+    result is never empty and silent (WP-F.4 / I-6, WP-G.1 / J-6).
+    """
+    if "__init__.py" not in tree:
+        return [], [f"__init__.py is missing; cannot resolve the {_ENTRY_NOUNS[want]}"]
+    resolver = _EntryResolver(tree, platform_names, want, _ENTRY_NOUNS[want], seen=set())
+    return resolver.resolve("__init__.py")
 
 
 def entry_setup_functions(tree: Tree, platform_names: frozenset[str]) -> tuple[list[FoundFunction], list[str]]:
-    """Resolve the integration's config-entry setup — the entry ``async_setup_entry`` only.
+    """The entry ``async_setup_entry`` (see :func:`entry_functions`)."""
+    return entry_functions(tree, platform_names, _ENTRY_SETUP)
 
-    The entry setup is the module-level ``async_setup_entry`` of ``__init__.py``.
-    Two delegating shapes of a thin ``__init__.py`` (WP-B.3 keeps the real setup in
-    ``entry.py``) are followed to the module that defines it: a re-export
-    (``from .entry import async_setup_entry``, aliased or not) and a wrapper whose
-    body only awaits/returns a call to another package module's
-    ``async_setup_entry`` (``_e.async_setup_entry(hass, entry)`` or a bare imported
-    name). Platform modules (stem in *platform_names*) are never entry setups —
-    their ``async_setup_entry`` has three parameters and belongs to no entry rule.
-    Without any resolvable entry setup an empty list comes with a problem; the
-    result is never empty and silent (WP-F.4 / I-6).
-    """
-    if "__init__.py" not in tree:
-        return [], ["__init__.py is missing; cannot resolve the entry setup"]
-    return _resolve_entry_setup(tree, "__init__.py", platform_names, set())
+
+def entry_unload_functions(tree: Tree, platform_names: frozenset[str]) -> tuple[list[FoundFunction], list[str]]:
+    """The entry ``async_unload_entry`` (see :func:`entry_functions`)."""
+    return entry_functions(tree, platform_names, _ENTRY_UNLOAD)
 
 
 def _assign_targets(stmt: ast.AST) -> list[ast.expr]:
@@ -930,16 +965,22 @@ def check_common_modules(tree: Tree, statuses: Mapping[str, RuleEntry]) -> list[
     return problems
 
 
-def check_config_entry_unloading(tree: Tree) -> list[str]:
-    """``config-entry-unloading``: async_unload_entry uses async_unload_platforms_or_raise."""
-    unloads = [f for f in find_functions(tree, "async_unload_entry") if f.class_name is None]
-    if not unloads:
-        return ["no module-level async_unload_entry found"]
-    return [
-        f"{found.module}: async_unload_entry does not call async_unload_platforms_or_raise"
-        for found in unloads
-        if not any(call_name(c).endswith("async_unload_platforms_or_raise") for c in calls_in(found.node))
-    ]
+def check_config_entry_unloading(tree: Tree, platform_names: frozenset[str]) -> list[str]:
+    """``config-entry-unloading``: the entry unload uses async_unload_platforms_or_raise.
+
+    Only the resolved entry unload is checked (:func:`entry_functions` with
+    ``want="async_unload_entry"``), exactly like the entry setup is resolved
+    (WP-G.1 / J-6): a thin ``__init__.py`` that re-exports the unload or wraps
+    ``entry.async_unload_entry`` is clean, because the rule is about the module
+    that really unloads the platforms. A platform's own ``async_unload_entry``
+    says nothing about the entry; a missing unload, a delegation cycle or a
+    delegation to a module outside the tree is a problem, never a silent pass.
+    """
+    unloads, problems = entry_unload_functions(tree, platform_names)
+    for found in unloads:
+        if not any(call_name(c).endswith("async_unload_platforms_or_raise") for c in calls_in(found.node)):
+            problems.append(f"{found.module}: async_unload_entry does not call async_unload_platforms_or_raise")
+    return problems
 
 
 def check_polling(tree: Tree, allow_comment: str) -> list[str]:
