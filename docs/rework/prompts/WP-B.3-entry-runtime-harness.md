@@ -4,7 +4,7 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.3-entry-runtime-harness` off `main` |
-| Depends on | WP-B.1, WP-A.7, WP-A.8 (merged; `aioloxone.MiniserverClient`, `aioloxone.testing.FakeMiniserver`, `aioloxone.structure.Structure`) |
+| Depends on | WP-B.1, WP-A.7, WP-A.8 (merged; `aioloxone.MiniserverClient`, `aioloxone.testing.FakeMiniserver`, `aioloxone.structure.Structure`) **and the WP-F.3 toolchain switch-over** — B.3 waits for it: this package writes the 2026.11 entry APIs (`None` returns, `async_unload_platforms_or_raise`) and the locked toolchain still runs 2026.10.4 until a phcc release tracks the floor (finding I-3, `docs/development.md` "phcc ↔ HA version mapping"); until then this package is BLOCKED, do not write bool returns as a stopgap |
 | Runs in parallel with | WP-B.2, WP-A.13, WP-A.14, WP-A.15; must not run with WP-B.4 or WP-B.5 (they build on this harness) |
 | Size | M (≈ 2 days) |
 | Owner | none |
@@ -24,7 +24,10 @@ return `None`), §2.6, §2.7, §3; `docs/rework/research/07-platinum-gap-audit.m
 §2 rows `runtime-data`, `test-before-setup`, `config-entry-unloading`,
 `log-when-unavailable`, `devices`, `inject-websession`, and §8.1, §8.3;
 `docs/rework/research/01-current-state-audit.md` §1.2, §1.4, §2.2 items 7–8,
-§2.4, §3.3; `docs/incidents/2026-09-02-401-during-miniserver-reboot.md`.
+§2.4, §3.3; in aioloxone, `git -C ~/github/aioloxone show
+main:docs/spec/transport.md` §7.5 (the bounded transient-401 escalation
+window during a Miniserver reboot — there is no incident file in either
+repository; the behaviour lives in that spec section).
 
 ## Goal
 
@@ -90,7 +93,7 @@ enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 - A.2 `aioloxone.contract` (`MiniserverSession`, `ConnectionState`,
-  events `ConnectionEvent`, `StructureChanged`, `AuthRequired`,
+  events `ConnectionChanged`, `StructureChanged`, `AuthRequired`,
   `TokenChanged`), `aioloxone.errors`.
 - A.6/A.7 `aioloxone.MiniserverClient(session, host, port, username,
   password, *, use_tls, ssl_context, token, token_callback)` (use the
@@ -123,7 +126,7 @@ enabled-by-default free, improve it and say so in the report.
     device → `entry.runtime_data = …` → `async_forward_entry_setups` →
     `await dynamic.async_watch_structure(hass, entry)` → start the session
     with `entry.async_create_background_task(hass, client.run(), name=…)`.
-  - Library events: `ConnectionEvent` → update `runtime.connected`, log
+  - Library events: `ConnectionChanged` → update `runtime.connected`, log
     once per flip at info, notify entities; `AuthRequired` →
     `entry.async_start_reauth(hass)`; `TokenChanged` →
     `hass.config_entries.async_update_entry(entry, data={**entry.data,
@@ -203,7 +206,7 @@ enabled-by-default free, improve it and say so in the report.
 |---|---|---|---|---|
 | Open the websocket only after platforms are ready | [O] | upstream #527, R1 §3.1 bootstrap row | `entry.py` order | – |
 | Token persisted on every change, not killed on reload | [O] | R1 §3.1 token row, `storage-layout.md` §1 (the integration-owned keys a refresh writes) | `TokenChanged` handler | – |
-| Transient 401 during a Miniserver reboot must not start reauth at once | [O] incident | the 2026-09-02 401-during-reboot incident in the owner's notes; A.7 owns the window | only react to `AuthRequired` | – |
+| Transient 401 during a Miniserver reboot must not start reauth at once | [O] recorded | aioloxone `docs/spec/transport.md` §7.5 (bounded escalation window; the 2026-09-02 reboot incident it records); A.7 owns the window | only react to `AuthRequired` | – |
 | Firmware version from `/jdev/cfg/apiKey`, not msInfo | [O] | R4 §2.4 | `hub_device_info` | – |
 | serial = MAC without colons | [O] | R4 §2.2 | hub connections | `LC-B.3-1` read-only: compare the house's `msInfo.serialNr` with the router's MAC (owner, ipscope) |
 | HA logs `ConfigEntryNotReady` itself; log-and-raise is a violation | [D] rule | R7 `test-before-setup` | `entry.py` | – |
@@ -276,6 +279,7 @@ diagnostics/system health/repairs (B.29), structure diff (B.25), takeover
 ## Verification
 
 ```
+scripts/check-aioloxone-ref.sh                 # step 0: ../aioloxone must be the tip of aioloxone main (I-5)
 uv sync --locked
 uv run pytest -q
 uv run ruff check . && uv run ruff format --check .

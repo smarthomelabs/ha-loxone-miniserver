@@ -18,7 +18,9 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.3, entry.py, typed runtime_data, hub device, availability, test harness.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.1, A.7, A.8 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.1, A.7, A.8 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report. Additionally, the HA 2026.11 toolchain switch-over (WP-F.3 path A, `docs/development.md` "phcc <-> HA version mapping") must be merged: B.3 writes the 2026.11 entry APIs (`None` returns, `async_unload_platforms_or_raise`) that the locked 2026.10.4 test toolchain rejects (finding I-3).
+
+**Step 0, before anything else:** run `scripts/check-aioloxone-ref.sh` — it fails unless the `aioloxone` your tests will import is the tip of the library's `main` (finding I-5: `../aioloxone` can resolve to whatever branch a shared checkout sits on; setup in `docs/development.md` "Setup"). If it fails, fix the library worktree (or report `BLOCKED: aioloxone ref`), never continue on the wrong checkout.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):
@@ -61,6 +63,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.3
 you report the blocker instead of skipping it:**
 
 ```bash
+scripts/check-aioloxone-ref.sh                 # step 0 again before reporting: still aioloxone main
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest                                  # pinned HA (see pyproject)
