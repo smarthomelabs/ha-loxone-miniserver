@@ -15,7 +15,7 @@ fixture here carries a real serial, MAC, IP or house name (`AGENTS.md` rules 1�
 |---|---|---|
 | domain | `loxone` | the legacy domain; the new one is `loxone_miniserver` |
 | title | `PyLoxone (<host>)`, or `PyLoxone` when the host is empty | a takeover may re-title; the title is not identity |
-| unique id | the Miniserver serial (`snr`) | stamped at setup for older entries that never got one; a takeover matches on it |
+| unique id | the Miniserver serial — the value of the probe reply's `snr` (`foundation.md` §1.2 pins the source) | stamped at setup for older entries that never got one; a takeover matches on it |
 | version | `5` | see the migration chain below |
 | minor version | `1` | |
 
@@ -63,10 +63,10 @@ A takeover reads whatever version is on disk; the chain explains why entries dif
 | 3 → 4 | `verify_ssl` in options |
 | 4 → 5 | `host`, `port`, `username`, `password`, `verify_ssl` **moved from options to data**; the port is coerced to an integer |
 
-### The v4 shape (upstream entries)
+### The v4 shape (older-distribution entries)
 
-**Upstream (the project this one was forked from) stops at version 4.** An
-upstream entry on disk looks like this, and a takeover reads it accordingly:
+**The older distribution of the legacy integration stops at version 4.** An
+entry it wrote on disk looks like this, and a takeover reads it accordingly:
 
 * `data` is an empty object; `host`, `port`, `username`, `password` and
   `verify_ssl` live in **`options`** and must be read from there;
@@ -88,11 +88,20 @@ table exists because dropping options silently loses lights (circuits that
 were on) and changes alarms (a numeric code reverting to text). C.2 copies
 what is listed here and nothing else.
 
-| Key | Carried over | Absent means | Note |
-|---|---|---|---|
-| `generate_lightcontroller_subcontrols` | **yes** | **off** (a pre-option entry has no key, and a missing key was always read as off) | an entry migrated from version 1 carries `true` — keep `true`: that population sees circuit lights and must keep them (`light.md` §1) |
-| `generate_scenes` | **yes** | on | keeps its meaning in the new options flow (B.4) |
-| `alarm_code_format` | **yes** | `text` | a stored `number` must survive or a secured alarm starts asking for text |
+**Ownership (K-43, K-53):** B.4 creates every option key and every form step
+of the options flow — this table's carried keys and the new-keys table below
+it are its creation list, fixed here so a wave-8 package cannot invent one.
+Every other package only *reads* the key it owns (and adds its translations
+and handlers); no package edits another package's flow. The carried keys keep
+their spelling: options are not read by automations, so no interface string
+depends on them, but these are the names the platform specs already cite and
+a silent rename here would just force edits there too.
+
+| Legacy key | Carried over | New key | Read by | Absent means | Note |
+|---|---|---|---|---|---|
+| `generate_lightcontroller_subcontrols` | **yes** | `generate_lightcontroller_subcontrols` | B.6 (`light.md` §1) | **off** (a pre-option entry has no key, and a missing key was always read as off) | an entry migrated from version 1 carries `true` — keep `true`: that population sees circuit lights and must keep them |
+| `generate_scenes` | **yes** | `generate_scenes` | B.7 (`scene.md` §1) | on | **`scene.md` §1 gates scene creation on this key**: an owner who had scenes off must not wake up after a takeover with scenes they never asked for — the key carried, the behaviour ignoring it, was the bug (K-53) |
+| `alarm_code_format` | **yes** | `alarm_code_format` | B.20 (`alarm_control_panel.md` §5) | `text` | a stored `number` must survive or a secured alarm starts asking for text |
 
 Dropped keys, with the reason:
 
@@ -104,8 +113,8 @@ Dropped keys, with the reason:
 | `hvac_auto_mode` | the legacy "which operating mode is automatic" knob; the new `climate_auto_mode` option below replaces it with its own default, so the stored value is not silently re-interpreted; `takeover_review` tells the owner to set the new option |
 
 New options the platform specs need, fixed here so a wave-8 package cannot
-invent one and edit another package's options flow (each form step belongs to
-B.4):
+invent one and edit another package's options flow (B.4 creates every step
+and every field; other packages read and translate, never add a key):
 
 | Key | Default | Meaning | Owner |
 |---|---|---|---|
@@ -150,16 +159,22 @@ the **same value under the new domain**, in place, with
 `async_update_device(new_identifiers=…, new_config_entry_id=…)` (§4). What is
 frozen is the value; the domain part is precisely what the tested migration
 changes, and doing it in that one rewrite — not by creating a second device —
-is what keeps the device id, its area and its triggers. Foreign identifiers on
+is what keeps the device id, its area and its labels (device automations
+written under the legacy `loxone` domain do not survive — scanner findings,
+`foundation.md` §1.2). Foreign identifiers on
 the same device are kept verbatim. (The earlier wording in this file, "the
 identifier tuple must not change", was wrong and is retired: followed
 literally it duplicates every device at takeover.)
 
 ## 3. Frozen unique ids
 
-Unique ids are the entity's identity; history and statistics follow them. These shapes
-are reproduced **verbatim** by the new integration, on the new domain, with the same
-`platform` name the takeover moves them from.
+Unique ids are the entity's identity; history and statistics follow the
+**entity id**, which a registry move keeps as long as the unique id is kept
+verbatim. These shapes are reproduced **verbatim** by the new integration.
+What a move *changes* is the registry `platform` — it becomes the new
+integration's, and that is the whole point of the move — while the entity's
+own **domain** stays the same; nothing in this table pins a platform name,
+only the id string and the domain.
 
 | Shape | Entity |
 |---|---|
@@ -184,9 +199,9 @@ are reproduced **verbatim** by the new integration, on the new domain, with the 
 
 Notes that matter for the migration tests:
 
-* Three shapes use a **hyphen**, one uses an **underscore** (`_override`), several use a
-  **path separator**. The separator is part of the string; normalising it breaks
-  history.
+* The shapes mix a **hyphen** (`-code_date`, `-window`, `-loxone_traffic_inbound`, …),
+  an **underscore** (`_override`) and a **path separator** (`/bell`, `/mute`).
+  The separator is part of the string; normalising it breaks history.
 * Serial-bearing ids use the **raw serial**, no prefix, no hash.
 * A `<state uuid>`-based id carries no control uuid at all, so the adoption engine must
   map state uuid → parent control to know which device it belongs to.
@@ -222,26 +237,39 @@ with tests:
 | `<uuidAction>/mute` | smoke-alarm siren-mute button | B.15 |
 | `<uuidAction>/ack-filter-change` | ventilation filter-change acknowledge button (command word `ackFilterChange`) | B.15 |
 | `<uuidAction>-cause_<name>` | smoke-alarm cause sensor, one per reported cause | B.13 |
-| `<uuidAction>-locked` | lock-state diagnostic sensor | B.13 |
+| `<uuidAction>/confirm` | smoke-alarm confirm button | B.15 |
+| `<uuidAction>-scene` | type-511 pushbutton scene (`scene.md` §2) — the hyphen keeps it apart from the frozen `<uuidAction>/scene` RGB-scene select: the separator is part of the string | B.7 |
+| `<uuidAction>-server_state` | audio-zone server-connection diagnostic sensor (`media_player.md` §2) | B.21 |
+| `<uuidAction>-client_state` | audio-zone client-connection diagnostic sensor (`media_player.md` §2) | B.21 |
 | `<uuidAction>-unsupported` | unsupported-control diagnostic sensor (never the bare `<uuidAction>` — that is a frozen shape) | B.26 |
 | `<uuidAction>-link_<subentry-id>` | value-link diagnostic sensor, one per link; the config-subentry id is stable across reloads, and a package that stores more than one link per subentry appends that link's own key | B.27 |
-| `<serial>-health_<key>` | Miniserver health diagnostic, one per `/jdev/sys/info` key | B.29 |
+| `<serial>-health_<key>` | Miniserver health diagnostic, one per `/jdev/sys/info` key — **the key set is frozen in the integration's id module** (B.29, `sensor.md` §8.1): a library-side rename of a `/jdev/sys/info` field must not silently change an id once shipped (K-51) | B.29 |
 
-The three B.15 button ids follow the existing `<uuidAction>/<key>` convention
-with the key derived from the command word; a distinct `uuidAction` per
-control keeps `<uuidAction>/mute` (smoke button) apart from the frozen
-intercom-mute switch id. **Arbitration (E-19):** WP-F.7 registered exactly the
-keep-list of its package prompt; F.8's and F.9's reports confirm or drop each
-row, and a dropped row's entity must then not be built. WP-F.10 merges the
-final list.
+The B.15 button ids follow the existing `<uuidAction>/<key>` convention with
+the key derived from the command word. **`/mute` appears twice in these
+tables** — the frozen intercom-mute *switch* row above and the smoke-alarm
+siren-mute *button* row here — and they are kept apart by **control type**:
+the intercom and the smoke alarm are different controls with distinct
+`uuidAction`s, so every test and the adoption engine key frozen-vs-new on
+(**suffix, control type**), never on the suffix alone.
 
-Three E-19 candidates got **no** row and are therefore not specced: a type-511
-pushbutton `scene` (B.7), an intercom "play answer" `select` (B.17), and a
-path-separator doorbell-picture event id, which is **retired without a trace**
-(E-18): the doorbell event keeps the frozen `<uuidAction>/bell` and the picture
-keeps `<uuidAction>-last-visitor`, so no third spelling is registered. A
-package that wants one of the first two needs its row added here first —
-through the WP-F.10 alignment, not in code.
+**Arbitration is closed** (closes E-19 and K-2). This table is the
+**complete, final** new-id list; the F.8 and F.9 hand-offs are merged into
+it. Added: `/confirm` (B.15's smoke-alarm confirm), `-scene` (B.7's
+type-511 pushbutton scene), `-server_state` and `-client_state` (B.21's
+audio-zone connection diagnostics). Dropped: the lock-state diagnostic —
+`foundation.md` §5 already carries `locked`, `locked_by` and `lock_reason`
+on every entity, including *who* holds the lock, and a lock-flavoured
+binary sensor would sit beside the window contact's `-lock` sensor with the
+opposite polarity convention (`binary_sensor.md` §3 decides; a future
+decision there may re-register an id here, never the reverse). The
+intercom "play answer" select is **excluded** (`select.md` §1.1), so it has
+no id. The path-separator doorbell-picture event id stays **retired without
+a trace** (E-18): the doorbell event keeps the frozen `<uuidAction>/bell`
+and the picture keeps `<uuidAction>-last-visitor`, so no third spelling
+exists. **No package adds an id outside this file**: an entity whose id is
+not listed here is not built — the row lands here first, in a reviewed spec
+change, never in code.
 
 The ventilation **presence** reading needs *no* new id: its identity is the
 presence **state uuid** (frozen `<state uuid>` row above, domain
@@ -264,15 +292,17 @@ registers (`actual` → power/measurement, `total` → energy/total_increasing)
 printf format, which is documented [D] `SF17`, and a main entity's domain
 follows the frozen shapes in §3. **Everything else in this table is a claim
 about what an installed legacy entity looks like, tagged [I] and settled by
-`LC-F.7-2`**, where the owner dumps a running legacy install's entity registry
-read-only and records the real values per frozen shape. When that record lands
-the record wins: B.30 generates `entity_contract.json` from the dump, the rows
-here are corrected to match it, and an unrecorded row may not be used to
-reject a taken-over entity. That is what keeps the oracle independent of the
+`LC-I.F7-2`**, where the owner dumps a running legacy install's entity registry
+read-only and records the real values per frozen shape. **The governing rule,
+stated once (K-22): until the `LC-I.F7-2` dump lands, no untagged [I] row may
+reject a taken-over entity** — an unrecorded row is a default the record
+overrides, never a failure condition. When the record lands, the record wins:
+B.30 generates `entity_contract.json` from the dump and the rows here are
+corrected to match it. That is what keeps the oracle independent of the
 specs the code follows — a table copied out of the platform specs would prove
 nothing, which is exactly the hole E-22 reports.
 
-Three rules govern the table:
+Four rules govern the table:
 
 * **Statistics columns are sticky.** The unit, device class and state class of
   a *moved* entity stay at the legacy value — owner decision Q5, taken as
@@ -282,9 +312,17 @@ Three rules govern the table:
   entry before C.7 may accept the change. New entities (new-id table) follow
   their platform spec freely.
 * **Tagged or [I].** A row with a tag carries recorded or documented data;
-  an untagged row is the [I] claim `LC-F.7-2` settles and may only ever be the
+  an untagged row is the [I] claim `LC-I.F7-2` settles and may only ever be the
   default that the record overrides, never a reason to call a taken-over
   entity wrong.
+* **−1 enters statistics after the takeover.** The new decoder carries no −1
+  marker (`foundation.md` §6): an analog −1 is a reading and gets recorded.
+  Where the legacy view showed "no value", a moved entity now stores −1 data
+  points — the intended fix per the library's analog rule, but it changes a
+  statistics series mid-life. `LC-I.F7-2` records whether any installed
+  entity actually receives −1 on an analog stream; when it does,
+  `takeover_review` names the affected entities instead of letting owners
+  discover the new data points in a graph.
 * "format unit" is the unit text of the control's printf format (`%.1f °C` →
   `°C`), with a bare `°` resolved by the Miniserver's temperature setting and
   the `<v.1>` placeholder stripped first; "format precision" is the digit
@@ -296,7 +334,7 @@ Numeric and diagnostic sensors:
 |---|---|---|---|---|---|---|
 | `<uuidAction>` analog sensor, temperature format | sensor | `°C` / `°F` (format unit) | `temperature` | `measurement` | format | yes |
 | … wind-speed format | sensor | `km/h` | `wind_speed` | `measurement` | format | yes |
-| … energy format (Wh / kWh / MWh) | sensor | format unit | `energy` | `total_increasing` **only when** name or category carries a metering word (total, meter, zähler, compteur, counter; case-insensitive — the word list `sensor.md` §1 intends for the new side, [I] here: what the install really stored is `LC-F.7-2`); `measurement` otherwise | format | yes |
+| … energy format (Wh / kWh / MWh) | sensor | format unit | `energy` | `total_increasing` **only when** name or category carries a metering word (total, meter, zähler, compteur, counter; case-insensitive — the word list `sensor.md` §1 intends for the new side, [I] here: what the install really stored is `LC-I.F7-2`); `measurement` otherwise | format | yes |
 | … power format (W / kW) | sensor | format unit | `power` | `measurement` | format | yes |
 | … voltage (V / mV) | sensor | format unit | `voltage` | `measurement` | format | yes |
 | … current (A / mA) | sensor | format unit | `current` | `measurement` | format | yes |
@@ -308,7 +346,7 @@ Numeric and diagnostic sensors:
 | … `%` with a battery word | sensor | `%` | `battery` | `measurement` | format | yes |
 | … `%` without any keyword, and every other numeric format | sensor | format unit | none | `measurement` | format | yes |
 | … string-typed format (`%s`) | sensor | format text | per the matched unit, else none | **none** — text never carries a numeric state class | – | yes |
-| `<state uuid>` meter register `actual` / `total` / `totalNeg` / `storage` (the first two [O] 2026-09-10, the last two [I] `LC-F.7-2`) | sensor | the register's own format detail (missing format detail → `%.1f`, no unit) | `power` / `energy` / `energy` / `energy` | `measurement` / `total_increasing` / `total_increasing` / `measurement` | register format | yes |
+| `<state uuid>` meter register `actual` / `total` / `totalNeg` / `storage` (the first two [O] 2026-09-10, the last two [I] `LC-I.F7-2`) | sensor | the register's own format detail (missing format detail → `%.1f`, no unit) | `power` / `energy` / `energy` / `energy` | `measurement` / `total_increasing` / `total_increasing` / `measurement` | register format | yes |
 | `<state uuid>` presence illuminance / noise | sensor | `lx` / `dB` | `illuminance` / none | `measurement` | format | yes |
 | `<state uuid>` ventilation humidity / air-quality / temperature | sensor | `%` / `ppm` / `°C` | `humidity` / `carbon_dioxide` / `temperature` | `measurement` | format | yes |
 | `<state uuid>` room-controller comfort temperature | sensor | `°C` | `temperature` | `measurement` | – | yes (diagnostic) |
@@ -333,19 +371,42 @@ Binary sensors and everything else:
 | `<state uuid>` ventilation presence | binary_sensor | `presence` | frozen `<state uuid>` id, never a new suffix |
 | `<uuidAction>` main entities of light / cover / climate / switch / select / media_player / alarm-control-panel, `<uuidAction>-<moodId>` scenes, `<sub-control uuidAction>` circuits | their platform | – | no unit, no state class; the device class is platform-intrinsic |
 | `<uuidAction>` slider | number | – | unit from the format; no state class |
-| `<uuidAction>` pushbutton / rocker side / intercom output | button | – | the intercom outputs of an **upstream** install are `switch` — a known divergence, see below |
-| `<uuidAction>` text input | text | – | |
-| `<uuidAction>` doorbell / NFC / tracker / alarm-level / notification events | event | – | event types are not statistics data |
+| `<uuidAction>` pushbutton / rocker side / intercom output | button | – | the intercom outputs of an **older-distribution** install are `switch` — a divergence a move cannot bridge, see "not continued" below |
+| `<uuidAction>` text input | text | – | the new integration builds **only** the text entity — if the dump shows an install that also had a sensor duplicate, that record is not continued (see below) |
+| `<uuidAction>/bell` doorbell | event | – | the frozen §3 shape; event types are not statistics data |
+| `<uuidAction>` NFC reader **last-user sensor** | sensor | – | as installed, the reader's last user is a sensor on the reader's own uuid (`sensor.md`); the new `/access` *event* entity is a different, new id and coexists with it |
+| `<uuidAction>` tracker **text sensor** | sensor | – | as installed, a tracker's line arrives as a text sensor on the tracker's own uuid (`sensor.md`); the new `/entries` event is a new id |
+
+The alarm-level event (`<uuidAction>/level`) and the system-notification
+event (`<serial>-loxone_notifications`) have **no legacy row**: they are new
+ids (table above), and the legacy notifications *sensor* keeps its
+`<state uuid>` row in the numeric table — sensor and event are different
+entities, never re-paired (§3).
 
 Takeover-visible moves and the exceptions they need (without an approved
 `declared_exceptions` entry the legacy value wins for moved entities — Q5):
 
 | Move a package or spec wants | Legacy value | Wanted | Marked in | `declared_exceptions` entry |
 |---|---|---|---|---|
-| presence detectors under the occupancy class | `presence` | `occupancy`, wanted by B.13 — **no spec asks for it yet**, so F.9 marks `binary_sensor.md` §3 or the move dies | `binary_sensor.md` §3 (says `presence`) | `binary_sensor.presence_to_occupancy` |
 | a drifted inference list for digital-status classes | legacy keyword list | the new list is [I] (`F#16`) and may match differently | `binary_sensor.md` §3 | `binary_sensor.info_only_inference` |
 | state class of kWh/l values whose name lacks a metering word | the keyword rule of the first table (identical intent, [I] word list) | `sensor.md` §1's word list — same intent; needs an entry only where a real entity lands on the other side | `sensor.md` §1 | `sensor.reset_counter_state_class` |
-| intercom outputs of upstream installs | `switch` (upstream writes; whether any install still holds them is [I] `LC-F.7-2`) | `button` — `button.md` §1, and `switch.md` §1 refuses the switch | not marked in a spec yet | `button.intercom_output_domain` — without the entry the entity lands in the "not continued" list |
+| storage register model (`<state uuid>` register `storage`) | `energy` + `measurement` (a combination Home Assistant refuses for that device class) | `battery` + `measurement`, unit `%`, `raw / storageMax` (`sensor.md` §2.2, owner decision Q1) | `sensor.md` §2.2 | `sensor.storage_level_model` |
+| intercom outputs of older-distribution installs | `switch` (that distribution wrote switches here; whether any install still holds them is [I] `LC-I.F7-2`) | **no move, whatever a platform wants** — `switch` → `button` is a *domain change*, and a registry move keeps the domain | not a move any spec may claim; `button.md` §1 builds buttons only where no legacy record exists | none — a domain-change "exception" entry is retired; a taken-over `switch` record is **not continued** (below), and `button.md` §1 plus `switch.md` §1 stand as written |
+
+**Not continued** (the legacy record is neither moved nor silently deleted
+by this table — `takeover_review` lists it and the owner decides; the stale
+cleanup of `foundation.md` §1.3 skips moved entries, not these):
+
+* the **`TextInput` sensor duplicate**: the new integration builds one
+  `text` entity per text input (`text.md` §1, E-57); if the `LC-I.F7-2`
+  dump shows an install that paired the text entity with a sensor, that
+  sensor record is not continued;
+* the **never-pushed energy registers**: `actual` / `total` / `totalNeg` /
+  `storage` state uuids on energy meters, the two-meter variant, power
+  units and wallboxes whose streams do not exist on the Miniserver
+  (recorded phantom entities, `sensor.md` §2.6) — an entity whose value can
+  never arrive is not adopted; the dump shows which installs hold them
+  (`LC-I.F7-2`).
 
 `declared_exceptions` is one named table owned by B.30/C.7; an entity changes
 its unit, device class or state class at takeover only with its entry present
@@ -358,11 +419,41 @@ entities created after the takeover.
 | Action | API | Rule |
 |---|---|---|
 | disable the legacy entry, keep it | config-entry state | the legacy entry stays as the rollback anchor until the owner finishes the flow |
-| snapshot before moving anything | `Store` key `loxone_miniserver.takeover.<old_entry_id>`, version 1 | written **once**; never overwritten by a re-run, so a partial run cannot destroy the original record |
-| move a device | `async_update_device(new_identifiers=…, new_config_entry_id=…)` | the legacy-domain identifier is **rewritten in place** to the same value under the new domain (§2); device id, area, labels and triggers survive; foreign identifiers are kept, and a rollback restores the snapshot's identifier set verbatim |
+| snapshot before moving anything | `Store` key `loxone_miniserver.takeover.<old_entry_id>`, version 1 | written **once**; never overwritten by a re-run, so a partial run cannot destroy the original record. Records each device's **complete identifier set** — every domain on the device, not just this integration's — plus the entity registry fields a rollback restores |
+| move a device | `async_update_device(new_identifiers=…, new_config_entry_id=…)` | the legacy-domain identifier is **rewritten in place** to the same value under the new domain (§2); device id, area and labels survive — device automations written under the legacy `loxone` domain do **not** (scanner findings, `foundation.md` §1.2); foreign identifiers are kept, and a rollback restores the snapshot's identifier set verbatim |
+| device identifier collision | same | **the legacy device wins** (K-12): if the new integration has already created a device claiming the identifier, the fresh device's entities are re-pointed onto the legacy device, the fresh device is removed, and only then is the legacy record rewritten. Removing the *legacy* device instead would drop its device id, area, `name_by_user`, labels and device automations — this row exists to prevent exactly that data-loss branch |
 | seed the area bookkeeping | the entry's own persisted record | a taken-over device whose area equals the legacy room-derived name is machine-placed (the record is seeded; see `foundation.md` §1.4); any other area is owner-placed and never auto-moved |
-| move an entity | `async_update_entity_platform(..., new_config_entry_id=…)` | unique id kept **verbatim**; a changed unique id is a bug unless the snapshot recorded the old one |
+| move an entity | `async_update_entity_platform(..., new_config_entry_id=…)` | unique id kept **verbatim**; a changed unique id is a bug unless the snapshot recorded the old one. **Collision pre-check (K-50):** Home Assistant validates a move against the *old* platform only, so the takeover first checks that no registry entry already holds this (domain, unique id) under the new integration. On a collision the **legacy record wins**: the fresh entity gives up its registration, the legacy entity moves, and the collision is a `takeover_review` finding |
+| stale cleanup during adoption | `foundation.md` §1.3 | registry entries **moved** by the takeover are skipped until `takeover_review` is resolved — the order is adopt → review → cleanup, so adoption never deletes a taken-over entity of a control the owner had already removed in Loxone Config before deciding what to keep |
 | re-auth the legacy entry's credentials | never | the new entry gets its own session and token (§1) |
+
+### Serial-bearing ids — one decision, listed once (K-46)
+
+The ids whose value embeds the serial: the four frozen hub diagnostics
+(`<serial>-loxone_keep_alive_sensor_uuid`, `<serial>-loxone_software_version_uuid`,
+`<serial>-loxone_traffic_inbound`, `<serial>-loxone_traffic_outbound`), the
+new `<serial>-loxone_notifications` and `<serial>-loxone_weather`, **every**
+`<serial>-health_<key>`, and the hub device identifier whose value is the
+serial. **Decision: replace the entry, never re-key an id.** The takeover
+adopts the disabled legacy entry with a new entry of its own; the serial
+read on connect at `takeover_confirm` becomes the new entry's unique id and
+the hub identifier; every id already on disk moves with its entity
+**verbatim**. An id whose embedded serial disagrees with the live one (a
+swapped device behind the same host) is a `takeover_review` finding, never
+a silent rewrite — matching on host and port (§1) already covers the swap,
+and rewriting ids would break exactly the history the takeover exists to
+keep.
+
+### The legacy token after `takeover_finish` (K-52)
+
+`takeover_finish` removes the legacy entry; **its session token stays on the
+Miniserver.** The token was never copied (§1), so this integration cannot
+revoke it, and revoking another integration's credential from here would be
+the wrong power to hold. The finish step therefore **names the leftover**:
+its text tells the owner the old token still exists and that Loxone Config
+is where stored visualisation tokens are listed and deleted. (The library's
+own kill policy reserves `killtoken` for the removal of *its* integration
+[D — library `auth.md` §4.8]; nothing here extends it.)
 
 Rollback is available while the legacy entry exists: entities go back with the same
 calls in the other direction, using the snapshot as the source of truth.
@@ -378,8 +469,10 @@ Applies to `.storage` fixtures, diagnostics, logs and events alike
 
 * never the visualisation password, the token, the hash algorithm pair's values, or a
   token-derived hash;
-* never an NFC code or tag (`lastcode`, `lasttag`, `lastid`) or the raw keypad `events`
-  payload;
+* never an NFC credential state — the five-name list of `foundation.md` §10
+  (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult`) is the one
+  source, covering the raw keypad `events` payload and the learn-result's
+  per-element tag ids;
 * never a real serial, MAC, IP or house name in anything committed — fixtures use
   `<serial>`-style placeholders and uuids of the `00000000-0000-0000-0000-000000000001`
   family;
@@ -391,5 +484,5 @@ Applies to `.storage` fixtures, diagnostics, logs and events alike
 |---|---|---|
 | Mood id spelling inside `<uuidAction>-<moodId>` across firmware generations | [I] | `LC-R.5a-8` |
 | Whether any installed entry still sits at version ≤ 3 (options-only, no serial) | [R] | C.1 fixtures answer this; not a hardware question |
-| Whether a smartmacherei fork entry is recognisable from stored markers | [X] | C.1's `LC-C.1-1` |
-| What an installed legacy entity really carries per frozen shape: domain, unit, device class, state class, precision, enabled state (§3a) | [I] | `LC-F.7-2` |
+| Whether a `smartmacherei`-distribution entry is recognisable from stored markers | [X] | C.1's `LC-C.1-1` |
+| What an installed legacy entity really carries per frozen shape: domain, unit, device class, state class, precision, enabled state (§3a) | [I] | `LC-I.F7-2` |

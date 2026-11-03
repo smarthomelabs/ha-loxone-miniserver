@@ -12,10 +12,11 @@ to keep the *name* working while the new integration does the right thing undern
 
 | Service | Fields | What it did | What replaces it |
 |---|---|---|---|
-| `event_websocket_command` | `uuid` **or** `device` (an entity of integration `loxone`), `value` | sent `value` as the command path to `uuid`'s control, unauthenticated | `loxone_miniserver.send_command`: same two ways to name a target, but the command is **validated against the control's documented command list** when one exists, the reply is awaited, and a failure is an error at the caller |
+| `event_websocket_command` | `uuid` **or** `device` (an entity of integration `loxone`), `value` | sent `value` as the command path to `uuid`'s control, unauthenticated | `loxone_miniserver.send_command`: same two ways to name a target, validation per the rules below (uuid exists + value validated — **not** a command allow-list, which no library API provides, K-48), the reply is awaited, and a failure is an error at the caller |
 | `event_secured_websocket_command` | the above plus `code` | the same for a control that needs the visualisation password | `loxone_miniserver.send_secured_command`; the code is never logged, never echoed back, never stored |
-| `sync_areas` | `create_areas` (boolean, default false) | copied each control's Loxone room onto its device as a Home Assistant area, creating areas only when told to | an **options step**, not a service: `areas` ("create areas for rooms that have none", yes/no, default yes; the step belongs to **B.4**), read by the area rule in `foundation.md` §1.4, which follows the rooms on setup and reload without anyone calling anything. The C.6 compatibility **alias** `loxone.sync_areas` runs that same sync honouring the option — it owns no service and no logic of its own — and carries the D11 deprecation like every other alias |
-| `reload` | `entry_id` (optional; all entries when absent) | reconnect and re-read everything | Home Assistant's own reload (a button on the integration page) — no service; a service named `reload` that does what the built-in does is one more thing to maintain and to get wrong |
+| `sync_areas` | `create_areas` (boolean, default false) | copied each control's Loxone room onto its device as a Home Assistant area, creating areas only when told to | an **options step**, not a service: `areas` ("create areas for rooms that have none", yes/no, default yes; the step belongs to **B.4**), read by the area rule in `foundation.md` §1.4, which follows the rooms on setup and reload without anyone calling anything. The C.6 compatibility **alias** `loxone.sync_areas` (K-23) runs that same area-sync pass **once**, honouring the call's own `create_areas` field for that run (the entry's `areas` option governs the automatic pass; a call may pass the opposite for its single run — that field is an interface string automations set). The alias owns no logic beyond invoking the `foundation.md` §1.4 pass and reports what it applied; it carries the D11 deprecation like every other alias |
+| `reload` | `entry_id` (optional; all entries when absent) | reconnect and re-read everything | **C.6 alias only** (K-23): `loxone.reload` reloads the addressed config entry and owns no logic of its own — `entry_id` names the **legacy** entry id while `legacy_compat` is on (§2: same resolution as the compat events), otherwise a `loxone_miniserver` entry; absent means every entry of the domain. The alias forwards to Home Assistant's own entry reload (the button on the integration page). The new domain has **no service named `reload`** of its own: a service that duplicates the built-in is one more thing to maintain and to get wrong |
+| `refresh_token` | none (as installed; C.5's scanner records what real calls pass) | asked the legacy integration to renew its session token | **C.6 alias only** (K-23, owner decision O5 default): `loxone.refresh_token` is a **no-op that returns success**, and the C.5 automation scanner emits a finding pointing the owner at the real story — the new session's supervisor refreshes its own token (library contract, §Lifecycle), so there is nothing left to call. The name leaves with the D11 window like every other alias; no new-domain service by that name exists |
 | `enable_sun_automation` / `disable_sun_automation` / `quick_shade` | entity target, restricted to `cover` + `loxone` | the Jalousie sun-automation commands `auto`, `NoAuto`, `shade` | the **sun-automation select entity** (`select.md` §3) is the primary control because it has state; the entity actions stay for existing automations and go through the same command helper |
 
 ### Rules for the raw-command actions
@@ -25,6 +26,15 @@ to keep the *name* working while the new integration does the right thing undern
   admin-only registration, the target must be a control this entry knows (an unknown
   uuid is an error, not a blind send), and the action is a **validated** call: a
   malformed value is a `ServiceValidationError`, not a request to the Miniserver.
+* **What "validated" means today (K-48, owner decision O7):** no library
+  API exposes a control's command list — neither the contract nor any
+  controls module — so the rule reads: **until the library names a list**,
+  validation is (a) the uuid exists on this entry and (b) the value is
+  validated: path segments well-formed, no credential material, and the
+  arguments of the named command parse. A per-control command allow-list
+  may replace (b) when the library publishes a list to read; inventing one
+  in the integration is forbidden (it would be a protocol table in the
+  wrong repository).
 * The reply is awaited. `Code 200` is not success; the action raises when the
   Miniserver reports a failure, so an automation can branch on it.
 * Nothing about the session (token, password) appears in the action's parameters,
@@ -62,10 +72,13 @@ The new integration's answer, in this order:
 3. For taken-over entries only, a compatibility event that keeps the name
    `loxone_event`. **Default: on** — owner decision D11 (E-24): taken over with
    the option `legacy_compat` set to on, available only on entries that carry
-   takeover data, one minor release, then a deprecation issue and removal. Its
-   payload follows the table below, with NFC credential states stripped in one
-   shared place, and the option's help text says it exists to buy time and
-   will go away. Fresh entries never see the option or the event.
+   takeover data. **Timing, one rule (K-49): the shim lives for one Home
+   Assistant minor release after the owner's takeover, then a deprecation
+   issue and removal — there is no day-count variant of this rule
+   anywhere.** Its payload follows the table below, with NFC credential
+   states stripped in one shared place, and the option's help text says it
+   exists to buy time and will go away. Fresh entries never see the option
+   or the event.
 
 ### The compatibility payload contract (E-25)
 
@@ -76,7 +89,7 @@ built from — hence the per-value rule below.
 
 The key names below are the interface strings C.6 reproduces verbatim; that
 they are the strings an install's automations actually read is [I] →
-`LC-F.7-3`, which records one real payload from a running legacy install
+`LC-I.F7-3`, which records one real payload from a running legacy install
 (read-only, credential states redacted after capture). Where the record
 disagrees, the record wins and this table is corrected; C.6's tests use the
 recorded payload.
@@ -87,22 +100,26 @@ recorded payload.
 | Payload key | Type | Value |
 |---|---|---|
 | `<uuid>` | the value as delivered by Loxone (number, string or JSON value) | **exactly one** key per event, named by the state uuid that carried this value |
-| `entry_id` | string | the config entry owning the connection (legacy automations filter on it) |
+| `entry_id` | string | **the legacy entry's id** while `legacy_compat` is on (K-14): the id recorded in the takeover data, **not** the new entry's. The shim fires from the new entry, so sending the new id would silently stop every legacy automation that filters on `entry_id`. `LC-I.F7-3` records, alongside the payload keys, that a real install's triggers really do filter on it |
 
 * One push that carried *n* values arrives as *n* events; an automation
   trigger keyed on one uuid sees exactly what it saw before for that uuid.
-* NFC credential state uuids (`lastcode`, `lasttag`, `events`) are dropped at
-  the library boundary and cannot enter this payload (the library's contract
-  guarantee 5, and its `CREDENTIAL_STATES` list, as published at its main);
-  the legacy payload did carry them, so this is the one place where the shim
-  is deliberately **not** faithful, and it is the reason the option exists at
+* NFC credential state uuids are dropped before any payload is built — the
+  **five names of `foundation.md` §10** (`lastcode`, `lasttag`, `events`,
+  `lastid`, `nfcLearnResult`, the library's SR-7.1 list). The contract's
+  ordering guarantee 5 withholds only three of them at the pinned library,
+  and `lastid` joins the contract's own withholding only when **CG-F12-8**
+  lands (pending gate), so the shim may not lean on the contract's
+  three-name list: **it drops all five at its own boundary**. The legacy
+  payload did carry them, so this is the one place where the shim is
+  deliberately **not** faithful, and it is the reason the option exists at
   all rather than as a permanent shim.
 * Text-state values are ordinary value streams, so they fire like any other
   uuid — the legacy map carried them too (above). The whole-table pushes are
   the exception: the library delivers a weather or daytimer table as one
   event with its own uuid and entries, not as per-uuid values, so there is no
   single value to name a key after and no `loxone_event` for them. Whether an
-  install's automations really read those pushes today is [I] → `LC-F.7-3`.
+  install's automations really read those pushes today is [I] → `LC-I.F7-3`.
 * No envelope keys: the transport keepalive is a bare binary header the
   library never surfaces as a value [D] (contract: identifiers 0, 1 and 6 are
   transport-level), so it fires nothing. The keepalive **state** uuid is a
@@ -118,7 +135,7 @@ baseline value seen right after (re)connecting):
 | `name` | string | the reader's control name |
 | `user` | string or null | the `lastuser` text (the who); null when no user was received yet |
 | `code_date` | string | the access/code-change instant as ISO-8601 UTC, falling back to the raw string when unparseable (epoch question open on the library's `LC-A.10-4`) |
-| `entry_id` | string | owning config entry (present when the firing entity has one) |
+| `entry_id` | string | the **legacy** entry's id while `legacy_compat` is on, per the `loxone_event` row above (K-14); present when the firing entity has one |
 
 Never `lastcode`, `lasttag` or `events` [O] `F#21` (credential half; the date
 format question is open on the library's `LC-A.10-4`) — the stripping lives in
@@ -138,9 +155,20 @@ integration listened to — they belong to the interface, unlike §3:
 | `loxone_send` | `uuid` (string), `value` (string) | sends `value` as the command path to `uuid` through the normal command path; uuids not present in this Miniserver's structure are refused; no read-back is requested, so the result is honestly unverified — but a reply that reports failure raises, which the legacy fire-and-forget never did |
 | `loxone_send_secured` | `uuid`, `value`, `code` (string — the visualisation password: never logged, never echoed, never stored) | the same through the secured path |
 
-Listened to only while no `loxone` config entry is loaded (the legacy
-integration's own listeners win otherwise), registered per entry, unsubscribed
-on unload. Nothing else is on the bus in either direction: a room
+**Gate, routing, validation (K-13):** the listeners exist **only while the
+entry's `legacy_compat` option is on** — the same switch that fires the
+compat events, so a fresh entry never registers them and an entry whose
+option is off never hears the bus. (The old wording, "only while no
+`loxone` config entry is loaded", contradicted §2's "fresh entries never
+see the shim" and left the door open on every entry of every house.) An
+inbound `uuid` resolves to **one entry**: a uuid present in two
+Miniservers' structures is refused with a logged ambiguity error, never
+sent to both. What the listener then does is validated **exactly as §1's
+raw-command actions are** — uuid exists on this entry, value per the O7
+rule, admin-grade scrutiny despite the unauthenticated bus origin — and it
+inherits §1's awaited-reply rule (a reply reporting failure raises into the
+firing automation's context, logged). Registered per entry while the option
+is on, unsubscribed on unload. Nothing else is on the bus in either direction: a room
 controller's heating/cooling demand was never a bus event in the legacy
 domain — it was an internal dispatcher signal (§3), which nothing outside
 the integration could subscribe to — so there is nothing for the option to
@@ -155,27 +183,36 @@ tables, whose values do not arrive under a single uuid), and a per-room signal f
 climate demand. They are **implementation details, not an interface**: nothing outside
 the integration may subscribe to them, they are namespaced by config entry id, and the
 rewrite is free to replace the mechanism (per-uuid subscriptions through
-`async_on_remove`, `foundation.md` §4). They are listed here only so a reviewer does not
+`async_on_remove`, `foundation.md` §3). They are listed here only so a reviewer does not
 mistake them for compatibility surface.
 
 ## 4. Repairs
 
 Repair issues are user-facing and only for problems the owner can fix, with
-`config_entry_id=` on every one (2026.11 rule). The settled key list for
-issues this integration raises of its own (E-37):
+`config_entry_id=` on every one (2026.11 rule). **Testability floor (K-58):
+`ir.async_create_issue` grew the `config_entry_id` parameter in Home
+Assistant 2026.11 — the 2026.10 test bed cannot assert it — so every
+package that raises or adopts an issue (B.29, the takeover packages) runs
+its issue tests against the 2026.11 floor venv (the F.3 switch-over).** The
+settled key list for issues this integration raises of its own (E-37):
 
 | Issue | When | Raised by |
 |---|---|---|
-| `firmware_unsupported` | the Miniserver's firmware is below the supported minimum | B.29, from the library's firmware/`LoxoneUnsupportedError` signal. This is the one spelling (the implementing package's); `unsupported_firmware` is retired |
+| `firmware_unsupported` | the Miniserver's firmware is below the supported minimum | B.29. This is the one spelling (the implementing package's); `unsupported_firmware` is retired. **Until CG-F12-6 lands (pending gate), do not wait for the library signal:** the merged `MINIMUM_SUPPORTED_FIRMWARE` is `(7, 0, 0)` at the pinned library while the documented floor is **10.2** [D — library `auth.md` §4.9 / SR-2.3], and the contract names no pre-connect check. The config flow and setup therefore run their **own pre-connect check** through the library's public `meets_minimum_firmware` against a 10.2 floor written in the integration, and raise this repair from it — firmware 7.0–10.1 must land on this repair, not in a reauth loop. When CG-F12-6 lands with the corrected constant, the local floor is deleted in the same change that consumes the library signal |
 | `yaml_config_present` | the takeover scan still finds `loxone` platform configuration in `configuration.yaml`; the new domain has no YAML mode | C.3 during adoption — it is the only party that can see a taken-over install's YAML. Never raised for **this** domain on its own: a schema-less integration cannot be YAML-configured and core itself refuses any attempt |
 
 `auth_failed` is **dropped** (E-37). Home Assistant's mechanism for rejected
-credentials is the reauth flow: the library reports the auth failure
-(`AUTH_REQUIRED` / `LoxoneAuthError`), the integration raises
-`ConfigEntryAuthFailed`, the UI offers reauthentication. A parallel repair
-issue would be a second notification of a thing the UI already forces on the
-owner; the legacy `auth_failed` issue id is deleted at adoption like every
-other legacy issue.
+credentials is the reauth flow, **split by where the failure arrives**
+(K-15): during **setup** the integration raises `ConfigEntryAuthFailed`,
+which Home Assistant acts on. **At runtime it must not raise** — an
+`AuthRequired` event or `ConnectionChanged(AUTH_REQUIRED)` arrives inside a
+session callback, and a setup exception raised there does nothing. The
+runtime path calls `entry.async_start_reauth(hass)`, which is what
+surfaces the reauth flow from a callback, and marks the entry's entities
+unavailable until reauthentication finishes. A parallel repair issue would
+be a second notification of a thing the UI already forces on the owner; the
+legacy `auth_failed` issue id is deleted at adoption like every other legacy
+issue.
 
 Problems that are **not** repairs — the owner cannot act on them from the
 Issues page, so they are a log line or diagnostics content instead: an
@@ -186,7 +223,14 @@ suspicious structure file (B.25, `foundation.md` §1.3).
 New keys from the B/C packages (for example `user_rights`,
 `value_link_unconfirmed`, `duplicate_uuid_across_miniservers`,
 `takeover_blocked`, `takeover_review`, `takeover_finish`) belong to those
-packages and must pass the same user-fixable test. The message-centre mirror's
+packages and must pass the same user-fixable test. **`user_rights` is
+additionally gated on `LC-I.G10-1` (K-47):** a repair claiming insufficient
+rights may only be raised once that live check records a *decodable* source
+— the library's raw `token_rights` (CG-F12-4, pending gate) with a named
+meaning for each part, because the structure file's own `currentUser.userRights`
+field is contradictory on real captures. Until the check passes, the rights
+picture is diagnostics content, never an issue; if `LC-I.G10-1` comes back
+undecodable, the key is dropped rather than guessed at. The message-centre mirror's
 issue ids come from the library's own helper (`message_center_issue_id`,
 aioloxone, a frozen public name at its main) — this integration does not
 invent an id format for message entries. A repair never contains a credential,
@@ -235,5 +279,5 @@ families matter for a takeover:
 |---|---|---|
 | Which legacy services an installed automation actually calls | [R] | C.5's automation scanner answers this, not the Miniserver |
 | Whether a raw command's failure is observable in the reply for every command family | [D] + confirm | `F#27` (the `Code 200` caveat) |
-| Which payload keys a real install's automations see on `loxone_event` and `loxone_nfc_auth`, and whether table pushes appear there (§2) | [I] | `LC-F.7-3` |
+| Which payload keys a real install's automations see on `loxone_event` and `loxone_nfc_auth` (including `entry_id`), and whether table pushes appear there (§2) | [I] | `LC-I.F7-3` |
 | Whether the compatibility event defaults on for taken-over entries | — **decided**: owner decision D11, default on, one minor release then removal (§2) | – |
