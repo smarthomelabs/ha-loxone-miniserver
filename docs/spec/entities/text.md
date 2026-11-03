@@ -10,13 +10,22 @@ v17 `TextInput` p. 132–133. Shared rules: `foundation.md`.
 |---|---|---|---|---|
 | `TextInput` | one text entity, main entity | `<uuidAction>` | — | enabled |
 
+A `TextInput` produces **exactly one** entity: the text entity. It is not
+duplicated as a read-only text sensor — the text entity's own state *is* the
+value, and the same text twice on one device is the duplication this
+specification forbids (`number.md` §1 says the same for numbers).
+`sensor.md` carries text sensors for controls that have no writable entity of
+their own (`InfoOnlyText`, `TextState`); if a row there ever mentions a
+TextInput sensor, this file is the rule it must defer to (hand-off recorded
+for the sensor-platform owner).
+
 ## 2. Value, commands, limits
 
 | | Behaviour | Evidence |
 |---|---|---|
 | Read | the control's `text` state — "TextEvent with text" — which has its **own** state uuid | [D] p. 132 |
 | Write | the new text as the command: `jdev/sps/io/<uuidAction>/<text>` | [D] p. 133, "Commands: `{text}`" |
-| Length limit | `maxLength` from the control's details, capped at the platform's own maximum (255); absent detail → the platform maximum | [R] |
+| Length limit | `max_length` from the control's details, capped at the platform's own maximum (255); a structure file spelling the detail `maxLength` is accepted as the alias; absent or invalid detail → the platform maximum | [O] observed on real blocks (not listed in the v17 section; aioloxone `controls/inputs.md` §TextInput) |
 
 * The value is **not** published under the control's own address; the legacy comment
   that said it was is wrong, and an entity that listened on the control address never
@@ -72,7 +81,7 @@ the log, an event or diagnostics (`foundation.md` §10).
 |---|---|---|
 | `text` state vs control address on hardware | [D] + confirm | `F#31` |
 | Command encoding: are `%2F`-style escapes accepted, and is raw `Ä` accepted | [I] | `F#31` |
-| Whether `maxLength` is present in current firmware details | [R] | `LC-R.5a-11` |
+| Which spelling real files carry: `max_length` (library field observation) vs `maxLength` | [O] + sweep | `LC-R.5a-11` |
 
 ## 6. Improvements
 
@@ -85,6 +94,7 @@ the log, an event or diagnostics (`foundation.md` §10).
   contains spaces or an umlaut arrives at the control as the same text the user typed.
 * **No optimistic value**: the entity shows the text the Miniserver reported after the
   write, and a failed write is an error at the caller, not a value that was never set.
-* **One entity per control, no duplicates**: the text entity is the only entity for a
-  `TextInput`; a read-only text *state* on another control (an information-only text)
-  is a sensor (`sensor.md`), not a second text entity.
+* **One entity per control, no duplicates** (§1): the text entity is the only entity
+  for a `TextInput`; a read-only text *state* on another control (an information-only
+  text) is a sensor (`sensor.md`), never a second text entity, and a TextInput never
+  gets a shadow sensor either.
