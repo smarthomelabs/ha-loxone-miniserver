@@ -2,6 +2,12 @@
 
 Repo `aioloxone` · wave 6 · depends on A.7, A.8 · size M · owner marks: HW (owner records the house corpus)
 
+> **Copy, see library.** The authoritative run card for this package lives in
+> the **library repository** (`aioloxone`, `docs/rework/queue/` on its `main`).
+> This copy exists only so whole-wave planning fits in one folder. Run the
+> library's card; if the two differ, the library's is right and this one is
+> stale (WP-G.12, K-39).
+
 Paste everything below the line into a fresh coding agent.
 
 ---

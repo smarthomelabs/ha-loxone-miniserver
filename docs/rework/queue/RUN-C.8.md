@@ -1,6 +1,6 @@
 # Run WP-C.8: Legacy bridge release 1.2.0
 
-Repo `the legacy loxone integration (checkout path from the owner)` · wave 12 · depends on C.2 · size M · owner marks: ships with 1.0, MANUAL
+Repo `the legacy loxone integration (checkout path from the owner)` · wave 12a · depends on C.2 · size M · owner marks: ships with 1.0, MANUAL
 
 Paste everything below the line into a fresh coding agent.
 
@@ -48,7 +48,7 @@ cd "$HOME/github/wt/legacy-bridge-1.2.0"
    the ones your package names.
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
-4. Your package: `docs/rework/prompts/WP-C.8-fork-bridge-1.2.0.md`.
+4. Your package: `docs/rework/prompts/WP-C.8-legacy-bridge-1.2.0.md`.
 5. Owner-dependent items for this package: the owner tags and publishes this release, on the same day as `loxone_miniserver` 1.0 and never before: prepare the tag, the release text and the changelog, then stop.
 
 **Clean room (WP-R §3).** You are WP-C.8, the one package that works in the

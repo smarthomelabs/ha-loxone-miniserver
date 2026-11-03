@@ -44,9 +44,9 @@ cd ~/github/wt/ha-loxone-miniserver-B.1
 the integration replaces: `docs/spec/entities/*.md` (yours is named below),
 the library's `docs/contract.md` and `docs/spec/` (read them from its `main`),
 this repository's `LIVE-CHECKS.md`, the Loxone documents and
-`docs/rework/research/*` (the Home Assistant findings only). The legacy
-integration checkout, installed legacy packages and their web pages are never
-opened, grepped or read from history. Commit bodies cite spec sections,
+`docs/rework/research/*` (the Home Assistant findings only). The legacy checkout and
+package listed in `AGENTS.md`, and their web pages, are never opened, grepped
+or read from history. Commit bodies cite spec sections,
 `LC-<n>` ids, research sections and Home Assistant core paths — never another
 project's file, line or commit.
 
