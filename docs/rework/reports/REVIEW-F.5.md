@@ -65,3 +65,13 @@ own case script, and fix README-F.5.md §2's two stale sentences (finding 2). Un
 then the five case-script failures are the expected state on `main`.
 
 MERGED: b49c12a
+
+## Merge mechanics (note)
+
+`git fetch . HEAD:refs/heads/main` refuses on this git (`refusing to fetch into
+branch 'refs/heads/main' checked out at …`): `main` is checked out in the
+shared checkout. Equivalent used instead: after verifying the shared checkout
+clean on `main` (`status --short` empty), `git -C <shared> merge --ff-only
+573b615` — a pure fast-forward `a522ba0 → 573b615` (`b49c12a` merge + `906bc8a`
+review + `573b615` changelog line), no commit authored in the shared checkout,
+checkout left clean. Verified: `git log --oneline -3 main`.

@@ -1,0 +1,28 @@
+From: WP-F.2 (docs/rework/prompts/WP-F.2-ci-release-governance.md)
+Subject: [PATCH] governance: add .github/CODEOWNERS for @alxzndr
+
+Why (finding I-10): scripts/guard/_lib.sh names CODEOWNERS among the binding
+gates; the file did not exist.
+
+What: `* @alxzndr`, matching the `codeowners` list in
+custom_components/loxone_miniserver/manifest.json (also what HACS credits).
+While the repository is private on the free plan GitHub does not enforce
+review requirements at all (docs/decisions/F.2-branch-protection.md), so this
+is a declaration with an enforcement date of "when public", not a working
+gate yet - F.2-guard-gates-comment.patch makes the guard say exactly that.
+
+diff --git a/.github/CODEOWNERS b/.github/CODEOWNERS
+new file mode 100644
+index 0000000..3ff9357
+--- /dev/null
++++ b/.github/CODEOWNERS
+@@ -0,0 +1,9 @@
++# Every path in this repository belongs to the integration owner (WP-F.2,
++# finding I-10: the guard scripts cited CODEOWNERS as a binding gate while no
++# CODEOWNERS existed). The handle matches the `codeowners` key of
++# custom_components/loxone_miniserver/manifest.json - the owner HACS shows.
++# CODEOWNERS only bites once review requirements or branch protection can
++# require a review, and GitHub refuses both while this repository is private
++# on the free plan (docs/decisions/F.2-branch-protection.md), so this file
++# states the ownership today and becomes enforceable the day it is public.
++* @alxzndr
