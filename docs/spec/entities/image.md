@@ -55,7 +55,7 @@ doorbell event keeps `<uuidAction>/bell` (`event.md` §1) and the picture is
 [D] ("Timestamp during ringing"), and which zone that is on the owner's system
 is not among the structure file's documented fields; the library's rule for the
 same stamps is that **no conversion is guessed and the raw strings stay
-authoritative** [I] (`LIB intercom`). So this file does not invent one:
+authoritative** [I] → `LC-R.5a-7` (`LIB intercom`). So this file does not invent one:
 
 * interpreting the stamp as UTC moves the card's "2 hours ago" by the owner's
   offset; interpreting it in the Home Assistant host's zone is wrong whenever
