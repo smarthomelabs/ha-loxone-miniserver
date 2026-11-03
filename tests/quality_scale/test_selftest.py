@@ -648,16 +648,131 @@ def test_common_modules_detection() -> None:
     assert checks.check_common_modules(ok, _statuses(**{"action-setup": "done", "diagnostics": "done"})) == []
 
 
+#: A real entry unload: it calls the guarded helper and nothing else.
+_UNLOAD_IMPL = (
+    "async def async_unload_entry(hass, entry):\n    return await async_unload_platforms_or_raise(hass, entry)\n"
+)
+
+
 def test_config_entry_unloading_detection() -> None:
     bad = _tree(init="async def async_unload_entry(hass, entry):\n    return True\n")
-    assert any("async_unload_platforms_or_raise" in p for p in checks.check_config_entry_unloading(bad))
+    assert any("async_unload_platforms_or_raise" in p for p in checks.check_config_entry_unloading(bad, _PLATFORMS))
     ok = _tree(
         init=(
             "async def async_unload_entry(hass, entry):\n"
             "    return await async_unload_platforms_or_raise(hass, entry)\n"
         )
     )
-    assert checks.check_config_entry_unloading(ok) == []
+    assert checks.check_config_entry_unloading(ok, _PLATFORMS) == []
+
+
+def test_entry_unload_wrapper_delegates_to_module_and_is_clean() -> None:
+    """The B.3 shape (J-6): __init__.py only awaits entry.async_unload_entry."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_unload_entry(hass, entry):\n"
+        '    """Unload; the real code lives in entry.py."""\n'
+        "    await _e.async_unload_entry(hass, entry)\n"
+        "    return None\n"
+    )
+    tree = _tree(init=wrapper, entry=_UNLOAD_IMPL)
+    unloads, problems = checks.entry_unload_functions(tree, _PLATFORMS)
+    assert [f.module for f in unloads] == ["entry.py"], problems
+    assert problems == []
+    assert checks.check_config_entry_unloading(tree, _PLATFORMS) == []
+
+
+def test_entry_unload_reexport_is_clean() -> None:
+    """__init__.py re-exports the unload (`from .entry import async_unload_entry`)."""
+    tree = _tree(init="from .entry import async_unload_entry\n", entry=_UNLOAD_IMPL)
+    unloads, problems = checks.entry_unload_functions(tree, _PLATFORMS)
+    assert [f.module for f in unloads] == ["entry.py"], problems
+    assert checks.check_config_entry_unloading(tree, _PLATFORMS) == []
+
+
+def test_entry_unload_alias_wrapper_is_clean() -> None:
+    """`from .entry import async_unload_entry as _down` + a wrapper calling the alias."""
+    wrapper = (
+        "from .entry import async_unload_entry as _down\n"
+        "\n"
+        "async def async_unload_entry(hass, entry):\n"
+        "    return await _down(hass, entry)\n"
+    )
+    tree = _tree(init=wrapper, entry=_UNLOAD_IMPL)
+    assert checks.check_config_entry_unloading(tree, _PLATFORMS) == []
+
+
+def test_entry_unload_wrapper_to_module_without_or_raise_is_a_problem() -> None:
+    """Resolution finds the real unload in entry.py — and reports *it*, not the wrapper."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_unload_entry(hass, entry):\n"
+        "    await _e.async_unload_entry(hass, entry)\n"
+    )
+    lazy = "async def async_unload_entry(hass, entry):\n    return True\n"
+    problems = checks.check_config_entry_unloading(_tree(init=wrapper, entry=lazy), _PLATFORMS)
+    assert problems, problems
+    assert problems[0].startswith("entry.py: async_unload_entry does not call"), problems
+
+
+def test_entry_unload_missing_is_reported_not_vacuous() -> None:
+    """No resolvable entry unload: the rule says so — never silently green."""
+    tree = _tree(
+        init="async def async_setup_entry(hass, entry):\n    return None\n",
+        light="async def async_unload_entry(hass, entry):\n    return True\n",
+    )
+    problems = checks.check_config_entry_unloading(tree, _PLATFORMS)
+    assert problems, problems
+    assert "entry unload" in problems[0], problems
+    missing_init = _tree(entry=_UNLOAD_IMPL)
+    assert any("__init__.py is missing" in p for p in checks.check_config_entry_unloading(missing_init, _PLATFORMS))
+
+
+def test_entry_unload_platform_unloads_are_ignored() -> None:
+    """A platform async_unload_entry (light.py) belongs to no entry rule (J-6)."""
+    tree = _tree(
+        init=_UNLOAD_IMPL,
+        light="async def async_unload_entry(hass, entry):\n    return True\n",
+        sensor="async def async_unload_entry(hass, entry):\n    return True\n",
+    )
+    unloads, problems = checks.entry_unload_functions(tree, _PLATFORMS)
+    assert [f.module for f in unloads] == ["__init__.py"], problems
+    assert checks.check_config_entry_unloading(tree, _PLATFORMS) == []
+
+
+def test_entry_unload_delegation_to_missing_module_is_reported() -> None:
+    """A wrapper delegating to an `entry.py` outside the tree is a broken delegation."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_unload_entry(hass, entry):\n"
+        "    await _e.async_unload_entry(hass, entry)\n"
+    )
+    problems = checks.check_config_entry_unloading(_tree(init=wrapper), _PLATFORMS)
+    assert problems, problems
+    assert "entry" in problems[0], problems
+    assert "not in the tree" in problems[0], problems
+
+
+def test_entry_unload_delegation_cycle_is_reported() -> None:
+    """__init__ delegates the unload to entry.py which delegates back — a problem."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_unload_entry(hass, entry):\n"
+        "    await _e.async_unload_entry(hass, entry)\n"
+    )
+    back = (
+        "from . import __init__ as _i\n"
+        "\n"
+        "async def async_unload_entry(hass, entry):\n"
+        "    await _i.async_unload_entry(hass, entry)\n"
+    )
+    problems = checks.check_config_entry_unloading(_tree(init=wrapper, entry=back), _PLATFORMS)
+    assert problems, problems
+    assert "cycle" in problems[0], problems
 
 
 def test_polling_detection() -> None:
