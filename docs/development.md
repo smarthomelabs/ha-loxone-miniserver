@@ -6,7 +6,7 @@ skills in `.agents/skills/` are the detail.
 ## Setup
 
 ```bash
-uv sync                      # creates .venv from uv.lock (aioloxone from ../aioloxone, editable)
+uv sync --frozen               # creates .venv from uv.lock as committed (aioloxone from ../aioloxone, editable); plain `uv sync` can rewrite the protected uv.lock - a path dependency records the library's dev-group metadata there, and main carries more than when the lock was cut
 uv run prek install          # hooks: ruff, ruff-format, gitleaks, mypy, protected files, agent files, pytest-fast; generated files are checked in that subset (test_bootstrap.py::test_generated_files_are_current), not by a hook
 ```
 
@@ -15,11 +15,37 @@ floor) and `uv`. This repository is **not** a distributable Python package:
 `pyproject.toml` has no `[build-system]`, the integration ships as a zip
 built by `.github/workflows/release.yml`.
 
-`aioloxone` resolves as `../aioloxone` (editable). That is correct for the
-main checkouts `~/github/ha-loxone-miniserver` and `~/github/aioloxone`; in
-a worktree run `scripts/link-aioloxone.sh [path]` (do not commit the
-rewrite) — or just keep the worktree of *this* repo under `~/github/wt/`,
-since `../aioloxone` is resolved relative to the project root, not the cwd.
+`aioloxone` resolves as `../aioloxone` (editable), relative to the project
+root. For the main checkouts `~/github/ha-loxone-miniserver` and
+`~/github/aioloxone` that is right as-is. In a worktree (finding I-5 — a WP
+that depends on library work merged to `main` must *test* against `main`, not
+against whatever branch the shared checkout happens to sit on):
+
+1. Keep the worktree of *this* repository under `~/github/wt/`, so
+   `../aioloxone` resolves to `~/github/wt/aioloxone` — or run
+   `scripts/link-aioloxone.sh [path]` in a worktree elsewhere (do not commit
+   the rewrite).
+2. Make `~/github/wt/aioloxone` a **detached worktree of aioloxone `main`**,
+   never the shared checkout:
+
+   ```bash
+   git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main
+   ln -sfn ~/github/wt/aioloxone-main ~/github/wt/aioloxone
+   ```
+
+   (Re-pointing `~/github/wt/aioloxone` is a one-time change on the owner's
+   machine — the owner's call, described here, not done by an agent. Refresh
+   the detached worktree with `git -C ~/github/wt/aioloxone-main checkout
+   --detach main` before a run that depends on fresh library work, then
+   `uv sync` here: an editable install keeps the path it was installed from,
+   so re-pointing the symlink alone does not move `import aioloxone`.)
+
+`scripts/check-aioloxone-ref.sh` then proves the checkout the tests import is
+at the tip of the expected ref (default `main`, override with
+`AIOLOXONE_EXPECTED_REF`); it names both SHAs and exits non-zero when they
+differ. It is step 0 of every run card that depends on merged library work
+(e.g. `docs/rework/queue/RUN-B.3.md`). CI does not use it — CI checks the
+library out itself (`env.AIOLOXONE_REF`).
 
 ## Everyday commands
 
@@ -62,45 +88,89 @@ en; HA falls back to English (WP-B.30 completes them).
 installed:
 
 ```bash
-L=~/github/aioloxone/src
+L=~/github/wt/aioloxone-main/src   # detached worktree of aioloxone main ("Setup") - NOT ~/github/aioloxone/src, whose working tree can sit on a WIP branch (finding I-5)
 D=~/Library/Caches/pyloxone
-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q    # HA 2026.11.0b0, phcc 0.13.364 *patched locally* (venv-ha202611b.PATCHED)
+PYTHONPATH=$L:. $D/pytest-ha2026.11b -q    # HA 2026.11.0b0, phcc 0.13.375 *patched locally* (venv-ha202611b; the runner imports homeassistant before pytest, see its comment); tests the library's main
 PYTHONPATH=$L:. $D/pytest-ha2026.9 -q      # HA 2026.9.1
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1
 ```
 
-The 2026.9 and 2026.8 rows only matter if the D2 floor is set at or below
-them; with the current floor 2026.11.0 they are reported as "skipped: below
-floor". All three venvs already have `syrupy`, `pytest-cov`,
-`pytest-asyncio` and `freezegun` — nothing was missing at the time of
-writing.
+The 2026.9 row only matters if the D2 floor is set at or below it; with the
+current floor 2026.11.0 it is reported as "skipped: below floor". Both venvs
+already have `syrupy`, `pytest-cov`, `pytest-asyncio` and `freezegun` —
+nothing was missing at the time of writing. The local patch in
+`venv-ha202611b` is recorded in the sidecar note
+`venv-ha202611b.PATCHED` (a plain file, not a venv): phcc's
+`_clear_logger_overwrites` import moved in HA 2026.11; together with the
+runner's import-order wrapper that is what makes phcc 0.13.375 run on
+2026.11.0b0. Neither workaround exists in CI — that is the phcc gap below.
 
 ## phcc ↔ HA version mapping (floor-vs-reality, decision D2)
 
 | pytest-homeassistant-custom-component | Home Assistant it pins |
 |---|---|
 | 0.13.375 (this repo's pin) | 2026.10.4 |
-| 0.13.364, locally patched | 2026.11.0b0 (only in the prebuilt venv above) |
+| 0.13.375, locally patched + import-order wrapper | 2026.11.0b0 (only in the prebuilt venv above) |
 
-There is **no phcc release that supports Home Assistant 2026.11.x yet**
-(checked 2026-10-31): 0.13.375 installs `homeassistant==2026.10.4` and
-breaks on 2026.11.0b0 with an `httpx`/`httpx2` alias clash — which is why
-the owner's 2026.11 venv carries a local phcc patch. Consequences, all
-documented in `docs/decisions/B.1-ha-floor.md`: `uv.lock` resolves HA
-2026.10.4, `hacs.json` declares the 2026.11.0 floor, the CI "min" row runs
-what phcc can install and *warns* about the lag, and the floor itself is
-exercised locally on the patched venv.
+There is **no phcc release that supports Home Assistant 2026.11.x** (re-checked
+on PyPI 2026-11-03: the newest of 582 releases is 0.13.375, uploaded
+2026-10-25, `requires_dist` pins `homeassistant==2026.10.4`; no release
+mentions 2026.11, and phcc publishes no betas). On 2026.11.0b0 unpatched phcc
+breaks twice: an `httpx`/`httpx2` alias clash unless `homeassistant` is
+imported first (the prebuilt runner's `-c` wrapper) and a moved
+`_clear_logger_overwrites` import (the owner's local patch). Consequences, all
+documented in `docs/decisions/B.1-ha-floor.md`: `uv.lock` resolves HA 2026.10.4,
+`hacs.json` declares the 2026.11.0 floor,
+`tests/test_bootstrap.py::test_toolchain_meets_floor` skips with that
+switch-over reason on a below-floor toolchain (and **fails**, never warns,
+when `HA_REQUIRE_FLOOR=1` demands the floor — only the CI `min` row sets it,
+via `F.3-ci-matrix.patch`), and the floor itself is exercised locally on the
+patched prebuilt venv.
 
-**Switch-over** (single PR): when phcc ships a release requiring
-homeassistant>=2026.11, bump the pin in `pyproject.toml` and
-`requirements/ha-min.txt`, delete the warn branch in the "min" job of
-`.github/workflows/ci.yaml`, and re-run everything.
+Until the switch-over, local `uv run pytest -q` and
+`uv run prek run --all-files` need no env var and no owner patch (AGENTS.md
+rule 12): the floor test skips with the reason on the locked venv — the skip
+is the exception, stated explicitly in its output. The hard assertion lives
+where the floor is the point: the CI `min` row runs pytest with
+`HA_REQUIRE_FLOOR=1` (`F.3-ci-matrix.patch`) and is red by design until the
+switch-over, alongside its final floor-assert step.
+
+**Switch-over** (WP-F.3 path A — single PR, once phcc ships a release whose
+`requires_dist` pins `homeassistant==2026.11.x`; check
+`https://pypi.org/pypi/pytest-homeassistant-custom-component/json`):
+
+```bash
+uv add --group test pytest-homeassistant-custom-component==<v>  # bumps pyproject.toml + lock
+# mirror <v> in requirements/ha-min.txt (its comment too)
+uv lock
+uv sync --frozen && uv run pytest -q                             # plain, no env: the floor test must PASS now
+git diff -- uv.lock > docs/provenance/owner-patches/F.3-uv-lock.patch   # uv.lock is protected:
+git restore uv.lock                                             # deliver as owner patch, restore
+```
+
+and in the same PR retire the skip path's reason: on the floor-satisfying
+lock `test_toolchain_meets_floor` passes everywhere, with or without the
+`min` row's `HA_REQUIRE_FLOOR=1`, so that env may stay or be dropped
+(`F.3-ci-matrix.patch` already made every row honest). Update `docs/decisions/B.1-ha-floor.md` (status
+line) and this table. The owner applies `F.3-uv-lock.patch` alongside the PR.
 
 ## CI matrix (`.github/workflows/ci.yaml`)
 
-- `test` matrix: `min` (installs `requirements/ha-min.txt` over the synced
-  venv), `latest` (uv.lock as committed), `beta` (weekly schedule or manual
-  dispatch, `continue-on-error: true`).
+- `test` matrix (after the owner applies `F.2-ci-checkout.patch` **and**
+  `F.3-ci-matrix.patch`): `min` installs `requirements/ha-min.txt` over the
+  synced venv and **fails hard** unless the installed Home Assistant is the
+  `hacs.json` floor — the old warn branch hid a row that never ran the floor
+  (finding I-4); `latest` uses the lock as committed; `beta` installs the
+  newest `homeassistant` pre-release at or above the floor over the synced
+  venv (phcc publishes no betas, so its pin stays) and, when PyPI has nothing
+  newer than the lock, prints a `::notice::` and skips its tests instead of
+  re-running `latest` under a new name. Every row prints
+  `Home Assistant <version>`; `tests/test_bootstrap.py::test_toolchain_meets_floor`
+  repeats the floor assertion inside the suite (skips with the switch-over
+  reason while the phcc pin lags the floor; fails when `HA_REQUIRE_FLOOR=1` —
+  set on `min` only — demands it; see the switch-over above). Until that
+  switch-over the `min` row is **red by design**: it refuses to pretend it tested 2026.11. The `beta` row may fail
+  on the local-patch gap described above; it stays `continue-on-error` for
+  that reason.
 - `lint` (ruff, ruff-format, full prek), `typing` (mypy), `translations`,
   `hassfest`, `hacs` (skipped with a notice while the repository is
   private), `agent-files`, `secrets` (gitleaks over the whole history, via

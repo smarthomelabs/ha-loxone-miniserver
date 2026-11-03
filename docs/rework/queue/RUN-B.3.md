@@ -18,7 +18,9 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.3, entry.py, typed runtime_data, hub device, availability, test harness.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.1, A.7, A.8 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.1, A.7, A.8 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report. Additionally, the HA 2026.11 toolchain switch-over (WP-F.3 path A, `docs/development.md` "phcc <-> HA version mapping") must be merged: B.3 writes the 2026.11 entry APIs (`None` returns, `async_unload_platforms_or_raise`) that the locked 2026.10.4 test toolchain rejects (finding I-3).
+
+**Step 0, before anything else:** run `scripts/check-aioloxone-ref.sh` — it fails unless the `aioloxone` your tests will import is the tip of the library's `main` (finding I-5: `../aioloxone` can resolve to whatever branch a shared checkout sits on; setup in `docs/development.md` "Setup"). If it fails, fix the library worktree (or report `BLOCKED: aioloxone ref`), never continue on the wrong checkout.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):
@@ -37,8 +39,7 @@ relative path in `pyproject.toml` resolves wrongly from a worktree:
 git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true
 scripts/link-aioloxone.sh ~/github/wt/aioloxone-main
 uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or the lockfile
-[ "$(git -C ~/github/wt/aioloxone-main rev-parse HEAD)" = "$(git -C ~/github/aioloxone rev-parse main)" ] \
-  || { echo "BLOCKED: ~/github/wt/aioloxone-main does not equal the library's main - refresh it before building"; exit 1; }
+scripts/check-aioloxone-ref.sh   # the one pinning check: fails, naming both SHAs, unless the aioloxone the tests import is at the library's main (this supersedes any inline rev-parse comparison)
 ```
 
 **Read first, in this order:**
@@ -86,6 +87,7 @@ you report the blocker instead of skipping it. Your package's verification,
 with the library pinned to its `main` worktree as above:**
 
 ```
+scripts/check-aioloxone-ref.sh                 # step 0 again before reporting: still aioloxone main
 uv sync --locked
 uv run pytest -q
 uv run ruff check . && uv run ruff format --check .

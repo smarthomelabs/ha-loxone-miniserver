@@ -40,7 +40,7 @@ Waves 0 and the `HW`/`MANUAL` items stop at the owner; everything else runs.
 | 6 | A.13 | Statistics API (StatisticV2 and v1) | aioloxone | A.7, A.8 | M | HW (live check), post-1.0 consumer | [RUN-A.13.md](RUN-A.13.md) |
 | 6 | A.14 | Audioserver module scaffold (listen-only, optional) | aioloxone | A.6 | S–M | HW-Dave, D15 | [RUN-A.14.md](RUN-A.14.md) |
 | 6 | A.15 | CLI, recorder with anonymiser, LoxLIVE discovery | aioloxone | A.7, A.8 | M | HW (owner records the house corpus) | [RUN-A.15.md](RUN-A.15.md) |
-| 6 | B.3 | entry.py, typed runtime_data, hub device, availability, test harness | ha-loxone-miniserver | B.1, A.7, A.8 | M | – | [RUN-B.3.md](RUN-B.3.md) |
+| 6 | B.3 | entry.py, typed runtime_data, hub device, availability, test harness | ha-loxone-miniserver | B.1, A.7, A.8, F.3 path A (HA 2026.11 toolchain switch-over; I-3) | M | – | [RUN-B.3.md](RUN-B.3.md) |
 | 7 | B.4 | Config flow: user, DHCP, reauth, reconfigure, options (100 %) | ha-loxone-miniserver | B.3, A.6, A.15 | M | – | [RUN-B.4.md](RUN-B.4.md) |
 | 7 | B.5 | Control registry, generic entity, command path, parity scaffold | ha-loxone-miniserver | B.3 | M | D13, D16 | [RUN-B.5.md](RUN-B.5.md) |
 | 8 | A.16 | Conformance suite, soak tests, phase-1 acceptance | aioloxone | A.7, A.9–A.12, A.15 | M | HW (phase-1 exit run) | [RUN-A.16.md](RUN-A.16.md) |

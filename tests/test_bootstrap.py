@@ -10,12 +10,15 @@ are current, and the brand PNG headers carrying the required sizes.
 from __future__ import annotations
 
 import json
+import os
+import re
 import struct
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -157,6 +160,69 @@ def test_hacs_json_keys() -> None:
     assert hacs["homeassistant"] == "2026.11.0"
     assert hacs["zip_release"] is True
     assert hacs["filename"] == "loxone_miniserver.zip"
+
+
+def _ha_floor() -> str:
+    """The `homeassistant` value of `hacs.json` (the declared floor, decision D2)."""
+    hacs = json.loads((REPO_ROOT / "hacs.json").read_text(encoding="utf-8"))
+    floor: str = hacs["homeassistant"]
+    return floor
+
+
+def _year_and_minor(version: str) -> tuple[int, int]:
+    match = re.match(r"(\d+)\.(\d+)", version)
+    assert match is not None, f"not a Home Assistant version: {version!r}"
+    year, minor = match.groups()
+    return int(year), int(minor)
+
+
+def test_toolchain_meets_floor() -> None:
+    """The test toolchain runs at least the Home Assistant floor we declare.
+
+    Finding I-3 (WP-F.3): the toolchain lagged the floor and the CI "min" row
+    only warned about it, so a green suite proved nothing about the API the
+    integration targets - on 2026.10.4 a `None` return from
+    `async_setup_entry` ends the entry in `SETUP_ERROR` and
+    `ConfigEntries.async_unload_platforms_or_raise` does not even exist, while
+    `hacs.json` declares 2026.11.0 and WP-B.3 is told to write exactly those
+    2026.11 APIs. A row named `min` has to run the floor, so where the floor
+    is demanded this test fails rather than warning.
+
+    Polarity (REVIEW-F.3 R3): below the floor the test **skips with the
+    switch-over reason by default**, so `uv run pytest` and the `pytest-fast`
+    hook - which run on the locked venv everywhere, per AGENTS.md rule 12 -
+    stay green on a fresh clone while no
+    pytest-homeassistant-custom-component release tracks the floor
+    (`docs/development.md` "phcc <-> HA version mapping"). The hard assertion
+    is a positive opt-in: `HA_REQUIRE_FLOOR=1` makes below-floor **fail**.
+    Nothing sets it in-tree; the CI `min` row sets it via
+    `docs/provenance/owner-patches/F.3-ci-matrix.patch`, where the floor is
+    the point and the red-by-design row lives.
+
+    Non-vacuity (WP-F.3 re-run): on the 2026.10.4 lock this skips with the
+    reason bare, and fails with `HA_REQUIRE_FLOOR=1`; on the prebuilt
+    2026.11.0b0 runner it passes either way (report
+    docs/rework/reports/WP-F.3.md).
+    """
+    from homeassistant.const import __version__ as installed
+
+    floor = _ha_floor()
+    if _year_and_minor(installed) >= _year_and_minor(floor):
+        return
+    if os.environ.get("HA_REQUIRE_FLOOR") == "1":
+        pytest.fail(
+            f"the test toolchain runs Home Assistant {installed}, below the floor {floor} declared in"
+            " hacs.json, and HA_REQUIRE_FLOOR=1 demands the floor: no"
+            " pytest-homeassistant-custom-component release tracks it yet"
+            " (docs/development.md 'phcc <-> HA version mapping'). The way to green is the"
+            " pin switch-over, not a warning."
+        )
+    pytest.skip(
+        f"Home Assistant {installed} is below the declared floor {floor}: no"
+        " pytest-homeassistant-custom-component release tracks the floor yet"
+        " (phcc switch-over pending, docs/development.md); HA_REQUIRE_FLOOR=1"
+        " turns this skip into a failure - the CI min row sets it"
+    )
 
 
 async def test_integration_loads_and_entry_parks_in_retry(

@@ -1,0 +1,161 @@
+From: WP-F.3 (docs/rework/prompts/WP-F.3-ha-2026-11-toolchain-and-b3-readiness.md)
+Subject: [PATCH] ci: make every HA matrix row run the version its name claims
+
+Why (finding I-4, docs/rework/reports/REVIEW-2026-11-02-int-code.md): all three
+test rows ran the same Home Assistant 2026.10.4. "min" installed
+requirements/ha-min.txt (phcc 0.13.375 -> HA 2026.10.4) and only WARNED when
+that was below the hacs.json floor; "beta" ran
+uv pip install --pre --upgrade pytest-homeassistant-custom-component, but phcc
+publishes no betas (its only pre-release on PyPI is 0.0.2a0), so that was a
+no-op that re-selected 0.13.375. The floor and the beta were never tested.
+
+What (apply after F.2-ci-checkout.patch, per README-F.2.md; docs/provenance/
+owner-patches/README-F.3.md):
+
+  - "min": the warn branch is deleted; a final step asserts the row ran the
+    hacs.json floor's minor version and fails hard otherwise. Until the phcc
+    switch-over (docs/development.md "phcc <-> HA version mapping") this row is
+    RED BY DESIGN - it refuses to pretend it tested 2026.11.
+  - "beta": installs the newest homeassistant pre-release at or above the
+    floor over the synced venv (the phcc pin stays; phcc has no betas). If
+    PyPI has nothing beyond the lock, the row prints a ::notice:: and skips
+    its tests (and the coverage gate) instead of re-running "latest". Its
+    pytest runs behind the import-order wrapper the local 2026.11b runner
+    uses (phcc's httpx alias clash on the 2026.11 betas); the row stays
+    continue-on-error while phcc still needs its local _clear_logger_overwrites
+    patch, which CI does not carry.
+  - every row prints "Home Assistant <version>" (Select step). In-suite,
+    tests/test_bootstrap.py::test_toolchain_meets_floor skips with the
+    switch-over reason by default below the floor (AGENTS.md rule 12: a fresh
+    clone's pytest and pytest-fast hook stay green with no env and no patch);
+    the pytest step opts the min row into the hard assertion with
+    HA_REQUIRE_FLOOR=1, nothing else sets it. On a floor-satisfying lock the
+    test passes either way, so that env can stay after the switch-over.
+
+Verified (re-run): git apply --check after F.2-ci-checkout.patch; YAML parses;
+the honest-floor test (tests/test_bootstrap.py::test_toolchain_meets_floor)
+skips on the 2026.10.4 lock without env, fails on that lock with
+HA_REQUIRE_FLOOR=1 (what this patch gives the min row), and passes on the
+2026.11.0b0 runner; bare uv run pytest -q and uv run prek run --all-files are
+green with this patch unapplied (report docs/rework/reports/WP-F.3.md).
+
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index e5ee580..16d758c 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -149,45 +149,53 @@ jobs:
+           working-directory: ${{ github.workspace }}/ha-loxone-miniserver
+       - run: uv sync --group test
+       - name: Select Home Assistant (${{ matrix.ha }})
++        id: select
+         run: |
++          version() { uv run --no-sync python -c "from homeassistant.const import __version__ as v; print(v)"; }
+           case "${{ matrix.ha }}" in
+             min)    uv pip install -r requirements/ha-min.txt ;;
+             latest) echo "using the versions pinned in uv.lock" ;;
+-            beta)   uv pip install --pre --upgrade pytest-homeassistant-custom-component ;;
++            beta)
++              # phcc publishes no betas (finding I-4: upgrading phcc --pre was a
++              # no-op, so "beta" silently re-ran the lock). Move Home Assistant
++              # itself to the newest pre-release at or above the floor and keep
++              # the phcc pin. If nothing exists beyond the lock, say so and skip
++              # instead of running "latest" again under a misleading name.
++              FLOOR=$(uv run --no-sync python -c "import json;print(json.load(open('hacs.json'))['homeassistant'])")
++              LOCKED=$(version)
++              if uv pip install --pre --upgrade "homeassistant>=$FLOOR"; then
++                INSTALLED=$(version)
++                if [ "$INSTALLED" = "$LOCKED" ]; then
++                  echo "::notice::no Home Assistant beyond the lock ($LOCKED) satisfies >= $FLOOR (pre-releases included): beta row skips its tests"
++                  echo "skip_tests=true" >> "$GITHUB_OUTPUT"
++                fi
++              else
++                echo "::notice::no Home Assistant >= $FLOOR (pre-releases included) on PyPI: beta row skips its tests"
++                echo "skip_tests=true" >> "$GITHUB_OUTPUT"
++              fi ;;
+           esac
+-          uv run --no-sync python -c "from homeassistant.const import __version__ as v; print('Home Assistant', v)"
+-      - name: The minimum matches hacs.json
+-        if: matrix.ha == 'min'
+-        run: |
+-          uv run --no-sync python - <<'PY'
+-          import json, re, sys
+-          from homeassistant.const import __version__
+-          wanted = json.load(open("hacs.json"))["homeassistant"]
+-          def key(v):
+-              y, m, d = re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()
+-              return (int(y), int(m), int(d))
+-          if key(__version__) >= key(wanted):
+-              if not __version__.startswith(wanted.rsplit(".", 1)[0]):
+-                  sys.exit(f"min row installs {__version__}, above the hacs.json floor {wanted}: "
+-                           "update the floor or requirements/ha-min.txt")
+-              print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
+-          else:
+-              # Known phcc lag (docs/decisions/B.1-ha-floor.md): no
+-              # pytest-homeassistant-custom-component release supports the
+-              # 2026.11 floor yet, so the min row runs what phcc can install.
+-              # Remove this branch at the phcc switch-over.
+-              print(f"::warning::min row runs HA {__version__}, below the hacs.json floor "
+-                    f"{wanted}: phcc has no release for the floor yet (see docs/development.md)")
+-          PY
++          echo "Home Assistant $(version)"
+       - name: pytest
+-        run: >-
+-          uv run --no-sync pytest
+-          --cov=${{ env.INTEGRATION }}
+-          --cov-branch
+-          --cov-report=term-missing:skip-covered
+-          --cov-report=json:coverage.json
+-          -p no:cacheprovider
++        if: steps.select.outputs.skip_tests != 'true'
++        env:
++          # tests/test_bootstrap.py::test_toolchain_meets_floor skips with the
++          # switch-over reason while the lock lags the hacs.json floor (phcc
++          # gap, docs/development.md). The min row exists to run the floor, so
++          # it opts into the hard assertion and fails honestly; on a
++          # floor-satisfying lock it passes with or without this env.
++          HA_REQUIRE_FLOOR: ${{ matrix.ha == 'min' && '1' || '' }}
++        run: |
++          ARGS="--cov=${{ env.INTEGRATION }} --cov-branch --cov-report=term-missing:skip-covered --cov-report=json:coverage.json -p no:cacheprovider"
++          if [ "${{ matrix.ha }}" = "beta" ]; then
++            # Home Assistant must be imported before pytest loads its plugins
++            # (the httpx alias clash on the 2026.11 betas; the same wrapper as
++            # the prebuilt local 2026.11b runner, docs/development.md).
++            uv run --no-sync python -c "import homeassistant, sys, pytest; sys.exit(pytest.main(sys.argv[1:]))" $ARGS
++          else
++            uv run --no-sync pytest $ARGS
++          fi
+       - name: coverage-gate
++        if: steps.select.outputs.skip_tests != 'true'
+         # quality scale test-coverage (above 95 % in every module, not the
+         # average, R7 §5.1) and the 100 % files (config_flow/options_flow/
+         # subentry_flow/takeover flow, diagnostics); each part fails only
+@@ -199,6 +207,29 @@ jobs:
+           name: coverage-ha-${{ matrix.ha }}
+           path: ha-loxone-miniserver/coverage.json
+           if-no-files-found: ignore
++      - name: The minimum ran hacs.json's floor
++        # Final assertion for the min row (finding I-4): the old step warned
++        # and went green. The row is named "min", so anything other than the
++        # floor's minor version fails; the way to green is the phcc
++        # switch-over (docs/development.md), not a warning.
++        if: matrix.ha == 'min'
++        run: |
++          uv run --no-sync python - <<'PY'
++          import json, re, sys
++          from homeassistant.const import __version__
++          wanted = json.load(open("hacs.json"))["homeassistant"]
++          def key(v):
++              y, m, d = re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()
++              return (int(y), int(m), int(d))
++          if key(__version__) < key(wanted):
++              sys.exit(f"min row ran Home Assistant {__version__}, below the hacs.json floor {wanted}: "
++                       "requirements/ha-min.txt does not track the floor yet "
++                       "(docs/development.md 'phcc <-> HA version mapping')")
++          if not __version__.startswith(wanted.rsplit(".", 1)[0]):
++              sys.exit(f"min row installs {__version__}, above the hacs.json floor {wanted}: "
++                       "update the floor or requirements/ha-min.txt")
++          print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
++          PY
+
+   # ---------------------------------------------------------------------------
+   # translations: the shipped en.json equals strings.json; every config-flow
