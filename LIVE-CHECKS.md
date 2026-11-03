@@ -1206,6 +1206,9 @@ send the command until the answer lands.
   spec's single definition, on both offsets.
 - **Fail:** flip the reading sign in the one offset helper, pin the observed
   convention here, and re-check the write path against `number.md`.
+- **Why it matters:** economy periods run on these offsets every day, and a
+  flipped sign silently heats when it should cool while every value still
+  looks plausible.
 - **Result:** open.
 
 ### LC-I.G11-2. climate: heat/cool writes — does `setOperatingMode/4` / `5` (manual) do what the app does, and is 1/2 ever the right write?
@@ -1234,6 +1237,9 @@ send the command until the answer lands.
 - **Fail:** if the app demonstrably writes `1`/`2` where the spec sends
   `4`/`5` (or vice versa), correct the one write table in `climate.md` §2,
   pin the observed codes here, and re-run the mode-matrix test.
+- **Why it matters:** heat/cool are the only HVAC mode writes the entity
+  offers, and a write that does nothing leaves Home Assistant believing it
+  commanded heat while the controller keeps running the schedule.
 - **Result:** open.
 
 ---

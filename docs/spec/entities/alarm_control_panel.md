@@ -185,7 +185,7 @@ password, no secured-detail value is ever an attribute (`foundation.md` §10).
 | `unknown` before the first push, how long that window is, and whether a future `armedAt` really is the exit delay (the `arming` row) | [I] | `LC-R.5a-12` |
 | `dismv` polarity, if a movement switch is ever built | [I] | library `LC-R.2c-1` |
 | Whether `quit` is accepted by every firmware generation (the button, not the panel) | [D] + confirm | `LC-R.5a-10` |
-| Whether a taken-over panel carries a code format the owner set (`alarm_code_format` must survive) | [I] | `LC-F.7-2` (`storage-layout.md` §1) |
+| Whether a taken-over panel carries a code format the owner set (`alarm_code_format` must survive) | [I] | `LC-I.F7-2` (`storage-layout.md` §1) |
 
 ## 7. Improvements
 

@@ -152,7 +152,7 @@ button, which is what the fiction list below is a guard against.
   not 49.
 * `maxVolume` (16.1+) is **not** used as a scale ceiling in 1.0: whether a zone
   with `maxVolume` 80 accepts `volume/100`, caps it itself, or ignores the
-  excess is not documented [D absence]. [I] → `LC-F.9-1` (observe, read-only:
+  excess is not documented [D absence]. [I] → `LC-I.F9-1` (observe, read-only:
   set 100 % on a zone with a lower `maxVolume` and read the `volume` state back;
   the same check settles whether the pushed `volume` state is the same 0–100
   scale as the command argument). Until it lands, the mapping above is what the
@@ -218,7 +218,7 @@ entity while it is shown; the unavailable-time story is the sensors of §2.
 | `mute` / `unmute` and a mute state | [I] | `F#6` (**open**) |
 | Source selection and stream shapes | [I] | `F#7` (**open**) |
 | `pause` as stop | [I] | `F#14` (**open**) |
-| Volume scale: is the pushed `volume` the same 0–100 as the command, and what does `maxVolume` accept | [I] | `LC-F.9-1` |
+| Volume scale: is the pushed `volume` the same 0–100 as the command, and what does `maxVolume` accept | [I] | `LC-I.F9-1` |
 | Volume-mode bit mapping, absolute volume with a mixed/empty mask, `tts` encoding accepted by firmware, presence bit order, and whether one connection state alone is "available" | [I] | library `LC-A.12-4` (+ `LC-R.5a-4`) |
 | Whether an external-pulse zone refuses `volume/{value}` | [D] + confirm | `LC-R.5a-4` |
 | Whether `tts/{text}` is acceptable as an integration action on the owner's zones | [D] + confirm | `LC-R.5a-4` |

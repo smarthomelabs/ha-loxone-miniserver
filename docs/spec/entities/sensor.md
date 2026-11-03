@@ -33,11 +33,14 @@ their numbers, new material is a subsection or a new number at the end.
   `controls/inputs.md` §Analog values): **the generic decoder carries no
   marker** — "−1 on an analog value is a reading, not 'no reading'" — and the
   integration adds no −1 rule of its own (`foundation.md` §6). [D] aioloxone
-  `controls/inputs.md` §InfoOnlyAnalog; the old error sentinel is out of the
-  library's public surface. Whether some *named* analog state nevertheless
-  carries a no-value marker stays an open question in the library's
-  live-check ledger — and such a marker is handled by the table that owns
-  that state, never by a generic rule here.
+  `controls/inputs.md` §InfoOnlyAnalog; the old error sentinel is retired by
+  that spec, with the interface regeneration pending the library's WP-F.12
+  public-API row — the shipped interface file still exports the sentinel and
+  `analog_value` still maps −1 to "no reading" until that row lands (the same
+  pending-lane disclosure as `foundation.md` §6). Whether some *named* analog
+  state nevertheless carries a no-value marker stays an open question in the
+  library's live-check ledger — and such a marker is handled by the table that
+  owns that state, never by a generic rule here.
 * Classification is by **unit token first**, then by the control's own name
   and category (§1.2). A unit token is matched whole, never as a substring of
   a label (`§12`).
@@ -206,7 +209,7 @@ the library's `storage_percent(raw, storageMax)` divides the raw value by
   `measurement`, which the platform refuses outright (§1's table), so this is
   a correction, not a preference; it still needs the owner's
   `declared_exceptions` entry before C.7 may accept it, and the record of what
-  the install really stored is `LC-F.7-2`.
+  the install really stored is `LC-I.F7-2`.
 * Whether the Loxone app renders the same percentage is unverified → library
   `LC-A.12-1`. The entity does not wait for it: the division is documented.
 * No `storageMax` (or a non-positive one): `storage_percent` is `None`, so the
@@ -270,7 +273,7 @@ Not meters. Sensors only for the states the block advertises; unique id = the
   and a name that says what the number is (`Price per kWh`). Only a format
   whose token is a **bare currency** gets `monetary` + `total`. [I] which
   spellings real formats carry, and whether `details.format` is present at all
-  on a wallbox → `LC-F.9-6`.
+  on a wallbox → `LC-I.F9-6`.
 * The currency is never read from `msInfo.currency` to build a unit: the
   library lists `currency` among the structure file's project fields that must
   not reach logs, fixtures or docs (`LIB structure` SR-7.5). The unit comes
@@ -299,7 +302,7 @@ push. This spec does not produce them (§2).
 * The `Level` model change (§2.2) is a separate, single takeover-visible
   change and stays on a `Meter`.
 * [I] whether a real install still holds such entities is a registry question,
-  not a hardware one → `LC-F.7-2` (the owner's entity-registry dump), which is
+  not a hardware one → `LC-I.F7-2` (the owner's entity-registry dump), which is
   what `storage-layout.md` §3a is corrected from.
 
 ### 2.7 Energy data that is not a sensor
@@ -324,7 +327,7 @@ Kept named here so no package re-invents an entity for it:
   arrive as command replies, which needs a coordinator and a fetch policy this
   file does not have a rule for yet. `WP-B.12` ships no EFM total. [I] which
   nodes carry `actualEfmState` and what unit their format carries on a real
-  EFM → `LC-F.9-3`; the per-node actual sensor is conditional on it.
+  EFM → `LC-I.F9-3`; the per-node actual sensor is conditional on it.
 * B.12's list of EFM states (`Ppwr`, `Gpwr`, `Spwr`, `Pre`, `Pri`, `CO2`) is
   not a documented state list for this block [D absence, `LIB energy`]: those
   sensors are **not in 1.0** unless a document or a capture names them.
@@ -392,7 +395,7 @@ reading (§12), decided once so a parallel wave cannot orphan a row.
   entity.
 * Which of these states a Gen-2 block actually pushes (in particular
   `presence`, `airQualityIndoor` on a non-CO₂ project, and the limits) is
-  [I] → `LC-F.9-5`. A state that is not in the control's `states` map creates
+  [I] → `LC-I.F9-5`. A state that is not in the control's `states` map creates
   no entity, so the failure mode is a missing card, never an orphan.
 
 ## 3. Text sensors
@@ -404,7 +407,7 @@ reading (§12), decided once so a parallel wave cannot orphan a row.
 * A `TextInput` gets **no** sensor. Its writable `text` entity (`text.md`,
   B.19) shows the same value and can change it; a second read-only entity for
   one value is the duplicate §12 forbids, and it doubles the state-machine
-  churn for no information. **Takeover-visible**: if `LC-F.7-2`'s registry
+  churn for no information. **Takeover-visible**: if `LC-I.F7-2`'s registry
   dump shows a taken-over `sensor.<text input>` with id `<uuidAction>`, it is
   a "not continued" entity in C.3 (the value survives in the `text` entity with
   the same id shape), never an adopted duplicate — `text.md` owns the writable
@@ -519,7 +522,7 @@ display name the library exposes deliberately [O] `F#21` (confirmed half).
   disabled by default. A sensor that showed only "ok" would hide a reader
   whose NFC reader part is dead while it stays online. [D] the bit meanings;
   [I] which bits a real reader ever sets and how often the state is pushed →
-  `LC-F.9-2`. (The *intercom's* `deviceState` is a different thing: a code
+  `LC-I.F9-2`. (The *intercom's* `deviceState` is a different thing: a code
   table, `camera.md` §5.)
 * The last-user sensor is the **main** entity of the reader device (no name of
   its own); its state is a "who", so it must never be recorded if it could
@@ -719,15 +722,15 @@ ever an attribute (`foundation.md` §10, `storage-layout.md` §5).
 |---|---|---|
 | Percent vs counter keywords, CO₂ wording, message-centre classification | [I] | `LC-R.5a-10` |
 | Model labels, enabled-by-default bundle | [I] | `LC-R.5a-11` |
-| Meter-family registers on EM/EM2/PowerUnit/Wallbox **as installed** (the library's emptiness is recorded [O]; a real install decides the §2.6 exception list) | [O]/[I] | `F#19` (open) + `LC-F.7-2` |
+| Meter-family registers on EM/EM2/PowerUnit/Wallbox **as installed** (the library's emptiness is recorded [O]; a real install decides the §2.6 exception list) | [O]/[I] | `F#19` (open) + `LC-I.F7-2` |
 | Tracker `entries` payload on current firmware | [I] | `F#17` (the tracker row, open) + library `LC-A.10-5` |
 | `TextState` `iconAndColor` contents | [I] | `F#25` (open) + library `LC-A.9-7` |
 | NFC `codeDate`/`historyDate` raw wire spelling | [I] | `F#21` (open, date half) + library `LC-A.10-4` |
-| NFC `deviceState` bitmap: which bits a reader sets, how often it is pushed | [I] | `LC-F.9-2` |
+| NFC `deviceState` bitmap: which bits a reader sets, how often it is pushed | [I] | `LC-I.F9-2` |
 | Message-centre entry fields, severity classes, `changed` base, the `getEntries/2` argument | [X]/[I] | library `LC-A.12-9` (+ `LC-R.5a-10`) |
 | Storage percent rendering vs the Loxone app | [I] | library `LC-A.12-1` |
-| EFM root nodes carrying `actualEfmState`, their format/unit | [I] | `LC-F.9-3` |
-| Price formats: plain currency or a rate, and is `details.format` present | [I] | `LC-F.9-6` |
-| Ventilation reading states actually pushed (presence, air quality, limits) | [I] | `LC-F.9-5` |
+| EFM root nodes carrying `actualEfmState`, their format/unit | [I] | `LC-I.F9-3` |
+| Price formats: plain currency or a rate, and is `details.format` present | [I] | `LC-I.F9-6` |
+| Ventilation reading states actually pushed (presence, air quality, limits) | [I] | `LC-I.F9-5` |
 | Presence illuminance/noise states at all | [I] | `F#23` (open) |
-| What a taken-over registry really holds (TextInput sensors, §2.6 orphans, class of `Level`) | [I] | `LC-F.7-2` |
+| What a taken-over registry really holds (TextInput sensors, §2.6 orphans, class of `Level`) | [I] | `LC-I.F7-2` |

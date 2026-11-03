@@ -75,14 +75,18 @@ Which state is read:
 * `PresenceDetector` → **`presence`**. [D] the block is a presence detector
   (p. 113); the class is Home Assistant's own word for it.
   **No occupancy move** (E-19/F.7 §3a arbitration): `WP-B.13` asked for
-  `occupancy`, which would be a takeover-visible class change needing
-  `declared_exceptions.binary_sensor.presence_to_occupancy`. It is refused
-  here, so that row of `storage-layout.md` §3a has no spec behind it and the
-  move dies: `presence` is what the Loxone block documents itself as, it is
-  what a taken-over house already carries, and half the entities of one house
-  on one class and the newly added ones on the other is worse for the owner
-  than either choice. [I] If the owner reverses this, the entry in §3a plus a
-  `LC-F.7-2` record is the whole work — not a code change.
+  `occupancy`, which would be a takeover-visible class change — under the
+  sticky-columns rule of `storage-layout.md` §3a (owner decision Q5) a moved
+  entity keeps its legacy device class unless the owner approves a
+  `declared_exceptions` row. The owner refused this move: the requested class
+  change and its `binary_sensor.presence_to_occupancy` exception row are
+  **not in** `storage-layout.md` §3a — the row was removed and the exception
+  retired by the ids owner — so the legacy `presence` class stands. It is what
+  the Loxone block documents itself as, it is what a taken-over house already
+  carries, and half the entities of one house on one class and the newly added
+  ones on the other is worse for the owner than either choice. [I] If the
+  owner reverses this, a registered §3a row plus an `LC-I.F7-2` record is the
+  whole work — not a code change.
 * A smoke-detector family control → `smoke` by default [D] for the family.
   For a detector block, the class comes from the documented bitmasks rather
   than a guess [D] p. 120–121 (`LIB security`: `details.availableAlarms` and
@@ -115,7 +119,7 @@ Which state is read:
   `temperature`, `arc_fault`), which freezes the spelling; a package may not
   invent `smoke_` or `-cause-ArcFault`. [D] the bitmask; [I] whether a real
   detector ever pushes a cause bit while its level is 0, and whether several
-  bits arrive together → `LC-F.9-4`.
+  bits arrive together → `LC-I.F9-4`.
 * The **per-control lock binary sensor** (`<uuidAction>-locked`, the row E-19
   put to this package) is **dropped**: `foundation.md` §5 already gives every
   entity `locked`, `locked_by` and `lock_reason`, which is the automatable
@@ -202,9 +206,9 @@ in an event payload (`event.md` §3).
 | Window-monitor bit meanings, lock-bit-without-closed case | [X] reporter sequence; check **open** | `F#24` |
 | Presence detector illuminance/noise sub-readings | [I] | `F#23` (open) |
 | Whether a detector's `availableAlarms` bitmask is present on older firmware | [I] | `F#16` (extend: read-only, dump one detector block's details) |
-| Smoke cause bits: pushed while idle? several at once? | [I] | `LC-F.9-4` |
-| Ventilation `presence` actually pushed on a Gen-2 block (and the other readings) | [I] | `LC-F.9-5` |
-| Whether a taken-over house holds entities this platform no longer builds (the dropped `-locked`, a `fan.*` ventilation presence) | [I] | `LC-F.7-2` |
+| Smoke cause bits: pushed while idle? several at once? | [I] | `LC-I.F9-4` |
+| Ventilation `presence` actually pushed on a Gen-2 block (and the other readings) | [I] | `LC-I.F9-5` |
+| Whether a taken-over house holds entities this platform no longer builds (the dropped `-locked`, a `fan.*` ventilation presence) | [I] | `LC-I.F7-2` |
 
 ## 7. Improvements
 

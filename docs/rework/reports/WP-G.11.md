@@ -131,10 +131,14 @@ the integer-mood reading, `alarm/level`, the "this encoder" escaper,
    `README.md:79` (K-1: replace with the decision), and the fork/older-project
    wording at `storage-layout.md:68/:394` (K-40, owner-patch territory — the
    citation lint flags exactly these three lines).
-8. K-36 (LC id collision, owner patch): the platform files still cite
-   integration ids `LC-F.7-*` / `LC-F.9-*` / `LC-R.5a-*`; only the ids this
-   package retired or minted changed. The prefix sweep is the owner patch's,
-   not this package's.
+8. K-36 (LC id collision, owner patch): **the platform side is done** (re-run
+   commit below) — every `LC-F.7-2` and `LC-F.9-1…6` citation in the platform
+   files now reads `LC-I.F7-2` / `LC-I.F9-1…6` (`LC-F.7-3` never appeared in a
+   platform file; `LC-R.5a-*` citations do not collide and stand). Grep-clean:
+   `LC-F.7`/`LC-F.9` hit zero platform files. Only the **filing** remains for
+   the owner patch: `LC-I.F7-2/3` and `LC-I.F9-1…6` entries in
+   `LIVE-CHECKS.md` from the `WP-F.7.md` §7 / `WP-F.9.md` §4 drafts, per
+   `REVIEW-G.10.md` §6.
 
 ### B-lanes (from the platform side)
 
@@ -184,3 +188,48 @@ the integer-mood reading, `alarm/level`, the "this encoder" escaper,
 - `uv run pytest` was **not** run: this package changes no code and no tests
   (the prompt's verification list does not include it; the prek fast subset,
   which collects and runs the unit tests, passed).
+
+## 6. Re-run (2026-11-03, `REVIEW-G.11.md` pass-1 repair)
+
+Findings 1–4 fixed on top of `96b8ea8`; nothing else touched (the library
+spot-check table stands per the review):
+
+1. **LC-rename hand-off carried (finding 1).** All live citations of the
+   colliding, unfiled integration ids renamed in the four platform files that
+   carry them: `LC-F.7-2` → `LC-I.F7-2`, `LC-F.9-1…6` → `LC-I.F9-1…6`
+   (`LC-F.7-3` appears only in `services-and-events.md`, G.10's — untouched).
+   Per-file counts (occurrences, `grep -o`): `sensor.md` 13, `binary_sensor.md`
+   5, `media_player.md` 2, `alarm_control_panel.md` 1 — **21 total** (the
+   review's census said 22; a `grep -ow` census over the four files counts 21
+   and its line list is exactly these 21). The four G.10-owned files still
+   carry the old ids — hand-off #8 now says the platform side is done and only
+   the owner-patch filing remains. Post-rename grep:
+   `grep -rn 'LC-F\.7\|LC-F\.9' docs/spec/entities/*.md` hits only
+   `foundation.md` (4 lines), `README.md` (3), `services-and-events.md` (3),
+   `storage-layout.md` (6) — zero in the 19 platform files.
+2. **`presence_to_occupancy` dangling reference removed (finding 2).**
+   `binary_sensor.md` §3 now states the refusal as the decision: under the
+   sticky-columns rule of the merged `storage-layout.md` §3a (owner decision
+   Q5) the move was refused, the `binary_sensor.presence_to_occupancy` row was
+   removed and the exception retired by the ids owner — no citation of a row
+   that no longer exists. The `LC-F.7-2` at the end of the paragraph went to
+   `LC-I.F7-2` with the rename.
+3. **Sentinel wording softened (finding 3).** `sensor.md` §1 now says the old
+   error sentinel *is retired by* `controls/inputs.md` with the interface
+   regeneration pending the library's WP-F.12 public-API row — the shipped
+   interface file still exports the sentinel and `analog_value` still maps −1
+   to "no reading" until that row lands (same wording class as
+   `REVIEW-G.10.md` §3.1). The constant's name stays out of platform files, so
+   the package's sentinel grep still passes.
+4. **`**Why it matters:**` lines added (finding 4)** to `LC-I.G11-1` and
+   `LC-I.G11-2` in `LIVE-CHECKS.md`, sibling style, so the owner's filing pass
+   can copy the entries verbatim.
+
+Verification re-run: `grep 'F\.10'` unchanged (G.10's three lines only);
+sentinel grep unchanged (`foundation.md` only); `` "`mode` state" `` two
+"never read" hits; fork grep unchanged (G.10's two lines);
+`LC-F\.7|LC-F\.9` zero in platform files (above);
+`uv run --frozen prek run --all-files` all hooks green. `citations.py` not
+re-run: the script lives in `~/github/aioloxone` and this session's sandbox
+denies that path; the re-run touched no cited path (library-doc citations
+unchanged).
