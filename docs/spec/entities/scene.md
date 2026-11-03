@@ -49,9 +49,9 @@ control, `F#29` for the mood ids.
 |---|---|
 | Unique id | `<light-controller uuidAction>-<mood id>` [I] the exact spelling of the mood id in the id string (as delivered, usually a decimal string) → `LC-R.5a-8` |
 | Unique id, off mood | `<light-controller uuidAction>-0` — mood `0` is **kept**, not skipped: frozen (takeover), the same shape as any mood |
-| Unique id, type-511 scene | `<uuidAction>-scene` (the pushbutton's own action uuid) — a **new** suffix, not frozen (the legacy had no such entity); registered for `storage-layout.md` §3 "New ids" by the ids owner (WP-F.7) |
+| Unique id, type-511 scene | `<uuidAction>-scene` (the pushbutton's own action uuid) — a **new** suffix, not frozen (the legacy had no such entity); WP-F.7's E-19 arbitration left the type-511 scene to the package that wants it, so this id is listed in the WP-F.8 report and **awaits registration** in `storage-layout.md` §3 "New ids" (WP-F.10 merges the final list); it differs from the frozen `<uuidAction>/scene` — the separator is part of the string |
 | Name | The mood's own `name` from the mood list — user data, shown as it is |
-| Device | Mood scenes: the controller's device (`(loxone, <uuidAction>)`, named after the controller). Type-511 scenes: the pushbutton's own device |
+| Device | Mood scenes: the controller's device (`(loxone_miniserver, <uuidAction>)`, named after the controller — the rewritten namespace rule of `foundation.md` §1.2, WP-F.7). Type-511 scenes: the pushbutton's own device |
 
 ## 3. Activation
 
@@ -63,11 +63,11 @@ control, `F#29` for the mood ids.
   awaits its reply and a failed command is reported to the caller.
 * **No artificial delay.** A scene activation does not sleep, and there is no
   "scene generation delay" behaviour attached to activation. The legacy
-  delay option (a number of seconds to wait so that other automations settle) is
-  a user-facing option of the *entry*, not of the scene entity; if it is kept at
-  all it belongs to the options flow and is documented as a workaround, not
-  baked into activation. The legacy habit of creating scenes lazily through a
-  timer that also fired after unload is not to be reproduced.
+  `generate_scenes_delay` option is a **dead option**: `storage-layout.md` §1
+  drops it on takeover, it must not reappear in an options flow, and scene
+  creation and activation are never delayed. The legacy habit of creating
+  scenes lazily through a timer that also fired after unload is not to be
+  reproduced.
 
 ## 4. Improvements
 

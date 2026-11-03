@@ -16,16 +16,23 @@ domain can host. Sources: Structure File v17 `Pushbutton` p. 110,
 | Virtual rocker (`UpDownLeftRight digital`) | two buttons | `<uuidAction>/up`, `<uuidAction>/down` | `Up`, `Down` |
 | Intercom output (a sub-control typed `Pushbutton`) | one button per output | the output's own `<uuidAction>` | the output's own name, on the **intercom's** device |
 | Intercom answer | one button | `<uuidAction>/answer` | `Answer` |
-| Alarm acknowledge | one button | `<uuidAction>-quit` (**new** suffix) | `Acknowledge` |
-| Smoke alarm mute | one button | `<uuidAction>-mute` (**new** suffix) | `Mute siren` |
-| Smoke alarm confirm | one button | `<uuidAction>-confirm` (**new** suffix) | `Confirm alarm` |
-| Ventilation filter change | one button | `<uuidAction>-ack_filter` (**new** suffix) | `Acknowledge filter change` |
+| Alarm acknowledge | one button | `<uuidAction>/quit` (new id, registered) | `Acknowledge` |
+| Smoke alarm mute | one button | `<uuidAction>/mute` (new id, registered) | `Mute siren` |
+| Smoke alarm confirm | one button | `<uuidAction>/confirm` (**new id, pending registration**) | `Confirm alarm` |
+| Ventilation filter change | one button | `<uuidAction>/ack-filter-change` (new id, registered) | `Acknowledge filter change` |
 
-The four bottom rows have **no legacy counterpart**: the legacy exposed none of
-them, so their suffixes are **new ids** for the new-id table in
-`storage-layout.md` §3 — the ids owner (WP-F.7) registers all four verbatim as
-listed here. They are named after the command word, not the panel feature, so
-the string never shifts when the surrounding entity moves.
+The four bottom rows have **no legacy counterpart**, so their ids are new and
+belong to the new-id table in `storage-layout.md` §3. The ids owner (WP-F.7)
+registered three of them verbatim, following the existing `<uuidAction>/<key>`
+convention: `/quit`, `/mute`, `/ack-filter-change`. A distinct `uuidAction` per
+control keeps the smoke-alarm `/mute` apart from the frozen intercom mute
+switch (`switch.md` §1). `/confirm` is this package's addition, which F.7's
+registration left out on purpose ("register the id first" — WP-F.7 hand-off):
+it is listed in the WP-F.8 report for the ids owner (WP-F.7) or the alignment
+package (WP-F.10) to register, and until it is registered B.15 must not ship a
+confirm button on an unregistered id. The names follow the command word, not
+the panel feature, so the string never shifts when the surrounding entity
+moves.
 
 ## 2. Commands
 
