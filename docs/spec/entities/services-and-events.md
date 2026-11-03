@@ -74,6 +74,13 @@ library delivers **one value per uuid** (`subscribe(uuid, …)`, contract v1),
 not whole push messages, which is what the legacy map-per-message payload was
 built from — hence the per-value rule below.
 
+The key names below are the interface strings C.6 reproduces verbatim; that
+they are the strings an install's automations actually read is [I] →
+`LC-F.7-3`, which records one real payload from a running legacy install
+(read-only, credential states redacted after capture). Where the record
+disagrees, the record wins and this table is corrected; C.6's tests use the
+recorded payload.
+
 `loxone_event`, fired only by the shim for a taken-over entry with
 `legacy_compat` on:
 
@@ -85,13 +92,22 @@ built from — hence the per-value rule below.
 * One push that carried *n* values arrives as *n* events; an automation
   trigger keyed on one uuid sees exactly what it saw before for that uuid.
 * NFC credential state uuids (`lastcode`, `lasttag`, `events`) are dropped at
-  the library boundary and cannot enter this payload; text-state and
-  weather-table pushes never fired `loxone_event` in the legacy domain either
-  and still do not fire.
-* The legacy `keep_alive` heartbeat key is **not reproduced**: the keepalive
-  is transport-level in the library (contract v1 — binary identifier 6
-  produces no consumer event), and an automation keyed on it was keyed on a
-  message envelope, not on house data.
+  the library boundary and cannot enter this payload (the library's contract
+  guarantee 5, and its `CREDENTIAL_STATES` list, as published at its main);
+  the legacy payload did carry them, so this is the one place where the shim
+  is deliberately **not** faithful, and it is the reason the option exists at
+  all rather than as a permanent shim.
+* Text-state values are ordinary value streams, so they fire like any other
+  uuid — the legacy map carried them too (above). The whole-table pushes are
+  the exception: the library delivers a weather or daytimer table as one
+  event with its own uuid and entries, not as per-uuid values, so there is no
+  single value to name a key after and no `loxone_event` for them. Whether an
+  install's automations really read those pushes today is [I] → `LC-F.7-3`.
+* No envelope keys: the transport keepalive is a bare binary header the
+  library never surfaces as a value [D] (contract: identifiers 0, 1 and 6 are
+  transport-level), so it fires nothing. The keepalive **state** uuid is a
+  value stream and fires like any other uuid, which is what an automation
+  keyed on it saw. The shim adds no key the library did not deliver.
 
 `loxone_nfc_auth`, fired per authentication on a reader (never for the
 baseline value seen right after (re)connecting):
@@ -219,4 +235,5 @@ families matter for a takeover:
 |---|---|---|
 | Which legacy services an installed automation actually calls | [R] | C.5's automation scanner answers this, not the Miniserver |
 | Whether a raw command's failure is observable in the reply for every command family | [D] + confirm | `F#27` (the `Code 200` caveat) |
+| Which payload keys a real install's automations see on `loxone_event` and `loxone_nfc_auth`, and whether table pushes appear there (§2) | [I] | `LC-F.7-3` |
 | Whether the compatibility event defaults on for taken-over entries | — **decided**: owner decision D11, default on, one minor release then removal (§2) | – |
