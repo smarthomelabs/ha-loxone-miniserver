@@ -60,12 +60,16 @@ Rules the legacy code was the only witness for are **[I]** and carry their
 live-check id in the same line. Older entries already in `LIVE-CHECKS.md`
 (`F#13`–`F#34`, `LC-B.1-1`) are referred to by id rather than duplicated.
 
-**Open [I] rules added by this specification: 19** — `LC-R.5a-1` …
+**Open [I] rules added by this specification: 21** — `LC-R.5a-1` …
 `LC-R.5a-18` (8 filed under *Blocking*: they decide what a command sends to
 hardware or whether an entity can exist at all; inside that group the ids are
 not in numeric order, as the live-check section's intro explains) plus
-`LC-F.7-1` (WP-F.7: whether a genuine −1 can arrive on an analog value
-stream, `foundation.md` §6). Roughly half of the [I] rules in these files
+WP-F.7's three: `LC-F.7-1` (whether a genuine −1 can arrive on an analog
+value stream, `foundation.md` §6), `LC-F.7-2` (what an installed legacy
+entity really carries per frozen shape — the record that makes the §3a
+parity oracle independent of the platform specs, `storage-layout.md` §3a)
+and `LC-F.7-3` (the payload keys of a real `loxone_event` / `loxone_nfc_auth`
+sample, `services-and-events.md` §2). Roughly half of the [I] rules in these files
 instead point at an existing entry (`F#13`, `F#16`–`F#26`,
 `F#28`–`F#34`) or at an open **library** entry: the message-centre
 `changed` timestamp base is `LC-A.12-9` and the NFC raw timestamp format is
