@@ -18,28 +18,43 @@ cd ~/github/wt/ha-loxone-miniserver-B.7
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, the prompts README §2/§4, R4 §3.1
-(LightControllerV2) and §3.7 (Pushbutton `type 511`), R1 §2.2 item 5
-(bus events as internal API).
+(LightControllerV2) and §3.7 (Pushbutton `type 511`), and
+`docs/spec/entities/scene.md` — its §1 (what becomes a scene, the
+`generate_scenes` gate, live sync), §2 (frozen identity, the registered
+type-511 id) and §3 (activation, no delay).
 
 ## Goal
 
-1. One `scene` entity per LCV2 mood, unique id `<lcv2 uuidAction>-<moodId>`
-   (`<uuidAction>-<moodId>`, frozen: `scene.md` §2; the id spelling is `LC-R.5a-8`),
-   on the LCV2's device. Activating it sends
-   `changeTo/<moodId>` to the controller through the B.5 command path:
-   **no bus event** (a legacy scene fired `loxone_send` on the bus; the rewrite
-   sends the command and publishes nothing).
+1. One `scene` entity per LCV2 mood, unique id `<lcv2 uuidAction>-<mood>`
+    with the **library's normalised mood token** (`lcv2_mood_id` — text
+    tokens stay text; frozen: `scene.md` §2, the id spelling is
+    `LC-R.5a-8`), on the LCV2's device. Activating it sends
+    `changeTo/<moodId>` to the controller through the B.5 command path —
+    **command only, nothing published on the bus** (`scene.md` §3).
+   **Every mood becomes a scene, including the special ids**: off moods
+   (`"0"`, and `"778"` where a project carries it) and the all-on mood
+   (`"777"`) are entries like any other (`scene.md` §1) — their special
+   meaning belongs to `light.md` §2's on-state rule, never to scene
+   creation; silently dropping id `0` is the defect the spec forbids.
 2. The mood list comes from the LCV2's `moodList` **state** (runtime text
-   state), not the structure file; moods that appear or disappear at runtime
-   add or remove scene entities live (a legacy version created them by listening
-   to `loxone_event`, `scene.py:127`). Off moods (0, 778) produce no scene.
+   state, parsed by `parse_mood_list`), not the structure file. Diff each
+   parsed list against the current one: an added mood adds its scene live, a
+   removed mood removes its scene, a renamed mood updates the name; an
+   identical re-push does nothing; **a mood that disappears and returns
+   re-registers under its frozen id, keeping history** (`scene.md` §1).
+   Creation happens as soon as the list is pushed — no timer, no delay.
 3. Pushbuttons with `details.type == 511` additionally get a `scene`
-   entity (`pulse`) [D] (R4 S10). Decide the unique id and write it down;
-   it is new, so it must not collide with the pushbutton's `button`
-   (`<uuidAction>` in another domain is allowed; prefer `<uuidAction>` and
-   document why).
-4. The option `generate_scenes` (default True, `storage-layout.md` §1) keeps its meaning
-   (defined in B.4's options flow).
+   entity (`pulse`) [D] (`scene.md` §1/§3, R4 §3.7). Unique id
+   `<uuidAction>-scene` — **registered in `storage-layout.md` §3 "New ids"
+   and owned by B.5's `unique_ids.py`** (the hyphen keeps it apart from the
+   frozen `<uuidAction>/scene` RGB-scene select; the separator is part of
+   the string). One scene per such block, on the block's own device and
+   name; activation fires `pulse` and reads nothing back.
+4. The option `generate_scenes` (default True, `storage-layout.md` §1, key
+   owned by B.4) gates **all** scene creation — mood scenes *and* type-511
+   scenes (`scene.md` §1, K-53): an entry with the option off creates no
+   scene entity at all. Flipping the option reloads, and the reload adds or
+   removes the scenes under their frozen ids.
 
 ## Inputs
 
@@ -85,42 +100,51 @@ B.25.
 ## Deliverables
 
 - `custom_components/loxone_miniserver/scene.py`: `SCHEMAS`, mood scene
-  entity, scene-pushbutton entity, live add/remove on `moodList` change.
-  `PARALLEL_UPDATES = 1` (or `0` per B.5's rule).
+  entity, scene-pushbutton entity, live add/remove/rename on `moodList`
+  change. `PARALLEL_UPDATES = 1` — `foundation.md` §3 (owner decision O2):
+  scene activation sends commands through the platform semaphore; the
+  serialised latency is the accepted cost stated there.
 - `strings/en/scene.json` (exceptions only; scene names are project
   text: moods use the mood name with `has_entity_name` and
   `name=<mood name>` taken from the Miniserver, not translated).
 - `tests/platforms/test_scene.py` + snapshot.
-- `tests/parity/pending/scene.txt` deleted if B.5 created it (the frozen identity list has **0**
-  scene records: its fixture carries no runtime `moodList`; parity here is
-  the unique-id format, asserted by a unit test of the B.5 builder).
+- `tests/parity/pending/scene.txt` deleted if B.5 created it (the frozen
+  identity list carries scene records only where its fixture control has a
+  `moodList` state; parity here is the unique-id format, asserted by a unit
+  test of the B.5 builder).
 
 ## Semantics and evidence
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
 | `moodList` is a runtime text state (JSON list of `{id, name, …}`) | [O] shape | R4 §3.1, `scene.md` §1 | `parse_mood_list` (A.9) | – |
-| Off moods 0 / 778 are not scenes | [I] 778 | F#29 | `OFF_MOOD_IDS` (A.9) | F#29 |
-| Pushbutton `type 511` is a scene | [D] | Structure File v17 Pushbutton details | A.9 `Pushbutton.is_scene` | LC-B.7-1 (volunteer with a scene pushbutton) |
+| **Every** mood entry is a scene — off moods (`"0"`, `"778"`) and all-on (`"777"`) included | — decided | `scene.md` §1 (owner: id `0` is a legitimate scene, documented as always existing [D] p. 97) | `OFF_MOOD_IDS` / `ALL_ON_MOOD_ID` used only for on/off, never for filtering scenes | – |
+| Pushbutton `type 511` is a scene, id `<uuidAction>-scene` | [D] | Structure File v17 Pushbutton details, `scene.md` §1/§2 | A.9 `Pushbutton.is_scene` | `LC-I.B7-1` (volunteer with a scene pushbutton) |
 
 ## Tests
 
-- Feed a `moodList` text state → one scene per non-off mood, unique id
-  `<uuid>-<id>`, on the LCV2 device; a second `moodList` without a mood
-  removes that entity and its registry entry.
+- Push a `moodList` text state → one scene per mood **including id `0` and
+  the special tokens**, unique id `<uuid>-<token>`, on the LCV2 device; a
+  second `moodList` without a mood removes that entity and its registry
+  entry; a renamed mood updates the name; a mood that leaves and returns
+  comes back under the same unique id.
 - `hass.services.async_call("scene", "turn_on", {"entity_id": …}, blocking=True)`
   sends `changeTo/<id>` to the controller uuid; no event fired on the bus
-  (assert with a bus listener for `loxone_send` that stays silent).
-- Option `generate_scenes = False` → no scene entities.
-- Scene pushbutton: `scene.turn_on` sends `pulse`.
+  (assert with a bus listener that stays silent).
+- Option `generate_scenes = False` → no scene entities at all — neither
+  moods nor the type-511 pushbutton scene.
+- Scene pushbutton: `scene.turn_on` sends `pulse`; unique id
+  `<uuidAction>-scene`.
 - Snapshot.
-- **Non-vacuity:** reintroduce firing `loxone_send` instead of the
-  command path, and drop the off-mood filter; record failing tests.
+- **Non-vacuity:** reintroduce (a) firing a bus event instead of the
+  command path, (b) an off-mood **filter** (skipping `0`/`778` at creation)
+  — the test asserting the off-mood scene exists must fail; record the
+  failing names.
 
 ## Documentation
 
-CHANGELOG (scenes no longer go through the event bus); `LIVE-CHECKS.md`
-`LC-B.7-1`.
+CHANGELOG (scenes are commands, not bus traffic); `LIVE-CHECKS.md`
+`LC-I.B7-1` (from the draft in the semantics table).
 
 ## Out of scope
 
@@ -130,11 +154,10 @@ The LCV2 `effect` list (B.6), LightsceneRGB scene select (B.17), central
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
-  live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
-  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
-  needs its live-check id before code may rely on it.
+  live-check results. Never open, grep, `git show` or `git log -p` the code of
+  the legacy checkout and package listed in `AGENTS.md`, and never copy from
+  them or from a rewrite of them. A rule whose only witness is a legacy
+  implementation is [I]: it needs its live-check id before code may rely on it.
 No push/PR/tag/posting; no device contact; no `mcp__loxone__*`. Commits
 `feat(scene): …`; no AI attribution trailers
   (`AGENTS.md` rule 11).
@@ -150,10 +173,8 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
-# suite on the pinned Home Assistant versions when they are present; anything below
-# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
+# HA matrix: CI runs min/latest/beta; the local floor venv is the one
+# documented in docs/development.md (README §4.6).
 ```
 
 ## Report
