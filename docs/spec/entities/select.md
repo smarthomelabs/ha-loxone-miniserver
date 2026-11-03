@@ -2,7 +2,7 @@
 
 Three unrelated controls want a dropdown: a radio-button block (pick one of up to
 sixteen outputs), a lighting controller's sun-automation mode, and a scene light's
-scene list. Sources: Structure File v17 `Radio` p. 112–113, `Jalousie` p. 87–90,
+scene list. An intercom's "play answer text" is **not** a fourth (§1.1). Sources: Structure File v17 `Radio` p. 112–113, `Jalousie` p. 87–90,
 `LightsceneRGB` p. 99. Shared identity, naming and lock rules: `foundation.md`.
 
 ## 1. Entity inventory
@@ -17,6 +17,18 @@ The sun-automation select is a **config-category** entity next to the cover in
 `cover.md`; it exists because automations and cards need to *read* the mode, which a
 cover service cannot do. The scene select sits on the same device as the light in
 `light.md` §5; it is not the `scene` platform's entity (see `scene.md` §1).
+
+### 1.1 Explicitly out: the IntercomV2 "play answer" select
+
+`playTts/{idx}` plays one of the intercom's configured answer texts [D
+`IntercomV2` p. 83; aioloxone `controls/intercom.md` §Commands], but the
+control reports **no state** naming which answer played or is playing. A
+select must show a current option, and the only option list this control
+could offer would therefore display whatever the user last asked for — the
+optimistic lie this file bans for the sun-automation select (§3). Excluded
+from 1.0: no entity, no id. If the capability is ever wanted it is an
+explicit per-answer action (the action packages' territory), not a dropdown;
+B.17 must not build the select.
 
 ## 2. Radio block
 
