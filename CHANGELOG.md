@@ -49,6 +49,15 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- The quality-scale self-check no longer misreports or stays silent: the
+  `runtime-data` and `test-before-setup` rules resolve the integration's own
+  `async_setup_entry` instead of any module's, so a thin `__init__.py` that delegates
+  to `entry.py` and the platform modules' setups no longer trip them (`I-6`), the
+  config-flow translation check now reaches the reauth, reconfigure and DHCP forms
+  (`I-11`), a rule may be `done` only while a gated check or the evidence tests named
+  in `ownership.json` enforce it (`I-12`), and the vendored MDI list loads all 7447
+  names instead of 7370, so a legal `mdi:fan` is accepted (`I-13`).
+
 - The work-package prompts and dispatch cards for the platform and takeover waves
   no longer tell a worker to port from the legacy implementation. Each names what it
   is built from — `docs/spec/entities/` and the platform identity sections, the
