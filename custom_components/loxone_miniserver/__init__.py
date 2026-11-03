@@ -12,18 +12,26 @@ import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers import config_validation as cv
 
+from .const import DOMAIN
 from .exceptions import NotImplementedYet
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.typing import ConfigType
 
 type ConfigEntryType = ConfigEntry[None]
 
 _LOGGER = logging.getLogger(__name__)
 
+#: Nothing is configured in YAML; every Miniserver is a config entry. hassfest's
+#: ``config_schema`` plugin reports an integration that implements ``async_setup``
+#: without any schema, so this line is what keeps that check quiet.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-async def async_setup(hass: HomeAssistant, config: dict[str, object]) -> bool:  # noqa: ARG001
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
     """Set the domain up; everything happens per config entry."""
     return True
 
