@@ -48,12 +48,20 @@ the log once at setup.
   request is that the credentials never appear in the structure file. The exact
   reply *envelope* has never been captured here — the library's one documented
   guess is `LC-A.10-6`.
-* **Host placeholders** are replaced by the library's `resolve_stream_url`,
-  exactly as documented [D] p. 82: `cloudDNS` → the resolved IP of the
-  Miniserver; `remoteConnect` → the host **and** port of the current Miniserver
-  connection, as `https://{adoptedip}.{snr}.dyndns.loxonecloud.com:{port}`, and
-  HTTPS is mandatory in that case. The substitution happens in memory; the
-  resulting URL is not published as an attribute, a log line or a diagnostic.
+* **Host placeholders are resolved by the library, and this file keeps no host
+  template.** `SecuredDetails.resolve_stream_url(parts)` (also
+  `Intercom.resolve_stream_url(details, parts)`) takes the parsed details and a
+  `StreamAddressParts` (`resolved_ip`, `remote_host`, `remote_port`, from the
+  `address` state / `trustAddress` and the current connection) and returns the
+  final URL — `cloudDNS` → the resolved IP, `remoteConnect` → the remote host
+  **and** port with HTTPS mandatory [D] p. 82. The integration never assembles
+  a cloud hostname itself: the data-centre domain of the CloudDNS reply (a
+  `.cn` project gets `.cn`) belongs to the library's transport, whose
+  `dyndns_hostname(..., cloud_domain=…)` already builds it — WP-F.12's §7.1
+  records that the intercom family must take that adopted domain rather than a
+  hard-coded one, and a template copied here would be a second place to get it
+  wrong. The substitution happens in memory; the resulting URL is not published
+  as an attribute, a log line or a diagnostic.
 * The v1 URL is "either a mjpg stream or jpg images" [D] p. 82 — the entity
   handles both: the same URL is opened as a stream view or read once for a
   still, by content type, not by guessing an extension.

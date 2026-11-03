@@ -29,10 +29,15 @@ their numbers, new material is a subsection or a new number at the end.
   addressed by its own control uuid. [D] p. 70.
 * Unit and display precision come from the control's `details.format`
   (`foundation.md` §6); the Miniserver's temperature unit fills in a bare `°`.
-* The library decodes the value stream (`analog_value`, sentinel
-  `LOXONE_ERROR_VALUE`): the integration adds no −1 rule of its own
-  (`foundation.md` §6). [D] the sentinel belongs to the analog stream;
-  whether a genuine −1 can arrive there is `LC-F.7-1`.
+* The library decodes the value stream through `analog_value` (aioloxone
+  `controls/inputs.md` §Analog values): **the generic decoder carries no
+  marker** — "−1 on an analog value is a reading, not 'no reading'" — and the
+  integration adds no −1 rule of its own (`foundation.md` §6). [D] aioloxone
+  `controls/inputs.md` §InfoOnlyAnalog; the old error sentinel is out of the
+  library's public surface. Whether some *named* analog state nevertheless
+  carries a no-value marker stays an open question in the library's
+  live-check ledger — and such a marker is handled by the table that owns
+  that state, never by a generic rule here.
 * Classification is by **unit token first**, then by the control's own name
   and category (§1.2). A unit token is matched whole, never as a substring of
   a label (`§12`).
@@ -50,7 +55,7 @@ their numbers, new material is a subsection or a new number at the end.
 | lx | illuminance | measurement |
 | W/m² | irradiance | measurement |
 | ppm (and named as CO₂ by name/category) | carbon_dioxide | measurement |
-| dB | none (no Home Assistant class carries a sound level that is not A-weighted) | measurement |
+| dB | sound_pressure | measurement |
 | % **and** the name or category says humidity | humidity | measurement |
 | % **and** the name or category says battery | battery | measurement |
 | % with nothing else to go on | none | measurement |
@@ -120,8 +125,10 @@ table gets **no unit and no device class**, and the number is still shown.
   taken-over side of the same rule is `storage-layout.md` §3a.
 * A text-valued control must never carry a numeric state class. [D] a `%s`
   format is text.
-* The error sentinel −1 → `unknown`, and **only** on the analog stream
-  (`foundation.md` §6). 0 is a number.
+* −1 on the analog stream is a number like any other (§1): there is no
+  generic sentinel to map to `unknown`, and 0 is a number. `unknown` appears
+  where no value has arrived, or where the table owning a **named** state
+  documents a marker for it — never from a blanket rule.
 
 ## 2. Meters and the energy blocks (WP-B.12)
 
@@ -229,8 +236,9 @@ Not meters. Sensors only for the states the block advertises; unique id = the
 * [D] the state lists are `LIB energy` §EnergyManager/§EnergyManager2 with
   their units; the *device classes and which of them are diagnostic* are ours,
   derived from §1.1 — no new hardware claim.
-* A negative power is a real value (export), never `unknown`: the −1 sentinel
-  of §1 does not apply here (`foundation.md` §6).
+* A negative power is a real value (export), never `unknown`: §1 knows no
+  generic sentinel and the library's energy decoders define none
+  (`foundation.md` §6).
 
 ### 2.4 `PowerUnit`
 
@@ -329,6 +337,10 @@ reading is a sensor on the **parent control's** device with the reading's
 **state uuid** as its unique id (frozen `<state uuid>` row) — never a suffix
 on the fan's `<uuidAction>`, and never a fan attribute.
 
+This table is the **single inventory**: `fan.md` lists no parallel table and
+the fan keeps no shadow attributes for any of these values — one home per
+reading (§12), decided once so a parallel wave cannot orphan a row.
+
 | State | Name | Device class | State class | Unit / decoding | Default |
 |---|---|---|---|---|---|
 | `temperatureIndoor` | `Indoor Temperature` | temperature | measurement | from format | enabled |
@@ -338,18 +350,46 @@ on the fan's `<uuidAction>`, and never a fan attribute.
 | `humidityMax` | `Humidity Limit` | humidity | measurement | % | diagnostic, disabled |
 | `airQualityIndoor` | `Air Quality` | carbon_dioxide | measurement | ppm | enabled |
 | `airQualityMax` | `Air Quality Limit` | carbon_dioxide | measurement | ppm | diagnostic, disabled |
-| `speed` | `Speed` | none | measurement | % | enabled (the fan entity shows it too; see `fan.md` — one of the two must go, and the fan entity is the one that stays) |
+| `presenceMin` / `presenceMax` | `Presence Minimum` / `Presence Maximum` | none | measurement | % | diagnostic, disabled |
+| `absenceMin` / `absenceMax` | `Absence Minimum` / `Absence Maximum` | none | measurement | % | diagnostic, disabled |
 | `frostTemp` | `Frost Protection` | temperature | measurement | from format | diagnostic, disabled |
+| `overwriteUntil` | `Override End` | timestamp | — | Unix seconds → datetime; **0 = no timer** → state `unknown` | diagnostic, disabled |
+| `ventReason` | `Ventilation Reason` | enum | — | translated name, static options | diagnostic, disabled |
+| `mode` | `Airflow Mode` | none | — | the `details.modes` name for the reported id, installer text | diagnostic, disabled |
+| `controlInfo` | `Service Message` | enum | — | the decoded `level` word; `title` / `desc` / `link` as attributes | diagnostic, disabled |
 
-* [D] the state list and units are `LIB ventilation` §States; the class and
-  enabled split follows §1.1/§1.2 and is ours → `LC-R.5a-11`.
-* The name `alarm/level` that `fan.md` §2 uses for the block's info state is
-  **not a state the library names**: the documented state is `controlInfo`, a
-  JSON object `{level, title, desc, link?, action?}` [D] (`LIB ventilation`).
-  It is not a sensor: a JSON object on a sensor state is an attribute, and its
-  `level` (0 ok / 1 error / 2 warning / 3 info) belongs to the fan entity's
-  attributes or to a diagnostic sensor that `fan.md` owns. Either way the
-  string `alarm/level` must not appear in the code. Hand-off to `fan.md`/F.10.
+* [D] the state list and units are `LIB ventilation` §States (aioloxone
+  `controls/ventilation.md`); the class and enabled split follows
+  §1.1/§1.2 and is ours → `LC-R.5a-11`.
+* `speed` has **no row**: it is the fan entity's own domain property
+  (`fan.md` §2), and a second sensor repeating the percentage the fan card
+  already shows is the duplicate §12 forbids. `presence` is a
+  **binary_sensor** (`binary_sensor.md`), likewise not a row here.
+* `overwriteUntil` is **Unix seconds** [D] (`LIB ventilation` §States):
+  greater than 0 → the override end rendered as a datetime through the shared
+  conversion (`foundation.md` §6); `0` means *no timer* → state `unknown`,
+  never a 1970 timestamp.
+* `ventReason` options are the documented codes, translated
+  (`translation_key`): 0 basic ventilation, 1 increased ventilation, 4 stop (`St` input),
+  5 window (`Iw`), 6 turbo (`Tb`), 7 manual (timer), 8 exhaust (`Ex`),
+  9 fall-asleep (`Sl`), 10 frost protection [D] (`LIB ventilation` §States);
+  2–3 are reserved. The library's parse keeps an unknown code as a raw
+  value; the **sensor maps only documented codes** — anything else leaves the
+  state `unknown` (§4's static-options rule, no option literally named
+  `unknown`).
+* `mode` shows the name the installer gave the airflow mode
+  (`details.modes`, named back by the library's `ventilation_mode_name`);
+  project text stays verbatim, and an id with no entry leaves the state
+  `unknown`.
+* `controlInfo` [D] (`LIB ventilation` §States) is the JSON object
+  `{level, title?, desc, link?, action?{name, cmd}}` — never printed raw: the
+  state is the decoded level word (0 ok / 1 error / 2 warning / 3 info,
+  translated enum), `title`, `desc` and `link` are attributes, and the
+  action's `cmd` is a **command word — never an attribute**. Clearing the
+  message is the `ackFilterChange` button (`button.md` §2), not this sensor.
+* `temperatureSupport` (−1 cooling / 0 none / 1 heating) is a **capability**,
+  not a reading: it lands in diagnostics (`diagnostics` rules), never in an
+  entity.
 * Which of these states a Gen-2 block actually pushes (in particular
   `presence`, `airQualityIndoor` on a non-CO₂ project, and the limits) is
   [I] → `LC-F.9-5`. A state that is not in the control's `states` map creates
@@ -367,8 +407,8 @@ on the fan's `<uuidAction>`, and never a fan attribute.
   churn for no information. **Takeover-visible**: if `LC-F.7-2`'s registry
   dump shows a taken-over `sensor.<text input>` with id `<uuidAction>`, it is
   a "not continued" entity in C.3 (the value survives in the `text` entity with
-  the same id shape), never an adopted duplicate. Hand-off to F.10 (`WP-B.11`,
-  `WP-B.19`) and to `text.md`, which F.8 owns.
+  the same id shape), never an adopted duplicate — `text.md` owns the writable
+  entity and B.19 builds it.
 * `Status` (structure type `TextState`): the text state is the sensor value;
   the block also publishes `iconAndColor`, a JSON object with `icon` (a Loxone
   icon path, not a Home Assistant icon name) and `color` (`#rrggbb`), available
@@ -392,9 +432,10 @@ on the fan's `<uuidAction>`, and never a fan attribute.
   states, source demand, heating or cooling forbidden, manual, no heating or
   cooling available, low request, pause timer, different mode, load shedding,
   locked, device offline, mode differs from the central one), each shown
-  through a translated state value, plus `unknown` for any code outside the
-  list — the option list grows when an unseen code arrives so the value is
-  never dropped. Diagnostic. Unique id = the `overrideReason` **state uuid**.
+  through a translated state value. A code outside the list leaves the state
+  `unknown` (Home Assistant's own unknown state): the option list is **static
+  and carries no option literally named `unknown`** — inventing an option the
+  code table does not name is how enum entities grow phantom states. Diagnostic. Unique id = the `overrideReason` **state uuid**.
   [D] p. 75 for the state and p. 74 for the code list; behaviour of codes a
   firmware sends beyond the documented set → `F#26` (open).
 * Tracker entries: the control publishes its entry list as one **text** value
@@ -558,12 +599,21 @@ display name the library exposes deliberately [O] `F#21` (confirmed half).
 * Traffic rates are sampled on a fixed interval; when nothing arrives the next
   sample reads 0 rather than continuing to report the last busy rate, and the
   cumulative counter is an attribute.
-* The firmware string is normalised: `softwareVersion` arrives as a list of
+* The firmware string comes from the **connection probe**, never from
+  `msInfo`: the probe reply carries `version`, and firmware 17's `msInfo`
+  contains no version field at all [D] aioloxone `spec/transport.md` §2,
+  `spec/structure.md` §MsInfo (SR-3.1). The typed probe result is public but
+  unnamed in the interface stubs — **pending lane** — so this rule names the
+  source, not a class. The value is normalised: it arrives as a list of
   numeric parts on some servers and as one completed string on others
   [O] 2026-09-10 baseline sweep (a list joined correctly), so parts are joined
   and strings pass through whole — iterating a string as if it were parts
   produces nonsense built from single characters. An unusable value leaves the
-  sensor `unknown` [D] `msInfo` p. 9.
+  sensor `unknown`.
+* The serial in the frozen ids above is the probe's `snr`, forwarded verbatim
+  by the transport [D] aioloxone `spec/transport.md` §2; `msInfo`'s serial
+  field is **not** a second source — one probe result pins both the ids and
+  the version.
 
 ### 8.1 New-id diagnostics (registered shapes, other builders)
 
@@ -572,7 +622,7 @@ These have no legacy counterpart, so their ids come from the new-id table of
 
 | Sensor | Unique id | Built by | Rule |
 |---|---|---|---|
-| Health check, one per `/jdev/sys/info` child name | `<serial>-health_<key>` | B.29 | one diagnostic sensor per **known** health key the library's `SysInfo` names (watchdog, reboot reason, carrier/SD/socket/DNS/NTP/mail error counters, `MaxHeap`, …); unknown children stay in diagnostics and get **no** entity, because their set is firmware-specific and incomplete [O + I, `LC-A.12-6`]. Values are integers with no unit; a counter of 0 is a fact, not absence. The `<key>` is the library's field name, not the raw XML tag, so a firmware rename cannot silently split an id. |
+| Health check, one per `/jdev/sys/info` child name | `<serial>-health_<key>` | B.29 | one diagnostic sensor per **frozen** health key [D] aioloxone `controls/system.pyi` (`parse_sys_info`, `SysInfo`): the key set (watchdog, reboot reason, carrier/SD/socket/DNS/NTP/mail error counters, `MaxHeap`, …) is **fixed in the integration's id module**, seeded once from the names `SysInfo.known_children` reported at spec time — `<key>` is that frozen module name, never a live library field or raw XML tag, so neither a library rename nor a firmware rename can silently move a frozen id. `SysInfo.unknown_children` stay in diagnostics and get **no** entity, because their set is firmware-specific and incomplete [O + I, `LC-A.12-6`]. Values are integers with no unit; a counter of 0 is a fact, not absence. `sys_info` is a caller-initiated read the library never polls [D] aioloxone `spec/transport.md` §5.7: **B.29 owns the poll timer** and its interval. |
 | Value link, one per config-subentry link | `<uuidAction>-link_<subentry-id>` | B.27 | a diagnostic sensor that shows where a control's input is currently linked; the subentry id is stable across reloads, and a package that stores more than one link per subentry appends that link's own key. The link *name* is project text → attribute only, never the entity name. |
 | Unsupported control | `<uuidAction>-unsupported` | B.26 | diagnostic, on the device the control could not be typed for; **never** the bare `<uuidAction>`, which is a frozen shape (`storage-layout` §3). |
 
@@ -602,8 +652,8 @@ the block.
 * Keep the path, guarded: only states that actually exist in the control's
   `states` map become sensors, keyed by their own **state uuid** (frozen
   shape), sharing the presence detector's device, classified by §1.1 (a lux
-  reading is `illuminance`/measurement; the noise reading gets no device
-  class). This is also what keeps a taken-over lux/noise sensor alive in a
+  reading is `illuminance`/measurement, a dB reading is
+  `sound_pressure`/measurement). This is also what keeps a taken-over lux/noise sensor alive in a
   house that has one (`storage-layout.md` §3a lists the row), so "drop the
   path" is not free.
 * [I] whether any block publishes them at all → `F#23` (**open**). Until it
@@ -626,9 +676,14 @@ ever an attribute (`foundation.md` §10, `storage-layout.md` §5).
 
 ## 12. Improvements
 
-* **−1 is "no reading", 0 is a number** — and only on the analog stream. A
-  format of `%.0f lx` sets a display precision of 0, not "unset"; a genuine
-  0 % humidity, a 0 W power and a −1 kW export are all reported as they are.
+* **−1 is a reading and 0 is a number** — the generic analog decoder carries
+  no marker (aioloxone `controls/inputs.md` §Analog values); a marker for a
+  named state lives only in the table that names it. A format of `%.0f lx`
+  sets a display precision of 0, not "unset"; a genuine 0 % humidity, a 0 W
+  power and a −1 kW export are all reported as they are. The takeover note
+  this change carries — a −1 that the legacy decoder hid now reaches history
+  and statistics — belongs to `storage-layout.md` §3a (hand-off to the ids
+  owner).
 * **One register table per control type.** The energy families are not
   variations on `Meter`; a shared loop invents sensors whose streams do not
   exist (§2, §2.6).

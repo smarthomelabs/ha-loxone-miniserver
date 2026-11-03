@@ -5,19 +5,26 @@ p. 136–141. Live checks: `F#2` (mode command does nothing on hardware —
 confirmed) and `F#3` (speed is a self-reverting timed override — confirmed).
 
 One fan per control, unique id `<uuidAction>`, main entity on the control's
-device. Its presence/humidity/air-quality/temperature readings are sensors on
-the **same device** — see `sensor.md`.
+device. Its humidity, air-quality and temperature readings are **sensors** and
+its presence input is a **binary_sensor**, all on the same device: the reading
+inventory is one table in `sensor.md` §2.8 (built by B.11) and the presence
+input is `binary_sensor.md` §1/§3 (built by B.13). This file owns the fan
+entity only.
 
 ## 1. What a ventilation control actually is
 
 * `details.modes` is the list of airflow modes the block can run
-  (`{name, id}`, e.g. exhaust air, supply air, heat exchanger on/off) [D] p. 136.
-  These are **configuration**, not user-selectable fan speeds.
+  (`{name, id}`, e.g. exhaust air, supply air, heat exchanger on/off) [D] p. 136,
+  parsed by `Ventilation.modes` / `ventilation_modes(details)` and named back by
+  `ventilation_mode_name(details, id)`. These are **configuration**, not
+  user-selectable fan speeds.
 * `details.timerProfiles` is the list of user-facing profiles
   (`{name, useCase, interval, speed{value, enabled}, modes[], defaultMode}`)
   [D] p. 136–137. A profile is what the Loxone app offers ("Resting",
   "Quick Ventilating", …): a speed for a duration, valid for certain modes.
-* `speed` is the current fan percentage 0–100 [D] p. 139–140.
+* `speed` is the current fan percentage 0–100 [D] p. 139–140; the library's
+  `ventilation_speed(raw)` yields the integer or `None`, never 0 for an unknown
+  value.
 * The current state is read from four named streams (aioloxone
   `controls/ventilation.md` §States): `mode` — the **airflow-mode id**, an id
   into `details.modes`, value passed raw [D] p. 139; `activeTimerProfile` —
@@ -35,12 +42,20 @@ the **same device** — see `sensor.md`.
 * Read: `speed`, clamped to an integer 0–100. Non-numeric or non-finite →
   `unknown`, not 0.
 * Write: `setTimer/{interval}/{speed}/{modeId}/-1` [D] p. 141 — a manual
-  override for `interval` seconds at the given percentage. [O] confirmed:
+  override for `interval` seconds at the given percentage, built by
+  `Ventilation.command_timer(interval_seconds, speed_percent, mode_id,
+  profile_index)` (module-level twin `ventilation_timer_command`); the trailing
+  `−1` is the manual-profile index, the library's
+  `VENTILATION_MANUAL_PROFILE` / `VentilationTimerState.MANUAL`. [O] confirmed:
   `setTimer/3600/50/2/-1` set `speed` to 50, moved `activeTimerProfile` to −1,
   set `overwriteUntil` and `ventReason` 7 (`F#3`). `{interval}` is the
   registered entry option `fan_override_duration` (`storage-layout.md` §1,
-  default 3600 s — the interval `F#3` observed; that table lets B.10's ADR pin
-  it as a constant instead, in which case WP-F.10 drops the option row).
+  default 3600 s — the interval `F#3` observed). It stays a real option (unlike
+  the climate override knob, which is a *deadline* the library takes as an
+  absolute 2009-epoch value and which this round drops: `climate.md` §1.4):
+  `setTimer`'s first argument is a duration in seconds, so a user-set duration
+  maps to it directly. B.10 reads the value from the option and invents no
+  second key.
 * **A speed change is always a temporary override that expires back to
   automatic.** Model it as such: the override duration and its end time are
   visible (diagnostic attributes or sensors), and the UI must not promise a
@@ -54,15 +69,22 @@ the **same device** — see `sensor.md`.
 
 ## 3. Presets
 
-* Presets are the block's **timer profiles** [D] p. 136–137, named with the
-  installer's own profile names, plus a permanent preset for **returning to
-  automatic** (`setTimer/0` — "stops any currently running timer, returns to
-  automatic mode" [D] p. 141).
+* Presets are the block's **timer profiles** [D] p. 136–137 — the library's
+  `Ventilation.presets` (`ventilation_presets(details)` → `VentilationPreset`
+  records: `index`, `name`, `interval_seconds`, `speed_percent`,
+  `speed_changeable`, `mode_ids`, `default_mode`) — named with the installer's
+  own profile names, plus a permanent preset for **returning to automatic**
+  (`command_automatic()` → `setTimer/0` — "stops any currently running timer,
+  returns to automatic mode" [D] p. 141).
 * Selecting a profile sends `setTimer/{interval}/{speed}/{modeId}/{index}` with
   the profile's own interval, its speed (when the profile is allowed to change
-  speed) and its default mode [D]. A profile whose `speed.enabled` is false is
-  still selectable; its speed is then whatever the profile implies on the device.
-* The current preset follows `activeTimerProfile` exactly: **−2** (no timer) →
+  speed) and its default mode, through `Ventilation.command_preset(preset,
+  mode_id=None)` [D]. A profile whose `speed.enabled` is false is still
+  selectable; its speed is then whatever the profile implies on the device
+  (`speed_changeable` says which case this is).
+* The current preset follows `activeTimerProfile` exactly, decoded by the
+  library's `VentilationTimerState` (**−1** manual, **−2** no timer, **−3**
+  someone else is changing settings): **−2** (no timer) →
   the **automatic** preset is active; **−3** (another operator is changing
   settings) → **no preset**; **−1** (a manual timer — the app's or this
   integration's speed write) → no preset, the entity shows the percentage and
@@ -94,27 +116,31 @@ the **same device** — see `sensor.md`.
   `TURN_OFF` is added (mapping to that override, 0 % included per above); if
   it shows a documented stop word, `TURN_OFF` maps there. Either way the
   answer comes from the capture, never from a guess (`F#2`).
-* `turn_on` with no percentage restores the last percentage the integration
-  saw, or the block's own presence minimum (`presenceMin` [D] p. 140) when it
-  never saw one; it never sends a bare `on` (no such command is documented for
-  this family).
+* **There is no `turn_on` behaviour to specify in 1.0**, because the entity
+  advertises neither `TURN_ON` nor `TURN_OFF` (§4, `LC-R.5a-3`). Resolved one
+  way, so the two statements cannot drift: a level request goes through
+  `set_percentage`, which is the timed override of §2 — including a request for
+  0 % — and `turn_on`/`turn_off` are unimplemented service calls on an entity
+  that does not advertise them. If `LC-R.5a-3` adds `TURN_ON` later, its rule is
+  already written down here: restore the last percentage the integration saw, or
+  the block's own presence minimum (`presenceMin` [D] p. 140) when it never saw
+  one, through the same override — and it never sends a bare `on`, because no
+  such command is documented for this family.
 
 ## 5. Readings — sensors, not attributes
 
 The fan entity carries **only** the shared attribute set (`foundation.md` §8)
-and its own domain properties. Decided once, so a parallel wave cannot leave
-these orphaned: every ventilation reading is a **diagnostic sensor** on the
-fan's device, listed here and owned by `sensor.md` (the sensor-platform owner
-registers the rows — this file is the decision, `sensor.md` the inventory):
-
-| Reading | Source state | Evidence |
-|---|---|---|
-| override end (a real datetime) | `overwriteUntil` (0 = no timer) | [D] p. 140 |
-| ventilation reason | `ventReason` (0 = basic is a fact) | [D] p. 138 |
-| airflow mode | `mode` → the name from `details.modes` | [D] p. 136 |
-| presence / absence min and max percentages | `presenceMin/Max`, `absenceMin/Max` | [D] p. 140 |
-| humidity, air quality, indoor/outdoor/target temperature | the matching states | [D] p. 140 |
-| service message | `controlInfo` — JSON `{level 0 ok / 1 error / 2 warning / 3 info, title, desc, link, action{name,cmd}}` | [D] p. 140 |
+and its own domain properties. Decided once, in one place, so a parallel wave
+cannot orphan a reading: **the single inventory of ventilation readings is the
+table in `sensor.md` §2.8**, built by B.11, with the unique id, class, unit and
+enabled flag of every row — including the override end (`overwriteUntil`), the
+reason (`ventReason`), the airflow mode (`mode` → the name from
+`details.modes`), the presence/absence limits, the humidity/air-quality/
+temperature readings and the service message (`controlInfo`); the presence
+input is a binary_sensor (`binary_sensor.md`). This file lists **no** parallel
+table: it is the fan entity's behaviour, and the fan keeps no shadow
+attributes for any of those values. `speed` is the fan's own domain property
+and gets no sensor row (§"one home per reading").
 
 `controlInfo` is the state's name (aioloxone `controls/ventilation.md`
 §States); the older `alarm`/`level` wording is not a state of this control and
@@ -149,6 +175,7 @@ not a fan feature and not an attribute.
 * **Translated preset ids** for the permanent presets (automatic), installer
   strings preserved for the profiles.
 * **One home per reading.** The fan entity hoards no shadow attributes: every
-  ventilation value is either a domain property or a sensor with its own
-  history (§5), so a graph exists for the values that deserve one and no
-  value lives in two places.
+  ventilation value is either a domain property or one row of `sensor.md` §2.8
+  with its own history (§5), so a graph exists for the values that deserve one
+  and no value lives in two places — `speed` on the fan and nowhere else,
+  everything else in the sensor table and nowhere else.

@@ -6,8 +6,10 @@ the weather table, so there is no legacy behaviour to port and no parity record
 — everything below is new. Sources: Structure File v17 `weatherServer` p. 12–13;
 Communicating with the Miniserver v16 p. 22–23 (weather event table and entry
 layout). Library side: aioloxone `docs/spec/controls/weather.md` (`LIB
-weather`: `WeatherServer`, `WeatherField`, `WeatherCondition`,
-`WeatherSnapshot`, `ForecastEntry`, `decode_weather_table`, `STREAM_NAMES`) and
+weather`: `WeatherServer` — with `actual_uuid`, `forecast_uuid` and
+`state_name(uuid)` for the two stream markers — `WeatherField`,
+`WeatherCondition`, `WeatherSnapshot`, `ForecastEntry`,
+`decode_weather_table`) and
 `docs/contract.md` (`WeatherEvent(uuid, last_update, entries)`), read at library
 `main`. Shared rules: `foundation.md`.
 
@@ -53,7 +55,11 @@ Rules that follow from that layout:
   weather`: "the first entry of the `actual` table is the current situation").
   Not "the newest entry of whichever table arrived last": a forecast delivery
   must not overwrite the reading for right now, and the two stream uuids are
-  distinguished by `state_name(uuid)` / `STREAM_NAMES` [D] (`LIB weather`).
+  distinguished by `WeatherServer.state_name(uuid)`, which inverts the
+  section's name→uuid map (`None` for an unknown uuid), with `actual_uuid` and
+  `forecast_uuid` naming the two the entity subscribes to [D]
+  (`LIB weather` §Section decoding). There is no stream-name constant to
+  import: the names are the section's keys and `state_name` is the one accessor.
 * **`last_update` is used as given.** The library's `WeatherEvent.last_update`
   is already the converted table timestamp [contract]; the entity publishes it.
   Converting a value that arrived converted is what makes a card say "updated in

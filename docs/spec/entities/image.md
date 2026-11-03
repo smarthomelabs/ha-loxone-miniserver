@@ -52,10 +52,16 @@ doorbell event keeps `<uuidAction>/bell` (`event.md` §1) and the picture is
 ### 2a. The stamp carries no time zone
 
 `YYYYMMDDHHMMSS` names no zone. It is the Miniserver's own wall-clock reading
-[D] ("Timestamp during ringing"), and which zone that is on the owner's system
-is not among the structure file's documented fields; the library's rule for the
-same stamps is that **no conversion is guessed and the raw strings stay
-authoritative** [I] → `LC-R.5a-7` (`LIB intercom`). So this file does not invent one:
+[D] ("Timestamp during ringing"), and the structure file itself does not name
+the zone in the bell-event field. **The offset does exist elsewhere in the
+document, though**: the `globalStates` section carries `miniserverTime` — "the
+current date, time & UTC-offset of the Miniserver", updating only when the time
+is changed (a DST shift among them) [D] v17 §globalStates, and aioloxone's
+WP-F.12 §7.2 names it as the offset source for exactly this question. It is a
+*state*, not a field of the stamp, so reading it is a subscription and an
+interpretation of its own. The library's rule for the stamps themselves stays:
+**no conversion is guessed and the raw strings stay authoritative**
+(`LIB intercom`). So this file does not invent a zone until the check answers:
 
 * interpreting the stamp as UTC moves the card's "2 hours ago" by the owner's
   offset; interpreting it in the Home Assistant host's zone is wrong whenever
@@ -64,10 +70,12 @@ authoritative** [I] → `LC-R.5a-7` (`LIB intercom`). So this file does not inve
   is published verbatim as the `last_bell_stamp` attribute (a string, no
   interpretation) so an owner who knows their Miniserver's zone can read the
   real time off it;
-* `LC-R.5a-7` asks whose zone the stamps are in and whether the structure file
-  names one anywhere. Only when that answer lands may a named helper convert
-  the stamp once and take `image_last_updated` from it — the change is that one
-  helper plus this paragraph, and the raw attribute stays. A consequence of the
+* `LC-R.5a-7` asks whose zone the stamps are in, and its answer is expected to
+  name `globalStates.miniserverTime`'s offset (or a reason it cannot be used).
+  Only when that answer lands may a **named helper** convert the stamp once —
+  the one place the offset is applied — and take `image_last_updated` from it;
+  the change is that one helper plus this paragraph, and the raw attribute
+  stays. A consequence of the
   current rule is stated plainly: after a reload the card's freshness restarts,
   because the integration genuinely re-observes the picture then.
 
@@ -76,13 +84,16 @@ authoritative** [I] → `LC-R.5a-7` (`LIB intercom`). So this file does not inve
 * **The bytes come from a library operation, not from an integration-side
   HTTP call.** `camimage/…` is a Miniserver file behind the session's
   authentication, so it is fetched through the contract-level file read
-  `fetch_file(path) -> (bytes, content_type)` — the operation aioloxone
-  `WP-F.12` adds to the contract, **not yet merged** at library `main`; that
-  package's prompt records the same requirement (its E-87) and the rule that its
-  result is never logged. Until it lands, **this goal is blocked**: no
-  hand-rolled `aiohttp` call against a Miniserver route in the integration
-  (`AGENTS.md` rule 3), and no half-entity that returns nothing. F.10 pins the
-  merged name here before `WP-B.22` runs.
+  `fetch_file(path) -> (bytes, content_type)` — the operation aioloxone's
+  contract gate lists as **CG-F12-3** (with `MAX_FETCH_BYTES` and the single
+  `file_fetch_url` helper), **not yet applied** at library `main`; the same gate
+  item records that the result is never logged. Until it lands, **this goal is
+  blocked**: no hand-rolled `aiohttp` call against a Miniserver route in the
+  integration (`AGENTS.md` rule 3), and no half-entity that returns nothing.
+  `WP-B.22` also waits on **`LC-F.12-5`** (library-owned: whether the device
+  file routes answer an authenticated HTTP GET in the token form — flip helper
+  `file_fetch_url`), because a `camimage/…` fetch that is not authenticated the
+  way the device expects is a silent 401, not a missing picture.
 * The bytes are published as the image entity's content with the **content type
   the server reports**; no guessing a type from the path (the documented path
   has no extension [D]).

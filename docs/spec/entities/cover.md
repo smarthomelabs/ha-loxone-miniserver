@@ -34,9 +34,13 @@ The sun-automation mode of a jalousie is a **select**, not a cover attribute
   value × 100.
 * A motorised window's `position`: 0 = fully closed, 1 = fully open [D] p. 141 —
   also not inverted.
-* Slats (tilt) are only meaningful for the blind animation type; for shutters,
-  curtains and awnings there is no tilt and the entity must not advertise tilt
-  features.
+* Slats (tilt) are only meaningful for the blind animation type; for every other
+  animation the document names — shutters, curtains — and for any value it does
+  not name there is no tilt and the entity must not advertise tilt features.
+  The document restricts `shadePosition` to "important only for animation
+  0 = blinds" [D] (aioloxone `controls/shading.md` §The animation values the
+  document does not name), and no animation value stands for an awning in either
+  structure-file export, so no row here may claim one.
 * Before the first position report, position and tilt are **unknown** and the
   closed/open flags are unknown too; `is_closed` is not defaulted to "closed".
 * Moving state comes from dedicated states, not from comparing positions:
@@ -58,14 +62,18 @@ The sun-automation mode of a jalousie is a **select**, not a cover attribute
 
 Command words are all [D]: jalousie p. 88–89, gate p. 68–69, window p. 142.
 Position arguments are whole percentages 0–100 on the wire, in each control's
-own orientation: `moveToPosition/{p}` counts 0 = closed, 100 = open [D]
-(window p. 142); the jalousie's `manualPosition` counts 0 = open, 100 = closed
-[D] p. 88–89, hence the complement. **The gate's position command is not
-documented**: `manualPosition` is the Window's word, and the shape offered
-for gates — no inversion, 100 = open — is the one reported working in field
-traffic [I] → `LC-R.5a-5` is the single live check for it (the library's
-`gate_position_command` is the one flip point); until it passes, position
-writes to a gate are refused, only its documented `open`/`close`/`stop` run.
+own orientation: the Window's `moveToPosition/{p}` counts 0 = closed,
+100 = open [D] (window p. 142); the Jalousie's `manualPosition` counts
+0 = open, 100 = closed [D] p. 88–89, hence the complement on the jalousie row
+above. **The gate's position command is not documented at all**:
+`manualPosition` is the *Jalousie's* word and `moveToPosition` is the
+*Window's* — the Gate section documents no position command (aioloxone
+`controls/shading.md` §Gate) — so the shape offered for gates,
+`manualPosition/{p}` with no inversion and 100 = open, is the one reported
+working in field traffic [I] → `LC-R.5a-5` is the single live check for it
+(the library's `gate_position_command(position)` is the one flip point); until
+it passes, position writes to a gate are refused, only its documented
+`open`/`close`/`stop` run.
 
 * A stop is a **stop**: `stop` is documented for all three controls. Re-sending
   the opposite direction instead of stopping moves the object somewhere the user
@@ -85,13 +93,17 @@ writes to a gate are refused, only its documented `open`/`close`/`stop` run.
 * A numeric argument is formatted by the **library's** shared number rule — the
   shortest round-tripping decimal form (`75`, `75.5`), not a local
   three-decimal convention (aioloxone `controls/README.md` §Numbers on the
-  wire). A slat command is **bare**: the library's lamelle builder carries a
-  default sub-percent delta for a repeat-equal command [I → `LC-A.10-1`], and
-  this platform calls it with jitter `0` — the +0.005 default is never used
-  here. Owner decision Q1 (default used): jitter stays banned until
-  `LC-A.10-1` shows the Miniserver actually ignores a repeat-equal slat
-  command; if it does, the answer is a documented library decision, not a
-  perturbed position.
+  wire). A slat command is **bare**: this platform calls the library's
+  module-level builder as `lamelle_command(position, jitter=0)`. The
+  `jitter` parameter exists only on that function (`lamelle_command(position,
+  jitter: float | None = None)` in aioloxone `controls/shading`), not on the
+  control's own `Jalousie.lamelle_command(open_tilt_percent)`, whose default is
+  the library's `0.005` sub-percent delta for a repeat-equal command
+  [I → `LC-A.10-1`]; passing `0` is the documented way to get the bare
+  `manualLamelle/{target}` segment. Owner decision Q1 (default used): jitter
+  stays banned until `LC-A.10-1` shows the Miniserver actually ignores a
+  repeat-equal slat command; if it does, the answer is a documented library
+  decision, not a perturbed position.
 
 ## 4. Features
 
@@ -126,13 +138,19 @@ From `details.animation`, whose values are documented:
 | | 4–5 folding door left/right | `door` |
 | Window | any | `window` |
 
-[D] p. 87 (jalousie), p. 68 (gate). The jalousie table runs 0–5 and has no
-awning row: a value of 6 appears in neither document nor the library's
-`cover_kind` table, so it gets **no device class** — keeping a legacy
-"awning" label for it would be a class nobody can evidence. An unknown or
-missing animation gives no device class rather than a guessed one; an
-animation the document marks as "not supported" must not be mapped to a
-shutter.
+[D] p. 87 (jalousie), p. 68 (gate). The classes are the library's, through
+`cover_kind(animation, gate=False)` / `Jalousie.cover_kind` (aioloxone
+`controls/shading.md` §Jalousie and §The animation values the document does not
+name). The jalousie table runs 0–5 and neither structure-file export contains a
+`6` or the word "awning" anywhere: `cover_kind(6)` is **no class**, exactly like
+every other unnamed value, and `3` — the document's own "Not supported" — is no
+class either, not a shutter. The merged library table still answers
+`CoverKind.AWNING` for 6 (another client's mapping [X]) and a shutter for 3;
+both are retired by the library spec, `CoverKind.AWNING` has no producer in the
+family, and **`LC-F.12-2`** asks whether any real project reports 6 or 3 and
+behind what drive. Until that answer lands, an animation the document does not
+name gets no device class rather than a guessed one — and keeping an "awning"
+label for a drive nobody has identified is the guess this rule forbids.
 
 ## 6. Extra attributes
 
@@ -141,7 +159,7 @@ shutter.
 | Control | Attribute | Meaning |
 |---|---|---|
 | Jalousie | `target_position`, `current_position_loxone_style` | `target_position` is the control's own reported target on the **raw Loxone scale** — a 0…1 number, 0 = fully up, exactly as `targetPosition` streams [D] p. 88; it is *not* a Home Assistant open-percent (that conversion applies only to position and tilt). `current_position_loxone_style` is the same raw scale for the live position |
-| Jalousie, automatic | `automatic_text`, `is_sun_automation_enabled`, `target_position` | from `infoText` and `autoActive` [D] p. 88 — `autoActive` is the library's automation-**run** flag; the sun-automation **mode** marker the select reads is `mode` (`select.md` §3), and the cover never exposes it as an attribute; the leading `is_` is part of the frozen spelling |
+| Jalousie, automatic | `automatic_text`, `is_sun_automation_enabled`, `target_position` | from `infoText` (`Jalousie.auto_text_uuid`) and `autoActive` (`Jalousie.auto_state_uuid`) [D] p. 88: `autoActive` is the sun-automation **state** — the one value the select in `select.md` §3 reads, decoded by `jalousie_auto_mode` — so `is_sun_automation_enabled` is that decoded value rendered as a boolean, not a second stream and not a second helper; the control's `mode` state is **never** read or exposed (aioloxone `controls/shading.md` §Jalousie); the leading `is_` is part of the frozen spelling |
 | Jalousie | `safety_active`, `movement_locked` | booleans from `safetyActive` / `locked` [D] p. 88 |
 | Gate | `prevent_open`, `prevent_close` | booleans from `preventOpen` / `preventClose` [D] p. 68 |
 | Window | `target_position` | from `targetPosition` [D] p. 142 |
@@ -170,7 +188,7 @@ naming questions).
 |---|---|---|
 | Gate honours `stop` (does not reverse) | [D] word, hardware check open | `F#34` |
 | The gate's position command and its orientation (0 = closed vs 100 = open), and the self-close report | [I] | `LC-R.5a-5` (the single id for this question; the library's `gate_position_command` flip lives under its own `LC-A.10-1`) |
-| Whether a repeat-equal slat command is ignored (the only argument for jitter) | [I] | `LC-A.10-1` (library-owned check) |
+| Whether a repeat-equal slat command is ignored (the only argument for jitter; it also decides the Gate's position word and base) | [I] | `LC-A.10-1` (library-owned check) |
 
 ## 8. Improvements
 
@@ -183,9 +201,10 @@ naming questions).
   changed reality and the Miniserver is the authority).
 * **`is_closed` unknown before the first report**, not "closed". A blind that is
   assumed closed will report a false security state.
-* **No jitter on a position argument.** The library builder's default sub-percent
-  lamelle delta is explicitly turned off at the call site (jitter `0`), and no
-  random perturbation is ever added: a value changed to defeat an
+* **No jitter on a position argument.** The library function's default sub-percent
+  lamelle delta is explicitly turned off at the call site
+  (`lamelle_command(position, jitter=0)`), and no random perturbation is ever
+  added: a value changed to defeat an
   unchanged-value check destroys reproducibility (a live check cannot be
   repeated) and makes two identical commands behave differently. If the
   Miniserver really discards a repeat-equal slat command, the fix is a

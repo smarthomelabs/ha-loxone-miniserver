@@ -52,8 +52,8 @@ control's value: the same number must not exist twice on one device.
 
 | Action | Command | Evidence |
 |---|---|---|
-| Set value | the bare value, e.g. `42.5` | [D] both types: "`{number}`"/"`{value}`", "between min and max" |
-| Read value | the control's `value` state | [D] both types |
+| Set value | the bare value, e.g. `42.5`, built by the library's `command_set_value(value)` on the typed control (`Slider`, `ValueSelector`, `UpDownAnalog`) | [D] both types: "`{number}`"/"`{value}`", "between min and max"; builder names aioloxone `controls/inputs.md` §Slider/ValueSelector |
+| Read value | the control's `value` state, decoded by the library's `analog_value` (no marker: every number, negatives included, is a reading) | [D] both types; aioloxone `controls/inputs.md` §Analog values |
 
 * The value is sent as one path segment under the control's address. There is no
   command word in front of it, and there must not be one added (`set/42.5` is not a
@@ -62,12 +62,18 @@ control's value: the same number must not exist twice on one device.
   clamped.** Home Assistant's number platform validates the requested value
   against the entity's own range and raises a translated validation error before
   anything is sent; the integration adds no second clamp and never rewrites a
-  rejected number into a legal one to "make it work" (a command that silently
-  becomes a different command is the defect this rule forbids; the library
-  likewise refuses to put an out-of-range argument on the wire — aioloxone
-  `controls/README.md` §Command construction). When a
-  control publishes no limits, its entity does not exist (§2), so there is
-  never an unvalidated range to write through.
+  rejected number into a legal one to "make it work" — a command that silently
+  becomes a different command is the defect this rule forbids.
+  The library's own rule is the **complement**, and both are quoted correctly
+  here so nobody "fixes" one against the other (aioloxone
+  `controls/inputs.md` §Slider/ValueSelector, `controls/README.md` §Arguments
+  out of range): a number-valued setter is a **continuous scale**, so the
+  library **clamps** to `[min, max]` when both bounds are known and sends the
+  value unclamped when they are not; only **enumerations** (a Radio `{id}`, an
+  irrigation zone) are refused. It is the Home Assistant validation that stops
+  an out-of-range write, and it runs first. When a control publishes no limits
+  its entity does not exist (§2), so there is never an unvalidated range to
+  write through and no reachable clamp path either.
 * The number keeps its last reported value until the `value` state arrives; it does
   not show the requested number as if it were the state. A command that the
   Miniserver rejects is a translated error at the caller, after the reply.

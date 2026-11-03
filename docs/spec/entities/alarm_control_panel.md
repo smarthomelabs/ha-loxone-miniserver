@@ -59,7 +59,7 @@ sits in front of it [D] (`LIB security`):
   nothing documents an entry-delay state on this block. Advertising `pending`
   from an escalation timer would tell an owner their entry delay is running when
   the siren is already scheduled. [D] the state's meaning; the decision not to
-  map it is ours and is recorded here for `WP-B.20` and F.10.
+  map it is ours, it is final, and `WP-B.20` implements exactly this.
 * **`unknown` before the first push** — never `disarmed`. An alarm that shows
   "disarmed" while it is armed is a safety lie, and it is exactly what happens
   after a Home Assistant restart if the state is defaulted. `LC-R.5a-12`
@@ -110,8 +110,8 @@ sits in front of it [D] (`LIB security`):
     `<uuidAction>/quit`, registered in `storage-layout.md` §3, built by
     `WP-B.15`, named "Acknowledge" through `translation_key`;
   * the command builder is the library's `alarm_ack_command()`;
-  * `WP-B.20` builds no `quit` path and `WP-B.15` builds no panel entity, which
-    is the whole hand-off for F.10.
+  * `WP-B.20` builds no `quit` path and `WP-B.15` builds no panel entity: the
+    split is decided here and needs no further alignment step.
 * The movement-only toggle `dismv/{0,1}` [D] p. 29 is **not** exposed as an arm
   action — changing the movement mask is not arming. Its polarity is a live
   question of its own (`LIB security` carries it as `LC-R.2c-1`, open); if a
@@ -144,17 +144,22 @@ sits in front of it [D] (`LIB security`):
   the entity, never logged, never in an event or diagnostics
   (`foundation.md` §10). The secured request itself carries credentials
   (`camera.md` §3), so it is excluded from every capture path too.
-  *Dependency*: the per-command secured write is the contract operation aioloxone
-  `WP-F.12` proposes as `secured_command(cmd, code)` (**unmerged**); at library
-  `main` the secured path belongs to the transport and the contract's fourth
-  operation is the *read* (`secured_details(uuid)`, contract decision 1).
-  `WP-B.20` blocks on that name landing; F.10 pins it.
+  *Dependency*: the per-command secured write is `secured_command(cmd, code)` —
+  the member already on `MiniserverSession` in the interface snapshot, whose
+  contract documentation and error mapping are gate item **CG-F12-2**
+  (aioloxone `docs/rework/reports/WP-F.12.md` §2), **not yet applied** at library
+  `main`. At `main` the contract's documented fourth operation is the *read*
+  (`secured_details(uuid)`, contract decision 1) and the secured write path
+  belongs to the transport. `WP-B.20` blocks until CG-F12-2 is applied — the
+  name this file pins is `session.secured_command(cmd, code)` from
+  `aioloxone.contract`, and no alignment package restates it.
 
 ## 5. Attributes
 
-The eight shared attributes (`foundation.md` §8 — `uuid`, `device_type` with
-the frozen `Alarm` label (`foundation.md` §9), `state_uuid`, `room`,
-`category`, `locked`, `locked_by`, `lock_reason`), plus:
+`foundation.md` §8 is the shared set and the whole answer to "which attributes
+does every entity carry" — no subset is restated here and no member is dropped,
+including `device_type` (frozen to the `Alarm` label, `foundation.md` §9) and
+`state_uuid`. Plus this platform's own:
 
 | Attribute | Value | Unit |
 |---|---|---|
@@ -165,10 +170,11 @@ the frozen `Alarm` label (`foundation.md` §9), `state_uuid`, `room`,
 | `armed_delay` | remaining exit/escalation time, computed from the timestamps when present (`alarm_delay`) | seconds |
 | `armed_delay_total` | the full length of that delay (the deprecated counter on pre-13.0 firmware) [D] p. 27–28 | seconds |
 
-Timestamps meant for a card are rendered as datetimes, not raw numbers; the
-legacy `state_uuid`/`platform` pair is not reproduced beyond the shared set
-(`foundation.md` §8). No code, no password, no secured-detail value is ever an
-attribute.
+Timestamps meant for a card are rendered as datetimes, not raw numbers. The one
+legacy attribute this platform does **not** carry is `platform`: it named the
+legacy integration's own grouping and has no meaning here (the shared
+`device_type` does that job, frozen in `foundation.md` §9). No code, no
+password, no secured-detail value is ever an attribute (`foundation.md` §10).
 
 ## 6. Needs evidence
 

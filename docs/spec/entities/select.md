@@ -20,8 +20,9 @@ cover service cannot do. The scene select sits on the same device as the light i
 
 ### 1.1 Explicitly out: the IntercomV2 "play answer" select
 
-`playTts/{idx}` plays one of the intercom's configured answer texts [D
-`IntercomV2` p. 83; aioloxone `controls/intercom.md` §Commands], but the
+`playTts/{idx}` plays one of the intercom's configured answer texts
+(the library builder `IntercomV2.play_answer_command(index)`) [D `IntercomV2`
+p. 83; aioloxone `controls/intercom.md` §Commands], but the
 control reports **no state** naming which answer played or is playing. A
 select must show a current option, and the only option list this control
 could offer would therefore display whatever the user last asked for — the
@@ -39,7 +40,9 @@ by their output ID, IDs `1`–`16`, **with gaps allowed** (`1,2,5,8` is valid).
   structure file.
 * If the block carries an `allOff` detail with a non-empty name, that name is the
   **first** option [D]: "the name shown when no output is selected". An empty `allOff`
-  string means "selecting none is not an option" [D], so no such entry is offered.
+  string means "selecting none is not an option" [D], so no such entry is offered
+  (no fallback label is invented — the library's option builder `radio_options`
+  applies the same rule, aioloxone `controls/inputs.md` §Radio).
 * Home Assistant requires option labels to be unique; Loxone does not. Duplicate names
   get a numeric suffix (`Stand 1`, then `Stand 1 (2)`) — the suffix is a display
   detail, the command still carries the original ID.
@@ -71,20 +74,36 @@ silently doing nothing.
 
 | Option (translation key → shown text) | Command | Reported as |
 |---|---|---|
-| `off` → "Off" | `NoAuto` | automation state off (`0`) |
-| `auto` → "Auto" | `auto` | automation state on (`1`) |
+| `off` → "Off" | `NoAuto` | `JalousieAutoMode.OFF` |
+| `auto` → "Auto" | `auto` | `JalousieAutoMode.AUTO` |
 | `shade` → "Shade" | `shade` | one-shot action — never the current option |
 
-[D] for all three command words (`Jalousie` p. 87–90).
+[D] for all three command words (`Jalousie` p. 87–90). Writes go through the
+library's single automation-command builder `jalousie_auto_command(mode)`
+(aioloxone `controls/shading.md`), shared with the cover's two actions
+(§"the same helper" below) so the two entry points cannot drift.
 
-* **State source: the control's `mode` state** — the sun-automation marker,
-  decoded *off / auto* by the library (`aioloxone controls/shading.md`
-  §Jalousie: the marker is a 0/1 flag; the one-shot shade has no distinct
-  reported state and is **never** returned). The library helper names are the
-  only names this file uses; the control has no separate automation-state
-  stream, and the integration must not invent a state name. `autoActive` is a **separate**
-  automation-run flag exposed as a cover attribute (`cover.md` §6) and is
-  never this select's source.
+* **State source: the control's `autoActive` state** — the sun-automation
+  marker, read through `Jalousie.auto_state_uuid` and decoded by the library's
+  `jalousie_auto_mode(raw)` into `JalousieAutoMode` (aioloxone
+  `controls/shading.md` §Jalousie, automation row: "the sun-automation *state*
+  is `autoActive`, decoded through the auto-mode view"). The option shown
+  therefore follows `autoActive`, decoded *off / auto*; the one-shot shade has
+  no distinct reported state and is **never** returned as one [D §Jalousie
+  3728-3737 + S].
+* **The control's `mode` state is never read.** The library does not decode it
+  ("ConfigMode, not documented"; the older off/auto reading of it "is fiction
+  and must not return" — aioloxone `controls/shading.md` §Jalousie, `mode`
+  row), so this platform has no reason to name it: no subscription, no
+  attribute, no fallback when `autoActive` is missing. A control whose
+  `states` map has no automation marker yields no select at all
+  (`Jalousie.auto_state_uuid` is `None`), and the integration does not invent a
+  state name to fill the gap.
+* There is no second automation flag to keep apart: the automation-**run**
+  value *is* `autoActive`, and `cover.md` §6 exposes that one value as
+  `is_sun_automation_enabled` on the cover — the same state behind the same
+  helper, not a second stream (older wording that called `autoActive` a
+  separate run flag beside a `mode` marker described the fiction reading).
 * The option list is exactly those three, in that order. `Shade` is a one-shot
   move to the Loxone-computed shade position [D]. **No optimistic option:**
   the current option follows *only* reported `off`/`auto` values — after
@@ -102,9 +121,8 @@ silently doing nothing.
   installed automations may call `select_option` with the legacy English
   option texts; those calls must be flagged, not silently broken.
 * The cover platform's services for the same three actions are in `cover.md`
-  §4; the select is the stateful half, and both must go through one shared
-  command helper (the library's jalousie automation command builder) so they
-  cannot drift apart.
+  §4; the select is the stateful half, and both go through
+  `jalousie_auto_command` so they cannot drift apart.
 
 ## 4. Scene light scene list
 
@@ -125,9 +143,10 @@ them; the current option is the name whose entry matches the reported active sce
 
 ## 5. Attributes
 
-The shared set of `foundation.md` §8 applies to selects exactly as written
-there — all five attributes, `device_type` included; "the complete shared set"
-means no platform drops a member for its own domain. Beyond §8 this platform
+`foundation.md` §8 is the whole answer for this platform too: it names the
+**complete shared set** — the five identity attributes plus §5's three lock
+attributes — and no platform may drop a member of it for its own domain, so
+this file lists no subset and quotes no count. Beyond that set this platform
 adds nothing.
 
 ## 6. Needs evidence
@@ -135,7 +154,7 @@ adds nothing.
 | Question | Tag | Entry |
 |---|---|---|
 | `activeOutput` ID → option mapping and `reset` on hardware | [D] + confirm | `F#28` (control locks) covers the locked case; option mapping is [D] |
-| What the sun-automation marker reports around a `shade` action | [I] | `LC-R.5a-13` |
+| What `autoActive` reports around a `shade` action (nothing, the same value, a transient) | [I] | `LC-R.5a-13` |
 | LightsceneRGB scene numbering, write path, colour authority | [I] | `LC-R.5a-6`, `F#22` |
 | Whether a scene list can hold duplicate names (dedupe suffix) | [I] | `LC-R.5a-11` |
 

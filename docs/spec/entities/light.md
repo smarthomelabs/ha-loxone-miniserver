@@ -85,31 +85,47 @@ becomes an entity of its own; both are excluded from the circuit list.
   not set the state; the state changes when the Miniserver pushes it. [D] the
   Miniserver reports the real level, so assuming one is never necessary.
 * Controller (`LightControllerV2`): on/off is decided by its **active moods**
-  (`activeMoods`, a JSON list of mood ids) [D] p. 95. Mood ids are decoded
-  through the library, which reads the list as **integers** and decodes a
-  numeric string `"7"` as 7 (aioloxone `controls/lighting.md`
-  §LightControllerV2 + README truthiness rule 4); an unparseable list is no
-  information. Off-set comparisons run on the decoded ids — a control must
-  never stay unknown because a firmware spells an id as a string, and a
-  numeric id must never be skipped by a truthiness test (`0` is the off id).
-  * mood id `0` is the off mood — always [D] p. 97 ("The moodID 0 is always
-    'off'");
-  * the off set is **{0, 778}** and the all-on id is **777**: 778 and 777
-    appear in real project mood lists and in no document [O `F#29`] [I the
-    full set → `LC-A.9-1`]; it is one capability table, not code branches;
-  * any active mood that is not an off mood → **on**;
-  * an **empty** list is a real value — "no mood is active" — and is
-    distinct from a list that never arrived (the library's `[]` vs missing
-    rule, aioloxone `controls/README.md` §Value reading 1). One rule for it,
-    matching the `F#29` pass criteria and the library's fallback order:
-    while no mood is active the **circuits have authority** — any reported
-    circuit above 0 → on, even with a master at 0; every reported circuit at
-    0 → off, even with the master above 0 — dimming an already-dark set of
-    circuits does not light a room. Only while no circuit level has ever
-    arrived does the master decide on its own. [I] this reading (upstream
-    saw it as "Stimmung Manuell": the master clears the list while circuits
-    stay lit) → `F#29` / `LC-A.9-1`;
-  * no `activeMoods` received yet → **unknown**, not off.
+  (`activeMoods`, a JSON list of mood ids) [D] p. 95, through the library's
+  decision order `lcv2_is_on(active_moods, master_position, circuit_levels)`.
+  **Mood ids are opaque text tokens, never integers**: `lcv2_mood_id(value)`
+  normalises each element to a string (`7` and `7.0` → `"7"`, `" 7 "` → `"7"`,
+  `"007"` stays `"007"`, `ID1` stays `ID1`; a boolean, a container, a blank
+  string or `None` is no information), every comparison runs on that text with
+  no case folding and no integer coercion, and one element that will not
+  normalise drops the whole read as no information rather than dropping one id
+  (aioloxone `controls/lighting.md` §Mood ids are text tokens). The
+  `int | None` typing in the interface snapshot at library `main` is the older
+  reading: the type change is a documented public-API change with no gate item
+  (WP-F.12's report §6), so this rule is **pending lane** and carries the pin
+  dependency — B.6 must not build its own integer parse in the meantime.
+  Whether firmware 17 streams `ID…` tokens or bare numbers is
+  **`LC-F.12-3`**; `lcv2_mood_id` accepts both, so no rule here waits on it.
+  * mood id `"0"` is the off mood — always [D] p. 97 ("The moodID 0 is always
+    'off'"), a **text** `"0"` and therefore never falsy-skipped;
+  * the off set is **`OFF_MOOD_IDS` = {"0", "778"}** and the all-on id is
+    **`ALL_ON_MOOD_ID` = "777"**: 778 and 777 appear in real project mood
+    lists and in no document [I — `LC-A.9-1`; they are entries of one library
+    capability table of *texts*, not code branches];
+  * any active mood token outside that set → **on**;
+  * the **empty array `[]` and a list that never arrived are the same thing:
+    *no mood information*** (aioloxone `controls/lighting.md` §On-state, step 1
+    and §5.1: the controller reports `[]` after the last mood ended, and
+    circuits are driven without any mood, so `[]` decides nothing — pinned by
+    `ctl-lt-006`/`ctl-lt-007`). There is therefore **no "empty means all moods
+    off" rule and no "missing means unknown" rule**; the decision order falls
+    through, first deciding step wins:
+    1. mood axis — a supplied non-empty array decides as above;
+    2. **circuit levels** — any known circuit level above 0 → **on**; at least
+       one known level and all of them 0 → **off** (an explicit `0.0` decides,
+       it is not absence). So while no mood is active the circuits have
+       authority: any reported circuit above 0 → on even with a master at 0,
+       every reported circuit at 0 → off even with the master above 0 —
+       dimming an already-dark set of circuits does not light a room
+       (`F#29`'s pass criteria; [I] the reading "Stimmung Manuell": the master
+       clears the list while circuits stay lit → `F#29` / `LC-A.9-1`);
+    3. **master level** — same rule as the circuits, consulted only when no
+       circuit level has been reported;
+    4. nothing reported at all → **unknown** (no information).
   A controller without a master brightness circuit must not be read as off
   just because its master level is missing.
 
@@ -158,7 +174,12 @@ Levels are percentages 0–100 on the Loxone side [O] (2026-09-10 baseline sweep
   temperature ever reported (4000, clamped into the range) → `F#13`.
 * Commands [D] p. 55–56: `setBrightness/{value}`, `hsv({hue},{saturation},{value})`,
   `temp({brightness},{temperature})`, value percentages 0–100. Off is
-  `setBrightness/0`. A turn-on produces **one** command, not one per property:
+  `setBrightness/0` — which is **field behaviour, not documentation**: the
+  v17 section words `setBrightness` as "updates the sequencers brightness", so
+  treating `setBrightness/0` as this type's off command is [I] → library
+  `LC-A.9-2` (aioloxone `controls/lighting.md` §ColorPickerV2 commands); the
+  builder emits the segment either way. A turn-on produces **one** command,
+  not one per property:
   colour, temperature and brightness travel together in `hsv()`/`temp()`, so
   there is no ordering problem and no intermediate flicker.
 * `pickerType` decides the class: `Rgb` and `Lumitech` support colour
@@ -172,8 +193,10 @@ Levels are percentages 0–100 on the Loxone side [O] (2026-09-10 baseline sweep
 
 ## 5. LightsceneRGB
 
-Documented facts [D] p. 99: `details.sceneList` is an array of scene names;
-`activeScene` reports the current scene **number**; `color` reports
+Documented facts [D] p. 99: `details.sceneList` is an array of scene names (the
+library accepts an array or an id→name mapping and preserves order —
+`lightscene_scene_lookup(details)`); `activeScene` reports the current scene
+**number**; `color` reports
 `hsv(h, s, v)`; commands are `off` (scene 0, all off), `on` (all on),
 `{sceneNumber}` (activate that scene) and `{sceneNumber}/learn`.
 
@@ -201,8 +224,11 @@ Documented facts [D] p. 99: `details.sceneList` is an array of scene names;
 ## 6. Controller moods
 
 * `moodList` (a JSON array of objects with `name`, `shortName`, `id`, `static`,
-  `used`) drives the mood list [D] p. 95–96; `favoriteMoods` and
-  `additionalMoods` split it into the two visual groups.
+  `used`) drives the mood list, parsed once by the library's
+  `parse_mood_list(raw)` into `Mood` records whose `id` is the normalised mood
+  token (§2) [D] p. 95–96; `favoriteMoods` and `additionalMoods` are mood-id
+  token arrays that split it into the two visual groups. An entry needs a
+  normalisable `id` **and** a string `name`, or the library skips it.
 * Moods are exposed as **effects** on the controller light and as **scene
   entities** (see `scene.md`). Activating an effect sends
   `changeTo/{moodId}` — "this will activate the mood, other moods will be
@@ -214,19 +240,28 @@ Documented facts [D] p. 99: `details.sceneList` is an array of scene names;
 * Several moods can be active at once (mixing is what an installer's logic
   or the Loxone app does on the Loxone side, not something this
   integration ever commands). The reported **effect** is then deterministic:
-  the first entry of `activeMoods` that names a listed mood and is not an
-  off id wins; ids with no match in `moodList` are ignored for display; when
-  only off ids are active there is no effect (the light reads off by §2).
+  the first entry of `activeMoods` that names a listed mood token and is not an
+  off-set token wins; tokens with no match in `moodList` are ignored for
+  display; when only off-set tokens are active there is no effect (the light
+  reads off by §2). Display and activation both address the mood by its
+  normalised token — never by a position in the list, because `setmoodid`
+  renumbers moods and `learn`/`delete` edit the list, so a cached id→name map
+  goes stale on a config change and the structure-changed re-fetch is the
+  refresh (aioloxone `controls/lighting.md` §Mood ids are text tokens).
   [I] whether `activeMoods` arrives in activation order or mood-list order
   decides which of two simultaneously-active moods the dropdown shows →
   `LC-F.8-2`.
-* Turning the controller off sends `changeTo/0` [D] p. 97.
+* Turning the controller off sends `changeTo/0` — the off mood token `"0"`
+  (§2) [D] p. 97.
 * A plain turn-on with no effect and no brightness is **not documented** as a
   command. Intended behaviour, in order: play the "all on" mood when the mood
   list contains it, else the first non-off mood of the list, else `plus`
-  ("changes to the next mood" [D] p. 98). The all-on id is **777** (§2); a
-  mood id of 99 is documented nowhere and must never be sent. [I] the order
-  and the id's meaning on other firmware → `F#29` / `LC-A.9-1`.
+  ("changes to the next mood" [D] p. 98). The whole plan is the library's
+  `lcv2_plain_turn_on_command(mood_list)`, which emits
+  `changeTo/{mood id}` for the token it picked; the all-on token is **"777"**
+  (§2) and a mood id of 99 is documented nowhere and must never be sent.
+  [I] the order and the token's meaning on other firmware → `F#29` /
+  `LC-A.9-1`.
 
 ## 7. Attributes
 
@@ -240,7 +275,8 @@ properties, never attributes.
 
 | Question | Tag | Entry |
 |---|---|---|
-| Off moods other than id 0, manual mode, plain turn-on | [I] | `F#29` |
+| Off moods other than token `"0"`, manual mode, plain turn-on | [I] | `F#29` |
+| Whether firmware 17 streams mood ids as `ID…` tokens or bare numbers (changes only which vectors pin, never a rule) | [I] | `LC-F.12-3` (library-owned) |
 | `activeMoods` ordering when several moods are active (which one the effect shows) | [I] | `LC-F.8-2` |
 | Controller `BRIGHTNESS`: does writing `{pos}` at `details.masterValue` dim the whole controller | [I] | `LC-F.8-1` |
 | Colour-temperature defaults, integer picker types | [I] | `F#13` |
@@ -256,12 +292,15 @@ properties, never attributes.
   or `""` as absent is banned (WP-R §5.1, `N7`). This was a real user-visible
   defect: asking a light for 0 % produced light.
 * **No truthiness on a picker type, mood id, level or colour string.** `0` is a
-  valid picker type; `"0"` is a valid off level; an empty colour string is no
-  information, not colour black.
+  valid picker type; `"0"` is a valid off level; `"0"` as a mood token is the
+  documented off mood — a text token is never "empty" because it starts with a
+  zero; an empty colour string is no information, not colour black.
 * **No optimistic state.** A light does not show the level it was asked for; it
   shows what the Miniserver reports. `available` stays false until then.
-* **Unknown is not off.** A controller shows `unknown` (not off) before its first
-  `activeMoods`, so automations on the light do not fire on a startup replay.
+* **Unknown is not off.** A controller shows `unknown` (not off) until *anything*
+  has been reported — a mood token, a circuit level or the master level — because
+  the decision order's last step is "nothing reported", so automations on the light
+  do not fire on a startup replay.
 * **One command per property change**, no sleep-and-resend sequences and no
   random jitter added to a value to make the Miniserver accept it: if a value is
   discarded, find out why (a repeated identical value is a no-op by design)

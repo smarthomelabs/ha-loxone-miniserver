@@ -4,8 +4,10 @@ Digital inputs, presence detectors, smoke/water detectors, window contacts,
 the ventilation presence input and the plain "virtual state" blocks. Sources:
 Structure File v17 — `InfoOnlyDigital` p. 71, `PresenceDetector` p. 113,
 `SmokeAlarm` p. 120–122, `WindowMonitor` p. 142, `Ventilation` p. 96–97.
-Library side: aioloxone `docs/spec/controls/inputs.md`, `controls/security.md`
-(`LIB security`: `smoke_causes`, `SmokeCause`), `controls/ventilation.md`
+Library side: aioloxone `docs/spec/controls/inputs.md`,
+`controls/access-security.md`
+(`LIB access`, the file that carries the smoke-alarm and presence rules:
+`smoke_causes`, `SmokeCause`, `PresenceDetector`), `controls/ventilation.md`
 (`LIB ventilation`), read at library `main`. Live checks: `F#16` (device-class
 inference, open), `F#23` (presence sub-readings, open), `F#24` (window
 decoding, open).
@@ -120,9 +122,11 @@ Which state is read:
   form of the same fact and carries the *reason* a binary sensor cannot, and a
   second lock-flavoured binary sensor in this platform would run opposite to
   the window contact's `-lock` sensor (on = unlocked, §4) on purpose or by
-  accident. The id therefore stays unregistered (`storage-layout.md` §3 row
-  removed at the F.10 alignment) and B.13 does not build it. A platform that
-  genuinely wants a lock entity registers an id first, through F.10.
+  accident. The id therefore stays **unregistered** — `storage-layout.md` §3
+  carries no `<uuidAction>-locked` row and must not gain one — and B.13 does not
+  build it (`foundation.md` §1.1: an unregistered id is not built). A platform
+  that genuinely wants a lock entity registers the id in `storage-layout.md` §3
+  first, in that file's own change, not in a platform file.
 * `InfoOnlyDigital` (a virtual state, no inherent meaning): infer from the
   block's own on/off texts (`details.text.on` / `details.text.off`) and then
   from the category name, through one table, matched on whole normalised

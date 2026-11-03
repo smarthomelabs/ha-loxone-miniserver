@@ -6,8 +6,13 @@ generation). Sources: Structure File v17 `AudioZoneV2` p. 37–41 and the
 `docs/spec/controls/audio.md` (`LIB audio`: the fiction list, the two
 connection-state tables, `PlayState`, `ZoneAvailability`,
 `accepts_absolute_volume`, `volume_command`, `volume_step_command`,
-`tts_command`, `favourite_command`, `bluetooth_command`, `presence_command`),
-read at library `main`. Checks **still open** in this repository: `F#5`
+`tts_command`, `favourite_command`, `bluetooth_command`, `presence_command`,
+`previous_command`, `next_command`, `PLAY`, `PAUSE`,
+`RESET_BLUETOOTH_PAIRINGS`), read at library `main`. **The names below are the
+shipped interface's** (`docs/provenance/interface/aioloxone/controls/media.pyi`
+and the `AudioZoneV2` methods on it); `controls/audio.md` §Commands spells the
+same builders with a `command_` verb prefix, a naming disagreement inside the
+library that WP-G.11's report hands to the library's audio lane. Where a constant exists, it is cited. Checks **still open** in this repository: `F#5`
 (power), `F#6` (mute), `F#7` (sources), `F#14` (stop) — `LIB audio` restates
 their structure-file findings as facts for the library's own negative pins, and
 this file follows that *documented absence*, not a confirmed live check.
@@ -66,7 +71,14 @@ states [D] p. 39 (`LIB audio` decodes all three):
   moment. So the two connection states are also **two diagnostic sensors on the
   zone's device**, whose state is the human word for the code:
   `online`, `offline`, `not_reachable`, `rebooting`, `initialising`,
-  `updating`, `unknown` (translated, `translation_key`, enum device class):
+  `updating` (translated, `translation_key`, enum device class). **The option
+  list is static and carries no option literally named `unknown`**: a code
+  outside the table, a missing value or a non-numeric payload leaves the
+  sensor's state `None` (Home Assistant's own *unknown* state) rather than
+  inventing an option the code table does not name — the enum options are what
+  the library's state tables contain (`ZoneAvailability`'s
+  `server_online` / `client_online` / `server_rebooting` / `client_rebooting` /
+  `client_updating`, aioloxone `controls/media`), never a fallback label:
 
   | Sensor | Unique id | Reads | Notes |
   |---|---|---|---|
@@ -87,18 +99,20 @@ Only the library's builders, only the documented words [D] p. 39–41
 `"0"` [O, contract], so a word that is not in this table is a silently dead
 button, which is what the fiction list below is a guard against.
 
-| Panel action | Command (library builder) | Evidence |
+| Panel action | Segment (library name: function / `AudioZoneV2` method) | Evidence |
 |---|---|---|
-| Play | `play` (`command_play`) | [D] p. 40: "play (turns the client on if needed)" |
-| Pause | `pause` (`command_pause`) | [D] p. 40 (the document spells `Pause`; words are case-insensitive on the wire [O] `F#27`, the shipped word is lower case) |
-| Stop | `pause` (`command_pause`) | [D absence] no stop command is documented; the substitution is what `F#14` (**open**) is about |
-| Next track | `next` (`command_next`) | [D] p. 40 |
-| Previous track | `prev` (`command_previous`) | [D] p. 39 |
-| Set volume | `volume/<0-100>` (`command_volume`, gated by `accepts_absolute_volume`) | [D] p. 39, `§4` below |
-| Volume up / down one step | `volUp` / `volDown` (`command_volume_step`) | [D] p. 39 |
-| Play a zone favourite | `playZoneFav/<id>` (`command_favourite`) | [D] p. 39 |
-| Speak a text | `tts/<text>[/<volume>]` (`command_tts`) | [D] p. 39 |
-| Bluetooth on / off | `bluetooth/1` / `bluetooth/0` (`command_bluetooth`) | [D] p. 40, since 15.0 |
+| Play | `play` (`PLAY`, `AudioZoneV2.play()`) | [D] p. 40: "play (turns the client on if needed)" |
+| Pause | `pause` (`PAUSE`, `AudioZoneV2.pause()`) | [D] p. 40 (the document spells `Pause`; words are case-insensitive on the wire [O] `F#27`, the shipped word is lower case) |
+| Stop | `pause` (`PAUSE`, `AudioZoneV2.pause()`) | [D absence] no stop command is documented; the substitution is what `F#14` (**open**) is about |
+| Next track | `next` (`next_command()`, `AudioZoneV2.next_track()`) | [D] p. 40 |
+| Previous track | `prev` (`previous_command()`, `AudioZoneV2.previous()`) | [D] p. 39 |
+| Set volume | `volume/<0-100>` (`volume_command(value)` / `set_volume(value)`, offered only when `accepts_absolute_volume(volume_modes)` says yes) | [D] p. 39, `§4` below |
+| Volume up / down one step | `volUp` / `volDown` (`volume_step_command(up=…, volume_modes=…)` / `step_volume(up=…)`) | [D] p. 39 |
+| Play a zone favourite | `playZoneFav/<id>` (`favourite_command(id)` / `play_favourite(id)`) | [D] p. 39 |
+| Speak a text | `tts/<text>[/<volume>]` (`tts_command(text, volume=None)` / `speak(...)`) | [D] p. 39 |
+| Bluetooth on / off | `bluetooth/1` / `bluetooth/0` (`bluetooth_command(enabled=…)` / `bluetooth(enabled=…)`) | [D] p. 40, since 15.0 |
+| Presence on / off — **not** a media-player feature | `presence/on` / `presence/off` (`presence_command(enabled=…)` / `presence(enabled=…)`) | [D] p. 41; offered only when `AudioZoneV2.presence_allowed` (both permission bits) says yes, and then as a **switch** on the zone's device (§the presence bullet below, `switch.md` §1) |
+| Reset bluetooth pairings — **not** a media-player feature | `resetbluetoothpairings` (`RESET_BLUETOOTH_PAIRINGS`, `reset_bluetooth_pairings()`) | [D] p. 41, since 15.0; wipes pairings, so an explicit admin action, never a card button (and not in 1.0 — see the bullet below) |
 
 * **Not offered, and not to be re-added** (the fiction list: these appear in no
   structure-file section and a real Miniserver accepts and sends none of them
@@ -120,9 +134,11 @@ button, which is what the fiction list below is a guard against.
   `resetbluetoothpairings` (15.0+) wipes pairings and needs a confirmation flow
   the entity does not have: **not in 1.0**.
 * **Presence behaviour** (`presence/on` / `presence/off`, since 15.3 [D] p. 41)
-  is offered only when `details.presence` has **both** permission bits set
-  [D] p. 41 (`LIB audio`); it is a switch on the zone's device (`switch.md`,
-  B.14), not a media-player control surface.
+  is offered only when `details.presence` has **both** permission bits set — the
+  library's `AudioZoneV2.presence_allowed` [D] p. 41 (`LIB audio`); it is a
+  **switch on the zone's device**, inventoried in `switch.md` §1 and built by
+  B.14 (decided by WP-G.11 so the row and this claim are the same rule), not a
+  media-player control surface.
 * Every command is awaited and a failure raises a translated
   `HomeAssistantError`; no command sets a state locally (`foundation.md` §3–§4).
 
