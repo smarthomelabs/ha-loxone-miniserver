@@ -1,0 +1,44 @@
+From: WP-F.2 (docs/rework/prompts/WP-F.2-ci-release-governance.md)
+Subject: [PATCH] secrets: allow two prose shapes generic-api-key flags in the history scan
+
+Why: the history scan F.2-secrets-history.patch turns on is honest, and on
+first run it is RED - not on a leak, on two documentation lines about the
+Miniserver key bootstrap (rule generic-api-key, commit a82e92a, files
+.agents/skills/loxone-protocol/reference/transport-and-auth.md and
+docs/rework/research/04-loxone-protocol-and-features.md, both still in
+main). Both are prose misread as an assignment: one ends with an endpoint
+path the rule reads as a credential, the other names a key exchange
+algorithm inside the sentence introducing it. A gate that is
+red on false positives on day one gets ignored, so the placeholder
+allowlist gains exactly these two prose shapes.
+
+Scope: the two exact secret strings added to the existing root allowlist
+(the allowlist matches the secret group, not the line). The next line
+carrying anything else secret-shaped is still reported; the planted
+fake-token proof in docs/rework/reports/WP-F.2.md runs WITH this patch
+applied and still fails. Verified both ways on a scratch clone (report).
+
+.gitleaks.toml is owner-maintained (scripts/guard/guard_paths.sh); that is
+why this is a patch and not a commit. Apply before or with
+F.2-secrets-history.patch - the secrets job runs red without it.
+
+diff --git a/.gitleaks.toml b/.gitleaks.toml
+index 2d5bc15..a11a2d5 100644
+--- a/.gitleaks.toml
++++ b/.gitleaks.toml
+@@ -35,5 +35,13 @@ secretGroup = 1
+ keywords = ["eyj"]
+
+ [allowlist]
+-description = "Redaction placeholders used in fixtures and docs"
+-regexes = ['''(?i)<redacted[^>]*>''', '''(?i)\*\*redacted\*\*''', '''(?i)REDACTED''']
++description = "Redaction placeholders and prose shapes used in fixtures and docs"
++regexes = ['''(?i)<redacted[^>]*>''', '''(?i)\*\*redacted\*\*''', '''(?i)REDACTED''',
++  # WP-F.2 (I-8): protocol docs read like a key assignment to
++  # generic-api-key - they name endpoint paths and algorithms, never a
++  # credential. History scan evidence: two findings, rule generic-api-key,
++  # commit a82e92a; the allowlist matches the secret group, so exactly the
++  # two strings below (an endpoint path in a bootstrap sentence, a key
++  # exchange algorithm named in its own introduction) are let through;
++  # everything else, this rule included, still fails the scan.
++  '''jdev/sys/getcertificate''', '''RSA-PKCS1v1.5-encrypt''']
