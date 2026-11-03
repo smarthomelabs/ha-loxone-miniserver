@@ -16,39 +16,63 @@ use.
 | Shape | Used by | Notes |
 |---|---|---|
 | `<uuidAction>` | The main entity of a control, and any entity whose value stream *is* the control address | `SF17 p. 15`: every control has one action uuid |
-| `<state uuid>` | An entity whose value arrives on a named state stream (`TextState` text, notifications, room-controller sub-readings) | The state uuid is itself a Loxone uuid |
+| `<state uuid>` | An entity whose value arrives on a named state stream (`TextState` text, notifications, room-controller and ventilation sub-readings) | The state uuid is itself a Loxone uuid |
+| `<sub-control uuidAction>` | A control that is a sub-control in Loxone's own tree: a lighting-controller **circuit**, a nested tracker sensor list | The sub-control's own action uuid — Loxone spells circuits `<controller uuid>/AI<n>` — **not** the parent controller's uuid and not one of its state uuids. [D] every (sub-)control carries its own action uuid (`SF17 p. 15`) |
 | `<uuidAction>/mute`, `/bell`, `/answer`, `/scene`, `/sun-auto`, `/up`, `/down` | Sub-entities of one control | Intercom mute/bell/answer, RGB scene select, sun-automation select, rocker sides |
 | `<uuidAction>_override` | The room-controller comfort-override switch | Underscore, not slash: reproduce exactly |
 | `<uuidAction>-code_date`, `-history_date`, `-device_state` | NFC reader diagnostics | |
-| `<uuidAction>-window`, `-state`, `-lock` | Window-contact binary sensor, position sensor, lock sensor | |
+| `<contact uuid>-window`, `-state`, `-lock` | Window-contact binary sensor, position sensor, lock sensor | Keyed on the **contact's** uuid, never on the reporting monitor's `uuidAction` — monitors share contacts, a monitor-keyed id would duplicate entities (`binary_sensor.md` §4); the device rule is one device per contact (§1.2) |
 | `<light-controller uuid>-<mood id>` | One scene per light-controller mood | Mood id as it appears in the mood list (usually a decimal string) |
 | `<serial>-loxone_keep_alive_sensor_uuid` | Hub: last state message received | |
 | `<serial>-loxone_software_version_uuid` | Hub: firmware version | |
 | `<serial>-loxone_traffic_inbound`, `<serial>-loxone_traffic_outbound` | Hub: message rate | the id suffix is `inbound`/`outbound`, not the display direction |
 
 Any new entity the legacy code never had (access reads, camera, weather,
-notifications) picks a **new** suffix and registers it in the new-suffix table,
-so it can never collide with a frozen shape.
+notifications, health) picks a **new** suffix and registers it in the new-id
+table of `storage-layout.md` §3 before the package builds it, so it can never
+collide with a frozen shape and no second spelling can appear.
 
-### 1.2 Devices — frozen identifiers, improving content
+### 1.2 Devices — frozen values, migrating namespace, improving content
 
-* One device per control: identifier `(loxone, <uuidAction>)`. [D] the control
-  uuid is the only stable per-control id.
-* The hub device is `(loxone, <serial>)`, created before the platforms are set
-  up; every control device links to it with `via_device_id`. A device never
-  links to itself.
+* One device per control. The new integration always registers
+  `(loxone_miniserver, <uuidAction>)`, and the hub as
+  `(loxone_miniserver, <serial>)`. [D] the control uuid is the only stable
+  per-control id. **The frozen part is the value, not the namespace**: the
+  takeover rewrites the legacy identifier `(loxone, x)` in place to
+  `(loxone_miniserver, x)` with `async_update_device(new_identifiers=…,
+  new_config_entry_id=…)` — the device id, its area, its labels and its
+  triggers survive the rename (`storage-layout.md` §2/§4). Identifiers from
+  other domains on the same device are kept: the rewritten set is the
+  legacy-domain member plus every foreign one.
+* The hub device is created before the platforms are set up; every control
+  device links to it with `via_device_id`. A device never links to itself.
+  The hub carries `serial_number` (the serial) and `configuration_url` (the
+  Miniserver's own web address) and registers **no MAC or IP connection** —
+  owner decision Q2, taken for this package. Reason: a LAN client can only
+  ever see the MAC of the router on its path when the Miniserver sits behind
+  one, and a wrong connection merges unrelated devices while a missing one
+  merges nothing; a DHCP-discovered entry gets its MAC connection from Home
+  Assistant's own discovery update, which this rule does not fight. (If the
+  owner reverses Q2, the takeover-migration skill must be updated with it.)
+* Window-monitor contacts are devices in their own right: **one device per
+  contact**, keyed by the contact's own uuid and named after the contact —
+  unless the contact shares its uuid with a real control, whose device it
+  then uses (`binary_sensor.md` §4). Every other sub-entity (meter register,
+  presence sub-sensor, ventilation reading) attaches to its **parent
+  control's** device and passes the parent's name and type, so a sub-sensor
+  registered first cannot rename or re-model the shared device.
 * Device `name` = the control's own name from the structure file; `model` = the
   control type string; `suggested_area` = the resolved room name;
-  `manufacturer` = `Loxone`. Sub-entities pass the **parent control's** name and
-  type, so a sub-sensor registered first cannot rename or re-model the shared
-  device.
+  `manufacturer` = `Loxone`.
 * The hub device's `model` comes from the Miniserver type code: `0` →
   `Miniserver (Gen 1)`, `1` → `Miniserver Go (Gen 1)`, `2` → `Miniserver (Gen 2)`,
-  `3` → `Miniserver Go (Gen 2)`, `4` → `Miniserver Compact`, anything else → no
-  model. [I] the code-to-name table is not in the Structure File →
+  `3` → `Miniserver Go (Gen 2)`, `4` → `Miniserver Compact`, anything else →
+  the plain `Miniserver` label (never blank the model a taken-over user
+  already sees). [I] the code-to-name table is not in the Structure File →
   `LC-R.5a-11` (read-only: compare `msInfo.miniserverType` with the label in the
-  Loxone app). `sw_version` = the normalised firmware string. No network
-  connection (MAC/IP) is ever registered for the hub device.
+  Loxone app). `sw_version` = the normalised firmware string. (Legacy devices
+  stored the literal `Miniserver` — `storage-layout.md` §2; a device **model**
+  is free to improve in place, an identifier value is not.)
 * Device identifiers and unique ids must never be empty or `None`: a device
   that cannot be identified silently detaches every entity carrying it.
 
@@ -62,6 +86,32 @@ of a window monitor). If more than half of the judged entries would be removed,
 nothing is removed and the suspicion (a structure file captured mid-upload) is
 logged. [I] the half threshold is a judgement call, not a Loxone fact —
 `LC-R.5a-11` covers confirming it does not fire on a rebuilt house.
+
+### 1.4 Areas — the room follows, the owner wins
+
+The Miniserver room name seeds the device's Home Assistant area, but the
+mapping is not one-way forever. The device registry has no "the owner set
+this" flag on `area_id`, so the integration **remembers the area it last
+applied** per device, in its own persisted, entry-scoped record. On setup and
+on reload, per device:
+
+* the device has no area → apply the room's area (creating it only when the
+  entry's `areas` option allows that, `services-and-events.md` §1) and
+  remember it;
+* the registry still holds exactly what the integration last applied → the
+  room is the truth again: move the device to the room's area and update the
+  record;
+* anything else in the registry → an owner placed that device: never touch
+  its area again.
+
+A taken-over device is treated as machine-placed when its area equals the
+legacy integration's room-derived name (adoption seeds the record with it)
+and as owner-placed otherwise. That the legacy integration's areas were
+named from Loxone rooms is itself a claim about the install, not a recorded
+fact [I] → `LC-F.7-2`, whose registry dump shows the area names a real
+taken-over house carries; until it lands, adoption seeds the record only
+where the equality holds and otherwise leaves every area to the owner. The integration never renames and never
+deletes areas; it only ever chooses which area a device sits in.
 
 ## 2. Naming
 
@@ -83,8 +133,15 @@ logged. [I] the half threshold is a judgement call, not a Loxone fact —
 
 ## 3. State fan-out and availability
 
-* The integration is push-only: `should_poll = False`, `PARALLEL_UPDATES = 0` in
-  every platform.
+* The integration is push-only: `should_poll = False` in every platform.
+  `PARALLEL_UPDATES` is **0 for read-only platforms and 1 for platforms that
+  send commands** — owner decision Q4, taken for this package; every platform
+  package cites this rule instead of stating its own number. Reason: the
+  constant caps how many update calls Home Assistant runs concurrently for a
+  platform; a read-only platform has no per-entity work to serialise, while a
+  command platform's update path carries awaited read-back work (§4) that
+  must not run as a burst against one Miniserver. This is a Home Assistant
+  contract number, not a Loxone claim.
 * Each entity subscribes to exactly the stream uuids it reads, on attach, and
   unsubscribes through the entity's own removal hook — add and remove are
   symmetric, so a reload cannot leak listeners.
@@ -116,13 +173,14 @@ logged. [I] the half threshold is a judgement call, not a Loxone fact —
 * Commands are sent from the event loop; a synchronous service handler must hop
   to the loop rather than touch it from a worker thread (a lost command in that
   window is silent).
-* Arguments that would break the command path are escaped, and only those:
-  `%` first (so an existing escape cannot be confused with a literal), then `/`,
-  `?`, `#`. Non-ASCII text is sent raw. [I] this is the recipe that works on
-  real hardware for text values → `F#31`.
-* A numeric argument is sent with an explicit decimal format, never through a
-  language-level "pretty" number conversion (an unintended exponent or a
-  locale comma is a broken command).
+* **Argument encoding belongs to the library, not here.** The command
+  builders and the transport own the escaping of path arguments and the
+  decimal wire form of numbers (aioloxone `docs/spec/controls/README.md`,
+  "Command construction" and "Numbers on the wire", as published at the
+  pinned release; the text-as-path-segment encoder carries the library's
+  `LC-A.12-4`). The integration passes **raw** values into the library's
+  builders — a second escape on top is a double-encode, and re-implementing
+  protocol details in the integration is out of bounds (AGENTS.md rule 3).
 
 ## 5. Locked controls
 
@@ -158,18 +216,30 @@ empty string means unlocked. [D] `SF17` (locking of controls).
   Fahrenheit; `℃` is Celsius; a bare `°` defers to the Miniserver setting.
 * Percent-like formats that end in `s` (seconds) or carry no type at all are not
   numeric formats and must not be classified by unit.
-* The error sentinel: a numeric state whose value is exactly `-1` means
-  "no reading" and maps to `unknown`, not to −1. [D] the Miniserver's error
-  value; [O] confirmed for meter registers in the 2026-09-10 baseline sweep.
-* Two epochs coexist. The **Loxone epoch** counts from 2009-01-01T00:00:00Z
-  and appears as seconds in override timers [D] p. 74 ("Seconds since 2009")
-  and as the unit of the message centre's `changed` counter: the document
-  calls that one a "Unixtimestamp" [D] p. 15, but the recorded evidence has
-  it on the 2009 epoch in **milliseconds** [O] `F#21` — do not "fix" it to
-  Unix on the strength of the document's wording alone; `LC-R.5a-10` records
-  the raw value. **Unix** time appears where the document says so explicitly,
-  e.g. the NFC reader's `codeDate`/`historyDate` in **milliseconds**
-  [D] p. 90. Mixing the families put a 2026 event in 2065.
+* The error sentinel −1 belongs to the **analog value stream** and nowhere
+  else: the library's analog decoder maps the sentinel −1.0 to "no value"
+  (aioloxone `analog_value` / `LOXONE_ERROR_VALUE`, as documented at its
+  main; the sentinel is defined for the analog scale, and a genuine 0 is a
+  real reading [D]). The integration inherits that decoder and adds no −1
+  rule of its own. Every other numeric state uses **its own** documented
+  sentinel or value table: a timed switch's −1 is "permanently on", a cover
+  direction's −1 is a direction, a −1 kW export is an export power — none of
+  those may become unknown. [I] whether a genuine −1 can arrive on an analog
+  value stream at all (a real −1 °C would read as "no reading") →
+  `LC-F.7-1`.
+* Two epochs coexist, and the contested member is marked as such. The
+  **Loxone epoch** counts from 2009-01-01T00:00:00Z and appears as seconds in
+  override timers [D] p. 74 ("Seconds since 2009"). The message centre's
+  `changed` counter is the disputed one: the document calls it a
+  "Unixtimestamp" [D] p. 15, the older evidence claims 2009-epoch
+  milliseconds, and the check that claim traced to (`F#21`) has its date half
+  **open** — so the base is [I] and the library's `LC-A.12-9` decides it
+  (`LC-R.5a-10` records the raw value alongside). Until a raw sample settles
+  it, nothing is "corrected" on the strength of either wording and no
+  arithmetic runs on an unrecorded value. The NFC reader's
+  `codeDate`/`historyDate` are **Unix milliseconds** [D] p. 90 — with their
+  raw wire format (epoch number vs date string) still open on the library's
+  `LC-A.10-4`. Mixing the families put a 2026 event in 2065.
 
 ## 7. 0/1 and text state decoding — the shared decoder
 
@@ -222,13 +292,17 @@ Every entity carries:
 | `room` | Resolved room name, when known | no |
 | `category` | Resolved category name, when known | no |
 
-These five are the **complete shared set** and the whole answer to "which
-attributes does every entity carry": platform files list only their extras and
-never restate this rule. They stay on the state because users and existing
+These five, together with §5's three lock attributes (`locked`, `locked_by`,
+`lock_reason` — every entity subscribes to `jLocked`, so every entity carries
+them), are the **complete shared set** and the whole answer to "which
+attributes does every entity carry": platform files list only their extras
+and never restate this rule, and no platform may drop one of the eight (a
+file quoting a smaller set is wrong; the `device_type` labels of §9 stay
+frozen with the set). They stay on the state because users and existing
 automations filter on them and the legacy auto-groups were built from
 `device_type` (§9 freezes its label values; `storage-layout.md` §2 lists the
-legacy ones). They are noise in the *recorder* and excluded there — excluding
-from the recorder is not dropping from the state. Legacy entities carried one
+legacy ones). They and the lock trio are noise in the *recorder* and excluded
+there — excluding from the recorder is not dropping from the state. Legacy entities carried one
 more shared attribute, `platform`, repeating what the entity's own domain
 already says; it is the only legacy shared attribute not reproduced.
 `services-and-events.md` §5 points here for compatibility reports.
@@ -274,3 +348,13 @@ migration:
   and the intercom's secured details share one exclusion rule
   (`sensor.md` §6, `storage-layout.md` §5); no code path leads from them to a
   state, attribute, event payload, log line or diagnostic.
+
+## 11. Needs evidence
+
+| Question | Tag | Entry |
+|---|---|---|
+| Whether a genuine −1 can arrive on an analog value stream (the library decoder reads it as "no reading", so a real −1 °C would be unknown) | [I] | `LC-F.7-1` |
+| Miniserver type-code → model table (§1.2) and the half-threshold of §1.3 | [I] | `LC-R.5a-11` (naming/model bundle) |
+| Message-centre `changed` timestamp base (§6) | [I] | library `LC-A.12-9` (`F#21` date half open) |
+| NFC `codeDate`/`historyDate` raw wire format (§6) | [I] | library `LC-A.10-4` |
+| Whether a taken-over house's areas really carry the legacy room names (§1.4 seeding rule) | [I] | `LC-F.7-2` (`storage-layout.md` §3a) |

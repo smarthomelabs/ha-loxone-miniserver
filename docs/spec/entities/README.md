@@ -19,7 +19,7 @@ it", the rule is tagged **[I]** and has a live-check entry in
 
 | File | Covers | Platforms / packages |
 |---|---|---|
-| [`foundation.md`](foundation.md) | Everything every platform shares: identity, naming, devices, state fan-out, commands, locks, units | B.5, all platforms |
+| [`foundation.md`](foundation.md) | Everything every platform shares: identity, areas, naming, devices, state fan-out, commands, locks, units | B.5, all platforms |
 | [`light.md`](light.md) | Lights: light controller and its circuits, dimmers, colour pickers, RGB scenes | B.6 |
 | [`scene.md`](scene.md) | Light moods as scenes | B.7 |
 | [`cover.md`](cover.md) | Blinds/shutters/curtains/awnings, gates, motorised windows, window contacts | B.8 |
@@ -38,7 +38,7 @@ it", the rule is tagged **[I]** and has a live-check entry in
 | [`camera.md`](camera.md) · [`image.md`](image.md) | Intercom video and bell pictures | B.22 |
 | [`weather.md`](weather.md) | Cloud weather feed | B.23 |
 | [`lock.md`](lock.md) · [`valve.md`](valve.md) | Why there is no lock entity; one valve per irrigation zone | B.24 |
-| [`storage-layout.md`](storage-layout.md) | The legacy `loxone` domain's stored data: entry keys, versions, unique ids, device identifiers | C.1, C.3, C.4 |
+| [`storage-layout.md`](storage-layout.md) | The legacy `loxone` domain's stored data: entry keys, versions, unique ids, device identifiers, the legacy entity contract (§3a) | C.1, C.3, C.4, B.30, C.7 |
 | [`services-and-events.md`](services-and-events.md) | Legacy services and event types the compatibility shims must honour | C.6, B.28 |
 
 ## How to read the evidence tags
@@ -60,13 +60,23 @@ Rules the legacy code was the only witness for are **[I]** and carry their
 live-check id in the same line. Older entries already in `LIVE-CHECKS.md`
 (`F#13`–`F#34`, `LC-B.1-1`) are referred to by id rather than duplicated.
 
-**Open [I] rules added by this specification: 18** (`LC-R.5a-1` … `LC-R.5a-18`,
-of which 8 are filed under *Blocking* — they decide what a command sends to
+**Open [I] rules added by this specification: 21** — `LC-R.5a-1` …
+`LC-R.5a-18` (8 filed under *Blocking*: they decide what a command sends to
 hardware or whether an entity can exist at all; inside that group the ids are
-not in numeric order, as the live-check section's intro explains). Roughly
-half of the [I] rules in these files instead point at an existing entry
-(`F#13`, `F#16`–`F#26`, `F#28`–`F#34`); those are listed per file in
-"Needs evidence".
+not in numeric order, as the live-check section's intro explains) plus
+WP-F.7's three: `LC-F.7-1` (whether a genuine −1 can arrive on an analog
+value stream, `foundation.md` §6), `LC-F.7-2` (what an installed legacy
+entity really carries per frozen shape — the record that makes the §3a
+parity oracle independent of the platform specs, `storage-layout.md` §3a)
+and `LC-F.7-3` (the payload keys of a real `loxone_event` / `loxone_nfc_auth`
+sample, `services-and-events.md` §2). Roughly half of the [I] rules in these files
+instead point at an existing entry (`F#13`, `F#16`–`F#26`,
+`F#28`–`F#34`) or at an open **library** entry: the message-centre
+`changed` timestamp base is `LC-A.12-9` and the NFC raw timestamp format is
+`LC-A.10-4` (`F#21`'s date half is open, so the epoch rules in
+`foundation.md` §6 are [I], not [O]); those are listed per file in "Needs
+evidence". Counts here cover WP-F.7's state of these files; F.8/F.9 report any
+ids they add or drop and WP-F.10 restates this line.
 
 ## What the legacy implementation did not have
 
@@ -97,4 +107,4 @@ Loxone document or a live check is tagged **[I]**.
   control's `states` map names each state (`position`, `armed`, `lastuser`, …).
 * **detail** — a static configuration value of a control (`details.min`,
   `details.animation`); it does not change at run time.
-* **hub device** — the Miniserver itself, device identifier `(loxone, <serial>)`.
+* **hub device** — the Miniserver itself, device identifier `(loxone_miniserver, <serial>)` (the takeover rewrites the legacy-domain identifier's domain, never its value — `storage-layout.md` §2).
