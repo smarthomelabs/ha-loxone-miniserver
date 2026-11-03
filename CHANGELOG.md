@@ -49,6 +49,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- The documentation matches the repository again: the platform table names the
+  work packages that build each platform, the install steps describe the release
+  zip as it will be, the prek hook list is the real one, and the guard case
+  script records the `git` global-option spellings it does not yet catch
+  (WP-F.5; I-14, I-15, I-17, I-18).
 - The quality-scale self-check no longer misreports or stays silent: the
   `runtime-data` and `test-before-setup` rules resolve the integration's own
   `async_setup_entry` instead of any module's, so a thin `__init__.py` that delegates
