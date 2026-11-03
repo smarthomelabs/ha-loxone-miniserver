@@ -1,0 +1,137 @@
+From: WP-F.5 (docs/rework/prompts/WP-F.5-docs-and-guard-drift.md)
+Subject: [PATCH] AGENTS.md: B.3's layout, the real coverage gate, an honest
+    CI sentence
+
+`AGENTS.md` is protected, so WP-F.5 records the change here for the owner to
+apply:
+
+    git apply docs/provenance/owner-patches/F.5-agents-md.patch
+    git diff                      # read it
+
+The derived `.github/copilot-instructions.md` is in the same patch, already
+regenerated, so nothing else has to run.
+
+Why (finding I-17: three claims an agent reads before it writes any code):
+
+1. Repository map (lines 32-34). It puts setup/unload/migrate in
+   `__init__.py` and availability in `coordinator.py`. WP-B.3 - the package
+   every later B-WP builds on - prescribes the opposite: `entry.py` holds
+   `async_setup_entry`, `async_unload_entry` and `async_migrate_entry`,
+   `runtime.py` holds `LoxoneRuntime` and the `LoxoneConfigEntry` alias,
+   `devices.py` holds the hub `DeviceInfo`, `__init__.py` is thin and only
+   delegates, and there is no coordinator: availability is one pushed
+   connection signal (quality scale `entity-unavailable`), not a polled
+   update. An agent that trusts the map writes the entry setup into the wrong
+   file, and the quality-scale checks (WP-F.4) reject it for it.
+2. Commands (line 51). "`uv run pytest` - full suite + coverage gate": the
+   gate is not in pytest. `uv run pytest` prints coverage and writes
+   `coverage.json`; `scripts/check_coverage.py` applies the gate (> 95 % per
+   module, 100 % `config_flow.py` and `diagnostics.py`) and is the CI step
+   `coverage-gate`. Two commands, one name, and a green pytest read as a
+   green gate.
+3. CI (lines 59-60). "CI tests the minimum HA from `hacs.json`, the latest
+   and the beta" is not what CI does: every matrix row installs what
+   `pytest-homeassistant-custom-component` pins (2026.10.4), so the floor and
+   the beta are never exercised (I-4, WP-F.3). The replacement states what is
+   true now without waiting for WP-F.3: the versions are the ones listed in
+   `docs/development.md`, and a row that cannot install its version says so
+   instead of silently testing something else. When WP-F.3 lands its matrix,
+   its report's sentence replaces this one (WP-F.5 ran before it, and
+   `docs/rework/reports/WP-F.3.md` did not exist).
+
+The map keeps the lines it has always had (`config_flow.py`, `entity.py`,
+`registry.py`, the thin platforms, the rest); it drops `coordinator.py`
+instead of marking it "none: push only", because a map line describing a file
+the tree must not gain is an invitation to create it.
+
+`.github/copilot-instructions.md` is carried along because it is generated
+from AGENTS.md (Copilot code review reads only that file). It was
+regenerated with `uv run python scripts/sync-agent-files.py` on the patched
+scratch copy, so `agent-files` and `agent-files-test` are green on the first
+commit after the owner applies this: the patch leaves no state its own hooks
+reject.
+
+Format: two lines of context (`git diff -U2`) rather than the `-U1` of
+`guard-bash-push-policy.patch`, because at `-U1` the last hunk of each file
+ends on a blank context line and `end-of-file-fixer` strips a trailing blank
+line from this file - that would cut a line out of the hunk. Blank context
+lines inside the hunks are written without their leading space already, so
+`trailing-whitespace` has nothing to strip here (git reads an empty line in a
+hunk as blank context, verified). `git apply --check` passes on the branch
+base `57901fd` and on `main`, and the applied files are byte-identical to the
+patched copies the patch was cut from (report WP-F.5 §5).
+
+AGENTS.md is not shared with `aioloxone` - the library keeps its own rules -
+so this patch carries no cross-repository constraint. The guard scripts do,
+and WP-F.5 ships no guard patch; see README-F.5.md and the report.
+
+diff --git a/.github/copilot-instructions.md b/.github/copilot-instructions.md
+index 59203c7..bdedcdd 100644
+--- a/.github/copilot-instructions.md
++++ b/.github/copilot-instructions.md
+@@ -47,7 +47,10 @@ legacy `loxone` domain (upstream PyLoxone and its fork).
+ ```
+ custom_components/loxone_miniserver/
+-  __init__.py      setup/unload/migrate; return None, raise ConfigEntry* errors
++  __init__.py      thin; delegates to entry.py; async_setup registers services
++  entry.py         setup/unload/migrate; return None, raise ConfigEntry* errors
++  runtime.py       LoxoneRuntime and the `LoxoneConfigEntry` alias; the one
++                   connection signal (no coordinator: availability is push)
++  devices.py       hub DeviceInfo; B.5 extends it for control devices
+   config_flow.py   user menu, dhcp, reauth, reconfigure, options, takeover
+-  coordinator.py   connection/availability state only
+   entity.py        the one generic LoxoneEntity
+   registry.py      ControlType -> [EntityDescription] table (declarative)
+@@ -66,5 +69,6 @@ LIVE-CHECKS.md     hardware questions (LC-<n>)
+ uv sync && uv run prek install
+ uv run prek run --all-files     # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
+-uv run pytest                   # full suite + coverage gate (>95 % per module, 100 % config_flow/diagnostics)
++uv run pytest                   # full suite; prints coverage and writes coverage.json
++uv run python scripts/check_coverage.py   # the gate: >95 % per module, 100 % config_flow/diagnostics
+ uv run pytest tests/test_x.py -x -q
+ uv run pytest --snapshot-update # only with reviewed .ambr diffs
+@@ -74,6 +78,7 @@ uv run python scripts/sync-agent-files.py   # after editing AGENTS.md
+
+ Ruff target here is py314 (HA's floor): `except A, B:` is valid; do not
+-rewrite or flag it. CI tests the minimum HA from `hacs.json`, the latest and the
+-beta; a green local venv is not enough.
++rewrite or flag it. CI runs the HA versions listed in `docs/development.md`
++(CI matrix); a row that cannot install its version says so; a green local venv
++is not enough.
+
+ ## Home Assistant rules (quality scale ids in brackets)
+diff --git a/AGENTS.md b/AGENTS.md
+index 79eff37..1095b9c 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -30,7 +30,10 @@ legacy `loxone` domain (upstream PyLoxone and its fork).
+ ```
+ custom_components/loxone_miniserver/
+-  __init__.py      setup/unload/migrate; return None, raise ConfigEntry* errors
++  __init__.py      thin; delegates to entry.py; async_setup registers services
++  entry.py         setup/unload/migrate; return None, raise ConfigEntry* errors
++  runtime.py       LoxoneRuntime and the `LoxoneConfigEntry` alias; the one
++                   connection signal (no coordinator: availability is push)
++  devices.py       hub DeviceInfo; B.5 extends it for control devices
+   config_flow.py   user menu, dhcp, reauth, reconfigure, options, takeover
+-  coordinator.py   connection/availability state only
+   entity.py        the one generic LoxoneEntity
+   registry.py      ControlType -> [EntityDescription] table (declarative)
+@@ -49,5 +52,6 @@ LIVE-CHECKS.md     hardware questions (LC-<n>)
+ uv sync && uv run prek install
+ uv run prek run --all-files     # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
+-uv run pytest                   # full suite + coverage gate (>95 % per module, 100 % config_flow/diagnostics)
++uv run pytest                   # full suite; prints coverage and writes coverage.json
++uv run python scripts/check_coverage.py   # the gate: >95 % per module, 100 % config_flow/diagnostics
+ uv run pytest tests/test_x.py -x -q
+ uv run pytest --snapshot-update # only with reviewed .ambr diffs
+@@ -57,6 +61,7 @@ uv run python scripts/sync-agent-files.py   # after editing AGENTS.md
+
+ Ruff target here is py314 (HA's floor): `except A, B:` is valid; do not
+-rewrite or flag it. CI tests the minimum HA from `hacs.json`, the latest and the
+-beta; a green local venv is not enough.
++rewrite or flag it. CI runs the HA versions listed in `docs/development.md`
++(CI matrix); a row that cannot install its version says so; a green local venv
++is not enough.
+
+ ## Home Assistant rules (quality scale ids in brackets)

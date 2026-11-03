@@ -121,16 +121,30 @@ ALLOW_PROTECTED_EDIT=1 git commit -a -m "…"   # the owner only; agents are den
   misses `git` behind a path, `command `, `env `, a backslash and the global options
   that point at another repository. WP-R §7.2 records one such push reaching `main`.
   The patch keeps AGENTS.md rule 10 (no agent push) and ships the opposite policy
-  it floats, commented.
-- **`guard-push-cases.sh`** — the evidence for that patch: 25 command lines fed to
-  the guard as a hook would. Seven fail against today's guard, none after the patch.
-  Run it before and after; it needs no arguments and changes nothing.
+  it floats, commented. Applied at `0a729d0`, so the guard on `main` is the patched
+  one and those spellings pass.
+- **`guard-push-cases.sh`** — the evidence for that patch and for what is still
+  open: 33 command lines fed to the guard as a hook would. Five fail against
+  today's guard — a git global option that does not point at another repository
+  in front of `push`, `-C` or `--no-pager` in front of a tag creation (finding
+  I-15) — and they stay failing, because WP-F.5 ships no guard patch on purpose:
+  `scripts/guard/guard_bash.sh` is byte-identical in `aioloxone` and that file
+  owns the fix (its WP-F.2). Why, and the regeneration recipe, in
+  `README-F.5.md`. Run it before and after any guard change; it needs no
+  arguments and changes nothing.
+- **`F.5-agents-md.patch`** (`AGENTS.md`, plus the generated
+  `.github/copilot-instructions.md`) — the repository map, the coverage command
+  and the CI sentence in AGENTS.md do not match what WP-B.3 delivers, what
+  `scripts/check_coverage.py` is, and what CI actually runs (finding I-17). It
+  carries the regenerated Copilot copy, so the agent-files hooks are green on
+  the first commit after the owner applies it. `README-F.5.md` is its note.
 
-Both patches are cut so they survive the hooks that rewrite files on commit
+Every patch here is cut so it survives the hooks that rewrite files on commit
 (`git apply --check` passes before and after `trailing-whitespace` and
-`end-of-file-fixer` have run), and `scripts/guard/guard_bash.sh` is byte-identical
-in `aioloxone`, which carries its own version of the same fix — see the header note
-about keeping one canonical pattern.
+`end-of-file-fixer` have run). `scripts/guard/` as a whole is byte-identical
+in `aioloxone`, which carries its own version of the push fix — see the header
+note about keeping one canonical pattern, and `README-F.5.md` §2 for why a
+guard pattern is never written in one repository only.
 
 ## Flipping to blocking (WP-R R.4)
 
