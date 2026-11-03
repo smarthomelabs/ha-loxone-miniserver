@@ -1,0 +1,72 @@
+From: WP-F.2 (docs/rework/prompts/WP-F.2-ci-release-governance.md)
+Subject: [PATCH] ci(release): build the HACS zip with scripts/build_release_zip.py
+
+Why (finding I-7): the inline builder wrote entries relative to
+custom_components/, producing loxone_miniserver/manifest.json at the zip
+root. HACS extracts a release zip with extractall into
+custom_components/loxone_miniserver/ (repositories/base.py
+async_download_zip_file, repositories/integration.py localpath), so
+installation yielded custom_components/loxone_miniserver/loxone_miniserver/
+manifest.json and Home Assistant never found the integration.
+
+What: one step replacing the old tag check plus the inline Python. The
+script (added in this package, scripts/build_release_zip.py) writes entries
+relative to the integration directory, skips caches and OS droppings, is
+deterministic (sorted entries, 1980-01-01 timestamps, one normalised file
+mode), takes the output path, and with --check-version refuses to build
+unless the tag names the manifest version (decision D9; the tag push in the
+manifest job still mirrors the same check).
+
+tests/test_release_zip.py builds the zip, extracts it the way HACS does and
+loads the extracted copy as a custom integration on the real hass fixture.
+Non-vacuity: with the old relative_to("custom_components") layout the
+HACS-extract assertion fails (recorded in the commit body of the test).
+
+Apply together with that script (same package); the workflow change has no
+effect until a release is published.
+
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index f4d5535..7bb8b93 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -22,28 +22,19 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3"
+-      - name: Tag equals the manifest version
++      - name: Build loxone_miniserver.zip (tag must equal the manifest version)
+         run: |
+-          TAG="${GITHUB_REF#refs/tags/v}"
+-          MANIFEST="$(python -c 'import json,os;print(json.load(open(os.environ["INTEGRATION"]+"/manifest.json"))["version"])')"
+-          echo "tag=v${TAG} manifest=${MANIFEST}"
+-          test "${TAG}" = "${MANIFEST}"
+-      - name: Build loxone_miniserver.zip
+-        run: |
+-          # hacs.json declares zip_release with this filename; the zip holds the
+-          # integration folder at its root (loxone_miniserver/...), no
+-          # custom_components/ prefix.
+-          python - <<'PY'
+-          import os, pathlib, zipfile
+-          src = pathlib.Path("custom_components/loxone_miniserver")
+-          name = "loxone_miniserver.zip"
+-          skip = {"__pycache__", ".mypy_cache", ".ruff_cache"}
+-          with zipfile.ZipFile(name, "w", zipfile.ZIP_DEFLATED) as z:
+-              for path in sorted(src.rglob("*")):
+-                  if path.is_file() and not skip & set(path.parts):
+-                      z.write(path, path.relative_to("custom_components"))
+-          print(name, pathlib.Path(name).stat().st_size, "bytes")
+-          PY
++          # hacs.json declares zip_release with this filename. HACS unpacks
++          # the asset with extractall INTO custom_components/loxone_miniserver/
++          # (hacs repositories/base.py async_download_zip_file), so the
++          # integration's own files must sit at the zip root - manifest.json
++          # at the top, not under a loxone_miniserver/ prefix. The old inline
++          # builder wrote paths relative to custom_components/, which nested
++          # the integration one directory too deep and Home Assistant found
++          # no integration (finding I-7). The script asserts the tag against
++          # the manifest version first (decision D9) and writes the archive
++          # deterministically (sorted entries, fixed timestamps).
++          python scripts/build_release_zip.py loxone_miniserver.zip --check-version "${GITHUB_REF#refs/tags/v}"
+       - name: Attach to the release
+         env:
+           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,86 @@
+From: WP-F.2 (docs/rework/prompts/WP-F.2-ci-release-governance.md)
+Subject: [PATCH] governance: add a DCO workflow for pull requests
+
+Why (finding I-10): scripts/guard/_lib.sh names "the DCO check" among the
+binding gates; no workflow enforced any `Signed-off-by:`. AGENTS.md rule 11
+already requires a human signature on every commit, so the gate matches a
+rule the repository states - it only never checked it.
+
+What: .github/workflows/dco.yml, on `pull_request` only (pushes to main are
+explicitly out of its scope, see the header comment and
+docs/decisions/F.2-branch-protection.md). For every non-merge commit in
+base..HEAD it reads the Signed-off-by trailers and fails with an ::error::
+when one is missing or names neither the author's name nor the author's
+e-mail (case-insensitive substring match, the DCO app's rule). No third-party
+actions: git trailers and bash only.
+
+Agents never add Signed-off-by trailers (AGENTS.md rule 11); this workflow
+tells the human when one is missing. It is self-contained and costs nothing
+while the repository is private; it starts enforcing the moment pull requests
+flow.
+
+diff --git a/.github/workflows/dco.yml b/.github/workflows/dco.yml
+new file mode 100644
+index 0000000..e77fd13
+--- /dev/null
++++ b/.github/workflows/dco.yml
+@@ -0,0 +1,59 @@
++name: DCO
++
++# Developer Certificate of Origin gate (WP-F.2, finding I-10: the guards
++# cited "the DCO check" while no such workflow existed). A pull request fails
++# when any of its commits lacks a `Signed-off-by:` trailer naming the commit's
++# author (name or e-mail, case-insensitive - the DCO app's matching rule).
++# The trailer is the human's: agents never add it (AGENTS.md rule 11), so a
++# red line here means "a human must sign", never "an agent must rewrite".
++#
++# Scope: pull requests only. Pushes to main are out of its reach - while the
++# repository is private on the free plan GitHub offers no protection to gate
++# them with (docs/decisions/F.2-branch-protection.md), and the human merge is
++# the gate there.
++
++on:
++  pull_request:
++
++permissions:
++  contents: read
++
++concurrency:
++  group: dco-${{ github.workflow }}-${{ github.ref }}
++  cancel-in-progress: true
++
++jobs:
++  dco:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v7
++        with:
++          fetch-depth: 0
++      - name: Every commit carries a Signed-off-by from its author
++        run: |
++          set -uo pipefail
++          base="${{ github.event.pull_request.base.sha }}"
++          fail=0
++          shopt -s nocasematch
++          while IFS=$'\t' read -r -d '' sha name email; do
++            signs="$(git show -s --format='%(trailers:key=Signed-off-by,valueonly=true)' "$sha")"
++            if [ -z "${signs//[[:space:]]/}" ]; then
++              echo "::error::${sha:0:10} has no Signed-off-by trailer (author: $name <$email>)"
++              fail=1
++              continue
++            fi
++            ok=0
++            while IFS= read -r line; do
++              line="${line#"${line%%[![:space:]]*}"}"
++              if [ -n "$line" ]; then
++                case "$line" in
++                  *"$name"*|*"$email"*) ok=1 ;;
++                esac
++              fi
++            done <<< "$signs"
++            if [ "$ok" = 0 ]; then
++              echo "::error::${sha:0:10} Signed-off-by names no author ($name <$email>)"
++              fail=1
++            fi
++          done < <(git log -z --no-merges --format='%H%x09%an%x09%ae' "$base..HEAD")
++          exit "$fail"

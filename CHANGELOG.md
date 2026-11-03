@@ -10,6 +10,16 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The CI and release gates of WP-F.2: `scripts/build_release_zip.py`
+  builds the HACS zip with the integration's files at the archive root
+  (deterministic, tag checked against the manifest version; I-7), tested by
+  loading the HACS-extracted copy on the real `hass` fixture, and
+  `docs/provenance/owner-patches/` gains patches that give CI a library
+  checkout that runs (I-1), a secret scan that really reads history (I-8),
+  an honest skip for HACS validation while the repository is private (I-9),
+  a `CODEOWNERS`, a DCO workflow and the honest statement of which gates
+  bind today (I-10) — setup and apply order in
+  `docs/provenance/owner-patches/README-F.2.md`.
 - The entity behaviour specification (`docs/spec/entities/`): prose, platform by
   platform, for what the integration must do — the identity and naming a takeover has
   to reproduce, the Loxone state and command names behind every entity, and an evidence

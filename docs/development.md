@@ -102,7 +102,9 @@ homeassistant>=2026.11, bump the pin in `pyproject.toml` and
   venv), `latest` (uv.lock as committed), `beta` (weekly schedule or manual
   dispatch, `continue-on-error: true`).
 - `lint` (ruff, ruff-format, full prek), `typing` (mypy), `translations`,
-  `hassfest`, `hacs`, `agent-files`, `secrets` (gitleaks), `manifest`
+  `hassfest`, `hacs` (skipped with a notice while the repository is
+  private), `agent-files`, `secrets` (gitleaks over the whole history, via
+  the manual-stage `gitleaks-history` hook), `manifest`
   (exact `aioloxone==x.y.z` pin; on tags, tag == manifest version).
 - Coverage: `coverage.json` is uploaded per matrix row; the gate script
   (`scripts/check_coverage.py`, every module > 95 %, `config_flow.py` and
@@ -110,15 +112,26 @@ homeassistant>=2026.11, bump the pin in `pyproject.toml` and
 
 ### aioloxone in CI
 
-Jobs that run `uv sync` check `smarthomelabs/aioloxone` out to `../aioloxone`
-(`env.AILOXONE_REPO` / `env.AILOXONE_REF`) because uv's `[tool.uv.sources]`
-path is relative to the project root. **Switch-over:** while aioloxone has
-no release, `AILOXONE_REF: main`; once `v0.1.0` (or the version in
-`manifest.json` `requirements`) is tagged, set `AILOXONE_REF: v<that
-version>` and keep it equal to the pin from then on. If the side-by-side
-checkout path ever upsets the runner, check out to `aioloxone-src` inside
-the workspace and run `scripts/link-aioloxone.sh "$GITHUB_WORKSPACE/aioloxone-src"`
-before `uv sync` (then `UV_FROZEN` must be dropped for that job).
+Jobs that run `uv` check out **both** repositories side by side inside the
+runner workspace - `ha-loxone-miniserver/` and `aioloxone/` - and run every
+step with `working-directory: ha-loxone-miniserver` (`env.AIOLOXONE_REPO` /
+`env.AIOLOXONE_REF` steer the library checkout). uv's `[tool.uv.sources]`
+path `../aioloxone` is relative to the project root, so it resolves to the
+sibling directory the runner actually holds. (Until WP-F.2 the jobs checked
+the library out to `path: ../aioloxone`, which actions/checkout refuses:
+outside the workspace root is not a legal target - finding I-1.) The library
+is private (D3), so the checkout authenticates with the read-only repository
+secret `AIOLOXONE_READ_TOKEN` and falls back to `github.token` while it is
+unset; once the library is public the secret can be deleted. Owner setup:
+`docs/provenance/owner-patches/README-F.2.md`. **Switch-over:** while
+aioloxone has no release, `AIOLOXONE_REF: main`; once `v0.1.0` (or the
+version in `manifest.json` `requirements`) is tagged, set
+`AIOLOXONE_REF: v<that version>` and keep it equal to the pin from then on.
+
+The release zip is built by `scripts/build_release_zip.py` (entries
+relative to the integration directory, so HACS's `extractall` layout works;
+deterministic; `--check-version` ties the tag to the manifest version),
+covered by `tests/test_release_zip.py`.
 
 ### hassfest locally
 

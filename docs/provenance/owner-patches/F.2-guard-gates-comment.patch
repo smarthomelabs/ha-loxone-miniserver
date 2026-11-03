@@ -1,0 +1,43 @@
+From: WP-F.2 (docs/rework/prompts/WP-F.2-ci-release-governance.md)
+Subject: [PATCH] guard: state which gates are actually in force (I-10)
+
+Why (finding I-10): the comment named "prek, CI, branch protection,
+CODEOWNERS and the DCO check" as the binding gates. Of those, only prek and
+CI existed: no CODEOWNERS, no DCO workflow, and GitHub returns HTTP 403 for
+branch protection and rulesets on a private free-plan repository ("Upgrade to
+GitHub Pro or make this repository public to enable this feature." -
+docs/decisions/F.2-branch-protection.md). A guard that overstates its gates
+teaches people to trust a gate that is not there.
+
+What: the comment now states what binds (prek, CI), what the owner can apply
+(F.2-codeowners.patch, F.2-dco.patch - comment and patches land in this
+package, docs/provenance/owner-patches/), and why branch protection is not a
+gate yet. Comment text only; behaviour unchanged.
+
+Cross-repository note: scripts/guard/_lib.sh is byte-identical in aioloxone
+(F-QUEUE 2026-11-02 keeps the guard scripts identical). The owner should
+apply the same edit there, or regenerate one copy from the other, so the two
+do not drift - see README-F.2.md.
+
+diff --git a/scripts/guard/_lib.sh b/scripts/guard/_lib.sh
+index 69bd568..f3aa44b 100644
+--- a/scripts/guard/_lib.sh
++++ b/scripts/guard/_lib.sh
+@@ -7,8 +7,15 @@
+ #   Claude Code: {"tool_name": ..., "tool_input": {...}, "stop_hook_active": ...}
+ #   Copilot:     {"toolName": ..., "toolArgs": "<json string>"}
+ #   OpenCode:    the plugin in .opencode/plugins/guard.ts sends {"tool": ..., "args": {...}}
+-# These scripts are a convenience layer. The binding gates are prek, CI,
+-# branch protection, CODEOWNERS and the DCO check.
++# These scripts are a convenience layer. Binding today: prek and CI. The
++# gates this comment used to list as binding - branch protection, CODEOWNERS
++# and the DCO check - did not exist when WP-F.2 audited them (finding I-10).
++# CODEOWNERS and the DCO workflow ship as owner patches beside this file
++# (docs/provenance/owner-patches/F.2-codeowners.patch, F.2-dco.patch) and
++# bind once applied; GitHub answers HTTP 403 for branch protection and
++# rulesets while the repository is private on the free plan, so until that
++# changes the human reviewing each merge is the gate
++# (docs/decisions/F.2-branch-protection.md).
+
+ GUARD_PAYLOAD="$(cat)"
+ export GUARD_PAYLOAD

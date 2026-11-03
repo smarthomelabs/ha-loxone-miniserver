@@ -1,0 +1,307 @@
+From: WP-F.2 (docs/rework/prompts/WP-F.2-ci-release-governance.md)
+Subject: [PATCH] ci: check the library out beside the integration and run jobs in it
+
+Why (finding I-1, docs/rework/reports/REVIEW-2026-11-02-int-code.md; failing
+runs 41356865129 and scheduled 41445356815): every job that needs aioloxone
+ran a second actions/checkout with `path: ../aioloxone`. A checkout may only
+write inside the workspace, so the runner refused with
+
+    Repository path '/home/runner/work/ha-loxone-miniserver/aioloxone' is not
+    under '/home/runner/work/ha-loxone-miniserver/ha-loxone-miniserver'.
+
+lint, typing, test (all three rows), agent-files, secrets and provenance died
+before `uv sync`. On top of that the library repository is private (decision
+D3) and the env vars were spelt AILOXONE_*.
+
+What: in every job that runs `uv` (lint, typing, test, agent-files, secrets,
+provenance) the integration is checked out into ha-loxone-miniserver/ and
+smarthomelabs/aioloxone beside it into aioloxone/, so uv's `[tool.uv.sources]`
+path `../aioloxone` resolves relative to the project as the sibling the
+runner actually holds. All run steps execute with working-directory
+ha-loxone-miniserver; setup-uv looks in the same place; the coverage.json and
+provenance/ artefact paths gain the prefix. AILOXONE_* become AIOLOXONE_*.
+
+Credential (owner step 1 of README-F.2.md): the library checkout authenticates
+with the read-only repository secret AIOLOXONE_READ_TOKEN and falls back to
+github.token while the secret is unset, so nothing changes on the day the
+library goes public. When the checkout fails anyway, the new "Explain a
+failed aioloxone checkout" step prints a ::error:: naming that secret instead
+of leaving the bare checkout error as the only trace.
+
+hassfest, hacs, translations and manifest keep their single default-path
+checkout: they never touch the library.
+
+Verified: `git apply --check` on main; actionlint on a scratch repository
+with the patch applied (report docs/rework/reports/WP-F.2.md). WP-F.3's
+matrix patch is generated on top of this one - apply this first.
+
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index bfe0db6..e5ee580 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -23,12 +23,21 @@ env:
+   PYTHON_VERSION: "3.14"
+   INTEGRATION: custom_components/loxone_miniserver
+   # uv resolves aioloxone from ../aioloxone (pyproject [tool.uv.sources]), so
+-  # jobs that run `uv sync` check the library out there. Until aioloxone 0.1.0
+-  # is tagged, use main; flip AILOXONE_REF to the tag matching the manifest
+-  # pin at the switch-over (docs/development.md "aioloxone in CI").
+-  # smarthomelabs: decision D3 (2026-11-01).
+-  AILOXONE_REPO: smarthomelabs/aioloxone
+-  AILOXONE_REF: main
++  # every job that needs the library checks BOTH repositories out side by side
++  # in the workspace -- ha-loxone-miniserver/ and aioloxone/ -- and runs its
++  # steps with working-directory ha-loxone-miniserver, where ../aioloxone is
++  # the sibling directory. The old second checkout with `path: ../aioloxone`
++  # was refused by actions/checkout ("Repository path ... is not under ...",
++  # finding I-1): outside the workspace root is not a legal checkout target.
++  # Until aioloxone 0.1.0 is tagged, use main; flip AIOLOXONE_REF to the tag
++  # matching the manifest pin at the switch-over (docs/development.md
++  # "aioloxone in CI").
++  # smarthomelabs: decision D3 (2026-11-01). The library is private, so the
++  # library checkout authenticates with the read-only repository secret
++  # AIOLOXONE_READ_TOKEN; unset, it falls back to github.token, which starts
++  # working the day the library goes public (README-F.2.md, owner step 1).
++  AIOLOXONE_REPO: smarthomelabs/aioloxone
++  AIOLOXONE_REF: main
+
+ jobs:
+   # ---------------------------------------------------------------------------
+@@ -36,17 +45,30 @@ jobs:
+   # ---------------------------------------------------------------------------
+   lint:
+     runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: ha-loxone-miniserver
+     steps:
+       - uses: actions/checkout@v7
+-      - name: Check out aioloxone at ../aioloxone (uv source path)
++        with:
++          path: ha-loxone-miniserver
++      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
++        id: aioloxone
+         uses: actions/checkout@v7
+         with:
+-          repository: ${{ env.AILOXONE_REPO }}
+-          ref: ${{ env.AILOXONE_REF }}
+-          path: ../aioloxone
++          repository: ${{ env.AIOLOXONE_REPO }}
++          ref: ${{ env.AIOLOXONE_REF }}
++          path: aioloxone
++          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
++      - name: Explain a failed aioloxone checkout
++        if: failure() && steps.aioloxone.outcome == 'failure'
++        run: |
++          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
++          exit 1
+       - uses: astral-sh/setup-uv@v7
+         with:
+           python-version: ${{ env.PYTHON_VERSION }}
++          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
+       - run: uv sync --group test
+       - name: ruff check
+         run: uv run --no-sync ruff check --output-format=github .
+@@ -60,17 +82,30 @@ jobs:
+   # ---------------------------------------------------------------------------
+   typing:
+     runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: ha-loxone-miniserver
+     steps:
+       - uses: actions/checkout@v7
+-      - name: Check out aioloxone at ../aioloxone (uv source path)
++        with:
++          path: ha-loxone-miniserver
++      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
++        id: aioloxone
+         uses: actions/checkout@v7
+         with:
+-          repository: ${{ env.AILOXONE_REPO }}
+-          ref: ${{ env.AILOXONE_REF }}
+-          path: ../aioloxone
++          repository: ${{ env.AIOLOXONE_REPO }}
++          ref: ${{ env.AIOLOXONE_REF }}
++          path: aioloxone
++          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
++      - name: Explain a failed aioloxone checkout
++        if: failure() && steps.aioloxone.outcome == 'failure'
++        run: |
++          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
++          exit 1
+       - uses: astral-sh/setup-uv@v7
+         with:
+           python-version: ${{ env.PYTHON_VERSION }}
++          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
+       - run: uv sync --group test
+       - name: mypy --strict
+         run: uv run --no-sync mypy
+@@ -83,6 +118,9 @@ jobs:
+   # ---------------------------------------------------------------------------
+   test:
+     runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: ha-loxone-miniserver
+     continue-on-error: ${{ matrix.ha == 'beta' }}
+     strategy:
+       fail-fast: false
+@@ -90,15 +128,25 @@ jobs:
+         ha: [min, latest, beta]
+     steps:
+       - uses: actions/checkout@v7
+-      - name: Check out aioloxone at ../aioloxone (uv source path)
++        with:
++          path: ha-loxone-miniserver
++      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
++        id: aioloxone
+         uses: actions/checkout@v7
+         with:
+-          repository: ${{ env.AILOXONE_REPO }}
+-          ref: ${{ env.AILOXONE_REF }}
+-          path: ../aioloxone
++          repository: ${{ env.AIOLOXONE_REPO }}
++          ref: ${{ env.AIOLOXONE_REF }}
++          path: aioloxone
++          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
++      - name: Explain a failed aioloxone checkout
++        if: failure() && steps.aioloxone.outcome == 'failure'
++        run: |
++          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
++          exit 1
+       - uses: astral-sh/setup-uv@v7
+         with:
+           python-version: ${{ env.PYTHON_VERSION }}
++          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
+       - run: uv sync --group test
+       - name: Select Home Assistant (${{ matrix.ha }})
+         run: |
+@@ -149,7 +197,7 @@ jobs:
+         if: always()
+         with:
+           name: coverage-ha-${{ matrix.ha }}
+-          path: coverage.json
++          path: ha-loxone-miniserver/coverage.json
+           if-no-files-found: ignore
+
+   # ---------------------------------------------------------------------------
+@@ -203,17 +251,30 @@ jobs:
+   # ---------------------------------------------------------------------------
+   agent-files:
+     runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: ha-loxone-miniserver
+     steps:
+       - uses: actions/checkout@v7
+-      - name: Check out aioloxone at ../aioloxone (uv source path)
++        with:
++          path: ha-loxone-miniserver
++      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
++        id: aioloxone
+         uses: actions/checkout@v7
+         with:
+-          repository: ${{ env.AILOXONE_REPO }}
+-          ref: ${{ env.AILOXONE_REF }}
+-          path: ../aioloxone
++          repository: ${{ env.AIOLOXONE_REPO }}
++          ref: ${{ env.AIOLOXONE_REF }}
++          path: aioloxone
++          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
++      - name: Explain a failed aioloxone checkout
++        if: failure() && steps.aioloxone.outcome == 'failure'
++        run: |
++          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
++          exit 1
+       - uses: astral-sh/setup-uv@v7
+         with:
+           python-version: ${{ env.PYTHON_VERSION }}
++          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
+       - run: uv sync --group test
+       - name: Generated files are current
+         run: uv run --no-sync python scripts/sync-agent-files.py --check
+@@ -231,19 +292,31 @@ jobs:
+   # ---------------------------------------------------------------------------
+   secrets:
+     runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: ha-loxone-miniserver
+     steps:
+       - uses: actions/checkout@v7
+         with:
+           fetch-depth: 0
+-      - name: Check out aioloxone at ../aioloxone (uv source path)
++          path: ha-loxone-miniserver
++      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
++        id: aioloxone
+         uses: actions/checkout@v7
+         with:
+-          repository: ${{ env.AILOXONE_REPO }}
+-          ref: ${{ env.AILOXONE_REF }}
+-          path: ../aioloxone
++          repository: ${{ env.AIOLOXONE_REPO }}
++          ref: ${{ env.AIOLOXONE_REF }}
++          path: aioloxone
++          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
++      - name: Explain a failed aioloxone checkout
++        if: failure() && steps.aioloxone.outcome == 'failure'
++        run: |
++          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
++          exit 1
+       - uses: astral-sh/setup-uv@v7
+         with:
+           python-version: ${{ env.PYTHON_VERSION }}
++          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
+       - run: uv sync --group test
+       - name: gitleaks (history)
+         run: uv run --no-sync prek run gitleaks --all-files
+@@ -281,21 +354,34 @@ jobs:
+   # ---------------------------------------------------------------------------
+   provenance:
+     runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: ha-loxone-miniserver
+     continue-on-error: true # report-only until WP-R R.4 (see the block above)
+     env:
+       REF_URL: ${{ vars.PROVENANCE_REFERENCE_URL }}
+       REF_REV: ${{ vars.PROVENANCE_REFERENCE_REV }}
+     steps:
+       - uses: actions/checkout@v7
+-      - name: Check out aioloxone at ../aioloxone (the gate scripts live there)
++        with:
++          path: ha-loxone-miniserver
++      - name: Check out aioloxone beside the integration (the gate scripts live there)
++        id: aioloxone
+         uses: actions/checkout@v7
+         with:
+-          repository: ${{ env.AILOXONE_REPO }}
+-          ref: ${{ env.AILOXONE_REF }}
+-          path: ../aioloxone
++          repository: ${{ env.AIOLOXONE_REPO }}
++          ref: ${{ env.AIOLOXONE_REF }}
++          path: aioloxone
++          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
++      - name: Explain a failed aioloxone checkout
++        if: failure() && steps.aioloxone.outcome == 'failure'
++        run: |
++          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
++          exit 1
+       - uses: astral-sh/setup-uv@v7
+         with:
+           python-version: ${{ env.PYTHON_VERSION }}
++          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
+       - name: Citation lint (report-only)
+         run: |
+           mkdir -p provenance
+@@ -332,7 +418,7 @@ jobs:
+         if: always()
+         with:
+           name: provenance-reports
+-          path: provenance/
++          path: ha-loxone-miniserver/provenance/
+           if-no-files-found: warn
+
+   # ---------------------------------------------------------------------------
