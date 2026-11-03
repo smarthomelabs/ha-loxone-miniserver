@@ -1,11 +1,11 @@
 {
   "domain": "loxone_miniserver",
   "name": "Loxone Miniserver",
-  "codeowners": [
-    "@alxzndr"
-  ],
   "categories": [
     "hubs_protocols.building_automation"
+  ],
+  "codeowners": [
+    "@alxzndr"
   ],
   "config_flow": true,
   "dhcp": [
