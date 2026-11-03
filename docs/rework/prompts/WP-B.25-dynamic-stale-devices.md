@@ -4,8 +4,8 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.25-dynamic-stale-devices` off `main` |
-| Depends on | WP-B.5 (merged); WP-A.7 (`StructureChanged` event), WP-A.8 (`structure.diff`), WP-A.6 (`LoxAPPversion3` check and cache hooks) |
-| Runs in parallel with | platform WPs B.6–B.24, B.29, C.1 (file-disjoint: this WP owns `dynamic.py`, `structure_cache.py`, `tests/dynamic/`) |
+| Depends on | WP-B.5 (merged); WP-A.7 (`StructureChanged`), WP-A.8 (`structure.diff`), WP-A.6 (`LoxAPPversion3` check and cache hooks); library item **CG-F12-7** (`session.structure` re-read path + `structure_store` seam) applied to `contract.md` and implemented on library `main`; library live check **`LC-F.12-4`** (whether a Config deploy pushes the structure — it gates any refresh interval, never this package's push path) |
+| Runs in parallel with | platform WPs B.6–B.24, B.29, C.1 (file-disjoint: this WP owns `dynamic.py`, `stale.py`, `structure_cache.py`, the area record store, `tests/dynamic/`, plus its documented one-line touches to `__init__.py` and `entity.py`) |
 | Size | M (≈ 2 days) |
 | Owner | none |
 
@@ -30,20 +30,34 @@ and `stale-devices`; `docs/rework/research/02-ha-best-practices.md` §1
 New, changed and removed Loxone controls appear in Home Assistant without
 a restart or reload (proposal §5.1 item 4):
 
-1. When `aioloxone` reports `StructureChanged` (a new `lastModified` on
-   reconnect, or a push of `globalStates.modifications`), the integration
-   diffs the old and new structure and **adds** entities for new controls
+1. When `aioloxone` reports `StructureChanged` (which carries only
+   `last_modified`; the structure itself is re-read through
+   `session.structure` — CG-F12-7's re-read path), the integration diffs
+   the old and new structure (`aioloxone.structure.diff` →
+   `StructureDiff(added, removed, changed, last_modified_changed)`) and
+   **adds** entities for new controls
    through the stored platform callbacks, **updates** changed controls
    (name, room → device name/area unless the user changed them; states map
    → re-subscription), and **removes** devices and entities of controls that
    are gone.
-2. Stale-device removal also runs at setup against the loaded structure,
-   with a safety share: if more than half of the integration's
-   devices would go, remove nothing and raise a repair issue instead.
+2. Stale-object cleanup also runs at setup against the loaded structure,
+   exactly per `foundation.md` §1.3: an entry is judged by whether a Loxone
+   uuid appears **anywhere** in the structure file, ids compared
+   **case-insensitively**; if **more than half** of the judged entries would
+   go, remove nothing and **log** the suspicion — no repair issue (a
+   mid-upload structure is not something the owner can fix, and a
+   user-fixable problem is the bar for repairs).
+   **Takeover skip (G.10/K-17):** registry entries relocated by a takeover
+   are exempt until that entry's `takeover_review` issue resolves — order
+   adopt → review → cleanup.
 3. `async_remove_config_entry_device` lets the user delete a device that
-   is no longer in the structure (and refuses one that is).
-4. The structure file is cached per entry in `.storage`, so a restart with
-   an unchanged `LoxAPPversion3` skips the download (R4 S13).
+   is no longer in the structure, refuses one that is — and **always
+   refuses the hub device** (the hub is identity, not a control).
+4. The structure file is cached per entry in `.storage` through the
+   library's cache seam (CG-F12-7: `structure_store=` injected as a
+   `StructureStore`, re-reads through `session.structure`), so a restart
+   with an unchanged `LoxAPPversion3` skips the download; the same store
+   is what the C-packages use at first setup.
 
 ## Inputs
 
@@ -86,9 +100,9 @@ B.3 `dynamic.py` stubs (`async_watch_structure`,
 `platform_setup` (entity construction per control), `registry`,
 `devices.control_device_info`, `claim_unique_id`; A.8
 `aioloxone.structure.diff(old, new) -> StructureDiff(added, removed,
-changed, last_modified)`; A.7 `StructureChanged(structure, last_modified,
-reason)`; A.6 structure-cache hooks (e.g. `cached_structure=` /
-`on_structure_loaded=` arguments; use what A.6 exported).
+changed, last_modified_changed)`; A.7
+`StructureChanged(last_modified)` + `session.structure` (CG-F12-7); A.6
+`structure_store=` / `StructureStore` cache seam (CG-F12-7).
 
 ## Deliverables
 
@@ -109,17 +123,29 @@ reason)`; A.6 structure-cache hooks (e.g. `cached_structure=` /
     deploy): 5 s, owned task, cancelled on unload.
 - `stale.py`: `async_remove_stale(hass, entry, structure)` used at setup
   (called from `async_watch_structure`) and after a diff; the safety share
-  constant `STALE_REMOVAL_MAX_SHARE = 0.5` and the reason in its comment;
-  issue `stale_removal_skipped` (translated, `config_entry_id=`).
+  constant `STALE_REMOVAL_MAX_SHARE = 0.5` and the reason in its comment
+  ([I] judgement call per `foundation.md` §1.3; `LC-R.5a-11` covers
+  confirming it on a rebuilt house); **over-threshold is one log line, not
+  a repair** — no issue is raised and no issue strings exist for it; and
+  the takeover exemption (entries of a takeover whose `takeover_review`
+  issue is unresolved are skipped).
 - `__init__.py`: `async_remove_config_entry_device(hass, entry, device:
   dr.AnyDeviceEntry) -> bool` delegating to `stale.py` (true only when no
-  identifier of the device is in the current structure).
-- `structure_cache.py`: `Store(hass, 1, f"{DOMAIN}.structure.{entry_id}")`
-  holding `{"last_modified": …, "structure": <raw dict>}`; loaded before
-  bootstrap and handed to the client; saved after a download; removed in
+  identifier of the device is in the current structure; the **hub device is
+  always refused**).
+- The **area record store** (`foundation.md` §1.4): the per-device
+  last-applied room name, persisted, entry-scoped, written in the same step
+  that sets `area_id`; plus a **seeding API for C.3** — a named function
+  C.3 calls to seed the record for taken-over devices whose area equals the
+  legacy room-derived name (adopt → seed → review → cleanup).
+- `structure_cache.py`: the `StructureStore` implementation over
+  `Store(hass, 1, f"{DOMAIN}.structure.{entry_id}")`
+  holding `{"last_modified": …, "structure": <raw dict>}`; injected as the
+  session's `structure_store=`; saved after a download; removed in
   `async_remove_entry`. The raw structure holds no secrets but holds the
   project; never log it.
-- `strings/en/dynamic.json`: issue texts; `strings/en/entry.json`
+- `strings/en/dynamic.json`: texts this WP still shows (none for stale
+  removal — that is a log line); `strings/en/entry.json`
   untouched.
 - `quality_scale.yaml`: flip `dynamic-devices`, `stale-devices`.
 
@@ -127,16 +153,18 @@ reason)`; A.6 structure-cache hooks (e.g. `cached_structure=` /
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| `jdev/sps/LoxAPPversion3` returns the `lastModified` of the current structure; download only on change | [D] | R4 §2.4 step 5 | library (A.6) + `structure_cache.py` | `LC-B.25-1` (read-only): owner compares `LoxAPPversion3` before and after a Loxone Config "save to Miniserver" without changes |
-| `globalStates.modifications` changes when the program changes | [D] Structure File §globalStates | R4 §2.9 | library event → `async_handle_structure_changed` | `LC-B.25-2`: owner adds a virtual input in Config, deploys, and watches the HA entity appear within 30 s (no HA restart) |
-| The structure file is the complete list of controls, so automatic removal is safe | [D] rule page | R2 §1 `stale-devices` | `stale.py` | – |
-| Remove nothing when > 50 % would go (a partial structure during a Miniserver update) | [I] safety choice | `foundation.md` §1 (devices) plus this package's ADR | `STALE_REMOVAL_MAX_SHARE` | – |
+| `jdev/sps/LoxAPPversion3` returns the `lastModified` of the current structure; download only on change | [D] | `foundation.md` §3 (structure watch) | library (A.6) + `structure_cache.py` | `LC-I.B25-1` (read-only): owner compares `LoxAPPversion3` before and after a Loxone Config "save to Miniserver" without changes |
+| `globalStates.modifications` changes when the program changes | [D] Structure File §globalStates | `foundation.md` §3 | library event → `async_handle_structure_changed` | `LC-I.B25-2`: owner adds a virtual input in Config, deploys, and watches the HA entity appear within 30 s (no HA restart) |
+| The structure file is the complete list of controls, so automatic removal is safe | [D] rule page | `foundation.md` §1.3 | `stale.py` | – |
+| Remove nothing when > 50 % would go, and **log** the suspicion (no repair) | [I] safety choice | `foundation.md` §1.3 | `STALE_REMOVAL_MAX_SHARE` | – |
+| Takeover-moved entries exempt until `takeover_review` resolves | D | `foundation.md` §1.3, `storage-layout.md` §4 | `stale.py` exemption | – |
 
 ## Tests (real `hass`, fake Miniserver)
 
-- Setup with the fixture, then the fake server serves a structure with
+- Setup with the fixture, then push a structure with
   one added control (`loxapp3_with("dynamic_added")`) and a new
-  `lastModified`, and pushes `globalStates.modifications`: within the
+  `lastModified` through the harness fake (`harness.fake.add_handler`) and
+  fire `StructureChanged`: within the
   debounce the new entity exists, with its device, without a reload (count
   `async_setup_entry` calls).
 - A removed control: its device and entities are gone; the registry has
@@ -144,15 +172,23 @@ reason)`; A.6 structure-cache hooks (e.g. `cached_structure=` /
 - A renamed control: device name follows; a user-renamed device keeps
   `name_by_user`; a user-set area is kept.
 - Changed states map (new state uuid): the entity follows the new uuid
-  after `feed()`.
-- Setup with 60 % of devices missing: nothing removed, issue raised.
+  after `harness.push`.
+- Setup with 60 % of devices missing: nothing removed, **one log line**, no
+  repair issue created.
+- Stale sweep skips entries recorded as takeover-moved while the entry's
+  `takeover_review` issue is unresolved (order adopt → review → cleanup).
+- A uuid appearing only as data in the structure (e.g. a window-contact
+  list) counts as present; comparison is case-insensitive.
 - `async_remove_config_entry_device`: refused for a present control,
-  allowed for a missing one.
+  refused for the hub, allowed for a missing one.
 - Cache: second setup with an unchanged `lastModified` does not request
-  `data/LoxAPP3.json` (assert on the fake server's request log); changed
-  `lastModified` downloads again.
-- **Non-vacuity proof:** skip the `added` branch; drop the safety share;
-  ignore `name_by_user`; always download the structure. Each must fail a
+  `data/LoxAPP3.json` (assert on `harness.sent`); changed
+  `lastModified` downloads again and `session.structure` re-reads.
+- **Non-vacuity proof:** skip the `added` branch; remove anyway above the
+  safety share; raise a repair instead of logging; ignore `name_by_user`;
+  delete takeover-moved entries while `takeover_review` is open;
+  case-sensitive id comparison;
+  always download the structure. Each must fail a
   named test; record in commit bodies.
 
 ## Documentation
@@ -160,14 +196,15 @@ reason)`; A.6 structure-cache hooks (e.g. `cached_structure=` /
 - `CHANGELOG.md` `## Unreleased`: new Loxone blocks appear without a
   restart; removed ones disappear; prose voice.
 - `docs/integration.md` "Data updates": one paragraph on structure changes
-  (C.9 polishes).
-- `LIVE-CHECKS.md`: `LC-B.25-1`, `LC-B.25-2`.
+  (append rule: your own section only; C.9 polishes).
+- `LIVE-CHECKS.md`: `LC-I.B25-1`, `LC-I.B25-2`.
 
 ## Out of scope
 
 Selective import exclusions (B.26 consumes the same machinery and must be
-respected: an excluded control is never added; read B.26's option key if
-it has merged, otherwise leave a TODO naming B.26), the duplicate-uuid
+respected: an excluded control is never added; the option key is
+**`excluded`** — declared by B.4 per `storage-layout.md` §1, read, never
+created here), the duplicate-uuid
 guard (C.4), child devices (D13).
 
 ## Rules
@@ -198,7 +235,6 @@ uv run python scripts/check_coverage.py --report
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

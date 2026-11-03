@@ -4,8 +4,8 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.26-unsupported-selective-import` off `main` |
-| Depends on | WP-B.4, WP-B.5 (merged); best after most platform WPs, so the generated page is meaningful (it regenerates anyway) |
-| Runs in parallel with | WP-B.27 (B.27 owns `subentry_flow.py`; this WP owns the options step) and WP-B.28, all in wave 9a; C.2 and C.3 run in waves 9b/9c, not with this WP |
+| Depends on | WP-B.4, WP-B.5 (merged), and library item **CG-F12-9** (the serialisation redaction hook) applied to `contract.md` and implemented on library `main`; best after most platform WPs, so the generated page is meaningful (it regenerates anyway) |
+| Runs in parallel with | WP-B.27 (B.27 owns `subentry_flow.py`; this WP implements B.4's declared selective-import step, it owns no new step) and WP-B.28, all in wave 9a; C.2 and C.3 run in waves 9b/9c, not with this WP |
 | Size | M (≈ 2 days) |
 | Owner | **D18** selective-import default (if unanswered: import everything; the preview offers exclusions) |
 
@@ -30,17 +30,25 @@ tolerant of unknown types"), §3 (the catalogue: what is supported);
 
 1. **Unsupported controls are visible, not dropped.** Every control (and
    visualised sub-control) whose type has no schema gets one diagnostic
-   sensor, **disabled by default**, named by translation key
-   (`unsupported_control`, placeholder `type`), with state = the Loxone
+   sensor **on the control's own device**, **disabled by default**, named
+   by translation key (`unsupported_control`, placeholder `type`), unique
+   id `<uuidAction>-unsupported` (the frozen bare `<uuidAction>` is never
+   used — `storage-layout.md` §3; pre-registered by B.5, no
+   `unique_ids.py` edit), with state = the Loxone
    type and attributes listing its state names (not values). Controls with
    `type == ""` (do not visualise, R4 §2.9) are skipped silently.
-2. **One repair issue per entry** (`unsupported_controls`, not fixable,
-   severity warning, `config_entry_id=`) listing the unsupported types with
-   counts, and a link to a **copyable, redacted structure snippet** per type
-   (states names, details keys and value types, no names, rooms, uuids or
-   values beyond enums) so a user can paste it into a "new control type"
-   issue.
-3. **Selective import with a preview** (options step `import`): a list of
+2. **No repair issue** (`services-and-events.md` §4): unsupported types go
+   to **diagnostics plus one debug log line** per type (the diagnostics
+   export lists the types with counts and a **copyable, redacted structure
+   snippet** per type — state names, details keys and value types, no
+   names, rooms, uuids or values beyond enums — so a user can paste it into
+   a "new control type" issue). Redaction goes through the **library's
+   redaction hook** (CG-F12-9, pending gate) — no local `TO_REDACT` list,
+   no anonymiser.
+3. **Selective import with a preview**: the options step comes from **B.4's
+   declared field** (B.4 creates the step and the `excluded` key per
+   `storage-layout.md` §1 — B.26 fills the schema and honours it, never
+   adds a step or key): a list of
    the Miniserver's controls grouped by room and type, with counts of the
    entities each would create; the user unchecks rooms, types or single
    controls; the exclusion set is stored in options; excluded controls get
@@ -88,28 +96,31 @@ enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.5 `registry.unmatched_controls`, `platform_setup`, `ControlSchema`;
-B.4 `options_flow.OPTION_STEPS`; B.25 `dynamic.py` (must respect the
+B.4 `options_flow.OPTION_STEPS` (declares the selective-import step and the
+`excluded` key — B.26 fills it, never adds to it); B.25 `dynamic.py` (must
+respect the
 exclusion set: add one call `selective.is_excluded(entry, control)` where
 B.25 builds entities; if B.25 is not merged yet, add the check to
-`platform_setup` only and note it); A.8 `Structure` (rooms, categories),
-A.15 anonymiser (`aioloxone.cli.anonymise` or as exported).
+`platform_setup` only and note it); A.8 `Structure` (rooms, categories);
+the library's redaction hook (CG-F12-9) — **not** the CLI anonymiser.
 
 ## Deliverables
 
 - `unsupported.py`: schema `UNSUPPORTED_SCHEMA` (platform sensor,
   `entity_category=DIAGNOSTIC`, `entity_registry_enabled_default=False`,
-  unique id `<uuidAction>` — check it cannot collide with a supported
-  entity of the same platform: unsupported types have no sensor schema by
-  definition, but a type that later gains a sensor schema would reuse the
-  id; document that this is intended: the entity is adopted by the real
-  schema and its registry entry kept), `async_update_unsupported_issue(hass,
-  entry, structure)`, `structure_snippet(control) -> str` (JSON, shape only).
-  `sensor.py` imports `unsupported.SCHEMAS` the same way it imports
-  `energy`/`health` (one line; B.11 owns `sensor.py` otherwise).
+  unique id `<uuidAction>-unsupported` (`storage-layout.md` §3 — never the
+  bare `<uuidAction>`, pre-registered by B.5), on the control's own
+  device), `structure_snippet(control) -> str` (JSON, shape only, redacted
+  through the library hook). `sensor.py` already carries B.5's pre-wired
+  import of `unsupported.SCHEMAS` — **do not edit `sensor.py`** (B.11 owns
+  it); `async_update_unsupported_debug(structure)` emits the one debug
+  line per type and contributes the diagnostics section.
 - `selective.py`: option key `excluded` (`{"rooms": [...], "types":
   [...], "controls": [...]}` of uuids/type names), `is_excluded(entry,
   control) -> bool`, `preview(structure, schemas) -> list[PreviewRow]`.
-- `options_flow.py`: register step `import` in `OPTION_STEPS`; a
+- `options_flow.py`: **no new step or key** (B.4 declared the selective
+  step and `excluded` per `storage-layout.md` §1 — README §2 freezes it);
+  implement the step's schema and handler: a
   multi-select per room and per type, plus a "single controls" step for
   controls inside included rooms/types (keep it to two pages); the preview
   text lists entity counts.
@@ -119,9 +130,10 @@ A.15 anonymiser (`aioloxone.cli.anonymise` or as exported).
   `LIVE-CHECKS.md` IDs from the schema's `live_checks` field: add an
   optional `live_checks: tuple[str, ...] = ()` and `notes: str = ""` to
   `ControlSchema`, a small edit to B.5's dataclass, documented).
-- `strings/en/unsupported.json`, `strings/en/options.json` additions for
-  the `import` step (B.4 owns the file: add only the `import` subtree),
-  `icons/unsupported.json`.
+- `strings/en/unsupported.json`, `icons/unsupported.json` — **your own
+  fragments** (README §2, one fragment per package): the entity names and
+  the config/options subtree for your step both live here; never edit B.4's
+  `config`/`options` fragments.
 - `tests/unsupported/`, `tests/selective/`, `tests/docs/test_supported_page.py`.
 
 ## Semantics and evidence
@@ -136,8 +148,10 @@ A.15 anonymiser (`aioloxone.cli.anonymise` or as exported).
 ## Tests (real `hass`, fake Miniserver)
 
 - Fixture overlay with two unknown types (`Sauna`, `MyFutureType`) and one
-  `type: ""`: two disabled diagnostic sensors exist, none for `""`; the
-  issue lists both types with counts; the snippet contains no uuid, name,
+  `type: ""`: two disabled diagnostic sensors exist on their controls'
+  devices (ids `…-unsupported`), none for `""`; the entry's diagnostics
+  list both types with counts and snippets; one debug log per type; no
+  repair issue is created; the snippet contains no uuid, name,
   room or serial (regex over the snippet against the fixture values).
 - Options `import`: exclude a room → reload → its controls have no
   entities and their devices are gone; include it again → back; the
@@ -146,15 +160,18 @@ A.15 anonymiser (`aioloxone.cli.anonymise` or as exported).
 - `docs/supported-controls.md` up to date (`gen_supported.py --check`).
 - **Non-vacuity proof:** create entities for `type == ""`; leave the room
   name in the snippet; ignore the exclusion set in `platform_setup`;
+  raise an `unsupported_controls` repair issue;
   hand-edit the generated page. Each must fail a named test; record in
   commit bodies.
 
 ## Documentation
 
 - `CHANGELOG.md` `## Unreleased`: unsupported blocks show up as disabled
-  diagnostics with a repair; choose which blocks to import; prose voice.
+  diagnostics listed in the entry's diagnostics; choose which blocks to
+  import; prose voice.
 - `docs/integration.md`: "Supported functionality" links
-  `supported-controls.md`; "Configuration options" gains the import step.
+  `supported-controls.md`; "Configuration options" gains the import step
+  (append rule: your own rows only).
 
 ## Out of scope
 
@@ -189,7 +206,6 @@ uv run python scripts/check_coverage.py --report
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
