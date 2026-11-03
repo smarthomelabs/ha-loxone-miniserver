@@ -220,15 +220,14 @@ with tests:
 | `<uuidAction>/zone<id>` | irrigation valve | B.24 |
 | `<uuidAction>/quit` | alarm-acknowledge button (command word `quit`) | B.15 |
 | `<uuidAction>/mute` | smoke-alarm siren-mute button | B.15 |
-| `<uuidAction>/confirm` | smoke-alarm confirm button | B.15 |
 | `<uuidAction>/ack-filter-change` | ventilation filter-change acknowledge button (command word `ackFilterChange`) | B.15 |
 | `<uuidAction>-cause_<name>` | smoke-alarm cause sensor, one per reported cause | B.13 |
 | `<uuidAction>-locked` | lock-state diagnostic sensor | B.13 |
 | `<uuidAction>-unsupported` | unsupported-control diagnostic sensor (never the bare `<uuidAction>` — that is a frozen shape) | B.26 |
-| `<uuidAction>-link_<subentry-id>` | value-link diagnostic sensor, one per Home Assistant config subentry (the subentry id is stable across reloads) | B.27 |
+| `<uuidAction>-link_<subentry-id>` | value-link diagnostic sensor, one per link; the config-subentry id is stable across reloads, and a package that stores more than one link per subentry appends that link's own key | B.27 |
 | `<serial>-health_<key>` | Miniserver health diagnostic, one per `/jdev/sys/info` key | B.29 |
 
-The four B.15 button ids follow the existing `<uuidAction>/<key>` convention
+The three B.15 button ids follow the existing `<uuidAction>/<key>` convention
 with the key derived from the command word; a distinct `uuidAction` per
 control keeps `<uuidAction>/mute` (smoke button) apart from the frozen
 intercom-mute switch id. **Arbitration (E-19):** WP-F.7 registered exactly the
@@ -253,11 +252,27 @@ registry move.
 ## 3a. Legacy entity contract (units, classes and precision as installed)
 
 What the installed legacy integration put on each frozen shape: domain, unit,
-device class, state class, display precision, enabled-by-default. B.30 builds
-its `entity_contract` parity data **from this table** and C.7 tests taken-over
-entities against it — never against the platform specs, so a platform change
-that would corrupt long-term statistics fails here instead of in every
-taken-over home (E-22). Two rules govern the table:
+device class, state class, display precision, enabled-by-default. This table is
+the takeover's parity oracle: B.30 builds its `entity_contract` parity data
+from it and C.7 tests taken-over entities against that, never against the
+platform specs, so a platform change that would corrupt long-term statistics
+fails here instead of in every taken-over home (E-22).
+
+**Where the values come from.** One row rests on recorded evidence: the meter
+registers (`actual` → power/measurement, `total` → energy/total_increasing)
+[O] 2026-09-10 baseline sweep. Unit and precision are read off the control's
+printf format, which is documented [D] `SF17`, and a main entity's domain
+follows the frozen shapes in §3. **Everything else in this table is a claim
+about what an installed legacy entity looks like, tagged [I] and settled by
+`LC-F.7-2`**, where the owner dumps a running legacy install's entity registry
+read-only and records the real values per frozen shape. When that record lands
+the record wins: B.30 generates `entity_contract.json` from the dump, the rows
+here are corrected to match it, and an unrecorded row may not be used to
+reject a taken-over entity. That is what keeps the oracle independent of the
+specs the code follows — a table copied out of the platform specs would prove
+nothing, which is exactly the hole E-22 reports.
+
+Three rules govern the table:
 
 * **Statistics columns are sticky.** The unit, device class and state class of
   a *moved* entity stay at the legacy value — owner decision Q5, taken as
@@ -266,6 +281,10 @@ taken-over home (E-22). Two rules govern the table:
   **takeover-visible** below and needs an owner-approved `declared_exceptions`
   entry before C.7 may accept the change. New entities (new-id table) follow
   their platform spec freely.
+* **Tagged or [I].** A row with a tag carries recorded or documented data;
+  an untagged row is the [I] claim `LC-F.7-2` settles and may only ever be the
+  default that the record overrides, never a reason to call a taken-over
+  entity wrong.
 * "format unit" is the unit text of the control's printf format (`%.1f °C` →
   `°C`), with a bare `°` resolved by the Miniserver's temperature setting and
   the `<v.1>` placeholder stripped first; "format precision" is the digit
@@ -277,21 +296,21 @@ Numeric and diagnostic sensors:
 |---|---|---|---|---|---|---|
 | `<uuidAction>` analog sensor, temperature format | sensor | `°C` / `°F` (format unit) | `temperature` | `measurement` | format | yes |
 | … wind-speed format | sensor | `km/h` | `wind_speed` | `measurement` | format | yes |
-| … energy format (Wh / kWh / MWh) | sensor | format unit | `energy` | `total_increasing` **only when** name or category carries a metering word (total, meter, zähler, compteur, counter; case-insensitive); `measurement` otherwise | format | yes |
+| … energy format (Wh / kWh / MWh) | sensor | format unit | `energy` | `total_increasing` **only when** name or category carries a metering word (total, meter, zähler, compteur, counter; case-insensitive — the word list `sensor.md` §1 intends for the new side, [I] here: what the install really stored is `LC-F.7-2`); `measurement` otherwise | format | yes |
 | … power format (W / kW) | sensor | format unit | `power` | `measurement` | format | yes |
 | … voltage (V / mV) | sensor | format unit | `voltage` | `measurement` | format | yes |
 | … current (A / mA) | sensor | format unit | `current` | `measurement` | format | yes |
 | … volume flow (l/h, l/min) | sensor | format unit | `volume_flow_rate` | `measurement` | format | yes |
 | … volume (l) | sensor | `l` | `water` | `total_increasing` **only with** a metering word, else `measurement` | format | yes |
 | … illuminance (lx) | sensor | `lx` | `illuminance` | `measurement` | format | yes |
-| … ppm | sensor | `ppm` | `co2` | `measurement` | format | yes |
+| … ppm | sensor | `ppm` | `carbon_dioxide` | `measurement` | format | yes |
 | … `%` with a humidity word in name/category | sensor | `%` | `humidity` | `measurement` | format | yes |
 | … `%` with a battery word | sensor | `%` | `battery` | `measurement` | format | yes |
 | … `%` without any keyword, and every other numeric format | sensor | format unit | none | `measurement` | format | yes |
 | … string-typed format (`%s`) | sensor | format text | per the matched unit, else none | **none** — text never carries a numeric state class | – | yes |
-| `<state uuid>` meter register `actual` / `total` / `totalNeg` / `storage` | sensor | the register's own format detail (missing format detail → `%.1f`, no unit) | `power` / `energy` / `energy` / `energy` | `measurement` / `total_increasing` / `total_increasing` / `measurement` | register format | yes |
+| `<state uuid>` meter register `actual` / `total` / `totalNeg` / `storage` (the first two [O] 2026-09-10, the last two [I] `LC-F.7-2`) | sensor | the register's own format detail (missing format detail → `%.1f`, no unit) | `power` / `energy` / `energy` / `energy` | `measurement` / `total_increasing` / `total_increasing` / `measurement` | register format | yes |
 | `<state uuid>` presence illuminance / noise | sensor | `lx` / `dB` | `illuminance` / none | `measurement` | format | yes |
-| `<state uuid>` ventilation humidity / air-quality / temperature | sensor | `%` / `ppm` / `°C` | `humidity` / `co2` / `temperature` | `measurement` | format | yes |
+| `<state uuid>` ventilation humidity / air-quality / temperature | sensor | `%` / `ppm` / `°C` | `humidity` / `carbon_dioxide` / `temperature` | `measurement` | format | yes |
 | `<state uuid>` room-controller comfort temperature | sensor | `°C` | `temperature` | `measurement` | – | yes (diagnostic) |
 | `<state uuid>` room-controller override reason | sensor | – | `enum` | none | – | yes (diagnostic) |
 | `<contact uuid>-state` window position | sensor | – | `enum` | none | – | yes |
@@ -299,7 +318,7 @@ Numeric and diagnostic sensors:
 | `<state uuid>` `globalStates.notifications` | sensor | – | none | none | – | yes |
 | `<uuidAction>-code_date`, `-history_date` | sensor | – | `timestamp` | none | – | yes |
 | `<uuidAction>-device_state` | sensor | – | none | none | – | yes |
-| `<serial>-loxone_keep_alive_sensor_uuid` | sensor | – | `timestamp` | none | – | **no** (diagnostic heartbeat) |
+| `<serial>-loxone_keep_alive_sensor_uuid` | sensor | – | `timestamp` | none | – | yes (on in the install; the new spec disables it — `sensor.md` §8 — and a moved entity keeps its registry state) |
 | `<serial>-loxone_software_version_uuid` | sensor | – | none | none | – | yes (diagnostic) |
 | `<serial>-loxone_traffic_inbound` / `_outbound` | sensor | `msg/min` | none | `measurement` | 1 | yes (diagnostic) |
 
@@ -323,10 +342,10 @@ Takeover-visible moves and the exceptions they need (without an approved
 
 | Move a package or spec wants | Legacy value | Wanted | Marked in | `declared_exceptions` entry |
 |---|---|---|---|---|
-| presence detectors under the occupancy class | `presence` | `occupancy` (B.13) | `binary_sensor.md` §1, B.13 | `binary_sensor.presence_to_occupancy` |
+| presence detectors under the occupancy class | `presence` | `occupancy`, wanted by B.13 — **no spec asks for it yet**, so F.9 marks `binary_sensor.md` §3 or the move dies | `binary_sensor.md` §3 (says `presence`) | `binary_sensor.presence_to_occupancy` |
 | a drifted inference list for digital-status classes | legacy keyword list | the new list is [I] (`F#16`) and may match differently | `binary_sensor.md` §3 | `binary_sensor.info_only_inference` |
 | state class of kWh/l values whose name lacks a metering word | the keyword rule of the first table (identical intent, [I] word list) | `sensor.md` §1's word list — same intent; needs an entry only where a real entity lands on the other side | `sensor.md` §1 | `sensor.reset_counter_state_class` |
-| intercom outputs of upstream installs | `switch` | `button` | this file §3 known divergences | `button.intercom_output_domain` — if no move, the entity lands in the "not continued" list |
+| intercom outputs of upstream installs | `switch` (upstream writes; whether any install still holds them is [I] `LC-F.7-2`) | `button` — `button.md` §1, and `switch.md` §1 refuses the switch | not marked in a spec yet | `button.intercom_output_domain` — without the entry the entity lands in the "not continued" list |
 
 `declared_exceptions` is one named table owned by B.30/C.7; an entity changes
 its unit, device class or state class at takeover only with its entry present
@@ -373,3 +392,4 @@ Applies to `.storage` fixtures, diagnostics, logs and events alike
 | Mood id spelling inside `<uuidAction>-<moodId>` across firmware generations | [I] | `LC-R.5a-8` |
 | Whether any installed entry still sits at version ≤ 3 (options-only, no serial) | [R] | C.1 fixtures answer this; not a hardware question |
 | Whether a smartmacherei fork entry is recognisable from stored markers | [X] | C.1's `LC-C.1-1` |
+| What an installed legacy entity really carries per frozen shape: domain, unit, device class, state class, precision, enabled state (§3a) | [I] | `LC-F.7-2` |
