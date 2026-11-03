@@ -21,27 +21,38 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`;
 in this repository:
 `docs/rework/research/04-loxone-protocol-and-features.md` §3.7 (Slider,
-UpDownAnalog, ValueSelector) and the Structure File v17 (the owner's capture at `~/Library/Caches/pyloxone/StructureFile-v17.txt` — a Loxone document kept in a cache directory named after the old project, not that project's code (WP-R §3): Slider p.120,
-"UpDownLeftRight analog" p.135, ValueSelector p.135).
+UpDownAnalog, ValueSelector), citing the *Structure File* v17 document **by
+page** (WP-R §3): Slider p.120, "UpDownLeftRight analog" p.128–129,
+ValueSelector p.135–136.
 
 ## Goal
 
 1. Parity: `Slider` and `ValueSelector` as number entities with unique id
    `<uuidAction>` and the snapshot's entity ids.
-2. New: the analog up/down and left/right virtual inputs ("UpDownLeftRight
-   analog", R4 S14 "UpDownAnalog") as numbers. Confirm the wire `type`
-   strings in the Structure File (and in the reverse-engineering notes
-   `~/github/loxone-mac/docs/pyloxone/control-types.json`, read-only — LoxoneConfig
-   research, not legacy integration code); register every spelling it lists.
+2. New: the analog up/down and left/right virtual inputs
+   (`UpDownAnalog`, `number.md` §1) as numbers. The Structure File heads
+   the section `UpDownLeftRight analog` while the wire `type` string is
+   `UpDownAnalog` — confirm the spelling in the Structure File and register
+   every spelling it lists (a filter that never matches is silent feature
+   loss, `LC-R.5a-9`).
 3. Range and step: Slider and the analog inputs from `details.min/max/step`
    (static); ValueSelector from its **states** `min`/`max`/`step` (dynamic,
-   they can change at runtime). Unit from `details.format` through the A.8
-   unit parser. Value `None` until the Miniserver reports it; a value
-   outside the current range is shown, not clamped, but a write is clamped
-   and rejected with a translated `ServiceValidationError` if out of range.
-4. `error` state of the analog input → the entity is unavailable while it
-   is set (document, test).
-5. `tests/parity/pending/number.txt` (2 records) is empty and deleted.
+   they can change at runtime); the ValueSelector 0–100 step-1 placeholder
+   applies only until those states arrive and is never actionable (the
+   entity is unavailable until its value has been seen). A control whose
+   min or max is missing is **skipped with one log line** — never a guessed
+   range. Unit from `details.format` through the A.8 parser (`parse_format`
+   / `clean_unit`, `sensor.md` §1). Value `None` until the Miniserver
+   reports it.
+4. **Rejected, not clamped** (`number.md` §3): a value outside the entity's
+   known range is refused by Home Assistant's own validation with a
+   translated error, nothing is sent, and the integration adds no second
+   clamp and never rewrites a rejected number into a legal one.
+5. `error` state → the entity is unavailable while it is set, on **both**
+   input kinds that publish it (Slider and the analog rocker; documented,
+   tested).
+6. `tests/parity/pending/number.txt` is empty and deleted — the oracle is
+   every number record in `tests/snapshots/entity_names.json`.
 
 ## Inputs
 
@@ -78,18 +89,20 @@ legacy names — reproduce it byte for byte. Where it leaves naming, icons or
 enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
-`aioloxone.controls.inputs` (Slider, ValueSelector, UpDownAnalog / the
-analog virtual inputs), `aioloxone.structure` units (A.8); B.5's registry,
-entity and command decorator.
+`aioloxone.controls.inputs` (Slider, ValueSelector, UpDownAnalog: `command_set_value`,
+`analog_value` — no marker, every number is a reading — and the `increase_only`
+detail), `aioloxone.structure` units (A.8: `parse_format`, `clean_unit`);
+B.5's registry, entity and command decorator.
 
 ## Deliverables
 
 - `custom_components/loxone_miniserver/number.py`: `SCHEMAS`, one
   `LoxoneNumberEntity` with `range_fn`, `value_fn`, `set_cmd`;
   `NumberMode.SLIDER` for Slider, `BOX` otherwise (document why);
-  `PARALLEL_UPDATES = 1`.
-- `strings/en/number.json`, `icons/number.json` (only if a non-default
-  icon is justified).
+  `PARALLEL_UPDATES = 1` (the command platform value — `foundation.md` §3).
+- `strings/en/number.json` (own fragment; `build_strings.py` regenerates the
+  translations), `icons/number.json` (only if a non-default icon is
+  justified).
 - `tests/platforms/test_number.py` + snapshot; delete
   `tests/parity/pending/number.txt`.
 
@@ -97,11 +110,12 @@ entity and command decorator.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Slider: state `value`, details `min/max/step/format`, command `{value}` | D | Structure File v17 p.120 | A.9 | – |
-| ValueSelector: range in **states** `min/max/step`, `increaseOnly` detail | D | p.135-136 | A.9 | – |
-| Analog virtual input: `value`, `error`, `{value}` between min and max | D | p.135 | A.9 | – |
-| Number formatting of the command (no exponent, `.` decimal, trailing zeros trimmed) | I | `number.md` §3 | `number_command(value)` in A.9 | `LC-B.18-1` (volunteer: write 0.5 and 1e-07 style values to a Slider, read back) |
-| A write is confirmed only by the next `value` | O | R4 §2.8 | entity base | – |
+| Slider: state `value`, details `min/max/step/format`, command `{value}` | D | `number.md` §2/§3 | A.9 | – |
+| ValueSelector: range in **states** `min/max/step`, `increaseOnly` detail exposed as `increase_only` attribute | D | `number.md` §2/§3 | A.9 | – |
+| Analog virtual input (`UpDownAnalog`): `value`, `error`, `{value}` between min and max; wire type string vs the `UpDownLeftRight analog` section heading | D | `number.md` §1/§2 | A.9 | `LC-R.5a-9` (type-string sweep, shared with the digital rocker) |
+| Set value via the library builder `command_set_value(value)` on the typed control; value read through `analog_value` (no marker) | D | `number.md` §3 | A.9 | – |
+| Out-of-range write: **rejected, not clamped** — HA validation refuses before anything is sent; the library's clamp rule is the complement for direct setter calls and never runs here (`number.md` §3 quotes both) | D | `number.md` §3 | entity base | `LC-R.5a-10`: does an out-of-range command reach a Miniserver error reply (volunteer house; the owner's house has none of these blocks — say so in the entry) |
+| A write is confirmed only by the next `value` | O | `number.md` §3 | entity base | – |
 
 The owner's house has none of these blocks: everything here is fixture
 fiction until a volunteer checks it; say so in the live-check entry.
@@ -110,21 +124,29 @@ fiction until a volunteer checks it; say so in the live-check entry.
 
 - Slider and ValueSelector from the frozen fixture `tests/fixtures/LoxAPP3.json`:
   `unknown` after setup;
-  `feed` → value; `hass.services.async_call("number", "set_value", {...},
-  blocking=True)` sends the formatted value; state unchanged until fed.
-- ValueSelector range follows fed `min`/`max`/`step` states.
-- Out-of-range write → translated `ServiceValidationError`, nothing sent.
+  `harness.push` → value; `hass.services.async_call("number", "set_value", {...},
+  blocking=True)` sends the bare formatted value; state unchanged until the
+  push arrives.
+- ValueSelector range follows pushed `min`/`max`/`step` states; before they
+  arrive the placeholder 0–100 range is present but the entity is
+  unavailable.
+- Out-of-range write → translated refusal, **nothing sent** (no `sent`
+  entry on the harness), value not rewritten.
+- A control with a missing `max` detail yields no entity and one log line.
 - Analog input (overlay `tests/fixtures/controls/B.18.json`): created,
-  `error = 1` → unavailable, `0` → available.
+  `error = 1` → unavailable, `0` → available; same on a Slider with `error`
+  set.
 - `snapshot_platform`.
 - **Non-vacuity proof:** take the ValueSelector range from `details`
-  instead of states; send `1e-07`; ignore `error`. Each must fail a named
-  test.
+  instead of states; clamp an out-of-range write instead of refusing it;
+  build an entity with a guessed range; ignore `error`. Each must fail a
+  named test.
 
 ## Documentation
 
 `CHANGELOG.md` (analog virtual inputs are new); `LIVE-CHECKS.md`
-`LC-B.18-1`; `docs/integration.md` supported-functions row.
+`LC-R.5a-9` and `LC-R.5a-10` references; `docs/integration.md`
+supported-functions row (append rule: your own rows only).
 
 ## Out of scope
 
@@ -160,8 +182,6 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 

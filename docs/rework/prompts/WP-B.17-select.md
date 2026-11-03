@@ -21,7 +21,7 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`;
 in this repository:
 `docs/rework/research/04-loxone-protocol-and-features.md` §3.1
-(LightsceneRGB), §3.2 (Jalousie), §3.7 (Radio), §3.6 (IntercomV2 answers).
+(LightsceneRGB), §3.2 (Jalousie), §3.7 (Radio).
 
 ## Goal
 
@@ -29,15 +29,16 @@ in this repository:
    sun-automation select (`<uuidAction>/sun-auto`).
 2. The LightsceneRGB scene select (`<uuidAction>/scene`) only when the
    control has a non-empty `sceneList` (the fixture's two have none, as
-   on the owner's house; so it is not in the parity snapshot).
-3. IntercomV2 "play answer" select, only if the Structure File documents
-   `answers` and `playTts/{idx}` as A.10 models them; otherwise skip and
-   say so.
-4. Options are translation keys where the text is ours (`off`, `auto`,
-   `shade`, the Radio "all off" fallback) and Loxone's own text where the
-   user named it (Radio outputs, scene names). The current option is
-   `None` until the Miniserver reports it.
-5. `tests/parity/pending/select.txt` (2 records) is empty and deleted.
+   on the owner's house; so it is not in the parity snapshot). It is
+   **read-only** (`select.md` §4): options shown, selection refused with a
+   clear message until `LC-R.5a-6`/`F#22` runs; the scene is never selected
+   by name.
+3. Options are translation keys where the text is ours (`off`, `auto`,
+   `shade`) and Loxone's own text where the user named it (Radio outputs,
+   scene names). The current option is `None` until the Miniserver reports
+   it.
+4. `tests/parity/pending/select.txt` is empty and deleted — the oracle is
+   every select record in `tests/snapshots/entity_names.json`.
 
 ## Inputs
 
@@ -72,16 +73,16 @@ legacy names — reproduce it byte for byte. Where it leaves naming, icons or
 enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
-`aioloxone.controls.inputs` (Radio), `aioloxone.controls.lighting`
-(LightsceneRGB), `aioloxone.controls.shading` (Jalousie auto states and
-commands), `aioloxone.controls.intercom` (IntercomV2 answers); B.5's
-registry and entity.
+`aioloxone.controls.inputs` (Radio: `radio_options` and the option builder),
+`aioloxone.controls.lighting` (LightsceneRGB), `aioloxone.controls.shading`
+(`Jalousie.auto_state_uuid`, `jalousie_auto_mode`, `jalousie_auto_command`);
+B.5's registry and entity.
 
 ## Deliverables
 
 - `custom_components/loxone_miniserver/select.py`: `SCHEMAS`, one
   `LoxoneSelectEntity` with `options_fn`, `current_fn`, `select_cmd`;
-  `PARALLEL_UPDATES = 1`.
+  `PARALLEL_UPDATES = 1` (the command platform value — `foundation.md` §3).
 - `strings/en/select.json` (entity `sun_automation` with state keys `off`,
   `auto`, `shade`; `all_off`), `icons/select.json`.
 - `tests/platforms/test_select.py` + snapshot; delete
@@ -91,28 +92,34 @@ registry and entity.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Radio: select output `{id}`, all off `reset`; state `activeOutput` (0 = all off) | D | Structure File v17 Radio | `Radio` in A.9 | – |
-| Jalousie sun automation: `auto` / `NoAuto`; `shade` is a one-shot action | D | Structure File v17 Jalousie | A.10 | – |
-| The state a `shade` leaves `autoActive` in | I | `select.md` §3 states the rule; what the control reports after `shade` is unrecorded | `jalousie_auto_option(value)` | `LC-B.17-1` and `LC-R.5a-13`: on the house Jalousie, read `autoActive` before and after `shade` (owner present; it moves the blind) |
-| LightsceneRGB scene select write path | I (inconclusive live, F#22) | `select.md` §4 | A.9 `lightscene_scene_command` | `F#22` and `LC-R.5a-6` carried |
-| Read-back: the option changes only on the reported state | O | R4 §2.8 | entity base | – |
+| Radio: options ordered by numeric output ID ascending; "all off" is an option **only** when the block carries a non-empty `allOff` name (no fallback label is invented); choosing it sends `reset`, a named output sends its bare ID; state `activeOutput` (`0` = all-off option, or `unknown` when that option does not exist) | D | `select.md` §2 | `Radio`, `radio_options` in A.9 | – |
+| Jalousie sun automation: options `off`/`auto`/`shade`, commands `NoAuto`/`auto`/`shade`; **no optimistic Shade** — the current option follows only the reported `off`/`auto` value, never the action just chosen | D | `select.md` §3 | `jalousie_auto_mode` decode of the `autoActive` state; `jalousie_auto_command` | – |
+| What the control pushes around a `shade` move (nothing / same value / transient) | I | `select.md` §3 | entity base | `LC-R.5a-13`: on the house Jalousie, read `autoActive` before and after `shade` (owner present; it moves the blind) — the package's **one** live check |
+| LightsceneRGB scene select is **read-only** (options shown, selection refused with a clear message) until the write path is confirmed; the scene is never addressed by name | I (inconclusive live, F#22) | `select.md` §4 | A.9 `lightscene_scene_command` stays unused until the gate | `F#22` and `LC-R.5a-6` carried |
+| Read-back: the option changes only on the reported state | O | `select.md` §2/§3 | entity base | – |
 
 ## Tests (real `hass` + fake Miniserver)
 
-- Radio: options in the fixture order incl. the all-off label from
-  `details` (or the translated fallback), `select_option` via
+- Radio: options in numeric-ID order; the all-off entry appears only when
+  the `allOff` detail carries a non-empty name (first option, translated
+  label never invented for an empty one), `select_option` via
   `hass.services.async_call("select", "select_option", {...},
-  blocking=True)` sends `{id}` or `reset`; current option follows
-  `activeOutput`; empty Radio produces no entity and one debug log.
-- Sun automation: options `off/auto/shade`, commands `NoAuto`/`auto`/`shade`;
-  no entity for a Jalousie without the auto stream (overlay
-  `tests/fixtures/controls/B.17.json`).
-- LightsceneRGB with a populated `sceneList` (overlay) gets a select; the
-  fixture ones do not.
+  blocking=True)` sends the bare `{id}` or `reset`; current option follows
+  `activeOutput` (`0` reads as the all-off option, or `unknown` without
+  one); an empty option list produces no entity and one debug log.
+- Sun automation: options `off/auto/shade`, commands `NoAuto`/`auto`/`shade`
+  through `jalousie_auto_command`; state from `autoActive` decoded by
+  `jalousie_auto_mode`; after choosing `shade` the shown option is still
+  what the control reports, never `shade`; no entity for a Jalousie
+  without the auto state (overlay `tests/fixtures/controls/B.17.json`).
+- LightsceneRGB with a populated `sceneList` (overlay) gets a **read-only**
+  select: `select_option` raises a translated refusal and sends nothing;
+  the fixture ones do not exist.
 - `snapshot_platform`.
-- **Non-vacuity proof:** send `0` instead of `reset`, map `auto` to `Auto`
-  state without the stream, create a zero-option Radio. Each must fail a
-  named test.
+- **Non-vacuity proof:** invent an all-off fallback label for an empty
+  `allOff`, send `0` instead of `reset`, echo `shade` as the current option
+  after the command, make the scene select writable, create a zero-option
+  Radio. Each must fail a named test.
 
 ## Documentation
 
@@ -121,7 +128,8 @@ registry and entity.
   `Auto`, `Shade`), so automations calling `select.select_option` with the
   old values must change. C.5's scanner should list them: add the pattern
   to the report for C.5.
-- `LIVE-CHECKS.md`: `LC-B.17-1`; F#22 reference.
+- `LIVE-CHECKS.md`: `LC-R.5a-13` reference (the package's one live check);
+  F#22 reference.
 
 ## Out of scope
 
@@ -157,12 +165,10 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 
 ## Report
 
 README §4.8, plus: the option-value change for existing users (exact old
-and new values), and whether the IntercomV2 answers select was built.
+and new values).
