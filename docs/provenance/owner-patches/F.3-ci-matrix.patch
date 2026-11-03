@@ -109,11 +109,10 @@ index e5ee580..16d758c 100644
 +        if: steps.select.outputs.skip_tests != 'true'
 +        env:
 +          # tests/test_bootstrap.py::test_toolchain_meets_floor skips with the
-+          # switch-over reason while the lock sits below the hacs.json floor
-+          # (phcc lag, docs/development.md). The min row exists to run the
-+          # floor, so it opts into the hard assertion and fails honestly when
-+          # the toolchain cannot install it. On a floor-satisfying lock the
-+          # test passes either way; this env may then stay or go.
++          # switch-over reason while the lock lags the hacs.json floor (phcc
++          # gap, docs/development.md). The min row exists to run the floor, so
++          # it opts into the hard assertion and fails honestly; on a
++          # floor-satisfying lock it passes with or without this env.
 +          HA_REQUIRE_FLOOR: ${{ matrix.ha == 'min' && '1' || '' }}
 +        run: |
 +          ARGS="--cov=${{ env.INTEGRATION }} --cov-branch --cov-report=term-missing:skip-covered --cov-report=json:coverage.json -p no:cacheprovider"
