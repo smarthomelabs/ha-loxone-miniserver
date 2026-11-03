@@ -24,8 +24,10 @@ Consequences taken in this package:
   matrix patch (`docs/provenance/owner-patches/F.3-ci-matrix.patch`), with the
   warn branch deleted — **fails** while phcc cannot install the floor, and
   `tests/test_bootstrap.py::test_toolchain_meets_floor` says the same from
-  inside the suite; the row is red by design until the switch-over in
-  `docs/development.md`. WP-B.3 waits for that switch-over (finding I-3: it
+  inside the suite on that row (`HA_REQUIRE_FLOOR=1`, set there only);
+  elsewhere in the suite it skips with the switch-over reason while the lock
+  lags, so rule 12's bare commands stay green. The row is red by design until
+  the switch-over in `docs/development.md`. WP-B.3 waits for that switch-over (finding I-3: it
   writes the 2026.11 entry APIs — `None` returns,
   `async_unload_platforms_or_raise` — that 2026.10.4 rejects).
 - `requires-python = ">=3.14.2"` (not `">=3.14"`): HA 2026.10/2026.11 declare

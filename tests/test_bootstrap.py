@@ -185,33 +185,43 @@ def test_toolchain_meets_floor() -> None:
     `async_setup_entry` ends the entry in `SETUP_ERROR` and
     `ConfigEntries.async_unload_platforms_or_raise` does not even exist, while
     `hacs.json` declares 2026.11.0 and WP-B.3 is told to write exactly those
-    2026.11 APIs. A row named `min` has to run the floor, so this test fails
-    rather than warning.
+    2026.11 APIs. A row named `min` has to run the floor, so where the floor
+    is demanded this test fails rather than warning.
 
-    `HA_BELOW_FLOOR_OK=1` skips it: the documented, temporary exception while
-    no pytest-homeassistant-custom-component release tracks the floor
-    (`docs/development.md` "phcc <-> HA version mapping"). It is set in the CI
-    `latest`/`beta` rows and never in `min`, where the floor is the point.
+    Polarity (REVIEW-F.3 R3): below the floor the test **skips with the
+    switch-over reason by default**, so `uv run pytest` and the `pytest-fast`
+    hook - which run on the locked venv everywhere, per AGENTS.md rule 12 -
+    stay green on a fresh clone while no
+    pytest-homeassistant-custom-component release tracks the floor
+    (`docs/development.md` "phcc <-> HA version mapping"). The hard assertion
+    is a positive opt-in: `HA_REQUIRE_FLOOR=1` makes below-floor **fail**.
+    Nothing sets it in-tree; the CI `min` row sets it via
+    `docs/provenance/owner-patches/F.3-ci-matrix.patch`, where the floor is
+    the point and the red-by-design row lives.
 
-    Non-vacuity (WP-F.3): on the 2026.10.4 lock without the env var this
-    fails; with it, it skips with the reason; on the prebuilt 2026.11.0b0
-    runner it passes (report docs/rework/reports/WP-F.3.md).
+    Non-vacuity (WP-F.3 re-run): on the 2026.10.4 lock this skips with the
+    reason bare, and fails with `HA_REQUIRE_FLOOR=1`; on the prebuilt
+    2026.11.0b0 runner it passes either way (report
+    docs/rework/reports/WP-F.3.md).
     """
     from homeassistant.const import __version__ as installed
 
     floor = _ha_floor()
     if _year_and_minor(installed) >= _year_and_minor(floor):
         return
-    if os.environ.get("HA_BELOW_FLOOR_OK") == "1":
-        pytest.skip(
-            f"Home Assistant {installed} is below the declared floor {floor}: "
-            "HA_BELOW_FLOOR_OK=1 is set (phcc switch-over pending, docs/development.md)"
+    if os.environ.get("HA_REQUIRE_FLOOR") == "1":
+        pytest.fail(
+            f"the test toolchain runs Home Assistant {installed}, below the floor {floor} declared in"
+            " hacs.json, and HA_REQUIRE_FLOOR=1 demands the floor: no"
+            " pytest-homeassistant-custom-component release tracks it yet"
+            " (docs/development.md 'phcc <-> HA version mapping'). The way to green is the"
+            " pin switch-over, not a warning."
         )
-    pytest.fail(
-        f"the test toolchain runs Home Assistant {installed}, below the floor {floor} declared in"
-        " hacs.json: no pytest-homeassistant-custom-component release tracks the floor yet"
-        " (docs/development.md 'phcc <-> HA version mapping'). Fix the pin, or set"
-        " HA_BELOW_FLOOR_OK=1 on a row where running below the floor is intentional - never on 'min'."
+    pytest.skip(
+        f"Home Assistant {installed} is below the declared floor {floor}: no"
+        " pytest-homeassistant-custom-component release tracks the floor yet"
+        " (phcc switch-over pending, docs/development.md); HA_REQUIRE_FLOOR=1"
+        " turns this skip into a failure - the CI min row sets it"
     )
 
 

@@ -24,15 +24,20 @@ owner-patches/README-F.3.md):
     uses (phcc's httpx alias clash on the 2026.11 betas); the row stays
     continue-on-error while phcc still needs its local _clear_logger_overwrites
     patch, which CI does not carry.
-  - every row prints "Home Assistant <version>" (Select step), and the pytest
-    step sets HA_BELOW_FLOOR_OK only for the rows where running below the
-    floor is explicitly excepted (never "min"); remove that env at the
-    switch-over.
+  - every row prints "Home Assistant <version>" (Select step). In-suite,
+    tests/test_bootstrap.py::test_toolchain_meets_floor skips with the
+    switch-over reason by default below the floor (AGENTS.md rule 12: a fresh
+    clone's pytest and pytest-fast hook stay green with no env and no patch);
+    the pytest step opts the min row into the hard assertion with
+    HA_REQUIRE_FLOOR=1, nothing else sets it. On a floor-satisfying lock the
+    test passes either way, so that env can stay after the switch-over.
 
-Verified: git apply --check after F.2-ci-checkout.patch; YAML parses; the
-honest-floor test (tests/test_bootstrap.py::test_toolchain_meets_floor) fails
-on the 2026.10.4 lock and passes on the 2026.11.0b0 runner (report
-docs/rework/reports/WP-F.3.md).
+Verified (re-run): git apply --check after F.2-ci-checkout.patch; YAML parses;
+the honest-floor test (tests/test_bootstrap.py::test_toolchain_meets_floor)
+skips on the 2026.10.4 lock without env, fails on that lock with
+HA_REQUIRE_FLOOR=1 (what this patch gives the min row), and passes on the
+2026.11.0b0 runner; bare uv run pytest -q and uv run prek run --all-files are
+green with this patch unapplied (report docs/rework/reports/WP-F.3.md).
 
 diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
 index e5ee580..16d758c 100644
@@ -103,12 +108,13 @@ index e5ee580..16d758c 100644
 -          -p no:cacheprovider
 +        if: steps.select.outputs.skip_tests != 'true'
 +        env:
-+          # Until the phcc switch-over (docs/development.md) the lock cannot
-+          # carry the floor; latest and beta state that exception explicitly
-+          # (tests/test_bootstrap.py::test_toolchain_meets_floor). The min row
-+          # exists to run the floor, so it never sets this and fails honestly
-+          # when the toolchain cannot install it. Drop at the switch-over.
-+          HA_BELOW_FLOOR_OK: ${{ matrix.ha != 'min' && '1' || '' }}
++          # tests/test_bootstrap.py::test_toolchain_meets_floor skips with the
++          # switch-over reason while the lock sits below the hacs.json floor
++          # (phcc lag, docs/development.md). The min row exists to run the
++          # floor, so it opts into the hard assertion and fails honestly when
++          # the toolchain cannot install it. On a floor-satisfying lock the
++          # test passes either way; this env may then stay or go.
++          HA_REQUIRE_FLOOR: ${{ matrix.ha == 'min' && '1' || '' }}
 +        run: |
 +          ARGS="--cov=${{ env.INTEGRATION }} --cov-branch --cov-report=term-missing:skip-covered --cov-report=json:coverage.json -p no:cacheprovider"
 +          if [ "${{ matrix.ha }}" = "beta" ]; then

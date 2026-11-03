@@ -120,17 +120,19 @@ imported first (the prebuilt runner's `-c` wrapper) and a moved
 `_clear_logger_overwrites` import (the owner's local patch). Consequences, all
 documented in `docs/decisions/B.1-ha-floor.md`: `uv.lock` resolves HA 2026.10.4,
 `hacs.json` declares the 2026.11.0 floor,
-`tests/test_bootstrap.py::test_toolchain_meets_floor` fails (does not warn) on
-a below-floor toolchain unless `HA_BELOW_FLOOR_OK=1` names the exception
-explicitly, and the floor itself is exercised locally on the patched prebuilt
-venv.
+`tests/test_bootstrap.py::test_toolchain_meets_floor` skips with that
+switch-over reason on a below-floor toolchain (and **fails**, never warns,
+when `HA_REQUIRE_FLOOR=1` demands the floor — only the CI `min` row sets it,
+via `F.3-ci-matrix.patch`), and the floor itself is exercised locally on the
+patched prebuilt venv.
 
-Until the switch-over, local `uv run pytest` runs as
-`HA_BELOW_FLOOR_OK=1 uv run pytest -q` (the exception is explicit and the
-floor test says why), and the owner applies `F.3-prek-fast-floor.patch` so the
-`pytest-fast` hook — which runs on the locked venv everywhere, including the
-CI `lint` job — carries the same exception. Without the env var, the floor
-test failing on the lock is the designed behaviour, not a defect to silence.
+Until the switch-over, local `uv run pytest -q` and
+`uv run prek run --all-files` need no env var and no owner patch (AGENTS.md
+rule 12): the floor test skips with the reason on the locked venv — the skip
+is the exception, stated explicitly in its output. The hard assertion lives
+where the floor is the point: the CI `min` row runs pytest with
+`HA_REQUIRE_FLOOR=1` (`F.3-ci-matrix.patch`) and is red by design until the
+switch-over, alongside its final floor-assert step.
 
 **Switch-over** (WP-F.3 path A — single PR, once phcc ships a release whose
 `requires_dist` pins `homeassistant==2026.11.x`; check
@@ -145,10 +147,10 @@ git diff -- uv.lock > docs/provenance/owner-patches/F.3-uv-lock.patch   # uv.loc
 git restore uv.lock                                             # deliver as owner patch, restore
 ```
 
-and in the same PR drop the `HA_BELOW_FLOOR_OK` env from the CI `pytest` step
-and from the `pytest-fast` hook (`F.3-ci-matrix.patch` and
-`F.3-prek-fast-floor.patch` already made every row honest — after this PR no
-row needs the exception). Update `docs/decisions/B.1-ha-floor.md` (status
+and in the same PR retire the skip path's reason: on the floor-satisfying
+lock `test_toolchain_meets_floor` passes everywhere, with or without the
+`min` row's `HA_REQUIRE_FLOOR=1`, so that env may stay or be dropped
+(`F.3-ci-matrix.patch` already made every row honest). Update `docs/decisions/B.1-ha-floor.md` (status
 line) and this table. The owner applies `F.3-uv-lock.patch` alongside the PR.
 
 ## CI matrix (`.github/workflows/ci.yaml`)
@@ -163,10 +165,10 @@ line) and this table. The owner applies `F.3-uv-lock.patch` alongside the PR.
   newer than the lock, prints a `::notice::` and skips its tests instead of
   re-running `latest` under a new name. Every row prints
   `Home Assistant <version>`; `tests/test_bootstrap.py::test_toolchain_meets_floor`
-  repeats the floor assertion inside the suite (`HA_BELOW_FLOOR_OK=1` is set
-  for `latest`/`beta` only, and only while the phcc pin lags the floor — see
-  the switch-over above). Until that switch-over the `min` row is **red by
-  design**: it refuses to pretend it tested 2026.11. The `beta` row may fail
+  repeats the floor assertion inside the suite (skips with the switch-over
+  reason while the phcc pin lags the floor; fails when `HA_REQUIRE_FLOOR=1` —
+  set on `min` only — demands it; see the switch-over above). Until that
+  switch-over the `min` row is **red by design**: it refuses to pretend it tested 2026.11. The `beta` row may fail
   on the local-patch gap described above; it stays `continue-on-error` for
   that reason.
 - `lint` (ruff, ruff-format, full prek), `typing` (mypy), `translations`,
