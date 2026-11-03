@@ -44,25 +44,25 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 
 | Platform | Supported |
 |---|---|
-| light | TODO (WP-B.5) |
-| scene | TODO (WP-B.6) |
-| cover | TODO (WP-B.7) |
-| climate | TODO (WP-B.8) |
-| fan | TODO (WP-B.9) |
-| sensor | TODO (WP-B.10) |
-| binary_sensor | TODO (WP-B.11) |
-| switch | TODO (WP-B.12) |
-| button | TODO (WP-B.13) |
-| event | TODO (WP-B.14) |
-| select | TODO (WP-B.15) |
-| number | TODO (WP-B.16) |
-| text | TODO (WP-B.17) |
-| alarm_control_panel | TODO (WP-B.18) |
-| media_player | TODO (WP-B.19) |
-| camera | TODO (WP-B.20) |
-| image | TODO (WP-B.21) |
-| weather | TODO (WP-B.22) |
-| lock | TODO (WP-B.23) |
+| light | TODO (WP-B.6) |
+| scene | TODO (WP-B.7) |
+| cover | TODO (WP-B.8) |
+| climate | TODO (WP-B.9) |
+| fan | TODO (WP-B.10) |
+| sensor | TODO (WP-B.11; energy model WP-B.12) |
+| binary_sensor | TODO (WP-B.13) |
+| switch | TODO (WP-B.14) |
+| button | TODO (WP-B.15) |
+| event | TODO (WP-B.16) |
+| select | TODO (WP-B.17) |
+| number | TODO (WP-B.18) |
+| text | TODO (WP-B.19) |
+| alarm_control_panel | TODO (WP-B.20) |
+| media_player | TODO (WP-B.21) |
+| camera | TODO (WP-B.22) |
+| image | TODO (WP-B.22) |
+| weather | TODO (WP-B.23) |
+| lock | TODO (WP-B.24) |
 | valve | TODO (WP-B.24) |
 
 ## Triggers, conditions and actions
