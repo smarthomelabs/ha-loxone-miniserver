@@ -1,6 +1,6 @@
 # Run WP-C.9: Docs site, migration guide, compatibility matrix
 
-Repo `ha-loxone-miniserver` · wave 11b · depends on B.26, C.3 · size M · owner marks: D12
+Repo `ha-loxone-miniserver` · wave 11b · depends on B.26, C.3; reads C.4–C.6 (merged after wave 10) · size M · owner marks: D12
 
 Paste everything below the line into a fresh coding agent.
 

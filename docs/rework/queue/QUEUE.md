@@ -89,7 +89,7 @@ Gates between waves (from README §3):
 - after wave 4: fake Miniserver passes key exchange and replay
 - after wave 5: library connects to the fake end to end
 - before wave 6: WP-G.1, WP-G.10, WP-G.12 and WP-G.13 merged (the G-QUEUE before-B.3 set); B.3's library gate — CG-F12-1 **applied to `contract.md` and implemented on library `main`** — plus the library R.3 `testing` lane (the testing.md §8.4 harness names on `main`)
-- before wave 8: WP-G.11 and WP-G.14 merged, and every wave-8 package's named CG-F12 items **applied to `contract.md` and implemented on library `main`** (B.20/B.28: CG-F12-2 · B.22: CG-F12-3 · B.25: CG-F12-7 · B.29: CG-F12-3, -4, -5, -6, -9 · B.16: CG-F12-8; C.6's CG-F12-8 gates its wave-10 run the same way; "aioloxone WP-F.12 merged" alone is not a gate)
+- before wave 8: WP-G.11 and WP-G.14 merged, and every wave-8 package's named CG-F12 items **applied to `contract.md` and implemented on library `main`** (B.20/B.28: CG-F12-2 · B.22: CG-F12-3 · B.25: CG-F12-7 · B.29: CG-F12-3, -4, -5, -6, -9 · B.16: CG-F12-8; C.6's CG-F12-8 gates its wave-10 run the same way; "aioloxone WP-F.12 merged" alone is not a gate; B.22 also library `LC-F.12-5` · B.25 also library `LC-F.12-4`)
 - after wave 6: owner records the house corpus with A.15 (read-only)
 - after wave 7: parity scaffold green (pending lists in place)
 - after wave 8: owner runs the phase-1 acceptance (A.16)

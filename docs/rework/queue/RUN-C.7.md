@@ -1,6 +1,6 @@
 # Run WP-C.7: Takeover end-to-end suite
 
-Repo `ha-loxone-miniserver` · wave 11b · depends on C.4, C.5, C.6, B.30 · size M · owner marks: –
+Repo `ha-loxone-miniserver` · wave 11b · depends on C.4, C.5, C.6, B.30 (B.30 is wave 11a — merged first) · size M · owner marks: –
 
 Paste everything below the line into a fresh coding agent.
 

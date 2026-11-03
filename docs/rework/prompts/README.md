@@ -223,7 +223,7 @@ is that those items are **applied to `contract.md` and implemented on library
 list; G.13/G.14 write each "Depends on" line from it): B.3 → CG-F12-1 (plus
 the R.3 `testing` lane: the testing.md §8.4 harness names exist on `main`,
 K-6); B.20 and B.28 → CG-F12-2; B.22 → CG-F12-3; B.25 → CG-F12-7; B.29 →
-CG-F12-3, -4, -5, -6 and -9; B.16 and C.6 → CG-F12-8.
+CG-F12-3, -4, -5, -6 and -9; B.16 and C.6 → CG-F12-8; B.22 also library `LC-F.12-5` · B.25 also library `LC-F.12-4`.
 
 **Run bundles** (one agent session may run these back to back, in this
 order, committing each WP separately): B.14 + B.15 + B.19; B.17 + B.18;
