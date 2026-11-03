@@ -134,3 +134,36 @@ F.10 gate — the same commands now come up clean, so they discriminate.
 - the skill patches touch `.agents/skills/` — after applying, the
   agent-files hooks re-check the tree (they were green against the patched
   files as generated).
+
+## 9. Re-run (pass 2, 2026-11-03, after `REVIEW-G.12.md`)
+
+Pass 1 returned **NOT MERGED** (two blocking findings: the skill patches
+contradicted the merged K-46 decision of `storage-layout.md` §4). All eight
+findings are fixed on this branch; `60712b8` and `668fe2a` are untouched.
+
+| Finding | Fix |
+|---|---|
+| 1 (blocking) | `G.12-takeover-migration-skill.patch` regenerated: the "two guards" bullet now states §4's decision — **replace the entry, never re-key an id** — the serial read at `takeover_confirm` becomes the new entry's unique id and the hub device identifier, every serial-bearing id on disk moves **verbatim**, a mismatched embedded serial is a `takeover_review` finding (never a silent rewrite), host/port/TLS reconfigure keeps `_abort_if_unique_id_mismatch()`. `async_update_entity(new_unique_id=…)` and "never abort" are gone; the skill follows the spec, not C.4's stale prompt wording (G.14's to align, as the review notes) |
+| 2 (blocking) | `G.12-ha-integration-dev-skill.patch` regenerated: the reconfigure line reads "§4 owns the list and the decision — replace the entry, never re-key an id — and this skill adds no rule of its own"; the library claims the reviewer verified at `df26724` are unchanged |
+| 3 | the seven-id enumeration is dropped from both patches — pointer to `storage-layout.md` §4 only |
+| 4 | "cite §2 when it lands" replaced with the landed fact: G.10 closed §2 in `5f4dacc`, three keys, owners B.6/B.7/B.20 |
+| 5 | the fabricated `session.stats` contract quote is gone; the pattern cites the real source un-quoted — the `SessionStats` docstring in the library's `contract.py`: public session counters, safe for diagnostics (verified via `git -C ~/github/aioloxone show main:src/aioloxone/contract.py`, library checkout never switched) |
+| 6 | QUEUE.md gate line and README.md §3 items sentence both carry "B.22 also library `LC-F.12-5` · B.25 also library `LC-F.12-4`" |
+| 7 | the doubled `---` is gone: the new `LC-I.*` section keeps the existing `---` before it, and a `---` before `## Regression sweep` restores the file's one-rule-per-`##` style; README-G.12 now states the apply order vs G.11's `LC-I.G11-*` block (apply **after** any G.11 LIVE-CHECKS changes) |
+| 8 (NIT) | `RUN-C.7.md` depends line mirrors QUEUE (B.30 = wave 11a, merged first); `RUN-C.9.md` reads "reads C.4–C.6 (merged after wave 10)" |
+
+`README-G.12.md` §1/§2/§3 changed with the patches (no "re-key path replaces"
+wording left). The three regenerated patches are stored hook-stable (running
+the eof/trailing-whitespace hooks over the worktree leaves them
+byte-identical): content edited on an applied scratch worktree of `main`,
+re-diffed with `-U2`, then whitespace-normalized with the hunk headers
+adjusted for any dropped trailing-blank context lines.
+
+Apply checks on pristine `main`: all four patches `git apply --check` **ok**
+at `4927e31` (when the three skill/LIVE-CHECKS patches were regenerated; G.11
+had merged in `6581dd2` since pass 1) and re-confirmed at the final `main`
+= `63d0d12`. The live-checks hunk lands after G.11's `LC-I.G11-*` section
+(offset +68, verified by a full `git apply` in a scratch clone of `4927e31`).
+Package greps re-run clean (§5 table commands). `uv run --frozen prek
+run --all-files` green on this worktree — twice, the second run proving the
+regenerated patches hook-stable.

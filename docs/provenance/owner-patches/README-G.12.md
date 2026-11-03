@@ -14,11 +14,19 @@ commit the way `docs/provenance/README.md` §"Patches for protected files"
 describes (owner-only), and re-run `uv run prek run --all-files` — the
 agent-files hooks re-check the skill tree.
 
-**Prerequisite:** the LIVE-CHECKS patch quotes WP-G.10's `LC-I.G10-1` draft
-and follows G.10's filing list — **apply it after G.10 merges**, and keep
-G.10's final text if it differs from the quoted draft. Each patch passes
-`git apply --check` on `main` (verified at the branch base `894fd6c` and on
-`main` as of 2026-11-03, commit `683b13f`).
+**Prerequisites:** the LIVE-CHECKS patch quotes WP-G.10's `LC-I.G10-1` draft
+and follows G.10's filing list — **apply it after G.10 merges** (G.10 merged
+in `5f4dacc`), and keep G.10's final text if it differs from the quoted
+draft. Its big hunk inserts the `## Filed from other packages' reports …`
+section at the **same point** as G.11's `LC-I.G11-*` block: **apply it AFTER
+any G.11 LIVE-CHECKS changes** — G.11 merged in `6581dd2`, and the hunk then
+lands cleanly after the `LC-I.G11-*` section (offset-applied, verified); if
+LIVE-CHECKS moves again, refresh that hunk's context before applying. Each
+patch passes `git apply --check` on `main` (re-verified for the re-run at
+`main` = `63d0d12`, 2026-11-03, and at `4927e31` when the patches were
+regenerated; the three regenerated patches — takeover-migration,
+ha-integration-dev, live-checks — carry the pass-2 fixes of
+`REVIEW-G.12.md`).
 
 ## 1. `G.12-takeover-migration-skill.patch`
 
@@ -34,11 +42,13 @@ G.10's final text if it differs from the quoted draft. Each patch passes
   O5), with `services-and-events.md` §1 (G.10's table) as the source of truth.
 * **Five credential states** (K-20): the compat shim strips `lastcode`,
   `lasttag`, `events`, `lastid`, `nfcLearnResult` (SR-7.1), not three.
-* **All serial-bearing ids** (K-46): the "Miniserver replaced" re-key lists
-  the four frozen hub ids plus `<serial>-loxone_notifications`,
-  `<serial>-loxone_weather`, every `<serial>-health_<key>` and the hub
-  identifier, and states replace-versus-abort once (storage-layout §4 owns
-  the list).
+* **Serial-bearing ids** (K-46, re-run fix): the "Miniserver replaced"
+  bullet now states `storage-layout.md` §4's merged decision verbatim-aligned
+  — **replace the entry, never re-key an id**; the serial read at
+  `takeover_confirm` becomes the new entry's unique id and the hub device
+  identifier, every serial-bearing id on disk moves verbatim, and a mismatched
+  embedded serial is a `takeover_review` finding, never a silent rewrite. The
+  id list is **not** duplicated here — §4 owns it.
 
 ## 2. `G.12-ha-integration-dev-skill.patch`
 
@@ -56,8 +66,14 @@ G.10's final text if it differs from the quoted draft. Each patch passes
 * **Library redaction instead of `TO_REDACT`** (K-20): the name list is
   SR-7.1's (five names), the helper is CG-F12-9 (`aioloxone.redaction`), and
   `client.diagnostics()` — which does not exist — is gone from the pattern.
-* **One replace-or-abort rule** (K-46): plain reconfigure aborts; only the
-  takeover-migration re-key path replaces.
+* **One replace-or-abort rule** (K-46, re-run fix): plain reconfigure
+  (host, port, TLS) aborts on `_abort_if_unique_id_mismatch()`; the takeover
+  path **replaces the entry, never re-keys an id** — §4 owns the list and the
+  decision and this skill adds no rule of its own.
+* **`session.stats` citation** (re-run fix): the diagnostics pattern cites
+  the real source — the `SessionStats` docstring in the library's
+  `contract.py` (public session counters, safe for diagnostics) — not a
+  contract quote, which does not exist.
 
 ## 3. `G.12-live-checks-integration-entries.patch`
 
