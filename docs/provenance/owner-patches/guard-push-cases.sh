@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Cases for the push rule in scripts/guard/guard_bash.sh (WP-R §7.2, R.5b).
+# Cases for the push and tag rules in scripts/guard/guard_bash.sh
+# (WP-R §7.2 and R.5b for the spellings of `git` itself; the git global
+# options between `git` and the subcommand are finding I-15, WP-F.5).
 #
 # `scripts/guard/` is a guard directory: an agent records the change as
 # `docs/provenance/owner-patches/guard-bash-push-policy.patch` and a human applies
@@ -10,9 +12,23 @@
 #   bash docs/provenance/owner-patches/guard-push-cases.sh
 #   bash docs/provenance/owner-patches/guard-push-cases.sh --guard /tmp/guard_bash.sh
 #
-# Against the guard as it stands today, seven cases in the first block FAIL: two
-# path spellings, one backslash and the four global-option spellings — the defect
-# the patch closes, which is why it is worth running this before applying too.
+# Against the guard on main today five cases FAIL, and they are exactly the
+# I-15 ones: a git global option that does not point at another repository in
+# front of `push` (`--no-pager`, `-P`, `--git-dir=.git --no-replace-objects`),
+# and `-C` or `--no-pager` in front of `tag`. The push rule tolerates only
+# `-C`, `-c`, `--git-dir` and `--work-tree` between `git` and `push`
+# (guard_bash.sh:30) and the tag rule needs `git` immediately followed by
+# `tag` (:42). The seven cases the earlier patch closed pass (that patch was
+# applied at 0a729d0), so a run showing more than these five has found a new
+# hole.
+#
+# WP-F.5 ships no guard patch. `scripts/guard/guard_bash.sh` is byte-identical
+# in `aioloxone`, and the shared file is where this belongs (its WP-F.2,
+# finding L-3); a pattern written by hand here would split the guard in two
+# versions that fail in different ways. The five cases are recorded now, while
+# the hole is open, so the fix is measured the day the guard moves. Regenerate
+# the guard from the library and re-run this; it must print
+# "all push guard cases behave".
 # Exit 0 when every case behaves, 1 otherwise.
 set -uo pipefail
 
@@ -37,11 +53,23 @@ CASES=(
     "deny|git --git-dir=/tmp/mirror/.git push origin main"
     "deny|git --work-tree=/tmp/tree -c core.pager=cat push"
     "deny|git -c user.name=ci push --force-with-lease"
+    # WP-F.5 (I-15): any run of git global options between `git` and `push`,
+    # not just the ones that point at another repository.
+    "deny|git --no-pager push origin main"
+    "deny|git -P push"
+    "deny|git --git-dir=.git --no-replace-objects push"
     "deny|cd ~/github/ha-loxone-miniserver && git push"
     "deny|git status && git push --force-with-lease"
     "deny|GIT_PAGER=cat git push origin HEAD"
     "deny|git push --tags"
     "deny|git push origin :refs/heads/main"
+    # The tag rule takes the same global-option run (I-15): creating a tag is
+    # human-only in every spelling; listing stays allowed.
+    "deny|git -C . tag v1"
+    "deny|git --no-pager tag v1"
+    "allow|git --no-pager log"
+    "allow|git -C . tag -l"
+    "allow|git --no-pager tag --list"
     # Not a push: the rule must not become a wall that trains people to bypass it.
     "allow|git pushy --version"
     "allow|git status"
