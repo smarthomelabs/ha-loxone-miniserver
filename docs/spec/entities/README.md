@@ -13,7 +13,9 @@ unique-id strings, attribute names, Loxone state/type/command names, service
 and event names, config-entry keys. Behaviour rules are written as the
 *intended* behaviour. Where the only source for a rule was "the old code did
 it", the rule is tagged **[I]** and has a live-check entry in
-[`../../../LIVE-CHECKS.md`](../../../LIVE-CHECKS.md) with id `LC-R.5a-<n>`.
+[`../../../LIVE-CHECKS.md`](../../../LIVE-CHECKS.md), under this
+specification's families: `LC-R.5a-<n>` or `LC-I.<pkg>-<n>` (owner decision
+O8).
 
 ## Files
 
@@ -48,7 +50,7 @@ Same tags as `docs/rework/prompts/README.md` §4.4.
 | Tag | Meaning | Source |
 |---|---|---|
 | **[D]** | Documented by Loxone | *Structure File* v17 (cited as `SF17 p. n`) and *Communicating with the Miniserver* v16 (cited as `CW16 p. n`) |
-| **[O]** | Observed on real hardware | A recorded live check: `F#<n>` (ported from the legacy project's live-check log) or `LC-<WP>-<n>` (ours), in [`LIVE-CHECKS.md`](../../../LIVE-CHECKS.md) |
+| **[O]** | Observed on real hardware | A recorded live check: `F#<n>` (the older recorded sweep) or a `LC-I.<pkg>-<n>` check of this integration (owner decision O8's prefix), in [`LIVE-CHECKS.md`](../../../LIVE-CHECKS.md) |
 | **[R]** | Read out of Loxone Config | Reverse-engineering notes for Loxone Config 17.x |
 | **[X]** | Another implementation does it this way | Loxone's own client, ioBroker, openHAB, and similar — a hint, never proof |
 | **[I]** | Inferred | The behaviour has no documented or observed source. It needs a live check before it may be relied on, and it must sit behind one named helper |
@@ -58,25 +60,36 @@ own developer documentation), not a Loxone claim.
 
 Rules the legacy code was the only witness for are **[I]** and carry their
 live-check id in the same line. Older entries already in `LIVE-CHECKS.md`
-(`F#13`–`F#34`, `LC-B.1-1`) are referred to by id rather than duplicated.
+(`F#13`–`F#34`, and the discovery check filed as `LC-B.1-1` — the owner's
+O8-prefix patch renames it to `LC-I.B1-1`, and every reference to it in these
+files follows the patch) are referred to by id rather than duplicated.
 
-**Open [I] rules added by this specification: 21** — `LC-R.5a-1` …
-`LC-R.5a-18` (8 filed under *Blocking*: they decide what a command sends to
-hardware or whether an entity can exist at all; inside that group the ids are
-not in numeric order, as the live-check section's intro explains) plus
-WP-F.7's three: `LC-F.7-1` (whether a genuine −1 can arrive on an analog
-value stream, `foundation.md` §6), `LC-F.7-2` (what an installed legacy
-entity really carries per frozen shape — the record that makes the §3a
-parity oracle independent of the platform specs, `storage-layout.md` §3a)
-and `LC-F.7-3` (the payload keys of a real `loxone_event` / `loxone_nfc_auth`
-sample, `services-and-events.md` §2). Roughly half of the [I] rules in these files
+**Open [I] live checks added by this specification: 30**, restated
+2026-11-03, replacing the delegation of this line to a later package (K-1).
+Integration live checks carry the owner-decision **O8 prefix
+`LC-I.<pkg>-<n>`**, so they cannot collide with the **library's** own
+`LC-F.7-*`, `LC-F.8-1` and `LC-F.9-1`, which mean entirely different things
+there (the review's K-36):
+
+| Family | Count | State |
+|---|---|---|
+| `LC-R.5a-1` … `LC-R.5a-18` | 18 | filed; 8 of them under *Blocking* (they decide what a command sends to hardware or whether an entity can exist at all; inside that group the ids are not in numeric order, as the live-check section's intro explains) |
+| `LC-I.F7-2`, `LC-I.F7-3` | 2 | drafted in `docs/rework/reports/WP-F.7.md`, **not yet filed** — the owner's `LIVE-CHECKS.md` patch files them under these names; `LC-I.F7-2` (the registry dump) gates the whole takeover-parity chain |
+| `LC-I.F8-1` … `LC-I.F8-3` | 3 | filed, under their pre-rename ids (`LC-F.8-…`); the owner's patch renames them to the O8 prefix |
+| `LC-I.F9-1` … `LC-I.F9-6` | 6 | drafted in `docs/rework/reports/WP-F.9.md`, **not yet filed** — the owner's patch files them under these names |
+| `LC-I.G10-1` | 1 | drafted in `docs/rework/reports/WP-G.10.md`, **not yet filed** — the decodable user-rights source (`services-and-events.md` §4) |
+
+The earlier `LC-F.7-1` (whether a genuine −1 can arrive on an analog value
+stream) is **retired** at this review, not counted: the library's
+`LC-F.10-4` owns that question now and `foundation.md` §6 no longer asks it
+here. Roughly half of the [I] rules in these files
 instead point at an existing entry (`F#13`, `F#16`–`F#26`,
 `F#28`–`F#34`) or at an open **library** entry: the message-centre
-`changed` timestamp base is `LC-A.12-9` and the NFC raw timestamp format is
-`LC-A.10-4` (`F#21`'s date half is open, so the epoch rules in
+`changed` timestamp base is `LC-A.12-9`, the NFC raw timestamp format is
+`LC-A.10-4`, and the analog no-value-marker question is `LC-F.10-4`
+(`F#21`'s date half is open, so the epoch rules in
 `foundation.md` §6 are [I], not [O]); those are listed per file in "Needs
-evidence". Counts here cover WP-F.7's state of these files; F.8/F.9 report any
-ids they add or drop and WP-F.10 restates this line.
+evidence".
 
 ## What the legacy implementation did not have
 
