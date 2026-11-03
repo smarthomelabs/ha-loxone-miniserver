@@ -46,6 +46,12 @@ Three claims in the file every agent reads first are wrong or about to be:
    cannot install its version says so."* When WP-F.3 lands, its wording
    replaces this line.
 
+**When to apply:** the commands and CI lines are true of the repository today;
+the map describes WP-B.3's layout. `coordinator.py` is not in the tree and
+nothing in B.3 names it, so that line is wrong on its own; `entry.py`,
+`runtime.py` and `devices.py` arrive with B.3, so apply this with or after
+B.3's merge and the map stays a description rather than a promise.
+
 `.github/copilot-instructions.md` is regenerated inside the patch (it is AGENTS.md
 plus a review preamble - Copilot reads that file, not AGENTS.md), so
 `agent-files` and `agent-files-test` are green on the owner's first commit

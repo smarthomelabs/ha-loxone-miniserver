@@ -39,6 +39,13 @@ Why (finding I-17: three claims an agent reads before it writes any code):
    its report's sentence replaces this one (WP-F.5 ran before it, and
    `docs/rework/reports/WP-F.3.md` did not exist).
 
+When to apply: the commands line and the CI line are true of the repository
+today. The map is the exception - it describes what WP-B.3 delivers.
+`coordinator.py` does not exist in this tree and nothing in B.3 names it, so
+dropping that line is a fix on its own; `entry.py`, `runtime.py` and
+`devices.py` arrive with B.3, so applying this patch with or after B.3's merge
+keeps the map a description of the tree instead of a promise about it.
+
 The map keeps the lines it has always had (`config_flow.py`, `entity.py`,
 `registry.py`, the thin platforms, the rest); it drops `coordinator.py`
 instead of marking it "none: push only", because a map line describing a file
