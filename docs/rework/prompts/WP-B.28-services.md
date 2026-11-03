@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.28-services` off `main` |
 | Depends on | WP-B.5 (command path), WP-B.8 (cover entity methods), WP-B.21 (audio-zone entity methods), WP-B.4 (merged) |
-| Runs in parallel with | WP-B.26, WP-B.27, C.2/C.3 (this WP owns `services.py`, `services.yaml`, `strings/*/services.json`, `icons/services.json`) |
+| Runs in parallel with | WP-B.26 and WP-B.27 in wave 9a (this WP owns `services.py`, `services.yaml`, `strings/*/services.json`, `icons/services.json`); C.2 and C.3 run in waves 9b/9c, not with this WP |
 | Size | S–M (≈ 1.5 days) |
 | Owner | none |
 

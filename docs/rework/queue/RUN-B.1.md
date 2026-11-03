@@ -8,9 +8,12 @@ Paste everything below the line into a fresh coding agent.
 
 You are implementing one work package of a planned rewrite: the Home Assistant
 integration **Loxone Miniserver** (`~/github/ha-loxone-miniserver`) and its
-protocol library **aioloxone** (`~/github/aioloxone`). Both are local git
-repositories with no remote. Nothing is pushed, tagged or published without the
-owner's explicit instruction. You never contact the owner's live Miniserver or
+protocol library **aioloxone** (`~/github/aioloxone`). Both have a private
+`origin` on the `smarthomelabs` GitHub organisation, and that remote is the
+owner's, not yours: you work on a branch in your own worktree, you never push,
+and you never open, comment on or close an issue or pull request (AGENTS.md rule
+10). Nothing is pushed, tagged or published without the owner's explicit
+instruction. You never contact the owner's live Miniserver or
 Home Assistant, and never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.1, Repository bootstrap, manifest, CI matrix, translation build.
@@ -35,6 +38,18 @@ cd ~/github/wt/ha-loxone-miniserver-B.1
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.1-repo-bootstrap.md`.
+
+**Clean room (WP-R §3).** You build from specifications, never from the code
+the integration replaces: `docs/spec/entities/*.md` (yours is named below),
+the library's `docs/contract.md` and `docs/spec/` (read them from its `main`),
+this repository's `LIVE-CHECKS.md`, the Loxone documents and
+`docs/rework/research/*` (the Home Assistant findings only). The legacy
+integration checkout, installed legacy packages and their web pages are never
+opened, grepped or read from history. Commit bodies cite spec sections,
+`LC-<n>` ids, research sections and Home Assistant core paths — never another
+project's file, line or commit.
+
+**Your specification:** repository-hygiene package — no `docs/spec/entities/` file applies; the sources your package's Read first names (`docs/rework/research/*`, the quality-scale rule list) are the allow-list, and they may be read.
 5. Owner-dependent items for this package: decision(s) D2, D3, D9, D10: if unanswered in docs/rework/prompts/README.md §5, use the package's stated default and list it in your report.
 
 **How to work:**

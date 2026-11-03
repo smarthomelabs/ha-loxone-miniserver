@@ -36,6 +36,18 @@ cd ~/github/wt/ha-loxone-miniserver-B.2
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.2-quality-scale-suite.md`.
 
+**Clean room (WP-R §3).** You build from specifications, never from the code
+the integration replaces: `docs/spec/entities/*.md` (yours is named below),
+the library's `docs/contract.md` and `docs/spec/` (read them from its `main`),
+this repository's `LIVE-CHECKS.md`, the Loxone documents and
+`docs/rework/research/*` (the Home Assistant findings only). The legacy
+integration checkout, installed legacy packages and their web pages are never
+opened, grepped or read from history. Commit bodies cite spec sections,
+`LC-<n>` ids, research sections and Home Assistant core paths — never another
+project's file, line or commit.
+
+**Your specification:** repository-hygiene package — no `docs/spec/entities/` file applies; the sources your package's Read first names (`docs/rework/research/*`, the quality-scale rule list) are the allow-list, and they may be read.
+
 
 **How to work:**
 - Do exactly what the package says; its out-of-scope list is binding. Defects or
