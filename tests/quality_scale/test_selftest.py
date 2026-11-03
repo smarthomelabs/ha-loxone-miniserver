@@ -11,13 +11,20 @@ recorded in the commit bodies of WP-B.2.
 from __future__ import annotations
 
 import os
+import re
 import struct
 from pathlib import Path
 from typing import Any
 
+import probatio
+import pytest
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import mock_config_flow, mock_platform
 from tests.quality_scale import checks
 from tests.quality_scale.ast_helpers import Tree, parse_sources
-from tests.quality_scale.rulefile import RuleEntry, load_mdi_names, mdi_version
+from tests.quality_scale.rulefile import MDI_FILE, RuleEntry, load_mdi_names, mdi_version
+from tests.test_quality_scale import _flow_form_fields
 
 DOMAIN = "loxone_miniserver"
 
@@ -133,11 +140,136 @@ def test_flow_fields_detect_missing_data_description() -> None:
 # ----------------------------------------------------------------- runtime data
 
 
+#: Platforms the synthetic entry-setup trees treat as platform modules.
+_PLATFORMS = frozenset({"light", "sensor", "switch"})
+
+#: A real entry setup: assigns runtime_data (plain) and raises a ConfigEntry* error.
+_ENTRY_IMPL = (
+    "async def async_setup_entry(hass, entry):\n    entry.runtime_data = object()\n    raise ConfigEntryNotReady\n"
+)
+
+
 def test_runtime_data_detection() -> None:
     missing = _tree(init="async def async_setup_entry(hass, entry):\n    return None\n")
-    assert any("runtime_data" in p for p in checks.check_runtime_data_assigned(missing))
+    assert any("runtime_data" in p for p in checks.check_runtime_data_assigned(missing, _PLATFORMS))
     ok = _tree(init="async def async_setup_entry(hass, entry):\n    entry.runtime_data = object()\n")
-    assert checks.check_runtime_data_assigned(ok) == []
+    assert checks.check_runtime_data_assigned(ok, _PLATFORMS) == []
+
+
+# --------------------------------------------------------- entry setup resolution
+
+
+def test_entry_setup_wrapper_delegates_to_module_and_is_clean() -> None:
+    """The B.3 shape: __init__.py only awaits entry.async_setup_entry — no false report."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        '    """Set up; the real code lives in entry.py."""\n'
+        "    await _e.async_setup_entry(hass, entry)\n"
+        "    return None\n"
+    )
+    tree = _tree(init=wrapper, entry=_ENTRY_IMPL)
+    setups, problems = checks.entry_setup_functions(tree, _PLATFORMS)
+    assert [f.module for f in setups] == ["entry.py"], problems
+    assert problems == []
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_reexport_is_clean() -> None:
+    """__init__.py re-exports the setup (`from .entry import async_setup_entry`)."""
+    tree = _tree(init="from .entry import async_setup_entry\n", entry=_ENTRY_IMPL)
+    setups, problems = checks.entry_setup_functions(tree, _PLATFORMS)
+    assert [f.module for f in setups] == ["entry.py"], problems
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_alias_wrapper_is_clean() -> None:
+    """`from .entry import async_setup_entry as _setup` + a wrapper calling the alias."""
+    wrapper = (
+        "from .entry import async_setup_entry as _setup\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    return await _setup(hass, entry)\n"
+    )
+    tree = _tree(init=wrapper, entry=_ENTRY_IMPL)
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_platform_setups_are_ignored() -> None:
+    """A platform async_setup_entry (three parameters, light.py) belongs to no entry rule."""
+    tree = _tree(
+        init=_ENTRY_IMPL,
+        light="async def async_setup_entry(hass, entry, async_add_entities):\n    return None\n",
+        sensor="async def async_setup_entry(hass, entry, async_add_entities):\n    return None\n",
+    )
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    assert checks.check_test_before_setup_raises(tree, _PLATFORMS) == []
+
+
+def test_entry_setup_missing_is_reported_not_vacuous() -> None:
+    """No resolvable entry setup at all: both entry checks say so — never silently green."""
+    tree = _tree(light="async def async_setup_entry(hass, entry, async_add_entities):\n    return None\n")
+    for problems in (
+        checks.check_runtime_data_assigned(tree, _PLATFORMS),
+        checks.check_test_before_setup_raises(tree, _PLATFORMS),
+    ):
+        assert problems, problems
+        assert "entry setup" in problems[0]
+    missing_init = _tree(entry=_ENTRY_IMPL)
+    assert any("__init__.py is missing" in p for p in checks.check_runtime_data_assigned(missing_init, _PLATFORMS))
+
+
+def test_entry_setup_delegation_to_missing_module_is_reported() -> None:
+    """A wrapper delegating to a module outside the tree is a broken delegation, not a setup."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    await _e.async_setup_entry(hass, entry)\n"
+    )
+    tree = _tree(init=wrapper)
+    problems = checks.check_runtime_data_assigned(tree, _PLATFORMS)
+    assert problems, problems
+    assert "entry" in problems[0], problems
+    assert "not in the tree" in problems[0], problems
+
+
+def test_entry_setup_delegation_cycle_is_reported() -> None:
+    """__init__ delegates to entry.py which delegates back — a problem, not a pass."""
+    wrapper = (
+        "from . import entry as _e\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    await _e.async_setup_entry(hass, entry)\n"
+    )
+    back = (
+        "from . import __init__ as _i\n"
+        "\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    await _i.async_setup_entry(hass, entry)\n"
+    )
+    problems = checks.check_runtime_data_assigned(_tree(init=wrapper, entry=back), _PLATFORMS)
+    assert problems, problems
+    assert "cycle" in problems[0], problems
+
+
+def test_entry_setup_annotated_assignment_counts() -> None:
+    """`entry.runtime_data: LoxoneRuntime = runtime` (AnnAssign) is an assignment (I-6)."""
+    tree = _tree(
+        init=(
+            "async def async_setup_entry(hass, entry):\n"
+            "    runtime = build_runtime()\n"
+            "    entry.runtime_data: LoxoneRuntime = runtime\n"
+            "    raise ConfigEntryNotReady\n"
+        )
+    )
+    assert checks.check_runtime_data_assigned(tree, _PLATFORMS) == []
+    annotation_only = _tree(init="async def async_setup_entry(hass, entry):\n    entry.runtime_data: LoxoneRuntime\n")
+    assert any("runtime_data" in p for p in checks.check_runtime_data_assigned(annotation_only, _PLATFORMS))
 
 
 def test_entry_annotations() -> None:
@@ -180,13 +312,13 @@ class NotImplementedYet(ConfigEntryNotReady):
 
 def test_test_before_setup_raises_detection() -> None:
     wrong = _tree(init=_SETUP_HEAD + "async def async_setup_entry(hass, entry):\n    raise HomeAssistantError('no')\n")
-    assert any("never raises" in p for p in checks.check_test_before_setup_raises(wrong))
+    assert any("never raises" in p for p in checks.check_test_before_setup_raises(wrong, _PLATFORMS))
     via_class = _tree(init=_SETUP_HEAD + "async def async_setup_entry(hass, entry):\n    raise NotImplementedYet\n")
-    assert checks.check_test_before_setup_raises(via_class) == []
+    assert checks.check_test_before_setup_raises(via_class, _PLATFORMS) == []
     direct = _tree(
         init="async def async_setup_entry(hass, entry):\n    raise ConfigEntryNotReady(translation_key='x')\n"
     )
-    assert checks.check_test_before_setup_raises(direct) == []
+    assert checks.check_test_before_setup_raises(direct, _PLATFORMS) == []
 
 
 def test_log_and_raise_detection() -> None:
@@ -371,11 +503,29 @@ def test_icons_detection() -> None:
 
 
 def test_vendored_mdi_list_is_complete_and_versioned() -> None:
+    """The loader reaches every declared name — I-13: the old len>3 filter lost 77."""
     assert mdi_version().startswith("@mdi/svg ")
+    header = MDI_FILE.read_text(encoding="utf-8").splitlines()[0]
+    declared_match = re.search(r"(\d+) names", header)
+    assert declared_match is not None, "the header comment must declare the number of names"
+    declared = int(declared_match[1])
     names = load_mdi_names()
+    assert len(names) == declared, f"{len(names)} loaded, {declared} declared in the header comment"
+    for short in ("fan", "key", "lan", "hub"):
+        assert short in names  # three-letter names the old `len(line) > 3` filter dropped
     assert "bell" in names
     assert "notifications" not in names  # the fork's non-existent icon (R7 §8.2)
     assert "dashboard" not in names  # ditto; the real name is gauge/dashboard variants
+
+
+def test_mdi_loader_accepts_short_names_and_rejects_corruption(tmp_path: Path) -> None:
+    good = tmp_path / "good.txt"
+    good.write_text("# comment\n@mdi/svg 7.4.47\nfan\ntv\nab-testing\n", encoding="utf-8")
+    assert load_mdi_names(good) == frozenset({"fan", "tv", "ab-testing"})
+    bad = tmp_path / "bad.txt"
+    bad.write_text("# comment\n@mdi/svg 7.4.47\nfan\nBad_Name\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Bad_Name"):
+        load_mdi_names(bad)
 
 
 # ------------------------------------------------------------------ services
@@ -531,3 +681,67 @@ def test_local_session_detection() -> None:
     assert any("ClientSession" in p for p in checks.check_local_session(bad))
     ok = _tree(runtime="async def connect(hass):\n    return async_get_clientsession(hass)\n")
     assert checks.check_local_session(ok) == []
+
+
+# ------------------------------------------------------------ flow extraction (real hass)
+
+
+_PROBE_DOMAIN = "quality_scale_probe"
+
+
+class _PasswordReauthFlow(ConfigFlow):
+    """Test-domain flow whose reauth_confirm form asks for a password."""
+
+    VERSION = 1
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None:
+            return self.async_show_form(step_id="reauth_confirm", data_schema=probatio.Schema({"password": str}))
+        return self.async_abort(reason="reauth_successful")
+
+
+class _BrokenReauthFlow(ConfigFlow):
+    """Test-domain flow that defines a reauth step which cannot even be started."""
+
+    VERSION = 1
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        msg = "simulated startup crash of the reauth step"
+        raise RuntimeError(msg)
+
+
+def _reauth_en(*, with_description: bool) -> dict[str, Any]:
+    step: dict[str, Any] = {"data": {"password": "Password"}}
+    if with_description:
+        step["data_description"] = {"password": "The account password"}
+    return {"config": {"step": {"reauth_confirm": step}}}
+
+
+async def test_flow_extractor_reports_reauth_field_without_description(hass: HomeAssistant) -> None:
+    """I-11: the extractor reaches the reauth form (started from a MockConfigEntry) and the
+    translation check then reports the field missing its data_description."""
+    mock_platform(hass, f"{_PROBE_DOMAIN}.config_flow")
+    with mock_config_flow(_PROBE_DOMAIN, _PasswordReauthFlow):
+        steps, skipped, start_problems = await _flow_form_fields(hass, _PROBE_DOMAIN)
+    assert not start_problems, start_problems
+    assert "reauth_confirm" in steps, f"the extractor never reached the reauth form; steps={steps} skipped={skipped}"
+    assert steps["reauth_confirm"] == ["password"]
+    problems = checks.check_flow_fields_translated({"config": steps}, _reauth_en(with_description=False))
+    assert problems == ["config.step.reauth_confirm.data_description is missing the field 'password'"]
+    assert checks.check_flow_fields_translated({"config": steps}, _reauth_en(with_description=True)) == []
+    # user/dhcp/integration_discovery come from the ConfigFlow base and abort without a
+    # form; only reconfigure is undefined here (reauth/reconfigure have no base step).
+    assert skipped == ["reconfigure"], skipped
+
+
+async def test_flow_extractor_reports_unstartable_source_as_problem(hass: HomeAssistant) -> None:
+    """I-11: a defined step that cannot be started is a problem, not a silent continue;
+    sources the handler does not define stay skips."""
+    mock_platform(hass, f"{_PROBE_DOMAIN}.config_flow")
+    with mock_config_flow(_PROBE_DOMAIN, _BrokenReauthFlow):
+        _, skipped, start_problems = await _flow_form_fields(hass, _PROBE_DOMAIN)
+    assert any("'reauth'" in p and "cannot be started" in p for p in start_problems), start_problems
+    assert skipped == ["reconfigure"], skipped

@@ -9,6 +9,7 @@ provenance). Pure file readers — the pass/fail logic lives in ``checks.py``.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -82,23 +83,47 @@ def mdi_version(path: Path = MDI_FILE) -> str:
     return lines[0] if lines else "?"
 
 
+#: One MDI icon name as it appears in the vendored list (I-13: short names like
+#: ``fan``, ``key``, ``lan``, ``hub`` are real — the old ``len(line) > 3`` filter
+#: dropped 77 of them).
+_MDI_NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
 def load_mdi_names(path: Path = MDI_FILE) -> frozenset[str]:
-    """Vendored MDI icon names (no ``mdi:`` prefix); comments and the version line are skipped."""
-    names = set()
+    """Vendored MDI icon names (no ``mdi:`` prefix).
+
+    ``#`` comment lines and the version line (the first non-comment line) are
+    skipped; every other line must be a name matching ``^[a-z0-9]+(-[a-z0-9]+)*$``
+    — anything else raises :class:`ValueError` naming the line, so a corrupt or
+    half-parsed vendored file fails loudly instead of silently shrinking the
+    accepted set (WP-F.4 / I-13).
+    """
+    names: set[str] = set()
+    seen_version = False
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("#"):
             continue
-        if len(line) > 3 and "/" not in line and " " not in line:
-            names.add(line)
+        if not seen_version:
+            seen_version = True  # the version line (see mdi_version())
+            continue
+        if not _MDI_NAME_RE.fullmatch(line):
+            problem = f"{path.name}: not an MDI icon name: {line!r}"
+            raise ValueError(problem)
+        names.add(line)
     return frozenset(names)
 
 
-def load_ownership(path: Path = OWNERSHIP_FILE) -> dict[str, dict[str, str]]:
-    """Rule -> ``{"flipped_by": ..., "notes": ...}`` (``_``-keys are metadata)."""
+def load_ownership(path: Path = OWNERSHIP_FILE) -> dict[str, dict[str, Any]]:
+    """Rule -> ``{"flipped_by": ..., "notes": ..., "evidence": [...]}`` (``_``-keys are metadata).
+
+    ``evidence`` lists the node ids (``tests/<file>.py::<test>``) of the tests that
+    prove a rule without a gated check in ``tests/test_quality_scale.py``; the WP
+    that flips such a rule fills the list (``test_every_done_rule_is_enforced``).
+    """
     raw: dict[str, Any] = load_json(path)
-    return {rule: value for rule, value in raw.items() if not rule.startswith("_")}
+    return {rule: value for rule, value in raw.items() if not rule.startswith("_") and isinstance(value, dict)}
 
 
 def owner_of(rule: str) -> str:
     """Who flips *rule* to ``done``; for skip reasons and the todo listing."""
-    return load_ownership().get(rule, {}).get("flipped_by", "?")
+    return str(load_ownership().get(rule, {}).get("flipped_by", "?"))

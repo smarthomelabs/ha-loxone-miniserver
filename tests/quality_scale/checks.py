@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 
 from .ast_helpers import (
     PLACEHOLDER_RE,
+    FoundFunction,
     Tree,
     annotation_text,
     attr_stores,
@@ -65,6 +66,9 @@ TRANSLATED_RAISES = frozenset(
 )
 
 _CONFIG_ENTRY_PREFIX = "ConfigEntry"
+
+#: The name of the config-entry setup function the entry-rule checks resolve.
+_ENTRY_SETUP = "async_setup_entry"
 
 #: The four brand images and the fixed sizes the Marketplace check uses (R7 §4 [D]).
 _BRAND_FIXED_SIZES = {"icon.png": (256, 256), "icon@2x.png": (512, 512)}
@@ -213,17 +217,189 @@ def check_flow_fields_translated(steps: Mapping[str, Mapping[str, Sequence[str]]
 # ----------------------------------------------------------------- runtime / types
 
 
-def check_runtime_data_assigned(tree: Tree) -> list[str]:
-    """``runtime-data``: async_setup_entry assigns entry.runtime_data."""
-    setups = [f for f in find_functions(tree, "async_setup_entry") if f.class_name is None]
-    if not setups:
-        return ["no module-level async_setup_entry found"]
-    problems = []
+def _module_level_function(module: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    """The module-level function *name* of *module*, or ``None``."""
+    for stmt in module.body:
+        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef) and stmt.name == name:
+            return stmt
+    return None
+
+
+def _relative_module(tree: Tree, parts: Sequence[str]) -> str | None:
+    """Tree key of the package-relative module ``a.b`` (``a/b.py`` or ``a/b/__init__.py``)."""
+    stem = "/".join(parts)
+    for candidate in (f"{stem}.py", f"{stem}/__init__.py"):
+        if candidate in tree:
+            return candidate
+    return None
+
+
+def _module_bindings(module: ast.Module) -> dict[str, list[str]]:
+    """Local names bound by relative imports, to package path segments.
+
+    ``from . import entry as _e`` -> ``{"_e": ["entry"]}``,
+    ``from .entry import async_setup_entry as _s`` -> ``{"_s": ["entry", "async_setup_entry"]}``.
+    """
+    bindings: dict[str, list[str]] = {}
+    for stmt in module.body:
+        if not isinstance(stmt, ast.ImportFrom) or not stmt.level:
+            continue
+        prefix = stmt.module.split(".") if stmt.module else []
+        for alias in stmt.names:
+            if alias.name == "*":
+                continue
+            bindings[alias.asname or alias.name] = [*prefix, alias.name]
+    return bindings
+
+
+def _call_target_stem(call: ast.Call, bindings: Mapping[str, list[str]], want: str) -> str | None:
+    """Package path (``"entry"`` or ``"pkg/sub"``) a call addresses for ``want``, via *bindings*.
+
+    Understands ``x.async_setup_entry(...)`` (``x`` an imported module) and a bare
+    imported function name (``_s(...)`` bound by ``from .entry import async_setup_entry as _s``).
+    Tree-independent on purpose: a delegation to a module that is *missing from the
+    tree* must be reported as a broken delegation, not mistaken for a real setup.
+    """
+    parts = call_name(call).split(".")
+    if not parts[0] or parts[0] not in bindings:
+        return None
+    segments = bindings[parts[0]]
+    if len(parts) == 1:
+        if segments[-1] != want:
+            return None
+        target = segments[:-1]
+    else:
+        if parts[-1] != want:
+            return None
+        target = [*segments, *parts[1:-1]]
+    return "/".join(target)
+
+
+def _delegation_target(fn: ast.FunctionDef | ast.AsyncFunctionDef, module: ast.Module, want: str) -> list[str] | None:
+    """The module(s) *fn* delegates to when its body only awaits/returns such a call.
+
+    ``None`` means "not a pure delegator" — *fn* is then the real thing. A trailing
+    bare ``return``/``return None`` (HA 2026.11 entry functions return ``None``)
+    is tolerated; anything else in the body makes it a real definition.
+    """
+    bindings = _module_bindings(module)
+    body = list(fn.body)
+    if (
+        body
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    ):
+        body = body[1:]  # docstring
+    if (
+        body
+        and isinstance(body[-1], ast.Return)
+        and (body[-1].value is None or (isinstance(body[-1].value, ast.Constant) and body[-1].value.value is None))
+    ):
+        body = body[:-1]
+    if not body:
+        return None
+    targets: set[str] = set()
+    for stmt in body:
+        called: ast.expr | None = None
+        if isinstance(stmt, ast.Return) and stmt.value is not None:
+            called = stmt.value
+        elif isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Await):
+            called = stmt.value.value
+        if isinstance(called, ast.Await):
+            called = called.value
+        if not isinstance(called, ast.Call):
+            return None
+        target = _call_target_stem(called, bindings, want)
+        if target is None:
+            return None
+        targets.add(target)
+    return sorted(targets)
+
+
+def _resolve_entry_setup(
+    tree: Tree, module_key: str, platform_names: frozenset[str], seen: set[str]
+) -> tuple[list[FoundFunction], list[str]]:
+    """One hop of the entry-setup resolution (see :func:`entry_setup_functions`)."""
+    module = tree[module_key]
+    if module_key != "__init__.py" and Path(module_key).stem in platform_names:
+        return [], [f"{module_key}: platform modules are not entry setups (async_setup_entry of a platform is ignored)"]
+    found_fn = _module_level_function(module, _ENTRY_SETUP)
+    if found_fn is not None:
+        targets = _delegation_target(found_fn, module, _ENTRY_SETUP)
+        if targets is None:
+            return [FoundFunction(module_key, _ENTRY_SETUP, found_fn, None)], []
+        return _follow_entry_setup(tree, targets, module_key, seen | {module_key}, platform_names)
+    binding = _module_bindings(module).get(_ENTRY_SETUP)
+    if binding is not None and binding[-1] == _ENTRY_SETUP:
+        return _follow_entry_setup(tree, ["/".join(binding[:-1])], module_key, seen | {module_key}, platform_names)
+    return [], [
+        f"{module_key}: no resolvable entry setup (__init__.py defines no async_setup_entry "
+        "and neither re-exports nor delegates to one)"
+    ]
+
+
+def _follow_entry_setup(
+    tree: Tree,
+    stems: list[str],
+    origin: str,
+    seen: set[str],
+    platform_names: frozenset[str],
+) -> tuple[list[FoundFunction], list[str]]:
+    """Follow delegation/re-export hops from *origin*; cycles and holes are problems."""
+    if len(stems) > 1:
+        return [], [f"{origin}: async_setup_entry delegates to several modules: {stems}"]
+    (stem,) = stems
+    parts = stem.split("/") if stem else []
+    target = _relative_module(tree, parts) if parts else "__init__.py"
+    if target is None:
+        return [], [f"{origin}: async_setup_entry delegates to {stem}.py, which is not in the tree"]
+    if target in seen:
+        return [], [f"{origin}: entry-setup delegation cycle through {target}"]
+    return _resolve_entry_setup(tree, target, platform_names, seen)
+
+
+def entry_setup_functions(tree: Tree, platform_names: frozenset[str]) -> tuple[list[FoundFunction], list[str]]:
+    """Resolve the integration's config-entry setup — the entry ``async_setup_entry`` only.
+
+    The entry setup is the module-level ``async_setup_entry`` of ``__init__.py``.
+    Two delegating shapes of a thin ``__init__.py`` (WP-B.3 keeps the real setup in
+    ``entry.py``) are followed to the module that defines it: a re-export
+    (``from .entry import async_setup_entry``, aliased or not) and a wrapper whose
+    body only awaits/returns a call to another package module's
+    ``async_setup_entry`` (``_e.async_setup_entry(hass, entry)`` or a bare imported
+    name). Platform modules (stem in *platform_names*) are never entry setups —
+    their ``async_setup_entry`` has three parameters and belongs to no entry rule.
+    Without any resolvable entry setup an empty list comes with a problem; the
+    result is never empty and silent (WP-F.4 / I-6).
+    """
+    if "__init__.py" not in tree:
+        return [], ["__init__.py is missing; cannot resolve the entry setup"]
+    return _resolve_entry_setup(tree, "__init__.py", platform_names, set())
+
+
+def _assign_targets(stmt: ast.AST) -> list[ast.expr]:
+    """Store targets of an ``Assign``/``AnnAssign`` (annotation-only lines store nothing)."""
+    if isinstance(stmt, ast.Assign):
+        return list(stmt.targets)
+    if isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+        return [stmt.target]
+    return []
+
+
+def check_runtime_data_assigned(tree: Tree, platform_names: frozenset[str]) -> list[str]:
+    """``runtime-data``: the entry setup assigns entry.runtime_data.
+
+    Only the resolved entry setup is checked (:func:`entry_setup_functions`) —
+    not every module-level ``async_setup_entry`` — and an annotated assignment
+    (``entry.runtime_data: LoxoneRuntime = ...``) counts (WP-F.4 / I-6).
+    """
+    setups, problems = entry_setup_functions(tree, platform_names)
     for found in setups:
         assigned = any(
-            isinstance(stmt, ast.Assign)
-            and any(isinstance(target, ast.Attribute) and target.attr == "runtime_data" for target in stmt.targets)
+            isinstance(target, ast.Attribute) and target.attr == "runtime_data"
             for stmt in ast.walk(found.node)
+            for target in _assign_targets(stmt)
         )
         if not assigned:
             problems.append(f"{found.module}: async_setup_entry does not assign entry.runtime_data")
@@ -296,16 +472,15 @@ def _is_hass_data(node: ast.expr | None) -> bool:
 # ------------------------------------------------------------------------ setup
 
 
-def check_test_before_setup_raises(tree: Tree) -> list[str]:
-    """``test-before-setup``: async_setup_entry raises a ConfigEntry* error.
+def check_test_before_setup_raises(tree: Tree, platform_names: frozenset[str]) -> list[str]:
+    """``test-before-setup``: the entry setup raises a ConfigEntry* error.
 
+    Only the resolved entry setup is checked (:func:`entry_setup_functions`), so a
+    delegating ``__init__.py`` and platform setups report nothing (WP-F.4 / I-6).
     A package exception counts when its AST-resolvable base chain reaches a
     ``ConfigEntry*`` error (e.g. the ``NotImplementedYet`` skeleton class).
     """
-    setups = [f for f in find_functions(tree, "async_setup_entry") if f.class_name is None]
-    if not setups:
-        return ["no module-level async_setup_entry found"]
-    problems = []
+    setups, problems = entry_setup_functions(tree, platform_names)
     for found in setups:
         names = {_exc_name(r) for r in raises_in(found.node)} - {""}
         if not any(_is_config_entry_error(tree, n) for n in names):
