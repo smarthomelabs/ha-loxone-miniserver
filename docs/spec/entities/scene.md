@@ -2,7 +2,8 @@
 
 A Loxone lighting-controller **mood** is a scene: it is activated by one command
 and restores a whole set of circuits. Sources: Structure File v17 `LightControllerV2`
-p. 95–98; live check `F#22` for the RGB scene control.
+p. 95–98, `Pushbutton` p. 110 (the scene type); live check `F#22` for the RGB scene
+control, `F#29` for the mood ids.
 
 ## 1. What becomes a scene
 
@@ -10,28 +11,54 @@ p. 95–98; live check `F#22` for the RGB scene control.
   controller's `moodList` state — a JSON array of objects with at least `id` and
   `name` [D] p. 95–96. `favoriteMoods` and `additionalMoods` are ordering
   information only.
+* **Every mood list entry becomes a scene, including the special ids.** The
+  off moods (`0`, and `778` where a project carries it — `F#29`) and the
+  all-on mood (`777`) are entries like any other: their special meaning
+  belongs to the controller's *on-state* rule (`light.md` §2), never to scene
+  creation. Mood `0` is a legitimate scene — "all lights off" is useful, it is
+  documented as always existing [D] p. 97, and it has a frozen id (§2).
+  A scene set that silently drops id `0` is the defect this rule forbids.
 * Scenes are created as soon as the controller pushes its mood list (a live
   Miniserver pushes it right after connecting), not by scraping other platforms'
   entities and not after a timer. A controller whose mood list never arrives
   simply yields no scenes; the subscription is cancelled with the entry.
-* A mood list that arrives more than once is parsed once: the first non-empty
-  list creates the scenes, later pushes do not duplicate them.
+* **The scene list follows the mood list.** Each parsed mood list is diffed
+  against the current one: an added mood adds its scene live, a removed mood
+  removes its scene, a renamed mood updates the name. An identical re-push
+  does nothing (the first non-empty list and later equal lists behave the
+  same). An installer adding a mood in Loxone Config and pushing the project
+  must not need an HA reload to see it. Owner decision Q2 (default used:
+  yes — a product decision, not a hardware inference, so it carries no [I]
+  tag): the sync is live, and a mood that disappears and returns re-registers
+  under its **frozen** id, keeping history.
 * A `LightsceneRGB` scene is a **select**, not a scene entity, and its
-  `sceneList` is a flat array of names [D] p. 99 — see `select.md`. (Whether an
+  `sceneList` is a flat array of names [D] p. 99 — see `select.md` §4. (Whether an
   RGB scene should also be a scene entity is a product decision, not evidence.)
+* A `Pushbutton` block whose `details.type` is **511** is a scene, not a
+  button: "consumers route the scene type to scene handling" [D §Pushbutton,
+  type table 511 = scene, aioloxone `controls/inputs.md` §Pushbutton]. One
+  scene per such block: unique id `<uuidAction>-scene` (§2), device and name
+  are the block's own; activation sends `pulse` [D §Pushbutton commands].
+  The scene does its work inside the Loxone program — Home Assistant fires
+  the press and reads nothing back (a pushbutton's `active` echo is the
+  button platform's concern; this entity has no state to track).
 
 ## 2. Identity and naming — frozen (takeover)
 
 | | Rule |
 |---|---|
 | Unique id | `<light-controller uuidAction>-<mood id>` [I] the exact spelling of the mood id in the id string (as delivered, usually a decimal string) → `LC-R.5a-8` |
+| Unique id, off mood | `<light-controller uuidAction>-0` — mood `0` is **kept**, not skipped: frozen (takeover), the same shape as any mood |
+| Unique id, type-511 scene | `<uuidAction>-scene` (the pushbutton's own action uuid) — a **new** suffix, not frozen (the legacy had no such entity); registered for `storage-layout.md` §3 "New ids" by the ids owner (WP-F.7) |
 | Name | The mood's own `name` from the mood list — user data, shown as it is |
-| Device | The controller's device (`(loxone, <uuidAction>)`, named after the controller) |
+| Device | Mood scenes: the controller's device (`(loxone, <uuidAction>)`, named after the controller). Type-511 scenes: the pushbutton's own device |
 
 ## 3. Activation
 
-* `changeTo/{moodId}` at the controller's action uuid — "this will activate the
-  mood, other moods will be deactivated" [D] p. 97.
+* Mood scenes: `changeTo/{moodId}` at the controller's action uuid — "this will
+  activate the mood, other moods will be deactivated" [D] p. 97.
+* Type-511 pushbutton scenes: `pulse` at the block's own action uuid [D
+  §Pushbutton].
 * Activation is fire-and-forget at the protocol level, but the command still
   awaits its reply and a failed command is reported to the caller.
 * **No artificial delay.** A scene activation does not sleep, and there is no
@@ -41,8 +68,6 @@ p. 95–98; live check `F#22` for the RGB scene control.
   all it belongs to the options flow and is documented as a workaround, not
   baked into activation. The legacy habit of creating scenes lazily through a
   timer that also fired after unload is not to be reproduced.
-* The off mood (id `0`) is a legitimate scene: "all lights off" is useful, and it
-  is documented as always existing [D] p. 97.
 
 ## 4. Improvements
 
@@ -51,7 +76,8 @@ p. 95–98; live check `F#22` for the RGB scene control.
 * **No silent failure**: an activation that the Miniserver rejects is reported;
   a scene that could not be created (bad mood list) logs one warning naming the
   controller, not a stack trace per retry.
-* **No unbounded scene creation**: a mood list is parsed once per controller and
-  the mood ids are validated (non-empty string) before an entity is registered.
+* **Mood ids are validated, not guessed**: a mood entry is registered only when
+  it carries a non-empty `id` and a `name`; the id string that goes into the
+  unique id is the delivered spelling, character for character.
 * **Mood learning is out of scope** for 1.0 (`learn/{moodId}/{name}` exists [D]
   p. 98); if it is ever added it is a service, not a scene feature.
