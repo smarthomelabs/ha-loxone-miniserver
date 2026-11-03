@@ -29,6 +29,18 @@ git worktree add ~/github/wt/ha-loxone-miniserver-B.4 -b wp/B.4-config-flow main
 cd ~/github/wt/ha-loxone-miniserver-B.4
 ```
 
+**Pin the library to its `main` before you build or test** — the shared
+`~/github/aioloxone` checkout may sit on a work-in-progress branch, and the
+relative path in `pyproject.toml` resolves wrongly from a worktree:
+
+```bash
+git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true
+scripts/link-aioloxone.sh ~/github/wt/aioloxone-main
+uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or the lockfile
+[ "$(git -C ~/github/wt/aioloxone-main rev-parse HEAD)" = "$(git -C ~/github/aioloxone rev-parse main)" ] \
+  || { echo "BLOCKED: ~/github/wt/aioloxone-main does not equal the library's main - refresh it before building"; exit 1; }
+```
+
 **Read first, in this order:**
 1. `AGENTS.md` in the worktree root. Its hard rules override this prompt.
    Rule 11: commit messages carry no AI attribution trailers of any kind
@@ -38,6 +50,18 @@ cd ~/github/wt/ha-loxone-miniserver-B.4
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.4-config-flow.md`.
+
+**Clean room (WP-R §3).** You build from specifications, never from the code
+the integration replaces: `docs/spec/entities/*.md` (yours is named below),
+the library's `docs/contract.md` and `docs/spec/` (read them from its `main`),
+this repository's `LIVE-CHECKS.md`, the Loxone documents and
+`docs/rework/research/*` (the Home Assistant findings only). The legacy
+integration checkout, installed legacy packages and their web pages are never
+opened, grepped or read from history. Commit bodies cite spec sections,
+`LC-<n>` ids, research sections and Home Assistant core paths — never another
+project's file, line or commit.
+
+**Your specification:** `docs/spec/entities/storage-layout.md`, `docs/spec/entities/foundation.md`.
 
 
 **How to work:**
@@ -58,18 +82,20 @@ cd ~/github/wt/ha-loxone-miniserver-B.4
   file's prose voice.
 
 **Before reporting, run the full verification; everything must be green, or
-you report the blocker instead of skipping it:**
+you report the blocker instead of skipping it. Your package's verification,
+with the library pinned to its `main` worktree as above:**
 
-```bash
+```
+uv sync --locked
+uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-uv run pytest                                  # pinned HA (see pyproject)
-# HA matrix: run this suite on the pinned Home Assistant versions with the
-# throwaway virtualenvs docs/rework/prompts/README.md §4.6 describes; if one is
-# absent, say so in the report rather than skipping it silently.
-uv run python scripts/check_coverage.py        # if the repo has it
-uv run prek run --all-files
-# hassfest, if Docker runs: see docs/rework/prompts/README.md §4.6
+uv run python scripts/build_strings.py --check
+uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
 **Report** (write it to `docs/rework/reports/WP-B.4.md` in your worktree, commit

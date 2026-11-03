@@ -8,9 +8,12 @@ Paste everything below the line into a fresh coding agent.
 
 You are implementing one work package of a planned rewrite: the Home Assistant
 integration **Loxone Miniserver** (`~/github/ha-loxone-miniserver`) and its
-protocol library **aioloxone** (`~/github/aioloxone`). Both are local git
-repositories with no remote. Nothing is pushed, tagged or published without the
-owner's explicit instruction. You never contact the owner's live Miniserver or
+protocol library **aioloxone** (`~/github/aioloxone`). Both have a private
+`origin` on the `smarthomelabs` GitHub organisation, and that remote is the
+owner's, not yours: you work on a branch in your own worktree, you never push,
+and you never open, comment on or close an issue or pull request (AGENTS.md rule
+10). Nothing is pushed, tagged or published without the owner's explicit
+instruction. You never contact the owner's live Miniserver or
 Home Assistant, and never use any `mcp__loxone__*` tool.
 
 This package spans all three repositories and ends in human-only steps (release, publishing, announcements). Prepare texts and checklists only; stop before anything the AI policy forbids.

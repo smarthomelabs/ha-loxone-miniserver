@@ -253,7 +253,6 @@ L=~/github/aioloxone/src
 D=~/Library/Caches/pyloxone
 PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
 PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
