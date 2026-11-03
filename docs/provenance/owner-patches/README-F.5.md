@@ -108,8 +108,10 @@ bash docs/provenance/owner-patches/guard-push-cases.sh
 
 Then mirror the five deny and three allow cases into the library's own
 `docs/provenance/owner-patches/guard-push-cases.sh`: unlike the guard, that
-script is **not** byte-identical between the two repositories (`3ef413f0…`
-there against `a923595f…` here), so it needs the same edit twice, not a copy.
+script is **not** the shared file - it differs between the repositories
+already (the library's prints `3ef413f0…`, this one `0dbf3bd9…`, compare with
+`git -C ~/github/aioloxone show main:docs/provenance/owner-patches/guard-push-cases.sh | shasum -a 256`),
+so the edit is deliberately made twice instead of copied across.
 
 The cases are not wishful: against a throwaway guard copy that tolerates any
 run of git global options between `git` and the subcommand, all 33 cases pass,
