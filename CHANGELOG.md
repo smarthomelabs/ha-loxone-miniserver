@@ -10,6 +10,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The CI follow-through of WP-G.3: `scripts/gitleaks_history.sh` (with
+  `tests/test_gitleaks_history_script.py`) makes the `gitleaks-history` hook
+  fail when a history scan read no commits instead of logging "0 commits
+  scanned." and passing on the exit code alone (J-12), and
+  `docs/provenance/owner-patches/G.3-ci-beta-row.patch` corrects the CI
+  beta row — `homeassistant>=<floor>b0`, because a bare `>= <floor>` can
+  never match a beta under PEP 440 (`2026.11.0b4 < 2026.11.0`), so the row
+  skipped while 2026.11.0b4 sat on PyPI and would have run the final under
+  the name "beta" (J-7); every row now prints
+  `Home Assistant <version> (pre-release: yes|no)` and both skip notices
+  name the floor, the locked version and what PyPI offers.
+  `G.3-gitleaks-history-floor.patch` re-points the hook at the script;
+  `docs/provenance/owner-patches/README-G.3.md` carries the full apply order
+  and the owner step to refresh the 2026.11.0b0 floor venv (J-14), and
+  `docs/development.md` gains the one-page phcc switch-over checklist.
 - The honest Home Assistant test toolchain gates of WP-F.3:
   `tests/test_bootstrap.py::test_toolchain_meets_floor` gates the test
   toolchain against the `hacs.json` floor (never warns) — a green suite on

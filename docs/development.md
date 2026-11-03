@@ -136,7 +136,29 @@ switch-over, alongside its final floor-assert step.
 
 **Switch-over** (WP-F.3 path A — single PR, once phcc ships a release whose
 `requires_dist` pins `homeassistant==2026.11.x`; check
-`https://pypi.org/pypi/pytest-homeassistant-custom-component/json`):
+`https://pypi.org/pypi/pytest-homeassistant-custom-component/json`).
+WP-G.3 condensed it into one checklist:
+
+1. PyPI shows a phcc release whose `requires_dist` pins
+   `homeassistant==2026.11.x` (the JSON API above; today none of the
+   releases does — that is the whole gap).
+2. `uv add --group test pytest-homeassistant-custom-component==<v>` and
+   mirror `<v>` in `requirements/ha-min.txt` (its comment too).
+3. Take the `uv.lock` diff as `docs/provenance/owner-patches/F.3-uv-lock.patch`
+   (`uv.lock` is protected). Say so in the patch header when it also carries
+   the library dev-group drift (a path dependency records the library's
+   dev-group metadata — see "Setup"), then `git restore uv.lock`.
+4. `uv run pytest -q` passes with `test_toolchain_meets_floor` **passing**
+   (not skipping) — the floor is finally on the locked toolchain.
+5. Retire the 2026.11.0b0 runner from the verification blocks above (or
+   refresh it — `README-G.3.md`, J-14), update
+   `docs/decisions/B.1-ha-floor.md` (status line), this table and
+   `docs/provenance/owner-patches/README-F.3.md`.
+6. The owner applies `F.3-uv-lock.patch`; the CI `min` row turns green
+   (its `HA_REQUIRE_FLOOR=1` may stay or be dropped — on a
+   floor-satisfying lock the test passes either way).
+
+The exact commands for steps 2–3:
 
 ```bash
 uv add --group test pytest-homeassistant-custom-component==<v>  # bumps pyproject.toml + lock
@@ -155,16 +177,21 @@ line) and this table. The owner applies `F.3-uv-lock.patch` alongside the PR.
 
 ## CI matrix (`.github/workflows/ci.yaml`)
 
-- `test` matrix (after the owner applies `F.2-ci-checkout.patch` **and**
-  `F.3-ci-matrix.patch`): `min` installs `requirements/ha-min.txt` over the
+- `test` matrix (after the owner applies `F.2-ci-checkout.patch`,
+  `F.3-ci-matrix.patch` **and** `G.3-ci-beta-row.patch`, in the
+  `README-G.3.md` order): `min` installs `requirements/ha-min.txt` over the
   synced venv and **fails hard** unless the installed Home Assistant is the
   `hacs.json` floor — the old warn branch hid a row that never ran the floor
   (finding I-4); `latest` uses the lock as committed; `beta` installs the
-  newest `homeassistant` pre-release at or above the floor over the synced
-  venv (phcc publishes no betas, so its pin stays) and, when PyPI has nothing
-  newer than the lock, prints a `::notice::` and skips its tests instead of
-  re-running `latest` under a new name. Every row prints
-  `Home Assistant <version>`; `tests/test_bootstrap.py::test_toolchain_meets_floor`
+  newest `homeassistant` **pre-release** `>= <floor>b0` over the synced venv
+  (phcc publishes no betas, so its pin stays). A bare `>= <floor>` would
+  never match (finding J-7, PEP 440: `2026.11.0b4 < 2026.11.0`, so no beta
+  satisfies `>= 2026.11.0` and the row skipped while 2026.11.0b4 sat on
+  PyPI); `>= <floor>b0` means the floor's first beta, the floor itself and
+  anything newer. When PyPI has nothing newer than the lock, the row prints
+  a `::notice::` naming the floor, the locked version and what PyPI offers
+  and skips its tests instead of re-running `latest` under a new name.
+  Every row prints `Home Assistant <version> (pre-release: yes|no)`; `tests/test_bootstrap.py::test_toolchain_meets_floor`
   repeats the floor assertion inside the suite (skips with the switch-over
   reason while the phcc pin lags the floor; fails when `HA_REQUIRE_FLOOR=1` —
   set on `min` only — demands it; see the switch-over above). Until that
@@ -174,7 +201,10 @@ line) and this table. The owner applies `F.3-uv-lock.patch` alongside the PR.
 - `lint` (ruff, ruff-format, full prek), `typing` (mypy), `translations`,
   `hassfest`, `hacs` (skipped with a notice while the repository is
   private), `agent-files`, `secrets` (gitleaks over the whole history, via
-  the manual-stage `gitleaks-history` hook), `manifest`
+  the manual-stage `gitleaks-history` hook — with
+  `G.3-gitleaks-history-floor.patch` it runs `scripts/gitleaks_history.sh`,
+  which fails when the scan read no commits instead of logging "0 commits
+  scanned." and passing, finding J-12), `manifest`
   (exact `aioloxone==x.y.z` pin; on tags, tag == manifest version).
 - Coverage: `coverage.json` is uploaded per matrix row; the gate script
   (`scripts/check_coverage.py`, every module > 95 %, `config_flow.py` and

@@ -1,0 +1,48 @@
+From: WP-G.3 (docs/rework/prompts/WP-G.3-ci-beta-row-and-history-floor.md)
+Subject: [PATCH] ci: fail the gitleaks-history hook when the scan read nothing
+
+Why (finding J-12): CI judged the gitleaks-history hook by its exit code
+alone, so a `gitleaks git` run that read zero commits - a shallow or empty
+checkout - logged "0 commits scanned." and went green. aioloxone closed the
+same hole by grepping the "N commits scanned" line out of the log (its owner
+patch 12, finding L-15); this re-points the hook at this repository's
+equivalent, scripts/gitleaks_history.sh (an ordinary file of this package):
+it runs the same command, prints gitleaks' log, fails unless the log holds
+"N commits scanned" with N >= 1 and `git rev-list --all --count` sees at
+least one commit, and passes gitleaks' own exit code through otherwise.
+
+What (apply after F.2-secrets-history.patch, whose hook entry is the context;
+README-G.3.md keeps the full order): only the hook's entry line and a
+comment. language stays golang with the pinned additional_dependencies, so
+gitleaks is still on PATH inside the hook environment where the script runs;
+stages and pass_filenames are untouched, CI's secrets command is unchanged.
+
+Verified: git apply --check after F.2-secrets-history.patch (in the
+README-F.2.md/README-F.3.md order); `prek run gitleaks-history --hook-stage
+manual --all-files` with the pinned gitleaks passes on the real history with
+F.2-gitleaks-allowlist.patch applied (193 commits scanned) and fails on a
+scratch clone with a planted synthetic token; the script's guard is covered
+by tests/test_gitleaks_history_script.py, non-vacuity recorded in
+docs/rework/reports/WP-G.3.md.
+
+diff --git a/.pre-commit-config.yaml b/.pre-commit-config.yaml
+index 0859315..306970a 100644
+--- a/.pre-commit-config.yaml
++++ b/.pre-commit-config.yaml
+@@ -54,7 +54,15 @@ repos:
+       # the gitleaks rev above (both v8.28.0).
+       - id: gitleaks-history
+         name: gitleaks (full history)
+-        entry: gitleaks git --config .gitleaks.toml --redact --no-banner
++        # WP-G.3 (J-12): the entry was the bare `gitleaks git ...` command and
++        # CI judged the hook by its exit code alone - a scan that read zero
++        # commits (shallow or empty checkout) logged "0 commits scanned." and
++        # passed. scripts/gitleaks_history.sh runs the same command and fails
++        # unless the log proves N >= 1 commits were scanned and
++        # `git rev-list --all --count` sees a commit; gitleaks' own exit code
++        # still decides otherwise. language and pin unchanged: the script runs
++        # inside the hook environment, so gitleaks stays on PATH.
++        entry: bash scripts/gitleaks_history.sh
+         language: golang
+         additional_dependencies: ['github.com/zricethezav/gitleaks/v8@v8.28.0']
+         pass_filenames: false

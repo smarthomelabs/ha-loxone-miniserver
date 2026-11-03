@@ -22,6 +22,7 @@ conflicts"):
 ```bash
 git apply docs/provenance/owner-patches/F.2-ci-checkout.patch
 git apply docs/provenance/owner-patches/F.3-ci-matrix.patch      # <- between F.2's patches
+git apply docs/provenance/owner-patches/G.3-ci-beta-row.patch    # <- WP-G.3: directly after F.3-ci-matrix; the rest of the full order (incl. G.3-gitleaks-history-floor) is README-G.3.md
 git apply docs/provenance/owner-patches/F.2-gitleaks-allowlist.patch
 git apply docs/provenance/owner-patches/F.2-secrets-history.patch
 git apply docs/provenance/owner-patches/F.2-hacs-private.patch

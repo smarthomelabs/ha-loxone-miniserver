@@ -1,0 +1,81 @@
+From: WP-G.3 (docs/rework/prompts/WP-G.3-ci-beta-row-and-history-floor.md)
+Subject: [PATCH] ci: let the beta row install a beta, and print what it really ran
+
+Why (finding J-7, docs/rework/reports/REVIEW-2026-11-03-int-code.md): the
+beta row installed "homeassistant>=$FLOOR". Under PEP 440 a final outranks
+its betas (2026.11.0b4 < 2026.11.0), so ">= 2026.11.0" matches NO 2026.11
+beta: measured 2026-11-03, `uv pip install --dry-run --pre --upgrade
+"homeassistant>=2026.11.0"` reports unsatisfiable ("only homeassistant<=
+2026.11.0b4 is available") while "homeassistant>=2026.11.0b0" resolves to
+2026.11.0b4. The row printed "no Home Assistant >= 2026.11.0 ... on PyPI" and
+skipped although four betas were on PyPI - and once the final ships it would
+run a final release under the name "beta".
+
+What (apply directly after F.3-ci-matrix.patch in the README-F.3.md order -
+the context lines are that patch's output; full order and owner steps in
+README-G.3.md):
+
+  - the specifier becomes "homeassistant>=${FLOOR}b0": the floor's first
+    beta, i.e. every beta of the floor, the floor itself and anything newer
+    (once the final ships the row honestly runs pre-releases only while any
+    exist beyond the lock);
+  - both skip notices name the floor, the locked version and what PyPI
+    offers (newest release, pre-releases included, from the PyPI JSON API) -
+    a skip can no longer just say "nothing found";
+  - every test row prints "Home Assistant <version> (pre-release: yes|no)"
+    so the log itself proves whether the beta row ran a beta.
+
+Verified: git apply --check after F.2-ci-checkout.patch + F.3-ci-matrix.patch
+(README-F.3.md order); YAML parses; the two dry-run resolutions quoted above
+were produced in the WP-G.3 venv (report docs/rework/reports/WP-G.3.md).
+
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index bb9fff4..99e7b1a 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -156,25 +156,37 @@ jobs:
+             min)    uv pip install -r requirements/ha-min.txt ;;
+             latest) echo "using the versions pinned in uv.lock" ;;
+             beta)
+-              # phcc publishes no betas (finding I-4: upgrading phcc --pre was a
+-              # no-op, so "beta" silently re-ran the lock). Move Home Assistant
+-              # itself to the newest pre-release at or above the floor and keep
+-              # the phcc pin. If nothing exists beyond the lock, say so and skip
++              # phcc publishes no betas (finding I-4: upgrading phcc --pre was
++              # a no-op, so "beta" silently re-ran the lock). Move Home
++              # Assistant itself to the newest pre-release and keep the phcc
++              # pin. Finding J-7: under PEP 440 the final 2026.11.0 is GREATER
++              # than every 2026.11.0bN, so ">= $FLOOR" matched no beta while
++              # betas existed (row skipped although 2026.11.0b4 was on PyPI)
++              # and would run the final under the name "beta" once it ships.
++              # Demand from the floor's first beta - ">= ${FLOOR}b0" - which is
++              # every beta of the floor, the floor itself and anything newer.
++              # If PyPI truly has nothing beyond the lock, say so and skip
+               # instead of running "latest" again under a misleading name.
+               FLOOR=$(uv run --no-sync python -c "import json;print(json.load(open('hacs.json'))['homeassistant'])")
+               LOCKED=$(version)
+-              if uv pip install --pre --upgrade "homeassistant>=$FLOOR"; then
++              # What PyPI offers right now (newest release, pre-releases
++              # included) so both notices below name floor, lock and offer.
++              OFFERED=$(uv run --no-sync python -c "import json,urllib.request;from packaging.version import Version;d=json.load(urllib.request.urlopen('https://pypi.org/pypi/homeassistant/json'));print(max(Version(k) for k,v in d['releases'].items() if v))" 2>/dev/null || echo unknown)
++              if uv pip install --pre --upgrade "homeassistant>=${FLOOR}b0"; then
+                 INSTALLED=$(version)
+                 if [ "$INSTALLED" = "$LOCKED" ]; then
+-                  echo "::notice::no Home Assistant beyond the lock ($LOCKED) satisfies >= $FLOOR (pre-releases included): beta row skips its tests"
++                  echo "::notice::beta row skips its tests: nothing beyond the lock $LOCKED satisfies homeassistant>=${FLOOR}b0 (PyPI newest, pre-releases included: $OFFERED)"
+                   echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+                 fi
+               else
+-                echo "::notice::no Home Assistant >= $FLOOR (pre-releases included) on PyPI: beta row skips its tests"
++                echo "::notice::beta row skips its tests: no Home Assistant >= ${FLOOR}b0 on PyPI (lock $LOCKED; PyPI newest, pre-releases included: $OFFERED)"
+                 echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+               fi ;;
+           esac
+-          echo "Home Assistant $(version)"
++          # J-7: a row may only call itself a beta row if the log says whether
++          # what it installed really is a pre-release.
++          PRE=$(uv run --no-sync python -c "from packaging.version import Version;from homeassistant.const import __version__;print('yes' if Version(__version__).pre is not None else 'no')")
++          echo "Home Assistant $(version) (pre-release: $PRE)"
+       - name: pytest
+         if: steps.select.outputs.skip_tests != 'true'
+         env:
