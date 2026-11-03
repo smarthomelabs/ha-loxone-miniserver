@@ -10,6 +10,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The honest Home Assistant test toolchain gates of WP-F.3:
+  `tests/test_bootstrap.py::test_toolchain_meets_floor` fails (never warns)
+  when the test toolchain runs a Home Assistant below the `hacs.json` floor —
+  a green suite on 2026.10.4 says nothing about the 2026.11 APIs the
+  integration targets (I-3) — and `scripts/check-aioloxone-ref.sh` fails when
+  the `aioloxone` a run imports is not the tip of the library's `main` (I-5).
+  `docs/provenance/owner-patches/README-F.3.md` carries the owner patches that
+  make each CI matrix row run the version its name claims: `min` fails hard
+  below the floor instead of warning, `beta` installs the newest Home
+  Assistant pre-release at or above the floor or skips loudly, every row
+  prints its version (I-4), and the `pytest-fast` hook carries the explicit
+  below-floor exception while the switch-over waits for a
+  pytest-homeassistant-custom-component release tracking 2026.11. WP-B.3 is
+  gated on that switch-over; its prompt now names `ConnectionChanged` and the
+  aioloxone transport spec §7.5 instead of things that do not exist (I-16).
 - The CI and release gates of WP-F.2: `scripts/build_release_zip.py`
   builds the HACS zip with the integration's files at the archive root
   (deterministic, tag checked against the manifest version; I-7), tested by

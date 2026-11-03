@@ -15,7 +15,10 @@ git diff                      # read it
 
 **Apply `F.2-ci-checkout.patch` first.** WP-F.3's HA-matrix patch is
 generated on top of it, so the order checkout → (F.3) → the rest is the one
-that never conflicts; `F.2-gitleaks-allowlist.patch` goes before or with
+that never conflicts — when you also apply the F.3 patches, insert
+`F.3-ci-matrix.patch` directly after `F.2-ci-checkout.patch` (see
+`README-F.3.md` for the full sequence);
+`F.2-gitleaks-allowlist.patch` goes before or with
 `F.2-secrets-history.patch` because without it the history scan is red on
 two documentation lines. All patches apply on clean `main` individually,
 and the full documented order applies cleanly end to end (report
