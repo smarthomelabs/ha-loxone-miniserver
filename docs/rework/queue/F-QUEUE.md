@@ -18,7 +18,7 @@ library: aioloxone WP-F.12 and the R.3 lanes, then A.6/A.7.
 | 1 | F.8 | Spec team: light, scene, switch, button, select, number, text, cover, climate, fan, valve, lock | spec team | – (ids with F.7) | before B.6–B.10, B.14–B.19, B.24 |
 | 1 | F.9 | Spec team: sensor, binary_sensor, event, alarm, media_player, camera, image, weather | spec team | – (ids with F.7) | before B.11–B.13, B.16, B.20–B.23 |
 | 2 | F.3 | HA 2026.11 test toolchain, honest CI matrix, B.3 readiness (I-3–I-5, I-16) | owner patches + docs | F.2's ci.yaml patch; lock switch waits for a pytest-homeassistant-custom-component release that supports 2026.11.0 | **yes** |
-| 2 | F.10 | Align the B/C prompts with the corrected specs (E-…) | prompt work | F.6–F.9 merged; aioloxone WP-F.12 merged | **yes**, then each B/C run |
+| 2 | F.10 | Align the B/C prompts with the corrected specs (E-…) | prompt work | F.6–F.9 merged; aioloxone WP-F.12 merged | **superseded** by WP-G.13 and WP-G.14 (see G-QUEUE.md) |
 
 Guard scripts stay byte-identical with the library: F.5's guard patch is regenerated from aioloxone WP-F.2's
 result (take that file, do not hand-merge).
