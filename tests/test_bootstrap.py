@@ -1,8 +1,10 @@
 """WP-B.1 bootstrap checks on the real ``hass`` fixture.
 
-Covers: manifest keys, hacs.json keys, the integration loads (config entries
-park in retry until WP-B.3), the generated translation/icon files are
-current, and the brand PNG headers carry the required sizes.
+Covers: manifest keys and their order, hacs.json keys, the integration loads
+(config entries park in retry until WP-B.3), the shape of the generated
+translations (what hassfest's ``manifest``, ``translations`` and
+``config_schema`` plugins check), that the generated translation/icon files
+are current, and the brand PNG headers carrying the required sizes.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from typing import Any
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -67,6 +70,72 @@ def test_manifest_keys_and_values() -> None:
     assert "quality_scale" not in manifest
 
 
+def test_manifest_key_order() -> None:
+    """The manifest keys are ordered the way hassfest's sort check wants.
+
+    Mirrors ``script/hassfest/manifest.py`` (``sort_manifest``, which delegates
+    to ``hassfest/manifest_util.py``) at Home Assistant tag ``2026.11.0b0``:
+    ``domain``, ``name``, then the rest in alphabetical order. The CI job says
+    so as ``Manifest keys are not sorted correctly``. ``test_manifest_keys_and_values``
+    compares key *sets*, so it cannot see a wrong order; this test can.
+    """
+    keys = list(_manifest())
+    assert keys[:2] == ["domain", "name"], f"hassfest wants domain and name first, got {keys[:2]}"
+    assert keys[2:] == sorted(keys[2:]), f"keys after name must be alphabetical, got {keys}"
+
+
+def test_strings_shape() -> None:
+    """``strings.json`` has the shape hassfest's translations plugin accepts.
+
+    Mirrors ``script/hassfest/translations.py`` at Home Assistant tag
+    ``2026.11.0b0``: ``gen_data_entry_schema()`` marks ``step`` as Required and
+    validates ``abort``, ``error`` and ``progress`` as ``{str:
+    translation_value_validator}`` (a plain string, so a ``{"reason": ...}``
+    object is rejected), and ``data_description_validator()`` refuses a
+    ``data_description`` key with no matching ``data`` key.
+    ``_EXCEPTIONS_SCHEMA`` wants a string ``message`` per exception. The extra
+    direction - every ``data`` field carries a ``data_description`` - is the
+    rule the CI ``translations`` job applies, checked here so it never reaches CI.
+    """
+    strings: dict[str, Any] = json.loads((INTEGRATION / "strings.json").read_text(encoding="utf-8"))
+
+    for flow in ("config", "options"):
+        block: Any = strings.get(flow)
+        if block is None:
+            continue  # both blocks are optional in the schema
+        assert isinstance(block, dict), f"{flow} must be a mapping"
+        for section in ("abort", "error", "progress"):
+            for reason, text in block.get(section, {}).items():
+                assert isinstance(text, str), f"{flow}.{section}.{reason} must be a string, got {type(text).__name__}"
+        steps: Any = block.get("step")
+        assert isinstance(steps, dict), f"{flow} needs a step mapping (hassfest requires 'step')"
+        for step_id, step in steps.items():
+            fields: Any = step.get("data", {})
+            described: Any = step.get("data_description", {})
+            undocumented = sorted(set(fields) - set(described))
+            assert not undocumented, f"{flow}.step.{step_id} has data fields with no data_description: {undocumented}"
+            unknown = sorted(set(described) - set(fields))
+            assert not unknown, f"{flow}.step.{step_id}.data_description names fields that are not in data: {unknown}"
+
+    for name, exception in strings.get("exceptions", {}).items():
+        assert isinstance(exception.get("message"), str), f"exceptions.{name} needs a string message"
+
+
+def test_domain_declares_an_entry_only_config_schema() -> None:
+    """``async_setup`` means hassfest requires a ``CONFIG_SCHEMA``; ours allows no YAML.
+
+    Mirrors the CI ``config_schema`` plugin (``script/hassfest/config_schema.py``
+    at tag ``2026.11.0b0``): an integration that implements ``async_setup`` must
+    define ``CONFIG_SCHEMA``. It is ``cv.config_entry_only_config_schema(DOMAIN)``,
+    which passes an empty configuration through untouched and reports YAML setup
+    as an error instead of half-applying it.
+    """
+    from custom_components.loxone_miniserver import CONFIG_SCHEMA
+
+    assert callable(CONFIG_SCHEMA)
+    assert CONFIG_SCHEMA({}) == {}
+
+
 def test_hacs_json_keys() -> None:
     """hacs.json follows R8 §1.2: no country, zip release, the D2 floor."""
     hacs = json.loads((REPO_ROOT / "hacs.json").read_text(encoding="utf-8"))
@@ -94,6 +163,25 @@ async def test_user_flow_aborts_not_implemented(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] == "abort"
     assert result["reason"] == "not_implemented"
+
+
+async def test_abort_reason_resolves(hass: HomeAssistant) -> None:
+    """The frontend looks the abort reason up as a plain key and finds a string.
+
+    The user flow aborts with ``not_implemented`` (see
+    ``test_user_flow_aborts_not_implemented``); the frontend renders that as
+    ``component.<domain>.config.abort.<reason>``. While the string was nested one
+    level too deep, that key was missing and only
+    ``...abort.not_implemented.reason`` existed, so the UI showed a raw key.
+    """
+    assert await async_setup_component(hass, DOMAIN, {})
+    translations = await async_get_translations(hass, "en", "config", [DOMAIN])
+    reason = translations.get(f"component.{DOMAIN}.config.abort.not_implemented")
+    assert isinstance(reason, str), f"abort reason is not a translated string, keys: {sorted(translations)}"
+    assert reason
+    assert not [key for key in translations if key.endswith(".reason")], (
+        "abort reasons must not be nested under a 'reason' key"
+    )
 
 
 async def test_unload_entry_is_trivially_true(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
