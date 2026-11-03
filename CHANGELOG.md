@@ -86,3 +86,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   issues or pull requests — and point the Home Assistant matrix at
   `docs/rework/prompts/README.md` §4.6 instead of hard-coding shared virtualenvs that
   silently no-op when absent.
+- The skeleton is hassfest-clean (finding I-2). `manifest.json` now lists `domain`,
+  `name` and then its remaining keys alphabetically; the abort reason in
+  `strings/en/config.json` is a plain string instead of an object with a `reason`
+  key; the `config` block carries the `step` mapping hassfest requires; and the
+  domain declares `CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)`,
+  because an integration with `async_setup` must declare a schema and this one
+  takes no YAML. Someone who tries to add a Miniserver now reads a translated
+  abort instead of the raw key
+  `component.loxone_miniserver.config.abort.not_implemented`. Bootstrap tests hold
+  all three shapes: manifest key order, the strings shape mirrored from hassfest's
+  `translations.py`, and the abort key resolving through `async_get_translations`.
