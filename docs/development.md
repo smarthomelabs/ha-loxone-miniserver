@@ -6,7 +6,7 @@ skills in `.agents/skills/` are the detail.
 ## Setup
 
 ```bash
-uv sync                      # creates .venv from uv.lock (aioloxone from ../aioloxone, editable)
+uv sync --frozen               # creates .venv from uv.lock as committed (aioloxone from ../aioloxone, editable); plain `uv sync` can rewrite the protected uv.lock - a path dependency records the library's dev-group metadata there, and main carries more than when the lock was cut
 uv run prek install          # hooks: ruff, ruff-format, gitleaks, mypy, protected files, agent files, pytest-fast; generated files are checked in that subset (test_bootstrap.py::test_generated_files_are_current), not by a hook
 ```
 
