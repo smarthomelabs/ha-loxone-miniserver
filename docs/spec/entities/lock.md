@@ -36,7 +36,7 @@ platform, so nothing here is a takeover concern.
 |---|---|
 | "is this control locked, and why?" | the read-only lock diagnostic on the control's entities: `locked` plus the reason text from the documented `jLocked` JSON (`locked` 0/1/2 and `reason`) [D] p. 16–17 — see `foundation.md` §5 |
 | "open the door / ring-back release" | a **button** on the device (`button.md`): a momentary press is exactly what a button means |
-| "the gate is closed and locked" | the cover entity's open/closed state, plus the gate's own locked/safety inputs as binary sensors (`binary_sensor.md`) |
+| "the gate is closed and locked" | the cover entity's open/closed state, plus the gate's own safety inputs as **cover attributes** `prevent_open` / `prevent_close` (`cover.md` §6) — `binary_sensor.md` builds no gate-safety sensors and none may be announced here |
 | "let me lock a control from Home Assistant" | a possible later **admin-only action** (`loxone_miniserver.lock_control`, with the reason as a parameter, registered with admin privileges); not part of this specification, and it must never be an entity |
 | "mute the intercom" | a switch (`switch.md`), which is what the documented `mute/{0,1}` command is |
 

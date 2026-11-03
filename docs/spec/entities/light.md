@@ -3,8 +3,11 @@
 Lights come from three kinds of object: a **lighting controller**
 (`LightControllerV2`), its **circuits** (`Switch`, `Dimmer`, `EIBDimmer`,
 `ColorPickerV2` sub-controls), and standalone controls of those types that are
-wired directly rather than through a controller. A standalone
-`ColorPickerV2` and a standalone `LightsceneRGB` also produce lights.
+wired directly rather than through a controller. A standalone `LightsceneRGB`
+also produces a light. A standalone `ColorPickerV2` does **not**: the type
+occurs only as a `LightControllerV2` sub-control [D, aioloxone
+`controls/lighting.md` §ColorPickerV2], so no entity source exists for it
+outside a controller.
 
 Sources: Structure File v17 — `LightControllerV2` p. 95–98, `Dimmer` p. 59–60,
 `ColorPickerV2` p. 54–56, `LightsceneRGB` p. 99, `Pushbutton` p. 110.
@@ -18,14 +21,21 @@ Live checks: `F#13`, `F#22`, `F#29`, `F#30`, and the 2026-09-10 baseline sweep.
 
 | Control | Entity | Unique id | Device | Colour mode |
 |---|---|---|---|---|
-| `LightControllerV2` | one light (the controller itself) | `<uuidAction>` | the controller | `ONOFF`, or `BRIGHTNESS` when the controller has a master brightness circuit |
+| `LightControllerV2` | one light (the controller itself) | `<uuidAction>` | the controller | `ONOFF`; `BRIGHTNESS` only once `LC-F.8-1` has passed and `masterValue` names a sub-control (§1.1) |
 | `Dimmer` (circuit of a controller) | one light | `<uuidAction>` of the circuit | the **controller's** device, named after the controller | `BRIGHTNESS` |
 | `Dimmer` (standalone) | one light | `<uuidAction>` | its own device, `model = Dimmer` | `BRIGHTNESS` |
 | `EIBDimmer` | one light | `<uuidAction>` | controller device, or own device `model = EIBDimmer` | `BRIGHTNESS` |
-| `ColorPickerV2`, `pickerType` `Rgb` or `Lumitech` | one light | `<uuidAction>` | controller device, or own device (`model = ColorPickerV2` / `Lumitech`) | `COLOR_TEMP` + `HS` |
-| `ColorPickerV2`, `pickerType` `TunableWhite` | one light | `<uuidAction>` | controller device, or own device (`model = TunableWhite` when standalone) | `COLOR_TEMP` only |
+| `ColorPickerV2` (circuit of a controller), `pickerType` `Rgb` or `Lumitech` | one light | `<uuidAction>` | the **controller's** device | `COLOR_TEMP` + `HS` |
+| `ColorPickerV2` (circuit of a controller), `pickerType` `TunableWhite` | one light | `<uuidAction>` | the **controller's** device | `COLOR_TEMP` only |
 | `Switch` circuit | one light | `<uuidAction>` | controller device | `ONOFF` |
 | `LightsceneRGB` | one light | `<uuidAction>` | its own device, `model = LightsceneRGB` | see §5 |
+
+`ColorPickerV2` is **never** a standalone entity and `Lumitech` /
+`TunableWhite` are `pickerType` values, not models: they decide the colour
+mode of a circuit light whose device is the controller's (`foundation.md`
+§1.2 — a sub-entity passes the parent's name and type). There is no row here
+for a picker on its own device because the library models no such control
+(§intro).
 
 Circuits of a controller are **disabled by default**: the entry option that
 creates them ("create sub-controls of a lighting controller") is off for new
@@ -37,10 +47,34 @@ not assume). A circuit's entity name is the
 circuit's own name from the structure file; the shared device is named after
 the controller even when the circuit entity is registered first.
 
-Master circuits are never entities. The controller's `details.masterValue` and
-`details.masterColor` name the sub-controls that hold the master brightness and
-master colour; they are excluded from the circuit list and the master
-brightness is followed through the controller entity instead.
+### 1.1 Master circuits and the controller's `BRIGHTNESS`
+
+The controller's `details.masterValue` and `details.masterColor` are the
+uuids of two optional sub-controls — a `Dimmer`-typed master brightness and
+a `ColorPickerV2`-typed master colour [D p. 95–96; the library treats both
+as optional: the survey found `masterValue` missing on some controllers,
+aioloxone `controls/lighting.md` §LightControllerV2 states table]. Neither
+becomes an entity of its own; both are excluded from the circuit list.
+
+* **Read:** the controller light's brightness follows the master dimmer's
+  own `position` state, scaled exactly like a circuit (§3). `BRIGHTNESS` is
+  advertised only when `masterValue` names a sub-control; otherwise the
+  controller is `ONOFF`.
+* **Write:** a brightness request on the controller is sent as the
+  documented Dimmer position command `{pos}` **at the master sub-control's
+  own uuidAction** — the same command, scaling and floor rules as any other
+  dimmer (§3), addressed at `masterValue`. There is no brightness command at
+  the controller address itself, and none is invented.
+* [I] that writing the master dimmer dims the whole controller (rather than
+  moving one output) is the reading of the "master" name, never observed on
+  hardware → `LC-F.8-1`. Until that check passes the controller light ships
+  as `ONOFF` only: a brightness feature nobody has seen dim the room is the
+  defect this file refuses elsewhere ("read-only until proven", §9). When
+  `LC-F.8-1` passes, `BRIGHTNESS` opens with the write rule above — the
+  gating flag and the write helper are one place.
+* `masterColor` is read for display only; no colour write is ever sent to
+  it (no picker command has been observed at that address → `F#22` covers
+  the picker write shapes).
 
 ## 2. On/off semantics
 
@@ -51,24 +85,33 @@ brightness is followed through the controller entity instead.
   not set the state; the state changes when the Miniserver pushes it. [D] the
   Miniserver reports the real level, so assuming one is never necessary.
 * Controller (`LightControllerV2`): on/off is decided by its **active moods**
-  (`activeMoods`, a JSON list of mood ids) [D] p. 95:
+  (`activeMoods`, a JSON list of mood ids) [D] p. 95. Mood ids are decoded
+  through the library, which reads the list as **integers** and decodes a
+  numeric string `"7"` as 7 (aioloxone `controls/lighting.md`
+  §LightControllerV2 + README truthiness rule 4); an unparseable list is no
+  information. Off-set comparisons run on the decoded ids — a control must
+  never stay unknown because a firmware spells an id as a string, and a
+  numeric id must never be skipped by a truthiness test (`0` is the off id).
   * mood id `0` is the off mood — always [D] p. 97 ("The moodID 0 is always
     'off'");
+  * the off set is **{0, 778}** and the all-on id is **777**: 778 and 777
+    appear in real project mood lists and in no document [O `F#29`] [I the
+    full set → `LC-A.9-1`]; it is one capability table, not code branches;
   * any active mood that is not an off mood → **on**;
-  * an **empty** list means the controller is in manual mode, and there the
-    **circuits have authority**: any reported circuit above 0 → on, even with a
-    master at 0; every reported circuit at 0 → off, even with the master above 0
-    — dimming an already-dark set of circuits does not light a room. Only while
-    no circuit level has ever arrived does the master decide on its own;
+  * an **empty** list is a real value — "no mood is active" — and is
+    distinct from a list that never arrived (the library's `[]` vs missing
+    rule, aioloxone `controls/README.md` §Value reading 1). One rule for it,
+    matching the `F#29` pass criteria and the library's fallback order:
+    while no mood is active the **circuits have authority** — any reported
+    circuit above 0 → on, even with a master at 0; every reported circuit at
+    0 → off, even with the master above 0 — dimming an already-dark set of
+    circuits does not light a room. Only while no circuit level has ever
+    arrived does the master decide on its own. [I] this reading (upstream
+    saw it as "Stimmung Manuell": the master clears the list while circuits
+    stay lit) → `F#29` / `LC-A.9-1`;
   * no `activeMoods` received yet → **unknown**, not off.
-  [I] the empty-list-as-manual-mode reading and the master/circuit tie-break are
-  not spelled out in the document → `F#29`. A controller without a master
-  brightness circuit must not be read as off just because its master level is
-  missing.
-* A second off-mood id (778) was observed on one installation [O] — `F#29`.
-  Mood ids are **opaque strings** [D] (the document's own examples are of the
-  form `ID1`), so id comparison must not assume a number; numeric spellings are
-  accepted next to strings.
+  A controller without a master brightness circuit must not be read as off
+  just because its master level is missing.
 
 ## 3. Brightness (dimmer and master brightness)
 
@@ -92,7 +135,9 @@ Levels are percentages 0–100 on the Loxone side [O] (2026-09-10 baseline sweep
   clamps a value into the control's own limits [D] p. 60.
 * A level written with an explicit value is sent **exactly**; the brightness
   that goes on the wire is the requested one, else the last reported one, else
-  fully bright — and never the result of a truthiness test (see §6).
+  fully bright — and never the result of a truthiness test (see §6). The
+  controller's master brightness, when enabled, uses the same mapping and the
+  same commands at the master sub-control's address (§1.1).
 
 ## 4. Colour pickers
 
@@ -133,8 +178,11 @@ Documented facts [D] p. 99: `details.sceneList` is an array of scene names;
 `{sceneNumber}` (activate that scene) and `{sceneNumber}/learn`.
 
 * Colour is read from the `color` hsv string [D]. Some live blocks additionally
-  push undocumented `red` / `green` / `blue` percentage states; which source is
-  authoritative is unresolved → `F#22` (needs a configured block).
+  push `red` / `green` / `blue` states — **integers 0–255 per channel**, the
+  scale the library records from real blocks [O, aioloxone
+  `controls/lighting.md` §LightsceneRGB states table; not percentages, not in
+  the v17 section]; which source is authoritative is unresolved → `F#22`
+  (needs a configured block).
 * A turn-on with no colour asks the block to come on with `on` [D].
 * **Colour writes are not implemented** until `F#22` settles on a block with
   scenes configured: the shapes tried on live hardware (`{channel}/{value}`,
@@ -143,26 +191,42 @@ Documented facts [D] p. 99: `details.sceneList` is an array of scene names;
   Exposing a write path that has never been observed to work is worse than
   exposing none. Owner decision: run `F#22` on a configured block, or ship this
   control read-only.
-* Until then the light advertises no brightness/colour-setting feature; the
-  scene list is a `select` (see `select.md`), and scene activation is also a
-  scene entity (see `scene.md`).
-* Scene numbering and whether index 0 doubles as "off" → `LC-R.5a-6`.
+* Until then the light advertises no brightness/colour-setting feature. The
+  scene choice is a **select** (`select.md` §4) — the scene platform does not
+  duplicate this control's scenes as `scene` entities (§intro of `scene.md`);
+  references to "the scene entity for an RGB scene" are stale and must not
+  be implemented. Scene numbering and whether index 0 doubles as "off" →
+  `LC-R.5a-6`.
 
 ## 6. Controller moods
 
 * `moodList` (a JSON array of objects with `name`, `shortName`, `id`, `static`,
   `used`) drives the mood list [D] p. 95–96; `favoriteMoods` and
   `additionalMoods` split it into the two visual groups.
-* Moods are exposed as **effects** on the controller light (`changeTo/{moodId}`
-  to activate, `addMood/{moodId}` to mix in, `removeMood/{moodId}` to take one
-  away) [D] p. 97–98, and as **scene entities** (see `scene.md`).
+* Moods are exposed as **effects** on the controller light and as **scene
+  entities** (see `scene.md`). Activating an effect sends
+  `changeTo/{moodId}` — "this will activate the mood, other moods will be
+  deactivated" [D] p. 97; that is the only mood-play command this platform
+  uses. The controller's mood-*editing* commands (mix a mood in, take one
+  away, move, rename, delete) are out of modelled scope (WP-R §5.6; the
+  library models moods, on/off, learn and presence only — aioloxone
+  `controls/lighting.md` §LightControllerV2 commands).
+* Several moods can be active at once (mixing is what an installer's logic
+  or the Loxone app does on the Loxone side, not something this
+  integration ever commands). The reported **effect** is then deterministic:
+  the first entry of `activeMoods` that names a listed mood and is not an
+  off id wins; ids with no match in `moodList` are ignored for display; when
+  only off ids are active there is no effect (the light reads off by §2).
+  [I] whether `activeMoods` arrives in activation order or mood-list order
+  decides which of two simultaneously-active moods the dropdown shows →
+  `LC-F.8-2`.
 * Turning the controller off sends `changeTo/0` [D] p. 97.
 * A plain turn-on with no effect and no brightness is **not documented** as a
   command. Intended behaviour, in order: play the "all on" mood when the mood
   list contains it, else the first non-off mood of the list, else `plus`
-  ("changes to the next mood" [D] p. 98). [I] which mood id means "all on"
-  (777 on one installation) and whether a plain turn-on should move the
-  circuits instead → `F#29`.
+  ("changes to the next mood" [D] p. 98). The all-on id is **777** (§2); a
+  mood id of 99 is documented nowhere and must never be sent. [I] the order
+  and the id's meaning on other firmware → `F#29` / `LC-A.9-1`.
 
 ## 7. Attributes
 
@@ -177,6 +241,8 @@ properties, never attributes.
 | Question | Tag | Entry |
 |---|---|---|
 | Off moods other than id 0, manual mode, plain turn-on | [I] | `F#29` |
+| `activeMoods` ordering when several moods are active (which one the effect shows) | [I] | `LC-F.8-2` |
+| Controller `BRIGHTNESS`: does writing `{pos}` at `details.masterValue` dim the whole controller | [I] | `LC-F.8-1` |
 | Colour-temperature defaults, integer picker types | [I] | `F#13` |
 | Tunable-white plain turn-on and the `TWMin`/`TWMax` pair on hardware | [I] | `F#30` |
 | `LightsceneRGB` colour authority, colour write path | [I] | `F#22` (inconclusive so far) |

@@ -1,9 +1,10 @@
 # number (WP-B.18)
 
-Two virtual-input controls become numbers: a slider and a +/- push button. Both write
-a bare numeric command and both read their value from a state that is *not* the
-control address. Source: Structure File v17 `Slider` p. 120, `ValueSelector` p. 135–136.
-Shared rules: `foundation.md`.
+Three virtual-input controls become numbers: a slider, a +/- push button, and
+the analog rocker input. All three write a bare numeric command and all three
+read their value from a state that is *not* the control address. Source:
+Structure File v17 `Slider` p. 120, `ValueSelector` p. 135–136,
+`UpDownLeftRight analog` p. 128–129. Shared rules: `foundation.md`.
 
 ## 1. Entity inventory
 
@@ -11,19 +12,30 @@ Shared rules: `foundation.md`.
 |---|---|---|---|---|
 | `Slider` | one number, main entity | `<uuidAction>` | — | enabled |
 | `ValueSelector` | one number, main entity | `<uuidAction>` | — | enabled |
+| `UpDownAnalog` (virtual analog rocker input) | one number, main entity | `<uuidAction>` | — | enabled |
 
-One number per control, no extra entities. A sensor is **not** created for either
+One number per control, no extra entities. A sensor is **not** created for any
 control's value: the same number must not exist twice on one device.
+
+* `UpDownAnalog` is **in scope** [D §UpDownLeftRight analog; aioloxone
+  `controls/inputs.md` §UpDownDigital/§UpDownAnalog]: states `value` and
+  `error`, details `min`/`max`/`step`/`format`, command `{value}` "between min
+  and max" — structurally a slider the installer operates as a rocker, so the
+  number domain owns it exactly like `Slider`. **Type-name caution:** the
+  Structure File heads the section `UpDownLeftRight analog`; the wire type
+  string is `UpDownAnalog` [D registry note] — the same sweep that confirms
+  the digital rocker's string settles this one too (`LC-R.5a-9`), and a filter
+  that never matches is silent feature loss.
 
 ## 2. Range, step, unit
 
-| | `Slider` | `ValueSelector` |
-|---|---|---|
-| Minimum | `min` from the control's details [D] | the `min` **state** [D] |
-| Maximum | `max` from the control's details [D] | the `max` **state** [D] |
-| Step | `step` from the details, default 1 [D] | the `step` **state**, default 1 |
-| Unit / precision | from the `format` detail, same rules as the analog sensors (`sensor.md` §1) | same |
-| Extra detail | — | "only a `+` input" (`increaseOnly`) [D] |
+| | `Slider` | `ValueSelector` | `UpDownAnalog` |
+|---|---|---|---|
+| Minimum | `min` from the control's details [D] | the `min` **state** [D] | `min` from the control's details [D] |
+| Maximum | `max` from the control's details [D] | the `max` **state** [D] | `max` from the control's details [D] |
+| Step | `step` from the details, default 1 [D] | the `step` **state**, default 1 | `step` from the details, default 1 [D] |
+| Unit / precision | from the `format` detail, same rules as the analog sensors (`sensor.md` §1) | same | same |
+| Extra detail | — | "only a `+` input" (`increaseOnly`) [D] | — |
 
 * A control whose minimum or maximum is missing is skipped with one log line: a
   Home Assistant number without a valid range cannot be created, and a guessed range
@@ -46,6 +58,16 @@ control's value: the same number must not exist twice on one device.
 * The value is sent as one path segment under the control's address. There is no
   command word in front of it, and there must not be one added (`set/42.5` is not a
   documented command).
+* **A value outside the control's known minimum/maximum is rejected, not
+  clamped.** Home Assistant's number platform validates the requested value
+  against the entity's own range and raises a translated validation error before
+  anything is sent; the integration adds no second clamp and never rewrites a
+  rejected number into a legal one to "make it work" (a command that silently
+  becomes a different command is the defect this rule forbids; the library
+  likewise refuses to put an out-of-range argument on the wire — aioloxone
+  `controls/README.md` §Command construction). When a
+  control publishes no limits, its entity does not exist (§2), so there is
+  never an unvalidated range to write through.
 * The number keeps its last reported value until the `value` state arrives; it does
   not show the requested number as if it were the state. A command that the
   Miniserver rejects is a translated error at the caller, after the reply.
@@ -60,11 +82,12 @@ control's value: the same number must not exist twice on one device.
 
 ## 4. Which control becomes what
 
-`Slider` and `ValueSelector` are the **only** controls this platform creates.
-Percentage-valued controls (dimmers, blinds, ventilation levels, media volume) belong
-to their own domains; a text-valued virtual input is `text.md`; a state that only
-reports is `sensor.md`. The type→entity table in the registry is the single place that
-decides this.
+`Slider`, `ValueSelector` and `UpDownAnalog` are the **only** controls this
+platform creates. Percentage-valued controls (dimmers, blinds, ventilation
+levels, media volume) belong to their own domains; a text-valued virtual input
+is `text.md`; a state that only reports is `sensor.md`. The digital rocker is a
+button (`button.md`) — it publishes no value at all. The type→entity table in
+the registry is the single place that decides this.
 
 ## 5. Needs evidence
 

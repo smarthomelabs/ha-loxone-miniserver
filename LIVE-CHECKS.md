@@ -1092,6 +1092,90 @@ grep for the id, do not assume a missing number means a missing row.
 
 ---
 
+## WP-F.8 — control-platform spec sweep
+
+Three checks came out of aligning the control-platform specs with the library
+specs (WP-F.8). They are marked **Blocking** here when the entity refuses to
+send the command until the answer lands.
+
+### LC-F.8-1. light: controller `BRIGHTNESS` — does a `{pos}` write at `masterValue` dim the whole controller
+
+- **Blocking:** yes (the controller light ships `ONOFF` only until this
+  passes). Owned by: WP-B.6 (light).
+- **Spec:** `docs/spec/entities/light.md` §1.1.
+- **The doubt:** the document names `details.masterValue` as the uuid of the
+  controller's master brightness sub-control but documents no brightness
+  command at the controller address; the spec's reading is that the Dimmer
+  command `{pos}` at the master's own address dims the whole controller.
+  Writing "master" is a name reading, never observed.
+- **Observe first (read-only):** pick a controller with a master, watch the
+  circuit `position` states and `activeMoods` while you move the master in the
+  Loxone app — note whether every lit circuit follows.
+- **Test (owner runs it):** once B.6 offers the feature behind its flag: from
+  Home Assistant set the controller light to 40 %, then to 90 %, and read the
+  circuit positions and the room.
+- **Pass:** every circuit the controller drives follows the requested level
+  (each within its own limits), and the controller light's reported brightness
+  follows the master position.
+- **Fail:** only one output moves, or nothing moves (a `Code 200` proves
+  nothing — `F#27`'s caveat) → the controller stays `ONOFF`-only and the
+  brightness feature is dropped from `light.md` §1.1.
+- **Why it matters:** a brightness slider that commands one lamp while the UI
+  shows the whole room is the optimistic-state defect in feature clothing.
+- **Result:** open.
+
+### LC-F.8-2. light: `activeMoods` ordering when several moods are active
+
+- **Blocking:** no (it decides which name the effect dropdown shows, not what
+  the lamps do). Owned by: WP-B.6 (light).
+- **Spec:** `docs/spec/entities/light.md` §6.
+- **The doubt:** the spec renders the effect as the first `activeMoods` entry
+  that names a listed, non-off mood. Whether the Miniserver pushes the list in
+  activation order, mood-list order, or an order of its own is documented
+  nowhere; with one active mood the question does not exist.
+- **Observe first (read-only):** on a controller whose app mixes two moods at
+  once, watch the `activeMoods` array across the two activations and note
+  whether the later mood lands first or last.
+- **Pass:** the array has a stable, describable order → state it in
+  `light.md` §6; the effect then names whichever entry the spec's rule picks.
+- **Fail:** the order is arbitrary → show the *lowest* matching mood id
+  instead (a stable pick beats a flickering dropdown), and record the formula
+  here.
+- **Why it matters:** the effect dropdown is the only signal that a mixed
+  state exists; a dropdown that alternates names teaches owners to ignore it.
+- **Result:** open.
+
+### LC-F.8-3. switch: `TimedSwitch` turn-on per `isStairwayLs`, and the refusal when the detail is missing
+
+- **Blocking:** yes (it decides which verb goes to a timer block; the wrong
+  one turns a comfort switch off). Owned by: WP-B.14 (switch).
+- **Spec:** `docs/spec/entities/switch.md` §2.
+- **The doubt:** the document gives `pulse` the opposite meaning on the two
+  block kinds (starts a stairwell countdown; turns a comfort/multifunction
+  block off) and says the kind comes from `isStairwayLs`. The spec turns on
+  with `pulse` for true, `on` for false, and *refuses* when the detail was
+  never published. The refusal branch, and `on`'s behaviour on a comfort
+  block, are not documented outcomes observed on hardware.
+- **Observe first (read-only):** note `deactivationDelay`,
+  `deactivationDelayTotal` and `isStairwayLs` on one block of each kind in
+  the app.
+- **Test (owner runs it):** with a B.14 build: turn on the stairwell block
+  (expect the countdown to start or restart), turn on the comfort block
+  (expect delay −1, permanently on), and — on a firmware that omits
+  `isStairwayLs` — confirm HA refuses the turn-on with a named error and
+  sends nothing.
+- **Pass:** each block behaves as its branch promises; the refusal really
+  sends nothing.
+- **Fail:** `on` behaves differently from "permanently on" on a comfort block
+  → correct the command table here and in `switch.md` §2; if `isStairwayLs`
+  is missing on current firmware generally, the refusal needs a documented
+  fallback decision, not a guessed verb.
+- **Why it matters:** one guessed verb for every timed block was the legacy
+  behaviour, and on a comfort block it silently means "off".
+- **Result:** open.
+
+---
+
 ## Regression sweep
 
 User-visible symptoms to confirm fixed before a release (the upstream issue numbers are
