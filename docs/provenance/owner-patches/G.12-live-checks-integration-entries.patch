@@ -1,9 +1,8 @@
 diff --git a/LIVE-CHECKS.md b/LIVE-CHECKS.md
-index 1e27bf9..3ab9071 100644
+index 1e27bf9..ae66949 100644
 --- a/LIVE-CHECKS.md
 +++ b/LIVE-CHECKS.md
-@@ -29,8 +29,9 @@ logger:
- Read-only watch idea: subscribe to the state feed and watch one control's states while
+@@ -30,6 +30,7 @@ Read-only watch idea: subscribe to the state feed and watch one control's states
  you act from the Loxone app (the `aioloxone` testing/monitor tooling, or any websocket
  client on the status endpoint — it only prints what the Miniserver pushes, it never
 -sends a command). NFC reader credential states (`lastcode`, `lasttag`, `events`) stay
@@ -13,49 +12,37 @@ index 1e27bf9..3ab9071 100644
 +everywhere.
 
  ---
-
-@@ -615,7 +616,7 @@ redacted everywhere.
- - **Why it matters:** a moving part in the physical world.
+@@ -616,5 +617,5 @@ redacted everywhere.
  - **Result:** open.
 
 -### LC-B.1-1. discovery: DHCP matcher for a Gen 1 Miniserver's OUI
 +### LC-I.B1-1. discovery: DHCP matcher for a Gen 1 Miniserver's OUI
 
  - **Owned by:** WP-B.1
- - **The doubt:** [I] the DHCP matcher (and `manifest.json` `dhcp`) matches Loxone's
-@@ -1098,7 +1099,7 @@ Three checks came out of aligning the control-platform specs with the library
- specs (WP-F.8). They are marked **Blocking** here when the entity refuses to
+@@ -1099,5 +1100,5 @@ specs (WP-F.8). They are marked **Blocking** here when the entity refuses to
  send the command until the answer lands.
 
 -### LC-F.8-1. light: controller `BRIGHTNESS` — does a `{pos}` write at `masterValue` dim the whole controller
 +### LC-I.F8-1. light: controller `BRIGHTNESS` — does a `{pos}` write at `masterValue` dim the whole controller
 
  - **Blocking:** yes (the controller light ships `ONOFF` only until this
-   passes). Owned by: WP-B.6 (light).
-@@ -1124,7 +1125,7 @@ send the command until the answer lands.
-   shows the whole room is the optimistic-state defect in feature clothing.
+@@ -1125,5 +1126,5 @@ send the command until the answer lands.
  - **Result:** open.
 
 -### LC-F.8-2. light: `activeMoods` ordering when several moods are active
 +### LC-I.F8-2. light: `activeMoods` ordering when several moods are active
 
  - **Blocking:** no (it decides which name the effect dropdown shows, not what
-   the lamps do). Owned by: WP-B.6 (light).
-@@ -1145,7 +1146,7 @@ send the command until the answer lands.
-   state exists; a dropdown that alternates names teaches owners to ignore it.
+@@ -1146,5 +1147,5 @@ send the command until the answer lands.
  - **Result:** open.
 
 -### LC-F.8-3. switch: `TimedSwitch` turn-on per `isStairwayLs`, and the refusal when the detail is missing
 +### LC-I.F8-3. switch: `TimedSwitch` turn-on per `isStairwayLs`, and the refusal when the detail is missing
 
  - **Blocking:** yes (it decides which verb goes to a timer block; the wrong
-   one turns a comfort switch off). Owned by: WP-B.14 (switch).
-@@ -1176,6 +1177,209 @@ send the command until the answer lands.
-
+@@ -1177,3 +1178,206 @@ send the command until the answer lands.
  ---
 
-+---
-+
 +## Filed from other packages' reports — integration `LC-I.*` entries (WP-G.12)
 +
 +The spec teams of WP-F.7, WP-F.8 and WP-F.9 drafted live checks into their run
@@ -257,6 +244,6 @@ index 1e27bf9..3ab9071 100644
 +  page.
 +- **Result:** open.
 +
++---
++
  ## Regression sweep
-
- User-visible symptoms to confirm fixed before a release (the upstream issue numbers are
