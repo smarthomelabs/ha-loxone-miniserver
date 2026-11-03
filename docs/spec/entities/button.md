@@ -28,9 +28,10 @@ convention: `/quit`, `/mute`, `/ack-filter-change`. A distinct `uuidAction` per
 control keeps the smoke-alarm `/mute` apart from the frozen intercom mute
 switch (`switch.md` §1). `/confirm` is this package's addition, which F.7's
 registration left out on purpose ("register the id first" — WP-F.7 hand-off):
-it is listed in the WP-F.8 report for the ids owner (WP-F.7) or the alignment
-package (WP-F.10) to register, and until it is registered B.15 must not ship a
-confirm button on an unregistered id. The names follow the command word, not
+`/confirm` is **this file's claim on a new id** and the row that registers it is
+`storage-layout.md` §3 "New ids": until that row exists B.15 must not ship a
+confirm button on an unregistered id (`foundation.md` §1.1), and the ids owner
+adds the row in that file, not here. The names follow the command word, not
 the panel feature, so the string never shifts when the surrounding entity
 moves.
 

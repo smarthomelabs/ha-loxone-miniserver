@@ -2,8 +2,8 @@
 
 **Decision: no `lock` entity.** This file records why, what replaces it, and what would
 change the answer. Sources: Structure File v17 "Locking and Unlocking Controls"
-p. 16–17, `Intercom` p. 81–83, `Pushbutton` p. 110. The legacy fork had no lock
-platform, so nothing here is a takeover concern.
+p. 16–17, `Intercom` p. 81–83, `Pushbutton` p. 110. The previously installed
+integration had no lock platform, so nothing here is a takeover concern.
 
 ## 1. The two things that look like a lock
 
@@ -61,6 +61,6 @@ instead of re-litigating it.
 * **The lock reason is visible** where it belongs (a diagnostic on the affected control)
   instead of being swallowed: a locked blind that "does nothing" is one of the most
   confusing failures in this system, and the Miniserver does say why.
-* **Momentary stays momentary.** A door strike is a button on purpose; the legacy fork
-  had already migrated away from switch-shaped door openers, and a lock-shaped one would
-  have been the same mistake with a different icon.
+* **Momentary stays momentary.** A door strike is a button on purpose; the previously
+  installed integration had already migrated away from switch-shaped door openers, and a
+  lock-shaped one would have been the same mistake with a different icon.

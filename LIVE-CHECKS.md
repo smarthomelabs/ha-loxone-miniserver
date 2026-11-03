@@ -815,7 +815,11 @@ grep for the id, do not assume a missing number means a missing row.
   unique-id scheme too.
 - **Why it matters:** irrigation commands water physical zones; a systematic
   off-by-one is invisible until the lawn or the beds show it.
-- **Result:** open.
+- **Result:** **retired** (2026-11-03, WP-G.11, owner default O3): this is the
+  same hardware question the library ledger carries as **`LC-F.12-1`**
+  ("Irrigation `select/{zone}`: which id base opens zone 1?"), and that is now
+  the only open entry for it. Nothing cites `LC-R.5a-17` any more; the test
+  plan above transfers unchanged to `LC-F.12-1`.
 
 ### LC-R.5a-18. climate: AC control — the real type string and what modes 1–5 mean
 
@@ -1172,6 +1176,70 @@ send the command until the answer lands.
   fallback decision, not a guessed verb.
 - **Why it matters:** one guessed verb for every timed block was the legacy
   behaviour, and on a comfort block it silently means "off".
+- **Result:** open.
+
+---
+
+## WP-G.11 — platform specs realigned with the library (2026-11-03)
+
+### LC-I.G11-1. climate: economy offsets — is the *streamed* sign of `absentMinOffset` / `absentMaxOffset` like the documented one?
+
+- **Blocking:** no (no new command shape; the writers already exist and this
+  read-back only pins their sign). Owned by: WP-B.9 (climate)
+- **Spec:** `docs/spec/entities/climate.md` §1.3 ("the offset sign is defined
+  once"), §Needs evidence
+- **The doubt:** the spec reads the economy offsets as deviations from the
+  comfort temperature (economy heats `comfort − absentMinOffset`, cools
+  `comfort + absentMaxOffset`) and writes them back the same way. The
+  document defines the parameters but never shows a streamed value beside the
+  comfort temperature it deviates from, and a firmware that stored signed
+  deviations instead of magnitudes would flip economy behaviour while every
+  value still looks plausible. `F#32` cannot answer this: it is the
+  schedule-preset check.
+- **Observe first (read-only):** with an economy timer slot active, record
+  `comfortTemperature`, `absentMinOffset`, `absentMaxOffset` and the reported
+  target from the structure file and the pushed states — no command.
+- **Test (owner runs it):** read-only pass above, then in the Loxone app set
+  an economy offset to a clearly positive value and read back what the
+  integration parses and re-renders.
+- **Pass:** the deviation direction of the streamed states matches the
+  spec's single definition, on both offsets.
+- **Fail:** flip the reading sign in the one offset helper, pin the observed
+  convention here, and re-check the write path against `number.md`.
+- **Why it matters:** economy periods run on these offsets every day, and a
+  flipped sign silently heats when it should cool while every value still
+  looks plausible.
+- **Result:** open.
+
+### LC-I.G11-2. climate: heat/cool writes — does `setOperatingMode/4` / `5` (manual) do what the app does, and is 1/2 ever the right write?
+
+- **Blocking:** yes (an HVAC mode write sends `setOperatingMode`; the wrong
+  code leaves the controller on a schedule while Home Assistant believes it
+  commanded heat). Owned by: WP-B.9 (climate)
+- **Spec:** `docs/spec/entities/climate.md` §2 (the heat/cool write table)
+- **The doubt:** the read path is settled (every automatic code reads as
+  `auto`; the library decodes the mode from the instance category, never
+  from a raw code). What remains is the **write target** for the HA modes
+  `heat` and `cool`: the spec sends the manual codes `4` / `5` (the
+  controller now holds a heating or cooling target), while the automatic
+  heat-only / cool-only codes `1` / `2` keep following the schedule — a
+  plausible write that silently does nothing until the next schedule event.
+  No document puts both write candidates beside an observed result.
+- **Observe first (read-only):** record `activeMode`/`currentMode` and the
+  operating-mode state of one instance before, during and after setting heat
+  once **from the Loxone app** (the app is the reference behaviour).
+- **Test (owner runs it):** from HA select `heat` on one heating-capable
+  instance, compare the reported operating mode and the controller behaviour
+  against the app pass; repeat for `cool` on a cooling-capable instance;
+  return to `auto` and confirm the schedule resumes.
+- **Pass:** the HA write reproduces the app's observed code and behaviour;
+  `auto` restores the schedule.
+- **Fail:** if the app demonstrably writes `1`/`2` where the spec sends
+  `4`/`5` (or vice versa), correct the one write table in `climate.md` §2,
+  pin the observed codes here, and re-run the mode-matrix test.
+- **Why it matters:** heat/cool are the only HVAC mode writes the entity
+  offers, and a write that does nothing leaves Home Assistant believing it
+  commanded heat while the controller keeps running the schedule.
 - **Result:** open.
 
 ---

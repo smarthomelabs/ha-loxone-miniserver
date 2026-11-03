@@ -27,11 +27,12 @@ for the sensor-platform owner).
 | Write | the new text as the command: `jdev/sps/io/<uuidAction>/<text>` | [D] p. 133, "Commands: `{text}`" |
 | Length limit | `max_length` from the control's details, capped at the platform's own maximum (255); a structure file spelling the detail `maxLength` is accepted as the alias; absent or invalid detail → the platform maximum | [O] observed on real blocks (not listed in the v17 section; aioloxone `controls/inputs.md` §TextInput) |
 
-* The value is **not** published under the control's own address; the legacy comment
-  that said it was is wrong, and an entity that listened on the control address never
-  saw a value. The `text` state's uuid is the subscription; the control address is
-  only the write target. A control without a `text` state uuid falls back to the
-  control address and is reported in the log, because such a control is unexpected.
+* The value is **not** published under the control's own address: the `text`
+  state's uuid is the subscription, and the control address is only the write
+  target. An entity that listened on the control address never saw a value — the
+  previously installed integration did exactly that, and its text stayed empty.
+  A control without a `text` state uuid falls back to the control address and is
+  reported in the log, because such a control is unexpected.
 * A pushed value longer than the entity's own limit is **cut to the entity's limit**
   before it is set: Home Assistant refuses to build a `state` for an over-long value
   and the entity would go stale — a truncated value is honest and visible, a stale
@@ -40,32 +41,45 @@ for the sensor-platform owner).
   boolean or a missing detail fall back to the platform maximum rather than producing
   an entity with a limit of zero (which Home Assistant rejects).
 
-## 3. What gets escaped on the way out
+## 3. What gets escaped on the way out — the library's job, not the entity's
 
-A write travels as one path segment (`§2`), so escaping exists for one purpose:
-keeping the value from being read as part of the path. Four characters need it
-— `%` → `%25`, `/` → `%2F`, `?` → `%3F`, `#` → `%23` — and the `%` pass has to
-run before the others: a value that already contains `%2F` must not be mistaken
-on a second pass for a `/` this encoder produced. Nothing else is touched.
-Spaces, parentheses, semicolons and non-ASCII text all go out as typed,
-deliberately:
+**The entity passes the text through and never escapes anything itself.** The
+value goes to the library's text builder (`text_input_command(value)` for the
+family, `command_set_text(text)` on the typed control), and that builder's
+output is the **final** action segment: the transport inserts it verbatim
+(aioloxone `controls/inputs.md` §TextInput, `docs/spec/controls/README.md`
+§Command construction). An entity-side encoder would escape twice, and a `/` in
+a name would arrive as `%252F`.
+
+What the builder does, so this file can say what reaches the wire: it escapes
+exactly `%` → `%25`, `/` → `%2F`, `?` → `%3F`, `#` → `%23`, with `%` **first** so
+an existing escape sequence cannot masquerade as one, and sends everything else
+raw — spaces, parentheses, semicolons, non-ASCII text (`SET(Ap;Fav;4)` and
+`Küche 21°C` both leave unchanged) [I — library **`LC-A.9-5`**, vectors
+`ctl-in-008`]. That set is deliberate:
 
 * Where the Structure File wants an encoded payload it says so inside the
   command template — `{uriEncodedReason}` on the alarm's name-carrying commands
   and the wallbox profile names; the `TextInput` command is a plain `{text}`
   [D] p. 133.
-* Real installations have long pushed values like `SET(Ap;Fav;4)` through the
-  raw-command path on live hardware — that is one of `F#31`'s test values — so
-  the punctuation survives untouched in practice.
-* A general-purpose encoder would additionally escape spaces, brackets and
-  every non-ASCII character, ballooning the command beyond what the control was
-  configured to hold; `F#31` records that the older project started there and
-  backed off to the path-breaking characters.
+* Values like `SET(Ap;Fav;4)` are pushed through the raw-command path on live
+  hardware — one of `F#31`'s test values — so the punctuation survives untouched
+  in practice.
+* Blanket URI encoding is the *other* reading, and the library applies it on
+  purpose in one place only: the audio `tts` builder, for the opposite reason
+  (aioloxone `controls/audio.md` §Commands vs `controls/inputs.md` §TextInput).
+  Two escapers, two checks, one rule for each — this platform is not the place
+  to reconcile them.
+* Nothing truncates the text library-side; a display-length cap is a
+  presentation choice, and this platform's own cap is the entity limit (§2).
 
-Whether even those four need escaping is the open half of `F#31`: the owner
-types a text containing `/`, `?`, `#` and `%` and reads back what the block
-holds. Escaping stays until that answer lands — sent raw, those characters
-break the path with certainty; escaped, the worst case is a literal `%2F`.
+Whether even those four characters need escaping is the open half of `F#31`
+(the entity-side question) and `LC-A.9-5` (the library-side escape set): the
+owner types a text containing `/`, `?`, `#` and `%` and reads back what the
+block holds. Escaping stays until those answers land — sent raw, those
+characters break the path with certainty; escaped, the worst case is a literal
+`%2F`. Whichever way they come back, the flip is one library helper and no
+entity code changes.
 
 ## 4. Mode
 
@@ -80,18 +94,20 @@ the log, an event or diagnostics (`foundation.md` §10).
 | Question | Tag | Entry |
 |---|---|---|
 | `text` state vs control address on hardware | [D] + confirm | `F#31` |
-| Command encoding: are `%2F`-style escapes accepted, and is raw `Ä` accepted | [I] | `F#31` |
+| Command encoding: are `%2F`-style escapes accepted, and is raw `Ä` accepted (entity side `F#31`; the escape set itself is library `LC-A.9-5`) | [I] | `F#31`, `LC-A.9-5` |
 | Which spelling real files carry: `max_length` (library field observation) vs `maxLength` | [O] + sweep | `LC-R.5a-11` |
 
 ## 6. Improvements
 
 * **Subscribe to the value stream.** The single most user-visible fix in this file:
-  the legacy entity read the control address, so the value in Home Assistant stayed
-  empty or stale while the Loxone visualisation showed the text.
+  reading the control address instead of the `text` state's uuid leaves the value in
+  Home Assistant empty or stale while the Loxone visualisation shows the text.
 * **Cut to the entity's own limit**, not to a constant: an entity configured with a
   limit of 20 does not accept a 40-character push.
-* **Minimal escaping** instead of blanket URL-encoding, so a text that legitimately
-  contains spaces or an umlaut arrives at the control as the same text the user typed.
+* **The escape rule lives in one library helper**, not in the entity: the text goes
+  out raw from this side, so a text that legitimately contains spaces or an umlaut
+  arrives at the control as the same text the user typed, and no second pass can
+  double-escape it.
 * **No optimistic value**: the entity shows the text the Miniserver reported after the
   write, and a failed write is an error at the caller, not a value that was never set.
 * **One entity per control, no duplicates** (§1): the text entity is the only entity

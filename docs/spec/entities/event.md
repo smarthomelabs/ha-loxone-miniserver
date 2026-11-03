@@ -107,7 +107,10 @@ record, nothing else.
   `(ts, output, type, user)` triple was not in the previous set. One event per
   new entry, oldest first — two accesses in one push are two events.
 * **Granted and denied come from the documented type**, through the library's
-  `NfcHistoryType` / `DENIED_NFC_TYPES`, not from a guess [D] p. 91–92:
+  `NfcHistoryType` members and the parsed record's `NfcAccessEvent.allowed`
+  property (aioloxone `controls/access-security.md` §NfcCodeTouch, decoder
+  `nfc_access_events`), not from a guess and not from a deny-list the
+  integration keeps of its own [D] p. 91–92:
   * `access_granted`: `code` (0), `code_named` (1), `code_ambiguous` (2),
     `nfc` (3), `nfc_named` (4), `nfc_ambiguous` (5), `app` (6),
     `allowed_external` (10);
@@ -120,10 +123,17 @@ record, nothing else.
   * `access`: an entry whose `type` id is outside the documented list. The
     library keeps `type=None` for those rather than guessing, and its
     `allowed` property is `False` — so an unknown type is **never** reported as
-    granted, which is the aligned rule (`LIB access`: "an unknown type code
-    counts as denied (never assume permission)"). The parsed record carries no
-    raw numeric id, so the event cannot name it; asking for one is a library
-    request, not an entity rule. [D] the type list, [I] which ids a given
+    granted, which is the safety half of the library's rule ("an unknown type
+    code counts as denied (never assume permission)", `LIB access`).
+  * **A deliberate difference, stated rather than hidden:** the library answers
+    the *permission* question ("was this not granted"), this platform answers
+    "which event do we fire", and firing `access_denied` for a code nobody has
+    documented would report an undocumented id as a documented denial — a
+    specific claim the evidence does not support. So an unknown type fires the
+    neutral `access` type, never `access_granted`. The parsed record carries no
+    raw numeric id (`NfcAccessEvent` has `user`, `output`, `type`, `ts`), so the
+    event cannot name the unknown id either; asking the library to carry it is a
+    library request, not an entity rule. [D] the type list, [I] which ids a given
     firmware emits → `LC-R.5a-10`.
 * **The user comes from the history entry**: the event's `user` attribute is
   `NfcAccessEvent.user` — the name attached to *that* code or tag by the

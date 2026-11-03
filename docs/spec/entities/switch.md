@@ -15,6 +15,7 @@ p. 131, `TimedSwitch` p. 133, `IntercomV2` p. 83, `IRoomControllerV2` p. 72–78
 | `IntercomV2` mute | one switch, name "Mute" | `<uuidAction>/mute` | — | enabled |
 | Room controller comfort override | one switch | `<uuidAction>_override` | config | enabled |
 | Lighting controller presence | one switch | the `presence` **state uuid** | config | enabled |
+| Audio zone presence simulation | one switch, name "Presence" | the `presence` **state uuid** of the zone — no suffix on the zone's `<uuidAction>` (a frozen `<state uuid>` shape, `storage-layout.md` §3) | config | enabled |
 
 ## 2. On semantics and commands
 
@@ -34,9 +35,14 @@ p. 83, `IRoomControllerV2` p. 84–85, `LightControllerV2` p. 97–98.
 * **TimedSwitch.** The block publishes `deactivationDelay` (remaining seconds)
   and `deactivationDelayTotal` [D] — there is no `active` state, and the
   countdown alone decides: `0` → off, `−1` → permanently on, any other value →
-  running ([D] p. 133; aioloxone `controls/inputs.md` §TimedSwitch). A reading
-  of `−1` is on, **not** "no value" — the −1 error sentinel belongs to the
-  library's analog value, never to this countdown.
+  running ([D] p. 133; aioloxone `controls/inputs.md` §TimedSwitch, decoder
+  `timed_switch_is_on`). A reading of `−1` is on, **not** "no value": it is this
+  state's own documented meaning. There is no generic "−1 means no reading" rule
+  to keep apart from it either — the library's analog decoder carries no marker
+  (aioloxone `controls/inputs.md` §Analog values: "−1 on an analog value is a
+  reading, not 'no reading'"); whether some named
+  state nevertheless carries a no-value marker stays open in the library's
+  live-check ledger, and per-state markers never travel between families.
   Turn-on is decided by the `isStairwayLs` detail:
   * `isStairwayLs` **true** (stairwell light): `pulse` — the impulse that
     starts or restarts the countdown [D] p. 133 (while permanently on, a
@@ -65,10 +71,20 @@ p. 83, `IRoomControllerV2` p. 84–85, `LightControllerV2` p. 97–98.
   id is `1`, so a control with no list gets `1`), turn-off sends
   `stopOverride` [D] p. 77.
 
-* The presence bitmask [D] p. 97: bit 0 = allowed by the control's `DisP` input,
-  bit 1 = allowed by the app setting, bit 2 = presence is used on the control,
-  and "presence on the control is allowed when **both** bits are active" — so the
-  switch reads on when bits 0 **and** 1 are set, not on bit 1 alone.
+* The lighting controller's presence bitmask [D] p. 97: bit 0 = allowed by the
+  control's `DisP` input, bit 1 = allowed by the app setting, bit 2 = presence is
+  used on the control, and "presence on the control is allowed when **both** bits
+  are active" — so the switch reads on when bits 0 **and** 1 are set, not on bit
+  1 alone (aioloxone `controls/lighting.md` §LightControllerV2 presence row).
+* **Audio zone presence simulation** is the same shape on a music-server zone:
+  `details.presence` is a bitmask and the library's
+  `AudioZoneV2.presence_allowed` is true only when both bits are set [D]
+  (`aioloxone controls/audio.md` §Presence permission); the write is
+  `presence_command(enabled=…)` → `presence/on` / `presence/off`, the read is
+  the zone's `presence` state, and **the switch is created only when the
+  permission allows it** — offering `presence/on` to a zone whose permission says
+  no is the command the block refuses. `media_player.md` §3 owns the decision
+  that this is a switch and not a media feature; the entity lives here.
 * The mute and presence switches write at the **control** address with the
   documented sub-command (`mute/1`, `presence/on`), not at a made-up child
   address.
