@@ -7,7 +7,7 @@ skills in `.agents/skills/` are the detail.
 
 ```bash
 uv sync                      # creates .venv from uv.lock (aioloxone from ../aioloxone, editable)
-uv run prek install          # hooks: ruff, format, mypy, build_strings, gitleaks, agent files
+uv run prek install          # hooks: ruff, ruff-format, gitleaks, mypy, protected files, agent files, pytest-fast; generated files are checked in that subset (test_bootstrap.py::test_generated_files_are_current), not by a hook
 ```
 
 Requires Python >= 3.14.2 (Home Assistant 2026.10/2026.11 declare that
