@@ -1,0 +1,28 @@
+diff --git a/docs/rework/prompts/WP-B.1-repo-bootstrap.md b/docs/rework/prompts/WP-B.1-repo-bootstrap.md
+index 7a19178..dff1eab 100644
+--- a/docs/rework/prompts/WP-B.1-repo-bootstrap.md
++++ b/docs/rework/prompts/WP-B.1-repo-bootstrap.md
+@@ -258,15 +258,15 @@ uv run ruff check . && uv run ruff format --check .
+ uv run mypy
+ uv run python scripts/build_strings.py --check
+-L=~/github/aioloxone/src
+-D=~/Library/Caches/pyloxone
+-PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
+-PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9
+-PYTHONPATH=$L:. /Users/alexandergeeraerts/github/PyLoxone/.venv/bin/python -m pytest -q   # HA 2026.8.1, only if D2 floor <= 2026.8
++L=~/github/wt/aioloxone-main/src                 # the pinned library worktree, not the shared checkout
++PYTHONPATH=$L:. <floor venv, per docs/development.md> -q   # HA at the hacs.json floor (2026.11)
++                                                 # Any other HA version: at or above the floor only,
++                                                 # below it report "skipped: below floor" — and never
++                                                 # a venv from another project's checkout (finding K-57).
+ docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
+ ```
+
+-Check whether the two older venvs have `syrupy` and `pytest-cov`; write
+-what is missing into `docs/development.md` (do not install into them;
+-they are shared with the fork).
++If the floor venv is missing `syrupy` or `pytest-cov`, write what is
++missing into `docs/development.md` (do not install into the shared
++prebuilt venvs).
+
+ ## Report
