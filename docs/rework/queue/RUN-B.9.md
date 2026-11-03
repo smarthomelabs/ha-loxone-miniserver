@@ -62,7 +62,7 @@ opened, grepped or read from history. Commit bodies cite spec sections,
 `LC-<n>` ids, research sections and Home Assistant core paths — never another
 project's file, line or commit.
 
-**Your specification:** `docs/spec/entities/climate.md`, `docs/spec/entities/sensor.md`, `docs/spec/entities/foundation.md`.
+**Your specification:** `docs/spec/entities/climate.md`, `docs/spec/entities/sensor.md` §5, `docs/spec/entities/switch.md` §2, `docs/spec/entities/foundation.md`.
 
 
 **How to work:**

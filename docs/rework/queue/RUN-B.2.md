@@ -8,9 +8,12 @@ Paste everything below the line into a fresh coding agent.
 
 You are implementing one work package of a planned rewrite: the Home Assistant
 integration **Loxone Miniserver** (`~/github/ha-loxone-miniserver`) and its
-protocol library **aioloxone** (`~/github/aioloxone`). Both are local git
-repositories with no remote. Nothing is pushed, tagged or published without the
-owner's explicit instruction. You never contact the owner's live Miniserver or
+protocol library **aioloxone** (`~/github/aioloxone`). Both have a private
+`origin` on the `smarthomelabs` GitHub organisation, and that remote is the
+owner's, not yours: you work on a branch in your own worktree, you never push,
+and you never open, comment on or close an issue or pull request (AGENTS.md rule
+10). Nothing is pushed, tagged or published without the owner's explicit
+instruction. You never contact the owner's live Miniserver or
 Home Assistant, and never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.2, Quality-scale file and self-check suite.
@@ -67,16 +70,19 @@ project's file, line or commit.
   file's prose voice.
 
 **Before reporting, run the full verification; everything must be green, or
-you report the blocker instead of skipping it:**
+you report the blocker instead of skipping it. Your package's verification:**
 
-```bash
+```
+uv sync --locked
+uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-uv run pytest                                  # pinned HA (see pyproject)
-D=~/Library/Caches/pyloxone; $D/pytest-ha2026.9 -q; $D/pytest-ha2026.11b -q   # the HA matrix, if present
-uv run python scripts/check_coverage.py        # if the repo has it
-uv run prek run --all-files
-# hassfest, if Docker runs: see docs/rework/prompts/README.md §4.6
+uv run python scripts/build_strings.py --check
+uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
 **Report** (write it to `docs/rework/reports/WP-B.2.md` in your worktree, commit

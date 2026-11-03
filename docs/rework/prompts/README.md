@@ -378,11 +378,10 @@ cached venvs).
 
 ### 4.7 Agent files
 
-The rule files for both repos are being written in parallel under
-`docs/rework/agent-files/` in the fork (`aioloxone/` and
-`ha-loxone-miniserver/`, each mirroring its repository root). WP-A.1 and
-WP-B.1 copy them verbatim into the new repositories. All prompts refer to
-them by their in-repo paths: `AGENTS.md`, `CLAUDE.md`,
+Each repository carries its own rule files, installed verbatim by WP-A.1 and
+WP-B.1 from the staged copies described in `docs/rework/agent-files-README.md`.
+Read them from the repository you are working in and from nowhere else. All
+prompts refer to them by their in-repo paths: `AGENTS.md`, `CLAUDE.md`,
 `.agents/skills/<name>/SKILL.md` (`loxone-protocol`, `aioloxone-lib`,
 `live-check`, `release`, `review`, `untrusted-input` in the library;
 `ha-integration-dev`, `ha-quality-scale`, `ha-testing`,
@@ -432,10 +431,10 @@ them by their in-repo paths: `AGENTS.md`, `CLAUDE.md`,
 | D10 | Brand icon: original artwork (no Loxone green, no HA logo) | owner supplies or approves | B.1 |
 | D11 | Legacy shims default for taken-over entries | on, one minor release, then deprecation issue | C.6 |
 | D12 | Docs host | MkDocs Material on GitHub Pages of the org | C.9 |
-| D13 | Device model | one device per control with `via_device_id` (fork parity); child devices later | B.5 |
-| D14 | Secured alarm code format default | `text` (fork 1.1) | B.20 |
+| D13 | Device model | one device per control with `via_device_id` (`docs/spec/entities/foundation.md` §1); child devices later | B.5 |
+| D14 | Secured alarm code format default | `text` (`docs/spec/entities/storage-layout.md` §1) | B.20 |
 | D15 | Collaborators (Dave, JoDehli) and release timing | invite Dave before beta; release after HA 2026.11.1 | A.14, C.10 |
-| D16 | Unique ids | verbatim fork formats (R8 §3), no serial prefix | B.5 |
+| D16 | Unique ids | the frozen shapes of `docs/spec/entities/storage-layout.md` §3, no serial prefix | B.5 |
 | D17 | Value-picker storage | config subentries per link | B.27 |
 | D18 | Selective import default | import everything; preview offers exclusion | B.26 |
 | D19 | May the loxstudio captures (real frames from the house, private repo) be converted by the A.15 anonymiser into the public corpus? | **Decided 2026-11-01: yes**; the owner reviews the anonymised diff once per batch, `meta.redaction` names the anonymiser version | A.2, A.15 |

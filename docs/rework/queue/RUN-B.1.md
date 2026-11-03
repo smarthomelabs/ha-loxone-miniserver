@@ -38,6 +38,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.1
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.1-repo-bootstrap.md`.
+5. Owner-dependent items for this package: decision(s) D2, D3, D9, D10: if unanswered in docs/rework/prompts/README.md §5, use the package's stated default and list it in your report.
 
 **Clean room (WP-R §3).** You build from specifications, never from the code
 the integration replaces: `docs/spec/entities/*.md` (yours is named below),
@@ -50,7 +51,6 @@ opened, grepped or read from history. Commit bodies cite spec sections,
 project's file, line or commit.
 
 **Your specification:** repository-hygiene package — no `docs/spec/entities/` file applies; the sources your package's Read first names (`docs/rework/research/*`, the quality-scale rule list) are the allow-list, and they may be read.
-5. Owner-dependent items for this package: decision(s) D2, D3, D9, D10: if unanswered in docs/rework/prompts/README.md §5, use the package's stated default and list it in your report.
 
 **How to work:**
 - Do exactly what the package says; its out-of-scope list is binding. Defects or
@@ -70,16 +70,18 @@ project's file, line or commit.
   file's prose voice.
 
 **Before reporting, run the full verification; everything must be green, or
-you report the blocker instead of skipping it:**
+you report the blocker instead of skipping it. Your package's verification:**
 
-```bash
+```
+uv sync --locked
+uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-uv run pytest                                  # pinned HA (see pyproject)
-D=~/Library/Caches/pyloxone; $D/pytest-ha2026.9 -q; $D/pytest-ha2026.11b -q   # the HA matrix, if present
-uv run python scripts/check_coverage.py        # if the repo has it
-uv run prek run --all-files
-# hassfest, if Docker runs: see docs/rework/prompts/README.md §4.6
+uv run python scripts/build_strings.py --check
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 
 **Report** (write it to `docs/rework/reports/WP-B.1.md` in your worktree, commit

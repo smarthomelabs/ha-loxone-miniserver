@@ -62,7 +62,7 @@ opened, grepped or read from history. Commit bodies cite spec sections,
 `LC-<n>` ids, research sections and Home Assistant core paths — never another
 project's file, line or commit.
 
-**Your specification:** `docs/spec/entities/services-and-events.md`, `docs/spec/entities/foundation.md`.
+**Your specification:** `docs/spec/entities/services-and-events.md` §1, `docs/spec/entities/foundation.md` §4, and the inventories in `docs/spec/entities/number.md`, `docs/spec/entities/switch.md`, `docs/spec/entities/text.md` and `docs/spec/entities/button.md`.
 
 **How to work:**
 - Do exactly what the package says; its out-of-scope list is binding. Defects or
