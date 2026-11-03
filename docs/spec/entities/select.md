@@ -16,7 +16,7 @@ scene list. Sources: Structure File v17 `Radio` p. 112–113, `Jalousie` p. 87�
 The sun-automation select is a **config-category** entity next to the cover in
 `cover.md`; it exists because automations and cards need to *read* the mode, which a
 cover service cannot do. The scene select sits on the same device as the light in
-`light.md`; it is not the `scene` platform's entity (see `scene.md` §2).
+`light.md` §5; it is not the `scene` platform's entity (see `scene.md` §1).
 
 ## 2. Radio block
 
@@ -57,37 +57,54 @@ silently doing nothing.
 
 ## 3. Sun automation (Jalousie)
 
-| Option | Command | Reported as |
+| Option (translation key → shown text) | Command | Reported as |
 |---|---|---|
-| `Off` | `NoAuto` | automation state falsy |
-| `Auto` | `auto` | automation state truthy |
-| `Shade` | `shade` | one-shot action, no distinct state |
+| `off` → "Off" | `NoAuto` | automation state off (`0`) |
+| `auto` → "Auto" | `auto` | automation state on (`1`) |
+| `shade` → "Shade" | `shade` | one-shot action — never the current option |
 
-[D] for all three command words (`Jalousie` p. 87–90). The automation state is the
-control's `autoState` stream.
+[D] for all three command words (`Jalousie` p. 87–90).
 
-* The option list is exactly those three, in that order. `Shade` is a one-shot move to
-  the Loxone-computed shade position [D], so after choosing it the entity keeps
-  showing `Shade` only until the next automation-state push, which reports `Off` or
-  `Auto` again — that is honest, and the alternative (pinning `Shade`) is a lie about a
-  latched state. Which value the control leaves its automation state at after `shade`
-  is `LC-R.5a-13`.
-* Options are the plain words above; the command word for "off" is `NoAuto`, which is
-  not a Home Assistant word and must never be shown to a user.
-* The cover platform's services for the same three actions are in `cover.md` §5; the
-  select is the stateful half, and both must go through one shared command helper so
-  they cannot drift apart.
+* **State source: the control's `mode` state** — the sun-automation marker,
+  decoded *off / auto* by the library (`aioloxone controls/shading.md`
+  §Jalousie: the marker is a 0/1 flag; the one-shot shade has no distinct
+  reported state and is **never** returned). The library helper names are the
+  only names this file uses; the control has no separate automation-state
+  stream, and the integration must not invent a state name. `autoActive` is a **separate**
+  automation-run flag exposed as a cover attribute (`cover.md` §6) and is
+  never this select's source.
+* The option list is exactly those three, in that order. `Shade` is a one-shot
+  move to the Loxone-computed shade position [D]. **No optimistic option:**
+  the current option follows *only* reported `off`/`auto` values — after
+  choosing `Shade` the entity keeps showing whatever the control reports
+  (normally `Auto`), never `Shade`; a dropdown that shows the action it was
+  last asked for is a lie about a latched state. `Shade` is an action rendered
+  as an option only because the select domain has no action vocabulary. What
+  the control pushes around a `shade` move (nothing, the same value, or a
+  transient) decides only whether the UI looks stuck → `LC-R.5a-13`.
+* **Translated option keys.** Options carry lowercase internal keys
+  (`off`/`auto`/`shade`) and the visible text is the translation of the key
+  (`translation_key`, `strings.json`) — no hard-coded English words in code
+  (`foundation.md` §2). `NoAuto` is a wire word and must never be shown to a
+  user. **User-visible change, recorded for the automation scanner (C.5):**
+  installed automations may call `select_option` with the legacy English
+  option texts; those calls must be flagged, not silently broken.
+* The cover platform's services for the same three actions are in `cover.md`
+  §4; the select is the stateful half, and both must go through one shared
+  command helper (the library's jalousie automation command builder) so they
+  cannot drift apart.
 
 ## 4. Scene light scene list
 
 A `LightsceneRGB` block lists its scenes in its details and reports the active one on
 a dedicated scene state. Options are the scene names in the order the block lists
 them; the current option is the name whose entry matches the reported active scene
-(`light.md` §4 for the same block's light entity).
+(`light.md` §5 for the same block's light entity).
 
 * Choosing an option sends the scene identifier the block documents for that scene
-  (`light.md` §4: `/<sceneNumber>`); the guess "send the scene *name*" is dead — a
-  name with a space or a `/` in it is not a path segment, and nothing documents it.
+  (`light.md` §5: the bare `/{sceneNumber}`); the guess "send the scene *name*" is
+  dead — a name with a space or a `/` in it is not a path segment, and nothing
+  documents it.
 * An unknown option raises the shared "not a scene of …" error; it never sends.
 * Colour authority, scene numbering and whether the write is honoured at all:
   `LC-R.5a-6` / `F#22`. Until that runs, the entity is **read-only** (options shown,
@@ -96,17 +113,17 @@ them; the current option is the name whose entry matches the reported active sce
 
 ## 5. Attributes
 
-None beyond the shared set (`foundation.md` §8). The legacy `state_uuid`,
-`device_type` and `platform` attributes are not reproduced for a select: the
-`device_type` label the takeover must keep is documented in `foundation.md` §9 and
-only for the domains that carry devices.
+The shared set of `foundation.md` §8 applies to selects exactly as written
+there — all five attributes, `device_type` included; "the complete shared set"
+means no platform drops a member for its own domain. Beyond §8 this platform
+adds nothing.
 
 ## 6. Needs evidence
 
 | Question | Tag | Entry |
 |---|---|---|
 | `activeOutput` ID → option mapping and `reset` on hardware | [D] + confirm | `F#28` (control locks) covers the locked case; option mapping is [D] |
-| `autoState` value after `shade` | [I] | `LC-R.5a-13` |
+| What the sun-automation marker reports around a `shade` action | [I] | `LC-R.5a-13` |
 | LightsceneRGB scene numbering, write path, colour authority | [I] | `LC-R.5a-6`, `F#22` |
 | Whether a scene list can hold duplicate names (dedupe suffix) | [I] | `LC-R.5a-11` |
 
