@@ -71,6 +71,34 @@ faked (`aioloxone.testing`). Every new test is proved non-vacuous
 (`.agents/skills/ha-testing/scripts/prove_nonvacuous.sh` or the manual
 reintroduce-fail-restore dance; the proof goes into the commit body).
 
+### Fake Miniserver in tests
+
+`fake_miniserver` and `fake_miniserver_factory` are the library's, registered
+**once**: `tests/conftest.py` carries
+`pytest_plugins = ["aioloxone.testing.pytest_plugin"]` and the pytest addopts
+carry `-p no:aioloxone`, because aioloxone also ships the plugin as a `pytest11`
+entry point — without that flag the installed library registers it a second time
+and pytest aborts with "Plugin already registered under a different name";
+without `pytest_plugins` the fixtures are simply missing on the PYTHONPATH floor
+runner, where nothing is installed. Never add a second registration (no
+`-p aioloxone...` on a command line, no copy of the fixtures here).
+
+The fake is a real HTTP + websocket server on an ephemeral `127.0.0.1` port, so
+it cannot start under phcc, which blocks `socket.socket` for every test:
+`tests/conftest.py` splices pytest-socket's `socket_enabled` in *before* the fake
+fixtures, for tests that request one and for no other test. That re-enables
+socket *creation* only — the `connect` guard phcc installed with
+`socket_allow_hosts(["127.0.0.1"])` stays, so a `connect` anywhere else still
+fails immediately. `tests/test_harness_wiring.py` pins all of this.
+
+```python
+async def test_switch_sends_on(hass, fake_miniserver, setup_integration) -> None:  # WP-B.3's fixtures
+    await setup_integration()                                   # connects aioloxone to fake_miniserver
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.hall"}, blocking=True)
+    assert fake_miniserver.sent[-1].command.endswith("/on")      # what went over the wire
+    # and never the state: that arrives from the Miniserver, not from this call (hard rule 7)
+```
+
 ## Translations and icons (conflict-free for 20 parallel WPs)
 
 Never hand-edit `custom_components/loxone_miniserver/strings.json`,
