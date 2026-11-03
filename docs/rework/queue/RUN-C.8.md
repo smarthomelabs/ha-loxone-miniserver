@@ -1,7 +1,6 @@
 # Run WP-C.8: Legacy bridge release 1.2.0
 
-Repo `the legacy loxone integration (checkout path from the owner)` · wave 12 ·
-depends on C.2 · size M · owner marks: ships with 1.0, MANUAL
+Repo `the legacy loxone integration (checkout path from the owner)` · wave 12 · depends on C.2 · size M · owner marks: ships with 1.0, MANUAL
 
 Paste everything below the line into a fresh coding agent.
 
@@ -50,6 +49,18 @@ cd "$HOME/github/wt/legacy-bridge-1.2.0"
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-C.8-fork-bridge-1.2.0.md`.
+5. Owner-dependent items for this package: the owner tags and publishes this release, on the same day as `loxone_miniserver` 1.0 and never before: prepare the tag, the release text and the changelog, then stop.
+
+**Clean room (WP-R §3).** You are WP-C.8, the one package that works in the
+legacy repository, and even there requirements come from the specifications,
+not from a port: `docs/spec/entities/*.md` (named below), the library's
+`docs/contract.md` and `docs/spec/` (read them from its `main`), and
+`LIVE-CHECKS.md`. Nothing in the legacy integration is a specification source
+for `loxone_miniserver`, and nothing is ported from it into either new
+repository. Commit bodies cite spec sections, `LC-<n>` ids, research sections
+and Home Assistant core paths — never another project's file, line or commit.
+
+**Your specification:** `docs/spec/entities/storage-layout.md`, `docs/spec/entities/services-and-events.md`, `docs/spec/entities/foundation.md`.
 
 
 **How to work:**
@@ -70,16 +81,22 @@ cd "$HOME/github/wt/legacy-bridge-1.2.0"
   file's prose voice.
 
 **Before reporting, run the full verification; everything must be green, or
-you report the blocker instead of skipping it:**
+you report the blocker instead of skipping it. Your package's verification,
+in that checkout, with the virtualenv the owner supplies:**
 
-```bash
-# That project has its own tooling — run what it ships, from that worktree:
-V="$L/.venv"                                      # the owner supplies it
-"$V/bin/python" -m pytest -q                      # its pinned HA
-PATH="$V/bin:$PATH" scripts/lint --check          # if it has a lint entry point
-# plus its HA matrix: the versions its CI already tests, and the current beta
-# (the throwaway-virtualenv recipe is docs/rework/prompts/README.md §4.6)
+Run from the worktree root with that checkout's own virtualenv (the owner supplies
+it):
+
 ```
+V="$L/.venv"
+"$V/bin/python" -m pytest -q
+PATH="$V/bin:$PATH" scripts/lint --check
+```
+
+Run its suite against the Home Assistant versions its CI already tests, plus the
+current beta. `discovery_flow.async_create_flow` and `ConfigEntryError` with
+translation keys must work on all of them; if an API differs on the oldest, guard
+it and say so.
 
 **Report** (write it to `docs/rework/reports/WP-C.8.md` in your worktree, commit
 it, and also print it): what changed and why, the commits, the non-vacuity

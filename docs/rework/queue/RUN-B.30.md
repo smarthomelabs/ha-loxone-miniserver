@@ -1,6 +1,6 @@
 # Run WP-B.30: Release gate: parity, translations, coverage
 
-Repo `ha-loxone-miniserver` · wave 11 · depends on B.6–B.29 · size M · owner marks: –
+Repo `ha-loxone-miniserver` · wave 11 · depends on B.6–B.23, B.25–B.29 (B.24 optional) · size M · owner marks: – (translation review welcome)
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.30, Release gate: parity, translations, coverage.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.6–B.29 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.6–B.23, B.25–B.29 must already be merged on `main` (B.24 optional, deferred post-1.0). Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):
@@ -27,6 +27,18 @@ working there on other branches):
 cd ~/github/ha-loxone-miniserver
 git worktree add ~/github/wt/ha-loxone-miniserver-B.30 -b wp/B.30-release-gate main
 cd ~/github/wt/ha-loxone-miniserver-B.30
+```
+
+**Pin the library to its `main` before you build or test** — the shared
+`~/github/aioloxone` checkout may sit on a work-in-progress branch, and the
+relative path in `pyproject.toml` resolves wrongly from a worktree:
+
+```bash
+git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true
+scripts/link-aioloxone.sh ~/github/wt/aioloxone-main
+uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or the lockfile
+[ "$(git -C ~/github/wt/aioloxone-main rev-parse HEAD)" = "$(git -C ~/github/aioloxone rev-parse main)" ] \
+  || { echo "BLOCKED: ~/github/wt/aioloxone-main does not equal the library's main - refresh it before building"; exit 1; }
 ```
 
 **Read first, in this order:**
@@ -38,6 +50,19 @@ cd ~/github/wt/ha-loxone-miniserver-B.30
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.30-release-gate.md`.
+5. Owner-dependent items for this package: translation review by native speakers is welcome but not required; say in your report which languages need it.
+
+**Clean room (WP-R §3).** You build from specifications, never from the code
+the integration replaces: `docs/spec/entities/*.md` (yours is named below),
+the library's `docs/contract.md` and `docs/spec/` (read them from its `main`),
+this repository's `LIVE-CHECKS.md`, the Loxone documents and
+`docs/rework/research/*` (the Home Assistant findings only). The legacy
+integration checkout, installed legacy packages and their web pages are never
+opened, grepped or read from history. Commit bodies cite spec sections,
+`LC-<n>` ids, research sections and Home Assistant core paths — never another
+project's file, line or commit.
+
+**Your specification:** `docs/spec/entities/storage-layout.md`, `docs/spec/entities/` (all files), `docs/spec/entities/services-and-events.md`, `docs/spec/entities/foundation.md`.
 
 
 **How to work:**
@@ -58,19 +83,27 @@ cd ~/github/wt/ha-loxone-miniserver-B.30
   file's prose voice.
 
 **Before reporting, run the full verification; everything must be green, or
-you report the blocker instead of skipping it:**
+you report the blocker instead of skipping it. Your package's verification,
+with the library pinned to its `main` worktree as above:**
 
-```bash
+```
+uv sync --locked
+uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-uv run pytest                                  # pinned HA (see pyproject)
-# HA matrix: run this suite on the pinned Home Assistant versions with the
-# throwaway virtualenvs docs/rework/prompts/README.md §4.6 describes; if one is
-# absent, say so in the report rather than skipping it silently.
-uv run python scripts/check_coverage.py        # if the repo has it
-uv run prek run --all-files
-# hassfest, if Docker runs: see docs/rework/prompts/README.md §4.6
+uv run python scripts/build_strings.py --check --require-complete
+uv run python scripts/check_coverage.py --report
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
+docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
+# nothing outside this worktree changes: the report states that the legacy
+# project was never opened (WP-R §3), and the provenance job’s citations check runs next.
 ```
+
+If HA 2026.11.x stable has shipped, create a throwaway venv for it in your
+scratch directory (`uv venv` + phcc for that version) and run the suite
+there too; report the version.
 
 **Report** (write it to `docs/rework/reports/WP-B.30.md` in your worktree, commit
 it, and also print it): what changed and why, the commits, the non-vacuity

@@ -51,18 +51,27 @@ The sun-automation mode of a jalousie is a **select**, not a cover attribute
 | Open fully | `FullUp` | `open` | `fullopen` |
 | Close fully | `FullDown` | `close` | `fullclose` |
 | Stop | `stop` | `stop` | `stop` |
-| Move to position *p* | `manualPosition/{(100 − p)}` | `manualPosition/{p}` | `moveToPosition/{p/100}` |
+| Move to position *p* | `manualPosition/{(100 − p)}` | `manualPosition/{p}` (see below) | `moveToPosition/{p}` |
 | Slats | `manualLamelle/{(100 − tilt)}` | — | — |
 | Sun automation on / off | `auto` / `NoAuto` | — | — |
 | One-shot shade | `shade` | — | — |
 
-All [D]: jalousie p. 88–89, gate p. 68–69, window p. 142. Position arguments are
-percentages on the wire, in each control's own orientation.
+Command words are all [D]: jalousie p. 88–89, gate p. 68–69, window p. 142.
+Position arguments are whole percentages 0–100 on the wire, in each control's
+own orientation: `moveToPosition/{p}` counts 0 = closed, 100 = open [D]
+(window p. 142); the jalousie's `manualPosition` counts 0 = open, 100 = closed
+[D] p. 88–89, hence the complement. **The gate's position command is not
+documented**: `manualPosition` is the Window's word, and the shape offered
+for gates — no inversion, 100 = open — is the one reported working in field
+traffic [I] → `LC-R.5a-5` is the single live check for it (the library's
+`gate_position_command` is the one flip point); until it passes, position
+writes to a gate are refused, only its documented `open`/`close`/`stop` run.
 
 * A stop is a **stop**: `stop` is documented for all three controls. Re-sending
   the opposite direction instead of stopping moves the object somewhere the user
-  did not ask for — never do that. `F#34` records the hardware confirmation for
-  a gate.
+  did not ask for — never do that. `stop` is documented for the gate [D] p. 69;
+  `F#34` records the still-open hardware check that a gate really halts rather
+  than reverses.
 * Jog mode for a window (`open/on`, `open/off`, `close/on`, `close/off` [D]
   p. 142) is not exposed in 1.0; it would need a hold-to-move UI.
 * A partially-open gate command (`PartiallyOpen` [D] p. 69) and the forced
@@ -73,16 +82,26 @@ percentages on the wire, in each control's own orientation.
   `manualPosBlind/…` unless both were asked for in one call** [D] p. 89 lists the
   combined command; using it only when both targets exist avoids a half-applied
   request.
-* A numeric argument is written with an explicit decimal format (three decimals
-  is plenty) and is **never perturbed with random jitter** to make the Miniserver
-  accept a repeat — see Improvements.
+* A numeric argument is formatted by the **library's** shared number rule — the
+  shortest round-tripping decimal form (`75`, `75.5`), not a local
+  three-decimal convention (aioloxone `controls/README.md` §Numbers on the
+  wire). A slat command is **bare**: the library's lamelle builder carries a
+  default sub-percent delta for a repeat-equal command [I → `LC-A.10-1`], and
+  this platform calls it with jitter `0` — the +0.005 default is never used
+  here. Owner decision Q1 (default used): jitter stays banned until
+  `LC-A.10-1` shows the Miniserver actually ignores a repeat-equal slat
+  command; if it does, the answer is a documented library decision, not a
+  perturbed position.
 
 ## 4. Features
 
 * `OPEN`, `CLOSE`, `STOP` always.
 * `SET_POSITION` only when the control actually reports a position stream [D]
   (a gate without a `position` state cannot follow a position command; a jalousie
-  without end positions may report it always).
+  without end positions may report it always). A gate that reports position
+  still ships **read-only position** until `LC-R.5a-5` has confirmed the write
+  word and orientation (§3): advertising a feature whose command may be silently
+  discarded is what this file refuses everywhere else.
 * Tilt features (`OPEN_TILT`, `CLOSE_TILT`, `SET_TILT_POSITION`, plus the shade
   action) only for the blind animation type with a `shadePosition` state.
 * Sun-automation and quick-shade actions are advertised only for a control that
@@ -102,15 +121,18 @@ From `details.animation`, whose values are documented:
 | | 2 curtain both sides | `curtain` |
 | | 3 not supported by the document | none |
 | | 4 curtain left, 5 curtain right | `curtain` |
-| | 6 (documented as awning elsewhere in the shading family) | `awning` |
 | Gate | 0 garage door | `garage` |
 | | 1–3 single/double gate | `gate` |
 | | 4–5 folding door left/right | `door` |
 | Window | any | `window` |
 
-[D] p. 87 (jalousie), p. 68 (gate). An unknown or missing animation gives no
-device class rather than a guessed one; an animation the document marks as "not
-supported" must not be mapped to a shutter.
+[D] p. 87 (jalousie), p. 68 (gate). The jalousie table runs 0–5 and has no
+awning row: a value of 6 appears in neither document nor the library's
+`cover_kind` table, so it gets **no device class** — keeping a legacy
+"awning" label for it would be a class nobody can evidence. An unknown or
+missing animation gives no device class rather than a guessed one; an
+animation the document marks as "not supported" must not be mapped to a
+shutter.
 
 ## 6. Extra attributes
 
@@ -118,8 +140,8 @@ supported" must not be mapped to a shutter.
 
 | Control | Attribute | Meaning |
 |---|---|---|
-| Jalousie | `target_position`, `current_position_loxone_style` | the reported target, and the raw Loxone-oriented position (0 = up) |
-| Jalousie, automatic | `automatic_text`, `is_sun_automation_enabled`, `target_position` | from `infoText` and `autoActive` [D] p. 88; the leading `is_` is part of the frozen spelling |
+| Jalousie | `target_position`, `current_position_loxone_style` | `target_position` is the control's own reported target on the **raw Loxone scale** — a 0…1 number, 0 = fully up, exactly as `targetPosition` streams [D] p. 88; it is *not* a Home Assistant open-percent (that conversion applies only to position and tilt). `current_position_loxone_style` is the same raw scale for the live position |
+| Jalousie, automatic | `automatic_text`, `is_sun_automation_enabled`, `target_position` | from `infoText` and `autoActive` [D] p. 88 — `autoActive` is the library's automation-**run** flag; the sun-automation **mode** marker the select reads is `mode` (`select.md` §3), and the cover never exposes it as an attribute; the leading `is_` is part of the frozen spelling |
 | Jalousie | `safety_active`, `movement_locked` | booleans from `safetyActive` / `locked` [D] p. 88 |
 | Gate | `prevent_open`, `prevent_close` | booleans from `preventOpen` / `preventClose` [D] p. 68 |
 | Window | `target_position` | from `targetPosition` [D] p. 142 |
@@ -146,9 +168,9 @@ naming questions).
 
 | Question | Tag | Entry |
 |---|---|---|
-| Gate honours `stop` (does not reverse) | [O] open | `F#34` |
-| Whether `manualPosition` on a gate is oriented like its `position` state | [I] | `LC-R.5a-5` |
-| Sun-automation state name | [D] `autoActive`, `infoText` (p. 88) | — |
+| Gate honours `stop` (does not reverse) | [D] word, hardware check open | `F#34` |
+| The gate's position command and its orientation (0 = closed vs 100 = open), and the self-close report | [I] | `LC-R.5a-5` (the single id for this question; the library's `gate_position_command` flip lives under its own `LC-A.10-1`) |
+| Whether a repeat-equal slat command is ignored (the only argument for jitter) | [I] | `LC-A.10-1` (library-owned check) |
 
 ## 8. Improvements
 
@@ -161,11 +183,14 @@ naming questions).
   changed reality and the Miniserver is the authority).
 * **`is_closed` unknown before the first report**, not "closed". A blind that is
   assumed closed will report a false security state.
-* **No random jitter on a position argument.** Perturbing a value by a
-  sub-percent amount to defeat an unchanged-value check destroys reproducibility
-  (a live check cannot be repeated), can land outside the accepted format, and
-  makes two identical commands behave differently. If a command is discarded, the
-  fix belongs in the library's command layer with a documented reason.
+* **No jitter on a position argument.** The library builder's default sub-percent
+  lamelle delta is explicitly turned off at the call site (jitter `0`), and no
+  random perturbation is ever added: a value changed to defeat an
+  unchanged-value check destroys reproducibility (a live check cannot be
+  repeated) and makes two identical commands behave differently. If the
+  Miniserver really discards a repeat-equal slat command, the fix is a
+  documented decision in the library's command layer after `LC-A.10-1` — not a
+  perturbed position here.
 * **Feature bits are Home Assistant's.** No private feature flags invented above
   the domain's range: sun automation and quick shade are entity actions plus a
   select, so nothing outside Home Assistant's cover vocabulary leaks into

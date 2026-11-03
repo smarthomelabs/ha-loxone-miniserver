@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.26-unsupported-selective-import` off `main` |
 | Depends on | WP-B.4, WP-B.5 (merged); best after most platform WPs, so the generated page is meaningful (it regenerates anyway) |
-| Runs in parallel with | WP-B.27 (B.27 owns `subentry_flow.py`; this WP owns the options step), WP-B.28, C.2/C.3 |
+| Runs in parallel with | WP-B.27 (B.27 owns `subentry_flow.py`; this WP owns the options step) and WP-B.28, all in wave 9a; C.2 and C.3 run in waves 9b/9c, not with this WP |
 | Size | M (≈ 2 days) |
 | Owner | **D18** selective-import default (if unanswered: import everything; the preview offers exclusions) |
 
