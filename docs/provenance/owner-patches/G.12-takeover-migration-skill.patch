@@ -1,0 +1,96 @@
+diff --git a/.agents/skills/takeover-migration/SKILL.md b/.agents/skills/takeover-migration/SKILL.md
+index 62210cf..2c5006f 100644
+--- a/.agents/skills/takeover-migration/SKILL.md
++++ b/.agents/skills/takeover-migration/SKILL.md
+@@ -25,4 +25,11 @@ aliases, voice exposure, dashboards and device ids. Everything below exists to k
+ 3. **Never copy the legacy token** (`token`, `hash_alg`, `valid_until`, `unsecure_password`). Copy
+    host, port, username, password, verify_ssl; `aioloxone` requests a fresh token for its own client UUID.
++   Options are **not** all dropped either: `docs/spec/entities/storage-layout.md` §2 "Options a takeover
++   carries over" is the only carry-over list — dropping it silently loses lights (circuits that were on)
++   and changes alarms (a numeric code reverting to text). Today it names `generate_lightcontroller_subcontrols`
++   (missing reads **off**, a migrated `true` stays `true`), `generate_scenes` (missing reads on) and
++   `alarm_code_format`; C.2 copies exactly that table and nothing else, and each carried key keeps the
++   meaning its new owning package gives it. G.10 closed §2 with `5f4dacc`: those three names are
++   final, owned by B.6, B.7 and B.20.
+ 4. **Order is fixed:** guard → snapshot → devices → entities → legacy issues → persist phase → platforms
+    → not-continued report. Never move entities before devices (`disabled_by` is derived).
+@@ -52,5 +59,5 @@ not control UUIDs.
+   legacy entries exist).
+ - `takeover_select`: pick the legacy entry (title, host, variant).
+-- `takeover_confirm`: copy credentials; connect with `aioloxone` to validate and read the serial (on
++- `takeover_confirm`: copy credentials **and the §2 carry-over options** (hard rule 3); connect with `aioloxone` to validate and read the serial (on
+   failure, the credentials form pre-filled); `async_set_unique_id(serial)`, abort if configured; show a
+   dry-run count from the scanner; then `async_set_disabled_by(old_id, ConfigEntryDisabler.USER)` and
+@@ -72,7 +79,14 @@ Two guards around verbatim unique ids:
+ - Entity creation finds `(domain, loxone_miniserver, uid)` registered to **another** config entry →
+   skip the entity, raise issue `duplicate_uuid_across_miniservers` (a copied Loxone project).
+-- Reconfigure detects a different serial ("Miniserver replaced") → re-key the hub identifier
+-  `(DOMAIN, old_serial) -> (DOMAIN, new_serial)` and the three `<serial>-loxone_*` diagnostic unique ids
+-  with `er.async_update_entity(entity_id, new_unique_id=...)`, then update `entry.unique_id`.
++- Reconfigure detects a different serial ("Miniserver replaced") → **replace the entry, never re-key
++  an id** (finding K-46). `docs/spec/entities/storage-layout.md` §4 owns that decision and the list of
++  serial-bearing ids; this skill carries no copy of the list and adds no rule of its own. The takeover
++  adopts the disabled legacy entry with a new entry of its own: the serial read at `takeover_confirm`
++  becomes the new entry's unique id and the hub device identifier, and every serial-bearing id already
++  on disk moves with its entity **verbatim**. An id whose embedded serial disagrees with the live one
++  (a swapped device behind the same host) is a `takeover_review` finding, never a silent rewrite —
++  matching on host and port already covers the swap, and rewriting ids would break exactly the history
++  the takeover exists to keep. Every other reconfigure (host, port, TLS) keeps the plain
++  `_abort_if_unique_id_mismatch()`.
+
+ ## Tests
+diff --git a/.agents/skills/takeover-migration/reference/algorithm.md b/.agents/skills/takeover-migration/reference/algorithm.md
+index ecc55a8..9ad3924 100644
+--- a/.agents/skills/takeover-migration/reference/algorithm.md
++++ b/.agents/skills/takeover-migration/reference/algorithm.md
+@@ -48,7 +48,12 @@ Statistics and history follow entity_id only; a platform move touches neither.
+ 3. **Devices first.** For each `dr.async_entries_for_config_entry(dev_reg, old_id)`:
+    `new_ids = {(DOMAIN, x) for (LEGACY_DOMAIN, x) in ids} | foreign_ids`. If any `new_ids` member already
+-   exists via `async_get_device_by_identifier(i, new_entry_id)`: re-point that device's legacy entities
+-   to the existing device (`async_update_entity(..., device_id=existing.id)`) and remove the legacy
+-   device. Else `async_update_device(dev.id, new_config_entry_id=new_entry_id, new_identifiers=new_ids)`.
++   exists via `async_get_device_by_identifier(i, new_entry_id)` (a fresh device already under the new
++   entry): **the legacy device wins** — it carries the device id, area, `name_by_user`, labels and every
++   device trigger or condition, exactly as the entity conflict rule below. Move the **fresh** device's
++   entities onto the legacy device (`async_update_entity(..., device_id=legacy.id)`), remove the fresh
++   device, then rewrite the legacy device in place as in the non-colliding branch. Removing the legacy
++   device instead is a data-loss defect (finding K-12). The snapshot records each device's **full
++   identifier set** so rollback restores it verbatim. Else
++   `async_update_device(dev.id, new_config_entry_id=new_entry_id, new_identifiers=new_ids)`.
+ 4. **Entities.** For each `er.async_entries_for_config_entry(ent_reg, old_id)` with
+    `platform == LEGACY_DOMAIN`: `uid_new = map_unique_id(variant, uid)` (identity). If
+@@ -97,8 +102,21 @@ After the legacy entry is removed, the only way back is an HA backup.
+   (`hass.config_entries.async_loaded_entries("loxone")`) and the service does not exist
+   (`hass.services.has_service`). Forward with `hass.services.async_call(DOMAIN, svc, dict(call.data), blocking=True, context=call.context)`;
+-  set descriptions with `service.async_set_service_schema`. No alias for `refresh_token`.
++  set descriptions with `service.async_set_service_schema`. **Every alias needs a defined target** —
++  forwarding to a `loxone_miniserver.<svc>` that does not exist is a defect (finding K-23):
++  `event_websocket_command` and `event_secured_websocket_command` → the same-named
++  `loxone_miniserver` actions (B.28); the three cover services → the same-named cover entity services
++  where B.28 registers them; `reload` → reload **this** config entry
++  (`hass.config_entries.async_reload(entry.entry_id)`), not a service call; `sync_areas` → run the
++  area pass, honouring the legacy `create_areas` field through the `areas` option; `refresh_token` →
++  **no-op that returns success and records a `takeover_review` finding** (owner decision O5 default).
++  `services-and-events.md` §1 (final table owned by G.10) is the source of truth; when it differs,
++  the spec wins.
+ - **Legacy events** (option "Also fire legacy Loxone events", default on for taken-over entries,
+   unavailable for fresh ones): reuse the event types `loxone_event` and `loxone_nfc_auth` so existing
+-  recorder exclusions keep working. **Strip `lastcode`, `lasttag` and `events` before firing.**
++  recorder exclusions keep working. **Strip all five credential states before firing**: `lastcode`,
++  `lasttag`, `events`, `lastid` and `nfcLearnResult` — the table is SR-7.1 in the library's
++  `docs/spec/structure.md`. `lastid` is the raw tag id the reader streams; `nfcLearnResult` is a JSON
++  array whose `id` is the tag id and whose `name` is personal data, so the shim drops the whole state
++  (finding K-20). Three names are not the list anymore.
+ - **`loxone_send` / `loxone_send_secured`** listener (`hass.bus.async_listen`) only while no `loxone`
+   entry is loaded; accept only uuids present in this Miniserver's structure.
+diff --git a/.agents/skills/takeover-migration/reference/tests.md b/.agents/skills/takeover-migration/reference/tests.md
+index 3488d1c..6573618 100644
+--- a/.agents/skills/takeover-migration/reference/tests.md
++++ b/.agents/skills/takeover-migration/reference/tests.md
+@@ -64,4 +64,5 @@ labels, disabled_by`.
+ 9. **Shims.** Alias registration skipped when a `loxone` entry is loaded or the service exists;
+    forwarding preserves `context`; `loxone_send` honoured only for known uuids; legacy events fired only
+-   for taken-over entries and never carry `lastcode`, `lasttag` or `events`.
++   for taken-over entries and never carry any of the five SR-7.1 credential states
++   (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult` — library structure spec, finding K-20).
+ 10. **Matrix.** All of the above on the minimum HA (`hacs.json`), latest and beta, as in `ci.yaml`.

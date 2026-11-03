@@ -37,7 +37,10 @@ relative path in `pyproject.toml` resolves wrongly from a worktree:
 
 ```bash
 git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true
+git -C ~/github/wt/aioloxone-main checkout --detach main 2>/dev/null \
+  || { echo "BLOCKED: cannot create or refresh the library pin worktree ~/github/wt/aioloxone-main"; exit 1; }
 scripts/link-aioloxone.sh ~/github/wt/aioloxone-main
+uv sync --locked   # check the COMMITTED lockfile here, before anything relocks it
 uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or the lockfile
 scripts/check-aioloxone-ref.sh   # the one pinning check: fails, naming both SHAs, unless the aioloxone the tests import is at the library's main (this supersedes any inline rev-parse comparison)
 ```
@@ -56,9 +59,9 @@ scripts/check-aioloxone-ref.sh   # the one pinning check: fails, naming both SHA
 the integration replaces: `docs/spec/entities/*.md` (yours is named below),
 the library's `docs/contract.md` and `docs/spec/` (read them from its `main`),
 this repository's `LIVE-CHECKS.md`, the Loxone documents and
-`docs/rework/research/*` (the Home Assistant findings only). The legacy
-integration checkout, installed legacy packages and their web pages are never
-opened, grepped or read from history. Commit bodies cite spec sections,
+`docs/rework/research/*` (the Home Assistant findings only). The legacy checkout and
+package listed in `AGENTS.md`, and their web pages, are never opened, grepped
+or read from history. Commit bodies cite spec sections,
 `LC-<n>` ids, research sections and Home Assistant core paths — never another
 project's file, line or commit.
 

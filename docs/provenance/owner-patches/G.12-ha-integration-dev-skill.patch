@@ -1,0 +1,129 @@
+diff --git a/.agents/skills/ha-integration-dev/SKILL.md b/.agents/skills/ha-integration-dev/SKILL.md
+index 74f8fc1..5934f74 100644
+--- a/.agents/skills/ha-integration-dev/SKILL.md
++++ b/.agents/skills/ha-integration-dev/SKILL.md
+@@ -37,5 +37,5 @@ metadata:
+ 6. **Commands fail loudly.** Await the library's command call (it awaits the `LL` reply); map `LoxoneCommandError`/`LoxoneConnectionError` to a translated `HomeAssistantError` through one decorator. No fire-and-forget tasks, no bus fallback when disconnected.
+ 7. **Respect Loxone restrictions.** `restrictions` bit 1/5 (read-only) means no command entities; `jLocked.locked > 0` means commands raise a translated error naming the lock reason.
+-8. **Secrets stay out.** Tokens, hashes, visualisation passwords, NFC `lastcode`/`lasttag`/`events` never reach state attributes, the event bus, logs or diagnostics.
++8. **Secrets stay out.** Tokens, hashes, visualisation passwords and the **five** NFC credential states (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult` — the library's SR-7.1 table, not a hand list) never reach state attributes, the event bus, logs or diagnostics.
+
+ ## Entities
+@@ -57,5 +57,5 @@ metadata:
+ - Map known failures to `cannot_connect` / `invalid_auth` without logging; catch unexpected ones, `_LOGGER.exception(...)`, map to `unknown`.
+ - Reauth: `reauth_confirm` asks for the password only, uses `self._get_reauth_entry()`, `_abort_if_unique_id_mismatch()`, ends with `async_update_reload_and_abort`.
+-- Reconfigure: `_get_reconfigure_entry()` + `_abort_if_unique_id_mismatch()` (host, port, TLS).
++- Reconfigure: `_get_reconfigure_entry()` + `_abort_if_unique_id_mismatch()` (host, port, TLS). The **one** exception is the takeover path: `storage-layout.md` §4 owns the list of serial-bearing ids and the decision — replace the entry, never re-key an id — and this skill adds no rule of its own; do not abort that path.
+ - Options: `OptionsFlowWithReload`; never an update listener (breaks in 2026.12). Keep options few; prefer entities. Never a polling interval option, never a user-chosen entry title.
+ - DHCP: matcher `504F94*` (plus `EEE000*` [I]); probe `/jdev/cfg/apiKey` through the library, abort `not_loxone_miniserver` on failure, `_abort_if_unique_id_configured(updates={CONF_HOST: ip})`.
+@@ -72,6 +72,6 @@ metadata:
+
+ - 2026 registry model: one config entry per device. Look up with `dr.async_get_device_by_identifier((DOMAIN, id), entry.entry_id)`; parent ids with `dr.async_get_device_id_by_identifier(...)` into `via_device_id`. Never `async_get_device()`, `via_device`, `DeviceEntry.config_entries`, `merge_*`.
+-- `DeviceInfo` is a dataclass (2026.11): attribute access, `as_dict()` for storage. Hub device: identifiers `(DOMAIN, serial)`, MAC `connections`, model, `model_id`, sw/hw version, `serial_number`, `configuration_url` from `entry.data`. Controls: identifiers `(DOMAIN, uuidAction)`, `suggested_area` from the Loxone room.
++- `DeviceInfo` is a dataclass (2026.11): attribute access, `as_dict()` for storage. Hub device: identifiers `(DOMAIN, serial)`, **no MAC or IP connection** (owner decision Q2, `docs/spec/entities/foundation.md` §1.2 — a LAN client behind a router can only ever see the router's MAC, and a wrong connection merges unrelated devices), model, `model_id`, sw/hw version, `serial_number`, `configuration_url` from `entry.data`. Controls: identifiers `(DOMAIN, uuidAction)`, `suggested_area` from the Loxone room.
+ - `ChildDeviceInfo` only for real sub-units, and only created after a takeover move (devices with children cannot be moved).
+-- Diagnostics: entry and device level, `async_redact_data` plus the library's redaction (credentials, token, `lastcode`/`lasttag`/`events`, user names, cloud/remote URLs, serial). Snapshot-tested.
++- Diagnostics: entry and device level, `async_redact_data` over **the library's own redacted output** — never a hand-built name list (finding K-20). The library's credential table (SR-7.1 in its `docs/spec/structure.md`) carries **five** NFC states (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult`) and grows data-side without code changes; the shared redaction helper is gate CG-F12-9 (`aioloxone.redaction`) — until it is on library `main`, pass the library's already-redacted summary through `async_redact_data` and keep a test asserting every SR-7.1 name is absent. Still redact: credentials, token, user names, cloud/remote URLs, serial. Snapshot-tested.
+ - Repairs only for problems the user can fix; pass `config_entry_id=`; text says what, why, numbered steps, expected result.
+diff --git a/.agents/skills/ha-integration-dev/reference/patterns.md b/.agents/skills/ha-integration-dev/reference/patterns.md
+index c4b0ca3..ed2a32a 100644
+--- a/.agents/skills/ha-integration-dev/reference/patterns.md
++++ b/.agents/skills/ha-integration-dev/reference/patterns.md
+@@ -9,5 +9,5 @@ rules. Verify any HA API against the pinned HA version (`uv run python -c "impor
+ @dataclass(slots=True)
+ class LoxoneRuntime:
+-    client: aioloxone.Miniserver
+-    structure: aioloxone.Structure
++    session: MiniserverSession  # aioloxone.contract - the only session type; no MiniserverClient/Miniserver export exists
++    structure: Structure
+     connection: LoxoneConnectionState  # coordinator.py: availability only
+@@ -18,18 +18,26 @@ type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]
+ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+     await async_adopt_legacy_install(hass, entry)  # takeover/adopt.py, before platforms
+-    session = async_get_clientsession(hass, verify_ssl=entry.data[CONF_VERIFY_SSL])
+-    client = aioloxone.Miniserver(session, host=..., username=..., password=...)
++    aiohttp_session = async_get_clientsession(hass, verify_ssl=entry.data[CONF_VERIFY_SSL])
++    # Construction is the library's to name (contract "Lifecycle": defined by A.6; the exact
++    # constructor is a pending gate - finding K-6). Do not invent one; use what contract names.
++    session = build_miniserver_session(aiohttp_session, host=..., username=..., password=...)
+     try:
+-        await client.connect()
++        await session.connect()
+     except aioloxone.LoxoneAuthError as err:
+         raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth") from err
+     except aioloxone.LoxoneConnectionError as err:
+         raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="cannot_connect") from err
+-    entry.runtime_data = LoxoneRuntime(client=client, structure=client.structure, connection=...)
++    entry.runtime_data = LoxoneRuntime(session=session, structure=session.structure, connection=...)
++    async_register_hub_device(hass, entry)  # hub device before platforms (foundation.md §1.2)
+     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
++    # Two-phase bootstrap (foundation.md §3, depends on CG-F12-1):
++    #   await session.start_updates()   # AFTER platforms attached - connect() already enabled the
++    #                                   # status update, so late subscribers would miss the tables.
++    # Until CG-F12-1 is applied to contract.md and implemented on library main, entities seed
++    # themselves on attach from session.snapshot() instead.
+
+
+ async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)  # verify name on pinned HA
+-    await entry.runtime_data.client.close()
++    await entry.runtime_data.session.close()
+ ```
+@@ -76,7 +84,7 @@ class LoxoneEntity(Entity):
+
+     @callback
+-    def _on_state(self, uuid: str, value: object) -> None:
+-        before = self._snapshot()
+-        self._apply(uuid, value)
++    def _on_state(self, value: StateValue) -> None:  # contract subscribe(uuid, cb): the uuid is bound
++        before = self._snapshot()                     # by the subscription; the callback gets ONE
++        self._apply(value)                            # StateValue (value.value + aware-UTC value.ts)
+         if self._snapshot() != before:
+             self.async_write_ha_state()
+@@ -98,14 +106,19 @@ def loxone_command[**P, R](func: Callable[P, Awaitable[R]]) -> Callable[P, Corou
+         try:
+             return await func(*args, **kwargs)
++        except aioloxone.LoxoneLockedError as err:  # most specific first: locked derives from CommandError
++            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="control_locked",
++                                         translation_placeholders={"name": self.name}) from err
+         except aioloxone.LoxoneCommandError as err:
+             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="command_failed",
+                                      translation_placeholders={"error": str(err)}) from err
+-        except aioloxone.LoxoneConnectionError as err:
++        except aioloxone.LoxoneConnectionError as err:  # includes LoxoneTimeoutError
+             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_connected") from err
+     return wrapper
+ ```
+
+-The library raises `LoxoneCommandError` for an `LL` code other than 200, a timeout or a lost socket.
+-A locked control (`jLocked`) or a read-only one (`restrictions`) raises a translated error before the
+-send. Never `async_create_background_task` a command from an entity method: a sync service handler
++The hierarchy (library `errors.py`, finding K-45): `LoxoneCommandError` covers an `LL` code other than
++200 (`LoxoneCommandRejected`, `LoxoneSecuredCodeError`, `LoxoneLockedError` derive from it); **a timeout
++or a lost socket is a `LoxoneConnectionError`** (`LoxoneTimeoutError` derives from it, never from
++`LoxoneCommandError`). A locked control (`jLocked`) raises `LoxoneLockedError`, which `contract.md`
++maps to `ServiceValidationError` — hence the locked → command → connection order above. Never `async_create_background_task` a command from an entity method: a sync service handler
+ runs in the executor thread, and the error would never reach the caller.
+@@ -171,10 +184,17 @@ Unique ids are `uuidAction` and the formats in the `takeover-migration` skill's
+
+ ```python
+-TO_REDACT = {CONF_PASSWORD, CONF_USERNAME, "token", "key", "salt", "hash", "lastcode", "lasttag",
+-             "events", "serialNr", "remoteUrl", "localUrl", "user"}
+-
+ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: LoxoneConfigEntry) -> dict[str, Any]:
+-    return async_redact_data({"entry": entry.as_dict(), "structure": entry.runtime_data.client.diagnostics()}, TO_REDACT)
++    # Library-side redacted pieces only: session.stats (SessionStats docstring in contract.py:
++    # public session counters, safe for diagnostics)
++    # and the library's redacted structure summary. There is NO client.diagnostics() and no top-level
++    # aioloxone.Miniserver - do not call or import them (finding K-45).
++    summary = redacted_structure_summary(entry.runtime_data.session)  # library-side, SR-7.x rules
++    return async_redact_data({"entry": entry.as_dict(), "summary": summary})
+ ```
+
+-`client.diagnostics()` is the library's already-redacted summary; redaction happens twice on purpose.
++Redaction happens twice on purpose, but the **name list is never ours** (finding K-20): the credential
++table is SR-7.1 in the library's structure spec — `lastcode`, `lasttag`, `events`, `lastid`,
++`nfcLearnResult` today — and it grows data-side without code. The shared redaction helper is gate
++CG-F12-9 (`aioloxone.redaction`); until it is on library `main`, wrap the library's redacted output in
++`async_redact_data` and keep a test asserting every SR-7.1 name is absent. The hand-maintained
++`TO_REDACT` set is exactly how `lastid` and `nfcLearnResult` went missing.

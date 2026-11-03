@@ -23,6 +23,15 @@ library: aioloxone WP-F.12 and the R.3 lanes, then A.6/A.7.
 Guard scripts stay byte-identical with the library: F.5's guard patch is regenerated from aioloxone WP-F.2's
 result (take that file, do not hand-merge).
 
+## Superseded by the 2026-11-03 review (G round)
+
+The second 2026-11 review (`G-QUEUE.md`, findings K-1…K-58) reopened this queue's assumptions. **WP-F.10 is
+superseded by WP-G.13 and WP-G.14** — the specs left their unfinished edits to F.10, which may not edit
+specs. The follow-up packages, in full: G.1, G.3 and G.10–G.14 (wave 1: G.1, G.3, G.10, G.11, G.12; wave 2:
+G.13, G.14; wave 3: G.2, G.4). Rows, waves and gates: `G-QUEUE.md`; package prompts:
+`docs/rework/prompts/WP-G.*.md`. The wave gates in `QUEUE.md` and `docs/rework/prompts/README.md` now name
+the G-packages, not F.10. Nothing else in the F table changes: F.1–F.9 stayed valid and are merged.
+
 ## Owner steps
 
 1. Apply the patches F.2, F.3 and F.5 produce under `docs/provenance/owner-patches/` (CI checkout and library
