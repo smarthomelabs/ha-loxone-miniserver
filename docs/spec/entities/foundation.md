@@ -40,20 +40,28 @@ collide with a frozen shape and no second spelling can appear.
   per-control id. **The frozen part is the value, not the namespace**: the
   takeover rewrites the legacy identifier `(loxone, x)` in place to
   `(loxone_miniserver, x)` with `async_update_device(new_identifiers=…,
-  new_config_entry_id=…)` — the device id, its area, its labels and its
-  triggers survive the rename (`storage-layout.md` §2/§4). Identifiers from
+  new_config_entry_id=…)` — the device id, its area and its labels survive
+  the rename (`storage-layout.md` §2/§4). Device automations written under
+  the legacy `loxone` domain do **not** survive it: Home Assistant resolves
+  them through that integration's trigger module, so they are explicit
+  scanner findings (C.5), not something the rename keeps. Identifiers from
   other domains on the same device are kept: the rewritten set is the
   legacy-domain member plus every foreign one.
 * The hub device is created before the platforms are set up; every control
   device links to it with `via_device_id`. A device never links to itself.
-  The hub carries `serial_number` (the serial) and `configuration_url` (the
-  Miniserver's own web address) and registers **no MAC or IP connection** —
-  owner decision Q2, taken for this package. Reason: a LAN client can only
-  ever see the MAC of the router on its path when the Miniserver sits behind
-  one, and a wrong connection merges unrelated devices while a missing one
-  merges nothing; a DHCP-discovered entry gets its MAC connection from Home
-  Assistant's own discovery update, which this rule does not fight. (If the
-  owner reverses Q2, the takeover-migration skill must be updated with it.)
+  The hub carries `serial_number` (the serial, pinned below) and
+  `configuration_url` (the Miniserver's own web address) and registers
+  **no MAC or IP connection** — owner decision O1 (carrying Q2's default:
+  no MAC). The reason, corrected 2026-11-03 (K-18): Home Assistant never
+  writes a device connection from discovery traffic — its DHCP matcher only
+  *reads* the connections an integration already registered — so a
+  registered MAC would be this integration's own unverifiable claim about a
+  network interface, and a wrong connection merges unrelated devices while a
+  missing one merges nothing. Entry matching does not need it: the entry is
+  matched by serial, and DHCP discovery of the Miniserver runs through the
+  config flow on the `504F94*` matcher, not through device connections. (If
+  the owner reverses O1, both agent skills' connection rules must be updated
+  with it — owner patches, WP-G.12.)
 * Window-monitor contacts are devices in their own right: **one device per
   contact**, keyed by the contact's own uuid and named after the contact —
   unless the contact shares its uuid with a real control, whose device it
@@ -61,16 +69,36 @@ collide with a frozen shape and no second spelling can appear.
   presence sub-sensor, ventilation reading) attaches to its **parent
   control's** device and passes the parent's name and type, so a sub-sensor
   registered first cannot rename or re-model the shared device.
-* Device `name` = the control's own name from the structure file; `model` = the
-  control type string; `suggested_area` = the resolved room name;
-  `manufacturer` = `Loxone`.
+* Device `name` = the control's own name from the structure file — the one
+  device-name rule: only that rule names a device, and no sub-entity,
+  takeover step or repair ever rewrites a device name (the sub-entity rule
+  above is its mechanical side; `storage-layout.md` §2). `model` = the
+  control type string; `manufacturer` = `Loxone`. `suggested_area` is **not used**:
+  Home Assistant creates an area from it unconditionally at
+  device-creation time, which would create areas while the `areas` option
+  is off and skip the last-applied record (§1.4). The area is set through
+  §1.4's rule and nothing else.
+* **Serial and firmware sources are pinned to the library probe** [D —
+  library `transport.md` §2 and `structure.md` §2]:
+  the serial is the probe reply's `snr`, used **verbatim** (the library
+  forwards it unrewritten), and never `MsInfo.serial_nr` — the structure
+  file's serial field is not an identity source. `sw_version` = the probe's
+  `version`, rendered by the library's public `software_version_string`
+  (dotted text; empty string when the value is not a version). `msInfo`
+  carries no firmware field on current firmware [D — library
+  `structure.md` §2], so the probe is the only version source. **Library
+  request (K-19):** the typed probe result is specified public ("serial,
+  version, https status, local, trust") but names no public type in any
+  published interface file — the library should name it so the config flow
+  and this rule can cite what they read.
 * The hub device's `model` comes from the Miniserver type code: `0` →
   `Miniserver (Gen 1)`, `1` → `Miniserver Go (Gen 1)`, `2` → `Miniserver (Gen 2)`,
   `3` → `Miniserver Go (Gen 2)`, `4` → `Miniserver Compact`, anything else →
   the plain `Miniserver` label (never blank the model a taken-over user
   already sees). [I] the code-to-name table is not in the Structure File →
   `LC-R.5a-11` (read-only: compare `msInfo.miniserverType` with the label in the
-  Loxone app). `sw_version` = the normalised firmware string. (Legacy devices
+  Loxone app). `sw_version` is the probe's version rendered by the pinned
+  rule above, not a second string built here. (Legacy devices
   stored the literal `Miniserver` — `storage-layout.md` §2; a device **model**
   is free to improve in place, an identifier value is not.)
 * Device identifiers and unique ids must never be empty or `None`: a device
@@ -86,14 +114,25 @@ of a window monitor). If more than half of the judged entries would be removed,
 nothing is removed and the suspicion (a structure file captured mid-upload) is
 logged. [I] the half threshold is a judgement call, not a Loxone fact —
 `LC-R.5a-11` covers confirming it does not fire on a rebuilt house.
+**Moved entries are exempt (K-17):** registry entries relocated by a
+takeover are skipped by this cleanup until that takeover's
+`takeover_review` issue is resolved (`storage-layout.md` §4) — otherwise
+the first setup after adoption deletes the entities of controls the owner
+had already removed in Loxone Config, taking their aliases and voice
+exposure with them. The order is adopt → review → cleanup.
 
 ### 1.4 Areas — the room follows, the owner wins
 
 The Miniserver room name seeds the device's Home Assistant area, but the
-mapping is not one-way forever. The device registry has no "the owner set
-this" flag on `area_id`, so the integration **remembers the area it last
-applied** per device, in its own persisted, entry-scoped record. On setup and
-on reload, per device:
+mapping is not one-way forever. The area is applied **only** through this
+rule — `async_update_device(area_id=…)` under the entry's `areas` option;
+`suggested_area` is **not used** (§1.2), because Home Assistant would apply
+it unconditionally at device-creation time. The device registry has no "the
+owner set this" flag on `area_id`, so the integration **remembers the area
+it last applied** per device, in its own persisted, entry-scoped record, and
+writes that record in the same step that sets `area_id` — without it every
+fresh device would read as owner-placed and §1.4's takeover seed would have
+nothing to seed. On setup and on reload, per device:
 
 * the device has no area → apply the room's area (creating it only when the
   entry's `areas` option allows that, `services-and-events.md` §1) and
@@ -108,7 +147,7 @@ A taken-over device is treated as machine-placed when its area equals the
 legacy integration's room-derived name (adoption seeds the record with it)
 and as owner-placed otherwise. That the legacy integration's areas were
 named from Loxone rooms is itself a claim about the install, not a recorded
-fact [I] → `LC-F.7-2`, whose registry dump shows the area names a real
+fact [I] → `LC-I.F7-2`, whose registry dump shows the area names a real
 taken-over house carries; until it lands, adoption seeds the record only
 where the equality holds and otherwise leaves every area to the owner. The integration never renames and never
 deletes areas; it only ever chooses which area a device sits in.
@@ -133,18 +172,46 @@ deletes areas; it only ever chooses which area a device sits in.
 
 ## 3. State fan-out and availability
 
+* **Setup order** (decided 2026-11-03, K-3): `await session.connect()` →
+  create the hub device → forward the platforms (device and entity registry,
+  platform setup) → `session.start_updates()`. That is the library's
+  two-phase bootstrap: `connect()` ends after the structure phase and arms
+  nothing; `start_updates()` sends `enablebinstatusupdate` and lets the
+  first `CONNECTED` arrive once the initial tables are in. **The split is
+  CG-F12-1, pending the contract gate — neither method exists at the pinned
+  library; cite the names as pending and do not code against them yet.**
+  Until the gate lands, the pinned single-phase `connect()` already arms the
+  push stream, so platforms set up after it can miss the initial tables and
+  a rarely-changing state would stay `unknown` forever. **Fallback until
+  the gate: every entity seeds its first state from the session
+  `snapshot()` on attach** — the documented value table that exists before
+  any subscription — and `snapshot()` is `None` until the first
+  `ConnectionChanged(CONNECTED)` of a session arrives (contract ordering
+  guarantee 1, whose wording CG-F12-10 rewords: pending), which is the
+  no-information branch below, not an error. Subscriptions take over from
+  the seeded value; seeding is not a command and never counts as a report
+  of a new state.
 * The integration is push-only: `should_poll = False` in every platform.
-  `PARALLEL_UPDATES` is **0 for read-only platforms and 1 for platforms that
-  send commands** — owner decision Q4, taken for this package; every platform
-  package cites this rule instead of stating its own number. Reason: the
-  constant caps how many update calls Home Assistant runs concurrently for a
-  platform; a read-only platform has no per-entity work to serialise, while a
-  command platform's update path carries awaited read-back work (§4) that
-  must not run as a burst against one Miniserver. This is a Home Assistant
+  The one named exception is the hub health read: `/jdev/sys/info` is
+  caller-initiated and **nothing in the library polls it** (library
+  `transport.md` §5.7), so **B.29 owns the health poll timer** — the only
+  timer this integration runs (§11).
+  `PARALLEL_UPDATES` is **0 for read-only platforms and 1 for platforms
+  that send commands** — owner decision O2 (carrying Q4's default: 1, with
+  the latency documented), taken for this package; every platform package
+  cites this rule instead of stating its own number. The reason, corrected
+  2026-11-03 (K-25): Home Assistant runs entity service calls through the
+  same per-platform semaphore as update calls, so `1` on a command platform
+  serialises **commands** too — a scene acting on 30 lights runs 30 awaited
+  command-plus-read-back exchanges (§4) one after another, and that added
+  latency is the accepted cost. The choice is deliberate: `0` would burst 30
+  concurrent awaited exchanges at one Miniserver socket with nothing above
+  the library's command slots capping it. Read-only platforms keep `0` —
+  they have no per-entity work to serialise. This is a Home Assistant
   contract number, not a Loxone claim.
-* Each entity subscribes to exactly the stream uuids it reads, on attach, and
-  unsubscribes through the entity's own removal hook — add and remove are
-  symmetric, so a reload cannot leak listeners.
+* Each entity subscribes to exactly the stream uuids it reads, on attach
+  (after seeding), and unsubscribes through the entity's own removal hook —
+  add and remove are symmetric, so a reload cannot leak listeners.
 * Subscribing is per (config entry, stream uuid); one Miniserver's states can
   never reach another entry's entities.
 * **Unknown until reported.** An entity is `unavailable` (or has state
@@ -195,6 +262,15 @@ empty string means unlocked. [D] `SF17` (locking of controls).
   locked control with a translated error naming who holds the lock. Sending the
   command anyway would be worse than refusing it: the Miniserver ignores
   commands to a locked control, so the user would see a successful no-op.
+* **Error types** (K-35, contract §Errors): the refusal raises the
+  library's `LoxoneLockedError`, which the contract maps to
+  `ServiceValidationError` — the caller supplied a target the control
+  cannot accept right now. Every other command failure
+  (`LoxoneCommandRejected`, `LoxoneSecuredCodeError`, both children of
+  `LoxoneCommandError`) maps to a translated `HomeAssistantError`. Handlers
+  match **specific classes first**: catching the parent `LoxoneCommandError`
+  before `LoxoneLockedError` turns every locked refusal into a generic
+  failure and is a defect.
 * Attributes: `locked` (boolean), `locked_by` (`visualisation` / `logic`),
   `lock_reason`. When unlocked, only `locked: false` is exposed. [I] the
   attribute spellings are legacy user-visible data — `F#28`.
@@ -216,17 +292,27 @@ empty string means unlocked. [D] `SF17` (locking of controls).
   Fahrenheit; `℃` is Celsius; a bare `°` defers to the Miniserver setting.
 * Percent-like formats that end in `s` (seconds) or carry no type at all are not
   numeric formats and must not be classified by unit.
-* The error sentinel −1 belongs to the **analog value stream** and nowhere
-  else: the library's analog decoder maps the sentinel −1.0 to "no value"
-  (aioloxone `analog_value` / `LOXONE_ERROR_VALUE`, as documented at its
-  main; the sentinel is defined for the analog scale, and a genuine 0 is a
-  real reading [D]). The integration inherits that decoder and adds no −1
-  rule of its own. Every other numeric state uses **its own** documented
-  sentinel or value table: a timed switch's −1 is "permanently on", a cover
-  direction's −1 is a direction, a −1 kW export is an export power — none of
-  those may become unknown. [I] whether a genuine −1 can arrive on an analog
-  value stream at all (a real −1 °C would read as "no reading") →
-  `LC-F.7-1`.
+* The generic analog decoder has **no −1 marker**: the library's
+  `analog_value` passes every number, negatives included — "−1 on an analog
+  value is a reading, not 'no reading'" [D — library `controls/inputs.md`
+  §Analog values] — and the *Structure File* reserves no number for "no
+  value" on an analog information state [D — absence]. Where this protocol
+  flags a bad analog reading it says so in a **second state** (the
+  `UpDownLeftRight` analog state carries `error` beside its `value`),
+  never through a magic number. `LOXONE_ERROR_VALUE` is **not used** anywhere here: it is a name
+  the library retires from its public surface (WP-F.12 public-API row,
+  pending; the published interface files still export it — exactly why
+  nothing may key on it, or behaviour flips silently when the pin moves).
+  The integration inherits the decoder and adds no −1 rule of its own.
+  Every other numeric state uses **its own** documented sentinel or value
+  table, unchanged: a timed switch's −1 is "permanently on", a cover
+  direction's −1 is a direction, a −1 kW export is an export power — none
+  of those may become unknown. Whether a *named* state carries its own
+  no-value marker is the library's `LC-F.10-4`, which **replaces** this
+  spec's earlier `LC-I.F7-1` (retired at the 2026-11-03 review, never
+  filed). Consequence for a taken-over home: −1 readings now enter
+  statistics where the legacy view showed "no value" — recorded as a
+  takeover-visible note in `storage-layout.md` §3a.
 * Two epochs coexist, and the contested member is marked as such. The
   **Loxone epoch** counts from 2009-01-01T00:00:00Z and appears as seconds in
   override timers [D] p. 74 ("Seconds since 2009"). The message centre's
@@ -292,13 +378,13 @@ Every entity carries:
 | `room` | Resolved room name, when known | no |
 | `category` | Resolved category name, when known | no |
 
-These five, together with §5's three lock attributes (`locked`, `locked_by`,
-`lock_reason` — every entity subscribes to `jLocked`, so every entity carries
-them), are the **complete shared set** and the whole answer to "which
-attributes does every entity carry": platform files list only their extras
-and never restate this rule, and no platform may drop one of the eight (a
-file quoting a smaller set is wrong; the `device_type` labels of §9 stay
-frozen with the set). They stay on the state because users and existing
+**The citable sentence** — every platform file cites exactly this, lists
+only its extras, and never restates or disputes the set (K-34): *every
+entity carries `uuid`, `device_type`, `state_uuid`, `room`, `category`
+(above) plus `locked`, `locked_by`, `lock_reason` (§5 — every entity
+subscribes to `jLocked`, so every entity carries them): those eight, no
+less.* A platform file quoting a smaller or larger shared set is wrong; the
+`device_type` labels of §9 stay frozen with the set. They stay on the state because users and existing
 automations filter on them and the legacy auto-groups were built from
 `device_type` (§9 freezes its label values; `storage-layout.md` §2 lists the
 legacy ones). They and the lock trio are noise in the *recorder* and excluded
@@ -344,17 +430,54 @@ migration:
   signal is genuinely noise.
 * **No auto-created groups.** The legacy integration created and re-created
   `group.*` entities; the rewrite does not (see `services-and-events.md`).
-* **Credentials are structurally invisible.** The NFC reader's code/tag states
-  and the intercom's secured details share one exclusion rule
-  (`sensor.md` §6, `storage-layout.md` §5); no code path leads from them to a
-  state, attribute, event payload, log line or diagnostic.
+* **Credentials are structurally invisible — and there is one list.** The
+  credential-bearing states of an NFC Code Touch are **`lastcode`,
+  `lasttag`, `events`, `lastid` and `nfcLearnResult`** — the library's
+  SR-7.1 table is the single source of that list [D — library
+  `structure.md` §7]. The contract's ordering guarantee 5 withholds three
+  of the five at the pinned library; **`lastid` joins the contract list
+  only when CG-F12-8 lands** (pending gate), and `nfcLearnResult` is
+  redacted structurally (element-wise, per SR-7.2) because its documented
+  shape carries tag ids. Until CG-F12-8 lands the compatibility shim drops
+  **all five** itself at its own boundary (`services-and-events.md` §2) —
+  it may not lean on the contract's three-name list. Diagnostics redact
+  through the **library's redaction hook** (CG-F12-9, pending gate), never
+  a hand-copied `TO_REDACT` list anywhere in this integration. The
+  intercom's secured details share the rule: no code path leads from any of
+  these to a state, attribute, event payload, log line or diagnostic
+  (`sensor.md` §6, `storage-layout.md` §5).
 
-## 11. Needs evidence
+## 11. Library dependencies (CG-F12)
+
+Every gate item below is **pending the contract gate**: none is applied to
+`contract.md` and none is implemented at the pinned library main as of the
+2026-11-03 review (that was K-7 — "library WP-F.12 merged" is not a gate
+anyone can test). A spec or prompt may cite these names **as pending**; a
+package may not code against one before its item lands on library main with
+its contract sentence, and a prompt's "Depends on" line names the items,
+not the package. The third column states which rule **here** needs the
+item.
+
+| Gate item | Library name(s) | Rule that needs it |
+|---|---|---|
+| CG-F12-1 | `connect()` / `start_updates()` split | §3 setup order; until it lands, §3's `snapshot()` seeding is the only way an entity learns an initial value |
+| CG-F12-2 | `secured_command` in the operations table, §Errors mapping fixed | `services-and-events.md` §1: the secured raw-command action raises the translated error for a wrong visualisation password |
+| CG-F12-3 | `fetch_file(path)`, `sys_info()`, `MAX_FETCH_BYTES` | the intercom bell picture (`image.md`) and the hub health sensors (`sensor.md` §8.1); §3 names B.29 as the owner of the only timer that calls `sys_info` |
+| CG-F12-4 | `token_rights` on the token data and the session | the `user_rights` repair, gated on `LC-I.G10-1` until a source is decodable (`services-and-events.md` §4) |
+| CG-F12-5 | `session.https_status` | TLS availability surfaced in the config flow and reconfigure; no rule in this file keys on it yet |
+| CG-F12-6 | the contract names the pre-connect minimum-firmware check | `services-and-events.md` §4's 10.2 pre-connect check and the `firmware_unsupported` repair (the merged constant is still `(7, 0, 0)` against the documented 10.2 floor) |
+| CG-F12-7 | `session.structure` re-read path + `structure_store` seam | §1.3's stale sweep needs the structure after a Config deploy, and the C-packages need the cache seam at first setup |
+| CG-F12-8 | `lastid` added to ordering guarantee 5 | §10's credential list: until it lands, the shim drops all five names itself (`services-and-events.md` §2) |
+| CG-F12-9 | the serialisation redaction hook | §10: diagnostics redact through the library hook, never a hand list |
+| CG-F12-10 | ordering guarantee 1 reworded against the transport §3.5 predicate | §3's seeding rule reads `snapshot()` under guarantee 1; the reword decides which enumeration that rule cites |
+| CG-F12-11 | opt-in `structure_check_interval`, default off | only with the owner's explicit nod and only if library `LC-F.12-4` shows no structure-push on deploy; it would refresh the structure behind §1.3's sweep |
+
+## 12. Needs evidence
 
 | Question | Tag | Entry |
 |---|---|---|
-| Whether a genuine −1 can arrive on an analog value stream (the library decoder reads it as "no reading", so a real −1 °C would be unknown) | [I] | `LC-F.7-1` |
+| Whether a **named** state carries its own no-value marker (the generic decoder carries none, §6) | [I] | library `LC-F.10-4` — this replaces this spec's earlier `LC-I.F7-1`, retired 2026-11-03 and never filed |
 | Miniserver type-code → model table (§1.2) and the half-threshold of §1.3 | [I] | `LC-R.5a-11` (naming/model bundle) |
 | Message-centre `changed` timestamp base (§6) | [I] | library `LC-A.12-9` (`F#21` date half open) |
 | NFC `codeDate`/`historyDate` raw wire format (§6) | [I] | library `LC-A.10-4` |
-| Whether a taken-over house's areas really carry the legacy room names (§1.4 seeding rule) | [I] | `LC-F.7-2` (`storage-layout.md` §3a) |
+| Whether a taken-over house's areas really carry the legacy room names (§1.4 seeding rule) | [I] | `LC-I.F7-2` (`storage-layout.md` §3a) |
