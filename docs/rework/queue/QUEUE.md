@@ -47,7 +47,7 @@ Waves 0 and the `HW`/`MANUAL` items stop at the owner; everything else runs.
 | 8 | B.10 | fan (Ventilation) | ha-loxone-miniserver | B.5, A.11 | M | HW (live check, write, after merge) | [RUN-B.10.md](RUN-B.10.md) |
 | 8 | B.11 | sensor: core | ha-loxone-miniserver | B.5, A.9, A.10, A.11, A.12 | M | HW (read-only, after merge) | [RUN-B.11.md](RUN-B.11.md) |
 | 8 | B.12 | sensor: energy model | ha-loxone-miniserver | B.5, A.12 | M | HW (read-only, after merge) | [RUN-B.12.md](RUN-B.12.md) |
-| 8 | B.13 | binary_sensor | ha-loxone-miniserver | B.5, A.9, A.10 | M | – (volunteers for extra types) | [RUN-B.13.md](RUN-B.13.md) |
+| 8 | B.13 | binary_sensor | ha-loxone-miniserver | B.5, A.9, A.10; **B.12 merged first** (energy helpers) | M | – (volunteers for extra types) | [RUN-B.13.md](RUN-B.13.md) |
 | 8 | B.14 | switch | ha-loxone-miniserver | B.5, A.9–A.11 | S | – | [RUN-B.14.md](RUN-B.14.md) |
 | 8 | B.15 | button | ha-loxone-miniserver | B.5, A.9–A.11 | S | – | [RUN-B.15.md](RUN-B.15.md) |
 | 8 | B.16 | event | ha-loxone-miniserver | B.5, A.9, A.10, A.12 | M | HW (read-only, after merge) | [RUN-B.16.md](RUN-B.16.md) |
@@ -74,11 +74,11 @@ Waves 0 and the `HW`/`MANUAL` items stop at the owner; everything else runs.
 | 10 | C.4 | Finish, rollback, "Miniserver replaced", duplicate-uuid guard | ha-loxone-miniserver | C.3, B.29 | M | – | [RUN-C.4.md](RUN-C.4.md) |
 | 10 | C.5 | Automation and script scanner, `takeover_review` | ha-loxone-miniserver | C.3 | M | D8 | [RUN-C.5.md](RUN-C.5.md) |
 | 10 | C.6 | Compatibility shims: service aliases and legacy events | ha-loxone-miniserver | C.3, B.28 | M | D11 | [RUN-C.6.md](RUN-C.6.md) |
-| 10 | C.9 | Docs site, migration guide, compatibility matrix | ha-loxone-miniserver | B.26, C.3 | M | D12 | [RUN-C.9.md](RUN-C.9.md) |
-| 11 | B.30 | Release gate: parity, translations, coverage | ha-loxone-miniserver | B.6–B.23, B.25–B.29 (B.24 optional) | M | – | [RUN-B.30.md](RUN-B.30.md) |
-| 11 | C.7 | Takeover end-to-end suite | ha-loxone-miniserver | C.4–C.6, B.30 | M | – | [RUN-C.7.md](RUN-C.7.md) |
-| 12 | C.10 | Beta, 1.0, `hacs/default`, announcements | ha-loxone-miniserver | everything | M | HW, D15 (owner executes), MANUAL | [RUN-C.10.md](RUN-C.10.md) |
-| 12 | C.8 | Fork bridge release 1.2.0 | PyLoxone (the old fork) | C.2 | M | ships with 1.0, MANUAL | [RUN-C.8.md](RUN-C.8.md) |
+| 11a | B.30 | Release gate: parity, translations, coverage | ha-loxone-miniserver | B.6–B.23, B.25–B.29 (B.24 optional) | M | – | [RUN-B.30.md](RUN-B.30.md) |
+| 11b | C.7 | Takeover end-to-end suite | ha-loxone-miniserver | C.4–C.6, B.30 (11a merged) | M | – | [RUN-C.7.md](RUN-C.7.md) |
+| 11b | C.9 | Docs site, migration guide, compatibility matrix | ha-loxone-miniserver | B.26, C.3; reads C.4–C.6 (merged after wave 10) | M | D12 | [RUN-C.9.md](RUN-C.9.md) |
+| 12a | C.8 | Legacy bridge release 1.2.0 | the legacy integration repository (per `AGENTS.md`) | C.2 | M | ships with 1.0, MANUAL | [RUN-C.8.md](RUN-C.8.md) |
+| 12b | C.10 | Beta, 1.0, `hacs/default`, announcements | ha-loxone-miniserver | everything (12a merged) | M | HW, D15 (owner executes), MANUAL | [RUN-C.10.md](RUN-C.10.md) |
 
 Gates between waves (from README §3):
 
@@ -88,11 +88,18 @@ Gates between waves (from README §3):
 - after wave 3: –
 - after wave 4: fake Miniserver passes key exchange and replay
 - after wave 5: library connects to the fake end to end
-- before wave 6: WP-F.6, WP-F.7 and aioloxone WP-F.12 merged; before wave 8: WP-F.8, WP-F.9 and WP-F.10 merged
+- before wave 6: WP-G.1, WP-G.10, WP-G.12 and WP-G.13 merged (the G-QUEUE before-B.3 set); B.3's library gate — CG-F12-1 **applied to `contract.md` and implemented on library `main`** — plus the library R.3 `testing` lane (the testing.md §8.4 harness names on `main`)
+- before wave 8: WP-G.11 and WP-G.14 merged, and every wave-8 package's named CG-F12 items **applied to `contract.md` and implemented on library `main`** (B.20/B.28: CG-F12-2 · B.22: CG-F12-3 · B.25: CG-F12-7 · B.29: CG-F12-3, -4, -5, -6, -9 · B.16: CG-F12-8; C.6's CG-F12-8 gates its wave-10 run the same way; "aioloxone WP-F.12 merged" alone is not a gate)
 - after wave 6: owner records the house corpus with A.15 (read-only)
 - after wave 7: parity scaffold green (pending lists in place)
 - after wave 8: owner runs the phase-1 acceptance (A.16)
 - after waves 9a–9c: –
 - after wave 10: –
-- after wave 11: every unique id reproduced on min/latest/beta HA
-- after wave 12: beta soak on both houses
+- after wave 11a: every unique id reproduced on min/latest/beta HA (B.30 gate)
+- after wave 11b: takeover e2e suite green (C.7), docs site built (C.9)
+- after wave 12a: bridge 1.2.0 staged — the owner tags it on 1.0's day, never before
+- after wave 12b: beta soak on both houses
+
+The 2026-11 reviews supersede the 2026-11-02 gate line that put WP-F.10 before
+wave 8: WP-F.10 is superseded by WP-G.13 and WP-G.14, and the wave gates are
+the G-packages above (README §3).
