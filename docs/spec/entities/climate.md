@@ -54,13 +54,14 @@ Documented operating modes (`states.operatingMode`) [D] p. 73–74:
   it a manual target pair); otherwise the table above.
 * Write: `setOperatingMode/{value}` [D] p. 78. `auto` maps to the operating mode
   the user configured as their automatic mode, because 0 is not always what the
-  user means by "automatic". That setting is **an entry option keyed in the
-  options table of `storage-layout.md` §options** (the legacy key
-  `hvac_auto_mode` is listed there; the new key, its default `auto` =
-  operating mode 0, and its owner — per-entry options — are registered by the
-  ids/options owner, WP-F.7); B.9 reads the value from there and must not
-  invent a key or edit the options flow beyond what that table registers, and
-  it ships no other option (no override-duration option either — see §1.4).
+  user means by "automatic". That setting is the **registered entry option
+  `climate_auto_mode`** (`storage-layout.md` §1, new-options table: default
+  `0`, owner B.9), which replaces the legacy `hvac_auto_mode` key listed in
+  that file's takeover table — the stored legacy value is not silently
+  re-interpreted. B.9 reads the value from there and must not invent a key or
+  edit the options flow beyond what that table registers; the only other key
+  climate may read is the registered `climate_override_duration` (§1.4), and
+  beyond those two registered keys B.9 invents nothing.
   If a mode has no documented code, nothing is sent and the reason is logged —
   an unmapped mode must not silently become a different one.
 * An unknown mode value keeps the previous mode and warns **once per distinct
@@ -153,12 +154,15 @@ rule replaces.
   Custom** preset that appears only while `activeMode` decodes to a packed
   custom temperature. Activating a timer-mode preset sends `override/{modeId}`
   **with no `{until}` slot and no temperature** — a preset override runs until
-  it is stopped or the schedule takes over; a duration is not a 1.0 concept
-  and no option for one may be invented (the `-1` open-end fill belongs to
+  it is stopped or the schedule takes over (the `-1` open-end fill belongs to
   *temperature* overrides only, §1.3) [D] p. 77 for the command, [I] the no-end
-  reading → `LC-A.11-1`. Selecting the **Custom** preset raises a translated
-  error: it is how a Loxone program or the app parks the controller, and the
-  entity shows it but never commands it.
+  reading → `LC-A.11-1`. Where an override request needs a duration, its value
+  comes from the registered option `climate_override_duration`
+  (`storage-layout.md` §1, default 3600 s — a policy default, not a Loxone
+  claim; that table lets B.9's ADR pin it as a constant instead, in which case
+  WP-F.10 drops the option row); no other duration knob exists. Selecting the
+  **Custom** preset raises a translated error: it is how a Loxone program or
+  the app parks the controller, and the entity shows it but never commands it.
 * Returning to schedule [D] p. 77 for the stop command: if the controller is overridden, send
   `stopOverride` (which stops the override and leaves the operating mode alone);
   if it is not overridden, send `setOperatingMode/0` so that the preset always

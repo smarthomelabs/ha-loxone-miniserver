@@ -37,7 +37,10 @@ the **same device** — see `sensor.md`.
 * Write: `setTimer/{interval}/{speed}/{modeId}/-1` [D] p. 141 — a manual
   override for `interval` seconds at the given percentage. [O] confirmed:
   `setTimer/3600/50/2/-1` set `speed` to 50, moved `activeTimerProfile` to −1,
-  set `overwriteUntil` and `ventReason` 7 (`F#3`).
+  set `overwriteUntil` and `ventReason` 7 (`F#3`). `{interval}` is the
+  registered entry option `fan_override_duration` (`storage-layout.md` §1,
+  default 3600 s — the interval `F#3` observed; that table lets B.10's ADR pin
+  it as a constant instead, in which case WP-F.10 drops the option row).
 * **A speed change is always a temporary override that expires back to
   automatic.** Model it as such: the override duration and its end time are
   visible (diagnostic attributes or sensors), and the UI must not promise a
