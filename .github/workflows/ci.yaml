@@ -36,6 +36,8 @@ env:
   # library checkout authenticates with the read-only repository secret
   # AIOLOXONE_READ_TOKEN; unset, it falls back to github.token, which starts
   # working the day the library goes public (README-F.2.md, owner step 1).
+  # Preferred: the read-only deploy key AIOLOXONE_DEPLOY_KEY (one repository,
+  # read-only, no expiry); when that secret is set, checkout uses SSH instead.
   AIOLOXONE_REPO: smarthomelabs/aioloxone
   AIOLOXONE_REF: main
 
@@ -60,6 +62,7 @@ jobs:
           ref: ${{ env.AIOLOXONE_REF }}
           path: aioloxone
           token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+          ssh-key: ${{ secrets.AIOLOXONE_DEPLOY_KEY }}
       - name: Explain a failed aioloxone checkout
         if: failure() && steps.aioloxone.outcome == 'failure'
         run: |
@@ -97,6 +100,7 @@ jobs:
           ref: ${{ env.AIOLOXONE_REF }}
           path: aioloxone
           token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+          ssh-key: ${{ secrets.AIOLOXONE_DEPLOY_KEY }}
       - name: Explain a failed aioloxone checkout
         if: failure() && steps.aioloxone.outcome == 'failure'
         run: |
@@ -138,6 +142,7 @@ jobs:
           ref: ${{ env.AIOLOXONE_REF }}
           path: aioloxone
           token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+          ssh-key: ${{ secrets.AIOLOXONE_DEPLOY_KEY }}
       - name: Explain a failed aioloxone checkout
         if: failure() && steps.aioloxone.outcome == 'failure'
         run: |
@@ -324,6 +329,7 @@ jobs:
           ref: ${{ env.AIOLOXONE_REF }}
           path: aioloxone
           token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+          ssh-key: ${{ secrets.AIOLOXONE_DEPLOY_KEY }}
       - name: Explain a failed aioloxone checkout
         if: failure() && steps.aioloxone.outcome == 'failure'
         run: |
@@ -366,6 +372,7 @@ jobs:
           ref: ${{ env.AIOLOXONE_REF }}
           path: aioloxone
           token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+          ssh-key: ${{ secrets.AIOLOXONE_DEPLOY_KEY }}
       - name: Explain a failed aioloxone checkout
         if: failure() && steps.aioloxone.outcome == 'failure'
         run: |
@@ -431,6 +438,7 @@ jobs:
           ref: ${{ env.AIOLOXONE_REF }}
           path: aioloxone
           token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+          ssh-key: ${{ secrets.AIOLOXONE_DEPLOY_KEY }}
       - name: Explain a failed aioloxone checkout
         if: failure() && steps.aioloxone.outcome == 'failure'
         run: |
