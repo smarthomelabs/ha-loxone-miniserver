@@ -20,28 +20,37 @@ never use any `mcp__loxone__*` tool.
 **Repository:** `~/github/ha-loxone-miniserver`.
 **Prerequisites:** B.5, A.10, A.12 must already be merged on `main`, **and** the library's irrigation lane must be implemented on library `main` (`controls/irrigation.md` applied to `contract.md`, the `Irrigation` model and builders — names published by the lane, not invented here) with library live check `LC-F.12-1` recorded. Until then this card stays parked: run it only when the lane is merged. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
-**Work in your own worktree, never in the shared checkout** (other agents may be
-working there on other branches):
+**Work in your own worktree, and let the layout pin the library** — never
+work in the shared checkout (other agents may be on other branches there).
+One parent directory holds both worktrees, so `../aioloxone` resolves to a
+fresh **detached worktree of the library's `main`** — no shared-checkout
+branch can leak in (I-5), and nothing is rewritten (J-3, J-4 retired the
+old link-and-relock recipe):
 
 ```bash
-cd ~/github/ha-loxone-miniserver
-git worktree add ~/github/wt/ha-loxone-miniserver-B.24 -b wp/B.24-lock-valve main
-cd ~/github/wt/ha-loxone-miniserver-B.24
+P=~/github/wt/B.24
+git -C ~/github/ha-loxone-miniserver worktree add "$P/ha-loxone-miniserver" -b wp/B.24-lock-valve main
+git -C ~/github/aioloxone worktree add --detach "$P/aioloxone" main
+cd "$P/ha-loxone-miniserver"
+uv sync --frozen && scripts/check-aioloxone-ref.sh   # step 0: the aioloxone your tests import is the tip of library main
+git -C "$P/aioloxone" switch -c wp/B.24-<library-slug>   # this package also delivers a library lane: branch off main AFTER step 0
 ```
 
-**Pin the library to its `main` before you build or test** — the shared
-`~/github/aioloxone` checkout may sit on a work-in-progress branch, and the
-relative path in `pyproject.toml` resolves wrongly from a worktree:
+From then on the ref check runs against your library branch, not `main`:
+`AIOLOXONE_EXPECTED_REF=wp/B.24-<library-slug> scripts/check-aioloxone-ref.sh`
+(`--path ../aioloxone` for the `PYTHONPATH` run).
+
+Every `uv` command carries `--frozen`: plain `uv sync` and plain `uv run`
+silently rewrite the protected `uv.lock` (J-3) — see
+`docs/rework/prompts/README.md` §4.1 and `docs/development.md` "Setup".
+The library WPs this package depends on must already be merged on that
+`main`; the step-0 check names both SHAs if your tree is not it. After the
+owner merges your branch, tear the layout down:
 
 ```bash
-git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true
-git -C ~/github/wt/aioloxone-main checkout --detach main 2>/dev/null \
-  || { echo "BLOCKED: cannot create or refresh the library pin worktree ~/github/wt/aioloxone-main"; exit 1; }
-scripts/link-aioloxone.sh ~/github/wt/aioloxone-main
-uv sync --locked   # check the COMMITTED lockfile here, before anything relocks it
-uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or the lockfile
-[ "$(git -C ~/github/wt/aioloxone-main rev-parse HEAD)" = "$(git -C ~/github/aioloxone rev-parse main)" ] \
-  || { echo "BLOCKED: ~/github/wt/aioloxone-main does not equal the library's main - refresh it before building"; exit 1; }
+git -C ~/github/ha-loxone-miniserver worktree remove "$P/ha-loxone-miniserver"
+git -C ~/github/aioloxone worktree remove "$P/aioloxone"
+rmdir "$P"
 ```
 
 **Read first, in this order:**
@@ -92,10 +101,10 @@ Library worktree:
 
 ```
 uv sync --locked --all-extras
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/check_coverage.py
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
@@ -105,20 +114,20 @@ Integration worktree (with `L` pointing at the library **worktree** until
 it is merged):
 
 ```
-uv sync --locked
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/build_strings.py --check
-uv run python scripts/check_coverage.py
-L=~/github/wt/aioloxone-B.24/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
+uv sync --frozen
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/build_strings.py --check
+uv run --frozen python scripts/check_coverage.py
+scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha2026.11b -q   # ../aioloxone is your own library worktree - the branch above; run an additional HA version only at or above the hacs.json floor, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 
-`uv run pytest` in the integration resolves `aioloxone` from
-`~/github/aioloxone` (B.1's `[tool.uv.sources]`); until the library branch is
-merged there, rely on the `PYTHONPATH` run and say so in the report.
+`uv run --frozen pytest` in the integration resolves `aioloxone` from
+`../aioloxone` - in this layout that is your own library worktree, so the
+integration tests run against your irrigation lane without any repinning;
+say in your report which library commit they ran against.
 
 **Report** (write it to `docs/rework/reports/WP-B.24.md` in your worktree, commit
 it, and also print it): what changed and why, the commits, the non-vacuity

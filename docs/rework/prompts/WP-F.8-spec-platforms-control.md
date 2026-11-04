@@ -112,7 +112,7 @@ Every changed rule keeps or gains its evidence tag. New LC ids are
 
     grep -n 'p/100\|precooling\|addMood\|autoState' docs/spec/entities/*.md   # nothing
     uv run --no-sync python ~/github/aioloxone/scripts/provenance/citations.py docs/spec --report-only
-    uv run prek run --all-files
+    uv run --frozen prek run --all-files
 
 ## Report
 

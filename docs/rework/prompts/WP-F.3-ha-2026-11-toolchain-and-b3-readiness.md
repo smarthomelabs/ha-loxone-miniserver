@@ -168,10 +168,10 @@ Writing B.3 itself; changing the floor (decision D2); the checkout/secrets/hacs 
 ```
 scripts/check-aioloxone-ref.sh
 uv sync --frozen          # path A: after applying your uv.lock patch locally, before restoring it
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run prek run --all-files
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen prek run --all-files
 for p in docs/provenance/owner-patches/F.3-*.patch; do git apply --check "$p" && echo "ok $p"; done
 # HA matrix: lock row above; the prebuilt 2026.11.0b0 runner `pytest-ha2026.11b`
 # from docs/development.md "Local Home Assistant venvs":

@@ -236,34 +236,58 @@ stays under two days.
 
 ### 4.1 Worktree and branch
 
-One worktree per WP, cut from the default branch:
+One parent directory per WP, holding the worktrees it needs, each cut from
+the default branch:
 
 ```
-R=~/github/aioloxone            # or ~/github/ha-loxone-miniserver
+P=~/github/wt/<WP>                              # e.g. ~/github/wt/B.6
+R=~/github/aioloxone                            # or ~/github/ha-loxone-miniserver
 git -C $R fetch --all --prune
-git -C $R worktree add ~/github/wt/<repo>-<WP> -b wp/<WP>-<slug> main
-cd ~/github/wt/<repo>-<WP>
+git -C $R worktree add "$P/<repo>" -b wp/<WP>-<slug> main
 ```
 
 Branch names: `wp/A.3-framing-and-tables`, `wp/B.6-light`,
 `wp/C.3-adoption-engine`; the legacy bridge uses `release/1.2.0-bridge`
 off that repository's default branch. The owner merges; agents never merge into `main`.
 
-Until `aioloxone` is on PyPI, the integration's `pyproject.toml` (B.1)
-points `[tool.uv.sources] aioloxone` at `../aioloxone` (editable). A
-B-worktree resolves that relative path wrongly, and the shared
-`~/github/aioloxone` checkout may sit on a work-in-progress branch — so
-every B run builds against a **library worktree pinned to `main`**:
-`git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true`,
-then **refresh it** with `git -C ~/github/wt/aioloxone-main checkout --detach main`
-(an existing worktree is silently kept stale otherwise), then
-`scripts/link-aioloxone.sh ~/github/wt/aioloxone-main`, then
-`uv sync --locked` **before** anything relocks (it checks the *committed*
-lockfile — after `uv lock` it would only check the lock you just rewrote),
-then `uv lock && uv sync` (both rewrites stay uncommitted), and assert that
-`git -C ~/github/wt/aioloxone-main rev-parse HEAD` equals
-`git -C ~/github/aioloxone rev-parse main`; if it still differs, stop — the
-refresh failed. The library WPs a B WP depends on must be **merged** on that
+A library WP needs only that worktree. An integration WP cuts the library
+**as a detached worktree beside it**, so `[tool.uv.sources]`'s
+`aioloxone = { path = "../aioloxone" }` (the B.1 pin, until `aioloxone` is
+on PyPI) resolves to a fresh checkout of the library's `main` — the shared
+`~/github/aioloxone` checkout may sit on a work-in-progress branch (I-5),
+and the old link-and-relock recipe left two uncommittable files in every
+worktree (J-3, J-4):
+
+```
+P=~/github/wt/<WP>
+git -C ~/github/ha-loxone-miniserver worktree add "$P/ha-loxone-miniserver" -b wp/<WP>-<slug> main
+git -C ~/github/aioloxone worktree add --detach "$P/aioloxone" main
+cd "$P/ha-loxone-miniserver"
+uv sync --frozen && scripts/check-aioloxone-ref.sh   # step 0: the imported aioloxone is the tip of library main
+```
+
+Nothing in this layout is rewritten, so `uv sync --frozen` works — and
+`uv` commands here always carry `--frozen`: the committed lockfile records
+the library's dev-group metadata and library `main` carries more than when
+the lock was cut, so plain `uv sync` **silently rewrites the protected
+`uv.lock`** and plain `uv run <cmd>` re-locks the same way (J-3; the lock
+refresh is gated on the phcc switch-over, `docs/development.md`).
+`uv sync --locked` fails for exactly that drift and is not the fix. If a
+bare `uv` command slipped through, `git restore uv.lock` before anything
+commits. A `PYTHONPATH` floor run ref-checks the same sibling worktree:
+`scripts/check-aioloxone-ref.sh --path ../aioloxone` (§4.6).
+
+Teardown after the owner merges:
+
+```
+git -C ~/github/ha-loxone-miniserver worktree remove "$P/ha-loxone-miniserver"
+git -C ~/github/aioloxone worktree remove "$P/aioloxone"
+rmdir "$P"
+```
+
+`scripts/link-aioloxone.sh` stays for layouts that cannot carry a sibling
+library worktree; its retarget must never be committed (see the script's
+own message). The library WPs a B WP depends on must be **merged** on that
 `main` first, and the package's named CG-F12 items applied to `contract.md`
 and implemented there (§3 gate wording).
 
@@ -362,21 +386,23 @@ uv run python scripts/check_coverage.py          # every module > 95 % (A.1)
 uv run prek run --all-files                      # once A.1 has configured prek
 ```
 
-**Integration (`ha-loxone-miniserver`)**, from the worktree root:
+**Integration (`ha-loxone-miniserver`)**, from the worktree root (§4.1 layout):
 
 ```
-uv sync --locked                                 # phcc pinned to the HA floor (D2)
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/build_strings.py --check   # generated translations/icons up to date (B.1)
-uv run python scripts/check_coverage.py          # every module > 95 %, config_flow/diagnostics 100 % (B.2)
+uv sync --frozen                                 # never rewrites the protected uv.lock (J-3); phcc pins HA 2026.10.4 today - docs/development.md
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/build_strings.py --check   # generated translations/icons up to date (B.1)
+uv run --frozen python scripts/check_coverage.py          # every module > 95 %, config_flow/diagnostics 100 % (B.2)
 
 # Local Home Assistant floor venv (HA and phcc preinstalled; aioloxone from
 # source, nothing installed). The venv's exact path, its phcc patch note and
-# its refresh are owned by docs/development.md — take the path from there:
-L=~/github/wt/aioloxone-main/src                 # the pinned library worktree (§4.1), not the shared checkout
-PYTHONPATH=$L:. <floor venv, per docs/development.md> -q
+# its refresh are owned by docs/development.md - take the path from there.
+# The ref check is not optional: with nothing installed, PYTHONPATH imports
+# whatever src it names (J-4):
+scripts/check-aioloxone-ref.sh --path ../aioloxone \
+  && PYTHONPATH=../aioloxone/src:. <floor venv, per docs/development.md> -q
                                                  # Run an additional HA version only at or above the
                                                  # hacs.json floor; below it report "skipped: below floor".
 
@@ -384,10 +410,20 @@ PYTHONPATH=$L:. <floor venv, per docs/development.md> -q
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest
 ```
 
-The CI matrix (B.1) runs: minimum HA (the floor), latest stable, beta
-(allowed to fail, scheduled weekly), plus hassfest, `hacs/action`, ruff,
-mypy and the coverage gate. Until 2026.11.0 is released (expected early
-November 2026), "minimum" and "beta" are both 2026.11.0b*.
+Every `uv` command carries `--frozen`: plain `uv sync` and plain `uv run`
+silently rewrite the protected `uv.lock` while the library's dev-group
+metadata drifts ahead of the committed lock (J-3; §4.1).
+
+What CI actually runs (`docs/development.md` "CI matrix"): the `min` row
+installs `requirements/ha-min.txt` and *asserts* the `hacs.json` floor -
+**red by design** until the phcc switch-over, because no phcc release
+supports HA 2026.11 yet (I-4); `latest` uses the lock as committed; the
+`beta` row installs the newest `homeassistant >= <floor>b0` pre-release
+(WP-G.3 - a bare `>= <floor>` matches no beta under PEP 440); plus
+hassfest, `hacs/action`, ruff, mypy and the coverage gate. The previous
+sentence here - "minimum and beta are both 2026.11.0b*" - was untrue in
+both halves (J-13): the pinned phcc never installed any 2026.11 at all,
+so neither the floor nor a beta was ever exercised.
 
 **Legacy repository (WP-C.8 only)**: that repository's own commands, run
 with the virtualenv the owner supplies — see `RUN-C.8.md`. Never a venv from

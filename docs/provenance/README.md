@@ -113,16 +113,19 @@ git diff                     # read it
 ALLOW_PROTECTED_EDIT=1 git commit -a -m "…"   # the owner only; agents are denied the variable
 ```
 
-- **`NOTICE-clean-room.patch`** — NOTICE currently reads as a build instruction
-  ("commit … used as the porting source"). The patch keeps the Apache-2.0
-  attribution for what this distribution actually carries and states the method
-  instead of a port. Check the note in its header before applying.
+- **`NOTICE-clean-room.patch`** — **landed** in amended form at `af9192f`
+  ("NOTICE credits what is credited and says how the rest is built"); kept
+  here as provenance only. `git apply --check` now fails forward *and*
+  reverse — the shipped text differs from the drafted hunk, and that is the
+  point of keeping the draft: it records what was proposed, not what
+  shipped. The bullet used to read as pending, implying NOTICE still called
+  a commit "the porting source" (finding J-13).
 - **`guard-bash-push-policy.patch`** — the push pattern in `scripts/guard/guard_bash.sh`
   misses `git` behind a path, `command `, `env `, a backslash and the global options
   that point at another repository. WP-R §7.2 records one such push reaching `main`.
   The patch keeps AGENTS.md rule 10 (no agent push) and ships the opposite policy
-  it floats, commented. Applied at `0a729d0`, so the guard on `main` is the patched
-  one and those spellings pass.
+  it floats, commented. **Landed** at `0a729d0`, so the guard on `main` is the patched
+  one and those spellings pass; kept here as provenance.
 - **`guard-push-cases.sh`** — the evidence for that patch and for what is still
   open: 33 command lines fed to the guard as a hook would. Five fail against
   today's guard — a git global option that does not point at another repository
@@ -132,12 +135,15 @@ ALLOW_PROTECTED_EDIT=1 git commit -a -m "…"   # the owner only; agents are den
   owns the fix (its WP-F.2). Why, and the regeneration recipe, in
   `README-F.5.md`. Run it before and after any guard change; it needs no
   arguments and changes nothing.
-- **`F.5-agents-md.patch`** (`AGENTS.md`, plus the generated
-  `.github/copilot-instructions.md`) — the repository map, the coverage command
-  and the CI sentence in AGENTS.md do not match what WP-B.3 delivers, what
-  `scripts/check_coverage.py` is, and what CI actually runs (finding I-17). It
-  carries the regenerated Copilot copy, so the agent-files hooks are green on
-  the first commit after the owner applies it. `README-F.5.md` is its note.
+- **`G.2-agents-md.patch`** (`AGENTS.md`, plus the generated
+  `.github/copilot-instructions.md`) — supersedes `F.5-agents-md.patch`
+  (deleted): the repository map, the coverage command and the CI sentence of
+  finding I-17, plus `--frozen` on every uv command (finding J-3).
+  `README-G.2.md` is its note; `README-F.5.md` records the retirement.
+- **`G.2-prek-uv-sources.patch`** (`.pre-commit-config.yaml`) — the
+  `uv-sources` hook refusing a staged `[tool.uv.sources] aioloxone` path
+  other than `../aioloxone` (finding J-4), on top of
+  `scripts/check_uv_sources.py`. Base: plain `main`; see `README-G.2.md`.
 
 Every patch here is cut so it survives the hooks that rewrite files on commit
 (`git apply --check` passes before and after `trailing-whitespace` and

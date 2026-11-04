@@ -116,10 +116,10 @@ release zip script (WP-F.2), credits/NOTICE wording.
 
 ```
 uv sync --frozen
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run prek run --all-files
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen prek run --all-files
 for p in docs/provenance/owner-patches/F.5-*.patch; do git apply --check "$p" && echo "ok $p"; done
 bash docs/provenance/owner-patches/guard-push-cases.sh                       # current guard: new cases FAIL
 bash docs/provenance/owner-patches/guard-push-cases.sh --guard <patched copy>  # all pass

@@ -192,13 +192,13 @@ release notes and announcements (C.10), the legacy bridge’s readme banner (C.8
 ## Verification
 
 ```
-uv sync --locked --group docs
-uv run mkdocs build --strict
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/gen_compat.py --check
-uv run python scripts/check_coverage.py
+uv sync --frozen --group docs
+uv run --frozen mkdocs build --strict
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/gen_compat.py --check
+uv run --frozen python scripts/check_coverage.py
 ```
 
 ## Report

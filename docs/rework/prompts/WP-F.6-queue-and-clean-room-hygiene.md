@@ -53,7 +53,7 @@ tells it to open, cite or port the legacy code. The queue runs only what can run
      naming the spec files the WP lists under "Specification sources".
    - Regenerate the header lines from each WP's table (E-13: RUN-B.11, RUN-B.23,
      RUN-B.22 hardware step, RUN-B.6 post-merge hardware, RUN-B.1 remote).
-   - Make the verification block equal to the WP's, including `uv sync --locked` and
+   - Make the verification block equal to the WP's, including `uv sync --frozen` and
      `build_strings.py --check`.
    - Add a library-pin step:
 
@@ -90,7 +90,7 @@ tells it to open, cite or port the legacy code. The queue runs only what can run
     grep -n -i 'port from\|ported from\|cite the .* file and line' docs/rework/prompts/README.md   # nothing
     grep -L -i 'clean room' docs/rework/queue/RUN-B.[3-9]*.md docs/rework/queue/RUN-B.[12]*.md docs/rework/queue/RUN-C.[1-9].md   # nothing
     uv run --no-sync python ~/github/aioloxone/scripts/provenance/citations.py docs/rework --report-only   # fewer hits than main; list the remainder
-    uv run prek run --all-files
+    uv run --frozen prek run --all-files
 
 ## Report
 

@@ -104,7 +104,7 @@ developer pages; `LIVE-CHECKS.md`; this folder's `FINDINGS.md` E-19, E-68 and E-
     grep -n 'measurement' docs/spec/entities/sensor.md   # no energy/water row with measurement
     grep -n 'secured-details flag\|whole-message signal' docs/spec/entities/*.md   # nothing
     uv run --no-sync python ~/github/aioloxone/scripts/provenance/citations.py docs/spec --report-only
-    uv run prek run --all-files
+    uv run --frozen prek run --all-files
 
 ## Report
 

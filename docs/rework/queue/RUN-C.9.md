@@ -20,28 +20,32 @@ never use any `mcp__loxone__*` tool.
 **Repository:** `~/github/ha-loxone-miniserver`.
 **Prerequisites:** B.26, C.3 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
-**Work in your own worktree, never in the shared checkout** (other agents may be
-working there on other branches):
+**Work in your own worktree, and let the layout pin the library** — never
+work in the shared checkout (other agents may be on other branches there).
+One parent directory holds both worktrees, so `../aioloxone` resolves to a
+fresh **detached worktree of the library's `main`** — no shared-checkout
+branch can leak in (I-5), and nothing is rewritten (J-3, J-4 retired the
+old link-and-relock recipe):
 
 ```bash
-cd ~/github/ha-loxone-miniserver
-git worktree add ~/github/wt/ha-loxone-miniserver-C.9 -b wp/C.9-docs-site-migration-guide main
-cd ~/github/wt/ha-loxone-miniserver-C.9
+P=~/github/wt/C.9
+git -C ~/github/ha-loxone-miniserver worktree add "$P/ha-loxone-miniserver" -b wp/C.9-docs-site-migration-guide main
+git -C ~/github/aioloxone worktree add --detach "$P/aioloxone" main
+cd "$P/ha-loxone-miniserver"
+uv sync --frozen && scripts/check-aioloxone-ref.sh   # step 0: the aioloxone your tests import is the tip of library main
 ```
 
-**Pin the library to its `main` before you build or test** — the shared
-`~/github/aioloxone` checkout may sit on a work-in-progress branch, and the
-relative path in `pyproject.toml` resolves wrongly from a worktree:
+Every `uv` command carries `--frozen`: plain `uv sync` and plain `uv run`
+silently rewrite the protected `uv.lock` (J-3) — see
+`docs/rework/prompts/README.md` §4.1 and `docs/development.md` "Setup".
+The library WPs this package depends on must already be merged on that
+`main`; the step-0 check names both SHAs if your tree is not it. After the
+owner merges your branch, tear the layout down:
 
 ```bash
-git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true
-git -C ~/github/wt/aioloxone-main checkout --detach main 2>/dev/null \
-  || { echo "BLOCKED: cannot create or refresh the library pin worktree ~/github/wt/aioloxone-main"; exit 1; }
-scripts/link-aioloxone.sh ~/github/wt/aioloxone-main
-uv sync --locked   # check the COMMITTED lockfile here, before anything relocks it
-uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or the lockfile
-[ "$(git -C ~/github/wt/aioloxone-main rev-parse HEAD)" = "$(git -C ~/github/aioloxone rev-parse main)" ] \
-  || { echo "BLOCKED: ~/github/wt/aioloxone-main does not equal the library's main - refresh it before building"; exit 1; }
+git -C ~/github/ha-loxone-miniserver worktree remove "$P/ha-loxone-miniserver"
+git -C ~/github/aioloxone worktree remove "$P/aioloxone"
+rmdir "$P"
 ```
 
 **Read first, in this order:**
@@ -89,13 +93,13 @@ you report the blocker instead of skipping it. Your package's verification,
 with the library pinned to its `main` worktree as above:**
 
 ```
-uv sync --locked --group docs
-uv run mkdocs build --strict
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/gen_compat.py --check
-uv run python scripts/check_coverage.py
+uv sync --frozen --group docs
+uv run --frozen mkdocs build --strict
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/gen_compat.py --check
+uv run --frozen python scripts/check_coverage.py
 ```
 
 **Report** (write it to `docs/rework/reports/WP-C.9.md` in your worktree, commit

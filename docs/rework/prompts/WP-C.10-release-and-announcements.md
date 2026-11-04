@@ -148,11 +148,11 @@ actions.
 ## Verification
 
 ```
-uv sync --locked
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/check_release.py --help
+uv sync --frozen
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/check_release.py --help
 ```
 
 ## Report

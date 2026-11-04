@@ -1,23 +1,20 @@
 # Owner patches from WP-F.5 (docs, AGENTS.md and guard drift)
 
-One patch for a protected file (`AGENTS.md`, finding I-17), the guard case
-script that writes down the hole WP-F.5 was not allowed to patch here
-(finding I-15), and the doc corrections themselves (I-14, I-18, the README
-half of I-7), which are ordinary commits on the branch. Nothing else is
-protected and nothing was touched in `scripts/guard/`.
+**`F.5-agents-md.patch` is retired** — WP-G.2 deleted it and replaced it with
+`G.2-agents-md.patch` (`README-G.2.md`): the replacement carries all three of
+F.5's changes verbatim plus the `--frozen` commands line (finding J-3).
+Apply `G.2-agents-md.patch`, not this one. What remains of WP-F.5's delivery
+is untouched and still meaningful: the guard case script that writes down the
+hole WP-F.5 was not allowed to patch here (finding I-15), and the doc
+corrections themselves (I-14, I-18, the README half of I-7), which were
+ordinary commits on the branch.
 
 ```bash
-git apply docs/provenance/owner-patches/F.5-agents-md.patch
-git diff                      # read it
 bash docs/provenance/owner-patches/guard-push-cases.sh
 ```
 
-`F.5-agents-md.patch` touches `AGENTS.md` and the generated
-`.github/copilot-instructions.md` only, so it neither depends on nor conflicts
-with `README-F.2.md`'s patches; apply in any order. It applies with
-`git apply --check` on `main` and on the branch base `57901fd`, and it still
-applies after `trailing-whitespace` and `end-of-file-fixer` have rewritten the
-patch file itself (report `docs/rework/reports/WP-F.5.md` §5).
+The three findings §1 describes stand exactly as written; only the patch
+file that carries them changed hands.
 
 ## 1. `F.5-agents-md.patch` — AGENTS.md says what the tree does (I-17)
 
