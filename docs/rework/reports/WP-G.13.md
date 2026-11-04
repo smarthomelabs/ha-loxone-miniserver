@@ -69,8 +69,12 @@ prompt files:
 | `PARALLEL_UPDATES` | — | every platform card cites `foundation.md` §3 with the value |
 
 - `citations.py docs/rework/prompts --report-only` (script taken from library
-  `main`, `git archive`): **0 hits** (tool behaviour sanity-checked against a
-  probe file, which it flagged).
+  `main`, `git archive`): **vacuous, corrected in the re-run below** — the
+  tool skips `docs/` except `docs/spec/` (its own docstring), so the run
+  reports `0 hit(s) in 0 file(s)` for this path and flags nothing there.
+  The pass-1 claim that a probe file was flagged is not reproducible for
+  `docs/rework/prompts` (the probe was inside the skipped tree); the
+  substantive clean-room check over the prompts is the grep battery above.
 - `uv run prek run --all-files`: **all hooks Passed** (mypy --strict and the
   fast pytest subset included).
 - Library facts read with `git -C ~/github/aioloxone show main:<path>` only;
@@ -100,3 +104,30 @@ prompt files:
   Non-vacuity proofs are the packages' own work (prompt work: each prompt
   keeps an explicit non-vacuity bullet, and the two whose old bullet was
   stale — B.9, B.10 — were rewritten).
+
+
+## Re-run (pass 2, 2026-11-04, after `REVIEW-G.13.md`)
+
+All six findings fixed on top of `96c13a4`/`851b70a` (both untouched); prompt
+files and this report only. Library facts re-verified with
+`git -C ~/github/aioloxone show main:<path>` only (shared checkout never
+switched); the verification ran against a fresh `git archive` extract of
+library `main`, byte-identical to the pass-1 extract (only `__pycache__`
+directories differ).
+
+| Finding | Fix |
+|---|---|
+| 1 (PROBLEM) | `WP-B.13-binary-sensor.md:7` now reads "WP-B.5, WP-A.9, WP-A.10 (merged) · **WP-B.12 merged first** — queue order per `RUN-B.13` (nothing of B.12's output is consumed; the order is the queue's, not a data dependency)", mirroring the merged `RUN-B.13.md:3`; `:182` no longer says "does not wait for", now "does not read B.12's outputs; it still merges after B.12 per the `RUN-B.13` queue order" — contradiction with the RUN card gone, the package prompt's "delete the B.12 dependency for binary states" preserved as the no-consumption half |
+| 2 (PROBLEM) | `WP-B.16-event.md:7` `Depends on` names the gate with the prescribed wording: "**and the library gate CG-F12-8, applied to `contract.md` and implemented on library `main`** (`lastid` added to ordering guarantee 5 — not "WP-F.12 merged": `foundation.md` §11; until it lands, `services-and-events.md` §2's credential-shim rule applies)"; the body citation at `:105-108` now carries the pending marker — "`credential_state_uuids` is on library `main` today, the open half is `lastid` in ordering guarantee 5" (both halves verified: `credential_state_uuids` in `structure/index.pyi:18` on `main`, CG-F12-8 = `lastid` per `foundation.md` §11) |
+| 3 | `WP-B.12-sensor-energy.md`: `supply_time_remaining` added to the "Code from earlier WPs" `aioloxone.controls.energy` list (`:125`) — shipped on library `main` (`controls/energy.pyi:110`: `supply_time_remaining(supply_time: int | None) -> datetime | None`, in `__all__`; `controls/energy.md`: Unix seconds, `0` = unknown) — and the `supplyTimeRemaining` semantics row (`:169`) names the library helper instead of "(this package)", with "do not re-implement the conversion" |
+| 4 | `WP-B.11-sensor-core.md:184` cites what the merged `sensor.md` §1 actually pins — "until the library's WP-F.12 **public-API row** lands (interface regeneration, per `sensor.md` §1)" (the §13 pointer is gone; §13 has no such row) — and carries the `foundation.md` §6 positive rule: "the integration inherits the decoder and adds **no −1 rule of its own**"; Source column now `sensor.md` §1, `foundation.md` §6 |
+| 5 | `WP-B.3-entry-runtime-harness.md:182-183`: the `hub_device_info` field list ends "`configuration_url` built from the entry's host/port/TLS; **no `suggested_area`** (areas arrive via the option in B.4/B.5)" |
+| 6 | The Verification bullet above (`:71-77`) now states the truth: the package-mandated `citations.py docs/rework/prompts --report-only` run is **vacuous** — the tool skips `docs/` except `docs/spec/` (its own docstring and `SPEC_PREFIX`) — and the pass-1 probe claim is retracted. Re-proved here: with a planted probe (`miniserver.py:412`, `d266d8e`, `#123`) under `docs/rework/prompts/` the tool still reports `0 hit(s) in 0 file(s)`. The substantive clean-room check over the prompts is the grep battery, re-run below and clean. **Owner follow-up (as the review notes):** the dead command comes from this package's own Verification block, so `WP-G.14-*.md` carries the same no-op line — same owner patch. As real coverage, `citations.py docs/spec --report-only` was run here (read-only, `--report-only`): **1 hit** — `docs/spec/entities/storage-layout.md:17` names the legacy entry title `PyLoxone` (a wire/`storage` literal the takeover must reproduce, not a derivation citation). It is pre-existing on `main`, outside this package's file set, and reported, not touched |
+
+Re-verification in this re-run: the package grep battery (hashes/`upstream`/
+`#NNN`/audit/`R1 §`, counts/uuid-family, `MiniserverClient`/`fake_miniserver`/
+`sent_commands`/`drop_connection`/`feed(`, dangling `L=`/`NEW_SUFFIXES` only
+in B.5, forbidden words, `LC-B.*` count 0) — all clean; `uv run --frozen prek
+run --all-files` in a scratch worktree with `../aioloxone` resolved to the
+fresh `git archive` extract of library `main` — **16/16 hooks Passed**.
+New commits carry no AI attribution trailers and no `Signed-off-by`.
