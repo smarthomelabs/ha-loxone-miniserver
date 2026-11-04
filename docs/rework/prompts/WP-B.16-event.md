@@ -4,10 +4,10 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.16-event` off `main` |
-| Depends on | WP-B.5, WP-A.9, WP-A.10, WP-A.12 (merged) |
+| Depends on | WP-B.5, WP-A.9, WP-A.10, WP-A.12 (merged) **and the library gate CG-F12-8, applied to `contract.md` and implemented on library `main`** (`lastid` added to ordering guarantee 5 — not "WP-F.12 merged": `foundation.md` §11; until it lands, `services-and-events.md` §2's credential-shim rule applies) |
 | Runs in parallel with | every other platform WP; must not run with B.3/B.4/B.5 |
 | Size | M (≈ 1.5–2 days) |
-| Owner | hardware, after merge: NFC Code Touch and Tracker in the owner's house (read-only observation, `LC-B.16-1`, `LC-B.16-2`) |
+| Owner | hardware, after merge: NFC Code Touch and Tracker in the owner's house (read-only observation; `F#21` + library `LC-A.10-4`, `F#17` + library `LC-A.10-5`) |
 
 You work in a git worktree of `ha-loxone-miniserver`:
 
@@ -35,24 +35,35 @@ Event entities replace the legacy bus events and device-trigger wishes
    `EventDeviceClass.DOORBELL`, event type `ring`, fired on a rising `bell`
    edge only.
 2. **NFC access** (replaces the legacy `loxone_nfc_auth` bus event): one
-   event entity per NfcCodeTouch; event types for granted / denied (from
-   the history entry type, if A.10 decodes it; otherwise one type
-   `access`); attributes `user` and the access type; **never** `lastcode`,
-   `lasttag` or `lastid`.
+   event entity per NfcCodeTouch, unique id `<uuidAction>/access`, event
+   types `access_granted`, `access_denied`, `access_first_factor` and the
+   neutral `access` (`event.md` §3). Mechanism (`event.md` §3, "Fetching:
+   one request per change"): when `historyDate` changes, **exactly one**
+   `history` request goes out — the library's `history_command()`, sent
+   through the session's `command()` — the entries are read from the reply's
+   `CommandResult.value`; a newer change supersedes an in-flight request; at
+   connect the value is only a baseline (no fetch, nothing fires). One event
+   per **new entry** (`(ts, output, type, user)` not seen before, oldest
+   first), granted/denied decided through the library's `NfcHistoryType` and
+   `NfcAccessEvent.allowed`, an undocmented type → neutral `access`, never
+   `access_granted`. The `user` attribute is `NfcAccessEvent.user`; **never**
+   `lastcode`, `lasttag`, `lastid` or an `events` value (credential states,
+   `sensor.md` §6).
 3. **Pushbutton presses**: `EventDeviceClass.BUTTON`, standard
    `ButtonEventType` types derived from `active` edges (`press` on 0→1;
    add `release` only if the edge model justifies it). Disabled by default
    (noisy).
-4. **Tracker**: one event per new entry line (the legacy integration kept a
-   255-character sensor; that sensor stays in B.11 for parity).
+4. **Tracker**: one event per new entry line (`entry`), **disabled by
+   default** (`event.md` §1); the entry text stays a B.11 parity sensor
+   (`sensor.md` §4).
 5. **Notifications**: one event entity on the hub device for
    `globalStates.notifications` (title, message, level, uuid).
 6. **Alarm level change**: event on the Alarm device when `level` changes
    (types `alarm`, `cleared`).
 7. A start, a reconnect or a structure reload is a **baseline**, never an
    event (`event.md` §2).
-8. `tests/parity/pending/event.txt` (2 records: the two `/bell` doorbells)
-   is empty and deleted.
+8. `tests/parity/pending/event.txt` (the two `/bell` doorbells) is empty and
+   deleted.
 
 ## Inputs
 
@@ -90,20 +101,27 @@ enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 `aioloxone.controls.intercom` (bell), `aioloxone.controls.security`
-(NfcCodeTouch, Alarm level, Tracker; the credential state list from
-`aioloxone.structure`, A.8), `aioloxone.controls.inputs` (Pushbutton),
-`aioloxone.controls.system` (notifications); B.5's registry and entity.
+(NfcCodeTouch with `nfc_access_events`/`NfcAccessEvent`/`NfcHistoryType`,
+Alarm level, Tracker with `tracker_entries`; the credential table
+`CREDENTIAL_STATES` surfaced as `StructureIndex.credential_state_uuids` —
+CG-F12-8 **pending**: `credential_state_uuids` is on library `main` today,
+the open half is `lastid` in ordering guarantee 5),
+`aioloxone.controls.inputs` (Pushbutton),
+`aioloxone.controls.system` (notifications, `parse_notification`);
+B.5's registry and entity; B.3 harness (`loxone_harness`).
 
 ## Deliverables
 
 - `custom_components/loxone_miniserver/event.py`: `SCHEMAS`, one
   `LoxoneEventEntity` with an `edge_fn(previous, current) -> list[(type,
   attrs)]` in the description, baseline handling on (re)connect;
-  `PARALLEL_UPDATES = 0`.
-- Unique ids: parity `<uuid>/bell`; new: `<uuid>/access` (NFC),
-  `<uuid>/press` (Pushbutton), `<uuid>/entries` (Tracker),
-  `<uuid>/level` (Alarm), `<serial>-loxone_notifications` (hub). Add them
-  to `unique_ids.py` with tests.
+  `PARALLEL_UPDATES = 0` (`foundation.md` §3: read-only platform).
+- Unique ids: parity `<uuidAction>/bell`; new: `<uuidAction>/access` (NFC),
+  `<uuidAction>/press` (Pushbutton), `<uuidAction>/entries` (Tracker),
+  `<uuidAction>/level` (Alarm), `<serial>-loxone_notifications` (hub) — all
+  **registered in `storage-layout.md` §3**; the builders live in
+  `unique_ids.py`, which this platform **never edits** (B.5 owns it — report
+  a missing builder instead).
 - `strings/en/event.json` (entity names and every `event_type` state
   translation), `icons/event.json`.
 - `tests/platforms/test_event.py` + snapshot; delete
@@ -114,37 +132,47 @@ enabled-by-default free, improve it and say so in the report.
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
 | `bell` is 1 while ringing; a ring = rising edge | D / O | Structure File v17 Intercom; `event.md` §2 | `doorbell_rang(prev, cur)` | `F#17` (intercom) and `LC-R.5a-1` |
-| An NFC access is a change of `historyDate` (ms timestamp); `codeDate` changes when a code is edited | D / O partial | Structure File v17 NfcCodeTouch; `event.md` §3; `F#21` partially confirmed | `nfc_access_occurred(prev, cur)` | `LC-B.16-1`: tap a tag on the house reader, observe exactly one event, no credential in the attributes |
-| Granted vs denied from the `history` entry `type 0–13` | D (types) / I (mapping) | R4 §2.13 | `nfc_access_kind(type)` in A.10 | part of `LC-B.16-1` |
-| Credential states (`lastcode`, `lasttag`, `lastid`) never leave the library | project rule | proposal §3 rule 5, `foundation.md` §10, `F#21` | A.8 credential list | test |
-| Pushbutton `active` 0→1 is a press | D | Structure File v17 p.110 | `pushbutton_edges` | volunteer |
-| Tracker `entries`: `|`-separated, `\x14` newline, at most `maxEntries` | D | Structure File v17 p.134 | `tracker_new_entries(prev, cur)` (diff, not re-emit) | `LC-B.16-2` (house Tracker: arm/disarm alarm logs an entry; one event per new line) |
-| Notification push shape `{uid, ts, type 10, title, message, data{lvl, uuid}}` | D | R4 §2.9 | A.12 | volunteer |
-| Alarm `level > 0` = alarm, back to 0 = cleared | D | R4 §3.5 | A.10 | – |
-| Baseline after start/reconnect never fires | design | `event.md` §2 | entity base | test |
+| An NFC access is a change of `historyDate` (ms timestamp); one `history` request per change via `history_command()` + `command()`; `codeDate` changes when a code is **edited** — never a trigger | D / O partial | Structure File v17 NfcCodeTouch; `event.md` §3; `F#21` | `nfc_access_events` → `NfcAccessEvent` | `F#21` (date half open) + library `LC-A.10-4`: tap a tag on the house reader, observe exactly one event, no credential in the attributes |
+| Granted / denied / first-factor from `NfcHistoryType` + `allowed`; unknown → neutral `access` | D (types) / I (mapping) | `event.md` §3 | same record | part of the same check |
+| `user` is `NfcAccessEvent.user` | [contract] | `event.md` §3 | `NfcAccessEvent` | – |
+| Credential states (`lastcode`, `lasttag`, `lastid`, `events` values) never leave the library | project rule | `foundation.md` §10, `sensor.md` §6, `F#21` | `CREDENTIAL_STATES` via `StructureIndex.credential_state_uuids` | test |
+| Pushbutton `active` 0→1 is a press; `release` only if `event.md` §2 justifies it | D | Structure File v17 p.110; `event.md` §1 | `pushbutton_edges` | volunteer |
+| Tracker `entries`: `\|`-separated, `\x14` newline, at most `maxEntries`; diff, not re-emit | D | Structure File v17 p.134; `sensor.md` §4 | `tracker_entries` | `F#17` (tracker row) + library `LC-A.10-5` (house Tracker: one event per new line) |
+| Notification push shape `{uid, ts, type 10, title, message, data{lvl, uuid}}` | D | `event.md` §1 | A.12 `parse_notification` | volunteer |
+| Alarm `level > 0` = alarm, back to 0 = cleared | D | `event.md` §1 | A.10 | – |
+| Baseline after start/reconnect never fires; connect does not fetch NFC history | design | `event.md` §2/§3 | entity base | test |
 
 ## Tests (real `hass` + fake Miniserver)
 
-- Doorbell: `feed(bell, 1)` → one `ring` event (state = timestamp,
+- Doorbell: `harness.push(bell, 1)` → one `ring` event (state = timestamp,
   attribute `event_type == "ring"`); `1` again → no new event; `0` then `1`
   → second event. Reconnect while `bell == 1` → no event.
-- NFC: first `historyDate` value after setup → no event; a new value →
-  one event with `user` from `lastuser`; feed `lastcode`/`lasttag` values
-  and assert they appear in no state, no attribute, no bus event, no log
-  record (caplog at DEBUG).
-- Pushbutton, Tracker (two new lines in one update → two events, in
-  order), notifications, alarm level, each with a baseline test.
+- NFC: first `historyDate` value after setup → **no request and no event**
+  (baseline); a new `historyDate` value → exactly one `history` request on
+  `harness.sent`, answered with an entry the fake echoes via
+  `harness.fake.add_handler` → one event with `user` from the entry's
+  `NfcAccessEvent.user` and the right type (`access_granted`,
+  `access_denied`, `access_first_factor`, unknown → `access`); a second
+  change while the first reply is pending → the older request is
+  superseded, never fired twice; push `lastcode`/`lasttag` values and assert
+  they appear in no state, no attribute, no bus event, no log record (caplog
+  at DEBUG).
+- Pushbutton, Tracker (**disabled by default**; two new lines in one update
+  → two events, in order), notifications, alarm level, each with a baseline
+  test.
 - `snapshot_platform` for the event platform (enabled and
   disabled-by-default entities).
 - **Non-vacuity proof:** fire on every `bell` value instead of the rising
-  edge; trigger NFC on `codeDate`; remove the baseline; let `lastcode` into
-  the attributes. Each must fail a named test.
+  edge; trigger NFC on `codeDate`; fetch history at connect; remove the
+  baseline; let `lastcode` into the attributes. Each must fail a named test.
 
 ## Documentation
 
 - `CHANGELOG.md`: the new event entities; `loxone_nfc_auth` is replaced by
   the NFC event entity (C.6 provides the opt-in legacy bus event).
-- `LIVE-CHECKS.md`: `LC-B.16-1`, `LC-B.16-2`; F#21 updated.
+- `LIVE-CHECKS.md`: carry `F#17` and `F#21` (updated) with references to
+  library `LC-A.10-4` and `LC-A.10-5`; the exact owner steps go in the
+  report.
 - `docs/integration.md` "Supported functionality": events section (one
   automation example per event entity, UI first).
 
@@ -152,15 +180,13 @@ enabled-by-default free, improve it and say so in the report.
 
 Legacy bus events and `loxone_send` (C.6), integration triggers
 (`triggers.yaml`; only if docs-triggers needs them later), control history
-(`gethistory`, post-1.0), NFC history polling beyond what the state stream
-gives.
+(`gethistory`, post-1.0).
 
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  checkout and package listed in `AGENTS.md`, and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
@@ -181,15 +207,14 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
-# suite on the pinned Home Assistant versions when they are present; anything below
-# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
+# HA matrix: CI runs min/latest/beta per the root CI workflow; the local venvs
+# named in docs/rework/prompts/README.md run this suite on the pinned Home
+# Assistant versions when they are present.
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 
 ## Report
 
-README §4.8, plus: the event types per entity, the new unique-id keys, and
-the exact owner steps for `LC-B.16-1` and `LC-B.16-2`.
+README §4.8, plus: the event types per entity, the new unique-id keys with
+their §3 rows, and the exact owner steps for the `F#21`/`LC-A.10-4` NFC and
+`F#17`/`LC-A.10-5` Tracker observations.

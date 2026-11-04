@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.5-registry-and-entity` off `main` |
 | Depends on | WP-B.3 (merged); WP-A.8 (structure model, locks, restrictions); A.9–A.12 not required (no platform is implemented here) |
-| Runs in parallel with | WP-B.4 (file-disjoint: this WP never touches the flow modules or `strings/*/config.json`/`options.json`) |
+| Runs in parallel with | **Not** WP-B.4 — `const.py` is split: B.4 lands first with the option/entry **keys**, B.5 appends the entity **constants** after it merges (README §2). Platform WPs run after this one |
 | Size | M (≈ 2 days) |
 | Owner | **D13** device model (if unanswered: one device per control with `via_device_id`, the shape a takeover finds today), **D16** unique ids (if unanswered: the verbatim formats frozen in `docs/spec/entities/storage-layout.md` §3) |
 
@@ -20,8 +20,11 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`;
 in this repository:
 `docs/rework/00-rework-proposal.md` §3 (design rules 1–6);
-`docs/rework/research/01-current-state-audit.md` §1.3, §2.2, §2.3, §4.2–§4.4,
-§6.2; `docs/rework/research/02-ha-best-practices.md` §2.2–§2.4, §2.6, §2.7;
+`docs/spec/entities/foundation.md` (the whole file — §1 identity and devices,
+§3 fan-out, §5 locks, §6 units, §7 the decoder, §8 the shared attributes) and
+`docs/spec/entities/storage-layout.md` §2–§4 (device identifiers, the frozen
+and new id tables, what a takeover writes);
+`docs/rework/research/02-ha-best-practices.md` §2.2–§2.4, §2.6, §2.7;
 `docs/rework/research/08-domain-switch-workplan.md` §3 (unique-id decision
 and its two guards); `docs/rework/research/04-loxone-protocol-and-features.md`
 §2.8 (Code 200 proves nothing), §2.9 (restrictions, jLocked).
@@ -51,11 +54,24 @@ that every platform WP is "data plus a thin entity class":
    (R7 `action-exceptions`).
 4. **Unique ids** (`unique_ids.py`): one function per frozen shape in
    `docs/spec/entities/storage-layout.md` §3, byte-for-byte (R8 §3); **no serial
-   prefix** (D16).
-5. **Devices** (`devices.py`): one device per control
-   `(DOMAIN, uuidAction)`, `via_device_id` to the hub, `suggested_area`
-   from the Loxone room, model = Loxone type; window-monitor contacts get
-   their own device; the name-stripping rule (`foundation.md` §2).
+   prefix** (D16). This module is **owned here alone: platform packages never
+   edit `unique_ids.py`** — an id a platform needs must already be registered
+   in `storage-layout.md` §3 and built here.
+5. **Devices** (`devices.py`): one device per control, identifier
+   `(loxone_miniserver, <uuidAction>)`, `via_device_id` to the hub, model =
+   Loxone control type string, manufacturer `Loxone` (`foundation.md` §1.2);
+   a **lighting-controller circuit is a control of its own** and its device
+   is keyed by the **circuit's own `uuidAction`** (Loxone's `<controller
+   uuid>/AI<n>` form), never the parent controller's; window-monitor
+   contacts get **one device per contact**, keyed by the contact's own uuid
+   and named after the contact, unless the contact shares its uuid with a
+   real control (`binary_sensor.md` §4); every other sub-entity attaches to
+   its parent control's device. **No `suggested_area` anywhere** — Home
+   Assistant applies it unconditionally at creation, which bypasses the
+   `areas` option; the area is set only through the `foundation.md` §1.4
+   rule (`async_update_device(area_id=…)` under the entry's `areas` option,
+   with the last-applied record written in the same step). Name stripping
+   (`foundation.md` §2).
 6. **Platform stubs** for every platform (README §2), each with
    `PARALLEL_UPDATES` and an empty `SCHEMAS` tuple, and generic platform
    setup that instantiates entities from the registry.
@@ -102,7 +118,8 @@ enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 B.3 `runtime.py` (`LoxoneRuntime`, `add_entities`), `devices.py`
-(`hub_device_info`), harness (`feed`, `sent_commands`, `loxapp3_with`).
+(`hub_device_info`), harness (`loxone_harness` with `harness.push` /
+`harness.push_text` / `harness.sent`, `loxapp3_with`).
 A.8 `aioloxone.structure` (`Control`, `restrictions` read-only bit,
 `jLocked` parse, rooms, categories), A.2 `StateValue(value, ts,
 confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
@@ -132,39 +149,55 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   name); `class LoxoneEntity(Entity)` with `_attr_has_entity_name = True`,
   `_attr_should_poll = False`, the subscription lifecycle
   (`async_added_to_hass` + `async_on_remove`), changed-only
-  `async_write_ha_state`, `available`, extra attributes `uuid`, `room`,
-  `category` (R1 §4.4 lists them as de facto API; drop `platform` and
-  `device_type`, and record that in `docs/decisions/B.5-attributes.md`),
-  lock attributes (`locked`, `lock_reason`) from `jLocked`,
+  `async_write_ha_state`, `available`, and the **full shared attribute set
+  of `foundation.md` §8** — `uuid`, `device_type`, `state_uuid`, `room`,
+  `category` plus the lock trio `locked`, `locked_by`, `lock_reason` (every
+  entity subscribes to `jLocked`): those eight, no less; only the legacy
+  `platform` attribute is not reproduced, and `docs/decisions/B.5-attributes.md`
+  records that. Decoding is the library's, not re-implemented here: the
+  shared on/off decoder is `digital_value_is_on` (`foundation.md` §7), locks
+  are `parse_lock` / `LockState` / `LockSource` with the write gate
+  `is_writable`, units are `parse_format` / `clean_unit` / `temperature_unit`
+  (`foundation.md` §6) — read the names at the pinned library — and
   `async_entity_id_changed`.
 - `commands.py`: `async def async_send(entity, command: Command, *,
   secured_code: str | None = None, verify: bool = True) -> CommandResult`
-  and a decorator `@loxone_command` for entity methods. Translation keys:
+  and a decorator `@loxone_command` for entity methods. Error translation
+  matches **specific classes before the parent** (`foundation.md` §5):
+  `LoxoneLockedError` → `ServiceValidationError`; every other command
+  failure (`LoxoneCommandRejected`, `LoxoneSecuredCodeError`) → translated
+  `HomeAssistantError`. Translation keys:
   `command_failed`, `control_locked` (placeholder `reason`),
   `control_read_only`, `not_connected`, `secured_code_wrong`,
   `command_timeout`. Hook `on_unverified(entity, command, result)`
   (no-op; B.29 may register).
-- `unique_ids.py`: `primary(control)`, `sub_control(uuid)`,
-  `state(uuid)`, `suffixed(uuid, suffix)` with the allowed suffix set
+- `unique_ids.py`: `primary(control)`, `sub_control(uuid)` (a sub-control's
+  **own** `uuidAction` — Loxone's `<controller uuid>/AI<n>` circuit form,
+  never the parent controller's uuid and never a state uuid),
+  `state(uuid)`, `suffixed(uuid, suffix)` with the frozen suffix set
   (`/answer`, `/bell`, `/mute`, `/up`, `/down`, `/scene`, `/sun-auto`,
   `-code_date`, `-history_date`, `-device_state`, `-window`, `-lock`,
   `-state`, `_override`), `mood(lcv2_uuid, mood_id)`,
-  `miniserver_diag(serial, kind)` with the four hub diagnostics —
-  `<serial>-loxone_keep_alive_sensor_uuid`, `<serial>-loxone_software_version_uuid`,
-  `<serial>-loxone_traffic_inbound`, `<serial>-loxone_traffic_outbound` — and a
-  module docstring table naming the spec section each shape comes from
-  (`storage-layout.md` §3). Those shapes are **frozen (takeover)**.
+  `miniserver_diag(serial, kind)` with the hub diagnostics of
+  `storage-layout.md` §3, and a module docstring table naming the spec
+  section each shape comes from (`storage-layout.md` §3). Those shapes are
+  **frozen (takeover)** and reproduced byte for byte — the separators
+  (hyphen, underscore, path slash) are part of the string.
   Two ids that look like they belong to that table do **not**: the legacy
   notifications *sensor* is a `<state uuid>` id (the
   `globalStates.notifications` state uuid, on the `sensor` platform), and no
   legacy variant has a weather entity at all — so there is no frozen weather id.
-  Platform WPs add **new** formats for entities no legacy version had
-  (e.g. `/access`, `/press`, `/entries`, `/level`, `/camera`,
-  `/last_bell`, `/zone<id>`, `-cause_<name>`, `-locked`,
-  `<serial>-loxone_notifications`, `<serial>-loxone_weather` — the two serial
-  ones are new ids with no history, see §3's "New ids"): provide
-  `NEW_SUFFIXES: dict[str, str]` (suffix → owning WP) that they extend
-  one line each, and a test that no new suffix collides with a frozen one.
+  **`NEW_SUFFIXES` is the full, final list of `storage-layout.md` §3's "New
+  ids" table, entered here once** (the `/access`, `/press`, `/entries`,
+  `/level`, `/quit`, `/mute`, `/ack-filter-change`, `/confirm`, `/zone<id>`
+  paths, the `-camera`, `-last-visitor`, `-cause_<name>`, `-scene`,
+  `-server_state`, `-client_state`, `-unsupported`, `-link_<subentry-id>`,
+  `-health_<key>` suffixes and the two `<serial>-` ids), keyed by
+  **(suffix, control type)** because `/mute` appears twice — the frozen
+  intercom-mute *switch* and the smoke-alarm siren-mute *button* — and only
+  the control type keeps them apart (§3's note); the collision test is keyed
+  by that same pair. Platform packages **do not extend this module**
+  (Goal 4): an id not registered in `storage-layout.md` §3 is not built.
 - `devices.py` (extend): `control_device_info(control, runtime)` and
   `contact_device_info(contact, runtime)`; device name = control name;
   name stripping helper `strip_device_prefix(name, device_name)` (`foundation.md` §2);
@@ -174,15 +207,28 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   entry_id) -> bool` returning True today (C.4 implements the guard and
   the `duplicate_uuid_across_miniservers` issue).
 - Platform modules (stubs): `light.py`, `scene.py`, `cover.py`,
-  `climate.py`, `fan.py`, `sensor.py` (also imports `energy.SCHEMAS` and
-  `health.SCHEMAS`), `energy.py`, `health.py`, `binary_sensor.py`,
-  `switch.py`, `button.py`, `event.py`, `select.py`, `number.py`,
-  `text.py`, `alarm_control_panel.py`, `media_player.py`, `camera.py`,
-  `image.py`, `weather.py`, `lock.py`, `valve.py`. Each: `PARALLEL_UPDATES
-  = 0` (read-only) or `1` (command platforms) with a one-line reason,
+  `climate.py`, `fan.py`, `sensor.py`, `energy.py`, `health.py`,
+  `unsupported.py`, `value_links.py`, `media_diagnostics.py`,
+  `binary_sensor.py`, `switch.py`, `button.py`, `event.py`, `select.py`,
+  `number.py`, `text.py`, `alarm_control_panel.py`, `media_player.py`,
+  `camera.py`, `image.py`, `weather.py`, `lock.py`, `valve.py`. Each:
+  `PARALLEL_UPDATES` per `foundation.md` §3 (owner decision O2) — **`0` for
+  the read-only platforms `sensor`, `binary_sensor` and `event`, `1` for
+  every platform that sends commands** (the serialised-command latency is
+  the accepted cost stated there; a platform prompt that wants a different
+  number is wrong) — with a one-line reason citing §3,
   `SCHEMAS: tuple[ControlSchema, ...] = ()`, and
   `async_setup_entry(hass, entry: LoxoneConfigEntry, async_add_entities)`
   calling `platform_setup.async_setup_platform(...)`.
+  **Pre-wire the shared-module imports now, all under the one name
+  `SCHEMAS`**, so later WPs never edit another package's platform file:
+  `sensor.py` aggregates `energy.SCHEMAS`, `health.SCHEMAS`,
+  `unsupported.SCHEMAS`, `value_links.SCHEMAS` and
+  `media_diagnostics.SCHEMAS` with its own (B.11 owns `sensor.py` itself;
+  B.12 fills `energy.py`, B.29 `health.py`, B.26 `unsupported.py`, B.27
+  `value_links.py`, B.21 `media_diagnostics.py`); `binary_sensor.py`
+  aggregates `health.SCHEMAS` with its own. The five modules ship empty
+  tuples here.
   `platform_setup.py`: builds entities for every control and schema of
   that platform, stores `async_add_entities` in
   `runtime.add_entities[platform]` for B.25, applies the
@@ -226,7 +272,7 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
 | A `Code 200` reply never proves a write; read the state back | [O] | R4 §2.8 LL algebra | `async_send(verify=True)` | – |
-| `restrictions` bit 1/5 = read-only (internal/external); 0/4 = referenced only | [D] | R4 §2.9 | `writes` rule in `platform_setup` | `LC-B.5-1`: none in the house carry it? owner checks the house structure for any control with restrictions 1/5 (read-only inspection of the private file) |
+| `restrictions` bit 1/5 = read-only (internal/external); 0/4 = referenced only | [D] | R4 §2.9 | `writes` rule in `platform_setup`, the library's `is_writable` | `LC-I.B5-1`: none in the house carry it? owner checks the house structure for any control with restrictions 1/5 (read-only inspection of the private file) |
 | `jLocked.locked` 0 none, 1 visu, 2 logic; commands to a locked control are refused | [D] v16 | R4 §2.9, `foundation.md` §5 | `control_locked` error | F#28 |
 | Unique ids belong to the project, the serial to the hardware: keep them verbatim | decision | R8 §3 | `unique_ids.py` | – |
 | State unknown until the Miniserver confirms | design | proposal §3 rule 3 | `LoxoneEntity` | – |
@@ -236,13 +282,14 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 
 - Registry: a dummy schema matches by type and predicate; sub-control
   matching; `unmatched_controls` lists types without a schema.
-- Entity: `unknown` before the first value, value after `feed()`,
+- Entity: `unknown` before the first value, value after `harness.push()`,
   unchanged value → no state write (count `state_changed` events),
-  `drop_connection()` → unavailable, reconnect → available; a control
-  removed from the structure → unavailable.
-- Locks: `feed(jLocked, '{"locked":1,"reason":"x"}')` → attributes set and
-  a write raises `ServiceValidationError` with `control_locked`; no
-  command reaches `sent_commands()`.
+  `harness.inject(Fault.DROP_TCP)` → unavailable, reconnect → available; a
+  control removed from the structure → unavailable.
+- Locks: `harness.push(jLocked, '{"locked":1,"reason":"x"}')` → attributes
+  set (with `locked_by` naming the holder) and a write raises
+  `ServiceValidationError` with `control_locked`; no command reaches
+  `harness.sent`.
 - Read-only control (restrictions 1) creates no write entity.
 - Command path: fake replies `Code 500` → `HomeAssistantError
   command_failed`; connection down → `not_connected`; timeout →
@@ -250,8 +297,11 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 - Unique ids: one parametrised test per frozen shape against literal strings
   from `entity_names.json`, including the hyphen/underscore/slash differences
   §3's notes call out.
-- Devices: control device has `via_device_id` = hub, area from the room;
-  name stripping cases from `foundation.md` §2: a name that starts with the
+- Devices: control device has `via_device_id` = hub; the circuit device is
+  keyed by the circuit's own `uuidAction`; no device carries
+  `suggested_area`, and the area appears only through the `foundation.md`
+  §1.4 pass (with its last-applied record) when the `areas` option allows
+  it. Name stripping cases from `foundation.md` §2: a name that starts with the
   device name, one that is only the device name, one that merely contains it.
 - Parity: `test_parity.py` passes with every record pending (B.5 produces
   none) and the scaffold detects a produced-but-pending id (test with the
@@ -268,7 +318,8 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   check if inferred) with a complete small example. Every platform prompt
   points to this section.
 - `CHANGELOG.md` `## Unreleased` (developer-facing line).
-- The three ADRs; `LIVE-CHECKS.md` `LC-B.5-1`.
+- The three ADRs; `LIVE-CHECKS.md` `LC-I.B5-1` (from the draft in the
+  semantics table).
 
 ## Out of scope
 
@@ -278,11 +329,10 @@ Any production schema or platform behaviour (B.6–B.24), dynamic add/remove
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
-  live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
-  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
-  needs its live-check id before code may rely on it.
+  live-check results. Never open, grep, `git show` or `git log -p` the code of
+  the legacy checkout and package listed in `AGENTS.md`, and never copy from
+  them or from a rewrite of them. A rule whose only witness is a legacy
+  implementation is [I]: it needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - Platforms never parse raw structure dicts; they use `aioloxone` control
@@ -300,10 +350,8 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report
-# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
-# suite on the pinned Home Assistant versions when they are present; anything below
-# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
+# HA matrix: CI runs min/latest/beta; the local floor venv is the one
+# documented in docs/development.md (README §4.6).
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

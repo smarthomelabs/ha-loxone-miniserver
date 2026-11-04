@@ -53,7 +53,7 @@ uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or 
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.16-event.md`.
-5. Owner-dependent items for this package: real hardware, **after merge** (NFC Code Touch and Tracker in the owner's house, read-only observation, `LC-B.16-1`, `LC-B.16-2`): prepare everything and list in your report what the owner must run.
+5. Owner-dependent items for this package: real hardware, **after merge** (NFC Code Touch and Tracker in the owner's house, read-only observation — `F#21` + library `LC-A.10-4`, `F#17` + library `LC-A.10-5`): prepare everything and list in your report what the owner must run.
 
 **Clean room (WP-R §3).** You build from specifications, never from the code
 the integration replaces: `docs/spec/entities/*.md` (yours is named below),

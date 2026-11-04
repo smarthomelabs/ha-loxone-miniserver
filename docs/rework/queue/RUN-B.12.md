@@ -53,7 +53,7 @@ uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or 
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.12-sensor-energy.md`.
-5. Owner-dependent items for this package: real hardware, **after merge** (`LC-B.12-1` read-only on the house's 7 legacy Meters, HA values compared with the Loxone app; EM2/PowerUnit/Wallbox2/EFM need volunteers): prepare everything and list in your report what the owner must run.
+5. Owner-dependent items for this package: real hardware, **after merge** (read-only comparison on the house's legacy Meters, HA values compared with the Loxone app — registry question `LC-I.F7-2`; EM2/PowerUnit/Wallbox2/EFM need volunteers: `LC-I.F9-3`, `LC-I.F9-6`, library `LC-A.12-1`/`LC-A.12-3`): prepare everything and list in your report what the owner must run.
 
 **Clean room (WP-R §3).** You build from specifications, never from the code
 the integration replaces: `docs/spec/entities/*.md` (yours is named below),

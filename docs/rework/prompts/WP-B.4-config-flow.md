@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.4-config-flow` off `main` |
 | Depends on | WP-B.3 (merged); WP-A.6 (`/jdev/cfg/apiKey` probe), WP-A.15 (`aioloxone.discovery` LoxLIVE) |
-| Runs in parallel with | WP-B.5 only if B.5 does not touch `config_flow.py`, `options_flow.py`, `strings/*/config.json`, `strings/*/options.json` (it must not); platform WPs |
+| Runs in parallel with | Platform WPs; **not** WP-B.5 — `const.py` is split: B.4 lands first and owns the option/entry **keys**, B.5 adds the entity **constants** on top (README §2) |
 | Size | M (≈ 2 days) |
 | Owner | none |
 
@@ -41,25 +41,50 @@ menu this WP prepares an extension point for).
    flow decides identity up front, R7 `unique-config-entry`).
 2. **dhcp**: manifest matcher `504F94*`. Probe `/jdev/cfg/apiKey`
    (abort `not_loxone_miniserver` when it fails: Intercom and Audioserver
-   share the OUI, R2 §2.5), set the unique id from the MAC,
+   share the OUI, R2 §2.5), set the unique id from the probe serial and
    `_abort_if_unique_id_configured(updates={CONF_HOST: ip})`, then
-   `discovery_confirm` asking only for credentials. `title_placeholders`
-   with the Miniserver name.
+   `discovery_confirm` asking only for credentials. **Serial matching uses
+   one normaliser** for the DHCP MAC, the probe `snr` and any `msInfo`
+   spelling (lowercase, colons removed) — the stored unique id stays the
+   probe `snr` verbatim (`foundation.md` §1.2), only the *comparison* is
+   normalised. **A host update must not clobber a dynamic-DNS host name
+   when the entry runs under TLS**: the IP from a DHCP advertisement only
+   replaces a stored host that is itself an IP; otherwise abort
+   `already_configured` without touching `host`. `title_placeholders` show
+   host and serial, **not a Miniserver name** — the name needs an
+   authenticated structure read, which the discovery step does not do.
 3. **reauth**: `_get_reauth_entry()`, password-only form (username shown
    read-only as a placeholder), `_abort_if_unique_id_mismatch()`, then
    `async_update_reload_and_abort(entry, data_updates=…)` (safe: B.3 has
-   no update listener).
+   no update listener). The update **drops the stored token keys**
+   (`token`, `hash_alg`, `valid_until`, `unsecure_password` —
+   `storage-layout.md` §1's integration-owned set): reauthentication means
+   a fresh session earns a fresh token; the old one must not survive in
+   `entry.data`.
 4. **reconfigure**: host, port, TLS; `_get_reconfigure_entry()`,
-   validation connect, `_abort_if_unique_id_mismatch(reason="wrong_miniserver")`,
+   validation connect, `_abort_if_unique_id_mismatch()` — the plain
+   central `unique_id_mismatch` abort, no local re-spelling —
    `async_update_reload_and_abort`. The "Miniserver replaced" path
    (serial changed on purpose) is C.4; leave a clear extension point.
-5. **options**: `OptionsFlowWithReload` in `options_flow.py`. Keep options
-   few (R2 §2.5): `generate_lightcontroller_subcontrols` (bool, default
-   `False` — the per-case meaning in `storage-layout.md` §1), `generate_scenes`
-   (bool, default True),
-   `alarm_code_format` (`text`/`number`, default per D14 = `text`). Drop
-   `generate_groups` and `generate_scenes_delay` (dead option, R1 §2.2
-   item 9). Saving the form never flips a stored value the form did not show.
+5. **options**: `OptionsFlowWithReload` in `options_flow.py`. B.4 creates
+   **every** option key and every form step of `storage-layout.md` §1 —
+   the three carried keys (`generate_lightcontroller_subcontrols` bool
+   default `False`, `generate_scenes` bool default True,
+   `alarm_code_format` `text`/`number` default per D14 = `text`) plus the
+   new-key table's entries this wave needs: `climate_auto_mode`
+   (`climate.md` §1.1) and `fan_override_duration` (B.10's `setTimer`
+   interval). `climate_override_duration` is **not** a form key:
+   `climate.md` §1.4 (owner decision O6, WP-G.11) closed with no
+   override-duration option — preset overrides take no duration; if B.9's
+   ADR wants one it is a `const.py` constant, never a flow field. And the
+   `areas` step ("create areas for rooms that have none", default yes,
+   `foundation.md` §1.4). Declare the
+   fields `legacy_compat` (C.6) and `excluded` (B.26) as **not rendered
+   here** — their packages wire the step, the key stays declared once in
+   `const.py`. No other package edits an options flow
+   (`storage-layout.md` §1, ownership). Drop `generate_groups` and
+   `generate_scenes_delay` — dead keys, `storage-layout.md` §1's dropped
+   table. Saving the form never flips a stored value the form did not show.
 6. **Extension points** for later WPs (README §2):
    - `custom_components/loxone_miniserver/takeover/flow.py`:
      `class TakeoverFlowMixin` with `async def async_step_takeover_select(...)`
@@ -113,11 +138,13 @@ legacy names — reproduce it byte for byte. Where it leaves naming, icons or
 enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
-B.3 harness (`fake_miniserver`, `mock_config_entry`), `entry.py`,
-`devices.py`; A.6 `aioloxone` probe function (name as exported, e.g.
-`async_probe_api_key(session, host, port)`), A.15
+B.3 harness (`loxone_harness`, `mock_config_entry`), `entry.py`,
+`devices.py`; A.6's connection probe (use the probe name the library
+actually exports — read `docs/contract.md` and `docs/spec/transport.md` §2
+at the pin; do not assume a spelling), A.15
 `aioloxone.discovery.async_discover(timeout)`; A.4/A.7 error classes
-(`LoxoneAuthError`, `LoxoneConnectionError`, `LoxoneUserBlockedError`).
+(`LoxoneAuthError`, `LoxoneConnectionError`, `LoxoneUserBlockedError`,
+`LoxoneInvalidCredentialsError`, `LoxoneUserDisabledError`).
 
 ## Deliverables
 
@@ -127,18 +154,25 @@ B.3 harness (`fake_miniserver`, `mock_config_entry`), `entry.py`,
   `async_get_options_flow`; `async_get_supported_subentry_types`
   delegating to `subentry_flow.py`. One private
   `async def _async_validate(self, data) -> tuple[ValidatedMiniserver | None, dict[str, str]]`
-  that maps library errors to `cannot_connect`, `invalid_auth`,
-  `user_blocked`, `invalid_host`, `unknown` (with `_LOGGER.exception` only
+  that maps library errors to flow errors, specific classes before the
+  parent: `LoxoneInvalidCredentialsError` → `invalid_auth`,
+  `LoxoneUserBlockedError` → `user_blocked`, `LoxoneUserDisabledError` →
+  `user_disabled`, `LoxoneConnectionError` → `cannot_connect`,
+  `invalid_host`, `unknown` (with `_LOGGER.exception` only
   for `unknown`).
 - `options_flow.py`, `subentry_flow.py`, `takeover/flow.py` as above.
 - `const.py`: option keys and defaults (append-only).
 - `strings/en/config.json`, `strings/en/options.json` (and de/nl/cs
   stubs if you can translate confidently; otherwise leave them to B.30):
-  every field with `data` and `data_description`; errors; aborts
-  `no_serial`, `not_loxone_miniserver`, `wrong_miniserver`. Do **not**
-  add local copies of the central abort reasons (`already_configured`,
-  `already_in_progress`, `reauth_successful`, `reconfigure_successful`;
-  central since 2026.10, R2 §2.4).
+  every field with `data` and `data_description`; step errors
+  `cannot_connect`, `invalid_auth`, `user_blocked`, `user_disabled`,
+  `invalid_host`, `unknown`; aborts `no_serial`, `not_loxone_miniserver`.
+  Do **not** add local copies of the central abort reasons
+  (`already_configured`, `already_in_progress`, `reauth_successful`,
+  `reconfigure_successful`; central since 2026.10, R2 §2.4). The reauth and
+  reconfigure serial mismatch uses `_abort_if_unique_id_mismatch()`'s
+  standard `unique_id_mismatch` reason — no local `wrong_miniserver`
+  string is added anywhere.
 - `tests/config_flow/test_user.py`, `test_dhcp.py`, `test_reauth.py`,
   `test_reconfigure.py`, `test_options.py`, `test_extension_points.py`.
 - `quality_scale.yaml`: flip `config-flow`, `config-flow-test-coverage`,
@@ -151,31 +185,35 @@ B.3 harness (`fake_miniserver`, `mock_config_entry`), `entry.py`,
 |---|---|---|---|---|
 | `getkey2`/`getvisusalt` never reject an unknown or mis-cased user; the failure shows as a wrong-password 401 | [O] | R4 §2.5 pitfall | the library's unknown-user discriminator (A.4) → error `invalid_auth` with a description hint "usernames are case-sensitive" | covered by A.4's LC |
 | Usernames are case-sensitive path arguments | [O] | R4 §2.1 | none (form description) | – |
-| Credentials: latin-1 vs UTF-8 | [I] open F#8 | R1 §3.2 last row | `credential_encoding_error()` | F#8 stays open (ported in B.1) |
+| Credentials: latin-1 vs UTF-8 | [I] open F#8 | aioloxone `docs/spec/auth.md` (credential encoding) | `credential_encoding_error()` | F#8 stays open (ported in B.1) |
 | Port 443 may be plain HTTP; never infer TLS from the port | [O] | R4 §2.1 | TLS option driven by `httpsStatus` from the probe | – |
-| Some non-Miniserver Loxone devices share OUI `50:4F:94` | [I] | R2 §2.5 | `not_loxone_miniserver` abort after the probe | `LC-B.4-1`: owner checks whether the house's other Loxone devices (if any) answer `/jdev/cfg/apiKey` (read-only GET) |
-| Serial in msInfo is the MAC without colons; `cfg/api` `snr` has colons | [O] | R4 §2.2 | `normalise_serial()` | – |
+| Some non-Miniserver Loxone devices share OUI `50:4F:94` | [I] | R2 §2.5 | `not_loxone_miniserver` abort after the probe | `LC-I.B4-1`: owner checks whether the house's other Loxone devices (if any) answer `/jdev/cfg/apiKey` (read-only GET) |
+| Serial spellings differ per source (`msInfo` without colons, probe `snr` with them, DHCP MAC lowercase-with-colons); the **entry unique id is the probe `snr` verbatim**, one shared normaliser only for comparing an id with a DHCP MAC | [O] | R4 §2.2; `foundation.md` §1.2 | one `normalise_serial()` used by DHCP matching and the takeover comparison alike | – |
 
 ## Tests (real `hass`, the fake Miniserver from B.3; no patching of HA)
 
 - user: success creates the entry with the right `data`, `unique_id`,
   title; each of `cannot_connect`, `invalid_auth`, `user_blocked`,
-  `invalid_host`, `unknown` shows the error **and then recovers to
-  `CREATE_ENTRY` in the same test**; duplicate serial aborts
+  `user_disabled`, `invalid_host`, `unknown` shows the error **and then
+  recovers to `CREATE_ENTRY` in the same test**; duplicate serial aborts
   `already_configured`; fake server without serial aborts `no_serial`;
   LoxLIVE prefill (use the fake discovery responder from A.15's test kit;
   if A.15 has none, inject `async_discover` through the flow's documented
   seam, not through HA internals).
 - dhcp: new Miniserver → `discovery_confirm` → entry; known serial with a
-  new IP → abort and `entry.data["host"]` updated; probe failure → abort
+  new IP → abort and `entry.data["host"]` updated; a **lowercase,
+  colon-separated DHCP MAC matches** the stored serial through the one
+  normaliser; a dyndns-style host name on a TLS entry **survives** the
+  host update (the IP does not replace it); probe failure → abort
   `not_loxone_miniserver`.
-- reauth: success updates the password and reloads; wrong password shows
-  `invalid_auth` then succeeds; different serial aborts
-  `unique_id_mismatch`.
-- reconfigure: success; mismatch aborts `wrong_miniserver`; connection
-  error recovers.
-- options: defaults on a fresh entry; stored values survive a save
-  without changes; the entry reloads (count setups) on change.
+- reauth: success updates the password, **drops the stored token keys**
+  and reloads; wrong password shows `invalid_auth` then succeeds;
+  different serial aborts `unique_id_mismatch`.
+- reconfigure: success; mismatch aborts on the standard
+  `unique_id_mismatch` reason; connection error recovers.
+- options: defaults on a fresh entry (every key of the Goal 5 list);
+  stored values survive a save without changes; the entry reloads (count
+  setups) on change.
 - extension points: `_takeover_available()` false → `user` is a form, not
   a menu; a test subclass returning true → menu.
 - Patch `async_setup_entry` with `return_value=None` only in flow tests
@@ -194,7 +232,7 @@ B.3 harness (`fake_miniserver`, `mock_config_entry`), `entry.py`,
   options in prose voice; mention the removed options.
 - `docs/integration.md`: fill "Configuration" and "Configuration options"
   with the field tables (C.9 polishes).
-- `LIVE-CHECKS.md`: `LC-B.4-1`.
+- `LIVE-CHECKS.md`: `LC-I.B4-1` (from the draft in the row above).
 
 ## Out of scope
 
@@ -204,11 +242,10 @@ selective import (B.26), value links (B.27), legacy-event option (C.6).
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
-  live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
-  rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
-  needs its live-check id before code may rely on it.
+  live-check results. Never open, grep, `git show` or `git log -p` the code of
+  the legacy checkout and package listed in `AGENTS.md`, and never copy from
+  them or from a rewrite of them. A rule whose only witness is a legacy
+  implementation is [I]: it needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
 - `step_id` on every result; selectors for every field; no advanced mode.
@@ -225,10 +262,8 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py --report
-# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
-# suite on the pinned Home Assistant versions when they are present; anything below
-# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
+# HA matrix: CI runs min/latest/beta; the local floor venv is the one
+# documented in docs/development.md (README §4.6).
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 ```
 

@@ -53,7 +53,7 @@ uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or 
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.8-cover.md`.
-5. Owner-dependent items for this package: real hardware, **after merge** (`F#34` Gate stop and `LC-B.8-*` on the house: one Gate, one Jalousie; writes need the owner's explicit permission at the time): prepare everything and list in your report what the owner must run.
+5. Owner-dependent items for this package: real hardware, **after merge** (`F#34` Gate stop; the open cover questions are the spec ids — Gate position write `LC-R.5a-5`, window-stop `LC-A.10-2` — on the house: one Gate, one Jalousie; writes need the owner's explicit permission at the time): prepare everything and list in your report what the owner must run.
 
 **Clean room (WP-R §3).** You build from specifications, never from the code
 the integration replaces: `docs/spec/entities/*.md` (yours is named below),
