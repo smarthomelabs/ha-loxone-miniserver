@@ -16,8 +16,9 @@ cited line does not match, grep for the id** (`grep -n 'LC-R.5a-3' LIVE-CHECKS.m
 - **How writes are marked.** Anything that moves or changes a device — a
   Home Assistant service call, a raw command, an action taken in the Loxone
   app, and a physical press at the doorbell or a reader — is a write: the
-  step leads with **[WRITE ON HARDWARE — what it does]** and gives its exact
-  revert, or states that it self-reverts. Pure observation keeps its
+  actuating clause carries **[WRITE ON HARDWARE — what it does]** at the
+  point of actuation and gives its exact revert, or states that it
+  self-reverts. Pure observation keeps its
   *Read-only:* label; a *Writes:* line never downgrades a marked step.
 - **Gated writes.** Some write checks additionally need a condition before
   they can run at all: an integration build that does not exist yet (marked
@@ -546,8 +547,8 @@ done).**
      controller; revert: return it to `auto` afterwards]** Record `activeMode`/`currentMode` and the operating-mode
      state of one instance before, during and after setting heat once **from
      the Loxone app** (the app is the reference behaviour).
-  2. **[WRITE ON HARDWARE — `heat` write from HA; revert: back to `auto`,
-     which step 3 does]** From HA select `heat` on one heating-capable instance; compare reported
+  2. **[WRITE ON HARDWARE — `heat` write from HA; revert: return this
+     instance to `auto` (the section's done-rule)]** From HA select `heat` on one heating-capable instance; compare reported
      operating mode and controller behaviour against the app pass.
   3. **[WRITE ON HARDWARE — `cool` write from HA; revert: return to `auto`,
      which the step itself does]** Repeat for `cool` on a cooling-capable instance; return to `auto` and
@@ -622,10 +623,7 @@ Can also be done after implementation (sweep row #402).
   and attributes (`sensor.md` §4, `event.md` §2). Non-scalar payloads are
   currently discarded.
 - **Steps:** debug logging on; watch a `Tracker` control (e.g. the `sensors`
-  tracker an `Alarm` exposes) while its tracked items change (drive them if
-  they do not change on their own — **[WRITE ON HARDWARE — only in that it
-  arms/unarms whatever feeds the tracker; revert: restore the previous
-  state]**); compare the raw
+  tracker an `Alarm` exposes) while its tracked items change; compare the raw
   `entries` message with the sensor's `entries` attribute.
 - **Observe:** whether the comma-joined state and `entries`/`count`
   attributes match the raw payload; note the payload's actual shape (array
@@ -1051,13 +1049,11 @@ Entry: `LIVE-CHECKS.md:883`. Owned by WP-B.22 (camera/image). **Writes: no**
   visualisation credentials, whether it expires, and whether the alert
   image is JPEG/HEIC (`camera.md` §intercom, `image.md` §doorbell image).
 - **Steps:**
-  1. Take the URL from the alert push (no fresh push in the log? press the
-     bell once — **[WRITE ON HARDWARE — it rings the real bell;
-     self-reverting: the bell stops; answer or let it time out]**) and fetch it once in a browser on the
+  1. Take the URL from the alert push and fetch it once in a browser on the
      LAN, with and without credentials; note the content type and any
      expiry.
-  2. **[WRITE ON HARDWARE — it rings the real bell; self-reverting as in
-     step 1]** Press the doorbell, then open the camera and the image entity in the HA
+  2. **[WRITE ON HARDWARE — it rings the real bell; self-reverting: the bell
+     stops; answer or let it time out]** Press the doorbell, then open the camera and the image entity in the HA
      dashboard.
 - **Observe:** the camera streams; the image entity shows the snapshot;
   401 (needs auth) / 404 / expiry. **URLs may embed credentials — never
