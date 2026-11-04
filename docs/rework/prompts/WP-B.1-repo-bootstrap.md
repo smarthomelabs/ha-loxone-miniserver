@@ -252,11 +252,11 @@ release to PyPI (A.1/C.10).
 ## Verification
 
 ```
-uv sync --locked
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/build_strings.py --check
+uv sync --frozen
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/build_strings.py --check
 L=~/github/aioloxone/src
 D=~/Library/Caches/pyloxone
 PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0

@@ -185,7 +185,7 @@ contains no legacy reference. An agent can run it as written.
     grep -n -E '\b(110|18|38|53) (records|`light`|`sensor`)' docs/rework/prompts/WP-[BC].*.md   # nothing
     grep -n 'PARALLEL_UPDATES' docs/rework/prompts/WP-B.*.md          # matches foundation §3
     uv run --no-sync python ~/github/aioloxone/scripts/provenance/citations.py docs/rework/prompts --report-only
-    uv run prek run --all-files
+    uv run --frozen prek run --all-files
 
 ## Report
 

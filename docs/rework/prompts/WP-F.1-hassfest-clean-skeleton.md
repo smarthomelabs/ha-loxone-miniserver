@@ -107,11 +107,11 @@ Any change to `async_setup_entry`/`async_unload_entry` semantics, `tests/conftes
 
 ```
 uv sync --frozen
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/build_strings.py --check
-uv run prek run --all-files
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/build_strings.py --check
+uv run --frozen prek run --all-files
 # HA matrix: the lock (2026.10.4) above, plus the prebuilt 2026.11.0b0 runner
 # `pytest-ha2026.11b` named in docs/development.md "Local Home Assistant venvs":
 PYTHONPATH=<aioloxone src>:. <runner dir>/pytest-ha2026.11b -q

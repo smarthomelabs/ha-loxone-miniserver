@@ -112,7 +112,7 @@ interface strings themselves.
     grep -n 'last_bell\|/camera' docs/spec/entities/*.md     # nothing
     grep -n 'PARALLEL_UPDATES' docs/spec/entities/foundation.md
     uv run --no-sync python ~/github/aioloxone/scripts/provenance/citations.py docs/spec --report-only   # no new hits
-    uv run prek run --all-files
+    uv run --frozen prek run --all-files
 
 ## Report
 

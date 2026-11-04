@@ -389,12 +389,12 @@ uv run prek run --all-files                      # once A.1 has configured prek
 **Integration (`ha-loxone-miniserver`)**, from the worktree root:
 
 ```
-uv sync --locked                                 # phcc pinned to the HA floor (D2)
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/build_strings.py --check   # generated translations/icons up to date (B.1)
-uv run python scripts/check_coverage.py          # every module > 95 %, config_flow/diagnostics 100 % (B.2)
+uv sync --frozen                                 # phcc pinned to the HA floor (D2)
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/build_strings.py --check   # generated translations/icons up to date (B.1)
+uv run --frozen python scripts/check_coverage.py          # every module > 95 %, config_flow/diagnostics 100 % (B.2)
 
 # Local Home Assistant floor venv (HA and phcc preinstalled; aioloxone from
 # source, nothing installed). The venv's exact path, its phcc patch note and

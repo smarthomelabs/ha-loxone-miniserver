@@ -96,10 +96,10 @@ Library worktree:
 
 ```
 uv sync --locked --all-extras
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/check_coverage.py
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
@@ -109,12 +109,12 @@ Integration worktree (with `L` pointing at the library **worktree** until
 it is merged):
 
 ```
-uv sync --locked
-uv run pytest -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-uv run python scripts/build_strings.py --check
-uv run python scripts/check_coverage.py
+uv sync --frozen
+uv run --frozen pytest -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy
+uv run --frozen python scripts/build_strings.py --check
+uv run --frozen python scripts/check_coverage.py
 L=~/github/wt/aioloxone-B.24/src
 # below the recommended floor; only if D2 allows, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up

@@ -7,7 +7,7 @@ skills in `.agents/skills/` are the detail.
 
 ```bash
 uv sync --frozen               # creates .venv from uv.lock as committed (aioloxone from ../aioloxone, editable); plain `uv sync` can rewrite the protected uv.lock - a path dependency records the library's dev-group metadata there, and main carries more than when the lock was cut
-uv run prek install          # hooks: ruff, ruff-format, gitleaks, mypy, protected files, agent files, pytest-fast; generated files are checked in that subset (test_bootstrap.py::test_generated_files_are_current), not by a hook
+uv run --frozen prek install          # hooks: ruff, ruff-format, gitleaks, mypy, protected files, agent files, pytest-fast; generated files are checked in that subset (test_bootstrap.py::test_generated_files_are_current), not by a hook
 ```
 
 Requires Python >= 3.14.2 (Home Assistant 2026.10/2026.11 declare that
@@ -67,15 +67,15 @@ the documented flow uses them any more.
 ## Everyday commands
 
 ```bash
-uv run pytest -q                              # full suite + coverage (real hass fixture, fake Miniserver)
-uv run pytest tests/test_x.py -x -q
-uv run ruff check . && uv run ruff format --check .
-uv run mypy                                   # strict, configured in pyproject
-uv run python scripts/build_strings.py        # regenerate translations/icons from strings/ + icons/
-uv run python scripts/build_strings.py --check
-uv run python scripts/make_placeholder_brand.py   # regenerate placeholder brand art (D10)
-uv run prek run --all-files
-uv run python scripts/sync-agent-files.py     # after editing AGENTS.md
+uv run --frozen pytest -q                              # full suite + coverage (real hass fixture, fake Miniserver)
+uv run --frozen pytest tests/test_x.py -x -q
+uv run --frozen ruff check . && uv run --frozen ruff format --check .
+uv run --frozen mypy                                   # strict, configured in pyproject
+uv run --frozen python scripts/build_strings.py        # regenerate translations/icons from strings/ + icons/
+uv run --frozen python scripts/build_strings.py --check
+uv run --frozen python scripts/make_placeholder_brand.py   # regenerate placeholder brand art (D10)
+uv run --frozen prek run --all-files
+uv run --frozen python scripts/sync-agent-files.py     # after editing AGENTS.md
 ```
 
 Never install `pytest-home-assistant` next to
