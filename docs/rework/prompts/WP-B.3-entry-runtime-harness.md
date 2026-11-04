@@ -179,7 +179,8 @@ enabled-by-default free, improve it and say so in the report.
   `version` rendered by the library's `software_version_string` (the probe
   is the only firmware source; `msInfo` carries no firmware field on current
   firmware); `serial_number` = the serial; `name` from `msInfo.msName`;
-  `configuration_url` built from the entry's host/port/TLS.
+  `configuration_url` built from the entry's host/port/TLS; **no
+  `suggested_area`** (areas arrive via the option in B.4/B.5).
 - `custom_components/loxone_miniserver/takeover/__init__.py`:
   `async def async_adopt_if_needed(hass, entry) -> None: return None`
   with a docstring "filled by WP-C.3". `custom_components/loxone_miniserver/dynamic.py`:
