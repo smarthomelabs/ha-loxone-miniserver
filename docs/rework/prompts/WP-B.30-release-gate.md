@@ -200,7 +200,6 @@ uv run python scripts/check_coverage.py --report
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker runs
 # nothing outside this worktree changes: the report states that the legacy
 # project was never opened (WP-R §3), and the provenance job’s citations check runs next.
