@@ -37,6 +37,51 @@ What stays, delivered: deliverable 1 (J-8, below), deliverable 5 + the
 skills half of 4 (J-10), deliverable 7 (J-15, README-G.4.md, no change
 pending the owner's choice).
 
+### 0.1 Orchestrator cross-check (same day, after the first report commit)
+
+The orchestrator verified library G.5 independently and asked for a scope
+audit against two facts. Re-measured with its own commands:
+
+* `git show 262d35b --stat` → exactly the four files the orchestrator
+  names; the merge diff holds **zero** push/tag-rule lines
+  (`grep -icE 'publish|global.option|no-pager|-P '` over the merge diff → 0).
+  The gates comment, `parity.sh`, `PARITY.sha256` and the `guard-parity`
+  hook exist only **inside** owner patch `18` — delivered, not applied.
+* `git ls-tree --name-only main docs/provenance/owner-patches/` → `01`–`18`
+  plus README and the three case scripts; **no `19-*` file exists in the
+  library**, in any form. Deliverable 1's library half was therefore never
+  a library-G.5 artifact to mirror: the package header ("writes
+  library-ready patch files here; the owner applies them in `aioloxone`")
+  and the queue line ("the library-ready push patch **this package writes**
+  is numbered `19`") assign its authoring to WP-G.4, and that is how it is
+  delivered — `docs/provenance/owner-patches/aioloxone/19-*.patch`, files
+  for the owner to apply in the library, nothing written or branched in
+  `~/github/aioloxone` by this package (`git -C ~/github/aioloxone
+  branch --list '*G.4*'` shows only pre-existing branches of other slugs —
+  `wp/G.4-gate-hardening`, `review/G.4-findings{,-b}` — none created here).
+* G.5's own report confirms the state both ways: *"Nothing under
+  `scripts/guard/`, `.pre-commit-config.yaml` or the agent configs differs
+  from `main` on either branch"*. **Apply-order dependency, explicitly:
+  no guard change is live in either repository today. The guards only
+  become what this report tests when the owner applies, in order — library:
+  `05 06 07 08 15 16 18` then `19` + `19-cases`; integration: the
+  README-G.4.md list, then `05 06 07i 08i 15 16 18i` (from the **unmerged**
+  branch `wp/G.5-cross-repo-guard-parity`), then
+  `G.4-guard-push-global-options.patch` — with `19` and its mirror in the
+  same owner session (one `PARITY.sha256`).**
+
+Two observations from the shared checkouts, reported and not touched (this
+package writes to neither):
+
+* the library shared checkout carries an **untracked
+  `scripts/guard/PARITY.sha256`** — not created by this package (no command
+  here wrote to `~/github/aioloxone`; all library reads were `git show` /
+  archives / temp-dir scratch copies). Its origin belongs to the owner or
+  an earlier runner; it should be removed or explained before applying
+  patch `18`, which creates that file (`already exists in working
+  directory`).
+* this repository's shared checkout and the library's are otherwise clean.
+
 ## 1. What changed on this branch
 
 | File | Change |
