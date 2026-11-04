@@ -4,7 +4,7 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/C.6-compat-shims` off `main` |
-| Depends on | WP-C.3 (taken-over entries exist, `adopted_at` in the phase data), WP-B.28 (the new services the aliases forward to), WP-B.4 (the options flow that hosts the one added field), WP-B.16 (the shared NFC strip), WP-B.25 (the area pass `sync_areas` invokes), all merged; library gate **CG-F12-2** (secured commands) implemented on library `main` |
+| Depends on | WP-C.3 (taken-over entries exist, `adopted_at` in the phase data), WP-B.28 (the new services the aliases forward to), WP-B.4 (the options flow that hosts the one added field), WP-B.16 (the shared NFC strip), WP-B.25 (the area pass `sync_areas` invokes), all merged; library gates **CG-F12-2** (secured commands) and **CG-F12-8** (the NFC states behind B.16's strip) applied to `contract.md` and implemented on library `main` |
 | Runs in parallel with | C.5, C.9 (file-disjoint); this WP **owns `takeover/shims.py`** — C.4 imports its removal API and never writes that file |
 | Size | M (≈ 1.5 days) |
 | Owner | decision **D11** (default on for taken-over entries, one minor release, then a deprecation issue). If unanswered, use it and say so |

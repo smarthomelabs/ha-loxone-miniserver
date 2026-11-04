@@ -1,6 +1,6 @@
 # Run WP-B.26: Unsupported controls, selective import, supported-blocks page
 
-Repo `ha-loxone-miniserver` · wave 9a · depends on B.4, B.5 · size M · owner marks: D18
+Repo `ha-loxone-miniserver` · wave 9a · depends on B.4, B.5 + library CG-F12-9 · size M · owner marks: D18
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.26, Unsupported controls, selective import, supported-blocks page.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.4, B.5, A.15 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.4, B.5 must already be merged on `main`. Additionally, the library items **CG-F12-9** (the serialisation redaction hook) must be applied to `contract.md` and implemented on library `main` (AGENTS.md rule 3; "WP-F.12 merged" alone is not a gate). Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):

@@ -1,6 +1,6 @@
 # Run WP-B.22: camera and image (intercom)
 
-Repo `ha-loxone-miniserver` · wave 8 · depends on B.5, A.6, A.10 · size M · owner marks: volunteer hardware
+Repo `ha-loxone-miniserver` · wave 8 · depends on B.5, A.6, A.10 + library CG-F12-3 and LC-F.12-5 · size M · owner marks: volunteer hardware
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.22, camera and image (intercom).
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.5, A.10, A.6 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.5, A.10, A.6 must already be merged on `main`. Additionally, the library items **CG-F12-3** (`fetch_file`, `MAX_FETCH_BYTES`, `file_fetch_url`) must be applied to `contract.md` and implemented on library `main` (AGENTS.md rule 3; "WP-F.12 merged" alone is not a gate). Library live check `LC-F.12-5` must be recorded; until both land the **image goal is blocked** (build the camera half, report the block). Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):

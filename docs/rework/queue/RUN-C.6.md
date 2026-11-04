@@ -1,6 +1,6 @@
 # Run WP-C.6: Compatibility shims: service aliases and legacy events
 
-Repo `ha-loxone-miniserver` · wave 10 · depends on C.3, B.28 · size M · owner marks: D11
+Repo `ha-loxone-miniserver` · wave 10 · depends on C.3, B.4, B.16, B.25, B.28 + library CG-F12-2 · size M · owner marks: D11
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-C.6, Compatibility shims: service aliases and legacy events.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** C.3, B.28 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** C.3, B.28, B.4 (options flow), B.16 (the shared NFC strip) and B.25 (the area pass) must already be merged on `main`. Additionally, the library items **CG-F12-2** (secured commands) and **CG-F12-8** (the NFC states behind B.16's strip) must be applied to `contract.md` and implemented on library `main` (AGENTS.md rule 3; "WP-F.12 merged" alone is not a gate). Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):

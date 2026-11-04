@@ -1,6 +1,6 @@
 # Run WP-B.24: lock and valve
 
-Repo `ha-loxone-miniserver` · wave deferred (post-1.0) · depends on B.5, A.10, A.12 · size S · owner marks: owner schedules (needs aioloxone WP-F.12 irrigation spec)
+Repo `ha-loxone-miniserver` · wave deferred (post-1.0) · depends on B.5, A.10, A.12 + the library irrigation lane implemented on `main` + library LC-F.12-1 · size S · owner marks: owner schedules
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.24, lock and valve.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.5, A.10, A.12 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.5, A.10, A.12 must already be merged on `main`, **and** the library's irrigation lane must be implemented on library `main` (`controls/irrigation.md` applied to `contract.md`, the `Irrigation` model and builders — names published by the lane, not invented here) with library live check `LC-F.12-1` recorded. Until then this card stays parked: run it only when the lane is merged. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):
