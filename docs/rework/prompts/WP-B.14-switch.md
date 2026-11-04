@@ -19,8 +19,7 @@ cd ~/github/wt/ha-loxone-miniserver-B.14
 
 Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 `.agents/skills/ha-testing/SKILL.md`, `.agents/skills/loxone-protocol/SKILL.md`,
-and in this repository:
-`docs/rework/research/01-current-state-audit.md` §1.3 and §4.3,
+and in this repository: `docs/spec/entities/switch.md`, and
 `docs/rework/research/04-loxone-protocol-and-features.md` §3.7 (Switch,
 TimedSwitch) and §3.6 (IntercomV2).
 
@@ -28,8 +27,10 @@ TimedSwitch) and §3.6 (IntercomV2).
 
 1. Every Loxone control `switch.md` §1 lists becomes a `switch`, with the same
    unique id and entity id: `Switch`, `TimedSwitch`,
-   the IntercomV2 mute, the IRoomControllerV2 comfort override and the
-   LightControllerV2 presence switch.
+   the IntercomV2 mute, the IRoomControllerV2 comfort override, the
+   LightControllerV2 presence switch and the audio-zone presence-simulation
+   switch (created only when the zone's presence permission allows it —
+   `switch.md` §2, `media_player.md` §3).
 2. State is `unknown` until the Miniserver reports it; a turn-on or
    turn-off never sets the state optimistically.
 3. Commands go through the B.5 command decorator: a refused, locked or
@@ -70,9 +71,11 @@ legacy names — reproduce it byte for byte. Where it leaves naming, icons or
 enabled-by-default free, improve it and say so in the report.
 ### Research
 
-- R1 §4.3 (unique-id formats), R8 §3 (keep them verbatim, D16).
-- R4 §3.7: TimedSwitch `isStairwayLs`; a remaining-time sensor is a
-  sensor (B.11), not part of this WP.
+- `storage-layout.md` §3 (unique-id formats — keep them verbatim; R8 §3).
+- R4 §3.7: TimedSwitch `isStairwayLs`. The countdown values are **switch
+  attributes** here (remaining `deactivationDelay` + configured total
+  `deactivationDelayTotal`, remaining absent when off) — **not** B.11 sensors
+  (`switch.md` §2/§3); B.11 has no such row.
 
 ### Code from earlier WPs
 
@@ -89,7 +92,8 @@ enabled-by-default free, improve it and say so in the report.
 - `custom_components/loxone_miniserver/switch.py`: `SCHEMAS` entries and
   one `LoxoneSwitchEntity(LoxoneEntity, SwitchEntity)` driven by
   descriptions with `is_on_fn`, `turn_on_cmd`, `turn_off_cmd`;
-  `PARALLEL_UPDATES = 1`.
+  `PARALLEL_UPDATES = 1` (`foundation.md` §3: the switch platform sends
+  commands, so it updates serially).
 - `strings/en/switch.json` (translation keys `comfort_override`,
   `presence_detection`, `mute`), `icons/switch.json`; run
   `scripts/build_strings.py`.
@@ -101,22 +105,34 @@ enabled-by-default free, improve it and say so in the report.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Switch on/off by `on`/`off`, state `active` | D | Structure File v17, Switch | `aioloxone.controls.inputs.Switch` | – |
-| TimedSwitch: `on` = permanently on (`deactivationDelay` −1), `pulse` = start the countdown, `off` = off; state on iff `deactivationDelay != 0`. `turn_on` sends `pulse` (`switch.md` §2 keeps it for parity) and a stairwell switch (`isStairwayLs`) ignores `pulse` while permanently on — document that | D | Structure File v17 p.133 (TimedSwitch); `switch.md` §2 | `TimedSwitch` builder in A.9 | – (`LC-B.14-1` only if you deviate from `pulse`) |
-| IntercomV2 mute `mute/1` / `mute/0`, state `muted` | D | Structure File v17, IntercomV2 (R4 §2.13) | `IntercomV2` builder | `F#17` (intercom row) carried over |
-| Comfort override switch semantics | I | `switch.md` §2 is the only witness; no room controller in the house | `aioloxone.controls.climate` helper named in A.11 | carry the `F#26`/`F#27` reference |
-| LCV2 `presence/on`/`presence/off` | D | R4 §3.1 | `LightControllerV2` builder | – |
-| A command reply never proves the switch moved | O | R4 §2.8 | B.5 read-back | – |
+| Wire commands and states are lowercase `on`/`off`; the Miniserver matches case-insensitively | [D]/[O] | `switch.md` §2 | – | – |
+| Switch state `active`, commands `on`/`off` | D | Structure File v17; `switch.md` §1/§2 | `aioloxone.controls.inputs.Switch` | – |
+| TimedSwitch: state from the countdown via `timed_switch_is_on` (`0` off, `−1` permanently on — a real value, not "no value", anything else running); **turn-on per `isStairwayLs`**: true → `pulse`, false → `on` (`pulse` on such a block **turns it off**), detail missing → **refuse** with a translated error naming the detail; turn-off `off` in every branch | D + [I] refusal branch | Structure File v17 p.133; `switch.md` §2 | A.9 `TimedSwitch` builders | `LC-F.8-3` |
+| TimedSwitch countdown: remaining + total are **attributes**, remaining absent when off | D | `switch.md` §2/§3 | states | – |
+| Comfort override: on **only** when an `overrideEntries` entry carries the comfort reason (**3**) — a non-empty list is not enough; turn-on `override/{comfortId}` (comfort id from `details.timerModes`, documented comfort id `1` when there is no list), turn-off `stopOverride` | D + [I] reason filter | `switch.md` §2 | A.11 override helpers | `LC-A.11-1`/`LC-A.11-5`, carry `F#26` |
+| LCV2 presence: on when **bits 0 and 1** of the permission bitmask are set (not bit 1 alone); write `presence/on`/`presence/off` at the **control** address | D | Structure File v17 p. 97; `switch.md` §2 | lighting presence decoder | – |
+| Zone presence-simulation switch only when `AudioZoneV2.presence_allowed` (same both-bits rule) | D | `switch.md` §2 | `presence_command(enabled=…)` | – |
+| IntercomV2 mute `mute/1` / `mute/0` at the control address, state `muted` | D | Structure File v17; `switch.md` §2 | `IntercomV2` builder | `F#17` (intercom row) carried over |
+| A command reply never proves the switch moved | O | `foundation.md` §4 | B.5 read-back | – |
 
 ## Tests (real `hass` + fake Miniserver)
 
-Use the B.3 fixtures (`setup_integration`, `feed`, `sent_commands`) and the
-frozen fixture `tests/fixtures/LoxAPP3.json`.
+Use the B.3 fixtures (`setup_integration`, `loxone_harness` with
+`harness.push`/`harness.sent`) and the frozen fixture
+`tests/fixtures/LoxAPP3.json`.
 
-- Each of the five fixture switches: `unknown` after setup; `feed` its state
+- Each fixture switch: `unknown` after setup; `harness.push` its state
   uuid → `on`/`off`; `hass.services.async_call("switch", "turn_on", {...},
-  blocking=True)` sends the exact wire command; the state stays as it was
-  until a fed value changes it.
+  blocking=True)` sends the exact **lowercase** wire command; the state
+  stays as it was until a pushed value changes it.
+- TimedSwitch all three branches: `isStairwayLs` true → `pulse`; false →
+  `on` (never `pulse`); detail missing → refusal naming the detail. A
+  `−1` reading is on. Remaining/total attributes present while running,
+  remaining absent when off.
+- Comfort override: entries with only reason 1 → off; an entry with
+  reason 3 → on; turn-on sends `override/{comfortId}` with the id from
+  `timerModes` (or `1` when there is no list); turn-off `stopOverride`.
+- LCV2 presence: only bit 1 → off; bits 0+1 → on.
 - A locked control (`jLocked` with `locked: 1`, via an overlay
   `tests/fixtures/controls/B.14.json`) raises the translated
   `ServiceValidationError` and sends nothing.
@@ -125,30 +141,30 @@ frozen fixture `tests/fixtures/LoxAPP3.json`.
 - `snapshot_platform` for the switch platform alone.
 - Parity: `tests/parity/test_parity.py` passes with the pending file gone.
 - **Non-vacuity proof:** set the state optimistically in `turn_on`, swap
-  `mute/1` and `mute/0`, and change the override unique-id suffix to
-  `-override`; each must fail a named test. Record commands and failures
-  in the commit bodies.
+  `mute/1` and `mute/0`, send `pulse` regardless of `isStairwayLs`, read
+  the override switch on for any non-empty entry list, and change the
+  override unique-id suffix to `-override`; each must fail a named test.
+  Record commands and failures in the commit bodies.
 
 ## Documentation
 
 - `CHANGELOG.md` `## Unreleased`: one prose line.
-- `LIVE-CHECKS.md`: `LC-B.14-1` only if you change the TimedSwitch turn-on
-  command from `pulse`. Note: the legacy integration sent `On`/`Off`
-  capitalised for `Switch`; commands are
-  case-insensitive [O] (R4 §2.1), so lower case is fine.
+- `LIVE-CHECKS.md`: `LC-F.8-3` already carries the open TimedSwitch
+  questions — reference it, do not file a new one. Commands are lowercase
+  `on`/`off`; the Miniserver matches them case-insensitively [O], so
+  lowercase is the only spelling this platform writes.
 
 ## Out of scope
 
-The TimedSwitch remaining-time sensor (B.11), the alarm motion switch
-(`dismv`, follow-up after B.20), Jalousie sun automation (B.17), any new
-switch beyond parity.
+The alarm motion switch (`dismv`, follow-up after B.20), Jalousie sun
+automation (B.17), any new switch beyond parity. (The TimedSwitch
+countdown lives **here** as attributes — there is no B.11 sensor for it.)
 
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  checkout and package listed in `AGENTS.md`, and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
@@ -171,17 +187,15 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
-# suite on the pinned Home Assistant versions when they are present; anything below
-# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
+# HA matrix: CI runs min/latest/beta per the root CI workflow; the local venvs
+# named in docs/rework/prompts/README.md run this suite on the pinned Home
+# Assistant versions when they are present.
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 
 ## Report
 
-README §4.8, plus: the five parity unique ids and their entity ids as
-produced. Note: the legacy integration sent the override as `override/1` /
-`stopOverride` and LCV2 presence to
-`<uuid>/presence` (`:411-415`); say which library builders replaced them.
+README §4.8, plus: every parity unique id and its entity id as produced,
+and which library builder writes each command (`pulse`/`on`/`off`,
+`override/{comfortId}`, `stopOverride`, `mute/1`/`mute/0`,
+`presence/on`/`presence/off`).
