@@ -10,6 +10,24 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The guard-parity owner patches of WP-G.5 (library findings G-13, G-17):
+  `07i-agent-config-read-denies.patch` (the library patch 07's read denies
+  written against this repository's agent config, its guard and plugin hunks
+  verbatim) and `08i-protected-files.patch` (patch 08 with CODEOWNERS
+  *appended to* the file `F.2-codeowners.patch` creates instead of created
+  over it — G-13 measured that rejection), byte-identical copies of the
+  library's guard patches `05`, `06`, `15` and `16`, and
+  `18i-guard-parity.patch` (`scripts/guard/parity.sh` + `PARITY.sha256`, the
+  same bytes the library ships, plus a `guard-parity` prek hook that hashes
+  the guard directory on every commit, so drift from the content both
+  repositories agreed on fails the next commit wherever it was caused).
+  `docs/provenance/owner-patches/README-G.5.md` carries the one full apply
+  order — F.2/F.3/G.3 then G.2/G.12, then `05 06 07i 08i 15 16 18i` —
+  measured end to end on a throw-away worktree of `5722f35`: with both
+  repositories' documented lists applied, the two `scripts/guard/`
+  directories are byte-identical (empty `diff -rq`), and
+  `NOTICE-clean-room.patch` is recorded as landed. Nothing in the shipped
+  integration changes: these are pending owner patches and their docs.
 - The CI follow-through of WP-G.3: `scripts/gitleaks_history.sh` (with
   `tests/test_gitleaks_history_script.py`) makes the `gitleaks-history` hook
   fail when a history scan read no commits instead of logging "0 commits
