@@ -83,3 +83,11 @@ Base of the queue: `894fd6c`. Times from `git log`.
 | 09:4x | G.4 | review dispatched (19-authorship adjudication, duplicate check, 13+patch full-order apply in scratch, non-vacuity re-run) | — | 3 |
 | 09:44 | G.4 | review green, MERGED `75cbdd4` (+ review `9795c37`): 19-authorship upheld on quoted prompt/queue text (library main has 01–18 only; `262d35b` carries zero push-rule lines); mirror vs library-19 diff bodies byte-identical; both library chains replayed clean in scratch; dropped-artifact grep empty, `scripts/guard/` byte-identical to library main, zero protected files in-tree; 24-patch full owner order replayed 24/24 clean; pytest 134/25, prek 0 failures, skills test re-proved non-vacuous | `REVIEW-G.4.md` | 3 |
 | 09:4x | ALL | **Queue complete, 9/9.** G.4 merged last; no packages parked; every first-pass red (G.11, G.12, G.13) recovered on its single re-run. Final gate re-run by the orchestrator on `main` (fresh sibling-worktree layout, library `main`): `uv run --frozen pytest -q` → **134 passed / 25 skipped**, `uv run --frozen prek run --all-files` → **0 failures**. | this file | — |
+
+## Post-queue: owner patch chain applied; two follow-up tasks (2026-11-04 evening)
+
+| Time | Task | Result | Artifact |
+|---|---|---|---|
+| ~21:1x | (owner) | owner applied the guard/patch chain on main (`44e1899` "chore: apply the owner patch chain; guards byte-identical with aioloxone"); AGENTS.md updated (thin `__init__`/`entry.py`/`runtime.py`/`devices.py` map for B.3; `--frozen` commands official) | main |
+| 21:2x | probe | **HA 2026.11.0 FINAL is on PyPI.** phcc (git main + 0.13.375) still pins 2026.10.4 → owner's stop rule fires for the phcc path; upstream (commits 2026-11-03) declares phcc **broken** and points to core's new **`pytest-homeassistant`** (PyPI 0.1.3) — switch-over gate became a MIGRATION. Runner dispatched on `probe/ha-2026-11-0`: stop phcc path with evidence, trial the core package in a scratch venv with detached library-main sibling, write `PROBE-ha-2026-11.0.md` incl. switch-over checklist delta and B.3 needs | — |
+| 21:2x | runbook | runner dispatched on `docs/live-check-runbook`: `docs/live-checks/owner-runbook.md` from LIVE-CHECKS.md (LC-R.5a-*, open F# rows, LC-I.*), blocking first, goal/steps/observe/record/unblocks per check, instructions-only, no secrets | — |
