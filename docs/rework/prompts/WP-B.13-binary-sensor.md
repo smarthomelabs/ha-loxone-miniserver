@@ -4,7 +4,7 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.13-binary-sensor` off `main` |
-| Depends on | WP-B.5, WP-A.9, WP-A.10 (merged) |
+| Depends on | WP-B.5, WP-A.9, WP-A.10 (merged) · **WP-B.12 merged first** — queue order per `RUN-B.13` (nothing of B.12's output is consumed; the order is the queue's, not a data dependency) |
 | Runs in parallel with | all other platform WPs |
 | Size | M (≈ 1.5 days) |
 | Owner | none (no InfoOnlyDigital, SmokeAlarm, PresenceDetector or WindowMonitor in the house); volunteers for F#16, F#23, F#24 |
@@ -179,7 +179,7 @@ hold one); `LIVE-CHECKS.md` carry F#16, F#24, F#28 and references to
 Window-monitor counters and position sensors (B.11), Jalousie safety /
 problem sensors (post-1.0 unless trivial: list them as follow-ups), alarm
 level (B.20/B.16), Wallbox2/PowerUnit binary states (**not in 1.0**, see
-`binary_sensor.md` — this package does not wait for or read B.12).
+`binary_sensor.md` — this package does not read B.12's outputs; it still merges after B.12 per the `RUN-B.13` queue order).
 
 ## Rules
 
