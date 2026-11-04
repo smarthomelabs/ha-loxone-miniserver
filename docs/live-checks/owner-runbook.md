@@ -13,6 +13,12 @@ cited line does not match, grep for the id** (`grep -n 'LC-R.5a-3' LIVE-CHECKS.m
   pushes. A check sends a command to hardware only when its section says
   **Writes: yes** — and then it sends exactly the commands listed there,
   nothing else.
+- **How writes are marked.** Anything that moves or changes a device — a
+  Home Assistant service call, a raw command, an action taken in the Loxone
+  app, and a physical press at the doorbell or a reader — is a write: the
+  step leads with **[WRITE ON HARDWARE — what it does]** and gives its exact
+  revert, or states that it self-reverts. Pure observation keeps its
+  *Read-only:* label; a *Writes:* line never downgrades a marked step.
 - **Gated writes.** Some write checks additionally need a condition before
   they can run at all: an integration build that does not exist yet (marked
   *"needs a B.x build"*), a device the current installation does not have
@@ -204,11 +210,14 @@ installation had none, so this stays open until one is reachable.
   (automatic cooling) for `off`.
 - **Steps:**
   1. Turn on debug logging.
-  2. Read-only first: watch `mode`, `serviceMode` and the comfort temperature
+  2. First — **[WRITE ON HARDWARE — the app drives the room controller
+     (HVAC); revert: put it back to automatic, as step 3 asks]** — watch
+     `mode`, `serviceMode` and the comfort temperature
      index while driving the controller from the Loxone app.
-  3. Then, from HA: set HVAC mode `off`, then `heat`, then a target
+  3. **[WRITE ON HARDWARE — HVAC mode and target-temperature writes from
+     HA]** Then, from HA: set HVAC mode `off`, then `heat`, then a target
      temperature. Put the controller back the way you found it
-     (automatic) afterwards.
+     (automatic) afterwards — that is the revert.
 - **Observe:** in the Loxone app — does `off` put the controller into
   "heating and cooling off", does `heat` return it to automatic heating, did
   the active comfort temperature change? In the log — any `Message not
@@ -228,7 +237,9 @@ Owned by WP-B.21. **Writes: yes (audio zone power).**
   command turns it on and off (`media_player.md` §2–3). The structure file
   lists `power` but no `on`/`off` command — expect this check to fail; the
   likely fix reads `power` and turns on with `play`.
-- **Steps:** from HA dev-tools call `media_player.turn_on` and
+- **Steps:** **[WRITE ON HARDWARE — the audio zone powers on/off; revert:
+  leave the zone in the power state you found it in]** from HA dev-tools call
+  `media_player.turn_on` and
   `media_player.turn_off` on a zone; watch the debug log for the outgoing
   command and the `power` / `playState` streams.
 - **Observe:** does the Loxone app agree the zone is on/off? Does the entity
@@ -246,7 +257,9 @@ Entry: `LIVE-CHECKS.md:95`. Owned by WP-B.21. **Writes: yes (audio).**
 - **Goal:** settle the mute read and the `volume_mute` write, including
   whether the flag is inverted (`media_player.md` §2–3). Per F#7's structure
   pass, `mute` is neither a documented state nor command.
-- **Steps:** call `media_player.volume_mute` with and without
+- **Steps:** **[WRITE ON HARDWARE — the zone mutes and unmutes; revert: leave
+  the zone unmuted (the app pass mutes and unmutes, so it self-reverts)]** call
+  `media_player.volume_mute` with and without
   `is_volume_muted` on a zone; mute and unmute the same zone in the Loxone
   app; watch the debug log for the stream(s) that carry mute.
 - **Observe:** which wire value changes exactly when the app mutes, and in
@@ -265,7 +278,9 @@ Entry: `LIVE-CHECKS.md:114`. Owned by WP-B.21. **Writes: yes (audio).**
   and in which streams (`media_player.md` §4) — it decides whether a source
   list ships. Favourites are probably `playZoneFav/{id}`; track metadata
   probably comes from the Audio Server, not the Miniserver.
-- **Steps:** play something from two different sources; switch the source in
+- **Steps:** **[WRITE ON HARDWARE — playback starts and the source changes;
+  revert: switch back to the first source in the app and leave the zone as
+  you found it]** play something from two different sources; switch the source in
   the Loxone app and in HA; watch the debug log for the real payloads of
   `source`, `sourceList`, `favouriteList` and `metadata`. Record the real
   `states` / `details` keys of a live zone first.
@@ -292,9 +307,11 @@ command is sent from HA in the observation phase).
 - **Steps:**
   1. Debug logging on; subscribe to the intercom's output stream (and any
      `alertImage` push) — read-only.
-  2. Press the doorbell twice in a row, then three times quickly. Note the
+  2. **[WRITE ON HARDWARE — it rings the real bell; self-reverting: the bell
+     stops; answer or let it time out]** Press the doorbell twice in a row, then three times quickly. Note the
      timestamps, not just the values.
-  3. Subscribe to the event entity / `loxone_event`, press once, wait, press
+  3. **[WRITE ON HARDWARE — it rings the real bell; self-reverting as in
+     step 2]** Subscribe to the event entity / `loxone_event`, press once, wait, press
      twice quickly. Count the rings that arrive.
 - **Observe:** one `ring` per press with matching timestamps? Does `bell`
   drop to 0 briefly between presses, or is there a per-press pulse
@@ -319,7 +336,10 @@ override — a manual override of detection, not an HVAC/alarm actuation).
   1. Debug logging on; watch all status-word bits of one detector while you
      walk past it, while the room stays empty, and while the Loxone app shows
      "presence".
-  2. Then call the integration's presence-on/off service (or use the Loxone
+  2. **[WRITE ON HARDWARE — the presence override input turns detection
+     and/or lighting (which one is the very question); revert: send the
+     opposite value (`presence/off` after `presence/on`, or release the app
+     override)]** Then call the integration's presence-on/off service (or use the Loxone
      app's manual override) and observe.
 - **Observe:** one named bit is 1 exactly while the app shows presence; does
   `presence/on` do what the spec's `presence` control claims (detection or
@@ -340,11 +360,12 @@ commands).**
   what the app's "off" means, and how an off unit reports its level (0? `-1`?
   stale speed with expired timer?) (`fan.md` §stop/off, §levels).
 - **Steps:**
-  1. Debug logging on; watch `level`, `levelStat`, `boostLevelStat` and any
+  1. **[WRITE ON HARDWARE — the app changes the ventilation unit's
+     speed/off; revert: put it back to automatic in the app]** Debug logging on; watch `level`, `levelStat`, `boostLevelStat` and any
      running timer while you switch the unit off, to level 1, and to boost
      from the Loxone app.
-  2. From HA: set level 1, then "off"; confirm in the app that the unit stops
-     and returns to automatic afterwards.
+  2. **[WRITE ON HARDWARE — level and off writes from HA]** From HA: set level 1, then "off"; confirm in the app that the unit stops
+     and returns to automatic afterwards — that is the revert.
 - **Observe:** the app's agreement at each step; what level an off unit
   reports; whether a `Message not handled` appears (see the `Code 200`
   caveat — the state read-back decides).
@@ -365,10 +386,13 @@ reachable).**
   a self-close is reported through `actualPosition` or only
   `doorState`/`positionIndicator` (`cover.md` §gate, §position mapping).
 - **Steps:**
-  1. Read-only: with the Loxone app open the gate halfway and record
+  1. **[WRITE ON HARDWARE — a heavy moving part: the app opens the gate;
+     only with the gate's path clear and an app-stop reachable; revert: close
+     it again from the app]** With the Loxone app open the gate halfway and record
      `actualPosition`; note the value at fully closed and fully open, and
      which state changes during a self-close.
-  2. From HA: command a partly-open gate to a position and compare the
+  2. **[WRITE ON HARDWARE — a HA position command moves the gate; revert:
+     close it (or restore the position it was at)]** From HA: command a partly-open gate to a position and compare the
      physical result with the position asked for.
 - **Observe:** direction agreement; whether `actualPosition` tracks every
   move including self-close.
@@ -391,9 +415,12 @@ F#22**.
   whether colour writes are honoured at all (`light.md` §LightsceneRGB,
   `scene.md` §LightsceneRGB scenes).
 - **Steps:**
-  1. Read-only: call up scenes 1..n from the Loxone app and record the exact
+  1. **[WRITE ON HARDWARE — calling up scenes changes the lights; revert:
+     recall the previous scene]** Call up scenes 1..n from the Loxone app and record the exact
      value the `scene` state carries for each (is the first scene `0`?).
-  2. With a configured block: send the colour write the spec describes and a
+  2. **[WRITE ON HARDWARE — colour and scene-number writes to real
+     lights; revert: recall the previous scene / restore the previous
+     colours]** With a configured block: send the colour write the spec describes and a
      scene-number write; watch the lights, then `scene` / `color`.
 - **Observe:** where numbering starts; whether the writes execute or are
   silently ignored (a 200 proves nothing — read the lights and the state).
@@ -416,9 +443,11 @@ type string.** Entry: `LIVE-CHECKS.md:769`. Owned by WP-B.15 (button).
   1. Read-only: list **every distinct `Type` string** in a structure-file
      dump (this also settles the `EIBDimmer` question in `light.md` and
      feeds LC-R.5a-18) and copy the exact string of the up/down input.
-  2. Watch which states change when the physical rocker is pressed up vs
+  2. **[WRITE ON HARDWARE — whatever the physical rocker drives
+     (blinds/lamps) moves; self-reverting on release; nothing to undo]** Watch which states change when the physical rocker is pressed up vs
      down.
-  3. Press each HA button and confirm the attached blind/lamp moves in that
+  3. **[WRITE ON HARDWARE — the HA button pulses the wired output; revert:
+     stop/reverse from the app if something stays engaged]** Press each HA button and confirm the attached blind/lamp moves in that
      direction and only while pressed.
 - **Observe:** type-string match; direction match; `Message not handled` or
   wrong direction means the observed state names drive the fix.
@@ -440,9 +469,11 @@ a B.9 build; the observation half runs today.
 - **Steps:**
   1. Read-only: list every distinct `Type` string in the structure file
      (same dump as LC-R.5a-9).
-  2. On an AC control, set each mode from the Loxone app and record `mode`,
+  2. **[WRITE ON HARDWARE — the AC unit changes mode; revert: set the mode
+     back / set automatic]** On an AC control, set each mode from the Loxone app and record `mode`,
      `operatingmodes`, `fanspeeds` and `airflows` raw.
-  3. After implementation: switch modes from HA and confirm the app shows
+  3. **[WRITE ON HARDWARE — HA mode writes to the AC unit; revert: back to
+     automatic]** After implementation: switch modes from HA and confirm the app shows
      the same mode; confirm the fan/swing dropdowns match the app's lists.
 - **Observe:** spelling; each mode id vs the app's wording; whether the
   lists carry ids or plain names.
@@ -461,10 +492,12 @@ behind its flag).** Until it passes the controller light ships `ONOFF` only.
   sub-control's address dims the whole controller (`light.md` §1.1) — a name
   reading, never observed.
 - **Steps:**
-  1. Read-only: pick a controller with a master; watch the circuit
+  1. **[WRITE ON HARDWARE — moving the master dims every lit circuit; revert:
+     restore the previous master level]** Pick a controller with a master; watch the circuit
      `position` states and `activeMoods` while you move the master in the
      Loxone app — note whether every lit circuit follows.
-  2. Once B.6 offers the feature: from HA set the controller light to 40 %,
+  2. **[WRITE ON HARDWARE — controller brightness writes from HA; revert:
+     restore the level the controller was at]** Once B.6 offers the feature: from HA set the controller light to 40 %,
      then to 90 %, and read the circuit positions and the room.
 - **Observe:** every circuit follows the requested level (each within its own
   limits); the controller light's reported brightness follows the master.
@@ -485,7 +518,9 @@ WP-B.14 (switch). **Writes: yes (timer blocks — needs a B.14 build).**
 - **Steps:**
   1. Read-only: note `deactivationDelay`, `deactivationDelayTotal` and
      `isStairwayLs` on one block of each kind in the app.
-  2. With a B.14 build: turn on the stairwell block (expect the countdown to
+  2. **[WRITE ON HARDWARE — timer blocks turn on; revert: the stairwell
+     countdown ends on its own; switch the comfort block off again (it stays
+     permanently on until you do)]** With a B.14 build: turn on the stairwell block (expect the countdown to
      start or restart); turn on the comfort block (expect delay −1,
      permanently on); on a firmware that omits `isStairwayLs`, confirm HA
      refuses the turn-on with a named error and sends nothing.
@@ -507,12 +542,15 @@ done).**
   following the schedule — a write that silently does nothing until the next
   schedule event (`climate.md` §2).
 - **Steps:**
-  1. Read-only: record `activeMode`/`currentMode` and the operating-mode
+  1. **[WRITE ON HARDWARE — setting heat from the app drives the real
+     controller; revert: return it to `auto` afterwards]** Record `activeMode`/`currentMode` and the operating-mode
      state of one instance before, during and after setting heat once **from
      the Loxone app** (the app is the reference behaviour).
-  2. From HA select `heat` on one heating-capable instance; compare reported
+  2. **[WRITE ON HARDWARE — `heat` write from HA; revert: back to `auto`,
+     which step 3 does]** From HA select `heat` on one heating-capable instance; compare reported
      operating mode and controller behaviour against the app pass.
-  3. Repeat for `cool` on a cooling-capable instance; return to `auto` and
+  3. **[WRITE ON HARDWARE — `cool` write from HA; revert: return to `auto`,
+     which the step itself does]** Repeat for `cool` on a cooling-capable instance; return to `auto` and
      confirm the schedule resumes.
 - **Observe:** whether the HA write reproduces the app's observed code and
   behaviour; `auto` restores the schedule.
@@ -534,8 +572,9 @@ turn-on).**
   well as the documented strings `Rgb`/`Lumitech`/`TunableWhite`, and whether
   4000 K is a sensible cold-start white (`light.md` §4).
 - **Steps:** on a Miniserver that reports integer picker types, confirm each
-  is created as the right entity class; on any picker, turn it on from cold
-  (no prior temperature).
+  is created as the right entity class; on any picker — **[WRITE ON HARDWARE
+  — a lamp turns on from cold; revert: turn it off / back to its previous
+  state]** — turn it on from cold (no prior temperature).
 - **Observe:** entity class per integer type; the resulting white — plausible
   warm-neutral, inside the block's range?
 - **Record:** F#13's `**Result:**` bullet (`LIVE-CHECKS.md:168`).
@@ -548,7 +587,8 @@ turn-on).**
 
 - **Goal:** whether the STOP feature keeps `pause` as its substitute or is
   dropped from the feature list (`media_player.md` §3).
-- **Steps:** press stop on a media player entity during playback.
+- **Steps:** **[WRITE ON HARDWARE — playback pauses; revert: press play]**
+  press stop on a media player entity during playback.
 - **Observe:** playback stops, or only pauses where the user expects stop.
 - **Record:** F#14's `**Result:**` bullet (`LIVE-CHECKS.md:181`).
 - **Unblocks:** WP-B.21's STOP feature decision.
@@ -582,7 +622,10 @@ Can also be done after implementation (sweep row #402).
   and attributes (`sensor.md` §4, `event.md` §2). Non-scalar payloads are
   currently discarded.
 - **Steps:** debug logging on; watch a `Tracker` control (e.g. the `sensors`
-  tracker an `Alarm` exposes) while its tracked items change; compare the raw
+  tracker an `Alarm` exposes) while its tracked items change (drive them if
+  they do not change on their own — **[WRITE ON HARDWARE — only in that it
+  arms/unarms whatever feeds the tracker; revert: restore the previous
+  state]**); compare the raw
   `entries` message with the sensor's `entries` attribute.
 - **Observe:** whether the comma-joined state and `entries`/`count`
   attributes match the raw payload; note the payload's actual shape (array
@@ -606,14 +649,19 @@ short `pulse` on a door you can watch and re-lock; never hold a strike.**
 - **Steps:**
   1. Read-only: debug logging on; compare the structure file's intercom
      `states`/`subControls` against the fixture entries.
-  2. (a) Press the door-opener button once and watch the door: it must
+  2. (a) **[WRITE ON HARDWARE — a door strike energises; self-reverting: one
+     `pulse` releases and the strike re-locks on its own — never hold it
+     on]** Press the door-opener button once and watch the door: it must
      release once and re-lock on its own; the log shows one `pulse` on the
      output's uuid.
-  3. (b) Ring the bell; check the `Doorbell` event entity gets a new
+  3. (b) **[WRITE ON HARDWARE — the bell rings; self-reverting; the reboot
+     in this step is an owner-operated Miniserver restart that recovers by
+     itself]** Ring the bell; check the `Doorbell` event entity gets a new
      timestamp with `event_type: ring` exactly once per ring, and that a
      Miniserver reboot or reconnect while the bell is idle fires nothing.
-  4. (c) Press `Answer` while it rings; the bell stops.
-  5. (d) On an `IntercomV2`, toggle `Mute`; the block's Qb output follows
+  4. (c) **[WRITE ON HARDWARE — rings the bell, then answers the call from
+     HA; self-reverting: the call ends]** Press `Answer` while it rings; the bell stops.
+  5. (d) **[WRITE ON HARDWARE — the intercom mutes; revert: toggle back]** On an `IntercomV2`, toggle `Mute`; the block's Qb output follows
      and the switch reflects `muted`.
   6. (e) On an install upgraded from the legacy 0.10.x: the old output
      switches are gone, the log has one WARNING per switch, the repair issue
@@ -633,7 +681,9 @@ wired input).** Bundle with **LC-R.5a-9** (they say so themselves).
 - **Goal:** whether a rocker-side button press latches (`<side>On`, needing a
   state and `<side>Off` to release) or is momentary and acceptable as-is
   (`button.md` §2; the command words themselves are LC-R.5a-9).
-- **Steps:** with a real `UpDownDigital` control driving something
+- **Steps:** **[WRITE ON HARDWARE — the rocker command drives whatever the
+  input is wired to; revert: press the opposite button / release the latched
+  side (`UpOff`) from the app if it stays engaged]** with a real `UpDownDigital` control driving something
   observable (a scene output is fine), press the `Up` button once and watch
   the target; decide whether the LoxConfig expects a latch (second press
   must then send `UpOff`) or momentary is fine.
@@ -673,7 +723,10 @@ credential itself).
   happened" (currently a *change* of `codeDate`, which also fires once on
   (re)connect and misses same-granularity re-auths); the raw `deviceState`
   meaning (`sensor.md` §6, `event.md` §3).
-- **Steps:** debug logging on; authenticate at the reader; watch the
+- **Steps:** debug logging on; authenticate at the reader — **[WRITE ON
+  HARDWARE — access is granted at the real reader; self-reverting: the auth
+  event is momentary, nothing to undo; record nothing of the
+  credential]** — watch the
   `codeDate` stream's raw value and the Code Date sensor; check the auth
   event payload in the log. Also note what happens on a reconnect's initial
   push.
@@ -696,7 +749,9 @@ INCONCLUSIVE (two blocks had no scenes configured — see `LIVE-CHECKS.md:1584`)
   channels vs combined `color`), the channel/power command shapes
   (`red/<0-100>` …, `On`, `Off`), and the `sceneList`/`activeScene` shape
   (`light.md` §5, `select.md` §4).
-- **Steps:** on a **configured** block: turn on from HA with an rgb color,
+- **Steps:** on a **configured** block: **[WRITE ON HARDWARE — the light
+  turns on with an rgb colour and a scene is selected; revert: the step's own
+  turn-off, plus recall the previously active scene afterwards]** turn on from HA with an rgb color,
   with a plain power on, then turn off; watch the debug log for outgoing
   commands and the Miniserver's reaction; if the installation has scenes,
   select one from the `Scene` select (appears only when `sceneList` is
@@ -733,7 +788,9 @@ app, watch the physical result).**
   `8`/`16`/`4`, skipping motorised entries in favour of the cover, and the
   lock entity appearing only after a lock bit is seen (`binary_sensor.md`
   §4).
-- **Steps:** open, tilt and close a window; unlock / open / lock a lockable
+- **Steps:** **[WRITE ON HARDWARE — windows and a door move; revert: the
+  step ends with the window closed and the door locked — leave them
+  that way]** open, tilt and close a window; unlock / open / lock a lockable
   door; while doing so watch the `raw_state` attribute and the three
   entities of the contact; compare with the Loxone app.
 - **Observe:** `State` follows closed / tilted / open; the window binary
@@ -749,7 +806,8 @@ Owned by WP-B.11. **Writes: yes (change a "Status" block's status).**
 
 - **Goal:** how `iconAndColor` parses into an icon and a colour
   (`sensor.md` §3) — documented since 13.1, never observed live.
-- **Steps:** change the status of a "Status" block and watch the icon and
+- **Steps:** **[WRITE ON HARDWARE — a status display changes; revert: set
+  the status back]** change the status of a "Status" block and watch the icon and
   color attributes.
 - **Observe:** both follow the Loxone app.
 - **Record:** F#25's `**Result:**` bullet (`LIVE-CHECKS.md:413`) with one raw
@@ -764,7 +822,9 @@ reasons from the Loxone app.
 
 - **Goal:** the override-reason code → label table for codes 9–20 (taken
   from upstream #530 without a cited source) (`sensor.md` §4).
-- **Steps:** watch the `Override Reason` sensor while forcing a reason the
+- **Steps:** **[WRITE ON HARDWARE — room comfort is changed deliberately,
+  from the app; revert: cancel the pause timer / bring the device back
+  online]** watch the `Override Reason` sensor while forcing a reason the
   Loxone app names — e.g. start a pause timer, or take a room's device
   offline — and compare the app's wording with the sensor state.
 - **Observe:** the slug matches the app's wording for each forced reason;
@@ -780,7 +840,10 @@ Owned by WP-B.29 (cross-platform). **Writes: yes (one switch).**
 
 - **Goal:** the `jLocked` JSON parse and the generic entity's refusal for
   locked controls (`foundation.md` §5) — affects every platform's commands.
-- **Steps:** lock a switch in the Loxone app (long press > lock, with a
+- **Steps:** **[WRITE ON HARDWARE — the switch is locked in the
+  visualisation and an HA command is attempted (refusal is the expected
+  outcome); revert: the step's own unlock, then switch the control back to
+  its intended position if it moved]** lock a switch in the Loxone app (long press > lock, with a
   reason); watch its `locked` / `locked_by` / `lock_reason` attributes; try
   to switch it from Home Assistant; then unlock.
 - **Observe:** attributes follow; the HA command fails with "locked by the
@@ -799,13 +862,15 @@ plain turn-on per controller).**
   installation, but unverified as *commands*), that an empty `activeMoods`
   means manual mode, and what a plain `turn_on` does (`light.md` §2, §5, §6).
 - **Steps:**
-  1. Read-only: watch `activeMoods` and `activeMoodsNum` on one controller
+  1. **[WRITE ON HARDWARE — the app actions below (mood, off, circuit,
+     master) move real lights; revert: restore the previous mood/positions,
+     or let the moods stand]** Watch `activeMoods` and `activeMoodsNum` on one controller
      **with** a master and one **without** while: (a) selecting a mood in the
      Loxone app, (b) switching the controller off in the app, (c) changing
      one circuit directly, (d) moving the master. The HA light entity must
      match the real lamps at every step.
-  2. Command step: from HA a **plain** `light.turn_on` (no brightness, no
-     effect) on both controllers.
+  2. Command step: **[WRITE ON HARDWARE — the plain turn-on plays a mood on
+     the real lamps; revert: turn off / recall the previous mood]** from HA a **plain** `light.turn_on` (no brightness, no effect) on both controllers.
 - **Observe:** off in the app reads `off` in HA (note the off id the app
   reports — if not 0 or 778, record it); manual mode follows circuits first;
   the plain turn-on plays mood 777 (bright) — judged by what the lamps do,
@@ -824,7 +889,9 @@ TunableWhite plain turn-on.** Entry: `LIVE-CHECKS.md:489`. Owned by WP-B.6.
   says so, (b) what a plain TunableWhite turn-on does (`setBrightness/<last
   level>`), (c) whether the clamped 4000 K fallback is a sensible cold-start
   (`light.md` §4).
-- **Steps:** on the maintainer's house (sub-control lights enabled): from HA
+- **Steps:** on the maintainer's house (sub-control lights enabled): **[WRITE
+  ON HARDWARE — a lamp changes colour; revert: return it to its previous
+  colour/scene]** from HA
   set one RGB picker to **2200 K** (`light.turn_on` with
   `color_temp_kelvin: 2200`) and read the control's `color` state back. The
   TunableWhite half **needs another installation** — the house has no
@@ -846,13 +913,16 @@ Miniserver with a virtual text input — the maintainer's house has none.
 
 - **Goal:** whether the Miniserver URL-decodes the command path segment —
   i.e. whether a percent sign inside the value survives (`text.md` §3).
-- **Steps:** set the `text` entity once to `SET(Ap;Fav;4)` and once to
+- **Steps:** **[WRITE ON HARDWARE — text writes to a virtual input, then a
+  Loxone Config edit of the same block; revert: write the block's original
+  text back (read it first)]** set the `text` entity once to `SET(Ap;Fav;4)` and once to
   `a/b?c#d e`; read the block's `text` state back (Loxone app or
   Visualizer). Then change the text in Loxone Config and watch the entity
   follow.
 - **Observe:** the block holds both texts exactly as typed; or stores the
-  percent-encoded form literally (the Fail branch here has a second step:
-  send a raw `/` and `#` through the raw-command service and read back —
+  percent-encoded form literally (the Fail branch here has a second step —
+  **[WRITE ON HARDWARE — overwrites the same virtual input with a raw
+  command; revert: leave the original text in it at the end]** — send a raw `/` and `#` through the raw-command service and read back —
   owner judgment which tool to use, the entry names the raw-command
   service).
 - **Record:** F#31's `**Result:**` bullet (`LIVE-CHECKS.md:549`) with both
@@ -868,8 +938,12 @@ Needs hardware: an `IRoomControllerV2` — none in the maintainer's house.
 - **Goal:** which command the "Schedule" preset sends during an override
   (`stopOverride`) and outside one (`setOperatingMode/0`, which lifts a
   heat-only/cool-only restriction — never seen on hardware) (`climate.md` §1).
-- **Steps:** start an override from the Loxone app, select "Schedule" in HA.
-  Also read `operatingMode` before and after selecting "Schedule" while
+- **Steps:** **[WRITE ON HARDWARE — an override is started from the app and
+  "Schedule" in HA ends it (room comfort changes); revert: re-apply the
+  override if you want it]** start an override from the Loxone app, select "Schedule" in HA.
+  **[WRITE ON HARDWARE — selecting "Schedule" while already automatic sends
+  `setOperatingMode/0`, which lifts the heating-only restriction; revert: set
+  the controller back to automatic heating only in the Loxone app]** Also read `operatingMode` before and after selecting "Schedule" while
   already automatic with heating only.
 - **Observe:** the override ends and the operating mode is unchanged; note
   what `operatingMode` becomes in the already-automatic case (expected 0).
@@ -891,7 +965,9 @@ temporarily secured alarm.
   alarm's code field accepts — the default text field must arm with a code
   containing letters; the numeric keypad cannot even enter one
   (`alarm_control_panel.md` §4).
-- **Steps:** set a visualisation password with letters (on the test user);
+- **Steps:** **[WRITE ON HARDWARE — project security settings change and a
+  real alarm arms/disarms; revert: restore the original password and option,
+  and disarm immediately after arming (section safety note)]** set a visualisation password with letters (on the test user);
   arm away from the card with the default option; switch the option to
   `number` and confirm the keypad appears and a digits-only password still
   works. On the house, only the negative half: the unsecured alarm keeps
@@ -910,8 +986,10 @@ keep it in sight).**
 
 - **Goal:** whether a plain `stop` stops a moving Gate (it replaced an
   opposite-direction heuristic; never checked on hardware) (`cover.md` §3).
-- **Steps:** read-only first: watch `position` and `active` on the gate from
-  the state feed. Then start opening from the Loxone app, press Stop in Home
+- **Steps:** First watch `position` and `active` on the gate from
+  the state feed. **[WRITE ON HARDWARE — a gate starts moving and is stopped
+  mid-run; clear the path, keep it in sight; revert: none needed — the gate
+  stands where it stopped; open or close it fully afterwards]** Then start opening from the Loxone app, press Stop in Home
   Assistant while it moves, watch `position` and `active`.
 - **Observe:** the gate stops between the end positions; `active` clears and
   `position` settles where you stopped it. A reversal or a run-on to the far
@@ -951,10 +1029,13 @@ of F#5 — bundle sessions. **Writes: yes (volume, one `tts`).**
   1. Read-only: subscribe to one zone's stream with the player idle, playing
      and at minimum volume; write down the keys that appear and the
      volume-mode bitmask of each zone.
-  2. Turn the zone on/off from the Loxone app and check which key changes.
-  3. On an external-volume zone, set a volume from HA and see whether the
+  2. **[WRITE ON HARDWARE — the zone powers on/off from the app; revert:
+     leave it in its original power state]** Turn the zone on/off from the Loxone app and check which key changes.
+  3. **[WRITE ON HARDWARE — an absolute volume write to an external-volume
+     zone; revert: fix the volume from the app's stepper]** On an external-volume zone, set a volume from HA and see whether the
      app agrees.
-  4. Send one `tts` text; confirm the announcement is audible and wanted.
+  4. **[WRITE ON HARDWARE — one audible `tts` announcement; self-reverting:
+     it ends; use a harmless sentence]** Send one `tts` text; confirm the announcement is audible and wanted.
 - **Observe:** `power` exists and tracks the app; `-1` is the only sentinel;
   external-volume behaviour; `tts` effect.
 - **Record:** LC-R.5a-4's `**Result:**` bullet (`LIVE-CHECKS.md:881`).
@@ -970,10 +1051,13 @@ Entry: `LIVE-CHECKS.md:883`. Owned by WP-B.22 (camera/image). **Writes: no**
   visualisation credentials, whether it expires, and whether the alert
   image is JPEG/HEIC (`camera.md` §intercom, `image.md` §doorbell image).
 - **Steps:**
-  1. Take the URL from the alert push and fetch it once in a browser on the
+  1. Take the URL from the alert push (no fresh push in the log? press the
+     bell once — **[WRITE ON HARDWARE — it rings the real bell;
+     self-reverting: the bell stops; answer or let it time out]**) and fetch it once in a browser on the
      LAN, with and without credentials; note the content type and any
      expiry.
-  2. Press the doorbell, then open the camera and the image entity in the HA
+  2. **[WRITE ON HARDWARE — it rings the real bell; self-reverting as in
+     step 1]** Press the doorbell, then open the camera and the image entity in the HA
      dashboard.
 - **Observe:** the camera streams; the image entity shows the snapshot;
   401 (needs auth) / 404 / expiry. **URLs may embed credentials — never
@@ -1019,7 +1103,8 @@ message centre.** Entry: `LIVE-CHECKS.md:928`. Owned by WP-B.11 / WP-B.13.
 - **Steps:**
   1. Read-only: for each meter/percent control, record the state names,
      units and `details` the server pushes.
-  2. Trigger one warning and one error in the message centre; record the
+  2. **[WRITE ON HARDWARE — message injection; revert: resolve/clear the
+     message in the app]** Trigger one warning and one error in the message centre; record the
      pushed payload keys, plus one raw `changed` value (before and after
      triggering).
   3. After implementation: compare each entity's device class and unit with
@@ -1065,7 +1150,9 @@ an alarm — only a zone you can disarm immediately; disarm when done).**
   1. Restart HA with debug logging; note how long the alarm entity stays
      `unknown` before the first status arrives.
   2. Watch the entity through a restart and a network blip.
-  3. Try to arm a non-secured alarm; is the prompt acceptable? Disarm
+  3. **[WRITE ON HARDWARE — security state: an alarm zone arms; revert: the
+     step's own immediate disarm — use only a zone you can reset
+     immediately]** Try to arm a non-secured alarm; is the prompt acceptable? Disarm
      immediately after.
 - **Observe:** the `unknown` window's length; the prompt behaviour.
 - **Record:** LC-R.5a-12's `**Result:**` bullet (`LIVE-CHECKS.md:1070`) with
@@ -1082,8 +1169,12 @@ an alarm — only a zone you can disarm immediately; disarm when done).**
   action (0? unchanged 1? a separate value?) — it decides whether the
   dropdown snaps back or looks stuck (`select.md` §sun automation,
   `cover.md` §one-shot actions).
-- **Steps:** trigger the shade action from the Loxone app and watch the
-  blind's automation state before, during and after the move. Then choose
+- **Steps:** **[WRITE ON HARDWARE — the blind moves to the shade position;
+  revert: move the blind back where it was from the app]** trigger the shade action from the Loxone app and watch the
+  blind's automation state before, during and after the move. **[WRITE ON
+  HARDWARE — the HA `Shade` one-shot moves the blind again; revert: choose
+  your normal option (`Auto`/`Off`; restore the position if you want it
+  back)]** Then choose
   `Shade` in HA and read the entity once the blind has stopped.
 - **Observe:** the reported value; whether the option settles on `Off`/`Auto`
   without a timer.
@@ -1126,7 +1217,9 @@ restore the setpoint after).**
   1. Read-only: read one room controller's details and states; note whether
      any temperature limit or step appears; compare with the sliders Loxone
      Config and the app show for the same controller.
-  2. From HA try to set 5 °C and 40 °C; see whether the controller accepts,
+  2. **[WRITE ON HARDWARE — two setpoint attempts; the device is expected to
+     clamp or refuse; revert: set the setpoint back to its previous
+     value]** From HA try to set 5 °C and 40 °C; see whether the controller accepts,
      clamps or refuses.
 - **Observe:** limits present in the structure file? What the app enforces
   when they are absent.
@@ -1166,7 +1259,8 @@ active.** Entry: `LIVE-CHECKS.md:1132`. Owned by WP-B.6. **Writes: no**
 - **Goal:** whether `activeMoods` has a stable order (activation order,
   mood-list order, or arbitrary) — it decides which name the effect dropdown
   shows (`light.md` §6).
-- **Steps:** on a controller whose app mixes two moods at once, watch the
+- **Steps:** **[WRITE ON HARDWARE — activating the two moods in the app
+  changes the lights; revert: recall the previously active mood]** on a controller whose app mixes two moods at once, watch the
   `activeMoods` array across the two activations and note whether the later
   mood lands first or last.
 - **Observe:** stable, describable order (state it) or arbitrary (then the
@@ -1187,7 +1281,9 @@ set — not an HVAC command from HA).**
   1. Read-only: with an economy timer slot active, record
      `comfortTemperature`, `absentMinOffset`, `absentMaxOffset` and the
      reported target from the structure file and the pushed states.
-  2. In the Loxone app set an economy offset to a clearly positive value and
+  2. **[WRITE ON HARDWARE — an economy offset is set in the app (a project
+     setting, not an HVAC command from HA); revert: restore the original
+     offset value]** In the Loxone app set an economy offset to a clearly positive value and
      read back what the integration parses and re-renders.
 - **Observe:** deviation direction matches on both offsets.
 - **Record:** LC-I.G11-1's `**Result:**` bullet (`LIVE-CHECKS.md:1213`) with
@@ -1239,7 +1335,10 @@ physically/legacy-side, no HA command).
   §2), whether an envelope-level keepalive-ish key is present, whether
   weather/daytimer pushes appear there, and (K-14) whether the shim's
   `entry_id` is the legacy entry id.
-- **Steps:** on an install running the legacy integration, fire a state
+- **Steps:** on an install running the legacy integration, **[WRITE ON
+  HARDWARE — a state change is fired physically/legacy-side and an NFC
+  authentication grants access at a real reader — no HA command; the auth
+  event is self-reverting; switch the state change back]** fire a state
   change and an NFC authentication while an automation traces the two event
   types; save one sample of each payload. **Redact after capture:** every
   NFC credential state, user names and non-label text-state content; keep
@@ -1258,7 +1357,8 @@ physically/legacy-side, no HA command).
 - **Goal:** whether pushed `volume` and `volume/{v}` share one 0–100 scale
   and `maxVolume` (16.1+) is *not* a rescaling ceiling (`media_player.md`
   §4).
-- **Steps:** set a zone whose `maxVolume` is below 100 to full volume from
+- **Steps:** **[WRITE ON HARDWARE — full-volume writes to a real zone, from
+  the app and from HA; revert: restore the zone's previous volume]** set a zone whose `maxVolume` is below 100 to full volume from
   the Loxone app and from Home Assistant; watch the `volume` stream and the
   outgoing command.
 - **Observe:** the same number round-trips and the app agrees with the card;
@@ -1274,7 +1374,9 @@ reboot and a Config change are yours to do).
 
 - **Goal:** which bits a real reader ever sets and how often the state is
   pushed — decides `sensor.md` §6's shape (`sensor.md` §6).
-- **Steps:** watch the raw `deviceState` across a reader reboot and after
+- **Steps:** **[WRITE ON HARDWARE — a reader reboot and disabling the NFC
+  part in Config; revert: re-enable the NFC part and leave the reader
+  online]** watch the raw `deviceState` across a reader reboot and after
   disabling the NFC part in Config.
 - **Observe:** only the offline bit moves in normal life (→ online/offline +
   flags attribute), or other bits carry the useful signal (→ flag sensor).
@@ -1306,7 +1408,9 @@ detector self-test is your judgment call; never test real smoke).
   setup) or only with an alarm (entity appears on the first bit)
   (`binary_sensor.md` §3).
 - **Steps:** with debug logging, watch one detector block at idle, during a
-  test alarm and after leaving service mode.
+  test alarm (**[WRITE ON HARDWARE — the self-test sounds a real detector;
+  your judgment call; self-reverting: leave the test/service mode and it goes
+  silent; never test real smoke]**) and after leaving service mode.
 - **Observe:** arrival timing of `alarmCause`; whether two bits ever arrive
   together.
 - **Record:** LC-I.F9-4's `**Result:**` bullet (`LIVE-CHECKS.md:1393`).
@@ -1379,7 +1483,8 @@ scenarios; the connection rows depend on `aioloxone` transport behaviour.
 
 - **Goal:** after a Miniserver restart, entities go `unavailable` then
   return to their true state, never flicking through a wrong one.
-- **Steps:** reboot the Miniserver (the Loxone app can do it,
+- **Steps:** **[WRITE ON HARDWARE — the Miniserver restarts and everything
+  on it drops; self-reverting: it finishes booting]** reboot the Miniserver (the Loxone app can do it,
   `LIVE-CHECKS.md:1468–1469`); watch the entity states through the outage.
 - **Observe:** `unavailable` → true state; no intermediate wrong value.
 - **Record:** one dated line under the Regression sweep table (or the
@@ -1393,7 +1498,9 @@ scenarios; the connection rows depend on `aioloxone` transport behaviour.
 
 - **Goal:** commands reach only the intended one; reloading one entry leaves
   the other's entities alone.
-- **Steps:** with both entries loaded, send one command to a device on each
+- **Steps:** **[WRITE ON HARDWARE — one command to a device on each
+  Miniserver, plus a config-entry reload in HA; revert: return each device to
+  its previous state afterwards]** with both entries loaded, send one command to a device on each
   and confirm only the target reacts; reload one config entry; check the
   other's entities are untouched (states, availability).
 - **Observe:** no cross-talk, no reload-side churn.
@@ -1420,7 +1527,8 @@ scenarios; the connection rows depend on `aioloxone` transport behaviour.
 
 - **Goal:** the connection survives a Miniserver reboot without a Home
   Assistant restart.
-- **Steps:** reboot the Miniserver from the Loxone app and watch Home
+- **Steps:** **[WRITE ON HARDWARE — the Miniserver restarts; self-reverting:
+  it finishes booting]** reboot the Miniserver from the Loxone app and watch Home
   Assistant recover on its own (the same run exercises #475).
 - **Observe:** entities become available again without touching HA; note one
   availability-loss/recovery log pair at info, nothing spammier.
@@ -1436,7 +1544,8 @@ scenarios; the connection rows depend on `aioloxone` transport behaviour.
   option names — text field (default) or numeric PIN pad (`number`) — and
   arms with a lettered password through the field.
 - **Steps:** per F#33's safety note (a zone you can reset; disarm after):
-  flip the option, check the card's input, arm with each password form.
+  **[WRITE ON HARDWARE — the alarm arms with each password form; revert: the
+  step's own disarm after each arm, plus restore the option afterwards]** flip the option, check the card's input, arm with each password form.
 - **Observe:** input matches the option; lettered password arms through the
   text field.
 - **Record:** dated line under the sweep table + F#33's result.
@@ -1461,7 +1570,8 @@ scenarios; the connection rows depend on `aioloxone` transport behaviour.
 `LIVE-CHECKS.md:1464`.
 
 - **Goal:** an RGB light can be turned on with brightness in one call.
-- **Steps:** from HA dev-tools call `light.turn_on` with an rgb color and a
+- **Steps:** **[WRITE ON HARDWARE — a light turns on with colour and
+  brightness; revert: turn it off / back to its previous state]** from HA dev-tools call `light.turn_on` with an rgb color and a
   brightness in a single call; watch the light.
 - **Observe:** the light comes on at the asked brightness (read the state
   back — `Code 200` caveat).
