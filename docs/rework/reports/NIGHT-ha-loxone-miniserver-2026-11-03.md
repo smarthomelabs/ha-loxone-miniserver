@@ -46,3 +46,28 @@ Base of the queue: `894fd6c`. Times from `git log`.
 | 02:2x | G.4 | dependency re-check at wave-3 start: aioloxone STILL has no `wp/G.5` branch (library main `df26724`) — G.4 stays **BLOCKED**, not started | — | 3 |
 | 03:11 | G.2 | reported green: `ea62b4c` on `wp/G.2-verification-and-library-pin` (8 commits, 101 files, deps G.13+G.14 verified merged); `check-aioloxone-ref.sh --path` + `check_uv_sources.py` (12 new tests, both non-vacuity-proven); per-package pin layout + 90-file `--frozen` sweep; **2 owner patches** (`G.2-agents-md.patch` superseding/deleting `F.5-agents-md.patch`, `G.2-prek-uv-sources.patch`); declares `G.12-wp-b1-venv-line.patch` superseded; pytest 129/25 + floor runner 130/24, prek 16/16 | branch for review | 3 |
 | 03:1x | G.2 | review dispatched (patch-substitution adjudication + 11-patch full-order apply in scratch + non-vacuity re-runs) | — | 3 |
+| 03:44 | G.2 | review green, MERGED `6eab943` (+ review `88a7671`): F.5→G.2 patch substitution **AUTHORISED** (prompt deliverable 5 commands the delete; F.5 vs G.2 applied trees differ only by the eight `--frozen` lines; Copilot copy sync-checks 0); `G.12-wp-b1-venv-line.patch` left in place but git now refuses it (self-enforcing); 13-patch sequential apply verified on current main; pytest 129/25, floor runner 130/24, prek 16/16, both non-vacuity proofs re-run | `REVIEW-G.2.md` | 3 |
+| 03:5x | ALL | **Queue complete.** Merged with reviews: G.1 `7b68de0`, G.2 `6eab943`, G.3 `d5ddbbf`, G.10 `5f4dacc`, G.11 `6581dd2`, G.12 `d3b56c3`, G.13 `6ec1102`, G.14 `a2c34e0`. Parked: none (G.11/G.12/G.13 each recovered on the single re-run). Blocked: G.4 (library WP-G.5 — no `wp/G.5` branch exists on aioloxone; library main `df26724`). Nothing pushed, tagged or PR'd; no live-device contact; no guard worked around; owner patches merged as files only, never applied. | this file | — |
+
+## Final state
+
+**Merged (branch tip / merge / review):**
+- G.1 `6ee2039` / `7b68de0` / `5a8c84c` — fake Miniserver under `hass`, honest unload check (J-1, J-2, J-6)
+- G.2 `ea62b4c` / `6eab943` / `88a7671` — `--frozen` verification, fail-loud library pin (J-3, J-4)
+- G.3 `9c4b199` / `d5ddbbf` / `683b13f` — honest CI beta row, gitleaks history floor (J-7, J-12)
+- G.10 `6f8cebe` / `5f4dacc` / `4d9b0a6` — spec foundation + takeover closure (K-findings)
+- G.11 `69c1a9b` / `6581dd2` / `4927e31` — platform specs re-aligned (pass 2)
+- G.12 `2747e1c` / `d3b56c3` / `24891ba` — queue/README/RUN-cards + skill patches (pass 2)
+- G.13 `6c93865` / `6ec1102` / `61a1270` — prompts B.3–B.16 aligned (pass 2)
+- G.14 `0c47cf2` / `a2c34e0` / `24458cb` — prompts B.17–B.30 + C.1–C.10 aligned
+
+**Parked:** none. **Blocked:** G.4 — depends on library WP-G.5, which has no branch on aioloxone yet.
+
+**Owner patches waiting (merged as files, never applied; order per README-G.3 §4 then G.2):** the 11 F.2/F.3/G.3 CI+secrets patches, then `G.2-agents-md.patch` + `G.2-prek-uv-sources.patch`; plus the 3 live G.12 patches (`G.12-live-checks-integration-entries` — apply after G.10+G.11, `G.12-takeover-migration-skill`, `G.12-ha-integration-dev-skill`). **Do NOT apply:** `F.5-agents-md.patch` (replaced by G.2), `G.12-wp-b1-venv-line.patch` (superseded), `F.3-uv-lock.patch` (gated on a phcc release pinning HA 2026.11), `NOTICE-clean-room`/`guard-bash-push-policy` (already landed). G.5-guard reconciled set still held (library WP-G.5 missing).
+
+**Owner decisions raised:**
+- G.10 taken at defaults (reversible): O1 no hub MAC; O2 `PARALLEL_UPDATES` 1 for command platforms; O5 `refresh_token` no-op + scanner finding; O7 uuid-exists + value-validated until the library names a command list; O8 `LC-I.<pkg>-<n>` prefix.
+- Owner `LIVE-CHECKS.md` work: file `LC-I.F7-2/3`, `LC-I.F9-1…6`, `LC-I.G10-1`, `LC-I.G11-1/2`; retire `LC-I.F7-1` (library `LC-F.10-4`) and `LC-R.5a-17` (library `LC-F.12-1`); `LC-I.F7-2` registry dump is the 1.0 blocker for the takeover-parity oracle (B.30/C.7).
+- G.12 O4: no named people in C.10 announcements (neutral wording, names in a private NOTICE).
+- G.14 §3 open tensions: strings-fragment naming (B.1 vs README §2); how far adoption clears legacy `auth_failed`; `redact=` kwarg pending CG-F12-9; irrigation lane names; CG-F12-8 listed for C.6 in QUEUE but absent from the G.14 item list (both kept, flagged).
+- Owner env steps: repair/delete the stale `~/github/wt/aioloxone{,-main}` links (G.2 per-package layout replaces them); refresh `venv-ha202611b` to the newest 2026.11 pre-release (J-14); CI needs `AIOLOXONE_READ_TOKEN` or both repos public; reword AGENTS rule-12 after the phcc switch-over; consider `uv.lock`/`pyproject.toml` in `check_protected.sh` in the G.4/library-G.5 lane.
