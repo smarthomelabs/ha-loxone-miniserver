@@ -1,0 +1,130 @@
+From: WP-G.2 (docs/rework/prompts/WP-G.2-verification-commands-and-library-pin.md)
+Subject: [PATCH] AGENTS.md: F.5's three fixes, the frozen uv commands, the
+    regenerated Copilot copy - supersedes F.5-agents-md.patch
+
+`AGENTS.md` is protected, so WP-G.2 records the change here for the owner to
+apply:
+
+    git apply docs/provenance/owner-patches/G.2-agents-md.patch
+    git diff                      # read it
+
+This patch SUPERSEDES `F.5-agents-md.patch` (deleted in the same commit that
+adds this one): it carries all three of F.5's changes verbatim - the
+repository map (entry.py / runtime.py / devices.py, no coordinator.py), the
+coverage gate split (`uv run pytest` prints, `scripts/check_coverage.py`
+gates), and the honest CI sentence - plus the one thing F.5 could not know:
+
+  * Commands: every uv line carries --frozen (J-3, WP-G.2). Measured on a
+    fresh worktree of main with the per-package layout: plain `uv sync` and
+    plain `uv run <cmd>` both silently rewrite the protected `uv.lock`
+    (+4 lines: the library main dev groups hypothesis, mutmut,
+    pytest-benchmark, types-jsonschema), `uv sync --locked` fails outright,
+    only `--frozen` leaves the tree clean. `uv sync --frozen &&
+    uv run --frozen prek install` is the bootstrap; the sweep matches
+    prompts README §4.1/§4.6 and docs/development.md as rewired by this
+    branch.
+
+Known remainder, deliberately not in this patch: hard rule 12 and prose
+lines still write `uv run pytest` / `uv run prek run --all-files` in
+sentences. They become true again when the phcc switch-over refreshes
+`uv.lock` (F.3-uv-lock.patch) and plain uv run stops finding a stale lock;
+rewording prose belongs to the next AGENTS.md round, not to a command-block
+fix.
+
+.github/copilot-instructions.md is carried along, regenerated with
+`render_copilot_instructions` (the agent-files hook's own function) on the
+patched copy, so `agent-files` and `agent-files-test` are green on the
+owner's first commit after applying. Format notes (-U2, blank context lines
+without the leading space) per README-F.5.md; git apply --check passes on
+main at b218f02.
+
+diff --git a/.github/copilot-instructions.md b/.github/copilot-instructions.md
+index 59203c7..194a2b7 100644
+--- a/.github/copilot-instructions.md
++++ b/.github/copilot-instructions.md
+@@ -47,7 +47,10 @@ legacy `loxone` domain (upstream PyLoxone and its fork).
+ ```
+ custom_components/loxone_miniserver/
+-  __init__.py      setup/unload/migrate; return None, raise ConfigEntry* errors
++  __init__.py      thin; delegates to entry.py; async_setup registers services
++  entry.py         setup/unload/migrate; return None, raise ConfigEntry* errors
++  runtime.py       LoxoneRuntime and the `LoxoneConfigEntry` alias; the one
++                   connection signal (no coordinator: availability is push)
++  devices.py       hub DeviceInfo; B.5 extends it for control devices
+   config_flow.py   user menu, dhcp, reauth, reconfigure, options, takeover
+-  coordinator.py   connection/availability state only
+   entity.py        the one generic LoxoneEntity
+   registry.py      ControlType -> [EntityDescription] table (declarative)
+@@ -64,16 +67,18 @@ LIVE-CHECKS.md     hardware questions (LC-<n>)
+
+ ```bash
+-uv sync && uv run prek install
+-uv run prek run --all-files     # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
+-uv run pytest                   # full suite + coverage gate (>95 % per module, 100 % config_flow/diagnostics)
+-uv run pytest tests/test_x.py -x -q
+-uv run pytest --snapshot-update # only with reviewed .ambr diffs
+-uv run mypy
+-uv run python scripts/sync-agent-files.py   # after editing AGENTS.md
++uv sync --frozen && uv run --frozen prek install   # plain uv sync / uv run silently rewrite the protected uv.lock while the library dev-group drift is open (J-3)
++uv run --frozen prek run --all-files   # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
++uv run --frozen pytest                 # full suite; prints coverage and writes coverage.json
++uv run --frozen python scripts/check_coverage.py   # the gate: >95 % per module, 100 % config_flow/diagnostics
++uv run --frozen pytest tests/test_x.py -x -q
++uv run --frozen pytest --snapshot-update # only with reviewed .ambr diffs
++uv run --frozen mypy
++uv run --frozen python scripts/sync-agent-files.py   # after editing AGENTS.md
+ ```
+
+ Ruff target here is py314 (HA's floor): `except A, B:` is valid; do not
+-rewrite or flag it. CI tests the minimum HA from `hacs.json`, the latest and the
+-beta; a green local venv is not enough.
++rewrite or flag it. CI runs the HA versions listed in `docs/development.md`
++(CI matrix); a row that cannot install its version says so; a green local venv
++is not enough.
+
+ ## Home Assistant rules (quality scale ids in brackets)
+diff --git a/AGENTS.md b/AGENTS.md
+index 79eff37..cc17aa4 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -30,7 +30,10 @@ legacy `loxone` domain (upstream PyLoxone and its fork).
+ ```
+ custom_components/loxone_miniserver/
+-  __init__.py      setup/unload/migrate; return None, raise ConfigEntry* errors
++  __init__.py      thin; delegates to entry.py; async_setup registers services
++  entry.py         setup/unload/migrate; return None, raise ConfigEntry* errors
++  runtime.py       LoxoneRuntime and the `LoxoneConfigEntry` alias; the one
++                   connection signal (no coordinator: availability is push)
++  devices.py       hub DeviceInfo; B.5 extends it for control devices
+   config_flow.py   user menu, dhcp, reauth, reconfigure, options, takeover
+-  coordinator.py   connection/availability state only
+   entity.py        the one generic LoxoneEntity
+   registry.py      ControlType -> [EntityDescription] table (declarative)
+@@ -47,16 +50,18 @@ LIVE-CHECKS.md     hardware questions (LC-<n>)
+
+ ```bash
+-uv sync && uv run prek install
+-uv run prek run --all-files     # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
+-uv run pytest                   # full suite + coverage gate (>95 % per module, 100 % config_flow/diagnostics)
+-uv run pytest tests/test_x.py -x -q
+-uv run pytest --snapshot-update # only with reviewed .ambr diffs
+-uv run mypy
+-uv run python scripts/sync-agent-files.py   # after editing AGENTS.md
++uv sync --frozen && uv run --frozen prek install   # plain uv sync / uv run silently rewrite the protected uv.lock while the library dev-group drift is open (J-3)
++uv run --frozen prek run --all-files   # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
++uv run --frozen pytest                 # full suite; prints coverage and writes coverage.json
++uv run --frozen python scripts/check_coverage.py   # the gate: >95 % per module, 100 % config_flow/diagnostics
++uv run --frozen pytest tests/test_x.py -x -q
++uv run --frozen pytest --snapshot-update # only with reviewed .ambr diffs
++uv run --frozen mypy
++uv run --frozen python scripts/sync-agent-files.py   # after editing AGENTS.md
+ ```
+
+ Ruff target here is py314 (HA's floor): `except A, B:` is valid; do not
+-rewrite or flag it. CI tests the minimum HA from `hacs.json`, the latest and the
+-beta; a green local venv is not enough.
++rewrite or flag it. CI runs the HA versions listed in `docs/development.md`
++(CI matrix); a row that cannot install its version says so; a green local venv
++is not enough.
+
+ ## Home Assistant rules (quality scale ids in brackets)

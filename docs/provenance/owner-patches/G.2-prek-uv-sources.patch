@@ -1,0 +1,52 @@
+From: WP-G.2 (docs/rework/prompts/WP-G.2-verification-commands-and-library-pin.md)
+Subject: [PATCH] .pre-commit-config.yaml: a uv-sources hook on top of
+    scripts/check_uv_sources.py
+
+`.pre-commit-config.yaml` is protected (the owner-maintained list in
+`scripts/guard/guard_paths.sh`), so WP-G.2 records this hook here for the
+owner to apply:
+
+    git apply docs/provenance/owner-patches/G.2-prek-uv-sources.patch
+    git diff                      # read it
+
+Why (J-4): the old worktree recipe rewrote [tool.uv.sources] aioloxone to
+an absolute path in every worktree and relocked, and nothing refused
+committing either file. The per-package layout (prompts README §4.1,
+docs/development.md "Setup") removes the reason; `scripts/check_uv_sources.py`
+(merged on this branch) catches a staged rewrite anyway, reading the staged
+blob so a local retarget can stay uncommitted. The hook fires only when a
+commit touches pyproject.toml; `uv run --no-sync` pins the interpreter like
+the other local hooks and never re-locks (a bare `python3` entry would run
+the host interpreter, and the hook needs the project's 3.14 floor for
+`tomllib`).
+
+Base: `.pre-commit-config.yaml` as on main at b218f02 - WP-G.3's
+`G.3-gitleaks-history-floor.patch` (the gitleaks section) and WP-G.4's
+(config not produced yet) are NOT applied to main, so no documented-order
+stacking was possible. This hunk sits in the repo: local list, between
+protected-files and agent-files, disjoint from every other pending patch's
+hunks. Verified with `git apply --check` on plain main AND on a scratch copy
+with the prek-touching patches of README-F.2.md's and README-G.3.md's order
+(`F.2-secrets-history.patch`, `G.3-gitleaks-history-floor.patch`) applied
+first.
+
+Format: two lines of context (`git diff -U2`) and blank context lines written
+without their leading space, per `README-F.5.md` - so the patch survives
+trailing-whitespace and end-of-file-fixer rewriting the patch file itself.
+
+diff --git a/.pre-commit-config.yaml b/.pre-commit-config.yaml
+index 6a43af2..f1c98c6 100644
+--- a/.pre-commit-config.yaml
++++ b/.pre-commit-config.yaml
+@@ -49,4 +49,11 @@ repos:
+         always_run: true
+
++      - id: uv-sources
++        name: aioloxone uv source stays ../aioloxone (no committed retargets, J-4)
++        entry: uv run --no-sync python scripts/check_uv_sources.py
++        language: system
++        files: ^pyproject\.toml$
++        pass_filenames: false       # the hook reads the staged blob, not the worktree copy
++
+       - id: agent-files
+         name: agent files in sync with AGENTS.md

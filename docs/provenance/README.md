@@ -135,12 +135,15 @@ ALLOW_PROTECTED_EDIT=1 git commit -a -m "…"   # the owner only; agents are den
   owns the fix (its WP-F.2). Why, and the regeneration recipe, in
   `README-F.5.md`. Run it before and after any guard change; it needs no
   arguments and changes nothing.
-- **`F.5-agents-md.patch`** (`AGENTS.md`, plus the generated
-  `.github/copilot-instructions.md`) — the repository map, the coverage command
-  and the CI sentence in AGENTS.md do not match what WP-B.3 delivers, what
-  `scripts/check_coverage.py` is, and what CI actually runs (finding I-17). It
-  carries the regenerated Copilot copy, so the agent-files hooks are green on
-  the first commit after the owner applies it. `README-F.5.md` is its note.
+- **`G.2-agents-md.patch`** (`AGENTS.md`, plus the generated
+  `.github/copilot-instructions.md`) — supersedes `F.5-agents-md.patch`
+  (deleted): the repository map, the coverage command and the CI sentence of
+  finding I-17, plus `--frozen` on every uv command (finding J-3).
+  `README-G.2.md` is its note; `README-F.5.md` records the retirement.
+- **`G.2-prek-uv-sources.patch`** (`.pre-commit-config.yaml`) — the
+  `uv-sources` hook refusing a staged `[tool.uv.sources] aioloxone` path
+  other than `../aioloxone` (finding J-4), on top of
+  `scripts/check_uv_sources.py`. Base: plain `main`; see `README-G.2.md`.
 
 Every patch here is cut so it survives the hooks that rewrite files on commit
 (`git apply --check` passes before and after `trailing-whitespace` and
