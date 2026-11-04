@@ -10,6 +10,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The guard-and-skills close of WP-G.4: the push/tag hole (J-8) is closed by
+  one parser — `docs/provenance/owner-patches/G.4-guard-push-global-options.patch`
+  and its byte-identical library twin
+  `docs/provenance/owner-patches/aioloxone/19-guard-push-global-options.patch`
+  move publishing into a `publish` mode of `_policy.py` built on the same
+  `git_command` the read and write rules ask, so any run of git global
+  options (`git --no-pager push`, `git -P push`,
+  `git --git-dir=.git --no-replace-objects push`, `git -C . tag v1`) is
+  caught and listing tags stays allowed, and
+  `aioloxone/19-guard-push-cases.patch` adds the eight I-15 cases to the
+  library's own case script; the five vendored skills are re-vendored from
+  `aioloxone` main verbatim (J-10, eleven files) and
+  `test_vendored_skills_match_the_library` keeps them byte-identical to the
+  sibling checkout forever. `README-G.4.md` carries the one apply order
+  across both repositories and the pending `.gitleaks.toml` decision (J-15).
 - The CI follow-through of WP-G.3: `scripts/gitleaks_history.sh` (with
   `tests/test_gitleaks_history_script.py`) makes the `gitleaks-history` hook
   fail when a history scan read no commits instead of logging "0 commits
