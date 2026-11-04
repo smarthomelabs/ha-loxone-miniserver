@@ -74,7 +74,8 @@ resulting `scripts/guard/` against the library's tree after
    `.github/CODEOWNERS` is *appended to* (after the `* @alxzndr` rule its
    `F.2-codeowners.patch` creates) instead of created, which is what made
    `08` fail here. Everything else — the guards, `check_commit_msg.sh`,
-   `protected-paths.txt`, the prek hook entries — is `08` verbatim.
+   `protected-paths.txt`, the prek hook entries — is `08` verbatim, beyond
+   index lines and hunk offsets.
 4. **`18i-guard-parity.patch`** — `scripts/guard/parity.sh` +
    `scripts/guard/PARITY.sha256`, byte-identical to the library's (library
    patch `18`), and the `guard-parity` hook for this repository's
