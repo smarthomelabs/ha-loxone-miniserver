@@ -23,12 +23,21 @@ env:
   PYTHON_VERSION: "3.14"
   INTEGRATION: custom_components/loxone_miniserver
   # uv resolves aioloxone from ../aioloxone (pyproject [tool.uv.sources]), so
-  # jobs that run `uv sync` check the library out there. Until aioloxone 0.1.0
-  # is tagged, use main; flip AILOXONE_REF to the tag matching the manifest
-  # pin at the switch-over (docs/development.md "aioloxone in CI").
-  # smarthomelabs: decision D3 (2026-11-01).
-  AILOXONE_REPO: smarthomelabs/aioloxone
-  AILOXONE_REF: main
+  # every job that needs the library checks BOTH repositories out side by side
+  # in the workspace -- ha-loxone-miniserver/ and aioloxone/ -- and runs its
+  # steps with working-directory ha-loxone-miniserver, where ../aioloxone is
+  # the sibling directory. The old second checkout with `path: ../aioloxone`
+  # was refused by actions/checkout ("Repository path ... is not under ...",
+  # finding I-1): outside the workspace root is not a legal checkout target.
+  # Until aioloxone 0.1.0 is tagged, use main; flip AIOLOXONE_REF to the tag
+  # matching the manifest pin at the switch-over (docs/development.md
+  # "aioloxone in CI").
+  # smarthomelabs: decision D3 (2026-11-01). The library is private, so the
+  # library checkout authenticates with the read-only repository secret
+  # AIOLOXONE_READ_TOKEN; unset, it falls back to github.token, which starts
+  # working the day the library goes public (README-F.2.md, owner step 1).
+  AIOLOXONE_REPO: smarthomelabs/aioloxone
+  AIOLOXONE_REF: main
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -36,17 +45,30 @@ jobs:
   # ---------------------------------------------------------------------------
   lint:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ha-loxone-miniserver
     steps:
       - uses: actions/checkout@v7
-      - name: Check out aioloxone at ../aioloxone (uv source path)
+        with:
+          path: ha-loxone-miniserver
+      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
+        id: aioloxone
         uses: actions/checkout@v7
         with:
-          repository: ${{ env.AILOXONE_REPO }}
-          ref: ${{ env.AILOXONE_REF }}
-          path: ../aioloxone
+          repository: ${{ env.AIOLOXONE_REPO }}
+          ref: ${{ env.AIOLOXONE_REF }}
+          path: aioloxone
+          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+      - name: Explain a failed aioloxone checkout
+        if: failure() && steps.aioloxone.outcome == 'failure'
+        run: |
+          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
+          exit 1
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
       - run: uv sync --group test
       - name: ruff check
         run: uv run --no-sync ruff check --output-format=github .
@@ -60,17 +82,30 @@ jobs:
   # ---------------------------------------------------------------------------
   typing:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ha-loxone-miniserver
     steps:
       - uses: actions/checkout@v7
-      - name: Check out aioloxone at ../aioloxone (uv source path)
+        with:
+          path: ha-loxone-miniserver
+      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
+        id: aioloxone
         uses: actions/checkout@v7
         with:
-          repository: ${{ env.AILOXONE_REPO }}
-          ref: ${{ env.AILOXONE_REF }}
-          path: ../aioloxone
+          repository: ${{ env.AIOLOXONE_REPO }}
+          ref: ${{ env.AIOLOXONE_REF }}
+          path: aioloxone
+          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+      - name: Explain a failed aioloxone checkout
+        if: failure() && steps.aioloxone.outcome == 'failure'
+        run: |
+          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
+          exit 1
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
       - run: uv sync --group test
       - name: mypy --strict
         run: uv run --no-sync mypy
@@ -83,6 +118,9 @@ jobs:
   # ---------------------------------------------------------------------------
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ha-loxone-miniserver
     continue-on-error: ${{ matrix.ha == 'beta' }}
     strategy:
       fail-fast: false
@@ -90,56 +128,86 @@ jobs:
         ha: [min, latest, beta]
     steps:
       - uses: actions/checkout@v7
-      - name: Check out aioloxone at ../aioloxone (uv source path)
+        with:
+          path: ha-loxone-miniserver
+      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
+        id: aioloxone
         uses: actions/checkout@v7
         with:
-          repository: ${{ env.AILOXONE_REPO }}
-          ref: ${{ env.AILOXONE_REF }}
-          path: ../aioloxone
+          repository: ${{ env.AIOLOXONE_REPO }}
+          ref: ${{ env.AIOLOXONE_REF }}
+          path: aioloxone
+          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+      - name: Explain a failed aioloxone checkout
+        if: failure() && steps.aioloxone.outcome == 'failure'
+        run: |
+          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
+          exit 1
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
       - run: uv sync --group test
       - name: Select Home Assistant (${{ matrix.ha }})
+        id: select
         run: |
+          version() { uv run --no-sync python -c "from homeassistant.const import __version__ as v; print(v)"; }
           case "${{ matrix.ha }}" in
             min)    uv pip install -r requirements/ha-min.txt ;;
             latest) echo "using the versions pinned in uv.lock" ;;
-            beta)   uv pip install --pre --upgrade pytest-homeassistant-custom-component ;;
+            beta)
+              # phcc publishes no betas (finding I-4: upgrading phcc --pre was
+              # a no-op, so "beta" silently re-ran the lock). Move Home
+              # Assistant itself to the newest pre-release and keep the phcc
+              # pin. Finding J-7: under PEP 440 the final 2026.11.0 is GREATER
+              # than every 2026.11.0bN, so ">= $FLOOR" matched no beta while
+              # betas existed (row skipped although 2026.11.0b4 was on PyPI)
+              # and would run the final under the name "beta" once it ships.
+              # Demand from the floor's first beta - ">= ${FLOOR}b0" - which is
+              # every beta of the floor, the floor itself and anything newer.
+              # If PyPI truly has nothing beyond the lock, say so and skip
+              # instead of running "latest" again under a misleading name.
+              FLOOR=$(uv run --no-sync python -c "import json;print(json.load(open('hacs.json'))['homeassistant'])")
+              LOCKED=$(version)
+              # What PyPI offers right now (newest release, pre-releases
+              # included) so both notices below name floor, lock and offer.
+              OFFERED=$(uv run --no-sync python -c "import json,urllib.request;from packaging.version import Version;d=json.load(urllib.request.urlopen('https://pypi.org/pypi/homeassistant/json'));print(max(Version(k) for k,v in d['releases'].items() if v))" 2>/dev/null || echo unknown)
+              if uv pip install --pre --upgrade "homeassistant>=${FLOOR}b0"; then
+                INSTALLED=$(version)
+                if [ "$INSTALLED" = "$LOCKED" ]; then
+                  echo "::notice::beta row skips its tests: nothing beyond the lock $LOCKED satisfies homeassistant>=${FLOOR}b0 (PyPI newest, pre-releases included: $OFFERED)"
+                  echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+                fi
+              else
+                echo "::notice::beta row skips its tests: no Home Assistant >= ${FLOOR}b0 on PyPI (lock $LOCKED; PyPI newest, pre-releases included: $OFFERED)"
+                echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+              fi ;;
           esac
-          uv run --no-sync python -c "from homeassistant.const import __version__ as v; print('Home Assistant', v)"
-      - name: The minimum matches hacs.json
-        if: matrix.ha == 'min'
-        run: |
-          uv run --no-sync python - <<'PY'
-          import json, re, sys
-          from homeassistant.const import __version__
-          wanted = json.load(open("hacs.json"))["homeassistant"]
-          def key(v):
-              y, m, d = re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()
-              return (int(y), int(m), int(d))
-          if key(__version__) >= key(wanted):
-              if not __version__.startswith(wanted.rsplit(".", 1)[0]):
-                  sys.exit(f"min row installs {__version__}, above the hacs.json floor {wanted}: "
-                           "update the floor or requirements/ha-min.txt")
-              print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
-          else:
-              # Known phcc lag (docs/decisions/B.1-ha-floor.md): no
-              # pytest-homeassistant-custom-component release supports the
-              # 2026.11 floor yet, so the min row runs what phcc can install.
-              # Remove this branch at the phcc switch-over.
-              print(f"::warning::min row runs HA {__version__}, below the hacs.json floor "
-                    f"{wanted}: phcc has no release for the floor yet (see docs/development.md)")
-          PY
+          # J-7: a row may only call itself a beta row if the log says whether
+          # what it installed really is a pre-release.
+          PRE=$(uv run --no-sync python -c "from packaging.version import Version;from homeassistant.const import __version__;print('yes' if Version(__version__).pre is not None else 'no')")
+          echo "Home Assistant $(version) (pre-release: $PRE)"
       - name: pytest
-        run: >-
-          uv run --no-sync pytest
-          --cov=${{ env.INTEGRATION }}
-          --cov-branch
-          --cov-report=term-missing:skip-covered
-          --cov-report=json:coverage.json
-          -p no:cacheprovider
+        if: steps.select.outputs.skip_tests != 'true'
+        env:
+          # tests/test_bootstrap.py::test_toolchain_meets_floor skips with the
+          # switch-over reason while the lock lags the hacs.json floor (phcc
+          # gap, docs/development.md). The min row exists to run the floor, so
+          # it opts into the hard assertion and fails honestly; on a
+          # floor-satisfying lock it passes with or without this env.
+          HA_REQUIRE_FLOOR: ${{ matrix.ha == 'min' && '1' || '' }}
+        run: |
+          ARGS="--cov=${{ env.INTEGRATION }} --cov-branch --cov-report=term-missing:skip-covered --cov-report=json:coverage.json -p no:cacheprovider"
+          if [ "${{ matrix.ha }}" = "beta" ]; then
+            # Home Assistant must be imported before pytest loads its plugins
+            # (the httpx alias clash on the 2026.11 betas; the same wrapper as
+            # the prebuilt local 2026.11b runner, docs/development.md).
+            uv run --no-sync python -c "import homeassistant, sys, pytest; sys.exit(pytest.main(sys.argv[1:]))" $ARGS
+          else
+            uv run --no-sync pytest $ARGS
+          fi
       - name: coverage-gate
+        if: steps.select.outputs.skip_tests != 'true'
         # quality scale test-coverage (above 95 % in every module, not the
         # average, R7 §5.1) and the 100 % files (config_flow/options_flow/
         # subentry_flow/takeover flow, diagnostics); each part fails only
@@ -149,8 +217,31 @@ jobs:
         if: always()
         with:
           name: coverage-ha-${{ matrix.ha }}
-          path: coverage.json
+          path: ha-loxone-miniserver/coverage.json
           if-no-files-found: ignore
+      - name: The minimum ran hacs.json's floor
+        # Final assertion for the min row (finding I-4): the old step warned
+        # and went green. The row is named "min", so anything other than the
+        # floor's minor version fails; the way to green is the phcc
+        # switch-over (docs/development.md), not a warning.
+        if: matrix.ha == 'min'
+        run: |
+          uv run --no-sync python - <<'PY'
+          import json, re, sys
+          from homeassistant.const import __version__
+          wanted = json.load(open("hacs.json"))["homeassistant"]
+          def key(v):
+              y, m, d = re.match(r"(\d+)\.(\d+)\.(\d+)", v).groups()
+              return (int(y), int(m), int(d))
+          if key(__version__) < key(wanted):
+              sys.exit(f"min row ran Home Assistant {__version__}, below the hacs.json floor {wanted}: "
+                       "requirements/ha-min.txt does not track the floor yet "
+                       "(docs/development.md 'phcc <-> HA version mapping')")
+          if not __version__.startswith(wanted.rsplit(".", 1)[0]):
+              sys.exit(f"min row installs {__version__}, above the hacs.json floor {wanted}: "
+                       "update the floor or requirements/ha-min.txt")
+          print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
+          PY
 
   # ---------------------------------------------------------------------------
   # translations: the shipped en.json equals strings.json; every config-flow
@@ -193,7 +284,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # hacs/action can only validate public repositories, and this one is
+      # private (finding I-9, failing run 41356865129). A private repository
+      # must not turn the job red, and it must not look validated either:
+      # state the skip as a notice and run the action only once it is public.
+      - name: Repository visibility
+        id: visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+          if [ "$private" = true ]; then
+            echo "::notice::HACS validation skipped: repository is private"
+          fi
       - name: HACS validation
+        if: steps.visibility.outputs.private != 'true'
         uses: hacs/action@22.5.0
         with:
           category: integration
@@ -203,17 +309,30 @@ jobs:
   # ---------------------------------------------------------------------------
   agent-files:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ha-loxone-miniserver
     steps:
       - uses: actions/checkout@v7
-      - name: Check out aioloxone at ../aioloxone (uv source path)
+        with:
+          path: ha-loxone-miniserver
+      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
+        id: aioloxone
         uses: actions/checkout@v7
         with:
-          repository: ${{ env.AILOXONE_REPO }}
-          ref: ${{ env.AILOXONE_REF }}
-          path: ../aioloxone
+          repository: ${{ env.AIOLOXONE_REPO }}
+          ref: ${{ env.AIOLOXONE_REF }}
+          path: aioloxone
+          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+      - name: Explain a failed aioloxone checkout
+        if: failure() && steps.aioloxone.outcome == 'failure'
+        run: |
+          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
+          exit 1
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
       - run: uv sync --group test
       - name: Generated files are current
         run: uv run --no-sync python scripts/sync-agent-files.py --check
@@ -231,22 +350,34 @@ jobs:
   # ---------------------------------------------------------------------------
   secrets:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ha-loxone-miniserver
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Check out aioloxone at ../aioloxone (uv source path)
+          path: ha-loxone-miniserver
+      - name: Check out aioloxone beside the integration (uv source path ../aioloxone)
+        id: aioloxone
         uses: actions/checkout@v7
         with:
-          repository: ${{ env.AILOXONE_REPO }}
-          ref: ${{ env.AILOXONE_REF }}
-          path: ../aioloxone
+          repository: ${{ env.AIOLOXONE_REPO }}
+          ref: ${{ env.AIOLOXONE_REF }}
+          path: aioloxone
+          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+      - name: Explain a failed aioloxone checkout
+        if: failure() && steps.aioloxone.outcome == 'failure'
+        run: |
+          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
+          exit 1
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
       - run: uv sync --group test
-      - name: gitleaks (history)
-        run: uv run --no-sync prek run gitleaks --all-files
+      - name: gitleaks (full history)
+        run: uv run --no-sync prek run gitleaks-history --hook-stage manual --all-files
 
   # ---------------------------------------------------------------------------
   # provenance: the clean-room gate (WP-R §4). Report-only by design.
@@ -281,21 +412,34 @@ jobs:
   # ---------------------------------------------------------------------------
   provenance:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ha-loxone-miniserver
     continue-on-error: true # report-only until WP-R R.4 (see the block above)
     env:
       REF_URL: ${{ vars.PROVENANCE_REFERENCE_URL }}
       REF_REV: ${{ vars.PROVENANCE_REFERENCE_REV }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check out aioloxone at ../aioloxone (the gate scripts live there)
+        with:
+          path: ha-loxone-miniserver
+      - name: Check out aioloxone beside the integration (the gate scripts live there)
+        id: aioloxone
         uses: actions/checkout@v7
         with:
-          repository: ${{ env.AILOXONE_REPO }}
-          ref: ${{ env.AILOXONE_REF }}
-          path: ../aioloxone
+          repository: ${{ env.AIOLOXONE_REPO }}
+          ref: ${{ env.AIOLOXONE_REF }}
+          path: aioloxone
+          token: ${{ secrets.AIOLOXONE_READ_TOKEN || github.token }}
+      - name: Explain a failed aioloxone checkout
+        if: failure() && steps.aioloxone.outcome == 'failure'
+        run: |
+          echo "::error::could not check out ${{ env.AIOLOXONE_REPO }}@${{ env.AIOLOXONE_REF }}: the library is private and the default token cannot read it. Set the read-only repository secret AIOLOXONE_READ_TOKEN (docs/provenance/owner-patches/README-F.2.md, owner step 1). Once the library is public the secret can be removed; the checkout then runs on github.token."
+          exit 1
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          working-directory: ${{ github.workspace }}/ha-loxone-miniserver
       - name: Citation lint (report-only)
         run: |
           mkdir -p provenance
@@ -332,7 +476,7 @@ jobs:
         if: always()
         with:
           name: provenance-reports
-          path: provenance/
+          path: ha-loxone-miniserver/provenance/
           if-no-files-found: warn
 
   # ---------------------------------------------------------------------------

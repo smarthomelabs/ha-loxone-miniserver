@@ -2,7 +2,13 @@
 # `uv run prek run --all-files`. CI runs the same file. Binding for humans and
 # agents; the agent hooks in .claude/, .github/hooks/ and .opencode/ are only a
 # convenience on top of this.
-default_install_hook_types: [pre-commit]
+# commit-msg is here because AGENTS.md rule 11 (no AI attribution trailer, no
+# agent Signed-off-by) had no gate at all: guard_bash.sh pattern-matches the
+# `git commit` command line, so `git commit -F <file>` wrote those straight into
+# history (WP-F.2, finding L-14). The `files` patterns name a path no commit ever
+# stages, so `prek run --all-files` — which has no message file — never runs the
+# commit-msg hooks, and a real `git commit` runs them with the message file as $1.
+default_install_hook_types: [pre-commit, commit-msg]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -41,9 +47,64 @@ repos:
         types_or: [python, pyi]
         pass_filenames: false       # mypy reads its file set from pyproject.toml
 
+      # Whole-history scan (WP-F.2, I-8): the gitleaks hook above runs
+      # `gitleaks git --pre-commit --staged`, which sees nothing outside the
+      # staged diff - `prek run gitleaks --all-files` therefore checked
+      # nothing in CI. `gitleaks git` without those flags reads every commit.
+      # Manual stage only: the pre-commit hook above stays the per-commit
+      # check, and CI's secrets job runs this one with
+      # `prek run gitleaks-history --hook-stage manual --all-files` on a
+      # fetch-depth: 0 clone (--all-files only forces the hook to run on the
+      # clean CI checkout, where there are otherwise "no files to check";
+      # gitleaks itself reads the repository, not the file list). The additional_dependencies version must move together with
+      # the gitleaks rev above (both v8.28.0).
+      - id: gitleaks-history
+        name: gitleaks (full history)
+        # WP-G.3 (J-12): the entry was the bare `gitleaks git ...` command and
+        # CI judged the hook by its exit code alone - a scan that read zero
+        # commits (shallow or empty checkout) logged "0 commits scanned." and
+        # passed. scripts/gitleaks_history.sh runs the same command and fails
+        # unless the log proves N >= 1 commits were scanned and
+        # `git rev-list --all --count` sees a commit; gitleaks' own exit code
+        # still decides otherwise. language and pin unchanged: the script runs
+        # inside the hook environment, so gitleaks stays on PATH.
+        entry: bash scripts/gitleaks_history.sh
+        language: golang
+        additional_dependencies: ['github.com/zricethezav/gitleaks/v8@v8.28.0']
+        pass_filenames: false
+        stages: [manual]
+
       - id: protected-files
-        name: protected files (recorded captures, licence, policy, released CHANGELOG)
+        name: protected files (owner-only list, licence, policy, released CHANGELOG)
         entry: scripts/guard/check_protected.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      - id: uv-sources
+        name: aioloxone uv source stays ../aioloxone (no committed retargets, J-4)
+        entry: uv run --no-sync python scripts/check_uv_sources.py
+        language: system
+        files: ^pyproject\.toml$
+        pass_filenames: false       # the hook reads the staged blob, not the worktree copy
+
+      - id: commit-trailers
+        name: commit message trailers (no AI attribution, human DCO)
+        entry: scripts/guard/check_commit_msg.sh
+        language: script
+        # pass_filenames and always_run keep their defaults, on purpose (proved with
+        # prek 0.5.9): a commit-msg hook is passed the message file as its one argument,
+        # and `pass_filenames: false` suppresses exactly that — the hook then runs on an
+        # empty input and passes every message, which is worse than not running.
+        stages: [commit-msg]
+
+      # scripts/guard/ is shared byte-for-byte with the other repository of this
+      # pair (aioloxone <-> ha-loxone-miniserver, WP-G.5): parity.sh compares every
+      # file in it with PARITY.sha256, the content both repositories agreed on, so
+      # drift is caught by the next commit in whichever repository caused it.
+      - id: guard-parity
+        name: guard parity (scripts/guard/* against PARITY.sha256)
+        entry: scripts/guard/parity.sh
         language: script
         pass_filenames: false
         always_run: true

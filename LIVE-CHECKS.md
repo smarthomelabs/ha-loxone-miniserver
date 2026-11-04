@@ -29,8 +29,9 @@ logger:
 Read-only watch idea: subscribe to the state feed and watch one control's states while
 you act from the Loxone app (the `aioloxone` testing/monitor tooling, or any websocket
 client on the status endpoint — it only prints what the Miniserver pushes, it never
-sends a command). NFC reader credential states (`lastcode`, `lasttag`, `events`) stay
-redacted everywhere.
+sends a command). NFC reader credential states (`lastcode`, `lasttag`, `events`,
+`lastid`, `nfcLearnResult` — the library's SR-7.1 table, five names) stay redacted
+everywhere.
 
 ---
 
@@ -615,7 +616,7 @@ redacted everywhere.
 - **Why it matters:** a moving part in the physical world.
 - **Result:** open.
 
-### LC-B.1-1. discovery: DHCP matcher for a Gen 1 Miniserver's OUI
+### LC-I.B1-1. discovery: DHCP matcher for a Gen 1 Miniserver's OUI
 
 - **Owned by:** WP-B.1
 - **The doubt:** [I] the DHCP matcher (and `manifest.json` `dhcp`) matches Loxone's
@@ -1102,7 +1103,7 @@ Three checks came out of aligning the control-platform specs with the library
 specs (WP-F.8). They are marked **Blocking** here when the entity refuses to
 send the command until the answer lands.
 
-### LC-F.8-1. light: controller `BRIGHTNESS` — does a `{pos}` write at `masterValue` dim the whole controller
+### LC-I.F8-1. light: controller `BRIGHTNESS` — does a `{pos}` write at `masterValue` dim the whole controller
 
 - **Blocking:** yes (the controller light ships `ONOFF` only until this
   passes). Owned by: WP-B.6 (light).
@@ -1128,7 +1129,7 @@ send the command until the answer lands.
   shows the whole room is the optimistic-state defect in feature clothing.
 - **Result:** open.
 
-### LC-F.8-2. light: `activeMoods` ordering when several moods are active
+### LC-I.F8-2. light: `activeMoods` ordering when several moods are active
 
 - **Blocking:** no (it decides which name the effect dropdown shows, not what
   the lamps do). Owned by: WP-B.6 (light).
@@ -1149,7 +1150,7 @@ send the command until the answer lands.
   state exists; a dropdown that alternates names teaches owners to ignore it.
 - **Result:** open.
 
-### LC-F.8-3. switch: `TimedSwitch` turn-on per `isStairwayLs`, and the refusal when the detail is missing
+### LC-I.F8-3. switch: `TimedSwitch` turn-on per `isStairwayLs`, and the refusal when the detail is missing
 
 - **Blocking:** yes (it decides which verb goes to a timer block; the wrong
   one turns a comfort switch off). Owned by: WP-B.14 (switch).
@@ -1240,6 +1241,209 @@ send the command until the answer lands.
 - **Why it matters:** heat/cool are the only HVAC mode writes the entity
   offers, and a write that does nothing leaves Home Assistant believing it
   commanded heat while the controller keeps running the schedule.
+- **Result:** open.
+
+---
+
+## Filed from other packages' reports — integration `LC-I.*` entries (WP-G.12)
+
+The spec teams of WP-F.7, WP-F.8 and WP-F.9 drafted live checks into their run
+reports and cited them in `docs/spec/entities/` as `LC-F.7-<n>` / `LC-F.8-<n>`
+/ `LC-F.9-<n>` — but most never landed here, and **the library repository has
+its own `LC-F.7-*`, `LC-F.8-1` and `LC-F.9-1` with different meanings**
+(finding K-36). Owner decision O8: integration live checks are `LC-I.<pkg>-<n>`
+("integration, drafted in <pkg>"). This patch files that set in one step:
+
+* the WP-F.8 entries already filed above are **renamed** `LC-F.8-<n>` →
+  `LC-I.F8-<n>`, and `LC-B.1-1` → `LC-I.B1-1` (headings only; the entries are
+  unchanged);
+* `LC-I.F7-1` is **retired** (see its row — superseded by library `LC-F.10-4`);
+* `LC-I.F7-2`, `LC-I.F7-3` (drafts: `docs/rework/reports/WP-F.7.md` §7) and
+  `LC-I.F9-1`…`LC-I.F9-6` (drafts: `docs/rework/reports/WP-F.9.md` §4) are
+  filed below, text as drafted;
+* `LC-I.G10-1` is the one new draft from `docs/rework/reports/WP-G.10.md` §4 —
+  quoted as drafted on the WP-G.10 branch; **apply this patch after G.10
+  merges** and keep G.10's final text if it differs.
+
+Until the specs are fully rewritten to `LC-I.*` (G.10 does its four files;
+G.11/G.13/G.14 the rest), a spec citation `LC-F.7-2` in **this** repository
+means `LC-I.F7-2` here; a bare `LC-F.7-2` in a **library** file means the
+library's own. Check the repository before reading an id.
+
+### LC-I.F7-1. analog values: can a genuine −1 arrive on an analog stream? — RETIRED
+
+- **Retired by** the 2026-11-03 review (finding K-8) in favour of library
+  `LC-F.10-4`, which asks the same question where the decoder lives: the −1
+  sentinel is leaving the library's public surface, so the integration-side
+  duplicate would answer a question about a rule being removed. Do not run it;
+  the library entry gates the decoder. The generic integration decoder keeps
+  no −1 marker (foundation §6), and a real −1 entering statistics after the
+  library change is a documented takeover consequence (storage-layout §3a).
+
+### LC-I.F7-2. what does an installed legacy entity actually carry? (registry dump)
+
+- Owned by: WP-C.1 (fixtures), WP-B.30 (parity data); rule written by WP-F.7
+- **Spec:** `docs/spec/entities/storage-layout.md` §3a, `foundation.md` §1.4
+- **The doubt:** [I] §3a is the parity oracle for taken-over entities, and
+  almost none of it is recorded: per-format device class and state class, the
+  metering-keyword behaviour as installed, the `totalNeg`/`storage` registers,
+  sub-reading classes, display precision, enabled-by-default, whether
+  intercom outputs exist as `switch` anywhere, and whether a taken-over
+  house's area names really come from Loxone rooms.
+- **Observe first (read-only):** on an install still running the legacy
+  integration, export the entity and device registries (`.storage` snapshot
+  or the registry API — read-only, nothing written), and for every frozen
+  unique-id shape record: domain, `unit_of_measurement`, `device_class`,
+  `state_class`, `suggested_display_precision`, enabled state, and for each
+  device its area name and identifier set. **Mask before saving:** real
+  serials, MACs, IPs, host and project names, user names and every NFC state;
+  keep unique ids, domains, units and classes (unique ids are uuids — publish
+  a hash or keep the file private, do not paste it into an issue).
+- **Test:** not needed beyond the export.
+- **Pass:** §3a's rows match the export, and `entity_contract.json` is
+  generated from the export.
+- **Fail:** any row differs → that row is corrected to the export, and the
+  difference is a documented parity rule, not a bug the takeover introduces.
+- **Why it matters:** a wrong state class or unit on a moved entity corrupts
+  long-term statistics in every taken-over home, and nothing else catches it.
+  **This entry gates the whole parity chain.**
+- **Result:** open.
+
+### LC-I.F7-3. one real `loxone_event` / `loxone_nfc_auth` payload
+
+- Owned by: WP-C.6 (compatibility shims); rule written by WP-F.7
+- **Spec:** `docs/spec/entities/services-and-events.md` §2
+- **The doubt:** [I] §2 states the payload keys C.6 must reproduce (one uuid
+  key + `entry_id`; `uuid`/`name`/`user`/`code_date`/`entry_id` for the auth
+  event) and that the legacy payload's envelope contained more than values.
+  Nobody has recorded what an install's automations actually receive — whether
+  an envelope-level keepalive-ish key is present, and whether weather or
+  daytimer table pushes appear there at all. While `legacy_compat` is on, the
+  `entry_id` the shim fires must be the **legacy** entry id recorded in the
+  takeover data (2026-11-03 review finding K-14), which these samples also
+  settle.
+- **Observe first (read-only):** on an install running the legacy integration,
+  fire a state change and an NFC authentication while an automation traces the
+  two event types, and save one sample of each payload. **Redact after
+  capture:** every NFC credential state (`lastcode`, `lasttag`, `events`,
+  `lastid`, `nfcLearnResult`), user names and any text-state content that is
+  not a fixed label; keep the key names and value *types*.
+- **Test:** not needed beyond the two samples.
+- **Pass:** the samples match §2's tables, so the shim reproduces them key for
+  key.
+- **Fail:** the payload carries keys §2 does not list → either C.6 reproduces
+  them or the difference goes into the takeover review text, and §2 is
+  corrected; an automation scanner (C.5) says whether anything reads them.
+- **Why it matters:** an automation that silently stops receiving a key is
+  the failure users feel at takeover, and it is invisible in logs.
+- **Result:** open.
+
+### LC-I.F9-1. media_player: audio zone — the volume scale and `maxVolume`
+
+- Owned by: WP-B.21 · **Settles:** the one volume mapping rule — `media_player.md` §4.
+- **The doubt:** [I] the pushed `volume` state and the `volume/{v}` argument
+  are assumed to share one 0–100 scale, and `maxVolume` (16.1+) is assumed
+  *not* to be a ceiling that changes the mapping.
+- **Observe first (read-only):** set a zone whose `maxVolume` is below 100 to
+  full volume from the Loxone app and from Home Assistant; watch the `volume`
+  stream and the outgoing command.
+- **Pass:** the same number round-trips and the app agrees with the card.
+- **Fail:** the zone caps, rescales or ignores → the one mapping helper changes
+  and §4's `maxVolume` paragraph becomes a rule instead of a refusal.
+- **Result:** open.
+
+### LC-I.F9-2. sensor: NFC reader — the `deviceState` bitmap in practice
+
+- Owned by: WP-B.11 · **Settles:** how the bitmap is worth surfacing — `sensor.md` §6.
+- **The doubt:** [D] the bit meanings (0 offline, 1 dummy, 2 nfc unavailable);
+  [I] which bits a real reader ever sets and how often the state is pushed.
+- **Observe first (read-only):** watch the raw `deviceState` across a reader
+  reboot and after disabling the NFC part in Config.
+- **Pass:** only the offline bit moves in normal life → `online`/`offline`
+  state plus a flags attribute is right.
+- **Fail:** the other bits carry the useful signal → the state becomes the
+  flag sensor instead.
+- **Result:** open.
+
+### LC-I.F9-3. sensor: EnergyFlowMonitor — which nodes carry their own state
+
+- Owned by: WP-B.12 · **Settles:** whether a per-node actual-power sensor is
+  buildable at all — `sensor.md` §2.6.
+- **The doubt:** [D] only root-level nodes carry `actualEfmState`; [I] which
+  nodes a real project marks that way, and what unit their format carries.
+- **Observe first (read-only):** dump one EFM block's `details.nodes` from a
+  live structure file and list the nodes that have `actualEfmState`.
+- **Pass:** root nodes carry it with a power format → §2.6's conditional row
+  becomes a real row.
+- **Fail:** nothing carries it → the per-node sensor stays out of 1.0 and only
+  the (post-1.0) `get/{view}` path can show EFM data.
+- **Result:** open.
+
+### LC-I.F9-4. binary_sensor: smoke detector — when the cause bitmask arrives
+
+- Owned by: WP-B.13 · **Settles:** whether cause sensors are created at setup
+  or on the first bit — `binary_sensor.md` §3.
+- **The doubt:** [D] the bitmask and its four bits; [I] whether a detector
+  pushes `alarmCause` while idle, and whether two bits ever arrive together.
+- **Observe first (read-only):** with debug logging, watch one detector block
+  at idle, during a test alarm and after leaving service mode.
+- **Pass:** pushed at idle → cause sensors exist from setup and start `unknown`.
+- **Fail:** it only arrives with an alarm → the entity appears on the first
+  bit (the window-contact lock rule) and §3 follows.
+- **Result:** open.
+
+### LC-I.F9-5. sensor / binary_sensor: ventilation — the states a Gen-2 block pushes
+
+- Owned by: WP-B.11, WP-B.13 · **Settles:** which of §2.8's rows and the
+  presence binary sensor get a real entity — `sensor.md` §2.8,
+  `binary_sensor.md` §2.
+- **The doubt:** [D] the block's documented state list; [I] which of
+  `presence`, `airQualityIndoor`, `humidityIndoor` and the two limit states a
+  real Gen-2 block pushes, and whether `airQualityIndoor` is a ppm value on
+  every project.
+- **Observe first (read-only):** dump one `Ventilation` block's `states` map
+  and watch which uuids are pushed over an hour of normal operation.
+- **Pass:** the documented uuids arrive → every §2.8 row is live and
+  `presence` is a real binary sensor.
+- **Fail:** only speed/mode arrive → the rows stay specced but create nothing,
+  and `airQualityIndoor` loses its `carbon_dioxide` class if it is not ppm.
+- **Result:** open.
+
+### LC-I.F9-6. sensor: energy prices — what a price format actually carries
+
+- Owned by: WP-B.12 · **Settles:** whether any price sensor may carry
+  `monetary` and a unit at all — `sensor.md` §2.5.
+- **The doubt:** [I] whether real `details.format` strings for `pricePerkWh`,
+  `pricePerHour` and a `SpotPriceOptimizer` carry a bare currency token or
+  only a rate (`%.3f€/kWh`), and whether the detail is present at all.
+- **Observe first (read-only):** dump the `details.format` of every
+  price-bearing control in a live structure file.
+- **Pass:** a bare currency token appears → those sensors get `monetary` +
+  `total`, rate ones stay classless.
+- **Fail:** only rates, or no format detail → §2.5 stands exactly as written.
+- **Result:** open.
+
+### LC-I.G10-1. repairs: token rights — is there a decodable user-rights source?
+
+- **Blocking:** no (it gates one repair key; without it `user_rights` stays
+  diagnostics-only). Owned by: WP-B.29 (repairs/diagnostics), after
+  CG-F12-4 (`token_rights`) lands in the library.
+- **Spec:** `docs/spec/entities/services-and-events.md` §4.
+- **The doubt:** [I] a "your rights are too low" repair needs a source a
+  human can decode. The structure file's `currentUser.userRights` field is
+  contradictory on real captures (library `LC-R.2b-7`), and the library's
+  `token_rights` is raw and undecoded (CG-F12-4, pending gate).
+- **Observe first (read-only):** after CG-F12-4 lands, read
+  `session.token_rights` on a visualisation user with deliberately limited
+  rights and compare against what that user may operate in Loxone Config.
+  Do not send commands that change anything.
+- **Pass:** a named mapping from token-rights parts to user-facing rights
+  exists → `user_rights` may become a repair using that mapping.
+- **Fail:** raw text with no stable structure → the key is dropped from the
+  plan, rights stay in diagnostics.
+- **Why it matters:** a repair that mislabels sufficient rights as
+  insufficient is worse than no repair; it sends owners to the wrong settings
+  page.
 - **Result:** open.
 
 ---

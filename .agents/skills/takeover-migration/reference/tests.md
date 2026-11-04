@@ -63,7 +63,8 @@ labels, disabled_by`.
    blueprint automation and one that fails validation; assert the exact findings list.
 9. **Shims.** Alias registration skipped when a `loxone` entry is loaded or the service exists;
    forwarding preserves `context`; `loxone_send` honoured only for known uuids; legacy events fired only
-   for taken-over entries and never carry `lastcode`, `lasttag` or `events`.
+   for taken-over entries and never carry any of the five SR-7.1 credential states
+   (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult` — library structure spec, finding K-20).
 10. **Matrix.** All of the above on the minimum HA (`hacs.json`), latest and beta, as in `ci.yaml`.
 
 Each new takeover test gets the non-vacuity proof (`ha-testing`): e.g. swap the device/entity move order

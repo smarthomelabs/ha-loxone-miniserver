@@ -29,9 +29,12 @@ legacy `loxone` domain (upstream PyLoxone and its fork).
 
 ```
 custom_components/loxone_miniserver/
-  __init__.py      setup/unload/migrate; return None, raise ConfigEntry* errors
+  __init__.py      thin; delegates to entry.py; async_setup registers services
+  entry.py         setup/unload/migrate; return None, raise ConfigEntry* errors
+  runtime.py       LoxoneRuntime and the `LoxoneConfigEntry` alias; the one
+                   connection signal (no coordinator: availability is push)
+  devices.py       hub DeviceInfo; B.5 extends it for control devices
   config_flow.py   user menu, dhcp, reauth, reconfigure, options, takeover
-  coordinator.py   connection/availability state only
   entity.py        the one generic LoxoneEntity
   registry.py      ControlType -> [EntityDescription] table (declarative)
   <platform>.py    thin; PARALLEL_UPDATES in each
@@ -46,18 +49,20 @@ LIVE-CHECKS.md     hardware questions (LC-<n>)
 ## Commands
 
 ```bash
-uv sync && uv run prek install
-uv run prek run --all-files     # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
-uv run pytest                   # full suite + coverage gate (>95 % per module, 100 % config_flow/diagnostics)
-uv run pytest tests/test_x.py -x -q
-uv run pytest --snapshot-update # only with reviewed .ambr diffs
-uv run mypy
-uv run python scripts/sync-agent-files.py   # after editing AGENTS.md
+uv sync --frozen && uv run --frozen prek install   # plain uv sync / uv run silently rewrite the protected uv.lock while the library dev-group drift is open (J-3)
+uv run --frozen prek run --all-files   # ruff, format, mypy, gitleaks, agent files, protected files, fast tests
+uv run --frozen pytest                 # full suite; prints coverage and writes coverage.json
+uv run --frozen python scripts/check_coverage.py   # the gate: >95 % per module, 100 % config_flow/diagnostics
+uv run --frozen pytest tests/test_x.py -x -q
+uv run --frozen pytest --snapshot-update # only with reviewed .ambr diffs
+uv run --frozen mypy
+uv run --frozen python scripts/sync-agent-files.py   # after editing AGENTS.md
 ```
 
 Ruff target here is py314 (HA's floor): `except A, B:` is valid; do not
-rewrite or flag it. CI tests the minimum HA from `hacs.json`, the latest and the
-beta; a green local venv is not enough.
+rewrite or flag it. CI runs the HA versions listed in `docs/development.md`
+(CI matrix); a row that cannot install its version says so; a green local venv
+is not enough.
 
 ## Home Assistant rules (quality scale ids in brackets)
 

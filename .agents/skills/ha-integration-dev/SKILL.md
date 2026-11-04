@@ -36,7 +36,7 @@ metadata:
 5. **State is unknown until the Miniserver confirms it.** No optimistic state after a command, no "on" flash during a restart. A `Code 200` reply proves nothing; the entity changes only when the state arrives on the event stream.
 6. **Commands fail loudly.** Await the library's command call (it awaits the `LL` reply); map `LoxoneCommandError`/`LoxoneConnectionError` to a translated `HomeAssistantError` through one decorator. No fire-and-forget tasks, no bus fallback when disconnected.
 7. **Respect Loxone restrictions.** `restrictions` bit 1/5 (read-only) means no command entities; `jLocked.locked > 0` means commands raise a translated error naming the lock reason.
-8. **Secrets stay out.** Tokens, hashes, visualisation passwords, NFC `lastcode`/`lasttag`/`events` never reach state attributes, the event bus, logs or diagnostics.
+8. **Secrets stay out.** Tokens, hashes, visualisation passwords and the **five** NFC credential states (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult` — the library's SR-7.1 table, not a hand list) never reach state attributes, the event bus, logs or diagnostics.
 
 ## Entities
 
@@ -56,7 +56,7 @@ metadata:
 - Unique id = Miniserver serial: `await self.async_set_unique_id(serial)` then `self._abort_if_unique_id_configured()`; abort when no serial can be read.
 - Map known failures to `cannot_connect` / `invalid_auth` without logging; catch unexpected ones, `_LOGGER.exception(...)`, map to `unknown`.
 - Reauth: `reauth_confirm` asks for the password only, uses `self._get_reauth_entry()`, `_abort_if_unique_id_mismatch()`, ends with `async_update_reload_and_abort`.
-- Reconfigure: `_get_reconfigure_entry()` + `_abort_if_unique_id_mismatch()` (host, port, TLS).
+- Reconfigure: `_get_reconfigure_entry()` + `_abort_if_unique_id_mismatch()` (host, port, TLS). The **one** exception is the takeover path: `storage-layout.md` §4 owns the list of serial-bearing ids and the decision — replace the entry, never re-key an id — and this skill adds no rule of its own; do not abort that path.
 - Options: `OptionsFlowWithReload`; never an update listener (breaks in 2026.12). Keep options few; prefer entities. Never a polling interval option, never a user-chosen entry title.
 - DHCP: matcher `504F94*` (plus `EEE000*` [I]); probe `/jdev/cfg/apiKey` through the library, abort `not_loxone_miniserver` on failure, `_abort_if_unique_id_configured(updates={CONF_HOST: ip})`.
 - Do not duplicate central abort reasons (`already_configured`, `reauth_successful`, ...) in `strings.json`.
@@ -71,9 +71,9 @@ metadata:
 ## Devices, diagnostics, repairs
 
 - 2026 registry model: one config entry per device. Look up with `dr.async_get_device_by_identifier((DOMAIN, id), entry.entry_id)`; parent ids with `dr.async_get_device_id_by_identifier(...)` into `via_device_id`. Never `async_get_device()`, `via_device`, `DeviceEntry.config_entries`, `merge_*`.
-- `DeviceInfo` is a dataclass (2026.11): attribute access, `as_dict()` for storage. Hub device: identifiers `(DOMAIN, serial)`, MAC `connections`, model, `model_id`, sw/hw version, `serial_number`, `configuration_url` from `entry.data`. Controls: identifiers `(DOMAIN, uuidAction)`, `suggested_area` from the Loxone room.
+- `DeviceInfo` is a dataclass (2026.11): attribute access, `as_dict()` for storage. Hub device: identifiers `(DOMAIN, serial)`, **no MAC or IP connection** (owner decision Q2, `docs/spec/entities/foundation.md` §1.2 — a LAN client behind a router can only ever see the router's MAC, and a wrong connection merges unrelated devices), model, `model_id`, sw/hw version, `serial_number`, `configuration_url` from `entry.data`. Controls: identifiers `(DOMAIN, uuidAction)`, `suggested_area` from the Loxone room.
 - `ChildDeviceInfo` only for real sub-units, and only created after a takeover move (devices with children cannot be moved).
-- Diagnostics: entry and device level, `async_redact_data` plus the library's redaction (credentials, token, `lastcode`/`lasttag`/`events`, user names, cloud/remote URLs, serial). Snapshot-tested.
+- Diagnostics: entry and device level, `async_redact_data` over **the library's own redacted output** — never a hand-built name list (finding K-20). The library's credential table (SR-7.1 in its `docs/spec/structure.md`) carries **five** NFC states (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult`) and grows data-side without code changes; the shared redaction helper is gate CG-F12-9 (`aioloxone.redaction`) — until it is on library `main`, pass the library's already-redacted summary through `async_redact_data` and keep a test asserting every SR-7.1 name is absent. Still redact: credentials, token, user names, cloud/remote URLs, serial. Snapshot-tested.
 - Repairs only for problems the user can fix; pass `config_entry_id=`; text says what, why, numbered steps, expected result.
 
 ## Async, logging, typing

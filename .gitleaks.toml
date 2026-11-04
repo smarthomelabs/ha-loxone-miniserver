@@ -35,5 +35,13 @@ secretGroup = 1
 keywords = ["eyj"]
 
 [allowlist]
-description = "Redaction placeholders used in fixtures and docs"
-regexes = ['''(?i)<redacted[^>]*>''', '''(?i)\*\*redacted\*\*''', '''(?i)REDACTED''']
+description = "Redaction placeholders and prose shapes used in fixtures and docs"
+regexes = ['''(?i)<redacted[^>]*>''', '''(?i)\*\*redacted\*\*''', '''(?i)REDACTED''',
+  # WP-F.2 (I-8): protocol docs read like a key assignment to
+  # generic-api-key - they name endpoint paths and algorithms, never a
+  # credential. History scan evidence: two findings, rule generic-api-key,
+  # commit a82e92a; the allowlist matches the secret group, so exactly the
+  # two strings below (an endpoint path in a bootstrap sentence, a key
+  # exchange algorithm named in its own introduction) are let through;
+  # everything else, this rule included, still fails the scan.
+  '''jdev/sys/getcertificate''', '''RSA-PKCS1v1.5-encrypt''']

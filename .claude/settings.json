@@ -20,9 +20,23 @@
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(~/.lox/**)",
+      "Read(./legacy/**)",
+      "Read(**/legacy/**)",
+      "Read(~/github/PyLoxone/**)",
+      "Read(~/github/wt/**PyLoxone*)",
+      "Read(~/github/wt/aioloxone/**)",
+      "Read(~/github/aioloxone/.wt/main/**)",
+      "Read(~/github/aioloxone/src/**)",
+      "Read(~/github/aioloxone/dist/**)",
       "Edit(./.github/workflows/**)",
       "Edit(./scripts/guard/**)",
-      "Edit(./.claude/settings.json)"
+      "Edit(./.claude/settings.json)",
+      "Edit(./.github/hooks/**)",
+      "Edit(./.opencode/plugins/**)",
+      "Edit(./opencode.json)",
+      "Edit(./.pre-commit-config.yaml)",
+      "Edit(./.gitleaks.toml)",
+      "Edit(./uv.lock)"
     ],
     "ask": [
       "mcp__loxone",
@@ -38,7 +52,7 @@
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob",
         "hooks": [
           { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/guard/guard_paths.sh", "timeout": 10 }
         ]

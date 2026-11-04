@@ -47,9 +47,14 @@ Statistics and history follow entity_id only; a platform move touches neither.
    the legacy issue ids. No secrets. Never overwrite it.
 3. **Devices first.** For each `dr.async_entries_for_config_entry(dev_reg, old_id)`:
    `new_ids = {(DOMAIN, x) for (LEGACY_DOMAIN, x) in ids} | foreign_ids`. If any `new_ids` member already
-   exists via `async_get_device_by_identifier(i, new_entry_id)`: re-point that device's legacy entities
-   to the existing device (`async_update_entity(..., device_id=existing.id)`) and remove the legacy
-   device. Else `async_update_device(dev.id, new_config_entry_id=new_entry_id, new_identifiers=new_ids)`.
+   exists via `async_get_device_by_identifier(i, new_entry_id)` (a fresh device already under the new
+   entry): **the legacy device wins** — it carries the device id, area, `name_by_user`, labels and every
+   device trigger or condition, exactly as the entity conflict rule below. Move the **fresh** device's
+   entities onto the legacy device (`async_update_entity(..., device_id=legacy.id)`), remove the fresh
+   device, then rewrite the legacy device in place as in the non-colliding branch. Removing the legacy
+   device instead is a data-loss defect (finding K-12). The snapshot records each device's **full
+   identifier set** so rollback restores it verbatim. Else
+   `async_update_device(dev.id, new_config_entry_id=new_entry_id, new_identifiers=new_ids)`.
 4. **Entities.** For each `er.async_entries_for_config_entry(ent_reg, old_id)` with
    `platform == LEGACY_DOMAIN`: `uid_new = map_unique_id(variant, uid)` (identity). If
    `async_get_entity_id(e.domain, DOMAIN, uid_new)` exists, apply the **conflict rule: the legacy record
@@ -96,10 +101,23 @@ After the legacy entry is removed, the only way back is an HA backup.
   services). Register under `loxone` only when no `loxone` entry is loaded
   (`hass.config_entries.async_loaded_entries("loxone")`) and the service does not exist
   (`hass.services.has_service`). Forward with `hass.services.async_call(DOMAIN, svc, dict(call.data), blocking=True, context=call.context)`;
-  set descriptions with `service.async_set_service_schema`. No alias for `refresh_token`.
+  set descriptions with `service.async_set_service_schema`. **Every alias needs a defined target** —
+  forwarding to a `loxone_miniserver.<svc>` that does not exist is a defect (finding K-23):
+  `event_websocket_command` and `event_secured_websocket_command` → the same-named
+  `loxone_miniserver` actions (B.28); the three cover services → the same-named cover entity services
+  where B.28 registers them; `reload` → reload **this** config entry
+  (`hass.config_entries.async_reload(entry.entry_id)`), not a service call; `sync_areas` → run the
+  area pass, honouring the legacy `create_areas` field through the `areas` option; `refresh_token` →
+  **no-op that returns success and records a `takeover_review` finding** (owner decision O5 default).
+  `services-and-events.md` §1 (final table owned by G.10) is the source of truth; when it differs,
+  the spec wins.
 - **Legacy events** (option "Also fire legacy Loxone events", default on for taken-over entries,
   unavailable for fresh ones): reuse the event types `loxone_event` and `loxone_nfc_auth` so existing
-  recorder exclusions keep working. **Strip `lastcode`, `lasttag` and `events` before firing.**
+  recorder exclusions keep working. **Strip all five credential states before firing**: `lastcode`,
+  `lasttag`, `events`, `lastid` and `nfcLearnResult` — the table is SR-7.1 in the library's
+  `docs/spec/structure.md`. `lastid` is the raw tag id the reader streams; `nfcLearnResult` is a JSON
+  array whose `id` is the tag id and whose `name` is personal data, so the shim drops the whole state
+  (finding K-20). Three names are not the list anymore.
 - **`loxone_send` / `loxone_send_secured`** listener (`hass.bus.async_listen`) only while no `loxone`
   entry is loaded; accept only uuids present in this Miniserver's structure.
 

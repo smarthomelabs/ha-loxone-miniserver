@@ -22,28 +22,19 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3"
-      - name: Tag equals the manifest version
+      - name: Build loxone_miniserver.zip (tag must equal the manifest version)
         run: |
-          TAG="${GITHUB_REF#refs/tags/v}"
-          MANIFEST="$(python -c 'import json,os;print(json.load(open(os.environ["INTEGRATION"]+"/manifest.json"))["version"])')"
-          echo "tag=v${TAG} manifest=${MANIFEST}"
-          test "${TAG}" = "${MANIFEST}"
-      - name: Build loxone_miniserver.zip
-        run: |
-          # hacs.json declares zip_release with this filename; the zip holds the
-          # integration folder at its root (loxone_miniserver/...), no
-          # custom_components/ prefix.
-          python - <<'PY'
-          import os, pathlib, zipfile
-          src = pathlib.Path("custom_components/loxone_miniserver")
-          name = "loxone_miniserver.zip"
-          skip = {"__pycache__", ".mypy_cache", ".ruff_cache"}
-          with zipfile.ZipFile(name, "w", zipfile.ZIP_DEFLATED) as z:
-              for path in sorted(src.rglob("*")):
-                  if path.is_file() and not skip & set(path.parts):
-                      z.write(path, path.relative_to("custom_components"))
-          print(name, pathlib.Path(name).stat().st_size, "bytes")
-          PY
+          # hacs.json declares zip_release with this filename. HACS unpacks
+          # the asset with extractall INTO custom_components/loxone_miniserver/
+          # (hacs repositories/base.py async_download_zip_file), so the
+          # integration's own files must sit at the zip root - manifest.json
+          # at the top, not under a loxone_miniserver/ prefix. The old inline
+          # builder wrote paths relative to custom_components/, which nested
+          # the integration one directory too deep and Home Assistant found
+          # no integration (finding I-7). The script asserts the tag against
+          # the manifest version first (decision D9) and writes the archive
+          # deterministically (sorted entries, fixed timestamps).
+          python scripts/build_release_zip.py loxone_miniserver.zip --check-version "${GITHUB_REF#refs/tags/v}"
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}

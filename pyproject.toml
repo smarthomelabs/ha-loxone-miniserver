@@ -57,6 +57,11 @@ target-version = "py314"
 line-length = 120
 src = ["custom_components", "tests", "scripts"]
 
+[tool.ruff.format]
+# scripts/guard/_policy.py must stay byte-identical with aioloxone, which formats
+# for py313; this repository's py314 target would rewrite its except tuples (PEP 758).
+exclude = ["scripts/guard/_policy.py"]
+
 [tool.ruff.lint]
 # Base is HA core's rule set: ALL minus a short list; every ignore carries its reason.
 select = ["ALL"]
@@ -75,6 +80,12 @@ convention = "pep257"
 "tests/**" = ["S101", "ANN", "D", "PLR2004", "ARG", "ERA001", "PTH", "INP001", "S603", "TC002", "TC003", "PLC0415"]
 # One-off command-line helpers print on purpose and take paths from argv.
 "scripts/**" = ["T201", "PTH", "INP001", "PLR0913", "TRY003", "EM102", "D401", "TRY300", "TRY004"]
+# The guard policy is byte-identical with aioloxone (scripts/guard/PARITY.sha256)
+# and arrived as owner patches, so it is not restyled here: its rule functions are
+# long decision ladders (C901, PLR091x), it names /tmp-style paths as patterns, not
+# files it writes (S108), and one unused binding (F841) is left as delivered. The
+# library's pyproject carries the same list.
+"scripts/guard/_policy.py" = ["C901", "PLR0911", "PLR0912", "PLR2004", "D401", "D205", "S108", "PTH207", "TC003", "RUF002", "PIE810", "PERF401", "F841"]
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false

@@ -24,6 +24,13 @@ aliases, voice exposure, dashboards and device ids. Everything below exists to k
    statistics issues for every user.
 3. **Never copy the legacy token** (`token`, `hash_alg`, `valid_until`, `unsecure_password`). Copy
    host, port, username, password, verify_ssl; `aioloxone` requests a fresh token for its own client UUID.
+   Options are **not** all dropped either: `docs/spec/entities/storage-layout.md` §2 "Options a takeover
+   carries over" is the only carry-over list — dropping it silently loses lights (circuits that were on)
+   and changes alarms (a numeric code reverting to text). Today it names `generate_lightcontroller_subcontrols`
+   (missing reads **off**, a migrated `true` stays `true`), `generate_scenes` (missing reads on) and
+   `alarm_code_format`; C.2 copies exactly that table and nothing else, and each carried key keeps the
+   meaning its new owning package gives it. G.10 closed §2 with `5f4dacc`: those three names are
+   final, owned by B.6, B.7 and B.20.
 4. **Order is fixed:** guard → snapshot → devices → entities → legacy issues → persist phase → platforms
    → not-continued report. Never move entities before devices (`disabled_by` is derived).
 5. **Disable, never remove, the legacy entry during takeover.** Removal happens only in the
@@ -51,7 +58,7 @@ not control UUIDs.
 - `user`: menu "Set up a Miniserver" / "Take over existing Loxone configuration" (second item only when
   legacy entries exist).
 - `takeover_select`: pick the legacy entry (title, host, variant).
-- `takeover_confirm`: copy credentials; connect with `aioloxone` to validate and read the serial (on
+- `takeover_confirm`: copy credentials **and the §2 carry-over options** (hard rule 3); connect with `aioloxone` to validate and read the serial (on
   failure, the credentials form pre-filled); `async_set_unique_id(serial)`, abort if configured; show a
   dry-run count from the scanner; then `async_set_disabled_by(old_id, ConfigEntryDisabler.USER)` and
   `async_create_entry(data={...credentials..., "takeover": {"legacy_entry_id": old_id, "variant": ..., "phase": "pending"}})`.
@@ -71,9 +78,16 @@ Two guards around verbatim unique ids:
 
 - Entity creation finds `(domain, loxone_miniserver, uid)` registered to **another** config entry →
   skip the entity, raise issue `duplicate_uuid_across_miniservers` (a copied Loxone project).
-- Reconfigure detects a different serial ("Miniserver replaced") → re-key the hub identifier
-  `(DOMAIN, old_serial) -> (DOMAIN, new_serial)` and the three `<serial>-loxone_*` diagnostic unique ids
-  with `er.async_update_entity(entity_id, new_unique_id=...)`, then update `entry.unique_id`.
+- Reconfigure detects a different serial ("Miniserver replaced") → **replace the entry, never re-key
+  an id** (finding K-46). `docs/spec/entities/storage-layout.md` §4 owns that decision and the list of
+  serial-bearing ids; this skill carries no copy of the list and adds no rule of its own. The takeover
+  adopts the disabled legacy entry with a new entry of its own: the serial read at `takeover_confirm`
+  becomes the new entry's unique id and the hub device identifier, and every serial-bearing id already
+  on disk moves with its entity **verbatim**. An id whose embedded serial disagrees with the live one
+  (a swapped device behind the same host) is a `takeover_review` finding, never a silent rewrite —
+  matching on host and port already covers the swap, and rewriting ids would break exactly the history
+  the takeover exists to keep. Every other reconfigure (host, port, TLS) keeps the plain
+  `_abort_if_unique_id_mismatch()`.
 
 ## Tests
 
