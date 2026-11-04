@@ -1,16 +1,23 @@
 #!/bin/sh
-# Point [tool.uv.sources] aioloxone at a checkout of the library.
+# Point [tool.uv.sources] aioloxone at a checkout of the library - other layouts only.
 #
-# pyproject.toml resolves aioloxone as ../aioloxone, which is correct for the
-# main checkouts ~/github/ha-loxone-miniserver and ~/github/aioloxone
-# (prompts README §4.1). A worktree elsewhere resolves the same relative path
-# wrongly; run this from the worktree root to rewrite the path:
+# The per-package layout (prompts README §4.1) needs none of this: the worktree
+# lives in a parent directory that also holds a detached worktree of aioloxone
+# main, so ../aioloxone resolves correctly and plain `uv sync --frozen` works.
+# Keep this script for layouts outside that recipe:
 #
 #   scripts/link-aioloxone.sh                # -> ~/github/aioloxone
 #   scripts/link-aioloxone.sh /path/to/aioloxone
 #
-# Afterwards run `uv lock && uv sync`. Do not commit the rewrite: the
-# committed pyproject.toml always keeps ../aioloxone.
+# Then verify with `uv sync --frozen` (the committed lockfile, never rewritten).
+# Note what a retarget really does: uv sync --frozen does NOT reinstall the
+# editable at the new path - import aioloxone keeps the checkout it was
+# installed from. Moving the import needs `uv lock && uv sync`, and BOTH
+# rewrites - this pyproject.toml and the protected uv.lock - must never be
+# committed: the committed pyproject.toml always keeps ../aioloxone (a
+# staged rewrite fails the uv-sources prek hook), and uv.lock refreshes are
+# gated on the phcc switch-over (docs/provenance/owner-patches/README-F.3.md).
+# git restore pyproject.toml uv.lock before committing.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 TARGET=${1:-$HOME/github/aioloxone}
@@ -19,4 +26,9 @@ grep -q '^\[tool.uv.sources\]' "$ROOT/pyproject.toml" || { echo "no [tool.uv.sou
 sed "s|^aioloxone = { path = .*|aioloxone = { path = \"$TARGET\", editable = true }|" \
     "$ROOT/pyproject.toml" >"$ROOT/pyproject.toml.tmp"
 mv "$ROOT/pyproject.toml.tmp" "$ROOT/pyproject.toml"
-echo "aioloxone now resolves from $TARGET — run: uv lock && uv sync"
+cat >&2 <<MSG
+aioloxone now points at $TARGET in pyproject.toml - a local rewrite only:
+  never commit it (git restore pyproject.toml uv.lock before committing).
+  verify:        uv sync --frozen
+  move the import: uv lock && uv sync   # rewrites the protected uv.lock too
+MSG

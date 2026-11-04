@@ -20,28 +20,32 @@ never use any `mcp__loxone__*` tool.
 **Repository:** `~/github/ha-loxone-miniserver`.
 **Prerequisites:** B.5, A.9 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
-**Work in your own worktree, never in the shared checkout** (other agents may be
-working there on other branches):
+**Work in your own worktree, and let the layout pin the library** — never
+work in the shared checkout (other agents may be on other branches there).
+One parent directory holds both worktrees, so `../aioloxone` resolves to a
+fresh **detached worktree of the library's `main`** — no shared-checkout
+branch can leak in (I-5), and nothing is rewritten (J-3, J-4 retired the
+old link-and-relock recipe):
 
 ```bash
-cd ~/github/ha-loxone-miniserver
-git worktree add ~/github/wt/ha-loxone-miniserver-B.6 -b wp/B.6-light main
-cd ~/github/wt/ha-loxone-miniserver-B.6
+P=~/github/wt/B.6
+git -C ~/github/ha-loxone-miniserver worktree add "$P/ha-loxone-miniserver" -b wp/B.6-light main
+git -C ~/github/aioloxone worktree add --detach "$P/aioloxone" main
+cd "$P/ha-loxone-miniserver"
+uv sync --frozen && scripts/check-aioloxone-ref.sh   # step 0: the aioloxone your tests import is the tip of library main
 ```
 
-**Pin the library to its `main` before you build or test** — the shared
-`~/github/aioloxone` checkout may sit on a work-in-progress branch, and the
-relative path in `pyproject.toml` resolves wrongly from a worktree:
+Every `uv` command carries `--frozen`: plain `uv sync` and plain `uv run`
+silently rewrite the protected `uv.lock` (J-3) — see
+`docs/rework/prompts/README.md` §4.1 and `docs/development.md` "Setup".
+The library WPs this package depends on must already be merged on that
+`main`; the step-0 check names both SHAs if your tree is not it. After the
+owner merges your branch, tear the layout down:
 
 ```bash
-git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true
-git -C ~/github/wt/aioloxone-main checkout --detach main 2>/dev/null \
-  || { echo "BLOCKED: cannot create or refresh the library pin worktree ~/github/wt/aioloxone-main"; exit 1; }
-scripts/link-aioloxone.sh ~/github/wt/aioloxone-main
-uv sync --locked   # check the COMMITTED lockfile here, before anything relocks it
-uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or the lockfile
-[ "$(git -C ~/github/wt/aioloxone-main rev-parse HEAD)" = "$(git -C ~/github/aioloxone rev-parse main)" ] \
-  || { echo "BLOCKED: ~/github/wt/aioloxone-main does not equal the library's main - refresh it before building"; exit 1; }
+git -C ~/github/ha-loxone-miniserver worktree remove "$P/ha-loxone-miniserver"
+git -C ~/github/aioloxone worktree remove "$P/aioloxone"
+rmdir "$P"
 ```
 
 **Read first, in this order:**

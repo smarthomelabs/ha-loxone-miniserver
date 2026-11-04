@@ -17,35 +17,52 @@ built by `.github/workflows/release.yml`.
 
 `aioloxone` resolves as `../aioloxone` (editable), relative to the project
 root. For the main checkouts `~/github/ha-loxone-miniserver` and
-`~/github/aioloxone` that is right as-is. In a worktree (finding I-5 — a WP
-that depends on library work merged to `main` must *test* against `main`, not
-against whatever branch the shared checkout happens to sit on):
+`~/github/aioloxone` that is right as-is. In a worktree, use **one parent
+directory per package** so `../aioloxone` is a fresh detached worktree of
+the library's `main` — the shared library checkout may sit on a WIP branch
+(finding I-5), and the old link-into-`~/github/wt`-and-relock recipe kept
+stale trees silently and rewrote two protected files in every worktree
+(J-3, J-4, superseded here):
 
-1. Keep the worktree of *this* repository under `~/github/wt/`, so
-   `../aioloxone` resolves to `~/github/wt/aioloxone` — or run
-   `scripts/link-aioloxone.sh [path]` in a worktree elsewhere (do not commit
-   the rewrite).
-2. Make `~/github/wt/aioloxone` a **detached worktree of aioloxone `main`**,
-   never the shared checkout:
+```bash
+P=~/github/wt/<WP>                                                    # e.g. ~/github/wt/B.6
+git -C ~/github/ha-loxone-miniserver worktree add "$P/ha-loxone-miniserver" -b wp/<WP>-<slug> main
+git -C ~/github/aioloxone worktree add --detach "$P/aioloxone" main   # fresh main, detached; never the shared checkout
+cd "$P/ha-loxone-miniserver"
+uv sync --frozen && scripts/check-aioloxone-ref.sh                    # step 0: nothing is rewritten; the pin is proven
+```
 
-   ```bash
-   git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main
-   ln -sfn ~/github/wt/aioloxone-main ~/github/wt/aioloxone
-   ```
+Nothing needs a relock for this to work — `uv sync --frozen` is the whole
+setup, and every `uv` command here carries `--frozen`: plain `uv sync` and
+plain `uv run <cmd>` **silently rewrite the protected `uv.lock`** while the
+library's dev-group metadata drifts ahead of the committed lock (finding
+J-3; the refresh is gated on the phcc switch-over below). If a bare `uv`
+command slipped through, `git restore uv.lock` before anything commits.
 
-   (Re-pointing `~/github/wt/aioloxone` is a one-time change on the owner's
-   machine — the owner's call, described here, not done by an agent. Refresh
-   the detached worktree with `git -C ~/github/wt/aioloxone-main checkout
-   --detach main` before a run that depends on fresh library work, then
-   `uv sync` here: an editable install keeps the path it was installed from,
-   so re-pointing the symlink alone does not move `import aioloxone`.)
-
-`scripts/check-aioloxone-ref.sh` then proves the checkout the tests import is
-at the tip of the expected ref (default `main`, override with
+`scripts/check-aioloxone-ref.sh` proves the checkout the tests import is at
+the tip of the expected ref (default `main`, override with
 `AIOLOXONE_EXPECTED_REF`); it names both SHAs and exits non-zero when they
 differ. It is step 0 of every run card that depends on merged library work
-(e.g. `docs/rework/queue/RUN-B.3.md`). CI does not use it — CI checks the
+(e.g. `docs/rework/queue/RUN-B.3.md`); `--path ../aioloxone` covers a
+`PYTHONPATH` floor run, where nothing installed resolves the import
+("Local Home Assistant venvs"). CI does not use it — CI checks the
 library out itself (`env.AIOLOXONE_REF`).
+
+Teardown after the owner merges:
+
+```bash
+git -C ~/github/ha-loxone-miniserver worktree remove "$P/ha-loxone-miniserver"
+git -C ~/github/aioloxone worktree remove "$P/aioloxone"
+rmdir "$P"
+```
+
+`scripts/link-aioloxone.sh` stays for layouts that cannot carry a sibling
+library worktree — its retarget is a local-only rewrite that must never be
+committed (see the script's own message). The old persistent links
+`~/github/wt/aioloxone` and `~/github/wt/aioloxone-main` (J-4: a WIP branch
+and a tree 196 commits behind, kept silently) are retired: repairing or
+deleting them is a one-time owner call on the owner's machine; nothing in
+the documented flow uses them any more.
 
 ## Everyday commands
 

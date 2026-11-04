@@ -236,34 +236,58 @@ stays under two days.
 
 ### 4.1 Worktree and branch
 
-One worktree per WP, cut from the default branch:
+One parent directory per WP, holding the worktrees it needs, each cut from
+the default branch:
 
 ```
-R=~/github/aioloxone            # or ~/github/ha-loxone-miniserver
+P=~/github/wt/<WP>                              # e.g. ~/github/wt/B.6
+R=~/github/aioloxone                            # or ~/github/ha-loxone-miniserver
 git -C $R fetch --all --prune
-git -C $R worktree add ~/github/wt/<repo>-<WP> -b wp/<WP>-<slug> main
-cd ~/github/wt/<repo>-<WP>
+git -C $R worktree add "$P/<repo>" -b wp/<WP>-<slug> main
 ```
 
 Branch names: `wp/A.3-framing-and-tables`, `wp/B.6-light`,
 `wp/C.3-adoption-engine`; the legacy bridge uses `release/1.2.0-bridge`
 off that repository's default branch. The owner merges; agents never merge into `main`.
 
-Until `aioloxone` is on PyPI, the integration's `pyproject.toml` (B.1)
-points `[tool.uv.sources] aioloxone` at `../aioloxone` (editable). A
-B-worktree resolves that relative path wrongly, and the shared
-`~/github/aioloxone` checkout may sit on a work-in-progress branch — so
-every B run builds against a **library worktree pinned to `main`**:
-`git -C ~/github/aioloxone worktree add --detach ~/github/wt/aioloxone-main main 2>/dev/null || true`,
-then **refresh it** with `git -C ~/github/wt/aioloxone-main checkout --detach main`
-(an existing worktree is silently kept stale otherwise), then
-`scripts/link-aioloxone.sh ~/github/wt/aioloxone-main`, then
-`uv sync --locked` **before** anything relocks (it checks the *committed*
-lockfile — after `uv lock` it would only check the lock you just rewrote),
-then `uv lock && uv sync` (both rewrites stay uncommitted), and assert that
-`git -C ~/github/wt/aioloxone-main rev-parse HEAD` equals
-`git -C ~/github/aioloxone rev-parse main`; if it still differs, stop — the
-refresh failed. The library WPs a B WP depends on must be **merged** on that
+A library WP needs only that worktree. An integration WP cuts the library
+**as a detached worktree beside it**, so `[tool.uv.sources]`'s
+`aioloxone = { path = "../aioloxone" }` (the B.1 pin, until `aioloxone` is
+on PyPI) resolves to a fresh checkout of the library's `main` — the shared
+`~/github/aioloxone` checkout may sit on a work-in-progress branch (I-5),
+and the old link-and-relock recipe left two uncommittable files in every
+worktree (J-3, J-4):
+
+```
+P=~/github/wt/<WP>
+git -C ~/github/ha-loxone-miniserver worktree add "$P/ha-loxone-miniserver" -b wp/<WP>-<slug> main
+git -C ~/github/aioloxone worktree add --detach "$P/aioloxone" main
+cd "$P/ha-loxone-miniserver"
+uv sync --frozen && scripts/check-aioloxone-ref.sh   # step 0: the imported aioloxone is the tip of library main
+```
+
+Nothing in this layout is rewritten, so `uv sync --frozen` works — and
+`uv` commands here always carry `--frozen`: the committed lockfile records
+the library's dev-group metadata and library `main` carries more than when
+the lock was cut, so plain `uv sync` **silently rewrites the protected
+`uv.lock`** and plain `uv run <cmd>` re-locks the same way (J-3; the lock
+refresh is gated on the phcc switch-over, `docs/development.md`).
+`uv sync --locked` fails for exactly that drift and is not the fix. If a
+bare `uv` command slipped through, `git restore uv.lock` before anything
+commits. A `PYTHONPATH` floor run ref-checks the same sibling worktree:
+`scripts/check-aioloxone-ref.sh --path ../aioloxone` (§4.6).
+
+Teardown after the owner merges:
+
+```
+git -C ~/github/ha-loxone-miniserver worktree remove "$P/ha-loxone-miniserver"
+git -C ~/github/aioloxone worktree remove "$P/aioloxone"
+rmdir "$P"
+```
+
+`scripts/link-aioloxone.sh` stays for layouts that cannot carry a sibling
+library worktree; its retarget must never be committed (see the script's
+own message). The library WPs a B WP depends on must be **merged** on that
 `main` first, and the package's named CG-F12 items applied to `contract.md`
 and implemented there (§3 gate wording).
 
