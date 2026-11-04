@@ -33,7 +33,12 @@ git -C ~/github/ha-loxone-miniserver worktree add "$P/ha-loxone-miniserver" -b w
 git -C ~/github/aioloxone worktree add --detach "$P/aioloxone" main
 cd "$P/ha-loxone-miniserver"
 uv sync --frozen && scripts/check-aioloxone-ref.sh   # step 0: the aioloxone your tests import is the tip of library main
+git -C "$P/aioloxone" switch -c wp/B.24-<library-slug>   # this package also delivers a library lane: branch off main AFTER step 0
 ```
+
+From then on the ref check runs against your library branch, not `main`:
+`AIOLOXONE_EXPECTED_REF=wp/B.24-<library-slug> scripts/check-aioloxone-ref.sh`
+(`--path ../aioloxone` for the `PYTHONPATH` run).
 
 Every `uv` command carries `--frozen`: plain `uv sync` and plain `uv run`
 silently rewrite the protected `uv.lock` (J-3) — see
@@ -115,14 +120,14 @@ uv run --frozen ruff check . && uv run --frozen ruff format --check .
 uv run --frozen mypy
 uv run --frozen python scripts/build_strings.py --check
 uv run --frozen python scripts/check_coverage.py
-L=~/github/wt/aioloxone-B.24/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
+scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha2026.11b -q   # ../aioloxone is your own library worktree - the branch above; run an additional HA version only at or above the hacs.json floor, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 
-`uv run pytest` in the integration resolves `aioloxone` from
-`~/github/aioloxone` (B.1's `[tool.uv.sources]`); until the library branch is
-merged there, rely on the `PYTHONPATH` run and say so in the report.
+`uv run --frozen pytest` in the integration resolves `aioloxone` from
+`../aioloxone` - in this layout that is your own library worktree, so the
+integration tests run against your irrigation lane without any repinning;
+say in your report which library commit they ran against.
 
 **Report** (write it to `docs/rework/reports/WP-B.24.md` in your worktree, commit
 it, and also print it): what changed and why, the commits, the non-vacuity

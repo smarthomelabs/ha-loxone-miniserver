@@ -249,7 +249,8 @@ uv run --frozen ruff check . && uv run --frozen ruff format --check .
 uv run --frozen mypy
 uv run --frozen python scripts/build_strings.py --check
 uv run --frozen python scripts/check_coverage.py --report
-L=~/github/aioloxone/src
+scripts/check-aioloxone-ref.sh --path ../aioloxone   # refuse a WIP or stale library tree (J-4)
+L=../aioloxone/src
 D=~/Library/Caches/pyloxone
 PYTHONPATH=$L:. $D/pytest-ha2026.11b -q          # HA 2026.11.0b0
 PYTHONPATH=$L:. $D/pytest-ha2026.9 -q            # HA 2026.9.1, only if D2 floor <= 2026.9

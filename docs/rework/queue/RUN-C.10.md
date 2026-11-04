@@ -99,9 +99,10 @@ uv run --frozen ruff check . && uv run --frozen ruff format --check .
 uv run --frozen mypy
 uv run --frozen pytest                                  # pinned HA (see pyproject)
 # HA matrix: the local floor venv named in docs/rework/prompts/README.md §4.6 (path in
-# docs/development.md), run with L=~/github/wt/aioloxone-main/src; any other HA version
-# below the hacs.json floor is reported as "skipped: below floor" — never run a venv
-# from another project's checkout.
+# docs/development.md), run as scripts/check-aioloxone-ref.sh --path ../aioloxone &&
+# PYTHONPATH=../aioloxone/src:. <that venv> -q; any other HA version below the
+# hacs.json floor is reported as "skipped: below floor" — never run a venv from
+# another project's checkout.
 uv run --frozen python scripts/check_coverage.py        # if the repo has it
 uv run --frozen prek run --all-files
 # hassfest, if Docker runs: see docs/rework/prompts/README.md §4.6

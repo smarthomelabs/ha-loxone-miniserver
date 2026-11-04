@@ -386,10 +386,10 @@ uv run python scripts/check_coverage.py          # every module > 95 % (A.1)
 uv run prek run --all-files                      # once A.1 has configured prek
 ```
 
-**Integration (`ha-loxone-miniserver`)**, from the worktree root:
+**Integration (`ha-loxone-miniserver`)**, from the worktree root (§4.1 layout):
 
 ```
-uv sync --frozen                                 # phcc pinned to the HA floor (D2)
+uv sync --frozen                                 # never rewrites the protected uv.lock (J-3); phcc pins HA 2026.10.4 today - docs/development.md
 uv run --frozen pytest -q
 uv run --frozen ruff check . && uv run --frozen ruff format --check .
 uv run --frozen mypy
@@ -398,9 +398,11 @@ uv run --frozen python scripts/check_coverage.py          # every module > 95 %,
 
 # Local Home Assistant floor venv (HA and phcc preinstalled; aioloxone from
 # source, nothing installed). The venv's exact path, its phcc patch note and
-# its refresh are owned by docs/development.md — take the path from there:
-L=~/github/wt/aioloxone-main/src                 # the pinned library worktree (§4.1), not the shared checkout
-PYTHONPATH=$L:. <floor venv, per docs/development.md> -q
+# its refresh are owned by docs/development.md - take the path from there.
+# The ref check is not optional: with nothing installed, PYTHONPATH imports
+# whatever src it names (J-4):
+scripts/check-aioloxone-ref.sh --path ../aioloxone \
+  && PYTHONPATH=../aioloxone/src:. <floor venv, per docs/development.md> -q
                                                  # Run an additional HA version only at or above the
                                                  # hacs.json floor; below it report "skipped: below floor".
 
@@ -408,10 +410,9 @@ PYTHONPATH=$L:. <floor venv, per docs/development.md> -q
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest
 ```
 
-The CI matrix (B.1) runs: minimum HA (the floor), latest stable, beta
-(allowed to fail, scheduled weekly), plus hassfest, `hacs/action`, ruff,
-mypy and the coverage gate. Until 2026.11.0 is released (expected early
-November 2026), "minimum" and "beta" are both 2026.11.0b*.
+Every `uv` command carries `--frozen`: plain `uv sync` and plain `uv run`
+silently rewrite the protected `uv.lock` while the library's dev-group
+metadata drifts ahead of the committed lock (J-3; §4.1).
 
 **Legacy repository (WP-C.8 only)**: that repository's own commands, run
 with the virtualenv the owner supplies — see `RUN-C.8.md`. Never a venv from
