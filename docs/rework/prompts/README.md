@@ -414,6 +414,17 @@ Every `uv` command carries `--frozen`: plain `uv sync` and plain `uv run`
 silently rewrite the protected `uv.lock` while the library's dev-group
 metadata drifts ahead of the committed lock (J-3; §4.1).
 
+What CI actually runs (`docs/development.md` "CI matrix"): the `min` row
+installs `requirements/ha-min.txt` and *asserts* the `hacs.json` floor -
+**red by design** until the phcc switch-over, because no phcc release
+supports HA 2026.11 yet (I-4); `latest` uses the lock as committed; the
+`beta` row installs the newest `homeassistant >= <floor>b0` pre-release
+(WP-G.3 - a bare `>= <floor>` matches no beta under PEP 440); plus
+hassfest, `hacs/action`, ruff, mypy and the coverage gate. The previous
+sentence here - "minimum and beta are both 2026.11.0b*" - was untrue in
+both halves (J-13): the pinned phcc never installed any 2026.11 at all,
+so neither the floor nor a beta was ever exercised.
+
 **Legacy repository (WP-C.8 only)**: that repository's own commands, run
 with the virtualenv the owner supplies — see `RUN-C.8.md`. Never a venv from
 any other checkout.
