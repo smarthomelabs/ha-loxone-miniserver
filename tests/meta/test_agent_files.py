@@ -8,6 +8,7 @@ Home Assistant, and runs in prek (`agent-files-test`) and in CI (`agent-files`).
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -268,3 +269,34 @@ def test_vendored_skills_declare_their_source(skill: str) -> None:
     metadata = data.get("metadata", {})
     assert isinstance(metadata, dict)
     assert metadata.get("canonical") == "aioloxone", f"{skill} is vendored from aioloxone; edit it there"
+
+
+@pytest.mark.parametrize("skill", sorted(VENDORED_SKILLS))
+def test_vendored_skills_match_the_library(skill: str) -> None:
+    """Every file of a vendored skill is byte-identical to the library checkout next door.
+
+    WP-G.4 (finding J-10): the frontmatter test above let the library's
+    2026-11-03 rewrite drift under it, eleven files deep. The sibling is the
+    one the CI `agent-files` job checks out at `../aioloxone` and that the
+    package worktree recipe places there; without it there is nothing to
+    compare against, so the test skips and says so.
+    """
+    library_dir = REPO_ROOT.parent / "aioloxone" / ".agents" / "skills" / skill
+    if not library_dir.is_dir():
+        pytest.skip(f"no aioloxone sibling at {library_dir.parents[1]}; nothing to compare {skill} with")
+    ours = {p.relative_to(SKILLS_DIR / skill): p for p in (SKILLS_DIR / skill).rglob("*") if p.is_file()}
+    theirs = {p.relative_to(library_dir): p for p in library_dir.rglob("*") if p.is_file()}
+    assert ours.keys() == theirs.keys(), (
+        f"{skill}: file set differs from aioloxone "
+        f"(only here: {sorted(str(r) for r in ours.keys() - theirs.keys())}, "
+        f"only there: {sorted(str(r) for r in theirs.keys() - ours.keys())})"
+    )
+    for rel in sorted(ours):
+        ours_bytes = ours[rel].read_bytes()
+        theirs_bytes = theirs[rel].read_bytes()
+        assert ours_bytes == theirs_bytes, (
+            f"{skill}/{rel.as_posix()} differs from aioloxone "
+            f"(sha256 {hashlib.sha256(ours_bytes).hexdigest()[:16]} vs "
+            f"{hashlib.sha256(theirs_bytes).hexdigest()[:16]}); re-vendor from "
+            f"`../aioloxone` at main, do not edit here"
+        )
