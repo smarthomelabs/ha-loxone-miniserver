@@ -1,6 +1,6 @@
 # Run WP-B.3: entry.py, typed runtime_data, hub device, availability, test harness
 
-Repo `ha-loxone-miniserver` · wave 6 · depends on B.1, A.7, A.8 · size M · owner marks: –
+Repo `ha-loxone-miniserver` · wave 6 · depends on B.1, A.6/A.7/A.8, the F.3 toolchain switch-over, the library `testing` lane (testing.md §8.4) and CG-F12-1 · size M · owner marks: –
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.3, entry.py, typed runtime_data, hub device, availability, test harness.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.1, A.7, A.8 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report. Additionally, the HA 2026.11 toolchain switch-over (WP-F.3 path A, `docs/development.md` "phcc <-> HA version mapping") must be merged: B.3 writes the 2026.11 entry APIs (`None` returns, `async_unload_platforms_or_raise`) that the locked 2026.10.4 test toolchain rejects (finding I-3).
+**Prerequisites:** B.1, A.7, A.8 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report. Additionally, the HA 2026.11 toolchain switch-over (WP-F.3 path A, `docs/development.md` "phcc <-> HA version mapping") must be merged: B.3 writes the 2026.11 entry APIs (`None` returns, `async_unload_platforms_or_raise`) that the locked 2026.10.4 test toolchain rejects (finding I-3). Library gates, each applied to `contract.md` **and implemented on library `main`** (not "WP-F.12 merged" — `foundation.md` §11): CG-F12-1 (`connect()` / `start_updates()` split) and the library `testing` lane shipping `docs/spec/testing.md` §8.4's names (`MiniserverHarness`, `run_harness`, fixture `miniserver_harness`).
 
 **Step 0, before anything else:** run `scripts/check-aioloxone-ref.sh` — it fails unless the `aioloxone` your tests will import is the tip of the library's `main` (finding I-5: `../aioloxone` can resolve to whatever branch a shared checkout sits on; setup in `docs/development.md` "Setup"). If it fails, fix the library worktree (or report `BLOCKED: aioloxone ref`), never continue on the wrong checkout.
 

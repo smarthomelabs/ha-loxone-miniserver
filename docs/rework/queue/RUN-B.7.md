@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.7, scene.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.5, A.9 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.5 and A.9 must already be merged on `main`. The scene-id shapes this package builds (every mood as `<uuidAction>-<moodId>` plus the type-511 `<uuidAction>-scene`) are registered in `storage-layout.md` §3 — use them as registered. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):

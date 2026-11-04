@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.15, button.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.5, A.9–A.11 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.5, A.9–A.11 must already be merged on `main`. The new button ids (`/quit`, `/mute`, `/confirm`, `/ack-filter-change`) are registered in `storage-layout.md` §3 — build them as registered and never edit `unique_ids.py` here. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):

@@ -53,7 +53,7 @@ uv lock && uv sync   # local only: never commit the rewritten pyproject.toml or 
 3. `docs/rework/prompts/README.md`: conventions (§4), verification (§4.6),
    report format (§4.8), decisions (§5).
 4. Your package: `docs/rework/prompts/WP-B.9-climate.md`.
-5. Owner-dependent items for this package: nothing in the house can verify this (no room controller); live checks (`F#4`, `F#26`, `F#27`, `F#32`, `LC-B.9-*`) go to volunteers — prepare them and list in your report what a volunteer must run.
+5. Owner-dependent items for this package: nothing in the house can verify this (no room controller); live checks (`F#4`, `F#26`, `F#27`, `F#32`, library `LC-A.11-1`/`LC-A.11-2`/`LC-A.11-4`/`LC-A.11-5`, own gates `LC-I.G11-1`/`LC-I.G11-2`) go to volunteers — prepare them and list in your report what a volunteer must run.
 
 **Clean room (WP-R §3).** You build from specifications, never from the code
 the integration replaces: `docs/spec/entities/*.md` (yours is named below),
