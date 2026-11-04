@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/C.2-takeover-flow` off `main` |
 | Depends on | WP-C.1 (legacy reader, fixtures), WP-B.4 (config flow with the `TakeoverFlowMixin` extension point), both merged |
-| Runs in parallel with | platform WPs, B.25, B.29; must not run with C.1, C.3, B.26, B.27 (all touch flow modules) |
+| Runs in parallel with | none (wave 9b alone); C.1 and C.3 bracket it and must not run with it (all touch flow modules) |
 | Size | M (≈ 1.5 days) |
 | Owner | none |
 
@@ -102,26 +102,45 @@ enabled-by-default free, improve it and say so in the report.
      (title, host, variant label). Entries already taken over (a
      `loxone_miniserver` entry whose `data.takeover.legacy_entry_id` matches)
      are listed as unavailable.
-   - `async_step_takeover_confirm`: refuse smartmacherei with
-     `async_abort(reason="smartmacherei_not_supported")`; connect with the
-     copied credentials through B.4's test helper; on failure show the
-     credentials form pre-filled (`takeover_credentials` step) and retry;
-     on success `async_set_unique_id(serial)`; if a `loxone_miniserver`
-     entry with that serial exists **without** `takeover`, offer the
-     "merge into existing entry" path (`takeover_merge` step: write
-     `data.takeover` into the existing entry with `async_update_entry` and
-     reload it; R8 §2.3 conflict rule, collisions resolved by C.3); if it
-     exists **with** the same takeover, abort `already_configured`.
+    - `async_step_takeover_confirm`: refuse smartmacherei with
+      `async_abort(reason="smartmacherei_not_supported")`; connect with the
+      copied credentials through B.4's test helper (v4 credentials sit in the
+      legacy entry's `options`, v5 in `data` — C.1's `LegacyEntry` has already
+      resolved which); on failure show the credentials form pre-filled
+      (`takeover_credentials` step) and retry; on success
+      `async_set_unique_id(serial)`; if a `loxone_miniserver` entry with that
+      serial exists **without** `takeover`, offer the "merge into existing
+      entry" path (`takeover_merge` step: write `data.takeover` into the
+      existing entry with `async_update_entry`, **disable the legacy entry
+      exactly as the submit path below does**, then reload the existing entry;
+      R8 §2.3 conflict rule, collisions resolved by C.3); if it exists
+      **with** the same takeover, abort `already_configured`. When C.1
+      returned `serial=None` ("read when connecting"), fall back to matching
+      existing `loxone_miniserver` entries by **host + port** for the
+      merge/create decision, and settle on the serial the connection test
+      reports.
    - The confirm form shows placeholders: number of entities and devices
      that will move (from the registries), the legacy variant, and the
      scanner dry-run count from `takeover.scanner.async_count_findings(hass)`.
      C.5 implements it; create the stub here returning `None`, and render
      "unknown" when it is `None`.
-   - On submit: `await hass.config_entries.async_set_disabled_by(old_id,
-     ConfigEntryDisabler.USER)`, then `async_create_entry(title=…,
-     data={host, port, username, password, verify_ssl, "takeover": {…}})`.
-     Order matters: disable first, so the entities are unloaded before C.3
-     runs in the new entry's setup.
+    - On submit (**abort-safe order**): re-check the legacy entry still
+      exists and is not loaded elsewhere, then `await
+      hass.config_entries.async_set_disabled_by(old_id,
+      ConfigEntryDisabler.USER)`, then create the new entry. Its data is
+      `{host, port, username, password, verify_ssl, "takeover": {…}`
+      and its **options are the carried keys of `storage-layout.md` §1**
+      — `generate_lightcontroller_subcontrols` (a version-1 migrant's `true`
+      stays `true`), `generate_scenes`, `alarm_code_format` — written with
+      the `const.py` key names B.3/B.4 define; the dropped keys
+      (`generate_groups`, `generate_scenes_delay`, `verify_ssl`-as-option,
+      `hvac_auto_mode`) are not copied (C.5's review lists them). Order
+      matters: disable first, so the entities are unloaded before C.3 runs in
+      the new entry's setup. If anything after the disable fails (abort, lost
+      connection, unexpected error), re-enable the legacy entry
+      (`async_set_disabled_by(old_id, None)`) before returning — wrapped so
+      it runs on abort too — a failed takeover must never strand the user
+      with a dead integration.
    - `async_step_integration_discovery(discovery_info)`: data
      `{"legacy_entry_id": …}`; set `title_placeholders` to the legacy
      entry's title; `async_set_unique_id(f"takeover_{legacy_entry_id}")`
@@ -150,26 +169,33 @@ enabled-by-default free, improve it and say so in the report.
 ## Tests (real `hass`, 100 % of `takeover/flow.py`)
 
 Use the C.1 fixtures (`hass_storage`, `load_registries=False`) plus the
-`fake_miniserver` fixture so the connection test is real.
+`harness` fixture so the connection test is real.
 
 - No legacy entry → the plain user form (no menu).
 - Legacy v5 and upstream v4: menu → select → confirm → `CREATE_ENTRY`; the
-  created entry has the credentials, `takeover` data with variant and phase
-  `pending`, unique id = fake serial, **no** token keys; the legacy entry is
-  `disabled_by=USER` and `NOT_LOADED`.
+  created entry has the credentials (v4 read from `options`), `takeover` data
+  with variant and phase `pending`, unique id = fake serial, **no** token
+  keys, the three carried options set and none of the dropped keys present;
+  the legacy entry is `disabled_by=USER` and `NOT_LOADED`.
+- A failure injected **after** the disable (aborted flow, lost connection) →
+  the legacy entry is back to enabled; a retry completes normally.
 - Wrong copied password (fake Miniserver rejects) → credentials form with
   `invalid_auth`, then success → `CREATE_ENTRY` (every error recovers).
 - Unreachable host → `cannot_connect`, recover.
 - smartmacherei → abort `smartmacherei_not_supported`.
 - Existing `loxone_miniserver` entry for the serial without takeover → merge
-  path writes `data.takeover` and reloads; with takeover → `already_configured`.
+  path writes `data.takeover`, disables the legacy entry and reloads; with
+  takeover → `already_configured`.
+- Legacy fixture whose entry carries no serial → the merge/create decision
+  matches the existing entry by host + port.
 - `integration_discovery` with `legacy_entry_id` → card shows the title,
   confirm works; a second discovery for the same legacy entry is
   de-duplicated (`already_in_progress`).
 - Every `FlowResult` has a `step_id` where HA requires one.
 - **Non-vacuity proof:** create the entry before disabling the legacy one
   (assert on the order via the legacy entities still in `entity_sources`
-  at create time); copy `token` into `data`; drop the smartmacherei check.
+  at create time); copy `token` into `data`; drop the smartmacherei check;
+  drop the re-enable on post-disable failure; drop a carried option copy.
   Each must fail a named test; record in the commit bodies.
 
 ## Documentation
@@ -188,8 +214,8 @@ Moving entities or devices (C.3), the scanner (C.5, stub only), rollback
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, open PRs or post. No contact with the live Miniserver or
@@ -207,7 +233,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py      # takeover/flow.py and config_flow.py at 100 %
-L=~/github/aioloxone/src
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 ```
 
 ## Report

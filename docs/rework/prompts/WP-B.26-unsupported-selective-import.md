@@ -44,7 +44,7 @@ tolerant of unknown types"), §3 (the catalogue: what is supported);
    names, rooms, uuids or values beyond enums — so a user can paste it into
    a "new control type" issue). Redaction goes through the **library's
    redaction hook** (CG-F12-9, pending gate) — no local `TO_REDACT` list,
-   no anonymiser.
+   no local redaction tool.
 3. **Selective import with a preview**: the options step comes from **B.4's
    declared field** (B.4 creates the step and the `excluded` key per
    `storage-layout.md` §1 — B.26 fills the schema and honours it, never
@@ -102,7 +102,7 @@ respect the
 exclusion set: add one call `selective.is_excluded(entry, control)` where
 B.25 builds entities; if B.25 is not merged yet, add the check to
 `platform_setup` only and note it); A.8 `Structure` (rooms, categories);
-the library's redaction hook (CG-F12-9) — **not** the CLI anonymiser.
+the library's redaction hook (CG-F12-9) — **not** the CLI redaction helper.
 
 ## Deliverables
 
@@ -182,8 +182,8 @@ excluding single entities of a control (users disable entities in HA).
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the

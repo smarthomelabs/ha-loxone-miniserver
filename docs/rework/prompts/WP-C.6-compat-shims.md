@@ -4,8 +4,8 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/C.6-compat-shims` off `main` |
-| Depends on | WP-C.3 (taken-over entries exist), WP-B.28 (the new services the aliases forward to), both merged |
-| Runs in parallel with | C.4 (C.4 calls this WP's removal API; if C.4 merged first, replace its no-op bodies in `takeover/shims.py`), C.5, C.9 |
+| Depends on | WP-C.3 (taken-over entries exist, `adopted_at` in the phase data), WP-B.28 (the new services the aliases forward to), WP-B.4 (the options flow that hosts the one added field), WP-B.16 (the shared NFC strip), WP-B.25 (the area pass `sync_areas` invokes), all merged; library gate **CG-F12-2** (secured commands) implemented on library `main` |
+| Runs in parallel with | C.5, C.9 (file-disjoint); this WP **owns `takeover/shims.py`** — C.4 imports its removal API and never writes that file |
 | Size | M (≈ 1.5 days) |
 | Owner | decision **D11** (default on for taken-over entries, one minor release, then a deprecation issue). If unanswered, use it and say so |
 
@@ -33,8 +33,11 @@ Taken-over users' automations keep working for one minor release while the
    NFC credential states.
 3. User-fired `loxone_send` / `loxone_send_secured` events are honoured for
    uuids of this Miniserver, while no `loxone` entry is loaded.
-4. All of it can be removed cleanly (rollback, option off) and raises a
-   deprecation issue after 3 months.
+4. All of it can be removed cleanly (rollback, option off). The deprecation
+   timing is the single rule of `services-and-events.md` §2 (K-49): the
+   shim lives for **one Home Assistant minor release after the owner's
+   takeover**, then a deprecation issue and removal — there is no
+   day-count variant of this rule.
 
 ## Inputs
 
@@ -78,7 +81,9 @@ enabled-by-default free, improve it and say so in the report.
   descriptions with `service.async_set_service_schema`
   (`core:homeassistant/helpers/service.py:611`), `context` forwarded,
   `blocking=True`).
-- No alias for `loxone.refresh_token` (upstream only); listed by C.5.
+- `loxone.refresh_token` gets a **no-op alias** that returns success and an
+  explanatory alias description (K-23, O5 default); C.5's scanner emits the
+  matching finding. No other module registers anything under that name.
 - R8 §4.2: reuse the **same** event type so users' `recorder: exclude:
   event_types: [loxone_event]` keeps working (`services-and-events.md` §2).
 
@@ -99,7 +104,11 @@ enabled-by-default free, improve it and say so in the report.
      `services.LEGACY_SERVICE_MAP` (B.28 renamed the actions, e.g.
      `event_websocket_command` → `send_command`, `reload` →
      `homeassistant.reload_config_entry`, and some fields); never hard-code
-     a second copy of the map.
+     a second copy of the map. The named targets: `reload` resolves the
+     entry **including a passed legacy entry id** (map it to the taken-over
+     entry); `sync_areas` runs B.25's area pass once **honouring the call's
+     own `create_areas` field** for that run; `refresh_token` is the no-op
+     success alias (it maps to no new service).
    - `async_register_legacy_aliases(hass)`: skip entirely if any `loxone`
      entry is loaded; per service skip if `has_service("loxone", svc)`;
      forwarder awaits `hass.services.async_call(DOMAIN, new, data,
@@ -112,21 +121,30 @@ enabled-by-default free, improve it and say so in the report.
    - `async_remove_legacy_aliases(hass)`: removes only the aliases this
      module registered (track them).
    - `LegacyEventBridge`: per taken-over entry with the option on, fires
-     `loxone_event` with the payload shape in `services-and-events.md` §2 and
-     `entry_id`, and `loxone_nfc_auth` with the same fields the legacy event
-     carried (never credentials); **drops credential state uuids
-     before firing** (proposal §3 rule 5, §9); listens to `loxone_send` /
-     `loxone_send_secured` while no `loxone` entry is loaded and only for
-     uuids in this Miniserver's structure; secured sends go through the
-     secured-command path.
+     `loxone_event` with the payload shape in `services-and-events.md` §2 —
+     including `entry_id` carrying the **legacy** entry's id while compat is
+     on (payloads automations saw, not ours) — and `loxone_nfc_auth` with
+     the same fields the legacy event carried. NFC credential states are
+     stripped **only through B.16's shared strip** over the five names of
+     `foundation.md` §10 (`lastcode`, `lasttag`, `events`, `lastid`,
+     `nfcLearnResult`) — this module never reimplements the filter.
+     Listens to `loxone_send` / `loxone_send_secured` only while the
+     `legacy_compat` option is on, no `loxone` entry is loaded, the
+     **single** taken-over entry resolves the uuid, and the uuid belongs to
+     this Miniserver's structure; validation is the same grade B.28 applies
+     (`services-and-events.md` §1); `loxone_send_secured` goes through
+     `MiniserverSession.secured_command` (CG-F12-2), never a hand-built
+     secured URL.
    - `async_remove_legacy_event_bridge(hass, entry)`.
 2. Option `legacy_compat` (boolean) in `options_flow.py` (B.4 owns the
    module; add only this field and its strings): shown only for entries with
    `data.takeover`; default on (D11).
-3. Deprecation: a `takeover_shims_deprecated` issue created when
-   `now - takeover.adopted_at > 90 days` (store `adopted_at` in C.3's phase
-   update if missing: add it here), with `breaks_in_ha_version` unset and a
-   link to the migration guide.
+3. Deprecation: a `takeover_shims_deprecated` issue once the Home Assistant
+   **minor release** is further than the one the takeover ran on (K-49; the
+   version at takeover is recorded in C.3's `data.takeover` phase data
+   alongside `adopted_at` — read it, do not invent a day count), with
+   `breaks_in_ha_version` set to that next release and a link to the
+   migration guide.
 4. Strings fragments for the option, the issue and the alias service
    descriptions.
 
@@ -136,8 +154,9 @@ enabled-by-default free, improve it and say so in the report.
 |---|---|---|
 | Aliases only when no `loxone` entry is loaded and the service is free | design | R8 §4.1; `services-and-events.md` §1 explains the collision the old guard existed for |
 | Reuse `loxone_event` type | design | R8 §4.2 |
-| Never fire `lastcode`/`lasttag` | security, [O] `F#21` | `services-and-events.md` §2 (strip in one place), `storage-layout.md` §5 |
-| `loxone_send` only for known uuids | design | `services-and-events.md` §1 (the target must be a control this entry knows) |
+| None of the five NFC names (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult`) ever fires | security, [O] `F#21` | `services-and-events.md` §2 via B.16's shared strip (`foundation.md` §10), `storage-layout.md` §5 |
+| `loxone_send` only for known uuids, only while `legacy_compat` is on, single-entry resolution | design | `services-and-events.md` §1 (the target must be a control this entry knows) |
+| Shim lifetime: one HA minor release after the takeover, no day count | decision D11/K-49 | `services-and-events.md` §2 |
 
 ## Tests (real `hass`, fake Miniserver, C.1 fixtures)
 
@@ -158,28 +177,34 @@ enabled-by-default free, improve it and say so in the report.
   ignored; ignored while a `loxone` entry is loaded.
 - Removal APIs leave no alias and no listener (`hass.bus.async_listeners()`
   counts).
-- Deprecation issue appears with frozen time after 90 days (`freezer`).
+- Deprecation issue appears when the Home Assistant **minor release** is
+  taken past the recorded takeover version, and does **not** appear merely
+  because frozen time moves 90 days past the takeover.
 - **Non-vacuity proof:** drop the credential filter; drop the loaded-entry
-  gate; forward without `context`. Each fails a named test.
+  gate; forward without `context`; fire with the new entry's id instead of
+  the legacy one; count days instead of the minor-release rule. Each fails a
+  named test.
 
 ## Documentation
 
 - `CHANGELOG.md` `## Unreleased`: the compatibility switch and when it goes
   away.
-- `docs/decisions/C.6-shims.md` (D11 outcome, removal plan: deleted in the
-  next minor release after the deprecation issue).
+- `docs/decisions/C.6-shims.md` (D11 outcome, removal plan per K-49: one
+  Home Assistant minor release after the takeover, then the deprecation
+  issue, then removal — no day count anywhere).
 
 ## Out of scope
 
 Device-trigger aliases (none exist in either legacy variant, R8 §0),
-`loxone.refresh_token`, auto-group recreation, the legacy bridge (C.8).
+auto-group recreation, the legacy bridge (C.8). `loxone.refresh_token` is
+**in** scope now as the no-op alias above.
 
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - No push, tag, PR or posting. No live Miniserver or owner HA.
@@ -198,7 +223,6 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
 ```
 
 ## Report

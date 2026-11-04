@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` (specs, fixtures and tests only) |
 | Branch | `wp/B.30-release-gate` off `main` |
 | Depends on | WP-B.6 to WP-B.29 merged (B.24 may be absent: post-1.0) |
-| Runs in parallel with | C.4, C.5, C.6, C.9 (this WP owns `tests/parity/`, `strings/{de,nl,cs}/`, `quality_scale.yaml` flips listed below) |
+| Runs in parallel with | none — wave 11a runs alone (this WP owns `tests/parity/`, `strings/{de,nl,cs}/`, `quality_scale.yaml` flips listed below); C.7 and C.9 run in 11b **after** this WP merged |
 | Size | M (≈ 2 days) |
 | Owner | none (translation review by native speakers is welcome but not required; say which languages need it) |
 
@@ -30,23 +30,32 @@ ownership table).
 
 The phase-2 exit gate, made executable:
 
-1. **Parity complete:** `tests/parity/pending/` is gone; every one of the 110
-   records in the frozen identity list is reproduced with the same domain,
+1. **Parity complete:** `tests/parity/pending/` is gone; every record in
+   the frozen identity list is reproduced with the same domain,
    entity_id, unique_id, `has_entity_name`, original name and
    disabled-by-default state. Any record that cannot be reproduced is in an
    explicit, reasoned exception list: the per-platform files
-   `tests/parity/declared_exceptions/<platform>.yaml` defined by B.5
-   (expected to be empty or hold only deliberate domain changes; each
-   entry names the WP and the decision record), which C.7's takeover
-   "not continued" list must equal.
+   `tests/parity/declared_exceptions/<platform>.yaml` defined by B.5 —
+   the **named** entries only: `binary_sensor.info_only_inference`,
+   `sensor.reset_counter_state_class`, `sensor.storage_level_model`
+   (each entry names the WP and the decision record); anything else is a
+   finding, not an exception. This set is what C.7's takeover "not
+   continued" list must equal (C.7 additionally lists the intercom
+   `switch` records, the TextInput sensor duplicate and the never-pushed
+   energy registers as **not continued** — those are removals, not
+   exceptions).
 2. **Extended contract:** for the same fixture, `unit_of_measurement`,
    `state_class`, `device_class` and `suggested_display_precision` equal the
    values the takeover replaces, so a takeover never triggers the recorder's
-   "units changed / state class removed" issues (R8 §2.1). Produce the expected
-   values from the specs — each platform file's identity and attribute sections
-   plus `storage-layout.md` §3 — applied to the frozen identity list, never by
-   running another project's code and never from the implementation under test;
-   commit them as `tests/parity/entity_contract.json`. B.12 committed an
+   "units changed / state class removed" issues. The expected values come
+   from **`storage-layout.md` §3a** (the legacy entity contract) — *not*
+   from the platform specs (that would copy the oracle from the code's own
+   rulebook) — applied to the frozen identity list, and commit them as
+   `tests/parity/entity_contract.json`. **Until the `LC-I.F7-2` dump
+   lands, no untagged [I] row rejects** (§3a's governing rule): [I] rows
+   are defaults the dump corrects, so the contract test warns on them and
+   fails only on tagged rows; when the dump lands, regenerate the file
+   from it and flip [I] rows to rejecting. B.12 committed an
    energy-only subset as `tests/parity/energy_contract.json`: fold it into
    the new file (values must agree; a difference is a finding) and delete it.
 3. **Translations complete** in `de`, `nl` and `cs` for every key in `en`
@@ -58,12 +67,21 @@ The phase-2 exit gate, made executable:
 5. **Quality scale:** flip `entity-category`, `entity-device-class`,
    `entity-disabled-by-default`, `entity-translations`,
    `exception-translations`, `icon-translations`, `strict-typing` after
-   their B.2 checks pass; every rule is now `done` or `exempt` except the
-   docs rules (C.9) and `dependency-transparency` (C.10). Add
-   `"quality_scale": "platinum"` to the manifest only when those three
-   groups are done (it is informational for custom integrations, R7 §1);
-   otherwise leave it out and say so.
-6. **CI matrix green** on the floor, latest and beta.
+   their B.2 checks pass — **and for every rule without an automated B.2
+   check, record an explicit judgment line in `docs/release-gate.md`**
+   (rule, who judged, one-line reason); `repair-issues` is **re-verified
+   against the final issue set** (B.26's unsupported listing is
+   diagnostics-only, B.25's stale skip is a log, B.29 raises no
+   `command_unconfirmed`, and every issue carries
+   `config_entry_id=` — the `tests/test_quality_scale.py` agreement and
+   the §4 key list must match). Every rule ends `done` or `exempt` except
+   the docs rules (C.9) and `dependency-transparency` (C.10).
+   **Do not add `"quality_scale": "platinum"` to the manifest — that step
+   belongs to C.10**, after the full B.2 suite passes at release time.
+6. **CI matrix green** on the floor, latest and beta — and run the suite
+   in the **local venvs** named in README §4.6 (floor/latest/beta, plus a
+   throwaway venv for 2026.11.x stable if it has shipped); CI links alone
+   are not the gate.
 
 ## Inputs
 
@@ -109,16 +127,18 @@ platform module.
 
 - `tests/parity/test_parity.py`: pending mechanism removed; asserts the
   directory is gone; exception list support; extended-contract assertions.
-- `tests/parity/entity_contract.json` with a header field naming the spec files
-  and sections each row comes from (and the script that assembled it).
-- `tests/parity/exceptions.json` (likely `[]`).
+- `tests/parity/entity_contract.json` with a header field naming the spec
+   files and sections each row comes from (§3a rows, LC-I.F7-2 state at
+   generation time) and the script that assembled it.
+- Exception entries live only in the named `tests/parity/declared_exceptions/<platform>.yaml`
+   files (Goal 1) — there is no separate `exceptions.json`.
 - `strings/de/*.json`, `strings/nl/*.json`, `strings/cs/*.json` complete;
   `scripts/build_strings.py --require-complete`; CI uses it.
 - Any small test additions needed to push a module over 95 % (no
   `# pragma: no cover` except for `TYPE_CHECKING` blocks; each pragma
   needs a comment).
-- `quality_scale.yaml` flips listed in Goal 5; manifest `quality_scale`
-  per the rule above.
+- `quality_scale.yaml` flips listed in Goal 5 (no manifest `quality_scale`
+  key — that is C.10's).
 - `docs/release-gate.md`: the gate checklist with today's results
   (parity count, contract diffs, coverage table, CI run links left blank
   for the owner).
@@ -127,9 +147,8 @@ platform module.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Statistics are keyed by entity_id; a changed unit or state class raises recorder issues but loses no data | [O] core code | R8 §2.1 | extended contract | – |
-| Unique ids verbatim (D16) | decision | R8 §3 | `unique_ids.py` | – |
-| Intercom outputs were `switch` upstream and `button` in the stamped legacy shape; upstream ids cannot be continued | [O] | R8 §3 last paragraph | exception list only if the frozen identity list is affected (it is not: the frozen list already uses `button`) | – |
+| Statistics are keyed by entity_id; the unit / device class / state class of a moved entity stay at the legacy value (sticky columns) | D rule + [I] rows | `storage-layout.md` §3a | extended contract | `LC-I.F7-2` (the dump corrects the [I] rows) |
+| Unique ids verbatim (D16) | decision | `storage-layout.md` §3 | `unique_ids.py` | – |
 
 ## Tests
 
@@ -156,8 +175,8 @@ tests (C.7), the release (C.10).
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
@@ -193,6 +212,9 @@ there too; report the version.
 
 ## Report
 
-README §4.8, plus: parity numbers (110 reproduced / exceptions), every
-contract difference found and which WP owns the fix, coverage table,
-translation notes per language, quality-scale status of all 54 rules.
+README §4.8, plus: parity numbers (reproduced count against the frozen
+identity list / exceptions), every
+contract difference found and which WP owns the fix, the [I]-row warning
+list and the `LC-I.F7-2` state, coverage table,
+translation notes per language, quality-scale status of every rule
+(including the judgment lines for rules without a B.2 check).

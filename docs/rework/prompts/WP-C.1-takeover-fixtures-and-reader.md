@@ -4,8 +4,8 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/C.1-takeover-fixtures-and-reader` off `main` |
-| Depends on | WP-B.3 (entry, `takeover/__init__.py` stub, harness), WP-A.5 (`aioloxone.testing.FakeMiniserver`), both merged |
-| Runs in parallel with | every platform WP (B.6–B.24), B.25, B.29, A.16; must not run with C.2 |
+| Depends on | WP-B.3 (entry, `takeover/__init__.py` stub, the `harness` fixture), WP-A.5 (`aioloxone.testing`), both merged |
+| Runs in parallel with | the wave-8 platform WPs (B.17–B.24), B.25, B.29, A.16; must not run with C.2 |
 | Size | M (≈ 2 days) |
 | Owner | none |
 
@@ -29,9 +29,10 @@ in commit bodies.
 
 The takeover (C.2–C.7) needs two things before any registry is touched:
 
-1. **Recorded registry fixtures** of real `loxone` installs, in the storage
-   format HA 2026.11 writes, so every later test starts from what users
-   actually have on disk, not from hand-written guesses.
+1. **Registry fixtures in the exact storage format** HA 2026.11 writes for
+   the stored shapes users have on disk — **hand-built from the spec and
+   tagged [spec]**, so every later test starts from the documented shape,
+   not from a guess and not from a copy of another project's code.
 2. **A reader that classifies every legacy `loxone` config entry** (upstream
    v1–v4, the stamped v5 shape, smartmacherei) and extracts its credentials and serial,
    without loading the old integration.
@@ -49,15 +50,16 @@ for becomes a live-check entry, not a guess.
   this package implements.
 - `docs/spec/entities/services-and-events.md` §1 and §2 — the legacy service and event
   names a reader must recognise.
-- Recorded fixtures (C.1 creates them, synthetic uuids and placeholder serials only).
+- The spec-built fixtures (C.1 creates them, synthetic uuids and placeholder
+  serials only).
 
 **Interoperability, not porting.** C.1 reads the legacy domain's *data* — the shape of
 a stored config entry, the identifier and unique-id strings, the service and event
 names — because a takeover has to recognise what is already on an owner's disk. That is
 an interface, and it is the one place in the plan where another integration's data is
 described (`storage-layout.md` says so itself). It is **not** a licence to read that
-integration's source: the spec and the recorded fixtures are the source, and the
-variant names below are names of *stored shapes*, not of code.
+integration's source: the spec and the spec-built fixtures are the source,
+and the variant names below are names of *stored shapes*, not of code.
 - `docs/spec/entities/foundation.md` — what every entity shares: identity and the hub
   device (§1), naming (§2), state fan-out and availability (§3), the command path (§4),
   locked controls (§5), units and formats (§6), the shared on/off decoder (§7),
@@ -92,13 +94,17 @@ enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
 - `custom_components/loxone_miniserver/const.py` (`DOMAIN`), the
-  `takeover/__init__.py` stub from B.3, `tests/conftest.py` (`fake_miniserver`,
-  `setup_integration`), `aioloxone.testing.FakeMiniserver`.
+  `takeover/__init__.py` stub from B.3, `tests/conftest.py` (`harness`,
+  `setup_integration`) and `tests/harness.py` (`harness` per
+  `docs/rework/research/harness.md` §5).
 
 ## Deliverables
 
 1. `custom_components/loxone_miniserver/takeover/legacy.py`:
-   - `LEGACY_DOMAIN = "loxone"` (also re-exported from `const.py`).
+   - `LEGACY_DOMAIN = "loxone"` — the **only place** the legacy domain's name
+     is spelled as a string anywhere in the integration; every other module
+     (C.2–C.9, tests) imports the constant, and there is no re-export from
+     `const.py`.
    - `class Variant(StrEnum)`: `UPSTREAM_V1_V3`, `UPSTREAM_V4`, `LEGACY_V5`,
      `SMARTMACHEREI`, `UNKNOWN`.
    - `@dataclass(frozen=True) class LegacyEntry`: `entry_id`, `title`,
@@ -120,23 +126,23 @@ enabled-by-default free, improve it and say so in the report.
      the token; R8 §7.2 R5).
    - `refusal_reason(variant) -> str | None` returns the translation key
      `smartmacherei_not_supported` for smartmacherei (refuse in 1.0, R8 §2.3).
-2. `scripts/record_takeover_fixtures.py` (dev tool, not shipped): boots a
-   **throwaway** Home Assistant in a temp config dir — a throwaway virtualenv per
-   `docs/rework/prompts/README.md` §4.6, run as `python -m homeassistant -c <tmp>`
-   on the pinned beta — and produces the three `.storage` files. C.1 never
-   installs, copies or runs another project's integration to get a fixture: build
-   each file by hand from `docs/spec/entities/storage-layout.md` §1–§3
-   (synthetic uuids from the `00000000-…-000000000001` family, placeholder
-   serials); where a fixture needs a live structure, serve
-   `tests/fixtures/LoxAPP3.json` through `aioloxone.testing.FakeMiniserver` and
-   let the script create the entry through the config-flow REST API
-   (`/api/config/config_entries/flow`, onboarding a throwaway owner user), wait
-   for the entities, stop Home Assistant and copy the three `.storage` files. If
-   a variant cannot be built that way, report it as blocked and name the missing
-   fact; the alternative is the owner recording a test installation and
-   anonymising it (never their own). It must refuse any host other than
-   `127.0.0.1`. Document every step in the module docstring; it is re-runnable
-   when Home Assistant's storage versions bump.
+ 2. `scripts/record_takeover_fixtures.py` (dev tool, not shipped): **builds each
+    fixture by hand**: the script assembles the three `.storage` files from
+    `docs/spec/entities/storage-layout.md` §1–§3 (synthetic uuids from the
+    `00000000-…-000000000001` family, placeholder serials) and serialises them.
+    C.1 never installs, copies or runs another project's integration to get a
+    fixture, and **never creates registry entries through a config-flow REST
+    call**: the stored shapes are written directly from the spec, because the
+    flow of the code that wrote them no longer exists on the test machine.
+    Optionally the script then *boots* the built files in a **throwaway** Home
+    Assistant (a throwaway virtualenv per `docs/rework/prompts/README.md` §4.6,
+    run as `python -m homeassistant -c <tmp>` on the pinned beta) purely to
+    record what core's migrations do to them; any local server it starts must
+    refuse hosts other than `127.0.0.1`. If a variant cannot be built from the
+    spec, report it as blocked and name the missing fact; the alternative is the
+    owner recording a test installation and redacting it (never their own).
+    Document every step in the module docstring; it is re-runnable when Home
+    Assistant's storage versions bump.
 3. `tests/fixtures/takeover/<variant>/{core.config_entries,core.entity_registry,core.device_registry}`
    for `upstream_v4`, `legacy_v5`, `two_miniservers` (two legacy entries, the
    second built from a uuid-shifted copy of the fixture, plus one deliberate
@@ -144,8 +150,8 @@ enabled-by-default free, improve it and say so in the report.
    `storage-layout.md` §1; say so in a `README.md` in that folder), and `legacy_v5_dr2026_10` (device registry in
    the 2026.10 1.x format with a `config_entries` list, to exercise core's own
    migration on load). Each folder carries `meta.json`: how it was produced
-   (command, HA version, legacy code version, date), and that it contains no
-   real credentials (the fake Miniserver's test user only).
+   (command, HA version, date) and that it contains no real credentials (the
+   harness fake's test user only).
 4. `tests/takeover/customise.py`: `customise(storage: dict) -> dict`, the
    Marketplace-style `_customize` (R8 §6 "customised"): a renamed entity_id,
    a user-disabled entity, a hidden entity with labels, aliases, an entity
@@ -164,10 +170,10 @@ enabled-by-default free, improve it and say so in the report.
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
 | Stored entries load without their integration; state `NOT_LOADED` | [D] core | `core:homeassistant/config_entries.py:2455-2531` | `read_legacy_entries` | – |
-| The stamped v5 shape keeps credentials in `data`, unique id = serial | [O] recorded fixture | `storage-layout.md` §1 | `classify` | – |
-| Upstream v4 keeps everything in `options`, `unique_id` null | [O] recorded fixture | `storage-layout.md` §1 ("Upstream … stops at version 4") | `classify` | – |
-| smartmacherei markers | [X] | R8 §2.3, smartmacherei 1.8.4 | `classify` | LC-C.1-1 (a volunteer's smartmacherei `.storage`, anonymised, confirms the markers) |
-| Serial from device `(loxone, serial)` | [O] recorded fixture | `storage-layout.md` §2, R1 §4.2 | `read_legacy_entries` | – |
+| The stamped v5 shape keeps credentials in `data`, unique id = serial | [spec] built fixture | `storage-layout.md` §1 | `classify` | – |
+| Upstream v4 keeps everything in `options`, `unique_id` null | [spec] built fixture | `storage-layout.md` §1 ("Upstream … stops at version 4") | `classify` | – |
+| smartmacherei markers | [X] | R8 §2.3, smartmacherei 1.8.4 | `classify` | LC-C.1-1 (a volunteer's smartmacherei `.storage`, redacted, confirms the markers) |
+| Serial from device `(loxone, serial)` | [spec] built fixture | `storage-layout.md` §2 | `read_legacy_entries` | – |
 | `async_get_device()` reports an error since 2026.11; use `async_get_device_by_identifier(identifier, config_entry_id)` | [D] core | `core:homeassistant/helpers/device_registry.py:2206-2214, 2237` | – | – |
 
 ## Tests
@@ -184,6 +190,13 @@ Real `hass` fixture, no patched registry APIs.
   `er.async_load` / `dr.async_load`; assert entity and device counts, and
   that `legacy_v5_dr2026_10` is migrated by core to one config entry per device
   without errors in the log.
+- The built fixtures also carry, per `storage-layout.md` §1–§3: the **carried**
+  and the **dropped** option keys (so C.2 has both to tell apart), a v4 entry
+  whose `unique_id` is absent (key missing, not null), a hub device with the
+  legacy identifier shape, a **foreign** device identifier on the same entry
+  (not `loxone`-namespaced — C.4's rollback must not touch it), window-contact
+  entities and the notifications sensor. `read_legacy_entries` and the loader
+  assert each shape round-trips.
 - `customise` is idempotent and every customised field is present after a
   boot.
 - **Non-vacuity proof:** swap the `version == 5` and `data == {}` checks,
@@ -195,10 +208,11 @@ Real `hass` fixture, no patched registry APIs.
 
 - `CHANGELOG.md` `## Unreleased`: one prose line ("The integration can now
   recognise existing Loxone installations; the takeover itself follows.").
-- `docs/decisions/C.1-takeover-fixtures.md`: why recorded fixtures, how to
-  re-record, the storage versions pinned, and the smartmacherei refusal.
+- `docs/decisions/C.1-takeover-fixtures.md`: why spec-built fixtures, how to
+  regenerate them, the storage versions pinned, and the smartmacherei
+  refusal.
 - `LIVE-CHECKS.md`: `LC-C.1-1` as above (no hardware of the owner; needs a
-  volunteer's anonymised storage).
+  volunteer's redacted storage).
 
 ## Out of scope
 
@@ -210,8 +224,8 @@ best-effort smartmacherei support (1.1), recording from the owner's real HA
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, open a PR or post anything. Never contact the live
@@ -237,13 +251,11 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below-floor venvs only if D2 allows (README §4.6); otherwise report "skipped: below floor"
 ```
 
 ## Report
 
-README §4.8, plus: the exact command each fixture was recorded with, the
+README §4.8, plus: how each fixture was generated, the
 storage versions found in the files, whether core's 2026.10→2026.11
 device-registry migration ran cleanly, and any field from R8 §6's table that
-the recorded files do not contain.
+the built files do not contain.

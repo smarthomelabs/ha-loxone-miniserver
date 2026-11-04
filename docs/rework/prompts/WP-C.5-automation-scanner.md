@@ -94,10 +94,16 @@ enabled-by-default free, improve it and say so in the report.
   `aioloxone`; the `recorder: exclude: event_types: [loxone_event]` advice
   `services-and-events.md` §2) stays valid while the C.6 shim fires `loxone_event`.
 - Not findings: device ids and entity ids (they survive).
-- "Not continued" entities from C.3 (`takeover/adopt.py`) are included in
-  the same issue.
-- `loxone.refresh_token` (upstream only, `__init__.py:341` upstream) is
-  reported, never aliased (R8 §4.1).
+- "Not continued" entities from C.3 (`takeover/adopt.py`), the dropped-option
+  notices C.3 puts into the review's initial content, and one notice naming
+  the `legacy_compat` end (when the compat events and aliases stop — the
+  single timing rule of `services-and-events.md` §2, no invented dates) are
+  all listed in the same issue.
+- `loxone.refresh_token` is a **no-op alias** that returns success (C.6;
+  `services-and-events.md` §1, K-23 with the O5 default). The scanner
+  reports calls to it as a finding pointing at the real story — the new
+  session refreshes its own token, there is nothing left to call — and the
+  scan records what arguments real installs pass.
 
 ### Code from earlier WPs
 
@@ -110,7 +116,7 @@ enabled-by-default free, improve it and say so in the report.
 1. `takeover/scanner.py`:
    - `@dataclass(frozen=True) class Finding`: `kind` (enum: `service`,
      `event_trigger`, `event_fire`, `device_automation`, `template`,
-     `group`, `yaml_sensor`, `not_continued`), `source` (`automation` /
+     `group`, `yaml_sensor`, `not_continued`, `data_key`), `source` (`automation` /
      `script` / `registry`), `item_id`, `alias`, `path` (JSON path inside
      `raw_config`), `detail` (e.g. the service name), `link`
      (`/config/automation/edit/<id>` for UI automations with an `id`,
@@ -140,7 +146,14 @@ All patterns are [D] HA behaviour (core paths above) or [O] the legacy names and
 stored shapes in `services-and-events.md` §1, §2 and §5 and `storage-layout.md`
 §3. The auto-group handling is decision D8.
 
-One extra pattern beyond R8 §4.3, from B.17: the Jalousie sun-automation
+One extra pattern, from `services-and-events.md` §2: an automation whose
+`loxone_event` trigger **reads event data keys that §2 does not list** is a
+finding: the compat bridge replays exactly the §2 keys plus the legacy
+entry id, nothing else. This question is live-check `LC-I.F7-3` (a 1.0
+blocker, the owner records it); until it is recorded the finding is listed,
+and the report says which keys appeared in the wild.
+
+One further pattern beyond R8 §4.3, from B.17: the Jalousie sun-automation
 `select` changes its option values from the stored `Off`/`Auto`/`Shade` to
 the translated keys `off`/`auto`/`shade`. Report any `select.select_option`
 call or state condition/trigger on a `select.*` entity taken over from
@@ -163,7 +176,9 @@ call or state condition/trigger on a `select.*` entity taken over from
 - Reload: edit the YAML, fire `automation.reload` via
   `hass.services.async_call(..., blocking=True)`, findings update; fix flow
   closes the issue when the last finding is removed.
-- YAML sensor registry record from C.1's `customise` fixture is reported.
+- YAML sensor registry record from C.1's `customise` fixture is reported; so
+  is an `loxone_event` trigger reading a data key outside §2 (`data_key`),
+  while one reading a listed key is not a finding.
 - Never writes: assert file mtimes of the YAML files unchanged.
 - **Non-vacuity proof:** stop descending into lists; only check `service:`
   (not `action:`); ignore `UnavailableAutomationEntity`. Each must fail a
@@ -183,8 +198,8 @@ Rewriting any automation (never), shims (C.6), dashboards/Lovelace scan
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Read-only towards user configuration. No live Miniserver or owner HA.
@@ -203,7 +218,6 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
 ```
 
 ## Report

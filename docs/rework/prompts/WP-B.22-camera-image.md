@@ -133,7 +133,7 @@ with `resolve_stream_url`, `stream_url_from_address`,
   `icons/image.json` if needed.
 - Test transport: serve the MJPEG frames and the `camimage/...` route with
   **`harness.fake.add_handler`** (library testing.md §8.4, "pending gate")
-  in your test module — do not fork a second fake, and never contact a real
+  in your test module — do not duplicate a second fake, and never contact a real
   camera.
 - `tests/platforms/test_camera.py`, `tests/platforms/test_image.py` + snapshots.
 
@@ -190,8 +190,8 @@ buttons (B.15), mute switch (B.14), non-intercom cameras.
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
