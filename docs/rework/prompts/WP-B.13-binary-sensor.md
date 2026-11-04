@@ -4,7 +4,7 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.13-binary-sensor` off `main` |
-| Depends on | WP-B.5, WP-A.9, WP-A.10 (merged); reads B.12's report for Wallbox2/PowerUnit binary states if B.12 merged first |
+| Depends on | WP-B.5, WP-A.9, WP-A.10 (merged) |
 | Runs in parallel with | all other platform WPs |
 | Size | M (≈ 1.5 days) |
 | Owner | none (no InfoOnlyDigital, SmokeAlarm, PresenceDetector or WindowMonitor in the house); volunteers for F#16, F#23, F#24 |
@@ -25,35 +25,52 @@ window monitor, the word set a digital state can arrive in).
 
 ## Goal
 
-1. The 8 binary sensors in the frozen identity list reappear with identical
-   unique ids and entity ids.
+1. Every `binary_sensor` record of your domain in
+   `tests/snapshots/entity_names.json` reappears with identical unique ids
+   and entity ids.
 2. Every binary sensor is `unknown` (`is_on is None`) until its first
    value; one pure parser (A.9 `digital_value_is_on`): numbers `> 0` on;
    numeric strings as numbers (`"0"`, `"0.0"` off); `"on"`/`"off"` any
    case; anything else keeps the previous state. No override of HA's final
    `state` property.
-3. InfoOnlyDigital device class from the inference table in `binary_sensor.md` §3
-   (details `text.on/off` labels, category; `F#16` open).
-4. PresenceDetector occupancy (`active`); the Ventilation presence state
-   becomes a **binary_sensor** with unique id
-   `2d646464-7265-9c005-4cff-0526a55d76f4` on the Ventilation's device
-   (a legacy version put it on the fan platform; B.10 declares the old
-   `fan.…_presence` entity id as a parity exception; the new entity id is
-   whatever HA derives, document it).
-5. SmokeAlarm: a primary binary sensor (`smoke`, `binary_sensor.md` §1) plus, new,
-   cause-specific sensors from `alarmCause` bits (smoke / water /
-   temperature / arc) as `smoke`, `moisture`, `heat`, `problem` device
-   classes, unique ids `<uuidAction>-cause_<name>` (new format; add the
-   builder to `unique_ids.py` only if B.5 left an extension point, else
-   put it in this module and say so).
+3. InfoOnlyDigital device class from the inference in `binary_sensor.md` §3
+   through the library's `infer_digital_kind` (details `text.on/off` labels,
+   category; the wording table is open: `F#16` + library `LC-A.9-6`).
+4. PresenceDetector → device class **`presence`**, and **no occupancy
+   move** (`binary_sensor.md` §2, E-19: an occupancy class would be a
+   takeover-visible class change and the migration helper is retired by the
+   ids owner — do not raise the question again). The Ventilation `presence`
+   **input** becomes a binary_sensor (class `presence`, "the presence input
+   is active" — not a room-occupancy claim) with unique id = the `presence`
+   **state uuid**, no suffix, on the ventilation device
+   (`storage-layout.md` §3; take the id from
+   `tests/snapshots/entity_names.json`); a legacy version put it on the fan
+   platform and B.10 declares that entity id a parity exception; the new
+   entity id is whatever HA derives, document it. Whether a Gen-2 block
+   actually pushes it: `LC-I.F9-5`.
+5. SmokeAlarm: a primary binary sensor (`smoke`, `binary_sensor.md` §1); the
+   live `alarmCause` bitmask is a **translated attribute** (`smoke_causes`,
+   an unreadable mask claims no cause); plus one cause sensor per cause the
+   block can report (`binary_sensor.md` §3), device classes
+   `smoke`/`moisture`/`heat`/`problem`, unique ids
+   `<uuidAction>-cause_<name>` with `<name>` the library `SmokeCause` name
+   **verbatim** (`smoke`, `water`, `temperature`, `arc_fault`) — the id
+   format is **registered in `storage-layout.md` §3**, so nothing here
+   touches `unique_ids.py` (B.5 owns it) and nothing invents a spelling;
+   cause sensors are diagnostic and **disabled by default**; whether cause
+   bits arrive while idle or several at once is `LC-I.F9-4`.
 6. Window contacts (`<contact uuid>-window`, device class window, on when
    tilted or open) and lock sensors (`<contact uuid>-lock`, device class
-   lock, on = unlocked, only when the monitor reports lock bits), as
-   `binary_sensor.md` §4 says.
-7. A diagnostic, disabled-by-default "locked" binary sensor per lockable
-   control (`details.jLockable`), reason as attribute (R4 §4 "Locks"); new
-   id `<uuidAction>-locked`. Decide with B.5's lock handling; if B.5
-   already exposes locks as attributes only, ship the sensor and say so.
+   lock, on = unlocked): the lock entity **appears once the contact has
+   pushed a lock bit at least once — or already exists in the registry**
+   (takeover), as `binary_sensor.md` §4 says. Bit decoding incl. a single
+   `8`/`16` value goes through the library decoder, never a local mask.
+7. **No `<uuidAction>-locked` sensor anywhere** (`binary_sensor.md` §2): the
+   lock fact is the shared `locked`/`locked_by`/`lock_reason` attributes
+   (`foundation.md` §5), the id is **unregistered** in `storage-layout.md` §3
+   and this package must not register or build it. A test asserts no
+   `-locked` entity is ever created; whether a taken-over house still holds
+   one is the registry question `LC-I.F7-2`.
 
 ## Inputs
 
@@ -89,80 +106,86 @@ legacy names — reproduce it byte for byte. Where it leaves naming, icons or
 enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
-`aioloxone.controls.inputs` (InfoOnlyDigital), `.security`
-(PresenceDetector, SmokeAlarm cause bits), `.shading` (WindowMonitor
-bitmask, contacts), `.climate` (Ventilation presence state),
-`aioloxone.structure` (jLocked, restrictions); B.5 `devices.py`
-(window-contact device), `entity.py`; `binary_sensor.py` stub; B.3 harness.
+`aioloxone.controls.inputs` (InfoOnlyDigital, `infer_digital_kind`),
+`.security` (PresenceDetector, `SmokeCause`, `smoke_causes`), `.shading`
+(WindowMonitor, contact decoding), `.climate` (Ventilation presence state),
+`aioloxone.structure` (jLocked, restrictions — attributes via B.5);
+B.5 `devices.py` (window-contact device), `entity.py` (the lock trio);
+`binary_sensor.py` stub; B.3 harness (`loxone_harness`).
 
 ## Deliverables
 
 - `custom_components/loxone_miniserver/binary_sensor.py`: `SCHEMAS`,
-  `PARALLEL_UPDATES = 0`.
-- `strings/en/binary_sensor.json` (names: Contact, Lock, cause sensors,
-  Locked), `icons/binary_sensor.json` if needed.
+  `PARALLEL_UPDATES = 0` (`foundation.md` §3: read-only platform).
+- `strings/en/binary_sensor.json` (names: Contact, Lock, cause sensors);
+  `icons/binary_sensor.json` if needed.
 - `tests/platforms/test_binary_sensor.py` + snapshot; overlay
   `tests/fixtures/controls/B.13.json` (SmokeAlarm with `alarmCause`, a
   lockable control).
 - Delete `tests/parity/pending/binary_sensor.txt`.
 
-## Parity target (domain `binary_sensor`: 8)
+## Parity target
 
-| Pattern | Count |
-|---|---|
-| `<contact uuid>-window` (3 Window-contact devices + 1 InfoOnlyDigital `Main Door` "Contact") | 4 |
-| `<uuidAction>` InfoOnlyDigital (`Breaker 1`, `Main Door`) | 2 |
-| `<uuidAction>` SmokeAlarm | 1 |
-| `<uuidAction>` PresenceDetector | 1 |
-
-Plus the Ventilation presence (unique id carried over, new domain) and the
-new ids from Goal 5 and 7.
+Every `binary_sensor` record of your domain in
+`tests/snapshots/entity_names.json` (the file is the oracle): the
+`<contact uuid>-window` contacts, `<uuidAction>` InfoOnlyDigital,
+`<uuidAction>` SmokeAlarm, `<uuidAction>` PresenceDetector. Plus the
+Ventilation presence (unique id carried over, new domain) and the new
+registered `<uuidAction>-cause_<name>` ids from Goal 5. No `-locked` row
+exists or is produced.
 
 ## Semantics and evidence
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Unknown until first value; string/number parsing | [O]/[I] | `foundation.md` §7, upstream `127f42a` | A.9 `digital_value_is_on` | `LC-R.5a-16` |
-| InfoOnlyDigital device-class inference | [I] | `binary_sensor.md` §3, upstream #402 | A.9 `infer_digital_device_class` | F#16 |
-| Window bitmask, lock only with lock bits | [D] | R4 §3.2, F#24 | A.10 | F#24 |
-| SmokeAlarm `alarmCause` bits | [D] v17 | R4 §3.5 | A.10 `smoke_causes` | LC-B.13-1 (volunteer, test alarm) |
-| PresenceDetector `active` | [D] | R4 §3.5 | A.10 | – |
-| `jLocked` `{locked 0/1/2, reason}` | [D] v16+ | R4 §2.9 | A.8 | F#28 |
+| Unknown until first value; string/number parsing | [O]/[I] | `foundation.md` §7 | `digital_value_is_on` | `LC-R.5a-16` |
+| InfoOnlyDigital device-class inference | [I] | `binary_sensor.md` §3 | `infer_digital_kind` | `F#16`, library `LC-A.9-6` |
+| Window bits incl. lock/unlocked-only pushes | [D] | `binary_sensor.md` §4, `sensor.md` §9 | library contact decoding | `F#24` |
+| Smoke cause bits and their names | [D] v17, [I] push behaviour | `binary_sensor.md` §3 | `smoke_causes`, `SmokeCause` | `LC-I.F9-4` (volunteer, test alarm) |
+| PresenceDetector class `presence`, no occupancy move | [D] + owner ruling | `binary_sensor.md` §2 | — | – |
+| Ventilation `presence` input actually pushed | [I] | `binary_sensor.md` §1 | `digital_value_is_on` | `LC-I.F9-5` |
+| `jLocked` `{locked 0/1/2, reason}` → attributes, never a `-locked` entity | [D] v16+ | `foundation.md` §5, `binary_sensor.md` §2 | B.5 lock trio | `F#28`, registry `LC-I.F7-2` |
 
 ## Tests
 
-- Parity: 8 ids and entity ids; Ventilation presence now in
-  `binary_sensor` with the carried unique id.
+- Parity: every id of your domain and its entity id; Ventilation presence
+  now in `binary_sensor` with the carried state-uuid unique id.
 - Unknown before first value, then on/off for numbers, `"0"`, `"1"`,
   `"On"`, `"off"`, `""` (keeps previous).
 - Device class inference cases from `binary_sensor.md` §3, one per keyword table
   entry plus a labelled control that must stay classless.
-- Window contact: tilted/open on, closed off; lock sensor only when lock
-  bits are present.
-- Smoke causes: each bit sets its sensor.
-- Locked sensor: `jLocked` JSON with reason → on, attribute reason.
+- Window contact: tilted/open on, closed off; lock sensor appears only after
+  a lock-bit push (or when it already exists in the registry).
+- Smoke: main sensor plus each cause bit → its `…-cause_<name>` sensor with
+  the verbatim name (`arc_fault` included); causes disabled by default;
+  unreadable mask claims no cause.
+- **No `-locked` entity is ever created**, for any lockable control; the
+  lock fact appears only as the `locked`/`locked_by`/`lock_reason`
+  attributes on the control's own entities.
 - Snapshot.
 - **Non-vacuity:** start with `off` instead of unknown; read `"0"` as on;
-  create the lock sensor without lock bits; record failing tests.
+  create the lock sensor without a lock-bit push; create a `-locked`
+  sensor; record failing tests.
 
 ## Documentation
 
 CHANGELOG (Ventilation presence moves from `fan` to `binary_sensor`;
-smoke causes); `LIVE-CHECKS.md` carry F#16, F#24, F#28; add LC-B.13-1.
+smoke causes; the dropped `-locked` idea explained for houses that still
+hold one); `LIVE-CHECKS.md` carry F#16, F#24, F#28 and references to
+`LC-I.F9-4`, `LC-I.F9-5`, `LC-I.F7-2`, library `LC-A.9-6`.
 
 ## Out of scope
 
 Window-monitor counters and position sensors (B.11), Jalousie safety /
 problem sensors (post-1.0 unless trivial: list them as follow-ups), alarm
-level (B.20/B.16), Wallbox2/PowerUnit binary states unless B.12 already
-merged and listed them (then add them here with evidence).
+level (B.20/B.16), Wallbox2/PowerUnit binary states (**not in 1.0**, see
+`binary_sensor.md` — this package does not wait for or read B.12).
 
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  checkout and package listed in `AGENTS.md`, and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 No push/PR/tag/posting; no device contact; no `mcp__loxone__*`. Commits
@@ -180,10 +203,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py
-# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
-# suite on the pinned Home Assistant versions when they are present; anything below
-# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
+# HA matrix: CI runs min/latest/beta per the root CI workflow; the local venvs
+# named in docs/rework/prompts/README.md run this suite on the pinned Home
+# Assistant versions when they are present.
 ```
 
 ## Report
