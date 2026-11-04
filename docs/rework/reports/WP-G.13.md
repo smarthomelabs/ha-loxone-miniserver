@@ -46,6 +46,12 @@ only; no `docs/spec/`, no code, no `pyproject.toml`/`uv.lock` in any commit.
    `LIVE-CHECKS.md` yet — filing them is the same owner patch family as (3).
 6. Secured-alarm `quit` (does it need a code first?) is not settled by the
    documents — carried as a B.15 report gap, per package.
+7. Library-G.5 check (orchestrator note, G.4 blocked): none of the B.3–B.16
+   prompts cites library `G.5` or the guard lanes — the only "guard" wording
+   is the integration's own duplicate-uuid hook in B.5 (C.4 owns it), the
+   `sensor.md` §10 guarded presence path, and a research-copy section title.
+   Nothing needed neutralising; guards stay byte-identical and the library
+   lanes own them.
 
 ## Verification
 
