@@ -181,7 +181,7 @@ No TextInput row, no presence illuminance/noise parity row.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Value stream decoded via `analog_value`; −1 = no reading until its §13 row lands | [D]/[I] | `sensor.md` §1 | `analog_value` | – |
+| Value stream decoded via `analog_value`; −1 = no reading until the library's WP-F.12 **public-API row** lands (interface regeneration, per `sensor.md` §1) — the integration inherits the decoder and adds **no −1 rule of its own** (`foundation.md` §6) | [D]/[I] | `sensor.md` §1, `foundation.md` §6 | `analog_value` | – |
 | Unit / device class from format tokens and `msInfo.tempUnit` | [D] formats, [I] mapping | `sensor.md` §1.1, `foundation.md` §6 | A.8 units + `match_sensor_description` equivalent | – |
 | NFC `codeDate` / `historyDate` are Unix ms, both wire spellings | [D] v17, [O] partly | `sensor.md` §6 | A.10 `nfc_timestamp` | `F#21` (open half), library `LC-A.10-4` |
 | `lastcode`/`lasttag`/`events`/`lastid` are credentials | [D]/[O] | `sensor.md` §6, `foundation.md` §10 | `CREDENTIAL_STATES` via `StructureIndex.credential_state_uuids` (CG-F12-8) | – |
