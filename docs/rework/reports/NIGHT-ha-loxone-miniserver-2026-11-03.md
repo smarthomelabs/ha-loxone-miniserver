@@ -71,3 +71,10 @@ Base of the queue: `894fd6c`. Times from `git log`.
 - G.12 O4: no named people in C.10 announcements (neutral wording, names in a private NOTICE).
 - G.14 §3 open tensions: strings-fragment naming (B.1 vs README §2); how far adoption clears legacy `auth_failed`; `redact=` kwarg pending CG-F12-9; irrigation lane names; CG-F12-8 listed for C.6 in QUEUE but absent from the G.14 item list (both kept, flagged).
 - Owner env steps: repair/delete the stale `~/github/wt/aioloxone{,-main}` links (G.2 per-package layout replaces them); refresh `venv-ha202611b` to the newest 2026.11 pre-release (J-14); CI needs `AIOLOXONE_READ_TOKEN` or both repos public; reword AGENTS rule-12 after the phcc switch-over; consider `uv.lock`/`pyproject.toml` in `check_protected.sh` in the G.4/library-G.5 lane.
+
+## G.4 unblocked and dispatched (2026-11-04)
+
+| Time | Package | Result | Artifact | Wave |
+|---|---|---|---|---|
+| 08:48 | (lib) | aioloxone WP-G.5 (`wp/G.5-cross-repo-guard-parity`) merged on library main at `262d35b` — G.4's dependency satisfied. Merge touches 4 files: the substance ships as **owner patch 18, delivered-not-applied** (gates comment + `parity.sh` + `PARITY.sha256` + guard-parity hook); no `19-*` file visible in owner-patches at merge — runner told to locate the push/tag artifact before mirroring, and to report the apply-order dependency instead of duplicating 07i/08i | — | 3 |
+| 09:0x | G.4 | dispatched with the consolidated scope (drop deliverables 2, 3, guard half of 4, 6; keep 1/J-8 mirror, 5 + skills half of 4/J-10, 7/J-15), verification via `--frozen` commands, GIT_*-scrubbed scratch repos | — | 3 |
