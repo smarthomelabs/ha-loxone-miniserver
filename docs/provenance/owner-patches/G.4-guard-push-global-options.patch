@@ -1,0 +1,243 @@
+From 02a3de67bff7d81fe88c800aaac8a3364b751b3c Mon Sep 17 00:00:00 2001
+From: "WP-G.4 (docs/rework/prompts/WP-G.4-guards-and-agent-files-in-step.md)"
+ <owner@example.invalid>
+Date: Wed, 4 Nov 2026 09:28:54 +0100
+Subject: [PATCH] build(guard): publish mode here too - byte-identical mirror
+ of library 19
+
+Why (finding J-8, the I-15 spellings): the push rule knew four git global
+options and the tag rule wanted `tag` right after `git`, so
+`git --no-pager push`, `git -P push`,
+`git --git-dir=.git --no-replace-objects push`, `git -C . tag v1` and
+`git --no-pager tag v1` walked past both guards. The library carries the
+substance as `aioloxone/19-guard-push-global-options.patch`; this mirror
+carries the same hunks, byte for byte - `scripts/guard/` is shared and
+`PARITY.sha256` moves with the change in both repositories, so apply the
+two in the same owner session (WP-G.5 parity).
+
+Order: generated against this repository's documented chain
+(README-G.5.md: F.2/F.3/G.3/G.2/G.12 list, then 05 06 07i 08i 15 16 18i);
+`git apply --check` measures clean on that tree. The library twin applies
+after its own `05 06 07 08 15 16 18`, and stacks after `... 16 17 18`
+too (17 touches neither region here; the documented 17 window keeps
+parity red on its own two files, which is G5-1's priced owner decision).
+
+Non-vacuous: before this patch `bash docs/provenance/owner-patches/
+guard-push-cases.sh` on the chained tree prints
+`5 push guard case(s) wrong` - exactly the I-15 spellings, recorded since
+WP-F.5; after it the same script prints "all push guard cases behave",
+`scripts/guard/parity.sh` reports 11 files matching, and `diff -rq` of
+the two repositories' `scripts/guard/` is empty (WP-G.4 report).
+---
+ scripts/guard/PARITY.sha256 |  6 +--
+ scripts/guard/_lib.sh       |  2 +-
+ scripts/guard/_policy.py    | 79 +++++++++++++++++++++++++++++++++++--
+ scripts/guard/guard_bash.sh | 47 +++++++++++-----------
+ 4 files changed, 102 insertions(+), 32 deletions(-)
+
+diff --git a/scripts/guard/PARITY.sha256 b/scripts/guard/PARITY.sha256
+index 9e2a6d5..00d3896 100644
+--- a/scripts/guard/PARITY.sha256
++++ b/scripts/guard/PARITY.sha256
+@@ -3,14 +3,14 @@
+ # is not listed. Regenerate in BOTH repositories at once, by the owner:
+ # scripts/guard/ and this manifest are owner-only. The header of
+ # scripts/guard/parity.sh says what a mismatch means.
+-a19295b749f4bef6f4bedcf3c1fc16e8543e8b33145e76f537dce7cf342268cd  scripts/guard/_lib.sh
+-ac5b3fa10dd4d1b04bd64332ee431441497b4dd14cdf5202d8c12784ae69b59c  scripts/guard/_policy.py
++29f13602d2581d81ffbf3d6e744dc1fb103f6675cec218321385b3b596dda8e3  scripts/guard/_lib.sh
++233f8b5f8ae356c19c644304db659a427e8d5460fe16f8e0eac7f763e436d9f5  scripts/guard/_policy.py
+ 1f6c763d90cf687f52628446e0d29c55310a136fd4bb2c70634bc9efd8dda2c4  scripts/guard/check_commit_msg.sh
+ 194fd3fd3e0235f555188766bdaa4fc3790b4962fb3dbfc3f7b91e264af9341a  scripts/guard/check_protected.sh
+ c984ad1b2861f14d66f154bf9d850679e272454e18e07e5197b41afb8ac803b2  scripts/guard/deny_loxone_writes.sh
+ 3bd8b0e97c2d2863be2f5736cfc05b0931e0cd47669c227ba8bccf91b70de7b1  scripts/guard/fmt_changed.sh
+ 208bb3712fcdd5e781ee9c382a09d43e81fb6d18379bc9856e17ba91396afca6  scripts/guard/gate_stop.sh
+-c52d5a0372bb473e01da72631e0c8f002fa98306885b7606e9c397e5e0912a45  scripts/guard/guard_bash.sh
++54095e62a83c1537e0468ce6ac219dac8e31540e902f5dd8c3c5049693860210  scripts/guard/guard_bash.sh
+ faf5f466b5217977885d9fcb84c14b6daf18a22e263ac410a4d009cc8173260d  scripts/guard/guard_paths.sh
+ b652a783d96dc7908c4e17b0055f762db0dd2836ea0c40fda25e3329c5af9a83  scripts/guard/parity.sh
+ b4d31b06a073f6360f2eb7f649bcb130cedc7cbcfca66720200d84010c2c9446  scripts/guard/protected-paths.txt
+diff --git a/scripts/guard/_lib.sh b/scripts/guard/_lib.sh
+index 870a83a..6a72909 100644
+--- a/scripts/guard/_lib.sh
++++ b/scripts/guard/_lib.sh
+@@ -36,7 +36,7 @@ export GUARD_ROOT
+ GUARD_POLICY="$(dirname "$0")/_policy.py"
+ export GUARD_POLICY
+
+-# guard_policy <path|clean-room|writes> — run the module and pass its verdict on:
++# guard_policy <path|clean-room|writes|publish> — run the module and pass its verdict on:
+ # exit code 2 with the deny JSON means deny, anything else lets the call through.
+ # It *returns* rather than exits (WP-F.2 review, finding 1) because a hook has more
+ # than one rule to ask: a guard that denies still ends the adapter, through
+diff --git a/scripts/guard/_policy.py b/scripts/guard/_policy.py
+index ba618b7..00eadde 100755
+--- a/scripts/guard/_policy.py
++++ b/scripts/guard/_policy.py
+@@ -582,8 +582,25 @@ def tokens(segment: str) -> list[str]:
+         return [token for token in re.split(r"\s+", segment.strip()) if token]
+
+
+-GIT_GLOBAL_VALUE = ("--git-dir", "--work-tree", "--namespace", "--super-prefix", "-C")
+-GIT_GLOBAL_FLAGS = ("--no-pager", "-p", "--paginate", "--bare", "--exec-path", "-P")
++GIT_GLOBAL_VALUE = ("--git-dir", "--work-tree", "--namespace", "--super-prefix", "--env-option", "-E", "-C")
++GIT_GLOBAL_FLAGS = (
++    "--no-pager",
++    "-p",
++    "--paginate",
++    "--bare",
++    "--exec-path",
++    "--html-path",
++    "--man-path",
++    "--info-path",
++    "-P",
++    "--no-replace-objects",
++    "--replace-objects",
++    "--literal-pathspecs",
++    "--glob-pathspecs",
++    "--noglob-pathspecs",
++    "--icase-pathspecs",
++    "--end-of-options",
++)
+
+
+ def _git_globals(words: list[str], index: int, directory: Path) -> tuple[int, Path, str]:
+@@ -609,6 +626,14 @@ def _git_globals(words: list[str], index: int, directory: Path) -> tuple[int, Pa
+         if word in GIT_GLOBAL_FLAGS:
+             index += 1
+             continue
++        if word.startswith("-"):
++            # An unknown option is still an option, not a subcommand (finding J-8):
++            # git rejects it too, and a guard that mistook it for the subcommand
++            # read `git --no-replace-objects @@P@@` as a command named
++            # `--no-replace-objects` and let the write through. Skipping it keeps
++            # the parser ahead of git's synopsis instead of chasing it.
++            index += 1
++            continue
+         return index, directory, word
+     return index, directory, ""
+
+@@ -628,7 +653,13 @@ def git_command(segment: str, cwd: Path | None = None) -> tuple[Path, str, list[
+         index += 1  # a leading VAR=value prefix
+     while index < len(words) and words[index] in {"command", "env"}:
+         index += 1
+-    if index >= len(words) or (words[index] != "git" and Path(words[index]).name != "git"):
++    if index >= len(words):
++        return None
++    # An escaped `git` is still git: a leading backslash only stops alias
++    # lookup, it does not spell another program (finding J-8, the escaped
++    # `git push` the regex guard caught and the first publish parser did not).
++    program = words[index].lstrip("\\")
++    if program != "git" and Path(program).name != "git":
+         return None
+     index, directory, subcommand = _git_globals(words, index + 1, cwd or session_cwd())
+     if not subcommand:
+@@ -2704,7 +2735,47 @@ def mode_clean_room() -> None:
+     budget_exit()
+
+
+-MODES = {"path": mode_path, "clean-room": mode_clean_room, "writes": mode_writes}
++#: `git tag` argv that only lists (finding J-8): `git tag` alone lists, and the
++#: old tag rule allowed exactly `-l`/`--list`/`-n` up front, patterns included.
++def tag_only_lists(args: list[str]) -> bool:
++    """True when `git tag <args>` lists tags and creates, moves or deletes nothing."""
++    if not args:
++        return True
++    first = args[0]
++    return first in {"-l", "--list"} or re.fullmatch(r"-n\d*", first) is not None
++
++
++def mode_publish() -> None:
++    """Deny a shell command that pushes, or creates, moves or deletes a tag (finding J-8, the I-15 spellings).
++
++    A push is human-only (AGENTS.md rule 10) and tags are made by a human
++    (skill release prepares, a human tags) - in *every* spelling. The regexes
++    this replaces knew four global options each, so `git -P push`,
++    `git --no-pager push` and `git -C . tag v1` walked past them. This mode
++    asks the same `git_command` the path rules ask: it recognises the full
++    path, `command `, `env `, an escaped `git` and a VAR=value prefix, splits
++    the command into segments, and skips any run of git global options before
++    the subcommand - one parser for "which git command is this", here and in
++    the read and write rules. Listing tags stays allowed: `git tag`, `-l`,
++    `--list`, `-n`.
++    """
++    command = os.environ.get("GUARD_COMMAND", "")
++    if not command:
++        raise SystemExit(0)
++    cwd = session_cwd()
++    for segment in split_segments(command):
++        git = git_command(segment, cwd)
++        if git is not None:
++            _, subcommand, args = git
++            if subcommand == "push":
++                deny("git push is human-only (AGENTS.md rule 10). Leave the branch ready and tell the user.")
++            if subcommand == "tag" and not tag_only_lists(args):
++                deny("Creating or moving tags is human-only (skill release prepares, a human tags).")
++        cwd = advance_cwd(segment, cwd)
++    budget_exit()
++
++
++MODES = {"path": mode_path, "clean-room": mode_clean_room, "writes": mode_writes, "publish": mode_publish}
+
+
+ def main(argv: list[str]) -> int:
+diff --git a/scripts/guard/guard_bash.sh b/scripts/guard/guard_bash.sh
+index 9726aef..c14df59 100755
+--- a/scripts/guard/guard_bash.sh
++++ b/scripts/guard/guard_bash.sh
+@@ -19,30 +19,29 @@ deny_if() {  # deny_if <extended regex> <reason>
+     fi
+ }
+
+-# Push (AGENTS.md rule 10: no agent push at all). Match `git` however it is
+-# spelled or reached — behind a path (`/usr/local/bin/git push`), behind
+-# `command ` or `env `, behind a backslash, anywhere inside a compound command —
+-# and with the global options that point at another repository (`-C <dir>`,
+-# `--git-dir`, `--work-tree`, `-c key=value`) between it and `push`. WP-R §7.2:
+-# a full path is how an orchestrator pushed `main` in the integration repository
+-# in October 2026; the pattern this replaces only matched `git` after `;`, `&`,
+-# `|` or whitespace.
+-deny_if '(^|[^[:alnum:]_])(command[[:space:]]+|env[[:space:]]+|\\)?([[:alnum:]/._-]+/)?git(([[:space:]]+-C[[:space:]]+[^[:space:]]+)|([[:space:]]+--git-dir(=|[[:space:]]+)[^[:space:]]+)|([[:space:]]+--work-tree(=|[[:space:]]+)[^[:space:]]+)|([[:space:]]+-c[[:space:]]+[^[:space:]]+))*[[:space:]]+push([[:space:]]|$)' \
+-    "git push is human-only (AGENTS.md rule 10). Leave the branch ready and tell the user."
+-# The other policy WP-R §7.2 floats, for an orchestrator that may fast-forward
+-# the trunk and nothing else: allow exactly `git push origin main`, as the whole
+-# command — no force, no other ref, never part of a compound command — and deny
+-# every other push. It ships commented because AGENTS.md rule 10 forbids every
+-# agent push today; flipping it is a policy change, so AGENTS.md (a protected
+-# file the owner edits) and this guard move in the same commit.
+-# if printf '%s' "$cmd" | grep -Eiq '(^|[^[:alnum:]_])(command[[:space:]]+|env[[:space:]]+|\\)?([[:alnum:]/._-]+/)?git[[:space:]]+push'; then
+-#     printf '%s' "$cmd" | grep -Eq '^[[:space:]]*(([[:alnum:]/._-]+/)?git|command[[:space:]]+git|env[[:space:]]+git|\\git)[[:space:]]+push[[:space:]]+origin[[:space:]]+main[[:space:]]*$' \
+-#         || guard_deny "Only \`git push origin main\`, as the whole command, is allowed."
+-# fi
+-if printf '%s' "$cmd" | grep -Eiq '(^|[;&|[:space:]])git[[:space:]]+tag([[:space:]]|$)' &&
+-    ! printf '%s' "$cmd" | grep -Eiq 'git[[:space:]]+tag([[:space:]]+(-l|--list|-n)[^;&|]*)?[[:space:]]*($|[;&|])'; then
+-    guard_deny "Creating or moving tags is human-only (skill release prepares, a human tags)."
+-fi
++# Push and tag (AGENTS.md rule 10: no agent push at all; the release skill
++# prepares and a human tags). One parser judges both: the `publish` mode of
++# _policy.py splits the command into segments, recognises every spelling of
++# `git` (a full path, `command `, `env `, an escaped `git`, a VAR=value
++# prefix) and skips any run of git global options before the subcommand -
++# `-C <dir>`, `-c key=value`, `--git-dir[=]...`, `--work-tree[=]...`,
++# `--namespace[=]...`, `--no-pager`, `-P`, `-p`, `--paginate`,
++# `--no-replace-objects`, `--literal-pathspecs`, `--bare` and friends - so
++# `git --no-pager push origin main` and `git -C . tag v1` are caught exactly
++# like a plain `git push` (finding J-8, the I-15 spellings: the old push regex
++# enumerated four options and the tag rule wanted `tag` immediately after
++# `git`). Listing tags stays allowed: `git tag`, `git tag -l`, `--list`, `-n`,
++# patterns after them included.
++#
++# The other policy WP-R section 7.2 floats - allow exactly `git push origin
++# main`, as the whole command: no force, no other ref, never part of a
++# compound command - and deny every other push - stays unshipped, because
++# AGENTS.md rule 10 forbids every agent push today. Flipping it is a policy
++# change, so AGENTS.md (a protected file the owner edits) and this guard move
++# in the same commit; when it ships, `publish` in _policy.py is where the
++# exception lives and the case script checks the flip.
++GUARD_COMMAND="$cmd" guard_policy publish || exit $?
++
+ # The names of the escapes an agent must never reach: the pre-commit skips, the
+ # owner-only edit switch (protected-paths.txt) and the DCO signature switch
+ # (check_commit_msg.sh). Both owner switches are ordinary environment variables
+--
+2.54.0 (Apple Git-157)
