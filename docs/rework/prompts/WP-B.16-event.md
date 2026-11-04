@@ -4,7 +4,7 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.16-event` off `main` |
-| Depends on | WP-B.5, WP-A.9, WP-A.10, WP-A.12 (merged) |
+| Depends on | WP-B.5, WP-A.9, WP-A.10, WP-A.12 (merged) **and the library gate CG-F12-8, applied to `contract.md` and implemented on library `main`** (`lastid` added to ordering guarantee 5 — not "WP-F.12 merged": `foundation.md` §11; until it lands, `services-and-events.md` §2's credential-shim rule applies) |
 | Runs in parallel with | every other platform WP; must not run with B.3/B.4/B.5 |
 | Size | M (≈ 1.5–2 days) |
 | Owner | hardware, after merge: NFC Code Touch and Tracker in the owner's house (read-only observation; `F#21` + library `LC-A.10-4`, `F#17` + library `LC-A.10-5`) |
@@ -104,7 +104,9 @@ enabled-by-default free, improve it and say so in the report.
 (NfcCodeTouch with `nfc_access_events`/`NfcAccessEvent`/`NfcHistoryType`,
 Alarm level, Tracker with `tracker_entries`; the credential table
 `CREDENTIAL_STATES` surfaced as `StructureIndex.credential_state_uuids` —
-CG-F12-8), `aioloxone.controls.inputs` (Pushbutton),
+CG-F12-8 **pending**: `credential_state_uuids` is on library `main` today,
+the open half is `lastid` in ordering guarantee 5),
+`aioloxone.controls.inputs` (Pushbutton),
 `aioloxone.controls.system` (notifications, `parse_notification`);
 B.5's registry and entity; B.3 harness (`loxone_harness`).
 
