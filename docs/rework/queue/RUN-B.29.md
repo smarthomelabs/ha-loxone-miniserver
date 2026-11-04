@@ -1,6 +1,6 @@
 # Run WP-B.29: Diagnostics, system health, repairs, `/jdev/sys/info` health sensors
 
-Repo `ha-loxone-miniserver` · wave 8 · depends on B.3, B.5, A.12, A.15 · size M · owner marks: –
+Repo `ha-loxone-miniserver` · wave 8 · depends on B.3, B.5, A.12 + library CG-F12-3, -4, -5, -6, -9 · size M · owner marks: –
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.29, Diagnostics, system health, repairs, `/jdev/sys/info` health sensors.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.3, B.5, A.12, A.15 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.3, B.5, A.12 must already be merged on `main`. Additionally, the library items **CG-F12-3** (`sys_info()`), **CG-F12-4** (`token_rights`), **CG-F12-5** (`session.https_status`), **CG-F12-9** (the serialisation redaction hook) must be applied to `contract.md` and implemented on library `main` (AGENTS.md rule 3; "WP-F.12 merged" alone is not a gate). **CG-F12-6** (pre-connect firmware check) may still be pending: until it lands, run the local 10.2 floor check described in the prompt. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):

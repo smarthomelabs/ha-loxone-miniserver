@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/C.9-docs-site-migration-guide` off `main` |
 | Depends on | WP-B.26 (`scripts/gen_supported.py`, `docs/supported-controls.md`), WP-C.3 (takeover behaviour fixed), both merged; reads C.4–C.6 prompts/code for user-facing wording |
-| Runs in parallel with | C.4, C.5, C.6, C.7, C.8 (this WP owns `docs/`, `mkdocs.yml`, the docs CI job) |
+| Runs in parallel with | C.7 only (both wave 11b, file-disjoint; C.4–C.6 merged before 11b). This WP owns `docs/`, `mkdocs.yml`, the docs CI job |
 | Size | M (≈ 2 days) |
 | Owner | decision **D12** (docs host). If unanswered: MkDocs Material on GitHub Pages of the org, built from `docs/` in this repository; say so |
 
@@ -28,9 +28,10 @@ content from this repository instead: the service and event names and what they 
 from `docs/spec/entities/services-and-events.md` §1–§2, the feature list from the
 platform inventories in `docs/spec/entities/`, the known limitations and
 documentation troubleshooting from `LIVE-CHECKS.md`'s results and
-`docs/spec/entities/*/Needs evidence` rows, and the migration steps from
-recipes 451-556, logging 378-386, recorder 424-431), rewritten for the new
-integration, never copied blindly.
+`docs/spec/entities/*/Needs evidence` rows, and the migration steps, the
+`logger:` keys and the `recorder: exclude: event_types:` advice from
+`docs/spec/entities/services-and-events.md` §1, §2 and §5, rewritten for the
+new integration, never copied blindly.
 
 ## Goal
 
@@ -39,7 +40,7 @@ User documentation that satisfies every Gold `docs-*` rule (R7 §3), is the
 users follow from a legacy install. A headings test (B.2) keeps
 `docs/integration.md` in the template order.
 
-## Deliverables
+## Inputs
 ### Specification sources (clean room — WP-R §3)
 
 Implement from these and nothing else; a rule you cannot point at one of them
@@ -73,6 +74,7 @@ Where the spec marks a shape **frozen (takeover)** — unique ids, device identi
 legacy names — reproduce it byte for byte. Where it leaves naming, icons or
 enabled-by-default free, improve it and say so in the report.
 
+## Deliverables
 
 1. `mkdocs.yml` (Material theme, no external analytics, search, edit links to
    the repo), `docs/index.md` (tagline "Loxone Miniserver for Home
@@ -85,8 +87,13 @@ enabled-by-default free, improve it and say so in the report.
    Gen 1, Gen 2, Go, Compact; firmware tested) and unsupported devices;
    prerequisites as numbered steps (creating the Loxone user, rights; why a
    dedicated user); configuration (every setup field, `docs-installation-parameters`);
-   configuration options (`docs-configuration-parameters`, from B.4/B.26/C.6
-   options); supported functionality per platform (link to the generated
+   configuration options (`docs-configuration-parameters`) documenting **every
+   option key of `storage-layout.md` §1** — the carried
+   `generate_lightcontroller_subcontrols`, `generate_scenes`,
+   `alarm_code_format`, the new `climate_auto_mode`,
+   `climate_override_duration`, `fan_override_duration`, `areas`,
+   `legacy_compat`, `excluded` — each with its default and which entries
+   may see it; supported functionality per platform (link to the generated
    `supported-controls.md`); actions (each B.28 service with fields,
    `docs-actions`); triggers/conditions (state exempt or event entities, as
    `quality_scale.yaml` says); examples, UI first with YAML collapsed (3–4
@@ -110,8 +117,15 @@ enabled-by-default free, improve it and say so in the report.
    take over (card for bridge-1.2.0 users, or Add integration → menu; once per
    Miniserver); what stays; what you must update (the `takeover_review`
    repair; `loxone.*` services, events, `integration_entities('loxone')`,
-   YAML sensors, logger keys, and the temporary compatibility switch from
-   C.6 with its end date); watch, then remove old entry, then uninstall;
+   YAML sensors, logger keys; the **options** that were carried and the ones
+   that were dropped with their consequence (`storage-layout.md` §1); the
+   sun-automation select values `Off`/`Auto`/`Shade` → `off`/`auto`/`shade`
+   (B.17); room areas versus the `areas` option (`foundation.md` §1.4);
+   automations that read per-value `loxone_event` payloads versus the §2
+   key list; and the temporary `legacy_compat` switch from C.6 with its end
+   — one Home Assistant minor release after the takeover, the single rule
+   of `services-and-events.md` §2, no day count); watch, then remove old
+   entry, then uninstall;
    roll back; troubleshooting (copied projects / duplicate uuid issue,
    Miniserver replaced → reconfigure, smartmacherei refusal, "Integration
    loxone not found": what **not** to click, R8 §7.2 R2); credits for the legacy
@@ -142,7 +156,8 @@ written as "not yet verified on hardware".
   strict about order yet, make it so here).
 - `tests/test_docs.py`: every service in `services.yaml` appears in
   `integration.md` with all its fields; every option key in the options flow
-  is documented; `compat.yaml` renders and every `verified` cell cites an
+  is documented, and the documented option keys equal the key list of
+  `storage-layout.md` §1; `compat.yaml` renders and every `verified` cell cites an
   existing LIVE-CHECKS id; `gen_compat.py --check` is clean; the migration
   guide mentions every legacy pattern C.5 scans for (import the pattern list).
 - `mkdocs build --strict` runs in the test suite only if `mkdocs` is
@@ -164,8 +179,8 @@ release notes and announcements (C.10), the legacy bridge’s readme banner (C.8
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - No push, tag, PR, Pages deploy or posting. No live Miniserver or owner HA.

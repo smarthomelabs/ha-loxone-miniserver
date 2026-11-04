@@ -1,6 +1,6 @@
 # Run WP-C.3: Adoption engine
 
-Repo `ha-loxone-miniserver` · wave 9c · depends on C.2 (with C.1, B.3, B.4) · size M · owner marks: –
+Repo `ha-loxone-miniserver` · wave 9c (alone) · depends on C.2 (with C.1, B.3, B.4), B.11, B.25 · size M · owner marks: –
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-C.3, Adoption engine.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** C.2 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** C.2, B.11 (notifications sensor shape) and B.25 (area record store and its seeding API) must already be merged on `main`, together with the wave-8 platforms. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):

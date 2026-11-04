@@ -26,17 +26,24 @@ TextInput section (p.132).
 ## Goal
 
 1. Parity: one writable `text` entity per `TextInput`, unique id
-   `<uuidAction>` (the read-only sensor with the **same** unique id in the
-   `sensor` domain is B.11's; the registry key differs by domain).
-2. The value comes from the `text` state uuid (fallback `uuidAction` only
-   when the control has no `text` state); `None` until reported.
-3. `native_max` from `details.maxLength` when it is a positive int, capped
-   at 255; incoming values are truncated to `native_max` (HA raises on a
-   longer state, `text.md` §2).
-4. Writes go through A.9's `text_input_command`, which encodes only the
-   characters that break the command path (`%`, `/`, `?`, `#`; `text.md` §3), and
-   through the B.5 command decorator.
-5. `tests/parity/pending/text.txt` (1 record) is empty and deleted.
+   `<uuidAction>`. A `TextInput` produces **exactly one** entity — there is
+   **no** read-only TextInput sensor in the `sensor` domain or anywhere else
+   (`text.md` §1: the text entity's own state is the value; no shadow
+   sensor exists to coordinate with).
+2. The value comes from the `text` state's own uuid (never the control
+   address); `None` until reported. A control without a `text` state uuid
+   falls back to the control address and is reported in the log (§2).
+3. `max_length` from the control's details — spelling `max_length`, with
+   `maxLength` accepted as the alias — capped at 255; only a positive
+   integer detail is a limit, anything else falls back to the platform
+   maximum; incoming values longer than the entity's limit are cut to it
+   (`text.md` §2).
+4. Writes pass the **raw** text to A.9's `text_input_command` (or the typed
+   control's `command_set_text`); **the library escapes, the entity never
+   does** (`text.md` §3, library `LC-A.9-5`), and the B.5 command decorator
+   sends it.
+5. `tests/parity/pending/text.txt` is empty and deleted — the oracle is
+   every text record in `tests/snapshots/entity_names.json`.
 
 ## Inputs
 
@@ -87,41 +94,47 @@ B.5's registry, entity and command decorator.
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| State `text`; command is the text itself; details `maxLength` | D | Structure File v17 p.132 | A.9 | – |
-| Encode only `% / ? #` | I | `text.md` §3 (no "uriEncoded" in the TextInput section) | `text_input_command` (A.9) | F#31 carried |
-| A write is confirmed by the next `text` value | O | R4 §2.8 | entity base | – |
+| State on the `text` state's own uuid; command is the text itself; details `max_length` (alias `maxLength`, cap 255) | D/O | `text.md` §2 | A.9 | `F#31`, `LC-R.5a-11` (spelling sweep) |
+| The entity sends raw text; the library builder escapes exactly `% / ? #` (`%` first) — never a second escaper here | I | `text.md` §3 | `text_input_command` / `command_set_text` (A.9) | `F#31` carried; escape set is library `LC-A.9-5` |
+| A write is confirmed by the next `text` value | O | `text.md` §3 | entity base | – |
 
 The owner's house has no TextInput (F#31 needs a volunteer).
 
 ## Tests (real `hass` + fake Miniserver)
 
-- After setup the entity is `unknown`; feeding the `text` uuid sets it;
-  feeding `uuidAction` does not.
+- After setup the entity is `unknown`; pushing the `text` uuid's state sets
+  it; pushing under `uuidAction` does not; a control without a `text` state
+  falls back to `uuidAction` and logs once.
 - `hass.services.async_call("text", "set_value", {"entity_id": …, "value":
-  "SET(Ap;Fav;4)"}, blocking=True)` sends it unchanged; `"a/b%c"` goes out
-  encoded.
-- A value longer than `maxLength` (fixture TextInput has 20) is stored
-  truncated with no error logged.
+  "SET(Ap;Fav;4)"}, blocking=True)` sends it unchanged (the library builder
+  is the only escaper); `"a/b%c"` goes out as the builder's output —
+  assert the command equals `text_input_command(value)`'s result, never a
+  locally escaped copy.
+- A value longer than `max_length` (fixture TextInput has 20) is stored cut
+  to the entity's limit with no error logged; a `0`/string/missing detail
+  falls back to 255.
 - `snapshot_platform`.
-- **Non-vacuity proof:** subscribe to `uuidAction`, encode with
-  `quote(value, safe="")`, truncate at 255 instead of `maxLength`. Each must
-  fail a named test.
+- **Non-vacuity proof:** subscribe to `uuidAction` for a control that has a
+  `text` state, escape entity-side with `quote(value, safe="")` (double
+  escaping), cap at the constant 255 instead of the entity's `max_length`,
+  or build a TextInput sensor duplicate. Each must fail a named test.
 
 ## Documentation
 
-`CHANGELOG.md` one line; F#31 reference kept in `LIVE-CHECKS.md`.
+`CHANGELOG.md` one line; `F#31` and `LC-A.9-5` references kept in
+`LIVE-CHECKS.md`.
 
 ## Out of scope
 
-The read-only TextInput sensor (B.11), `TextState` (B.11), the value picker
-(B.27).
+Information-only text sensors (`InfoOnlyText`, `TextState` — B.11's, and the
+only text sensors that exist), the value picker (B.27).
 
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
@@ -143,8 +156,6 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 

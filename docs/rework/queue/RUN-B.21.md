@@ -65,7 +65,7 @@ or read from history. Commit bodies cite spec sections,
 `LC-<n>` ids, research sections and Home Assistant core paths — never another
 project's file, line or commit.
 
-**Your specification:** `docs/spec/entities/media_player.md`, `docs/spec/entities/foundation.md`.
+**Your specification:** `docs/spec/entities/media_player.md`, `docs/spec/entities/sensor.md` (the pre-wired media sensor names), `docs/spec/entities/storage-layout.md` (option keys and the serial-bearing ids you must not touch), `docs/spec/entities/foundation.md`.
 
 **How to work:**
 - Do exactly what the package says; its out-of-scope list is binding. Defects or

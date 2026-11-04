@@ -1,6 +1,6 @@
 # Run WP-B.20: alarm_control_panel
 
-Repo `ha-loxone-miniserver` · wave 8 · depends on B.4, B.5, A.10 · size S–M · owner marks: D14; HW (after merge)
+Repo `ha-loxone-miniserver` · wave 8 · depends on B.4, B.5, A.6, A.7, A.10 + library CG-F12-2 · size S–M · owner marks: D14; HW (after merge)
 
 Paste everything below the line into a fresh coding agent.
 
@@ -18,7 +18,7 @@ never use any `mcp__loxone__*` tool.
 
 **Your package:** WP-B.20, alarm_control_panel.
 **Repository:** `~/github/ha-loxone-miniserver`.
-**Prerequisites:** B.5, A.10, B.4 must already be merged on `main`. Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
+**Prerequisites:** B.5, A.10, B.4, A.6, A.7 must already be merged on `main`. Additionally, the library items **CG-F12-2** (secured commands: `secured_command`, the error mapping) must be applied to `contract.md` and implemented on library `main` (AGENTS.md rule 3; "WP-F.12 merged" alone is not a gate). Before starting, confirm their deliverables exist on `main` (each package lists them under Deliverables). If any is missing, do not start: write `BLOCKED: <missing>` as your whole report.
 
 **Work in your own worktree, never in the shared checkout** (other agents may be
 working there on other branches):
@@ -65,7 +65,7 @@ or read from history. Commit bodies cite spec sections,
 `LC-<n>` ids, research sections and Home Assistant core paths — never another
 project's file, line or commit.
 
-**Your specification:** `docs/spec/entities/alarm_control_panel.md`, `docs/spec/entities/event.md`, `docs/spec/entities/foundation.md`.
+**Your specification:** `docs/spec/entities/alarm_control_panel.md`, `docs/spec/entities/event.md`, `docs/spec/entities/foundation.md`, plus `docs/spec/entities/storage-layout.md` §1 (`alarm_code_format` is read per that table).
 
 **How to work:**
 - Do exactly what the package says; its out-of-scope list is binding. Defects or

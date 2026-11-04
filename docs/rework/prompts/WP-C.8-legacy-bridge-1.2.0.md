@@ -5,7 +5,7 @@
 | Repository | **the legacy integration** (`domain loxone`) — the owner's maintained continuation of the original author's project. The working checkout path comes from the owner: `L=<path the owner supplies>` |
 | Branch | `release/1.2.0-bridge` off that project's default branch |
 | Depends on | WP-C.2 merged in `ha-loxone-miniserver` (the `integration_discovery` contract: data `{"legacy_entry_id": …}` and `data.takeover.legacy_entry_id`/`phase` on new entries) |
-| Runs in parallel with | C.7, C.9 (different repository) |
+| Runs in parallel with | none (wave 12a, after wave 11b merged; a different repository anyway) |
 | Size | M (≈ 1.5 days) |
 | Owner | ships the **same day** as `loxone_miniserver` 1.0, never before (R8 §7.1 "Order"); the owner tags and publishes |
 
@@ -114,7 +114,11 @@ implementation. Locate each behaviour by reading the file you are editing.
    is not `"rollback"` (the value C.4 sets before it re-enables the legacy entry;
    confirm against the merged C.4 code), raise
    `ConfigEntryError(translation_domain=DOMAIN, translation_key="taken_over")`. Do
-   this before any connection is opened.
+   this before any connection is opened. And **do not add any raise of a
+   repair issue `auth_failed`**: that key is dropped
+   (`services-and-events.md` §4) — rejected credentials are a setup
+   `ConfigEntryAuthFailed`/reauth matter, and 1.0 deletes any leftover
+   `auth_failed` issue at adoption.
 4. **Unconditional services**: remove the skip-registration early return and make
    registration idempotent another way: track registration in a module flag set in
    `async_setup` (which runs once per Home Assistant start) and use
@@ -132,7 +136,7 @@ implementation. Locate each behaviour by reading the file you are editing.
    integration continues as **Loxone Miniserver** (`loxone_miniserver`). It takes
    over your existing setup and keeps entity ids and history: see the migration
    guide. This repository receives security fixes until <date> and will then be
-   archived."; plus a line in that project's upstream-comparison document.
+   archived."; plus a line in that project's own comparison document.
 
 ## Facts
 
@@ -140,7 +144,8 @@ implementation. Locate each behaviour by reading the file you are editing.
   the lines), so the refusal only matters for a user who re-enables by hand.
 - Users of the original author's unmodified version get no card unless that
   project ships the same hook; the migration guide makes the user-step menu the
-  primary path (R8 §2.6 last paragraph). Open nothing upstream (AGENTS.md rule 10).
+  primary path (R8 §2.6 last paragraph). Open no issue or pull request
+  anywhere (AGENTS.md rule 10).
 
 ## Tests (real `hass`, that project's harness)
 
@@ -166,7 +171,7 @@ implementation. Locate each behaviour by reading the file you are editing.
 ## Out of scope
 
 Any data migration, any change to entities, the takeover itself (new integration),
-upstream changes, a new feature.
+changes in the original author's repository, a new feature.
 
 ## Rules
 

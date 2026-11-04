@@ -4,7 +4,7 @@
 |---|---|
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/B.22-camera-image` off `main` |
-| Depends on | WP-B.5, WP-A.10 (intercom model), WP-A.6 (encrypted `securedDetails` request, HTTP on the injected session) (merged) |
+| Depends on | WP-B.5, WP-A.10 (intercom model), WP-A.6 (encrypted `securedDetails` request, HTTP on the injected session) (merged), and library item **CG-F12-3** (`fetch_file(path)`, `MAX_FETCH_BYTES`, `file_fetch_url`) applied to `contract.md` and implemented on library `main`, plus library live check **`LC-F.12-5`** — until both land, the **image goal is blocked** (see below) |
 | Runs in parallel with | every other platform WP; must not run with B.3/B.4/B.5 |
 | Size | M (≈ 2 days) |
 | Owner | hardware: no intercom in the owner's house; live checks need a volunteer with an Intercom (v1) and an IntercomV2 |
@@ -22,35 +22,59 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 in this repository:
 `docs/rework/research/04-loxone-protocol-and-features.md` §2.6 (secured
 details), §2.13 (Intercom, IntercomV2), §3.6, §5 M10, §6.1 (homebridge-loxone-proxy);
-the Structure File v17 Intercom and IntercomV2 sections
-(the owner's capture at `~/Library/Caches/pyloxone/StructureFile-v17.txt` — a Loxone document kept in a cache directory named after the old project, not that project's code (WP-R §3), around lines 3440–3620).
+the *Structure File* v17 Intercom and IntercomV2 sections, cited **by page**
+(WP-R §3).
 
 ## Goal
 
-The most-requested missing feature (six upstream issues, R4 M10):
+The most-requested missing feature (`camera.md` §1):
 
-1. **camera** per `Intercom` / `IntercomV2`:
+1. **camera** per `Intercom` / `IntercomV2` (`camera.md`):
    - v1: the URL comes from the encrypted `securedDetails.videoInfo`
-     (`streamUrl`, `alertImage`, `user`, `pass`), fetched once per setup
-     through the A.6 client; replace `cloudDNS` with the Miniserver's
-     resolved IP and `remoteConnect` with
-     `https://{adoptedip}.{snr}.dyndns.loxonecloud.com:{port}` [D].
-   - v2: from the `address` state (or `details.trustAddress` when set),
-     `http://<address>/mjpg/video.mjpg` [X].
-   - MJPEG streaming through HA's `async_aiohttp_proxy_web` on the injected
-     session (`handle_async_mjpeg_stream`); still image from the stream URL
-     when it is a jpg, else `alertImage` (v1), else `/jpg/image.jpg` [X].
-2. **image** per Intercom v1 with `lastBellEventImages`: "last visitor",
-   from `camimage/{uuidAction}/{timestamp}` for the newest entry of
-   `lastBellEvents` (or `lastBellTimestamp`), `image_last_updated` from the
-   timestamp (`YYYYMMDDHHMMSS`, Miniserver local time).
-3. Credentials from `securedDetails` live only in memory in the entity;
-   never in logs, attributes, diagnostics (B.29 redacts the URL) or
-   `extra_state_attributes`; the stream URL attribute is not exposed.
-4. Unavailable while the client is disconnected or the secured details
-   could not be fetched (translated repair-free warning once in the log).
-5. No parity records (no legacy version had a camera or image platform); no
-   pending file.
+     (`streamUrl`, `alertImage`, `user`, `pass`) fetched through the session;
+     parsing is `parse_secured_details` and placeholder substitution is the
+     library's `SecuredDetails.resolve_stream_url(parts)` (also
+     `Intercom.resolve_stream_url(details, parts)`) fed with the session's
+     parts — **no host template and no data-centre domain literal in the
+     integration** (`camera.md` §2; `LC-F.12-5` records the adoption check).
+   - v2: `stream_url_from_address` built from the `address` state (or
+     `details.trustAddress` when set) — path and auth still `[X]`
+     (library `LC-A.10-6`, `LC-R.5a-7`).
+   - **No `CameraEntityFeature.STREAM` and no `stream_source`, ever**
+     (`camera.md` §2/§4): the live view is a proxied MJPEG camera view
+     (`async_aiohttp_proxy_web` on the injected session), so no
+     credential-bearing URL ever leaves the integration. Still image in the
+     documented order only, **no `/jpg/image.jpg` fallback** — an
+     unresolvable source means no camera or `None`, never a guessed path
+     requested with real credentials.
+2. **image** per Intercom with stored bell images — existence decided by
+   `Intercom.stores_bell_images` (the `lastBellEventImages` detail), entries
+   parsed by `parse_last_bell_events`, newest stamp wins, bytes fetched
+   through the library file read. **This goal is blocked**: the fetch needs
+   library **CG-F12-3** (`fetch_file`, `MAX_FETCH_BYTES`, `file_fetch_url`)
+   applied and implemented on library `main`, **and** library live check
+   **`LC-F.12-5`**. Until both land, no hand-rolled `aiohttp` call against a
+   Miniserver route (`AGENTS.md` rule 3) and no half-entity returning
+   nothing: build and ship the camera half, report the image half as blocked
+   with the gate references. When it unblocks: `image_last_updated` is the
+   **observation time** (when this integration first saw the stamp — reload
+   restarts freshness, and that is honest) and the raw `YYYYMMDDHHMMSS` stamp
+   ships verbatim as the `last_bell_stamp` attribute; **no time zone is
+   guessed** (`image.md` §2/§2a, `LC-R.5a-7`).
+3. Credentials per `camera.md` §3: the parsed details **live and die with the
+   session** — dropped on disconnect, re-fetched on the next `CONNECTED`,
+   never cached beyond it; `user`/`pass` live only in memory on the entity —
+   never an attribute, state, log line (including debug), event, diagnostics
+   payload (the URL is redacted there too) or fixture; the outbound
+   authorisation header carries them, never `user:pass@host` in a URL handed
+   to the frontend; a 401 is surfaced once as a translated message.
+4. Unavailable while the client is disconnected, the secured details have not
+   arrived, or they could not be fetched — one translated-info log line
+   naming which of the three (`camera.md` §3). Attribute: `device_state` (the
+   intercom's `deviceState` through the library decode) on top of the shared
+   set (`camera.md` §5).
+5. No parity records (the previously installed integration had no camera or
+   image platform); no pending file.
 
 ## Inputs
 
@@ -86,61 +110,75 @@ legacy names — reproduce it byte for byte. Where it leaves naming, icons or
 enabled-by-default free, improve it and say so in the report.
 ### Code from earlier WPs
 
-`aioloxone.controls.intercom` (`Intercom`, `IntercomV2`, the
-`securedDetails` model and the URL substitution helper, A.10); the
-client's encrypted `jdev/sps/io/{uuid}/securedDetails` request (A.6);
-B.5's registry, entity and devices.
+`aioloxone.controls.intercom` (`Intercom`, `IntercomV2`,
+`Intercom.stores_bell_images`, `parse_secured_details` / `SecuredDetails`
+with `resolve_stream_url`, `stream_url_from_address`,
+`parse_last_bell_events`, A.10); the session's encrypted
+`jdev/sps/io/{uuid}/securedDetails` request and (once CG-F12-3 lands)
+`fetch_file` (A.6); B.5's registry, entity and devices.
 
 ## Deliverables
 
 - `custom_components/loxone_miniserver/camera.py`: `SCHEMAS`,
-  `LoxoneIntercomCamera(LoxoneEntity, Camera)`; `PARALLEL_UPDATES = 0`.
+  `LoxoneIntercomCamera(LoxoneEntity, Camera)`; `PARALLEL_UPDATES = 0`
+  (read-only platform value — `foundation.md` §3).
 - `custom_components/loxone_miniserver/image.py`: `SCHEMAS`,
-  `LoxoneLastBellImage(LoxoneEntity, ImageEntity)`; `PARALLEL_UPDATES = 0`.
-- Unique ids `<uuidAction>/camera` and `<uuidAction>/last_bell` in
-  `unique_ids.py`.
+  `LoxoneLastBellImage(LoxoneEntity, ImageEntity)`; `PARALLEL_UPDATES = 0`
+  (`foundation.md` §3) — built only when the CG-F12-3/`LC-F.12-5` gate has
+  landed; otherwise the module keeps B.5's stub and the report says so.
+- Unique ids `<uuidAction>-camera` and `<uuidAction>-last-visitor`
+  (`storage-layout.md` §3) — **pre-registered by B.5; no `unique_ids.py`
+  edit**.
 - `strings/en/camera.json`, `strings/en/image.json` (`last_visitor`),
   `icons/image.json` if needed.
-- `aioloxone.testing` support: if the fake has no MJPEG endpoint, add one
-  in your test module (an aiohttp handler serving a two-frame
-  `multipart/x-mixed-replace`), not in the library.
+- Test transport: serve the MJPEG frames and the `camimage/...` route with
+  **`harness.fake.add_handler`** (library testing.md §8.4, "pending gate")
+  in your test module — do not duplicate a second fake, and never contact a real
+  camera.
 - `tests/platforms/test_camera.py`, `tests/platforms/test_image.py` + snapshots.
 
 ## Semantics and evidence
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| `securedDetails` must be requested encrypted; carries `videoInfo.streamUrl/alertImage/user/pass` | D | Structure File v17 Intercom; R4 §2.6 | A.10/A.6 | – |
-| `cloudDNS` / `remoteConnect` placeholders in `streamUrl` | D | same | `intercom_stream_url(details, ms_ip, snr, port)` (A.10) | `LC-B.22-1` (volunteer, v1: stream plays, snapshot loads) |
-| v1 stream auth: Miniserver basic auth vs `videoInfo.user/pass` | I / X | R4 §6.1 | `intercom_auth(details)` | part of `LC-B.22-1` |
-| v2 stream at `http://<address>/mjpg/video.mjpg`; no snapshot endpoint | X | homebridge-loxone-proxy (R4 §6.1) | `intercom_v2_stream_url(address)` | `LC-B.22-2` (volunteer, IntercomV2; also whether JWT permission 0 is needed) |
-| `camimage/{uuidAction}/{timestamp}` for bell pictures | D | Structure File v17 `lastBellEvents` | `bell_image_path(uuid, ts)` | `LC-B.22-3` |
-| `lastBellEvents` `YYYYMMDDHHMMSS|…`, local time | D (format) / I (time zone) | same | `parse_bell_timestamps` (A.10) | part of `LC-B.22-3` |
+| `securedDetails` must be requested encrypted; carries `videoInfo.streamUrl/alertImage/user/pass` | D | `camera.md` §2 | `parse_secured_details` (A.10) / session (A.6) | – |
+| `cloudDNS` / `remoteConnect` placeholder substitution — library-side, session parts in | D | `camera.md` §2 | `SecuredDetails.resolve_stream_url(parts)` | `LC-I.B22-1` (volunteer, v1: stream plays, snapshot loads) |
+| v1 stream auth: Miniserver basic auth vs `videoInfo.user/pass` | I / X | `camera.md` §3/§6 | authorisation header on the injected session | part of `LC-I.B22-1` |
+| v2 stream path and its auth | X | `camera.md` §2 | `stream_url_from_address(address)` | `LC-I.B22-2` (volunteer, IntercomV2; also whether JWT permission 0 is needed) |
+| `camimage/<uuidAction>/<timestamp>` for bell pictures; existence via `Intercom.stores_bell_images` | D | `image.md` §2 | `parse_last_bell_events`; `fetch_file` (CG-F12-3) | `LC-I.B22-3`, `LC-F.12-5` |
+| `lastBellEvents` `YYYYMMDDHHMMSS|…`; the stamp names no zone → observation-time `image_last_updated` + verbatim `last_bell_stamp` attribute | D (format) / I (zone) | `image.md` §2/§2a | `parse_last_bell_events` (A.10) | `LC-R.5a-7` |
 
 ## Tests (real `hass` + fake Miniserver)
 
 - v1 overlay control (`tests/fixtures/controls/B.22.json`) with
   `securedDetails` served by the fake: camera created on the intercom's
-  device; `cloudDNS` and `remoteConnect` substitution; the MJPEG proxy
+  device; the library substitution applied; the MJPEG proxy
   returns the fake's frames through `hass_client` on
   `/api/camera_proxy_stream/<entity_id>`; `camera.async_get_image`
-  returns a JPEG.
-- v2: camera unavailable until `address` arrives, then streams from it.
-- Image: feed `lastBellEvents` → `image_last_updated` changes and the
-  image is fetched from `camimage/...`; a reconnect does not refetch an
-  unchanged image.
-- Credentials never appear in states, attributes, caplog (DEBUG) or the
-  diagnostics output of the entry.
+  returns a JPEG; `stream_source` stays `None` and `STREAM` is not in the
+  features.
+- v2: camera unavailable until `address` arrives, then streams from
+  `stream_url_from_address(address)`.
+- Credentials dropped on a disconnect (the entity goes unavailable and the
+  re-fetch on reconnect is observed); nothing credential-shaped in states,
+  attributes, caplog (DEBUG) or the diagnostics output of the entry; an
+  unknown still path is never requested (no fallback).
+- Image (once the gate has landed; else the blocked note): push
+  `lastBellEvents` → `image_last_updated` becomes the observation time,
+  `last_bell_stamp` carries the raw stamp verbatim, the image is fetched
+  through the file read; a reconnect does not refetch an unchanged image;
+  a 404 keeps the previous image silently.
 - `snapshot_platform` for each platform.
-- **Non-vacuity proof:** skip the `cloudDNS` substitution; request
-  `securedDetails` unencrypted (the fake rejects it); expose the stream URL
-  as an attribute. Each must fail a named test.
+- **Non-vacuity proof:** advertise `STREAM` with a credential-bearing
+  `stream_source`; fall back to `/jpg/image.jpg`; keep credentials past a
+  disconnect; convert the bell stamp with a guessed zone instead of the
+  observation time. Each must fail a named test.
 
 ## Documentation
 
 `CHANGELOG.md` (intercom camera and last-visitor image); `LIVE-CHECKS.md`
-`LC-B.22-1`…`3`; `docs/integration.md` intercom section (what works, what
-needs a volunteer to confirm).
+`LC-I.B22-1`…`3`; `docs/integration.md` intercom section (append rule: your
+own section only — what works, what needs a volunteer to confirm).
 
 ## Out of scope
 
@@ -152,8 +190,8 @@ buttons (B.15), mute switch (B.14), non-intercom cameras.
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
@@ -176,12 +214,12 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 
 ## Report
 
-README §4.8, plus: the volunteer checklist for `LC-B.22-1`…`3` written so a
-non-developer can run it, and which v1 auth variant you implemented.
+README §4.8, plus: whether the image goal was built or reported blocked
+(and the CG-F12-3 / `LC-F.12-5` state when you ran), the volunteer
+checklist for `LC-I.B22-1`…`3` written so a non-developer can run it, and
+which v1 auth variant you implemented.

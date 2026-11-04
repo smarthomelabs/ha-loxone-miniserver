@@ -7,7 +7,7 @@
 | Depends on | WP-B.5, WP-A.12 (weather model), WP-A.3 (weather table decoder) (merged) |
 | Runs in parallel with | every other platform WP; must not run with B.3/B.4/B.5. Run bundle with B.7 is fine |
 | Size | S–M (≈ 1–1.5 days) |
-| Owner | hardware, after merge, read-only: the owner's Miniserver publishes a `weatherServer` with 22 typed fields [O]; `LC-B.23-1` |
+| Owner | hardware, after merge, read-only: the owner's Miniserver publishes a `weatherServer` with 22 typed fields [O]; `LC-R.5a-14` (condition table + cadence; epoch question is library `LC-A.12-5`) |
 
 You work in a git worktree of `ha-loxone-miniserver`:
 
@@ -22,33 +22,39 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
 in this repository:
 `docs/rework/research/04-loxone-protocol-and-features.md` §1 finding 3,
 §2.7 (weather table layout), §2.11 (weather structure), §4 row "Weather",
-§5 M4; the reverse-engineering notes
-`~/github/loxone-mac/docs/pyloxone/statistics-weather-visibility.md` (read-only,
-[R]: LoxoneConfig research, not legacy integration code).
+§5 M4 — the *Structure File* v17 and *Communicating with the Miniserver* v16
+sections cited there, cited **by page** (WP-R §3).
 
 ## Goal
 
 1. One `weather` entity per Miniserver with a `weatherServer` section, on
-   the hub device, unique id `<serial>-loxone_weather` — a **new** id, listed in
-   `storage-layout.md` §3's "New ids": no legacy variant has a weather entity, so
-   there is no history to keep and no frozen shape (add it to `unique_ids.py`'s
-   `NEW_SUFFIXES`).
-2. Current conditions from the newest entry of the weather table
-   (identifier 7): temperature, apparent temperature, dew point, humidity,
-   pressure, wind speed and bearing, precipitation, condition. Units from
-   `weatherFieldTypes` / `format` via the A.8 unit parser, mapped to HA
-   `UnitOf*` (native units, HA converts).
-3. `WeatherEntityFeature.FORECAST_HOURLY` from the 96 h table; forecast
-   updates pushed with `async_update_listeners` when a new table arrives.
+   the hub device, unique id `<serial>-loxone_weather` — a **new** id,
+   already registered in `storage-layout.md` §3 and pre-registered by B.5:
+   **no `unique_ids.py` / `NEW_SUFFIXES` edit** (B.5 is the sole owner; a
+   missing suffix is a spec finding, not a line you add).
+2. Current conditions are **the first entry of the `actual` table** (never
+   "newest of whichever table arrived last"): temperature, apparent
+   temperature, dew point, humidity, pressure, wind speed and bearing,
+   condition. **No precipitation in current conditions** — the entity field
+   is a depth in mm, not a rate; the intensity belongs to the forecast
+   (`weather.md` §3). Units from `weatherFieldTypes` / `format` through the
+   shared rules, mapped to HA `UnitOf*` (native units, HA converts).
+3. `WeatherEntityFeature.FORECAST_HOURLY` only (96 h table). Forecast
+   entries carry **library-built `datetime`s** (`ForecastEntry` — the epoch
+   question is library `LC-A.12-5`, the entity never converts);
+   `native_precipitation` is the entry's l/m²·h intensity read as **mm for
+   the entry's hour** with `precipitation_unit = mm` (1 l/m² = 1 mm —
+   `weather.md` §3). Push updates through `async_update_listeners`.
 4. Condition from the Loxone **weather type id** (never the localised
-   `weatherTypeTexts`), through one table in A.12
-   (`loxone_weather_condition(type_id) -> str | None`); unknown ids → `None`
-   and one debug log.
+   `weatherTypeTexts`), through the library's `WeatherCondition.from_type_id`
+   (ids outside the table → unknown; the entity publishes `None` and keeps
+   the raw id as an attribute).
 5. Values `None` until the first table; unavailable when disconnected.
-6. Optional diagnostic sensors that HA weather lacks (solar radiation) are
-   **not** in this WP; list them as a follow-up for B.11.
-7. No parity records (the legacy integration read the weather table and dropped
-   it); no pending file.
+6. Attributes per `weather.md` §4: `last_update`, `weather_type`,
+   `solar_radiation` (the weather entity has no such field — attribute,
+   **not** a follow-up sensor; no weather sensor exists).
+7. No parity records (the previous integration read the weather table and
+   dropped it); no pending file.
 
 ## Inputs
 
@@ -93,7 +99,8 @@ from the client's event stream (A.2 `WeatherEvent`), A.3 table decoder,
 
 - `custom_components/loxone_miniserver/weather.py`: `SCHEMAS` (hub-level
   schema keyed on the presence of `weatherServer`),
-  `LoxoneWeather(LoxoneEntity, WeatherEntity)`; `PARALLEL_UPDATES = 0`.
+  `LoxoneWeather(LoxoneEntity, WeatherEntity)`; `PARALLEL_UPDATES = 0`
+  (read-only platform value — `foundation.md` §3).
 - `strings/en/weather.json`, `icons/weather.json` only if needed.
 - `tests/fixtures/controls/B.23.json`: a synthetic `weatherServer` section
   (shape from the Structure File, field ids 1–11 and 26–36 as R4 §2.11
@@ -104,11 +111,11 @@ from the client's event stream (A.2 `WeatherEvent`), A.3 table decoder,
 
 | Rule | Tag | Source | Helper | Live check |
 |---|---|---|---|---|
-| Table layout: uuid, uint32 lastUpdate (s since 2009 UTC), int32 n, n × {int32 timestamp, weatherType, windDirection, solarRadiation, relativeHumidity; float64 temperature, perceivedTemperature, dewPoint, precipitation, windSpeed, barometricPressure} | D | Communicating v17 (R4 §2.7) | A.3 / A.12 | – |
-| Entry `timestamp` epoch (2009 UTC vs unix) | I | R4 §5 verification debt | `aioloxone.protocol.timebase` choice in A.12 | `LC-B.23-1` (house, read-only: compare the first forecast hour with the Loxone app) |
-| Condition map by type id (29 types on the device) | D (ids) / I (mapping to HA conditions) | Structure File `weatherTypeTexts`; [O] count | `loxone_weather_condition` | part of `LC-B.23-1` (owner notes 3 days of conditions vs the app) |
-| Wind speed `km/h`, pressure `hPa`, precipitation `l/m²/h` → mm/h | O (formats on the device) | R4 §2.11 | A.8 unit parser | – |
-| Forecast covers 96 h | D | R4 §2.11 | – | – |
+| Table layout: uuid, uint32 lastUpdate, int32 n, n × {int32 timestamp, weatherType, windDirection, solarRadiation, relativeHumidity; float64 temperature, perceivedTemperature, dewPoint, precipitation, windSpeed, barometricPressure} | D | `weather.md` §2 | A.3 `decode_weather_table` / A.12 | – |
+| Entry `timestamp` epoch (Unix vs Loxone-2009) — library-side, `ForecastEntry` carries aware datetimes | I | `weather.md` §2/§5 | `WeatherServer` / `ForecastEntry` (A.12) | library `LC-A.12-5` (with `LC-A.3-3`); `LC-R.5a-14` cross-reads the first forecast hour against the Loxone app (house, read-only) |
+| Condition map by type id (`WeatherCondition.from_type_id`; ids 8/9 unused; outside the table → unknown) | D (ids) / I (HA-condition wording) | `weather.md` §3 | `WeatherCondition.from_type_id` | part of `LC-R.5a-14` (owner notes a few days of conditions vs the app); library `LC-A.12-8` |
+| Precipitation: intensity l/m²·h in the entry → forecast `native_precipitation` in **mm per entry hour**; never in current conditions | D/I | `weather.md` §3 | `ForecastEntry` | cadence row of `LC-R.5a-14` |
+| Forecast covers 96 h, hourly only | D | `weather.md` §3 | – | `LC-R.5a-14` |
 
 ## Tests (real `hass` + fake Miniserver)
 
@@ -120,15 +127,19 @@ from the client's event stream (A.2 `WeatherEvent`), A.3 table decoder,
 - A second table updates the forecast subscribers.
 - Unknown weather type → condition `None`.
 - `snapshot_platform`.
-- **Non-vacuity proof:** map by the localised text instead of the id; use
-  unix epoch where 2009 is expected (or the reverse, whichever A.12 chose);
-  drop the forecast listener update. Each must fail a named test.
+- **Non-vacuity proof:** map by the localised text instead of the id; take
+  current conditions from "newest of whichever table arrived" instead of the
+  `actual` table's first entry; re-convert the library's `datetime` entity-side
+  (a **double conversion** — shifting an already-aware timestamp); put the
+  intensity into current `precipitation` as a rate. Each must fail a named
+  test.
 
 ## Documentation
 
-`CHANGELOG.md` (new weather entity); `LIVE-CHECKS.md` `LC-B.23-1`;
-`docs/integration.md` weather section (needs a Loxone weather service
-subscription).
+`CHANGELOG.md` (new weather entity); `LIVE-CHECKS.md` `LC-R.5a-14`
+reference (library `LC-A.12-5` for the epoch); `docs/integration.md`
+weather section (append rule: your own section only — needs a Loxone
+weather service subscription).
 
 ## Out of scope
 
@@ -140,8 +151,8 @@ subscription itself.
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, publish, open PRs or issues, or comment on GitHub.
@@ -163,8 +174,6 @@ uv run python scripts/check_coverage.py
 # HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
 # suite on the pinned Home Assistant versions when they are present; anything below
 # the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
-L=~/github/aioloxone/src
-# below the recommended floor; only if D2 allows, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 

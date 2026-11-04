@@ -5,7 +5,7 @@
 | Repository | `ha-loxone-miniserver` |
 | Branch | `wp/C.4-finish-rollback-rekey` off `main` |
 | Depends on | WP-C.3 (adoption), WP-B.29 (`repairs.py` with the fix-flow registry), both merged |
-| Runs in parallel with | C.5, C.9 (file-disjoint); must not run with C.6 at the same time only if both edit `takeover/shims.py` (C.4 calls its API, C.6 implements it; see below) |
+| Runs in parallel with | C.5, C.9 (file-disjoint); `takeover/shims.py` belongs to C.6 — C.4 imports its API and never creates or edits that file, so it runs after C.6 merged (see Inputs) |
 | Size | M (≈ 2 days) |
 | Owner | none |
 
@@ -31,8 +31,9 @@ guards), §7.2 R2/R4; R6 §6.5.
 2. **Rollback**: a fixable issue `takeover_rollback`, offered only while the
    legacy entry exists **and** its code is installed, that restores the exact
    pre-takeover registries.
-3. **Miniserver replaced**: a reconfigure path that re-keys the hub when the
-   connected serial differs from the entry's unique id (R8 §3 guard 2).
+3. **Miniserver replaced**: a reconfigure path for the case where the probed
+   serial differs from the entry's unique id. `storage-layout.md` §4 (K-46)
+   decides: **replace the entry, never re-key an id**.
 4. **Duplicate uuid across Miniservers**: an entity whose
    `(domain, loxone_miniserver, uid)` is registered to another config entry
    is skipped and the issue `duplicate_uuid_across_miniservers` is raised
@@ -81,8 +82,11 @@ enabled-by-default free, improve it and say so in the report.
      own services never register);
   2. `async_set_disabled_by(new_id, USER)` (unloads; entities leave
      `entity_sources`);
-  3. devices back: `new_identifiers={(LEGACY_DOMAIN, x)}`,
-     `new_config_entry_id=old_id`;
+  3. devices back: `new_config_entry_id=old_id` and `new_identifiers` =
+     the **snapshot's full identifier set restored verbatim** — every
+     identifier including foreign ones, not just the re-`loxone`-namespaced
+     value (`storage-layout.md` §4); changed device fields (area,
+     `name_by_user`, labels) come back from the snapshot too;
   4. entities back: `async_update_entity_platform(eid, "loxone",
      new_config_entry_id=old_id, new_unique_id=snapshot_uid if changed)`;
   5. `async_set_disabled_by(old_id, None)`;
@@ -94,12 +98,13 @@ enabled-by-default free, improve it and say so in the report.
   after the move nothing is linked, so finish is safe.
 - A diagnostic button cannot host rollback (it would belong to the entry
   being rolled back): use a repair fix flow (R8 §2.5).
-- R8 §3 "Miniserver replaced": rewrite the hub identifier
-  `(DOMAIN, old_serial)` → `(DOMAIN, new_serial)` and the three diagnostic
-  unique ids `<serial>-loxone_keep_alive_sensor_uuid`,
-  `<serial>-loxone_software_version_uuid`,
-  `<serial>-loxone_traffic_inbound/outbound` with
-  `async_update_entity(new_unique_id=…)`; update the entry unique id.
+- R8 §3 "Miniserver replaced" proposed re-keying the hub identifier and the
+  serial-prefixed diagnostic unique ids; `storage-layout.md` §4 (K-46)
+  **overrides** that: ids whose value embeds the serial (the four frozen
+  hub diagnostics, notifications, weather, every `<serial>-health_<key>`,
+  the hub device identifier) move **verbatim** or not at all. A serial that
+  disagrees with the ids on disk means swapped hardware: replace the entry,
+  never rewrite an id.
 
 ### Code from earlier WPs
 
@@ -107,10 +112,11 @@ enabled-by-default free, improve it and say so in the report.
   registry keyed by issue-id prefix (B.29), `config_flow.py` reconfigure
   step (B.4), `unique_ids.py` (B.5: serial-prefixed diagnostic ids),
   `entity.py` creation path with the duplicate-uuid hook (B.5 left a stub).
-- `takeover/shims.py`: C.6 implements `async_remove_legacy_aliases(hass)` and
-  `async_remove_legacy_event_bridge(hass, entry)`. If C.6 is not merged yet,
-  create the two functions as no-ops in `takeover/shims.py` here (C.6
-  replaces the bodies; keep the signatures).
+- `takeover/shims.py` (**owned by C.6**): `async_remove_legacy_aliases(hass)`
+  and `async_remove_legacy_event_bridge(hass, entry)` are C.6's module and
+  C.4 only imports them. Never create or stub `takeover/shims.py` here; if
+  C.6 has not merged, C.4 reports the rollback module blocked rather than
+  writing the file.
 
 ## Deliverables
 
@@ -131,15 +137,20 @@ enabled-by-default free, improve it and say so in the report.
    the new entry: the bridge release 1.2.0 (C.8) refuses to set up a legacy
    entry that a `loxone_miniserver` entry has taken over unless that phase
    is `"rollback"`. Keep the exact string; C.8 matches it.
-3. Issue lifecycle (in `takeover/adopt.py` or `takeover/issues.py`):
+3. Issue lifecycle in `takeover/issues.py` (this package owns that file):
    `takeover_finish` exists while `phase == "done"` and the legacy entry
    exists; `takeover_rollback` exists while the legacy entry exists and the
    code probe succeeds; both pass `config_entry_id=` and are refreshed with
    `ir.async_refresh_issues` on setup.
 4. Reconfigure "Miniserver replaced" in `config_flow.py` (B.4's reconfigure
    step): when the probed serial differs, show a `replaced_confirm` step
-   instead of aborting `unique_id_mismatch`, then re-key as above. Keep the
-   mismatch abort for reauth.
+   instead of aborting `unique_id_mismatch`. Its text states the §4
+   consequence: on confirm the entry is **replaced** — a new entry is
+   created with the new serial as unique id and the same credentials, and
+   the old entry is removed after it, so the old hardware's ids leave with
+   it and the new device starts with fresh ids. **No `async_update_entity
+   (new_unique_id=...)` re-keying, no hub-identifier rewrite — anywhere.**
+   Keep the mismatch abort for reauth.
 5. Duplicate-uuid guard in the entity-creation path (B.5 hook): skip, raise
    `duplicate_uuid_across_miniservers` (config_entry_id=…) with the control
    name and the other entry's title as placeholders; log once at warning.
@@ -153,7 +164,7 @@ enabled-by-default free, improve it and say so in the report.
 | Rollback order (aliases first, then disable new, devices, entities, enable old, remove new) | [D] core + design | R8 §2.5 |
 | Rollback only while legacy code is installed | design | R8 §2.5, R6 §6.5 |
 | Removing a legacy entry after the move deletes nothing user-visible | [D] core | `config_entries.py:2421-2437` |
-| Unique ids belong to the project, the serial to the hardware | [O]/design | R8 §3 table |
+| Serial-bearing ids are never re-keyed; swapped hardware replaces the entry | decision K-46 | `storage-layout.md` §4 |
 
 ## Tests (real `hass`, C.1 fixtures)
 
@@ -164,24 +175,27 @@ enabled-by-default free, improve it and say so in the report.
   `modified_at` (compare full dicts); the legacy entry loads against a **minimal
   stub integration** with domain `loxone` in the test config dir (created here:
   `hass.config.config_dir` fixture, a manifest, registered services and a no-op
-  setup — enough for core to load the entry again). Never copy another project's
-  integration into the test config; the registers
-  `event_websocket_command` with the same `has_service` guard); aliases are
-  removed **before** the old services register (assert
+  setup — enough for core to load the entry again). Never copy another
+  project's integration into the test config; the stub itself registers the
+  legacy `event_websocket_command` service behind the same `has_service`
+  guard. Aliases are removed **before** the old services register (assert
   `hass.services.has_service("loxone", "event_websocket_command")` is
   served by the legacy handler, not ours).
 - Rollback not offered when `async_get_integration("loxone")` raises
   `IntegrationNotFound`.
 - Rollback crash halfway, rerun → completes.
-- Replaced Miniserver: fake serial changes; reconfigure → re-key; hub
-  device id unchanged; the three diagnostic unique ids carry the new serial;
-  entity_ids unchanged.
+- Replaced Miniserver: the fake reports a different serial; `replaced_confirm`
+  explains the consequence; on confirm the new entry carries the new serial
+  as unique id and the old entry (with its serial-bearing ids) is removed;
+  on decline nothing changes. No registry entity's unique id was rewritten.
 - Duplicate uuid: two entries serving fixtures that share one uuid (C.1
   `two_miniservers`) → the second entry skips that entity and raises the
   issue; the first entry's entity is untouched.
 - **Non-vacuity proof:** remove aliases after re-enabling the old entry;
   move entities back before devices; abort on any serial mismatch in
-  reconfigure; let the duplicate through. Each must fail named tests.
+  reconfigure; let the duplicate through; re-key the diagnostic ids instead
+  of replacing the entry; restore devices with a rebuilt identifier set that
+  drops the foreign identifier. Each must fail named tests.
 
 ## Documentation
 
@@ -199,8 +213,8 @@ rebuilding from `deleted_entities` (stretch for 1.1, R8 §7.2 R2).
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and
   live-check results. Never open, grep, `git show` or `git log -p` the legacy
-  project's code — not its checkout (`~/github/PyLoxone`), not an installed
-  `pyloxone*` package, not its page on GitHub — and never copy from it or from a
+  project's code — the legacy checkout and package listed in
+  `AGENTS.md`, and their web pages — and never copy from it or from a
   rewrite of it. A rule whose only witness is a legacy implementation is [I]: it
   needs its live-check id before code may rely on it.
 - Do not push, tag, open PRs or post. No live Miniserver or owner HA.
@@ -216,7 +230,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run python scripts/build_strings.py --check
 uv run python scripts/check_coverage.py      # config_flow.py stays at 100 %
-L=~/github/aioloxone/src
+# HA matrix: the local venvs named in docs/rework/prompts/README.md §4.6 run this
+# suite on the pinned Home Assistant versions when they are present; anything below
+# the hacs.json floor is reported as "skipped: below floor". CI runs min/latest/beta.
 ```
 
 ## Report
