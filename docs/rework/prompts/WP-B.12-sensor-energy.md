@@ -121,7 +121,8 @@ enabled-by-default free, improve it and say so in the report.
 
 `aioloxone.controls.energy` (A.12: `Meter`, `EnergyManager2`,
 `PowerUnit`, `Wallbox2`, `EnergyFlowMonitor` typed states, format helpers,
-`storage_percent`, `parse_wallbox_session`, `device_info_flags`),
+`storage_percent`, `parse_wallbox_session`, `device_info_flags`,
+`supply_time_remaining`),
 `aioloxone.structure` units; B.5 description base classes; the
 `energy.py` stub with `SCHEMAS = ()`; B.3 harness (`loxone_harness`).
 
@@ -165,7 +166,7 @@ section as evidence.
 | `totalFormatNeg` exists since 13.01, missing for unidirectional | [D] | `sensor.md` §2.1 | A.12 `meter_format` | – |
 | Storage % = `storage_percent(raw, storageMax)`, battery/measurement/%, unclamped; raw without class when `storageMax` absent | [D] formula, [I] app side | `sensor.md` §2.2 | `storage_percent` | library `LC-A.12-1`; registry `LC-I.F7-2` |
 | EM2/PowerUnit/Wallbox2 state sets, diagnostic defaults | [D] v17 | `sensor.md` §2.3–§2.5 | A.12 | library `LC-A.12-3` (volunteer) |
-| `supplyTimeRemaining` timestamp, 0 = unknown | [D] | `sensor.md` §2.4 | (this package) | – |
+| `supplyTimeRemaining` timestamp, 0 = unknown | [D] | `sensor.md` §2.4 | library `supply_time_remaining` (Unix seconds, `0` = unknown — on library `main`; do not re-implement the conversion) | – |
 | Wire type `Wallbox2` vs alias `Wallbox` | [D] alias | `sensor.md` §2.5 | A.12 type registry | – |
 | Price rows (no class/unit unless bare currency; −1337 = no value; never `msInfo.currency`) | [D] rate formats, [I] spellings | `sensor.md` §2.5 | format helpers | `LC-I.F9-6` |
 | EFM: root-node `actualEfmState` sensors only, no totals in 1.0 | [D] tree, [I] nodes/unit | `sensor.md` §2.7 | node walk | `LC-I.F9-3` |
