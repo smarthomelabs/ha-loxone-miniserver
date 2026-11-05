@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Branch | `wp/I.1-ha-2026-11-alignment` off `main@a103802` — 24 commits plus this report |
+| Branch | `wp/I.1-ha-2026-11-alignment` off `main@a103802` — one commit per topic (§9), this report included; verification re-run at the final tip (§8b) |
 | Worktree | `~/github/wt/I.1/ha-loxone-miniserver`; library sibling `~/github/wt/I.1/aioloxone` detached at `723249e` = library `main` (`scripts/check-aioloxone-ref.sh`: `OK`) |
 | Kind | prose only: `docs/spec/entities/**`, `docs/rework/prompts/WP-B.*`/`WP-C.*`, `LIVE-CHECKS.md`, this report |
 | Not touched | code, tests, `pyproject.toml`, `uv.lock`, CI, protected files (no patch needed), `CHANGELOG.md` (no user-visible behaviour changed — spec/prompt alignment only) |
@@ -518,6 +518,24 @@ the whole tree), and `git status --short` is empty on this branch's tip.
 
 Also run: `scripts/check-aioloxone-ref.sh` →
 `OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/I.1/aioloxone at 723249e… == …/aioloxone@main`.
+
+### 8b. Re-run at the final tip
+
+All three commands were run again on the last content commit of this branch
+(`a578960`, clean `git status --short`) after the earlier report commits; the
+commit adding this paragraph is the only one after it. Same counts, same five
+grep lines:
+
+* `uv run --frozen pytest tests/meta -q` → `30 passed in 0.35s`
+* `uv run --frozen prek run --all-files` → 18 hooks, all `Passed`, none
+  `Failed`, no `--bypass` used
+* the forbidden-pattern grep → exit 0, the same five hits, each a prohibition
+  line or the `_takeover_available() -> bool` helper
+
+Also re-checked at that tip: `git diff --name-only main...HEAD` (24 files) names
+no `pyproject.toml`, `uv.lock`, `.github/**`, `scripts/guard/**`, `AGENTS.md`,
+pre-commit or gitleaks config, and `git branch -r --contains HEAD` is empty —
+nothing was pushed.
 
 ## 9. Commits
 
