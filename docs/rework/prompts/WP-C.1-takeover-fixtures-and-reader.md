@@ -89,6 +89,18 @@ enabled-by-default free, improve it and say so in the report.
 - R8 §6 "Fixtures": storage versions `core.config_entries` 1.5,
   `core.entity_registry` 1.24, `core.device_registry` 3.4; one extra variant
   in the 2026.10 device-registry format (1.x, with a `config_entries` list).
+  That stored **field** is not the deprecated **property**: a regular device is
+  still serialised with `config_entries`, `config_entries_subentries` and
+  `primary_config_entry`, "computed internally without reporting", so a fixture
+  carries them and the reader parses them as data — while Python code that
+  reads `DeviceEntry.config_entries` on a live entry logs a warning since 2026.11
+  and is gone in 2027.10, so no fixture helper exposes those properties and
+  nothing in C.1–C.4 reads them (`foundation.md` §1.2: use
+  `DeviceEntry.config_entry_id`).
+  Neither does anything read stored restore state through
+  `RestoreStateData.last_states` — that attribute is removed in 2026.11 and
+  this integration has no `RestoreEntity` at all; if a later package ever
+  needs a stored state it calls `async_get_stored_state(entity_id)`.
 - R6 §6.2, §6.6 (smartmacherei).
 
 ### Code from earlier WPs
