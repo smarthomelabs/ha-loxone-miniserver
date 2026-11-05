@@ -98,7 +98,7 @@ there (the review's K-36):
 | `LC-I.F8-1` … `LC-I.F8-3` | 3 | filed, under their pre-rename ids (`LC-F.8-…`); the owner's patch renames them to the O8 prefix |
 | `LC-I.F9-1` … `LC-I.F9-6` | 6 | drafted in `docs/rework/reports/WP-F.9.md`, **not yet filed** — the owner's patch files them under these names |
 | `LC-I.G10-1` | 1 | drafted in `docs/rework/reports/WP-G.10.md`, **not yet filed** — the decodable user-rights source (`services-and-events.md` §4) |
-| `LC-I.I1-1`, `LC-I.I1-2` | 2 | filed by WP-I.1 in `LIVE-CHECKS.md` — the child-device area inheritance on the owner's install (`foundation.md` §1.2) and whether an intercom can carry two-way audio (`camera.md` §4). Not counted in the 30 above: both check Home Assistant behaviour on real hardware, not a Loxone claim |
+| `LC-I.I1-1`, `LC-I.I1-2` | 2 | filed by WP-I.1 in `LIVE-CHECKS.md` — what a takeover produces for a `LightControllerV2` circuit on the owner's install, device and area (`foundation.md` §1.2, `light.md` §1) and whether an intercom can carry two-way audio (`camera.md` §4). Not counted in the 30 above: both check Home Assistant behaviour on real hardware, not a Loxone claim |
 
 The earlier `LC-F.7-1` (whether a genuine −1 can arrive on an analog value
 stream) is **retired** at this review, not counted: the library's
@@ -144,17 +144,19 @@ Loxone document or a live check is tagged **[I]**.
 * **hub device** — the Miniserver itself, device identifier `(loxone_miniserver, <serial>)` (the takeover rewrites the legacy-domain identifier's domain, never its value — `storage-layout.md` §2).
 * **child device** — a Home Assistant device registered with
   `ChildDeviceInfo` and a `parent_device_id`: the parts of one product
-  (`foundation.md` §1.2, owner decision I-D1). Not the same thing as this
-  file's "sub-entity" (a state on the parent control's device) or a
-  "sub-control" in Loxone's tree (`storage-layout.md` §3).
+  (`foundation.md` §1.2). I-D1 ruled on 2026-11-05 that this integration uses
+  that shape only where the part already has its own legacy device, so today no
+  Loxone part is one; circuits are **sub-entities** on the controller's device.
+  Not the same thing as this file's "sub-entity" (a state on the parent control's
+  device) or a "sub-control" in Loxone's tree (`storage-layout.md` §3).
 
 ## Owner decisions carried by these specs (round I, 2026-11-05)
 
-Neither is answered yet; the specification is written to the default so
-implementers have one target, and each row states what changes if the owner
-reverses it.
+**I-D1 was answered on 2026-11-05** and the specs now say what was ruled. I-D2
+is still open; its row is written to the default so implementers have one
+target, and every row states what changes if the owner changes its mind.
 
 | Id | Question | Default written into the specs | Alternative | Consequence of the alternative | Where it lands |
 |---|---|---|---|---|---|
-| **I-D1** | Do sub-controls that are parts of one Loxone control become Home Assistant **child devices**? | Yes: `LightControllerV2` circuits, intercom parts and (if ever modelled) meter registers are child devices of their control; extensions and controls stay `via_device_id` the hub | Keep `via_device_id` everywhere, as today | Nothing breaks either way today; the difference is the future. Child devices cannot be turned back into main devices — undoing them deletes and recreates the device, dropping its device id, area placement and device automations — so the default must be confirmed **before B.5 registers a control device**, and reversing it later is a tested migration, not an option change | `foundation.md` §1.2 (device model), `light.md` §1 (the circuit rows), `storage-layout.md` §2/§4 (takeover), `LC-I.I1-1` |
+| **I-D1** | Do sub-controls that are parts of one Loxone control become Home Assistant **child devices**? | **Ruled 2026-11-05: no.** A part is a child only if it already has its own legacy device, so the conversion is in place with identical identifiers; no Loxone part is in that case today. A `LightControllerV2` circuit and every other sub-control that rode its parent's device keep riding it (`light.md` §1, `storage-layout.md` §2/§4). Both lineages of the legacy domain gave a circuit the controller's device — `light.py:278`, `lights/switch.py:35-46`, `lights/dimmer.py:45-56`, `lights/colorpickers.py:160-166`, `helpers.py:196-207` — and the legacy snapshot oracle `light.kitchen_kitchen_light_controller_ceiling` only reads that way. | Child devices for parts anyway — a **deliberate device move**, never a default: create the child, re-home the part's entities, ship a tested migration. The other candidate, a new **main** device of its own with `via_device_id` the hub, is a third shape and equally a change, because a part that rides today has no device at all. | Creating a device for a taken-over part changes which device that entity is filed under: device automations written against the controller device do not follow it, while `entity_id` and history survive because the unique id is kept verbatim. Child devices also cannot be turned back into main devices — undoing one deletes and recreates it, dropping its device id, area placement and automations — so the move needs the owner's explicit word plus a live check (`LC-I.I1-1`) before any code registers it | `foundation.md` §1.2 (device model + ruling), `light.md` §1 (the circuit rows), `storage-layout.md` §2/§4 (takeover), `LC-I.I1-1` |
 | **I-D2** | Which manifest `categories` does a user look under for a Loxone Miniserver? | `hubs_protocols.building_automation` first, `hubs_protocols.smart_home_hubs` second. The categories post's one question — "what is this, and where would someone look for it?" — answered for a whole-building controller: core describes *Hubs & protocols* as "Smart home hubs and radio protocols that each bring in many kinds of devices", and *Building automation* is the subcategory a Miniserver owner types. Custom integrations may carry the key and "Hassfest only warns about a category it doesn't know", so an unknown value cannot fail a build [D — HA contributors.home-assistant.io/blog/2026/10/20/integration-categories/; the list itself is core's `homeassistant/generated/integration_categories.json`] | Name what it drives instead: `lighting.lighting_systems`, `climate`, `energy.meters_monitoring` | The post's own counter-example cuts against this ("A thermostat brand is Climate, even when it also creates sensors and switches"): a Miniserver is not one of those, it is all of them plus shading, security and intercom, so the platform categories hide it from the people looking for a building-automation hub. Categories are cheap to change later — they affect discovery in the Marketplace catalog, never stored data | decided here; the **manifest edit is B.30's** (release gate, before the Marketplace submission in C.10), not this specification's — B.30 adds `categories` to `manifest.json` and lets hassfest and the catalog judge the two-slug form (core allows "one to three categories"; if two subcategories of one category are refused, keep `hubs_protocols.building_automation` alone and record that here) |

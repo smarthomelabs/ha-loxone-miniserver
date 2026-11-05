@@ -104,7 +104,7 @@ collide with a frozen shape and no second spelling can appear.
   control's** device and passes the parent's name and type, so a sub-sensor
   registered first cannot rename or re-model the shared device.
 
-#### Child devices — **owner decision I-D1** (default below, not yet approved)
+#### Child devices — **owner decision I-D1** (**ruled by the owner 2026-11-05**)
 
 Home Assistant distinguishes the parts of one product from products that talk
 to each other: "The two ends of a `via_device` link are **separate physical
@@ -115,14 +115,31 @@ when its parent is deleted, and disabled when its parent is disabled."
 devices are available since core 2026.9 and the dataclass rule of 2026.11
 applies to `ChildDeviceInfo` too]
 
+**The ruling, and why the mechanism stays documented here.** Home Assistant has
+child devices, a `LightControllerV2` circuit does pass their one-product test,
+and the owner ruled on 2026-11-05 that this integration uses them **only** for a
+part that already has its own legacy device, so that the conversion happens in
+place with identical identifiers. Circuits and every other sub-control that rode
+its parent's device keep riding it. The reason is device identity at takeover:
+in both lineages of the legacy `loxone` domain a circuit's device *was* the
+controller's — `light.py:278` hands the circuit the controller's `uuidAction`,
+`lights/switch.py:35-46`, `lights/dimmer.py:45-56` and
+`lights/colorpickers.py:160-166` build the device from it, `helpers.py:196-207`
+makes that argument the device identifier, and the legacy snapshot oracle
+`light.kitchen_kitchen_light_controller_ceiling` is only generatable from a
+device named after the controller (`storage-layout.md` §2). The rest of this
+section is mechanism documentation for the one qualifying case; the
+child-devices-for-parts path survives only as a future, deliberate device move
+(`README.md` owner decisions).
+
 | Thing | Home Assistant shape |
 |---|---|
 | the Miniserver | the **hub** device (a main device of this config entry) |
 | Extensions / Tree / Air devices | separate physical products → `via_device_id` → the hub (unchanged) |
 | a Loxone control | one **main** device, `via_device_id` → the hub (unchanged from today) |
-| a sub-control that is a part of one control — a `LightControllerV2` circuit, an intercom part, a meter register **if** it is ever modelled as a device | **child device** of its control: `ChildDeviceInfo`, `parent_device_id` = the control device's `DeviceEntry.id` |
+| a part of one control that **already has a device of its own in the legacy record** — **no Loxone part is in that case today** (`storage-layout.md` §2), so this row is a mechanism, not a current shape | **child device** of its control: `ChildDeviceInfo`, `parent_device_id` = the control device's `DeviceEntry.id`, adopted **in place** with identical identifiers |
 | a window-monitor contact | **stays a main device**: each contact is its own physical sensor, so it is a separate product rather than a part of the monitor (the contact rule above, `binary_sensor.md` §4) |
-| a sub-entity that is only a state (meter register, presence sub-sensor, ventilation reading) | no device at all — it stays on its parent control's device (unchanged) |
+| a sub-entity that is only a state (meter register, presence sub-sensor, ventilation reading), **and every sub-control with no device of its own in the legacy record** — the `LightControllerV2` circuit above all | no device of its own — it rides its parent control's device and takes that control's name (I-D1 ruling; unchanged from today) |
 
 What that shape costs, and the rules that follow:
 
@@ -144,37 +161,53 @@ What that shape costs, and the rules that follow:
   area. Setting an area on the child overrides that." The §1.4 area pass
   therefore runs on the parent control only; a part never carries
   `suggested_area` and gets no area record of its own unless the owner places
-  it. Whether the inheritance reads correctly on the owner's own install is
-  `LC-I.I1-1`; until it is confirmed, the area rows of a taken-over house are
-  the reference and B.5 keeps the child area unasserted.
+  it. No part this integration models is a child today, so this inheritance is
+  not exercised on the owner's install; `LC-I.I1-1` now asks the question that
+  does apply — whether a taken-over circuit lands on the controller's device
+  and takes its area from there. Until that is confirmed, the area rows of a
+  taken-over house are the reference and B.5 asserts no area anywhere but the
+  control device.
 * **A device is adopted as a child in place, keeping its id** — "if the
   `identifiers` passed to `async_get_or_create_child` (or the `identifiers` of a
   child's `device_info`) match an existing device of the same config entry, that
   device is converted to a child device in place, keeping its ID" — which is
-  what makes the takeover rows of `storage-layout.md` §2/§4 hold. The same
+  what `storage-layout.md` §4's child row relies on, **for a part that already
+  has a device**. For a part that never had one there is nothing to convert and
+  nothing to match: creating a device for it changes what a taken-over entity is
+  filed under, which the ruling refuses (`storage-layout.md` §4, "explicitly not
+  taken"). The same
   source: the conversion is "rejected with `DeviceInfoError` if the same config
   entry already registered the device as a main device since the entry was set
   up", so a part is registered **only** as a child — never through a
   `DeviceInfo` left on one of its entities, and never as a main device first.
 * **It cannot be undone.** Turning a child back into a main device needs the
   child removed and recreated, which drops its device id, its area placement
-  and any device automation written against it. That is the cost of this
-  default and the reason it is an owner decision: the alternative — keep
-  `via_device_id` for sub-controls exactly as today — neither gains nor loses
-  anything now, but keeps the door open, and choosing this default after a
-  release is a breaking change for every existing install while choosing it
-  before B.5 costs one device-model rule.
-* Identity does not move: a part keeps its own `uuidAction` identifiers and
-  unique ids (frozen, §1.1 and `storage-layout.md` §3); only its parent link
-  and its device-page grouping change.
+  and any device automation written against it. That is why the child shape is a
+  deliberate device move, not a default. For a part that has no device today
+  there are three shapes, not two, and only one of them is the status quo: ride
+  the parent's device (ruled); **a new main device of its own,
+  `via_device_id` the hub**; or a child device. The last two both create a
+  device where the legacy record has none, so both change what a taken-over
+  entity is filed under. The wording "keep `via_device_id` … exactly as today"
+  named the second of these and called it today's shape; that mistake is what
+  the round of 2026-11-05 had to undo.
+* Identity does not move. A part adopted as a child keeps the device id it
+  already had, the **value** of its own `uuidAction` identifier and its unique
+  ids (frozen, §1.1 and `storage-layout.md` §3); only its parent link and its
+  device-page grouping change. A taken-over circuit has no device record of its
+  own to keep — `<circuit uuidAction>` was never a device identifier
+  (`storage-layout.md` §2) — so for a circuit there is no "identity stays put"
+  version of the child shape: it would mean a new device and a moved entity.
 * Device `name` = the control's own name from the structure file — the one
   device-name rule: only that rule names a device, and no sub-entity,
   takeover step or repair ever rewrites a device name (the sub-entity rule
-  above is its mechanical side; `storage-layout.md` §2). On a **child** device
-  (§1.2) "the control" is the parent control it hangs on, not the part: a
-  `LightControllerV2` circuit's child device is named after the controller and
-  the circuit's own name stays on its entities, which is what keeps the §2
-  stripping rule comparing the right pair (`light.md` §1). `model` = the
+  above is its mechanical side; `storage-layout.md` §2). "The control" here is
+  the control **whose device it is**, not a part riding on it: a
+  `LightControllerV2` circuit shares the controller's device, so that device is
+  named after the controller and the circuit's own name stays on its entities —
+  which is what keeps the §2 stripping rule comparing the right pair
+  (§1.2's sub-entity rule, `light.md` §1). The same holds for a child device,
+  where the parent control gives the name. `model` = the
   control type string; `manufacturer` = `Loxone`. `suggested_area` is **not used**:
   Home Assistant creates an area from it unconditionally at
   device-creation time, which would create areas while the `areas` option
@@ -279,8 +312,9 @@ deletes areas; it only ever chooses which area a device sits in.
   for this integration, both already the shape of the rules below: entity names
   are **short** because the device name is prepended for the user, and the
   `name=None` main entity is what makes a control appear as its own name rather
-  than as "<control> <control>". On a child device (§1.2) the same rule gives a
-  circuit entity with no name of its own the circuit's device name.
+  than as "<control> <control>". On a shared device (§1.2: a circuit
+  rides the controller's device) the same rule gives a circuit entity with no
+  name of its own the controller's device name.
 * **Nothing reads or produces `friendly_name`.** "The `friendly_name` attribute
   is planned for deprecation. Use `entity_name()`, `device_name()`, and
   `area_name()` to build the name you need" [D — same source]. A name asserted
@@ -613,4 +647,4 @@ item.
 | Message-centre `changed` timestamp base (§6) | [I] | library `LC-A.12-9` (`F#21` date half open) |
 | NFC `codeDate`/`historyDate` raw wire format (§6) | [I] | library `LC-A.10-4` |
 | Whether a taken-over house's areas really carry the legacy room names (§1.4 seeding rule) | [I] | `LC-I.F7-2` (`storage-layout.md` §3a) |
-| Whether a child device inherits the area a taken-over control's device carries, on the owner's own install (§1.2 child devices) | [I] | `LC-I.I1-1` |
+| What a takeover actually produces for a `LightControllerV2` circuit on the owner's install — the circuit on the controller's device, its area from that device (§1.2 sub-entity rule, `light.md` §1) | [I] | `LC-I.I1-1` |
