@@ -4,10 +4,50 @@ BLOCKED: pytest-homeassistant 2026.11.0 final not on PyPI
 |---|---|
 | Package | WP-I.2 — move the test toolchain to core's `pytest-homeassistant` |
 | Branch | `wp/I.2-pytest-homeassistant`, base `main@a10380262b2eb40adaad03c5d71d617ed3a0615e` |
-| Commits | `64970b5` (the four owner patches), `112fb9f` (docs + decision + CHANGELOG) |
-| Branch state | rule 12 green as committed (counts below); no protected file touched |
+| Commits | `64970b5` (the four owner patches), `112fb9f` (docs + decision + CHANGELOG), `bb159d1` (this report), then the REVIEW-I.2 fix round `573360b` `92838dd` `7a2ce5a` `48534ac` (findings 1-4) and this commit (§0) |
+| Review | `docs/rework/reports/REVIEW-I.2.md` on `review/I.2-findings` (`62d6c25`): **REVIEWED — PARKED (branch ready, dependency missing)**; its §9 findings 1-4 are fixed here, finding 5 is lane housekeeping owned by the orchestrator |
+| Branch state | rule 12 green as committed (counts below, re-measured on the fix-round tip in §0); no protected file touched |
 | Blocked on | `pytest-homeassistant==2026.11.0` **final** on PyPI; everything the package allows without it is prepared, review-ready |
 | Library ref | `../aioloxone` detached at library `main`; library `main` moved **723249e → 4a551e9** during this run, the sibling was moved to `4a551e9` and `scripts/check-aioloxone-ref.sh` passes. Any `uv lock` run here records the library dev group of whatever `main` is at that moment (finding J-3) |
+
+## 0. Fix round after REVIEW-I.2 (findings 1-4)
+
+The review came back **REVIEWED — PARKED** with five non-blocking findings.
+1-4 are fixed in this round; 5 (the `$TMPDIR/wp-i2/ha-patch` and `ha-main`
+worktrees still registered against the shared checkout) is lane housekeeping
+the orchestrator owns and is closing outside this branch, so nothing here
+touches it.
+
+| finding | what changed |
+|---|---|
+| 1 | §5 now says how Non-vacuity 1 was staged — old plugin, **plus the new floor assertion in a copy of `tests/test_bootstrap.py` that keeps the old imports** — and the same clause is in the `Non-vacuity (WP-I.2)` docstring paragraph that `I.2-imports.patch` installs. In a fully patched tree the renamed `conftest.py` import aborts collection first, so the printed pytest line cannot reach that assertion there; the aborted collection is Non-vacuity 2. |
+| 2 | `docs/development.md` and `CHANGELOG.md` label the "Home Assistant 2026.11.0 final + plugin 2026.11.0b6" measurement as a scratch-venv pair built with `--no-deps`: that pair is not installable (the b6 wheel pins `homeassistant==2026.11.0b6`), the installable pair today is `homeassistant==2026.11.0b6` + plugin `2026.11.0b6`. §5 and `PROBE-ha-2026-11-0.md` already said this; the two summaries did not. |
+| 3 | `I.2-uv-lock-switch.patch`, "Owner step" block: the library sha this lane saw (`4a551e93a9497ac9e20b48bd75bd39fb489dbbc5`), the sha `main` carried at review (`79717e809f7e2bc39b83dfa498e6cc09335c7e0d`), and the instruction to record the sha the owner's own `uv lock` ran against in the owner-patch commit message (finding J-3). |
+| 4 | `I.2-ci-matrix.patch` hoists the leftover-phcc refusal above `case "${{ matrix.ha }}"`, so `min`, `latest` **and** `beta` refuse a stale phcc; `docs/development.md` and `CHANGELOG.md` no longer describe it as a `min`-row check. |
+
+Findings 1 and 4 change patch **content**, so §3's sha256 table is
+re-recorded and §4's `--check` loop re-run. **`REVIEW-I.2.md` §6 still lists
+the pre-fix-round shas; they are stale — §3 of this report is the
+authoritative list.** Base (`main@a103802`), apply order and file sets are
+unchanged.
+
+Both patches were regenerated, not hand-edited: applied to a throw-away
+worktree at `main@a103802`, edited there, re-diffed with the original context
+width (`-U3` for the imports patch, `-U2` for the CI patch — the
+end-of-file-fixer reason in its own header). There the four hunks still apply
+cleanly and touch the same 11 files, `ruff check` says `All checks passed!`
+and `ruff format --check` `25 files already formatted`, and the patched
+`ci.yaml` still parses (`yaml.safe_load`: 10 test-job steps, matrix
+`[min, latest, beta]`, no `env` on the pytest step) with `bash -n` clean on
+every patched `run:` block. That worktree was removed and `git worktree
+prune` run: nothing of this round stays registered.
+
+Rule 12 re-measured on the fix-round tip: `uv run --frozen prek run
+--all-files` → 18 hooks, all Passed; `uv run --frozen pytest -q` → **134
+passed, 25 skipped** (coverage TOTAL 36 stmts 100 %); `uv run --frozen mypy`
+→ `Success: no issues found in 26 source files`; `scripts/check_coverage.py`
+→ gate passed for 4 modules. Nothing under `custom_components/` or `tests/`
+changed in this round, which is why the counts are identical to §4.
 
 ## 1. The blocker, re-measured 2026-11-05
 
@@ -74,10 +114,16 @@ patch and re-record its sha256.
 
 | # | patch | sha256 | files |
 |---|---|---|---|
-| 1 | `I.2-imports.patch` | `ad378a75ba60c5f1f2832a7a79177586f657b403c66ee864829cde62d45247a` | `tests/**` (6 files) |
-| 2 | `I.2-uv-lock-switch.patch` | `9c90eb3b89e156dad7cf7017515a6b3eea53c7754e47c5130472f7061fc21855` | `pyproject.toml`, `requirements/ha-min.txt` |
-| 3 | `I.2-ci-matrix.patch` | `cec19fc879e129cef8acdac96170dfa9688cfade5c921e360351c29e65480b13` | `.github/workflows/ci.yaml` |
+| 1 | `I.2-imports.patch` | `3bae551e123b414216f320e12f9628a70164a1ee95ca017896155d84dbc476f5` | `tests/**` (6 files) |
+| 2 | `I.2-uv-lock-switch.patch` | `c20a33679dfcdaa06c5b10890f61cf88b92a4459f444501a26b3a8a5b26283aa` | `pyproject.toml`, `requirements/ha-min.txt` |
+| 3 | `I.2-ci-matrix.patch` | `dd5912cad0823f0a75136a6dd112378e0809dd30c5f7ecdfacdf268072642ede` | `.github/workflows/ci.yaml` |
 | 4 | `I.2-agents-md.patch` | `6661258cd7215e4f279b4d46fdb21c9807fa3fc5331b80f5fede8caaafba3013` | `AGENTS.md`, `.github/copilot-instructions.md` |
+
+Re-recorded in the REVIEW-I.2 fix round (§0): patches 1, 2 and 3 changed
+content, so their sha256 values moved; patch 4 is byte-identical to the file
+the review hashed. `REVIEW-I.2.md` §6 still lists the pre-fix-round values —
+they are stale, **this table is the authoritative list** (base, apply order
+and file sets are unchanged).
 
 ```bash
 # 0. wait for: curl -s https://pypi.org/pypi/pytest-homeassistant/json | jq '.releases | keys | map(select(startswith("2026.11.0")))'  ->  includes "2026.11.0"
