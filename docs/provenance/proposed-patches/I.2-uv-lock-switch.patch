@@ -49,10 +49,22 @@ What:
 Owner step that belongs to this patch (the lock hunk):
     uv lock          # in your own checkout, after this patch is applied
     uv sync --frozen
+    git -C ../aioloxone rev-parse HEAD    # the sha this lock just recorded
 `uv lock` must run AFTER `pytest-homeassistant==2026.11.0` (final) exists;
 pinning a beta instead needs `uv lock --prerelease=allow` (measured: without
 that switch uv refuses the b-pair) and would let the CI `min` row run a
 pre-release under its own name, which I.2-ci-matrix.patch now rejects.
+
+Which library sha the lock records (deliverable 3 asks for it; finding J-3 is
+why it matters): `uv lock` writes the `aioloxone` dev-group metadata from the
+`../aioloxone` checkout, so the lock depends on that sha. This lane saw
+library `main` at `4a551e93a9497ac9e20b48bd75bd39fb489dbbc5` - it moved
+`723249e` -> `4a551e9` during the run and `scripts/check-aioloxone-ref.sh`
+caught it - and at review time `main` was
+`79717e809f7e2bc39b83dfa498e6cc09335c7e0d`. Neither is necessarily what your
+lock records: run `uv lock` on a ref you chose, then put the sha your
+`uv lock` ran against in the owner-patch commit message (the same sha
+`scripts/check-aioloxone-ref.sh` prints).
 
 Verified: `git apply --check` clean on `main@a103802` and on
 `wp/I.2-pytest-homeassistant`; `check-toml` and `check-json` hooks pass on the
