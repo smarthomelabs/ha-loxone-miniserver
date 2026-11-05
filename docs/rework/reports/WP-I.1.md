@@ -562,3 +562,122 @@ C.2 `step_id` · C.10 Marketplace. `docs(live-checks)`: LC-I.I1-1, LC-I.I1-2.
 Then the sentinel heads-up, the unload hedge, the central translation domain,
 and this report. No commit carries an AI attribution trailer or a
 `Signed-off-by`; nothing was pushed or tagged.
+
+## 10. Fix round for `REVIEW-I.1` (findings 1-7)
+
+The review of `1b3666e` returned **NOT MERGED — request changes**. This round
+takes findings 1-7; findings 8-10 are nits and are named, not taken, in §10c.
+Every commit of the round is `docs(...)`; no file under `custom_components/` or
+`tests/` was touched.
+
+**Finding 1 — every citation URL was a dead link.** The sites route a blog post
+at `/blog/<year>/<month>/<day>/<slug>/`; the branch wrote the date
+hyphen-separated, which is a 404 with no redirect. Mechanical pass over the
+changed files and over this report: date segments to slashes, trailing slash
+added, `www.` on the five bare `home-assistant.io` hosts (the apex answers 301,
+not 200). `/integrations/marketplace/` was left exactly as written — the review
+confirmed it resolves as-is. The URL form and the check that proves it (no
+`-L`, no `-f`, and what each one hides) are now part of the citation-style note
+in `docs/spec/entities/README.md`.
+
+Every distinct URL below is fetched as it stands in the tree at this commit,
+with `curl -s -o /dev/null -w '%{http_code} %{url_effective}\n' <url>` — no
+`-L`, no `-f`, one status per URL, no redirects followed. `used` is the number
+of citation sites in the branch, spec + prompts + this report together.
+
+| HTTP | URL exactly as written in the tree | used | where |
+|---|---|---|---|
+| **200** | `https://contributors.home-assistant.io/blog/2026/09/15/device-entry-config-entries-deprecation/` | 3 | WP-B.5-registry-and-entity.md:236, WP-I.1.md:309 +1 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/09/28/central-config-flow-abort-reasons/` | 3 | WP-B.4-config-flow.md:194, WP-C.2-takeover-flow.md:89 +1 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/09/30/probatio-validation-engine/` | 2 | WP-B.4-config-flow.md:292, WP-I.1.md:177 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/06/restore-state-last-states-removal/` | 2 | WP-C.1-takeover-fixtures-and-reader.md:108, WP-I.1.md:305 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/08/climate-native-temperature/` | 3 | WP-B.9-climate.md:176, WP-I.1.md:128 +1 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/12/new-entity-lifecycle-hooks/` | 2 | WP-B.5-registry-and-entity.md:63, WP-I.1.md:338 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/13/device-info-class/` | 2 | WP-I.1.md:66, foundation.md:53 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/20/integration-categories/` | 3 | README.md:160, WP-B.30-release-gate.md:89 +1 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/21/form-fields-visible/` | 2 | WP-B.4-config-flow.md:41, WP-I.1.md:174 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/22/child-devices/` | 5 | README.md:62, README.md:68 +3 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/23/config-entry-methods-return-none/` | 2 | WP-B.3-entry-runtime-harness.md:176, WP-I.1.md:204 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/23/flow-results-require-step-id/` | 3 | WP-B.4-config-flow.md:285, WP-C.2-takeover-flow.md:203 +1 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/24/camera-two-way-audio/` | 3 | WP-B.22-camera-image.md:194, WP-I.1.md:273 +1 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/10/28/issue-registry-refresh/` | 2 | WP-I.1.md:152, services-and-events.md:198 |
+| **200** | `https://contributors.home-assistant.io/blog/2026/11/01/undefined-helper/` | 2 | WP-I.1.md:461, foundation.md:80 |
+| **200** | `https://www.home-assistant.io/blog/2026/11/04/release-202611/` | 10 | README.md:69, WP-B.12-sensor-energy.md:92 +8 |
+
+Non-blog sources named by this branch, and one concrete fetched instance of each
+raw-markdown file behind the six posts this round re-read (the door §1 names):
+
+| HTTP | URL | note |
+|---|---|---|
+| **not fetched** | `https://probatio.frenck.dev/llms.txt` | an instruction inside a post, not a source (§1) |
+| **template** | `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/<date>-<slug>.md` | a path pattern, not one URL; concrete instances below |
+| **200** | `https://www.home-assistant.io/atom.xml` | cited at WP-I.1.md |
+| **200** | `https://www.home-assistant.io/integrations/marketplace/` | cited at WP-C.10-release-and-announcements.md, WP-I.1.md |
+| **200** | `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/2026-10-13-device-info-class.md` | raw markdown behind a post cited above |
+| **200** | `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/2026-10-22-child-devices.md` | raw markdown behind a post cited above |
+| **200** | `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/2026-10-28-issue-registry-refresh.md` | raw markdown behind a post cited above |
+| **200** | `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/2026-10-06-restore-state-last-states-removal.md` | raw markdown behind a post cited above |
+| **200** | `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/2026-10-23-config-entry-methods-return-none.md` | raw markdown behind a post cited above |
+| **200** | `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/2026-09-15-device-entry-config-entries-deprecation.md` | raw markdown behind a post cited above |
+
+16 distinct citation URLs, 16 answering 200 and 0 not. The set is every URL of this shape in the 25 files of `git diff --name-only main...HEAD` — spec, prompts and this report — not only the ones the fix round edited.
+
+The two hyphenated spellings left in the tree are counter-examples inside
+prose — the citation note of `docs/spec/entities/README.md` and §1 above — and
+are deliberately not links: they show the form that 404s. `probatio.frenck.dev`
+is still not fetched, on purpose: it is an instruction inside a post, not a
+source (§1).
+
+**Finding 2 — §1 of this report.** Rewritten. The cause of the 404s was the
+transcription above, not sandbox egress, and the sentence "the site indexes
+link exactly those slugs" was false: the contributors blog index carries the
+entry only as an anchor on the slash-separated route, which answered 200 the
+whole time. What was true stays — the content repos' raw markdown and
+`/integrations/marketplace/` were the doors actually used, and all of it was
+read as untrusted input per the `untrusted-input` skill.
+
+**Finding 3 — I-D1 versus `light.md`: option (a).** `light.md` §1's Device
+column now states the I-D1 shape: a `LightControllerV2` circuit is a device of
+its own, a **child** of the controller's device, and the file says so in one
+new paragraph that pins the constraints (the circuit's own `uuidAction`, the
+controller registered first, no `via_device_id`/`model`/`manufacturer`/serial,
+no `suggested_area`, area inherited, `devices.py` owns the `ChildDeviceInfo`
+and B.6 never builds one). Chosen over (b) for three reasons that point the
+same way: the queue's own I-D1 default says sub-controls that are parts of one
+control become child devices of it; `foundation.md` §1.2, `storage-layout.md`
+§2/§4 and `WP-B.5`'s `devices.py` list and device test already say child, so
+(b) would have walked back four files and the takeover rows; and
+`storage-layout.md` §2 records a legacy device for the circuit keyed by its own
+`uuidAction`, so the takeover data never had the circuit on the controller's
+device either. A Device-column value is a shape, not a frozen unique_id, so
+this is not a storage-format change. The name-stripping rule survives in the
+same words because the child device is still named after the controller
+(`light.md` §1 restates it with the "Kitchen Lightcontroller / Downlight"
+case), and the fallback is honest: decline I-D1 and a circuit keeps a **main**
+device of its own with `via_device_id` the hub — D13's unanswered default —
+never the old shared-device shape.
+
+**Finding 4 — rules stated with no source.** `WP-C.1` now quotes the
+restore-state post for `RestoreStateData.last_states` (and keeps its pointer to
+`foundation.md` §1.2 for the device-registry half), and `WP-B.3` quotes the
+config-entry post for the return-`None`/`async_unload_platforms_or_raise`
+rule. One deliberate deviation from the review's fix list: `WP-B.5:234` is a
+`DeviceEntry.config_entries` claim, and the post the review named does not
+mention the device registry, so the citation there is the device-entry post the
+claim actually comes from — the review's own alternative ("point at
+`foundation.md` §1.2, which does carry a URL"). Opening that page for the quote
+also showed this branch's own date error: the enforcement "lands in Home
+Assistant Core 2026.10", so the "warning since 2026.11" that `WP-B.5` and
+`WP-C.1` had written was one release late and is corrected in the same clause.
+
+**Findings 5-7.** `foundation.md` §1.2 now quotes the page ("Reading a field
+which has not been set returns `UNDEFINED`, where `.get()` returned `None`")
+instead of a paraphrase wearing quote marks, and §2 of this report quotes it the
+same way. `WP-C.3` step 3b now says which two order facts come from the
+child-devices post and which one — "Can't move device …: it has child devices"
+— is core's own move guard at `device_registry.py:3508`, already cited by source
+line in the same prompt. `services-and-events.md` §4 drops the absolute "no
+issue cleanup **at all**" and names the page's persistent-issue exception, with
+the half-line that says why it cannot bite here: it is about an issue created
+before the `config_entry_id` argument existed, and every issue of this
+integration is created with that argument from its first commit.
