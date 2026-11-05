@@ -142,8 +142,10 @@ enabled-by-default free, improve it and say so in the report.
         device is moved, a part of that control which the new integration
         models as a device is adopted as a **child** of it — with the part's
         own unchanged identifiers, `ChildDeviceInfo`/`async_get_or_create_child`
-        converts the existing device in place and keeps its id. Three order
-        facts from the same source decide the sequence: the parent "must
+        converts the existing device in place and keeps its id. Two order
+        facts from the child-devices post behind `foundation.md` §1.2 (cited
+        there by URL) decide the sequence, and the third rule in the list is
+        core's own guard rather than that post's: the parent "must
         already exist (the registry never creates it for you), must be
         registered by the same config entry, and must belong to the same
         config subentry" (so 3 runs before 3b, and the parent's move is what
@@ -152,9 +154,12 @@ enabled-by-default free, improve it and say so in the report.
         conversion raise `DeviceInfoError` (so adoption registers a part **only**
         as a child — never through a `DeviceInfo` on one of its entities, and
         the B.5 device helper for a part must be the child one); and a re-run
-        after a partial adoption hits "Can't move device …: it has child
-        devices" on the parent (step 3's reported-not-moved case), which is
-        normal on a re-run and must not be treated as a failure. A part whose
+        after a partial adoption hits core's own move guard, "Can't move
+        device …: it has child devices" (`device_registry.py:3508`, the string
+        cited in the tool list above — it is a core error string, not a
+        sentence of the post), on the parent (step 3's reported-not-moved
+        case), which is normal on a re-run and must not be treated as a
+        failure. A part whose
         identifiers would not survive the rewrite is **not** adopted as a child:
         it stays a `via_device` main device and the mismatch is a
         `takeover_review` finding.
