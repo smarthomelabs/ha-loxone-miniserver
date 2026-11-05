@@ -575,6 +575,25 @@ no `pyproject.toml`, `uv.lock`, `.github/**`, `scripts/guard/**`, `AGENTS.md`,
 pre-commit or gitleaks config, and `git branch -r --contains HEAD` is empty —
 nothing was pushed.
 
+**Added by the fourth round, because what is missing here is a gate, not a
+result.** Neither this section nor §10b ran the provenance citation lint — the
+"hits" sentences in both are the package's forbidden-pattern grep, which is a
+different scan. The only lint run in the record up to pass 3 was the reviewer's,
+over the branch's changed paths: correct for that tip, and still blind to
+`docs/spec/` as a scanned directory, which is why the round that later wrote 20
+`file.py:line` pointers into four spec files walked straight past it. What covers
+it now is the documented command from `docs/provenance/README.md`, the same one CI
+runs at `.github/workflows/ci.yaml:452-457`:
+
+```
+uv run --no-sync python ../aioloxone/scripts/provenance/citations.py \
+  custom_components tests docs/spec --report-only
+```
+
+Its numbers are in §12e and §13. `--report-only` exits 0 by design and no `prek`
+hook runs the lint, so this line is the only thing between a prose package and
+that class of defect.
+
 ## 9. Commits
 
 `docs(spec)`: device rules for the device model · I-D1/I-D2 and the tag legend ·
@@ -770,6 +789,13 @@ Two honest notes.
   worked around — `AIOLOXONE_EXPECTED_REF` was not set and `--no-verify` was
   never used. Re-detaching the sibling (or accepting the drift for a prose-only
   branch) is the owner's or the orchestrator's call.
+* The citation lint is absent from this section's table as well. Pass 3 read §8
+  and §10b as having reported "no new hits" for it; nothing here reports it at
+  all — the hit counts in both sections are the forbidden-pattern grep. To keep it
+  straight: at the tip §10b describes (`ecf26e4`) `docs/spec/` genuinely held zero
+  pointers, so pass 2's changed-paths scan was right for that tree; the pointers
+  arrived with the third round, and only pass 3's scan of `docs/spec/` as a
+  directory saw them. The command and the numbers are in §12e and §13.
 * The round moved lines, so the report's own `file:line` references were
   recomputed and corrected rather than left to rot: `README.md:101` and `:160`,
   `foundation.md:107-166`, `:208-218` and `:268-304`, `WP-B.5:217-247`,
@@ -945,6 +971,7 @@ test and no citation.
 | trailer check, `main..HEAD` (47 commits) | `git log main..HEAD --format='%(trailers:only=true)'` prints **nothing** — no `Co-Authored-By`, `Assisted-by`, `Generated-by`, `Signed-off-by`, no AI attribution; the same for the seven commits of this round |
 | `git diff --name-only main...HEAD` | **26 paths** at `7cdc04b`, all docs: `LIVE-CHECKS.md`, `docs/rework/prompts/README.md`, 15 `WP-*` prompts, this report, 8 `docs/spec/entities/*`. `grep -Ec '^(custom_components/\|tests/)'` → **0**; no protected file; nothing a WP-I.2 package owns. `51d4fa4` adds `docs/rework/queue/I-QUEUE.md`, so the same command reads **27 paths** at the tip, with the same zero in the forbidden roots |
 | `git branch -r --contains HEAD` | empty — nothing pushed; no tag, no merge, `review/I.1-findings` untouched, `main` untouched |
+| provenance citation lint (`uv run --no-sync python ../aioloxone/scripts/provenance/citations.py custom_components tests docs/spec --report-only`) | **not run in this round, and that is finding 13.** Measured afterwards at this round's tip: **78 hits in 27 files, 23 of them under `docs/spec/`** (20 `file hit` + 3 `term hit`) against **56 in 24 files, 1 under `docs/spec/`** at `main`. The 22 additions are the five `file.py:line` pointers this round wrote into `README.md`, `foundation.md`, `light.md` and `storage-layout.md`, plus the two project names in `light.md`; `prek` does not run this lint and CI runs it `--report-only`, which always exits 0. Repaired in the fourth round, §13 |
 | `scripts/check-aioloxone-ref.sh` | **FAIL**, unchanged environment drift from §10b: the sibling `aioloxone` worktree sits at `723249e` while library `main` is at `fd545dd`. No `AIOLOXONE_EXPECTED_REF` override, no `--no-verify`, no guard edit — this round is prose and does not depend on library work |
 
 ### 12f. What this round left alone, and the risks
@@ -971,3 +998,106 @@ test and no citation.
 * **The `aioloxone` ref guard still fails** for the environment reason above; it
   needs the per-package worktree layout of `docs/development.md`, which is owner or
   orchestrator work, not this branch's.
+
+## 13. Where the evidence goes (fourth round, 2026-11-05)
+
+Pass 3 (`REVIEW-I.1-pass3.md`, on `review/I.1-findings` at `754a85c`, reviewed at
+`43639bc`, not merged here) closed findings 1-12 and confirmed the owner's ruling
+is implemented as ruled — all five rules checked one by one, and §12c's three
+`git grep` counts reproduced verbatim. It blocked on one thing, **finding 13**:
+this round put the ruling's evidence in the wrong directory.
+
+**The rule it broke.** `docs/provenance/README.md:16-23`: shipped code, tests and
+`docs/spec/` "may not cite the reference project: not its name, not its author,
+not the commit WP-R names, not a `file.py:120` pointer into its tree … Prose
+history under `docs/` keeps its citations … so only `docs/spec/` is scanned
+there." Four spec files carried the five pointers — `README.md:161`,
+`foundation.md:125-127`, `light.md:46-49` (which also named the project twice) and
+`storage-layout.md:134`. Measured with the documented command: `docs/spec/`
+**1 → 23** findings and the total **56 → 78**, where `docs/spec/` had **zero** such
+pointers at `main`, at `1b3666e` and at `ecf26e4`, while `docs/rework/research/`
+already carried 228 lines that legitimately do.
+
+**Why that blocks and is not filing taste.** Three reasons, the reviewer's, now
+verified here. `docs/rework/queue/RUN-B.5.md:62-69` — the run book of the package
+that builds the device model this round specified — lists its inputs and says the
+legacy checkout is "never opened, grepped or read from history", and the spec it
+must build from was pointing into that tree. Nothing in `prek` runs this lint and
+CI runs it with `--report-only` (`.github/workflows/ci.yaml:452-457`), which always
+exits 0, so 18 green hooks said nothing about it; `docs/provenance/README.md:70`
+says the endgame is "R.4 makes it a gate the moment the list is empty", and merging
+would have added 22 findings to the list being emptied. The advertised
+`provenance-allow` marker is no way out either: the tool honours it only inside its
+own exempt directories (`citations.py:126-128`, `:220-223`).
+
+### 13a. What changed
+
+| file | change | commit |
+|---|---|---|
+| `docs/rework/research/01-current-state-audit.md` | new **§4.2.1** carrying the five code references, their upstream counterparts, the fork's first commit touching the file and the entity-name oracle — plus an explicit provenance note that those numbers are the reviewer's reading of a working tree at manifest `1.1.1`, not of the `36ad1c2` commit the rest of the file sits on, and that this package never opened that checkout | `b6803f9` |
+| `docs/spec/entities/light.md`, `foundation.md`, `storage-layout.md`, `README.md` | every `*.py:<digits>` pointer and both project names gone; the ruling and its reason unchanged, now phrased as the identifier claim the spec is entitled to make: a sub-control rides its parent control's device, the legacy `.storage` identifiers key a circuit entity's device on the **controller** while the circuit's own `uuidAction` keys only its entity, and a per-circuit device is a **device move** refused without an owner device decision and a live check. Evidence pointer now `research/01` §4.2-§4.3 and §4.2.1 plus this report's §12; the unobserved condition stays `LC-I.I1-1`; `foundation.md` §1.2 keeps the Home Assistant `[D]` citation for the mechanism | `1e48c41` |
+| `docs/spec/entities/README.md` | **finding 14** as well: the I-D2 row quotes core describing *Hubs & protocols*, a sentence the integration-categories post never carries. The tag now also names core's `homeassistant/generated/integration_categories.json` with its fetchable URL (checked 200; the description is identical up to the final full stop), so the quote has an answering URL and the post stays behind the wording that is on it | `361dcef` |
+| this report | §8b and §10b now say the lint was never run there; §12e gains the lint row with this round's own numbers; §13 added | this commit |
+
+The ruling was not re-opened and the URL work was not touched: the citation set
+grows by exactly one URL, the core JSON above, fetched once as stored with
+`curl -s -o /dev/null -w '%{http_code}'` (no `-L`, no `-f`): **200**.
+
+### 13b. The two numbers, from the documented command
+
+```
+uv run --no-sync python ../aioloxone/scripts/provenance/citations.py \
+  custom_components tests docs/spec --report-only
+```
+
+`--report-only` exits 0 by design, so the counts are the result and the exit code
+is not. `main` was measured from `git archive` of `a103802` unpacked into a scratch
+directory, so no checkout was disturbed.
+
+| | `main` | round-3 tip `43639bc` | this round's tip |
+|---|---|---|---|
+| findings, all scanned paths | **56 in 24 files** | **78 in 27 files** | **56 in 24 files** |
+| findings under `docs/spec/` | **1** — `storage-layout.md:17`, the `PyLoxone` spelling of a legacy `.storage` key a takeover must read | **23** (20 `file hit` + 3 `term hit`) | **1**, that same line |
+
+Byte-level checks in `docs/spec/` at this tip: `grep -rInE '[A-Za-z0-9_/]+\.py:[0-9]+'`
+→ **0** lines; the reference file names themselves, bare (`light.py`, `switch.py`,
+`dimmer.py`, `colorpickers.py`, `helpers.py` and the four other names the lint
+lists) → **0** lines; project-name terms → **1 line**, the pre-existing key row
+above, which is data the takeover reads rather than a citation. `docs/rework/
+research/` is not a scanned path, so §4.2.1 moves neither number.
+
+### 13c. Re-run at this round's tip
+
+Commands ran at `361dcef`, the last commit that touched a spec; this report's
+commits after it change prose in this file only. `uv run --frozen` throughout,
+working tree clean.
+
+| command | result |
+|---|---|
+| `uv run --frozen pytest tests/meta -q` | `30 passed in 0.51s`, `TOTAL 36 14 0 0 61%` — unchanged: no test added, no code touched |
+| `uv run --frozen pytest -q` | `134 passed, 25 skipped, 2 warnings in 5.84s`, coverage `TOTAL 100%` — identical to the `main` baseline pass 2 measured, delta 0 |
+| `uv run --frozen prek run --all-files` | **18 hooks passed, 0 failed**, no `--bypass` — and, per §8b, none of them is the citation lint |
+| provenance citation lint | **56 in 24 files; `docs/spec/` 1** (§13b) |
+| package forbidden-pattern grep | exit 0, **6 lines in 4 files**, the same set as §10b and §12e: three lines quoting a removed API to forbid it, one for the allowed `_takeover_available() -> bool` predicate |
+| trailer check, `main..HEAD` | `git log main..HEAD --format='%(trailers:only=true)'` prints **nothing** for any of the 58 commits; no `Co-Authored-By`, `Assisted-by`, `Generated-by` or `Signed-off-by`; no `--no-verify` used |
+| `git diff --name-only main...HEAD` | **28 paths**, all docs: `LIVE-CHECKS.md`, `docs/rework/research/01-current-state-audit.md`, `docs/rework/prompts/README.md`, 15 `WP-*` prompts, `I-QUEUE.md`, this report, 8 `docs/spec/entities/*`; `docs/provenance/` is not among them — it is protected and was not edited. `grep -Ec '^(custom_components/\|tests/)'` → **0**; nothing a WP-I.2 package owns |
+| `git branch -r --contains HEAD` | empty — nothing pushed, no tag, no merge; `main` and `review/I.1-findings` untouched |
+| `scripts/check-aioloxone-ref.sh` | **FAIL**, the same environment drift as §10b and §12e (sibling `aioloxone` at `723249e`, library `main` at `fd545dd`); no override, no guard edit |
+
+### 13d. Left open by this round
+
+* **Pass 3's vocabulary nit** ("ruled by the owner" / "Ruled 2026-11-05" /
+  "answered by the owner" / "RECORDED" for one state; `foundation.md` §1.1's house
+  word for a settled decision is `confirmed`). Not taken here: this round was
+  scoped to finding 13 and 14, and the sweep would cross four spec files,
+  `I-QUEUE.md` and this report — one of which belongs to the orchestrator. Order it
+  as its own commit and it is a ten-line change.
+* **The §12 numbering nit.** Left as is: the heading carries the collision note and
+  pass 3 reproduced the section's numbers, so the confusion is cosmetic.
+* **The gate is still not automated.** This round adds a named command, a report
+  row and a scanned-directory habit; it adds no hook. The hook config is
+  protected and `docs/provenance/README.md:70` makes turning the lint into a gate
+  the owner's step, so that stays the owner's call.
+* **`LC-I.I1-1` is still open**, so the riding shape remains evidenced by the
+  legacy audit trail and its oracle rather than observed on the new integration,
+  and a taken-over circuit that carried its own area still has nowhere to keep it.
