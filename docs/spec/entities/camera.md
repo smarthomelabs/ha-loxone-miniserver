@@ -148,6 +148,24 @@ as an identifier. Video settings (framerate/resolution pairs [D] p. 84–85) are
 and a lower-bandwidth mode is a Loxone Config question. **No URL, no host, no
 user, no password, no serial, no IP.**
 
+* **Two-way audio is not declared in 1.0.** Home Assistant 2026.11 lets a
+  camera say it can receive audio — "Set the new `camera_entity_capabilities`
+  property to a `CameraEntityCapabilities` instance with `two_way_audio` as
+  `True`" — as a Labs preview feature, and the frontend only offers it when the
+  entity declares it **and** "The camera streams over WebRTC, natively or
+  through a WebRTC provider like go2rtc. Two-way audio is not available over
+  HLS" (HTTPS required for the microphone) [D — HA
+  contributors.home-assistant.io/blog/2026-10-24/camera-two-way-audio]. This
+  entity is a proxied MJPEG view with `STREAM` deliberately absent (§4), so
+  declaring the capability today would advertise a path that does not exist and
+  a microphone the browser will open against a stream that cannot carry audio
+  back. `camera_entity_capabilities` therefore stays at its default
+  (`two_way_audio` false). The optional follow-up in WP-B.22 may declare it,
+  gated on `LC-I.I1-2` showing that the intercom actually receives audio over a
+  stream Home Assistant uses — and only together with whatever WebRTC path that
+  check proves; nothing is declared on the strength of "the intercom has a
+  speaker", which is a Loxone claim this file does not have.
+
 ## 6. Needs evidence
 
 | Question | Tag | Entry |
@@ -157,6 +175,7 @@ user, no password, no serial, no IP.**
 | Snapshot path for v2, and whether a first-MJPEG-frame still is acceptable bandwidth-wise | [I] | `LC-R.5a-7` |
 | Whether the Miniserver forwards video on a `remoteConnect` URL (HTTPS mandatory) | [D] + confirm | `LC-R.5a-7` |
 | Intercom outputs, doorbell and mute | [I]/[X] | `F#17` (**the intercom row**, open) |
+| Whether an intercom can receive audio back over a stream Home Assistant uses (the gate for the two-way-audio capability, §5) | [I] | `LC-I.I1-2` |
 
 ## 7. Improvements
 
