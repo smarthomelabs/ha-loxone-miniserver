@@ -137,6 +137,38 @@ enabled-by-default free, improve it and say so in the report.
         Otherwise `async_update_device(dev.id, new_config_entry_id=…,
         new_identifiers=new_ids)`. A device with child devices is reported
         in the result, not moved.
+     3b. **Child devices after the parents** (owner decision I-D1, **ruled
+        2026-11-05**: `foundation.md` §1.2 and `storage-layout.md` §4) — the
+        general rule is that adoption converts a part into a **child** **only
+        where the identifiers stay identical**: the part must already have its
+        own legacy device, so `ChildDeviceInfo`/`async_get_or_create_child`
+        converts that device in place and keeps its id. **No Loxone part is in
+        that case today** — `storage-layout.md` §2 lists no part device at all,
+        and a `LightControllerV2` circuit's entity rides the controller's device
+        (`light.md` §1) — so on every known house 3b does nothing, and it must
+        **not** create a device for a part: creating one and re-homing the entity
+        would change a taken-over entity's device, which the ruling and
+        `foundation.md` §1.2's identity rule forbid. A part's entity is moved by
+        step 4 like any other entity. B.5 registers no part device today. Two
+        order facts from the child-devices post behind `foundation.md` §1.2
+        (cited there by URL) decide the sequence for the qualifying case, and the
+        third rule in the list is core's own guard rather than that post's: the
+        parent "must already exist (the registry never creates it for you), must
+        be registered by the same config entry, and must belong to the same
+        config subentry" (so 3 runs before 3b, and the parent's move is what
+        makes the child eligible); "the same config entry already registered the
+        device as a main device since the entry was set up" makes the conversion
+        raise `DeviceInfoError` (so a qualifying part is registered **only** as a
+        child — never through a `DeviceInfo` on one of its entities); and a
+        re-run after a partial adoption hits core's own move guard, "Can't move
+        device …: it has child devices" (`device_registry.py:3508`, the string
+        cited in the tool list above — it is a core error string, not a sentence
+        of the post), on the parent (step 3's reported-not-moved case), which is
+        normal on a re-run and must not be treated as a failure. A part whose
+        identifiers would not survive the rewrite is **not** adopted as a child
+        and gets no new device either — it keeps riding whatever it rode before;
+        only a genuine identifier collision is a `takeover_review` finding
+        (step 3's collision rule).
      4. **Entities**: for each `er.async_entries_for_config_entry(ent_reg,
         old_id)` with `platform == LEGACY_DOMAIN`: pre-check
         `async_get_entity_id(e.domain, DOMAIN, uid_new)`; on a hit apply the
@@ -164,7 +196,11 @@ enabled-by-default free, improve it and say so in the report.
     create the
         `takeover_review` issue (C.5 fills its content; here create it with
         placeholders from a `scanner` stub) and `takeover_finish` (C.4 owns the
-        fix flow; here only the issue). The review's initial content names
+        fix flow; here only the issue). Both carry
+        `config_entry_id=entry.entry_id` of the **new** entry — Home Assistant
+        deletes them with it, and an issue bound to a disabled entry is hidden
+        from Repairs, which is why neither is ever raised against the disabled
+        legacy entry. The review's initial content names
         the **dropped options** not carried by C.2 (`generate_groups` with
         its affected group names, `generate_scenes_delay`, `hvac_auto_mode`,
         `verify_ssl`-as-option — `storage-layout.md` §1).

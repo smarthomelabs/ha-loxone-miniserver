@@ -47,6 +47,40 @@ collide with a frozen shape and no second spelling can appear.
   scanner findings (C.5), not something the rename keeps. Identifiers from
   other domains on the same device are kept: the rewritten set is the
   legacy-domain member plus every foreign one.
+* **A device info is a dataclass, not a mapping** — HA 2026.11: "`DeviceInfo`
+  and `ChildDeviceInfo` are no longer `TypedDict`s. They are dataclasses with
+  typed fields, which are read and written as attributes."
+  [D — HA `contributors.home-assistant.io/blog/2026/10/13/device-info-class/`]
+  Every device info here is built as `DeviceInfo(...)` and read or written with
+  attributes (`info.sw_version = …`, `name = info.name`), never as
+  `DeviceInfo({...})` (raises `TypeError`) and never through `info["name"]`,
+  `.get(...)`, `.update(...)` or `.copy()` — those keep working only as a
+  compatibility layer on their way out, and a key that is not a field
+  (`config_entry_id`, for one) raises.
+* **An unset device field reads `UNDEFINED`, not `None`** — "Reading a field
+  which has not been set returns `UNDEFINED`, where `.get()` returned `None`"
+  and "Note that `UNDEFINED` is truthy, so test it explicitly" (same source).
+  So a rule that means "this device info says nothing about X" tests
+  `is UNDEFINED`, an
+  assignment of `UNDEFINED` clears a field again, and a test asserts
+  `is UNDEFINED` — never `is None` and never `not info.<field>`
+  (`via_device_id=None` *removes* the via link; it is a value, not an absence).
+  Only the set fields reach the device registry, which is what lets a sub-entity
+  leave the shared device's name and model alone (§1.2's sub-entity rule).
+  Wherever a device info is stored, sent in event data or put in diagnostics, it
+  is serialised with `device_info.as_dict()` (set fields only). A `DeviceInfo`
+  already in hand is registered with `async_get_or_create_from_info(...)` and a
+  `ChildDeviceInfo` with `async_get_or_create_child_from_info(...)` — never by
+  unpacking one into `async_get_or_create`. The deprecated fields (`via_device`,
+  `default_manufacturer`, `default_model`, `default_name`, `created_at`,
+  `modified_at`) are never used. **Heads-up for the next floor:** the
+  sentinel's own name is on the move — "As of Home Assistant Core 2026.12, the
+  `UNDEFINED` and `UndefinedType` helpers are deprecated in favor of just
+  `Undefined`" [D — HA
+  contributors.home-assistant.io/blog/2026/11/01/undefined-helper/]. The rule is
+  *test identity with the undefined sentinel*, never truthiness, so that floor
+  bump renames one identifier here and in the assertions and nothing else
+  moves.
 * The hub device is created before the platforms are set up; every control
   device links to it with `via_device_id`. A device never links to itself.
   The hub carries `serial_number` (the serial, pinned below) and
@@ -69,10 +103,115 @@ collide with a frozen shape and no second spelling can appear.
   presence sub-sensor, ventilation reading) attaches to its **parent
   control's** device and passes the parent's name and type, so a sub-sensor
   registered first cannot rename or re-model the shared device.
+
+#### Child devices — **owner decision I-D1** (**ruled by the owner 2026-11-05**)
+
+Home Assistant distinguishes the parts of one product from products that talk
+to each other: "The two ends of a `via_device` link are **separate physical
+products**, one acting as a gateway for the other" and "The parts of a
+child-device relationship are **one physical product**"; a child "Is deleted
+when its parent is deleted, and disabled when its parent is disabled."
+[D — HA `contributors.home-assistant.io/blog/2026/10/22/child-devices/`; child
+devices are available since core 2026.9 and the dataclass rule of 2026.11
+applies to `ChildDeviceInfo` too]
+
+**The ruling, and why the mechanism stays documented here.** Home Assistant has
+child devices, a `LightControllerV2` circuit does pass their one-product test,
+and the owner ruled on 2026-11-05 that this integration uses them **only** for
+a part that already has its own legacy device, so that the conversion happens
+in place with identical identifiers. Circuits and every other sub-control that
+rode its parent's device keep riding it. The reason is device identity at
+takeover: in both lineages of the legacy `loxone` domain a circuit's device
+*was* the controller's, so the legacy `.storage` identifier under which a
+taken-over circuit entity's device is keyed is the **controller's** and the
+circuit's own `uuidAction` keys only its entity (`storage-layout.md` §2 and
+§3). The code lines that establish it live in the audit trail rather than here
+— `docs/rework/research/01-current-state-audit.md` §4.2-§4.3 and §4.2.1, whose
+conclusion is that entity-name oracle only a controller-named device can
+generate — with the ruling's record in `docs/rework/reports/WP-I.1.md` §12;
+`docs/spec/` cites that project neither by name nor by file and line
+(`docs/provenance/README.md`). The rest of this section is mechanism
+documentation for the one qualifying case; the child-devices-for-parts path
+survives only as a future, deliberate device move (`README.md` owner
+decisions).
+
+
+| Thing | Home Assistant shape |
+|---|---|
+| the Miniserver | the **hub** device (a main device of this config entry) |
+| Extensions / Tree / Air devices | separate physical products → `via_device_id` → the hub (unchanged) |
+| a Loxone control | one **main** device, `via_device_id` → the hub (unchanged from today) |
+| a part of one control that **already has a device of its own in the legacy record** — **no Loxone part is in that case today** (`storage-layout.md` §2), so this row is a mechanism, not a current shape | **child device** of its control: `ChildDeviceInfo`, `parent_device_id` = the control device's `DeviceEntry.id`, adopted **in place** with identical identifiers |
+| a window-monitor contact | **stays a main device**: each contact is its own physical sensor, so it is a separate product rather than a part of the monitor (the contact rule above, `binary_sensor.md` §4) |
+| a sub-entity that is only a state (meter register, presence sub-sensor, ventilation reading), **and every sub-control with no device of its own in the legacy record** — the `LightControllerV2` circuit above all | no device of its own — it rides its parent control's device and takes that control's name (I-D1 ruling; unchanged from today) |
+
+What that shape costs, and the rules that follow:
+
+* A `ChildDeviceInfo` carries only `identifiers`, `name`, `parent_device_id`,
+  `suggested_area`, `translation_key`, `translation_placeholders`; there is
+  "deliberately no `via_device_id`, `connections`, `manufacturer`, `model`, or
+  firmware parameter, because a child device does not carry those" — the same
+  list the spec's no-serial rule already gives for a control device.
+  `config_entry_id`, `identifiers` and `parent_device_id` are required, and
+  `parent_device_id` is Home Assistant's own device id, **so the control device
+  must already exist** when a part registers ("The parent must already exist
+  (the registry never creates it for you), must be registered by the same config
+  entry, and must belong to the same config subentry") — §3's setup order
+  creates the hub and the control devices before entities claim them. Children
+  are one level deep, so a part is never the parent of another part, and a
+  part's device is disabled or removed **with** its control (§1.3's stale sweep
+  never sees an orphaned child left behind by a removed control).
+* **Area is inherited**: "A child with no area of its own reports its parent's
+  area. Setting an area on the child overrides that." The §1.4 area pass
+  therefore runs on the parent control only; a part never carries
+  `suggested_area` and gets no area record of its own unless the owner places
+  it. No part this integration models is a child today, so this inheritance is
+  not exercised on the owner's install; `LC-I.I1-1` now asks the question that
+  does apply — whether a taken-over circuit lands on the controller's device
+  and takes its area from there. Until that is confirmed, the area rows of a
+  taken-over house are the reference and B.5 asserts no area anywhere but the
+  control device.
+* **A device is adopted as a child in place, keeping its id** — "if the
+  `identifiers` passed to `async_get_or_create_child` (or the `identifiers` of a
+  child's `device_info`) match an existing device of the same config entry, that
+  device is converted to a child device in place, keeping its ID" — which is
+  what `storage-layout.md` §4's child row relies on, **for a part that already
+  has a device**. For a part that never had one there is nothing to convert and
+  nothing to match: creating a device for it changes what a taken-over entity is
+  filed under, which the ruling refuses (`storage-layout.md` §4, "explicitly not
+  taken"). The same
+  source: the conversion is "rejected with `DeviceInfoError` if the same config
+  entry already registered the device as a main device since the entry was set
+  up", so a part is registered **only** as a child — never through a
+  `DeviceInfo` left on one of its entities, and never as a main device first.
+* **It cannot be undone.** Turning a child back into a main device needs the
+  child removed and recreated, which drops its device id, its area placement
+  and any device automation written against it. That is why the child shape is a
+  deliberate device move, not a default. For a part that has no device today
+  there are three shapes, not two, and only one of them is the status quo: ride
+  the parent's device (ruled); **a new main device of its own,
+  `via_device_id` the hub**; or a child device. The last two both create a
+  device where the legacy record has none, so both change what a taken-over
+  entity is filed under. The wording "keep `via_device_id` … exactly as today"
+  named the second of these and called it today's shape; that mistake is what
+  the round of 2026-11-05 had to undo.
+* Identity does not move. A part adopted as a child keeps the device id it
+  already had, the **value** of its own `uuidAction` identifier and its unique
+  ids (frozen, §1.1 and `storage-layout.md` §3); only its parent link and its
+  device-page grouping change. A taken-over circuit has no device record of its
+  own to keep — `<circuit uuidAction>` was never a device identifier
+  (`storage-layout.md` §2) — so for a circuit there is no "identity stays put"
+  version of the child shape: it would mean a new device and a moved entity.
 * Device `name` = the control's own name from the structure file — the one
   device-name rule: only that rule names a device, and no sub-entity,
   takeover step or repair ever rewrites a device name (the sub-entity rule
-  above is its mechanical side; `storage-layout.md` §2). `model` = the
+  above is its mechanical side; `storage-layout.md` §2). "The control" here is
+  the control **whose device it is**, not a part riding on it: a
+  `LightControllerV2` circuit shares the controller's device, so that device is
+  named after the controller and the circuit's own name stays on its entities —
+  which is what keeps the §2 stripping rule comparing the right pair
+  (§1.2's sub-entity rule, `light.md` §1). The same holds for a child device,
+  where the parent control gives the name. `model` = the
   control type string; `manufacturer` = `Loxone`. `suggested_area` is **not used**:
   Home Assistant creates an area from it unconditionally at
   device-creation time, which would create areas while the `areas` option
@@ -103,6 +242,17 @@ collide with a frozen shape and no second spelling can appear.
   is free to improve in place, an identifier value is not.)
 * Device identifiers and unique ids must never be empty or `None`: a device
   that cannot be identified silently detaches every entity carrying it.
+* A device's own config entry is read as `DeviceEntry.config_entry_id` (and its
+  subentry as `.config_subentry_id`). `DeviceEntry.config_entries`,
+  `.config_entries_subentries` and `.primary_config_entry` are never read: "a
+  custom integration keeps working with a logged warning until Home Assistant
+  Core 2027.10" and the loop they invite does not exist here, because every
+  device of this integration belongs to exactly one entry
+  [D — HA `contributors.home-assistant.io/blog/2026/09/15/device-entry-config-entries-deprecation/`].
+  A helper that only needs "which entry owns this device" uses
+  `async_get_device_and_config_entry_for_domain()`; nothing in this integration
+  may read a stored device-registry `config_entries` **list** back into those
+  properties (`storage-layout.md` §2 reads the stored fields as data only).
 
 ### 1.3 Stale objects
 
@@ -157,6 +307,26 @@ deletes areas; it only ever chooses which area a device sits in.
 * `has_entity_name` is on for every entity. The main entity of a control carries
   **no** name of its own and takes the device name; sub-entities carry a short
   name (`Total`, `Contact`, `Doorbell`, `Sun auto`, …).
+* **Names are composed at render time since Home Assistant 2026.11**: "Cards,
+  badges, and rows on dashboards that don't have a name set now show the device
+  name followed by the entity name, instead of the friendly name", and the main
+  entity of a device is the one with "Main entity of the device" turned on — "it
+  goes by the name and the area of the device"
+  [D — HA `www.home-assistant.io/blog/2026/11/04/release-202611/`]. Two consequences
+  for this integration, both already the shape of the rules below: entity names
+  are **short** because the device name is prepended for the user, and the
+  `name=None` main entity is what makes a control appear as its own name rather
+  than as "<control> <control>". On a shared device (§1.2: a circuit
+  rides the controller's device) the same rule gives a circuit entity with no
+  name of its own the controller's device name.
+* **Nothing reads or produces `friendly_name`.** "The `friendly_name` attribute
+  is planned for deprecation. Use `entity_name()`, `device_name()`, and
+  `area_name()` to build the name you need" [D — same source]. A name asserted
+  in a test, shown in a diagnostic, written into a takeover-review finding or
+  quoted in an example is built from the entity name and the device name (the
+  template helpers, or the registry's `async_get(async_get_entity_id(...))` and
+  device registry name in code), never from `state.attributes["friendly_name"]`.
+  Entity ids and unique ids are unaffected — which is what the takeover keeps.
 * A control name that already starts with its device name has that prefix
   stripped from the entity name, so the user-visible name is not repeated. A
   name equal to the whole device name is kept as it is. Frozen-adjacent: this is
@@ -481,3 +651,4 @@ item.
 | Message-centre `changed` timestamp base (§6) | [I] | library `LC-A.12-9` (`F#21` date half open) |
 | NFC `codeDate`/`historyDate` raw wire format (§6) | [I] | library `LC-A.10-4` |
 | Whether a taken-over house's areas really carry the legacy room names (§1.4 seeding rule) | [I] | `LC-I.F7-2` (`storage-layout.md` §3a) |
+| What a takeover actually produces for a `LightControllerV2` circuit on the owner's install — the circuit on the controller's device, its area from that device (§1.2 sub-entity rule, `light.md` §1) | [I] | `LC-I.I1-1` |

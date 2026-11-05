@@ -78,6 +78,18 @@ The phase-2 exit gate, made executable:
    the docs rules (C.9) and `dependency-transparency` (C.10).
    **Do not add `"quality_scale": "platinum"` to the manifest — that step
    belongs to C.10**, after the full B.2 suite passes at release time.
+   **Do add `"categories"` to `manifest.json` here** — this is the package the
+   spec names for it (`docs/spec/entities/README.md`, owner decision **I-D2**):
+   `hubs_protocols.building_automation` first, `hubs_protocols.smart_home_hubs`
+   second, or the single `hubs_protocols.building_automation` if hassfest or the
+   Marketplace catalog refuses two subcategories of one category (core lists
+   "one to three categories"; for a custom integration the key is optional and
+   "Hassfest only warns about a category it doesn't know", so a rejected value
+   cannot fail the build but is worthless in the catalog) [D — HA
+   contributors.home-assistant.io/blog/2026/10/20/integration-categories/].
+   Record which form ran, run the hassfest step of the Verification block, and
+   if the owner answered I-D2 differently, use that answer and write the choice
+   back into the spec's I-D2 row.
 6. **CI matrix green** on the floor, latest and beta — and run the suite
    in the **local venvs** named in README §4.6 (floor/latest/beta, plus a
    throwaway venv for 2026.11.x stable if it has shipped); CI links alone
@@ -138,7 +150,7 @@ platform module.
   `# pragma: no cover` except for `TYPE_CHECKING` blocks; each pragma
   needs a comment).
 - `quality_scale.yaml` flips listed in Goal 5 (no manifest `quality_scale`
-  key — that is C.10's).
+  key — that is C.10's; the manifest **`categories`** key **is** yours, Goal 5).
 - `docs/release-gate.md`: the gate checklist with today's results
   (parity count, contract diffs, coverage table, CI run links left blank
   for the owner).

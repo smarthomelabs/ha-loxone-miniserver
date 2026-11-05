@@ -186,6 +186,20 @@ Two-way audio and SIP (`audioInfo`), WebRTC/go2rtc, video settings
 commands, IntercomV2 answers (`playTts`, B.17), the doorbell event (B.16),
 buttons (B.15), mute switch (B.14), non-intercom cameras.
 
+**Optional follow-up (never required scope for this WP):** since 2026.11 a
+camera may declare two-way audio —
+"`_attr_camera_entity_capabilities = CameraEntityCapabilities(two_way_audio=…)"
+— and the frontend offers it only when the entity declares it **and** the
+stream is WebRTC and the user enabled the Labs preview, over HTTPS
+[D — HA contributors.home-assistant.io/blog/2026/10/24/camera-two-way-audio/].
+This WP ships the default (`two_way_audio` false) and says nothing more.
+Open the follow-up **only** if `LC-I.I1-2` (filed, `LIVE-CHECKS.md`) shows the
+intercom receiving audio back over a stream Home Assistant actually uses, and
+only together with that WebRTC path — declaring the capability on a proxied
+MJPEG view is a false advertisement of a microphone (`camera.md` §5). If you do
+open it, it is its own commit series with its own live-check id in the subject
+line of the report section, not a side effect of the camera work.
+
 ## Rules
 
 - Clean room (WP-R §3): implement from `docs/spec/`, the Loxone documents and

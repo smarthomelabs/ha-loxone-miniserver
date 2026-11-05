@@ -266,12 +266,28 @@ check, not a side effect of any other question.
   not read and not faked — a demand value that never arrives stays unknown.
   The precedence is ours [S]; the state names are [D].
 * A missing current temperature is `unknown`, not 0.
-* **HA 2026.11 contract (both points in one rule):** every temperature —
-  current, target, min, max, step — is exposed through the `native_*`
-  properties together with `temperature_unit`, so Home Assistant does the unit
-  conversion and no code path pre-converts to Celsius; and the entity declares
-  the `TURN_ON` / `TURN_OFF` feature, mapped through the **same table as the
-  HVAC modes** — off is the family's documented off word (`setOperatingMode/-1`
+* **HA 2026.11 contract (both points in one rule):** every temperature the
+  entity reports is implemented through the **native** properties —
+  `native_current_temperature`, `native_target_temperature`,
+  `native_target_temperature_high` / `_low` and `native_temperature_unit`
+  (the `_attr_` shorthands carry the same `native_` prefix) — each in the unit
+  the Miniserver reports, so Home Assistant does the conversion and no code
+  path pre-converts to Celsius. "It's set by the `ClimateEntity` base class and
+  can't be overridden by integrations" — so the `temperature_unit` **state
+  attribute** is asserted in tests but never set here; "The old names keep
+  working, but implementing them, setting the `_attr_` attributes or reading
+  them logs a warning. Support for the old names will be removed in Home
+  Assistant Core 2027.11", and `min_temp`, `max_temp` and
+  `target_temperature_step` are **not** renamed and stay in the native unit
+  [D — HA contributors.home-assistant.io/blog/2026/10/08/climate-native-temperature/].
+  A test for a °F installation therefore reads the
+  `temperature_unit` attribute off the state and the `native_*` value off the
+  entity, never a `_attr_temperature_unit` or `_attr_current_temperature`.
+  The same naming covers the dual targets of §1.3. This integration has no
+  `water_heater` platform, so the parallel rename of that domain is not a rule
+  here. The
+  entity also declares the `TURN_ON` / `TURN_OFF` feature, mapped through the
+  **same table as the HVAC modes** — off is the family's documented off word (`setOperatingMode/-1`
   for V2, service mode 1 for the legacy controller, `off` for the AC control),
   on is the auto mapping **above** (§1.1). The turn-on/turn-off services are aliases of
   that table, never a second state source.

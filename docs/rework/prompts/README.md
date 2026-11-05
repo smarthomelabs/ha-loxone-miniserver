@@ -485,7 +485,7 @@ prompts refer to them by their in-repo paths: `AGENTS.md`, `CLAUDE.md`,
 | D10 | Brand icon: original artwork (no Loxone green, no HA logo) | owner supplies or approves | B.1 |
 | D11 | Legacy shims default for taken-over entries | on, one minor release, then deprecation issue | C.6 |
 | D12 | Docs host | MkDocs Material on GitHub Pages of the org | C.9 |
-| D13 | Device model | one device per control with `via_device_id` (`docs/spec/entities/foundation.md` §1); child devices later | B.5 |
+| D13 | Device model | one device per control with `via_device_id` (`docs/spec/entities/foundation.md` §1). **I-D1 ruled by the owner 2026-11-05**: a sub-control rides its parent control's device, so a `LightControllerV2` circuit gets no device of its own; child devices are reserved for a part that already has its own legacy device and `docs/spec/entities/storage-layout.md` §2 lists none. Giving a riding part a device of its own is a device **move** — owner decision, live check and tested migration, in that order | B.5 |
 | D14 | Secured alarm code format default | `text` (`docs/spec/entities/storage-layout.md` §1) | B.20 |
 | D15 | Collaborators (Dave, the legacy integration's original author) and release timing | invite Dave before beta; release after HA 2026.11.1 | A.14, C.10 |
 | D16 | Unique ids | the frozen shapes of `docs/spec/entities/storage-layout.md` §3, no serial prefix | B.5 |

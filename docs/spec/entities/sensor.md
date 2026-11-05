@@ -173,6 +173,25 @@ structure file's state order [D] p. 101 (`LIB energy`, "Meter"):
 * Period totals are disabled by default: they are four more cards per meter
   that restate the same energy, and the energy dashboard uses the running
   totals. [I] the disabled-by-default choice is ours → `LC-R.5a-11`.
+* **A meter that reports power only stays a power sensor.** Home Assistant
+  2026.11 derives the energy figure itself when the owner adds such a device to
+  the Energy dashboard: "Add an individual device, a solar panel, or your home
+  consumption with only a power sensor, and when you save, Home Assistant offers
+  to derive the energy sensor from it, or to reuse one you derived from the same
+  sensor earlier" [D — HA www.home-assistant.io/blog/2026/11/04/release-202611/]. The
+  split this file already draws stays the rule: where Loxone reports an energy
+  register (`total`, `totalNeg`, and the period totals on a meter that has them)
+  the integration publishes **its own** energy sensor — that counter is the
+  Miniserver's own value, its entity id is frozen for the takeover and
+  `§3a`'s statistics rows key on it, and a derived sensor must not shadow it.
+  Where a meter or an `EnergyFlowMonitor` node reports only power, the power
+  sensor is published as it is and nothing integrates it further: **no
+  integration-side sum** (`RiemannSumHelper` or a `total_increasing` sensor fed
+  from a power state), because a total this code computes is a claim about
+  metered energy that only the Miniserver may make, it would reset its history
+  on every restart of an entity that has no source counter, and the owner gets
+  the same figure from Home Assistant in one click. `docs/integration.md` names
+  the option for the owner (B.12's documentation step).
 * All registers of one meter are **one device**: they carry the parent
   control's identifier, name and model, so the device registry merges them. A
   sub-sensor must never be able to rename or re-model the shared device

@@ -56,7 +56,27 @@ Same tags as `docs/rework/prompts/README.md` §4.4.
 | **[I]** | Inferred | The behaviour has no documented or observed source. It needs a live check before it may be relied on, and it must sit behind one named helper |
 
 A rule with no tag is a Home Assistant platform contract (from Home Assistant's
-own developer documentation), not a Loxone claim.
+own developer documentation), not a Loxone claim. Where such a rule needs its
+source named, the existing `[D — <source>]` form is used and the source is a
+Home Assistant page cited by URL (`[D — HA
+contributors.home-assistant.io/blog/2026/10/22/child-devices/]`) or a library
+file (`[D — library `auth.md` §4.8]`); the dash always names who documents it,
+so `[D]` alone never means Home Assistant.
+
+**Citation URL form (learned the hard way in WP-I.1).** A Home Assistant blog
+post is addressed with the date as **slash-separated** segments and a trailing
+slash — `contributors.home-assistant.io/blog/2026/10/22/child-devices/`,
+`www.home-assistant.io/blog/2026/11/04/release-202611/`. The hyphen-separated
+spelling (`blog/2026-10-22/child-devices`) is not a route on either site: it
+returns **404 with no redirect**, with and without a trailing slash, and a bare
+`home-assistant.io` host returns **301**, not 200. Verify a citation once,
+exactly as it is written, with
+`curl -s -o /dev/null -w '%{http_code} %{url_effective}\n' <url>` and require
+`200` on that line alone: **no `-L`** (the sites serve a soft-404 page, so
+following redirects reports a `200` for a URL that 404s), **no `-f`** (it hides
+the body that tells you which page you actually got). A URL that only looks
+reachable with `-L` is a broken link; do not write a report claiming the site
+was unreachable before checking the URL byte for byte.
 
 Rules the legacy code was the only witness for are **[I]** and carry their
 live-check id in the same line. Older entries already in `LIVE-CHECKS.md`
@@ -78,6 +98,7 @@ there (the review's K-36):
 | `LC-I.F8-1` … `LC-I.F8-3` | 3 | filed, under their pre-rename ids (`LC-F.8-…`); the owner's patch renames them to the O8 prefix |
 | `LC-I.F9-1` … `LC-I.F9-6` | 6 | drafted in `docs/rework/reports/WP-F.9.md`, **not yet filed** — the owner's patch files them under these names |
 | `LC-I.G10-1` | 1 | drafted in `docs/rework/reports/WP-G.10.md`, **not yet filed** — the decodable user-rights source (`services-and-events.md` §4) |
+| `LC-I.I1-1`, `LC-I.I1-2` | 2 | filed by WP-I.1 in `LIVE-CHECKS.md` — what a takeover produces for a `LightControllerV2` circuit on the owner's install, device and area (`foundation.md` §1.2, `light.md` §1) and whether an intercom can carry two-way audio (`camera.md` §4). Not counted in the 30 above: both check Home Assistant behaviour on real hardware, not a Loxone claim |
 
 The earlier `LC-F.7-1` (whether a genuine −1 can arrive on an analog value
 stream) is **retired** at this review, not counted: the library's
@@ -121,3 +142,21 @@ Loxone document or a live check is tagged **[I]**.
 * **detail** — a static configuration value of a control (`details.min`,
   `details.animation`); it does not change at run time.
 * **hub device** — the Miniserver itself, device identifier `(loxone_miniserver, <serial>)` (the takeover rewrites the legacy-domain identifier's domain, never its value — `storage-layout.md` §2).
+* **child device** — a Home Assistant device registered with
+  `ChildDeviceInfo` and a `parent_device_id`: the parts of one product
+  (`foundation.md` §1.2). I-D1 ruled on 2026-11-05 that this integration uses
+  that shape only where the part already has its own legacy device, so today no
+  Loxone part is one; circuits are **sub-entities** on the controller's device.
+  Not the same thing as this file's "sub-entity" (a state on the parent control's
+  device) or a "sub-control" in Loxone's tree (`storage-layout.md` §3).
+
+## Owner decisions carried by these specs (round I, 2026-11-05)
+
+**I-D1 was answered on 2026-11-05** and the specs now say what was ruled. I-D2
+is still open; its row is written to the default so implementers have one
+target, and every row states what changes if the owner changes its mind.
+
+| Id | Question | Default written into the specs | Alternative | Consequence of the alternative | Where it lands |
+|---|---|---|---|---|---|
+| **I-D1** | Do sub-controls that are parts of one Loxone control become Home Assistant **child devices**? | **Ruled 2026-11-05: no.** A part is a child only if it already has its own legacy device, so the conversion is in place with identical identifiers; no Loxone part is in that case today. A `LightControllerV2` circuit and every other sub-control that rode its parent's device keep riding it (`light.md` §1, `storage-layout.md` §2/§4). Both lineages of the legacy domain gave a circuit the controller's device, so the legacy `.storage` identifiers key a circuit entity's device on the **controller** while the circuit's own `uuidAction` keys only its entity — code evidence in `docs/rework/research/01-current-state-audit.md` §4.2-§4.3 and §4.2.1, ruling recorded in `docs/rework/reports/WP-I.1.md` §12. | Child devices for parts anyway — a **deliberate device move**, never a default: create the child, re-home the part's entities, ship a tested migration. The other candidate, a new **main** device of its own with `via_device_id` the hub, is a third shape and equally a change, because a part that rides today has no device at all. | Creating a device for a taken-over part changes which device that entity is filed under: device automations written against the controller device do not follow it, while `entity_id` and history survive because the unique id is kept verbatim. Child devices also cannot be turned back into main devices — undoing one deletes and recreates it, dropping its device id, area placement and automations — so the move needs the owner's explicit word plus a live check (`LC-I.I1-1`) before any code registers it | `foundation.md` §1.2 (device model + ruling), `light.md` §1 (the circuit rows), `storage-layout.md` §2/§4 (takeover), `LC-I.I1-1` |
+| **I-D2** | Which manifest `categories` does a user look under for a Loxone Miniserver? | `hubs_protocols.building_automation` first, `hubs_protocols.smart_home_hubs` second. The categories post's one question — "what is this, and where would someone look for it?" — answered for a whole-building controller: core describes *Hubs & protocols* as "Smart home hubs and radio protocols that each bring in many kinds of devices", and *Building automation* is the subcategory a Miniserver owner types. Custom integrations may carry the key and "Hassfest only warns about a category it doesn't know", so an unknown value cannot fail a build [D — HA contributors.home-assistant.io/blog/2026/10/20/integration-categories/; the list itself, and the *Hubs & protocols* description quoted above, are core's `homeassistant/generated/integration_categories.json`, fetchable at https://raw.githubusercontent.com/home-assistant/core/dev/homeassistant/generated/integration_categories.json] | Name what it drives instead: `lighting.lighting_systems`, `climate`, `energy.meters_monitoring` | The post's own counter-example cuts against this ("A thermostat brand is Climate, even when it also creates sensors and switches"): a Miniserver is not one of those, it is all of them plus shading, security and intercom, so the platform categories hide it from the people looking for a building-automation hub. Categories are cheap to change later — they affect discovery in the Marketplace catalog, never stored data | decided here; the **manifest edit is B.30's** (release gate, before the Marketplace submission in C.10), not this specification's — B.30 adds `categories` to `manifest.json` and lets hassfest and the catalog judge the two-slug form (core allows "one to three categories"; if two subcategories of one category are refused, keep `hubs_protocols.building_automation` alone and record that here) |

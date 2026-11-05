@@ -1245,6 +1245,103 @@ send the command until the answer lands.
 
 ---
 
+## WP-I.1 — Home Assistant 2026.11 alignment (2026-11-05)
+
+### LC-I.I1-1. devices: takeover — do a `LightControllerV2`'s circuits land on the controller's device, with its area?
+
+- **Blocking:** no for the code (the spec already files a circuit on the
+  controller's device, which is what the legacy domain did), **yes for owner
+  trust** — it is the owner's own house that has to show the shape after a
+  takeover. Owned by: WP-B.5 (device model), with B.6 for the circuits it shows
+  and C.3 for the takeover that produces them.
+- **Spec:** `docs/spec/entities/foundation.md` §1.2 (sub-entity rule, child
+  devices and owner decision I-D1 as ruled 2026-11-05) and §1.4 (the area pass),
+  `docs/spec/entities/light.md` §1 (the circuit rows),
+  `docs/spec/entities/storage-layout.md` §2/§4 (what a takeover does with a circuit)
+- **The doubt:** the specs now say a takeover produces **no device per circuit** —
+  the circuit's entity moves onto the controller's device, because that is the
+  device the legacy domain gave it and I-D1 was ruled to keep it that way. What
+  has never been seen is whether the owner's install agrees, on the two things the
+  owner actually looks at. First: after a takeover, does each circuit of a
+  `LightControllerV2` appear on the controller's device page, and does the
+  takeover create exactly one device for that controller rather than one per
+  circuit? Second: does the area come from that device — does every circuit read
+  as sitting in the controller's room, including a circuit the owner had placed in
+  a different area from its controller in the legacy install, which under the
+  riding shape has nowhere of its own to carry an area? A wrong answer is not
+  visible as an error: the circuit just shows up in the wrong room, or on a device
+  the owner did not expect.
+- **No longer applies:** the child-device half of this entry — whether a child
+  inherits the area of a taken-over parent device that was converted in place —
+  died with the I-D1 ruling. No part this integration models is a child device
+  today (`storage-layout.md` §2 lists no part device at all), so there is nothing
+  left to observe there. The mechanism stays written up in `foundation.md` §1.2 for
+  the one case that would qualify, and this entry is where the question is picked
+  up again if the owner ever takes the child-device path.
+- **Observe first (read-only):** after a takeover on this install, read the
+  controller device and each circuit entity's `device_id`
+  (`hass.helpers.device_registry` and the entity registry, read-only, or the
+  device page in the UI), count how many devices the takeover created for that
+  controller, and read the area each circuit reports. Then move the controller's
+  area in the UI and read the circuits again. Nothing is sent to the Miniserver.
+- **Test (owner runs it):** confirm what happens to a circuit that carried its own
+  area in the legacy install — it either follows the controller or is reported as
+  a lost placement, and the §1.4 pass must not try to place a circuit on its own;
+  confirm a reload and a restart keep the same grouping.
+- **Pass:** every circuit of the controller appears on the controller's device, no
+  per-circuit device exists, each circuit's area reads as the controller's area,
+  and moving the controller moves its circuits.
+- **Fail:** any other shape — a circuit left on a device of its own, a circuit on
+  no device, or an area that does not follow the controller — stops the takeover
+  work on the device model, is recorded here with what was observed, and reopens
+  the device-model ADR in B.5 and `foundation.md` §1.2. Do not paper over it with
+  area writes in the entity layer, and do not create a per-circuit device as the
+  fix: that is the device move I-D1 refused, and it needs its own owner decision,
+  live check and tested migration.
+- **Why it matters:** the takeover's device story is "devices are moved, not
+  replaced" (`storage-layout.md` §4). If circuits do not land where the legacy
+  identity puts them, either that promise or the riding shape is wrong, and the
+  owner's rooms and device automations are what show it.
+- **Result:** open.
+
+### LC-I.I1-2. camera: intercom — can it receive audio back over a stream Home Assistant uses?
+
+- **Blocking:** no (nothing in 1.0 declares the capability; the follow-up stays
+  closed until this is answered). Owned by: WP-B.22 (intercom camera), as its
+  optional two-way-audio follow-up.
+- **Spec:** `docs/spec/entities/camera.md` §5 (capability stays at its default)
+  and WP-B.22's "Optional follow-up"
+- **The doubt:** Home Assistant 2026.11 lets a camera declare two-way audio,
+  and the Loxone intercom family has a speaker, so declaring it is tempting. Two
+  facts make it a hardware question: the frontend only offers the microphone
+  when the camera "streams over WebRTC, natively or through a WebRTC provider
+  like go2rtc. Two-way audio is not available over HLS", and this integration
+  reaches the intercom through a proxied MJPEG view over the Miniserver, never
+  through `CameraEntityFeature.STREAM` (`camera.md` §2/§4). Whether the
+  intercom — or the Miniserver in front of it — accepts an inbound audio path at
+  all, and over which transport (`audioInfo`/SIP is a separate, unexplored
+  surface), is not documented here and has never been observed.
+- **Observe first (read-only):** from the Loxone app (or Loxone Config) place a
+  call to the intercom and confirm that two-way speech works there at all, and
+  record which transport that call uses. No Home Assistant involvement.
+- **Test (owner runs it):** only once a WebRTC path to the intercom exists in
+  this integration: enable the **Two-way audio** Labs preview over an HTTPS
+  instance, declare the capability on one intercom, and confirm the far end
+  actually hears the owner — not merely that the UI showed a microphone.
+- **Pass:** audio demonstrably reaches the intercom through the stream Home
+  Assistant uses; declare the capability for that model only, and name the
+  transport that made it work.
+- **Fail:** leave `camera_entity_capabilities` at its default (as 1.0 ships),
+  close the follow-up here so nobody reopens it from the release notes, and keep
+  the two-way path out of the integration unless a real transport arrives.
+- **Why it matters:** a declared capability opens a microphone in every card
+  that shows the camera; if the audio has nowhere to go, the owner believes the
+  door intercom heard them. The claim is also unfalsifiable from a capture — it
+  is a speaker on real hardware.
+- **Result:** open.
+
+---
+
 ## Filed from other packages' reports — integration `LC-I.*` entries (WP-G.12)
 
 The spec teams of WP-F.7, WP-F.8 and WP-F.9 drafted live checks into their run

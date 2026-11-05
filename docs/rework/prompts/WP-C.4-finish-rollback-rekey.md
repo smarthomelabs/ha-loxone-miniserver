@@ -141,7 +141,24 @@ enabled-by-default free, improve it and say so in the report.
    `takeover_finish` exists while `phase == "done"` and the legacy entry
    exists; `takeover_rollback` exists while the legacy entry exists and the
    code probe succeeds; both pass `config_entry_id=` and are refreshed with
-   `ir.async_refresh_issues` on setup.
+   `ir.async_refresh_issues` on setup. Three 2026.11 details, all of
+   `services-and-events.md` §4:
+   - the refresh wraps **the check**, not the setup, and carries an
+     `issue_id_pattern` that matches only C.4's own keys; it never wraps
+     `async_forward_entry_setups` ("it does not raise when a platform fails or
+     is retried later, so the refresh would delete issues that were never
+     checked");
+   - an issue this package could not re-check — the legacy entry is there but
+     the probe did not answer — is kept with `ir.async_keep_issue`, not left to
+     the refresh's delete;
+   - nothing deletes these issues by hand. Removing the **new** entry deletes
+     them with it ("Home Assistant deletes the issue when the config entry is
+     removed"), so there is no delete loop in `async_remove_entry` and none in
+     `takeover_finish`. The one delete C.4 keeps is the last-resort removal of
+     the **legacy-domain** `auth_failed` that C.3 names, which belongs to
+     another integration's namespace and no `config_entry_id` can reach.
+   Because the ids embed the entry id, a house with two Miniservers gets two
+   independent finish/rollback cards — assert that in the tests.
 4. Reconfigure "Miniserver replaced" in `config_flow.py` (B.4's reconfigure
    step): when the probed serial differs, show a `replaced_confirm` step
    instead of aborting `unique_id_mismatch`. Its text states the §4

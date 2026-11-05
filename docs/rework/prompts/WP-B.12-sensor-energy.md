@@ -82,6 +82,17 @@ risk: unit and state class must not change for an existing entity id).
    for what the new integration produces — never from running
    another project's code, and never from the code you are writing, which would
    make the test vacuous (see Tests) — and assert them.
+5. **Power-only meters get no invented energy sensor.** Where Loxone reports an
+   energy register, publish the energy sensor (frozen id, `storage-layout.md`
+   §3a). Where a meter or EFM node reports only power, publish the power sensor
+   and stop: since 2026.11 "Add an individual device, a solar panel, or your
+   home consumption with only a power sensor, and when you save, Home Assistant
+   offers to derive the energy sensor from it, or to reuse one you derived from
+   the same sensor earlier" [D — HA
+   www.home-assistant.io/blog/2026/11/04/release-202611/]. No integration-side sum,
+   no `total_increasing` sensor fed from a power state (`sensor.md` §2). Put one
+   sentence about the Energy dashboard's own derivation into
+   `docs/integration.md`'s energy section so the owner knows the option exists.
 
 ## Inputs
 

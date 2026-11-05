@@ -22,12 +22,12 @@ Live checks: `F#13`, `F#22`, `F#29`, `F#30`, and the 2026-09-10 baseline sweep.
 | Control | Entity | Unique id | Device | Colour mode |
 |---|---|---|---|---|
 | `LightControllerV2` | one light (the controller itself) | `<uuidAction>` | the controller | `ONOFF`; `BRIGHTNESS` only once `LC-F.8-1` has passed and `masterValue` names a sub-control (§1.1) |
-| `Dimmer` (circuit of a controller) | one light | `<uuidAction>` of the circuit | the **controller's** device, named after the controller | `BRIGHTNESS` |
+| `Dimmer` (circuit of a controller) | one light | `<uuidAction>` of the circuit | the **controller's** device, named after the controller (§1.2 sub-entity rule; I-D1 ruled for this) | `BRIGHTNESS` |
 | `Dimmer` (standalone) | one light | `<uuidAction>` | its own device, `model = Dimmer` | `BRIGHTNESS` |
-| `EIBDimmer` | one light | `<uuidAction>` | controller device, or own device `model = EIBDimmer` | `BRIGHTNESS` |
+| `EIBDimmer` | one light | `<uuidAction>` | circuit: the controller's device; standalone: own device `model = EIBDimmer` | `BRIGHTNESS` |
 | `ColorPickerV2` (circuit of a controller), `pickerType` `Rgb` or `Lumitech` | one light | `<uuidAction>` | the **controller's** device | `COLOR_TEMP` + `HS` |
 | `ColorPickerV2` (circuit of a controller), `pickerType` `TunableWhite` | one light | `<uuidAction>` | the **controller's** device | `COLOR_TEMP` only |
-| `Switch` circuit | one light | `<uuidAction>` | controller device | `ONOFF` |
+| `Switch` circuit | one light | `<uuidAction>` | the controller's device | `ONOFF` |
 | `LightsceneRGB` | one light | `<uuidAction>` | its own device, `model = LightsceneRGB` | see §5 |
 
 `ColorPickerV2` is **never** a standalone entity and `Lumitech` /
@@ -37,6 +37,30 @@ mode of a circuit light whose device is the controller's (`foundation.md`
 for a picker on its own device because the library models no such control
 (§intro).
 
+**A circuit gets no device of its own.** Home Assistant does have child
+devices, and a `LightControllerV2` circuit passes their test — "The parts of a
+child-device relationship are **one physical product**" (`foundation.md` §1.2,
+which documents the mechanism and where it is available in core). This
+integration does not use that mechanism for circuits: owner decision **I-D1**
+was ruled on 2026-11-05 for the riding shape, because in both lineages of the
+legacy `loxone` domain a circuit's device *was* the controller's device: the
+legacy `.storage` identifiers key a circuit entity's device on the
+**controller**, while the circuit's own `uuidAction` was and is only its
+**entity** unique id (`storage-layout.md` §2 and §3). The code evidence for
+that — which this directory may not point at directly — is in the audit trail,
+`docs/rework/research/01-current-state-audit.md` §4.2-§4.3 and §4.2.1, and the
+ruling's own record is `docs/rework/reports/WP-I.1.md` §12. A circuit entity
+therefore rides `(loxone_miniserver, <controller uuidAction>)` at takeover, and
+a takeover does not create a device per circuit: that is a **device move** for
+taken-over entities, which the takeover contract and `foundation.md` §1.2's
+identity rule forbid without an explicit owner device decision plus a live
+check. The riding shape is itself unobserved on real hardware until `LC-I.I1-1`
+confirms, on the owner's install, that a taken-over circuit really appears on
+the controller's device and reads its area from there. If the owner later wants
+the child shape, it is a deliberate device move with its own ADR and migration,
+not a default this file may assume.
+
+
 Circuits of a controller are **disabled by default**: the entry option that
 creates them ("create sub-controls of a lighting controller") is off for new
 entries, and an entry whose options do not carry the key is read as off. The
@@ -44,8 +68,11 @@ one legacy population that sees circuits on: entries that were migrated from
 entry version 1, which the migration stamped `true` (the three cases are
 pinned in `storage-layout.md` §1, and C.3 must read them from stored data,
 not assume). A circuit's entity name is the
-circuit's own name from the structure file; the shared device is named after
-the controller even when the circuit entity is registered first.
+circuit's own name from the structure file; the device it rides is the
+**controller's** and is named after the controller, even when the circuit
+entity is registered first, so the name stripping of `foundation.md` §2 runs
+against the controller's name and a circuit called "Kitchen Downlight" on the
+"Kitchen Lightcontroller" reads as "Downlight".
 
 ### 1.1 Master circuits and the controller's `BRIGHTNESS`
 

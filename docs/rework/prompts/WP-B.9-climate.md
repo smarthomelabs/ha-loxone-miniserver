@@ -165,7 +165,15 @@ Every record of your domain (`climate`) in
   are asserted behind `LC-I.G11-2` (the gate is in the test marker, not hidden);
   an Eco+ target write is refused naming `LC-A.11-7`; target temperature
   unchanged until read-back.
-- `°F` installation (`msInfo.tempUnit = 1`) → `temperature_unit` °F.
+- `°F` installation (`msInfo.tempUnit = 1`): the entity implements
+  `native_temperature_unit` (°C or °F as the Miniserver reports) and the
+  `native_*` temperature properties hand the device's own unit upward; the
+  test asserts the **`temperature_unit` state attribute** (set by the base
+  class, never by this integration) and the converted state value — not
+  `_attr_temperature_unit`, `_attr_current_temperature` or
+  `_attr_target_temperature`, whose names log a warning today and are gone in
+  2027.11 (`climate.md` §1.5) [D — HA
+  contributors.home-assistant.io/blog/2026/10/08/climate-native-temperature/].
 - IRC v1: mode table round trip.
 - AcControl: mode, fan, swing, hvac_action, target.
 - Fan/swing only appear on an IRCv2 with linked AC controls (fixture

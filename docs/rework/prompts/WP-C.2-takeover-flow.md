@@ -81,8 +81,12 @@ enabled-by-default free, improve it and say so in the report.
 - R8 §2.1 "Disabling vs removing": `async_set_disabled_by(old_id, USER)`
   unloads and re-derives `disabled_by=CONFIG_ENTRY` on the old entities
   (`config_entries.py:2696-2731`).
-- R2 §2.5: `step_id` always passed (mandatory in 2027.5); central abort
-  reasons not duplicated.
+- R2 §2.5: `step_id` always passed on `async_show_form`, `async_show_menu`,
+  `async_show_progress` and `async_external_step` alike (mandatory in 2027.5,
+  deprecated now); central abort reasons not duplicated, and one aborted
+  **explicitly** carries `translation_domain=HOMEASSISTANT_DOMAIN`, because a
+  central abort resolves its text from that domain and not from a local key
+  [D — HA contributors.home-assistant.io/blog/2026/09/28/central-config-flow-abort-reasons/].
 
 ### Code from earlier WPs
 
@@ -191,7 +195,14 @@ Use the C.1 fixtures (`hass_storage`, `load_registries=False`) plus the
 - `integration_discovery` with `legacy_entry_id` → card shows the title,
   confirm works; a second discovery for the same legacy entry is
   de-duplicated (`already_in_progress`).
-- Every `FlowResult` has a `step_id` where HA requires one.
+- Every `FlowResult` carries an explicit `step_id` — on `async_show_form`,
+  `async_show_menu`, `async_show_progress` and `async_external_step` alike,
+  in the options and subentry flows too; "Custom integrations that leave it out
+  log a deprecation warning … In Home Assistant 2027.5.0, `step_id` becomes a
+  required argument" [D — HA
+  contributors.home-assistant.io/blog/2026/10/23/flow-results-require-step-id/],
+  so "where HA requires one" is no longer a test a takeover step can pass by
+  accident.
 - **Non-vacuity proof:** create the entry before disabling the legacy one
   (assert on the order via the legacy entities still in `entity_sources`
   at create time); copy `token` into `data`; drop the smartmacherei check;

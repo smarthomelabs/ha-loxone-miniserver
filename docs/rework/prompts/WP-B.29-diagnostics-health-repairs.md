@@ -68,7 +68,15 @@ Read first: `AGENTS.md`, `.agents/skills/ha-integration-dev/SKILL.md`,
    (`services-and-events.md` §4 lists it as a non-repair) — keep the B.5
    `on_unverified` counter in diagnostics and the log. Every issue passes
    `config_entry_id=`; stale ones are cleared through
-   `ir.async_refresh_issues` (2026.11); **issue tests run on the 2026.11
+   `ir.async_refresh_issues` (2026.11) with an `issue_id_pattern` per key set
+   that wraps the **check**, never `async_forward_entry_setups`; an issue that
+   could not be re-checked this round (Miniserver offline, health key absent)
+   is kept with `ir.async_keep_issue` so it does not blink; where two
+   Miniservers can raise the same kind, the **entry id goes into the
+   `issue_id`** because issues stay keyed by domain + issue id
+   (`services-and-events.md` §4); and **nothing deletes this domain's issues by
+   hand** — `config_entry_id=` issues go with the entry, so there is no cleanup
+   loop in `async_remove_entry` and none in unload; **issue tests run on the 2026.11
    floor venv** (K-58: the 2026.10 bed cannot assert `config_entry_id=`).
 4. **Health sensors** from `/jdev/sys/info` (`health.py`, consumed through
    the import lines B.5 pre-wires into `sensor.py` and `binary_sensor.py`
