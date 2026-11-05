@@ -189,11 +189,66 @@ mistake them for compatibility surface.
 ## 4. Repairs
 
 Repair issues are user-facing and only for problems the owner can fix, with
-`config_entry_id=` on every one (2026.11 rule). **Testability floor (K-58):
-`ir.async_create_issue` grew the `config_entry_id` parameter in Home
-Assistant 2026.11 — the 2026.10 test bed cannot assert it — so every
+`config_entry_id=entry.entry_id` on every one (2026.11 rule). **Testability
+floor (K-58): `ir.async_create_issue` grew the `config_entry_id` parameter in
+Home Assistant 2026.11 — the 2026.10 test bed cannot assert it — so every
 package that raises or adopts an issue (B.29, the takeover packages) runs
 its issue tests against the 2026.11 floor venv (the F.3 switch-over).** The
+following five rules are the whole 2026.11 issue contract, quoted from
+[D — HA contributors.home-assistant.io/blog/2026-10-28/issue-registry-refresh]:
+
+* **An entry-scoped issue belongs to its entry.** "You can now link a repair
+  issue to the config entry it belongs to, by passing the new `config_entry_id`
+  argument … Home Assistant deletes the issue when the config entry is removed,
+  just like it does with the devices and entities of the entry." So
+  `async_remove_entry` contains **no issue cleanup at all** for this
+  integration's own issues — a package that deletes them there is doing work
+  Home Assistant now does, and the takeover's `async_remove_entry` stays
+  token-only. Three consequences the same page spells out: "The config entry
+  must exist. Passing an unknown ID raises `HomeAssistantError`" (raise an
+  issue only while the entry is in the registry, so a pre-setup failure is a
+  `ConfigEntryError`, never an issue for an entry that does not exist yet);
+  "Creating an issue that already exists replaces its `config_entry_id`, also
+  when you leave `config_entry_id` out" (no code may create one of our keys
+  without the argument and thereby unbind it); and "While the config entry is
+  disabled, its issues are hidden from **Repairs**" — which is why the takeover
+  issues of §4 are raised against the **new** entry, not the disabled legacy
+  one.
+* **The issue id still has to be unique in the domain.** "When several config
+  entries can raise the same kind of issue, put the entry ID in the
+  `issue_id`." Every key of the list below is therefore a **prefix** built as
+  `<key>_<entry_id>` whenever more than one Miniserver can raise it (more than
+  one is supported — C.4's `duplicate_uuid_across_miniservers` issue exists for
+  exactly that case). Keys that are structurally hub-bound (`firmware_unsupported`)
+  keep the bare spelling only if B.29 proves a second entry cannot collide —
+  otherwise suffix the entry id and say so in the translation placeholder, not
+  in the key text.
+* **Re-checks refresh, they do not delete-and-recreate.** "The new
+  `ir.async_refresh_issues` deletes only the stale issues"; wrap the check, not
+  the setup — "don't wrap `async_forward_entry_setups`: it does not raise when a
+  platform fails or is retried later, so the refresh would delete issues that
+  were never checked". B.29's health pass runs inside
+  `ir.async_refresh_issues(hass, DOMAIN, issue_id_pattern=…, config_entry_id=…)`
+  with a pattern that matches the keys it owns, and the pattern is a constant in
+  the issue module so a refresh can never reach another package's keys.
+* **What could not be checked is kept, not deleted.**
+  "`ir.async_keep_issue(hass, domain, issue_id)` and `IssuesRefresh.async_keep`
+  keep issues that you could not check, like those of a device that did not
+  answer." A Miniserver that is offline at check time therefore keeps its
+  standing issues (certificate, firmware, message-centre) instead of making them
+  blink; an issue deferred for an entity that is going away uses
+  `ir.async_delete_issue(..., defer_to_refresh=True)`.
+* **The refresh runs in the event loop only** ("The refresh API only works in
+  the event loop"), which fits §1's rule that the health check is B.29's single
+  timer; nothing in a worker thread may refresh.
+
+Legacy-domain issues (an issue whose domain is `loxone`) are **not** covered by
+any of this: they belong to another integration's namespace and to the legacy
+config entry, so C.3 still clears the dropped `auth_failed` by name — that one
+delete is not "manual issue cleanup" of our own issues (the `auth_failed`
+ruling above, C.3's adoption step).
+
+The
 settled key list for issues this integration raises of its own (E-37):
 
 | Issue | When | Raised by |
