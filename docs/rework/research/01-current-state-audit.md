@@ -461,6 +461,59 @@ upstream is already a one-way door (`docs/fork-vs-upstream.md`).
   `light.bedroom_bedroom_light_controller`) and are stored in the registry.
   They survive only if the unique ids match.
 
+### 4.2.1 A `LightControllerV2` circuit has no device of its own (added 2026-11-05)
+
+Added by the WP-I.1 round that took the owner's I-D1 ruling, because
+`docs/provenance/README.md` forbids `docs/spec/` from citing this project by name
+or by `file.py:120`, and the pointers belong in this audit trail instead. Both
+lineages of the legacy domain — the audited fork and upstream PyLoxone — give a
+circuit sub-control the **controller's** device, never one of its own:
+
+* `custom_components/loxone/light.py:278` builds every circuit sub-control with
+  `"lightcontroller_id": light_controller.get("uuidAction")` — the controller's
+  uuid — and `:283` shares the controller's own device payload with it.
+* `lights/switch.py:35-46`, `lights/dimmer.py:45-56` and
+  `lights/colorpickers.py:160-166`: when a light-controller id is present the
+  entity's device is built from it,
+  `device_info_for(config_entry, self._light_controller_id, controller_name, …)`,
+  under comments reading "its device is the controller's device, named after the
+  controller (CORE-26)" and "The device is the **controller's** device: name it
+  after the controller". Upstream carries the same branches at
+  `lights/switch.py:35-44`, `lights/dimmer.py:42-51` and
+  `lights/colorpickers.py:73-82`, and the fork's first commit touching the file
+  (`ce048d8`, 2024-03-16) already reads `identifiers={(DOMAIN,
+  self._light_controller_id)}`. Neither lineage ever had a per-circuit device.
+* `helpers.py:196-207` documents that second argument as the device identifier
+  and derives `identifiers={(DOMAIN, uuid)}` from it (the set itself is built at
+  `:225`).
+* The circuit's own `uuidAction` is only its **entity** unique id
+  (`lights/switch.py:25`) — exactly §4.3's `<sub-control uuidAction>` row and
+  `docs/spec/entities/storage-layout.md` §3. Nothing keys a *device* on it.
+* The project's own oracle says the same. Its pinned
+  `tests/snapshots/entity_names.json` carries
+  `light.kitchen_kitchen_light_controller_ceiling`,
+  `light.kitchen_kitchen_light_controller_counter` and
+  `light.bedroom_bedroom_light_controller_left`: `<area> + <device name = the
+  controller's name> + <circuit's short name>`, which only a device named after
+  the controller can generate. A circuit with a device of its own would read
+  `light.kitchen_ceiling`, and the standalone controls in the same file do read
+  that way (`light.bedroom_standalone_dimmer`, `light.bedroom_eib_dimmer`).
+
+**What this settles for the rewrite.** A taken-over circuit entity's device
+identifier is the controller's, so giving circuits devices of their own is a
+device **move** for taken-over entities rather than a shape choice. That is the
+evidence behind owner decision I-D1 as ruled 2026-11-05:
+`docs/spec/entities/foundation.md` §1.2, `docs/spec/entities/light.md` §1,
+`docs/spec/entities/storage-layout.md` §2/§4, and the ruling's own record in
+`docs/rework/reports/WP-I.1.md` §12.
+
+**Provenance of these line numbers.** They were read by the WP-I.1 reviewer from
+that checkout's working tree (`custom_components/loxone/manifest.json` version
+`1.1.1`), not from the `36ad1c2` commit the rest of this file sits on, and the
+WP-I.1 package itself never opened the legacy checkout (WP-R §3 clean room) and
+does not re-verify them — so treat the numbers as the reviewer's reading of a
+working tree that may since have moved, and the conclusion as the durable part.
+
 ### 4.3 Unique-id formats (registry key = platform `loxone` + domain + unique_id)
 
 | Pattern | Entities |
