@@ -626,11 +626,13 @@ raw-markdown file behind the six posts this round re-read (the door §1 names):
 
 16 distinct citation URLs, 16 answering 200 and 0 not. The set is every URL of this shape in the 25 files of `git diff --name-only main...HEAD` — spec, prompts and this report — not only the ones the fix round edited.
 
-The two hyphenated spellings left in the tree are counter-examples inside
-prose — the citation note of `docs/spec/entities/README.md` and §1 above — and
-are deliberately not links: they show the form that 404s. `probatio.frenck.dev`
-is still not fetched, on purpose: it is an instruction inside a post, not a
-source (§1).
+The two hyphenated **link** spellings left in the tree are counter-examples
+inside prose — the citation note of `docs/spec/entities/README.md` and §1 above
+— and are deliberately not links: they show the form that 404s. The six
+hyphenated dates in the raw-markdown rows above are GitHub **file names**
+(`<date>-<slug>.md`), not site routes, and are correct as written.
+`probatio.frenck.dev` is still not fetched, on purpose: it is an instruction
+inside a post, not a source (§1).
 
 **Finding 2 — §1 of this report.** Rewritten. The cause of the 404s was the
 transcription above, not sandbox egress, and the sentence "the site indexes
