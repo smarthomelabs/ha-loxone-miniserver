@@ -1,0 +1,534 @@
+# WP-I.1 run report — Align the specs and the B/C prompts with Home Assistant 2026.11
+
+| | |
+|---|---|
+| Branch | `wp/I.1-ha-2026-11-alignment` off `main@a103802` — 24 commits plus this report |
+| Worktree | `~/github/wt/I.1/ha-loxone-miniserver`; library sibling `~/github/wt/I.1/aioloxone` detached at `723249e` = library `main` (`scripts/check-aioloxone-ref.sh`: `OK`) |
+| Kind | prose only: `docs/spec/entities/**`, `docs/rework/prompts/WP-B.*`/`WP-C.*`, `LIVE-CHECKS.md`, this report |
+| Not touched | code, tests, `pyproject.toml`, `uv.lock`, CI, protected files (no patch needed), `CHANGELOG.md` (no user-visible behaviour changed — spec/prompt alignment only) |
+| Never done | push, tag, publish, open/comment on an issue or PR; no Miniserver or Home Assistant contact, no `mcp__loxone__*`, no secret in any file or commit message |
+
+Branch left for review with `docs/rework/queue/REVIEW-template.md`.
+
+## 1. Sources: reachability, and what it cost
+
+Every individual blog URL named by the package **answers 404 from this
+sandbox** — `https://www.home-assistant.io/blog/2026-11-04/release-202611`
+(and the trailing-slash and `index.html` variants), and every
+`https://contributors.home-assistant.io/blog/…` post including
+`2026-10-22/child-devices`. The URLs themselves are right: the site indexes
+link exactly those slugs (`/blog/2026-10-22/child-devices/` in the contributors
+blog index), and the release page's own `<link rel="canonical">` is
+`https://www.home-assistant.io/blog/2026-11-04/release-202611/`. What is
+reachable here is the index, `/latest-release-notes/` (title
+"2026.11: A lot in store!") and `/integrations/marketplace/`, not the post
+pages. So each rule below was read from the same content through another door:
+
+* contributor developer posts → the site's own content files,
+  `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/<date>-<slug>.md`
+  (all 15 posts the package lists, plus `2026-10-08-water-heater-native-temperature`
+  and the two device-registry follow-ups);
+* the 2026.11 release notes → `https://www.home-assistant.io/atom.xml` (the
+  full post body is in the entry) and `/latest-release-notes/`;
+* the category list → core's generated
+  `homeassistant/generated/integration_categories.json` (28 categories, the
+  file the categories page reads);
+* the Marketplace requirements → `https://www.home-assistant.io/integrations/marketplace/` (200).
+
+All of it is untrusted input (skill `untrusted-input`): read as documentation,
+quoted, never executed. One example of why: the Probatio post tells a reader to
+point an AI assistant at `https://probatio.frenck.dev/llms.txt`. That is
+content, not an instruction; nothing was fetched from it.
+
+**No rule in this report is invented.** Where a source could not be read at
+all, the item says so; nothing had to be.
+
+## 2. Item by item
+
+### 1. `DeviceInfo` is a dataclass — done
+
+Rule quoted: "`DeviceInfo` and `ChildDeviceInfo` are no longer `TypedDict`s.
+They are dataclasses with typed fields, which are read and written as
+attributes" and "A field which has not been set reads as `UNDEFINED`, where
+`.get()` returned `None` … Note that `UNDEFINED` is truthy, so test it
+explicitly" — https://contributors.home-assistant.io/blog/2026-10-13/device-info-class/
+
+* `docs/spec/entities/foundation.md:50` (`DeviceInfo(...)`, attribute access,
+  no `DeviceInfo({...})`/`info["name"]`/`.get()`/`.update()`/`.copy()`, non-field
+  keys raise), `:60` (unset = `UNDEFINED`, tests assert `is UNDEFINED` never
+  `is None`, assigning `UNDEFINED` clears, only set fields reach the registry),
+  `:66` (`as_dict()` whenever a device info is stored, pushed or diagnosed),
+  `:71` (`async_get_or_create_from_info` / `async_get_or_create_child_from_info`,
+  never unpacked), deprecated field list never used.
+* `docs/rework/prompts/WP-B.3-entry-runtime-harness.md:71` (hub rule spelled
+  out with the test form), `WP-B.5-registry-and-entity.md:218-237`
+  (`devices.py` returns dataclasses; `is UNDEFINED` assertions; `as_dict()`).
+* Nothing in `docs/spec` or any B/C prompt still showed the dict shape — the
+  package's own grep was already empty before this branch (see §8).
+
+### 2. Child devices — done, as owner decision I-D1
+
+Rules quoted: "The two ends of a `via_device` link are **separate physical
+products**" / "The parts of a child-device relationship are **one physical
+product**" / "Inherits its parent's area unless it is given an area of its own"
+/ "Is deleted when its parent is deleted, and disabled when its parent is
+disabled" / "There is deliberately no `via_device_id`, `connections`,
+`manufacturer`, `model`, or firmware parameter" / "that device is **converted to
+a child device in place, keeping its ID**" / rejected "if the same config entry
+already registered the device as a main device since the entry was set up" /
+"You can achieve it indirectly by **removing the child device and then
+recreating it as a main device**" —
+https://contributors.home-assistant.io/blog/2026-10-22/child-devices/
+
+* **Ruling written into `docs/spec/entities/foundation.md:106-148`**: hub = main
+  device; Extensions/Tree/Air = `via_device_id` the hub; a control = main device
+  `via_device_id` the hub; **a sub-control that is part of one control**
+  (`LightControllerV2` circuit, intercom part, meter register if ever modelled
+  as a device) = **child device** of its control; a window-monitor contact stays
+  a main device because each contact is its own physical product (the post's
+  own test); a sub-entity that is only a state still gets no device. Area
+  inheritance means the §1.4 area pass runs on the parent only. Marked owner
+  decision **I-D1** with the alternative and its cost (§3).
+* **Takeover half in `docs/spec/entities/storage-layout.md:134` (§2) and `:425`
+  (§4)**: a part is adopted as a child **only where the identifiers stay
+  identical** (the post's migration rule), the parent move precedes the child
+  adoption, a part whose identifiers would change is left as a `via_device`
+  device and becomes a `takeover_review` finding, and a rollback must name the
+  delete-and-recreate because the device id changes.
+* Prompts: `WP-B.5-registry-and-entity.md:10` (I-D1 next to D13, with the
+  unanswered default), `:218-232` (`circuit_device_info` → `ChildDeviceInfo`,
+  parent first, `async_get_or_create_child_from_info`), `:336-343` (device tests);
+  `WP-B.6-light.md:225` (circuits take their device shape from B.5, never build
+  one here); `WP-B.25-dynamic-stale-devices.md:208` (parts go with the parent;
+  never re-register a removed part as a main device);
+  `WP-C.3-adoption-engine.md:140-160` (step 3b, with the "Can't move device …:
+  it has child devices" re-run case).
+* Live check for the area behaviour: **`LC-I.I1-1`** (§4).
+
+### 3. Climate `native_*` — done
+
+Rules quoted: "The `temperature_unit` state attribute … It's set by the
+`ClimateEntity` base class and can't be overridden by integrations" / "The old
+names keep working, but implementing them, setting the `_attr_` attributes or
+reading them logs a warning. Support for the old names will be removed in Home
+Assistant Core 2027.11" / "`min_temp`, `max_temp` and `target_temperature_step`
+are not renamed, and are still specified in the native unit" —
+https://contributors.home-assistant.io/blog/2026-10-08/climate-native-temperature/
+
+* `docs/spec/entities/climate.md:269-285`: names the four `native_*`
+  properties plus `native_temperature_unit`, says the state attribute is
+  base-class-owned and asserted, not set, keeps `min_temp`/`max_temp`/
+  `target_temperature_step`, and forbids `_attr_temperature_unit` /
+  `_attr_current_temperature` in a test.
+* `docs/rework/prompts/WP-B.9-climate.md:168-177`: the °F test row rewritten to
+  assert the state attribute and the native value.
+* `water_heater`: the same rename landed for that domain
+  (`2026-10-08-water-heater-native-temperature`), and this integration has no
+  `water_heater` platform — recorded in `climate.md` §1.5 so nobody goes looking.
+
+### 4. Repairs — done
+
+Rules quoted: "You can now link a repair issue to the config entry it belongs
+to … Home Assistant deletes the issue when the config entry is removed" / "If
+your integration has code that deletes those issues when the entry is removed,
+you can drop it" / "The config entry must exist. Passing an unknown ID raises
+`HomeAssistantError`" / "When several config entries can raise the same kind of
+issue, put the entry ID in the `issue_id`" / "The new `ir.async_refresh_issues`
+deletes only the stale issues" / "don't wrap `async_forward_entry_setups`" /
+"`ir.async_keep_issue(hass, domain, issue_id)` … keep issues that you could not
+check" / "The refresh API only works in the event loop" —
+https://contributors.home-assistant.io/blog/2026-10-28/issue-registry-refresh/
+
+* `docs/spec/entities/services-and-events.md:195-247`: §4 now carries the five
+  rules with their quotes, the no-manual-cleanup consequence for
+  `async_remove_entry`, the entry-id-in-issue-id rule, and the carve-out that
+  **legacy-domain** issues (the dropped `auth_failed`) are outside all of it —
+  which is why C.3 still clears that one by name.
+* `docs/rework/prompts/WP-B.29-diagnostics-health-repairs.md:71-79` (pattern
+  per key set, wrap the check, `async_keep_issue`, entry id in the id, no hand
+  deletes), `WP-B.3-entry-runtime-harness.md:179-183` (no issue cleanup in
+  `async_remove_entry`), `WP-C.4-finish-rollback-rekey.md:140-161` (the three
+  details plus the two-Miniservers assertion), `WP-C.3-adoption-engine.md:186-192`
+  (`takeover_review`/`takeover_finish` bound to the **new** entry, because
+  "While the config entry is disabled, its issues are hidden from **Repairs**").
+* The CG-3 redaction rule is untouched.
+
+### 5. Flows — done
+
+Rules quoted: "Custom integrations that leave it out log a deprecation warning
+… In Home Assistant 2027.5.0, `step_id` becomes a required argument"
+(https://contributors.home-assistant.io/blog/2026-10-23/flow-results-require-step-id/);
+"While it is hidden, it is not required and its value is not saved"
+(https://contributors.home-assistant.io/blog/2026-10-21/form-fields-visible/);
+"`import voluptuous as vol` still works … **Error messages are worded
+differently.** If your tests assert on validation error text, they may need
+updating" (https://contributors.home-assistant.io/blog/2026-09-30/probatio-validation-engine/);
+"When an abort uses the central translation domain, the frontend resolves the
+reason from that domain and does not use a local key"
+(https://contributors.home-assistant.io/blog/2026-09-28/central-config-flow-abort-reasons/).
+
+* `docs/rework/prompts/WP-B.4-config-flow.md:34-49` (conditional fields with
+  `visible={"field": …, "value": …}` for the TLS-only fields; hidden means not
+  required and not saved, so readers fall back to the documented default),
+  `:226-231` (the matching test), `:280-295` (`step_id` on all four result
+  helpers, Probatio: assert the error **key**, never validator text).
+* **About "Remote Connect fields"**: this integration's flow has no
+  connection-type choice — `storage-layout.md` §1 stores host/port/username/
+  password/`verify_ssl` and the library's Remote Connect support is
+  transport-internal (`camera.md` §2 keeps the cloud host name in the library).
+  The package's wording is an example ("e.g."), so the rule was applied to the
+  choice that exists (plain HTTP vs TLS) and B.4 now says what to do if a
+  connection-type selector is ever added, naming Remote Connect as **not** this
+  package's scope rather than inventing a feature.
+* `WP-C.2-takeover-flow.md:84-89` and `:198-205` (explicit `step_id` everywhere,
+  central aborts carry `translation_domain=HOMEASSISTANT_DOMAIN`); the same rule
+  in `WP-B.4-config-flow.md:185-193`.
+
+### 6. Config entry functions return `None` — verified, nothing to change
+
+Rule quoted: "All core integrations now return `None` from these functions. A
+`return False` became a raised `ConfigEntryError` … For unloading, use the new
+`async_unload_platforms_or_raise`" —
+https://contributors.home-assistant.io/blog/2026-10-23/config-entry-methods-return-none/
+
+The package's own grep (`return (True|False)`) still returns one line only,
+`WP-B.4-config-flow.md:107`, and that is `def _takeover_available(self) ->
+bool: return False` — an internal predicate, not an entry function. `WP-B.3`
+already says "all returning `None` and raising on failure (R2 §2.5, 2026.11)"
+and its "Depends on" already forbids a bool stopgap; `WP-B.4:219` already
+patches `async_setup_entry` with `return_value=None`; C.1–C.4 contain no
+`bool` return at all (grep over all four files: no match). One leftover hedge
+was removed: `WP-B.3-entry-runtime-harness.md:170-174` said "or the equivalent
+current API" next to `async_unload_platforms_or_raise`; 2026.11.0 is final, so
+the line now says what it raises instead of offering an escape.
+
+### 7. Manifest `categories` — decision written, manifest edit named as B.30
+
+Rules quoted: "Every integration in core lists one to three categories in the
+`categories` key" / "For a custom integration, it's optional. Hassfest only
+warns about a category it doesn't know" / "Picking them comes down to one
+question: what is this, and where would someone look for it? A thermostat brand
+is Climate, even when it also creates sensors and switches" —
+https://contributors.home-assistant.io/blog/2026-10-20/integration-categories/;
+the list itself is core's `homeassistant/generated/integration_categories.json`
+(*Hubs & protocols*: "Smart home hubs and radio protocols that each bring in
+many kinds of devices", subcategories `building_automation`,
+`smart_home_hubs`, `wireless_protocols`).
+
+* `docs/spec/entities/README.md:136-141` — owner decision **I-D2** with the
+  default (`hubs_protocols.building_automation`, then
+  `hubs_protocols.smart_home_hubs`), the reason, the alternative (platform
+  categories such as `lighting.lighting_systems`, `climate`,
+  `energy.meters_monitoring`) and why the post's own counter-example argues
+  against it, and the consequence (discovery only; never stored data).
+* **The manifest edit is named in `docs/rework/prompts/WP-B.30-release-gate.md:81-92`
+  and `:153`** — B.30, not B.3, because the category only earns its keep at the
+  Marketplace submission C.10 files, and B.30 already runs hassfest. C.10's
+  submission checklist points back at I-D2
+  (`WP-C.10-release-and-announcements.md:91-112`).
+
+### 8. Entity naming — done in the shared spec; platform rows already correct
+
+Rules quoted: "Cards, badges, and rows on dashboards that don't have a name set
+now show the device name followed by the entity name, instead of the friendly
+name" / "If an entity represents the main function of its device, turn on Main
+entity of the device in its settings, and it goes by the name and the area of
+the device" / "Templates: The friendly_name attribute is planned for
+deprecation. Use `entity_name()`, `device_name()`, and `area_name()` to build
+the name you need" —
+https://www.home-assistant.io/blog/2026-11-04/release-202611/
+
+* `docs/spec/entities/foundation.md:268-286`: names are composed at render time
+  (which is *why* entity names stay short and why the main entity is
+  `name=None`), the same on a child device, and a new rule that nothing reads
+  or produces `friendly_name` — a name in a test, diagnostic, review finding or
+  example is built from the entity and device name (the template helpers in any
+  example).
+* Checked every platform spec's naming rows against it: `alarm_control_panel.md:17`,
+  `button.md:15`, `climate.md:28` and `:371`, `cover.md:17`, `event.md:196`,
+  `fan.md:7`, `light.md:46`, `media_player.md:25`, `number.md:13-15`,
+  `select.md:12`, `sensor.md:629`, `text.md:11`, `weather.md:29` — all already
+  short-name/`translation_key` rows with the main entity unnamed, so **no
+  platform file needed an edit**. `friendly_name` appeared nowhere in
+  `docs/spec` or any B/C prompt before this branch (grep: no match).
+
+### 9. Camera two-way audio — optional follow-up, gated
+
+Rules quoted: "Set the new `camera_entity_capabilities` property to a
+`CameraEntityCapabilities` instance with `two_way_audio` as `True`" / "The
+camera streams over WebRTC, natively or through a WebRTC provider like go2rtc.
+Two-way audio is not available over HLS" —
+https://contributors.home-assistant.io/blog/2026-10-24/camera-two-way-audio/
+
+* `docs/spec/entities/camera.md:151-166` (§5) + `:178` (§6 row): the capability
+  stays at its default, because our entity is a proxied MJPEG view with `STREAM`
+  deliberately absent; declaring it would open a microphone against a stream
+  that cannot carry audio back.
+* `docs/rework/prompts/WP-B.22-camera-image.md:189-202`: an explicit **optional
+  follow-up, never required scope**, opened only by `LC-I.I1-2` and only
+  together with the WebRTC path it proves.
+
+### 10. Energy — derivation is Home Assistant's job — done
+
+Rule quoted: "Add an individual device, a solar panel, or your home consumption
+with only a power sensor, and when you save, Home Assistant offers to derive the
+energy sensor from it, or to reuse one you derived from the same sensor earlier"
+— https://www.home-assistant.io/blog/2026-11-04/release-202611/
+
+* `docs/spec/entities/sensor.md:176-192`: Loxone's own energy registers stay our
+  own frozen sensors (the takeover and `§3a` key on those entity ids); a
+  power-only meter or EFM node stays a power sensor; **no integration-side sum**
+  and no `total_increasing` sensor fed from a power state.
+* `docs/rework/prompts/WP-B.12-sensor-energy.md:85-95`: the same split as a goal
+  item, plus one sentence in `docs/integration.md` naming the option for the
+  owner (B.12's documentation step).
+* The same release offers the derivation for a **flow** sensor (gas, water) too;
+  the rule as written covers it (nothing hand-summed), noted in §7.
+
+### 11. Restore state and `DeviceEntry.config_entries` — grep done, nothing to fix, one clarification
+
+Rules quoted: "As a consequence, `RestoreStateData.last_states` has been
+removed … Integrations which restore state by extending `RestoreEntity` … are
+not affected"
+(https://contributors.home-assistant.io/blog/2026-10-06/restore-state-last-states-removal/);
+"they now report at runtime: core and core integrations raise `RuntimeError`,
+custom integrations log a warning … Use `DeviceEntry.config_entry_id` and
+`DeviceEntry.config_subentry_id` instead … until Home Assistant Core 2027.10"
+(https://contributors.home-assistant.io/blog/2026-09-15/device-entry-config-entries-deprecation/).
+
+* Grep over `docs/spec` **and every** `WP-B.*`/`WP-C.*` prompt:
+  `last_states|RestoreStateData|async_get_last_state|\.config_entries\b` →
+  after this branch the only hits are the two new prohibitions
+  (`foundation.md:204-212`, `WP-B.5:234`, `WP-C.1:92-103`) plus
+  `hass.config_entries.*` manager calls and the *storage file names*
+  `core.config_entries`. There is no `RestoreEntity` anywhere in this
+  integration, so the removal touches nothing.
+* `docs/spec/entities/foundation.md:204-212`: read a device's entry as
+  `DeviceEntry.config_entry_id`; use `async_get_device_and_config_entry_for_domain()`
+  rather than looping; the properties are never read.
+* `docs/rework/prompts/WP-C.1-takeover-fixtures-and-reader.md:92-103`: the
+  fixtures keep the stored `config_entries` **field** ("computed internally
+  without reporting" — the WebSocket/storage surface is unchanged) while no
+  helper may expose the deprecated **property**, and no code reads stored
+  restore state through the removed attribute.
+
+### 12. Entity lifecycle hooks — done, with the "only if a rule needs it" gate
+
+Rules quoted: "Unlike `async_added_to_hass`, the hook also runs for adds which
+will be aborted"; it "must not rely on `entity_id` or `registry_entry`";
+cleanup registered with `async_on_remove`, "which is called both when an add is
+aborted and when a successfully added entity is removed"; overriding
+`add_to_platform_start` is "an implementation detail of the entity platform
+helper"; "Custom integrations which implement `async_prepare_to_add_to_hass`,
+`async_added_to_hass` or `async_will_remove_from_hass` need to opt in to
+in-place `entity_id` changes by implementing `async_entity_id_changed`",
+fallback removed in 2027.11 —
+https://contributors.home-assistant.io/blog/2026-10-12/new-entity-lifecycle-hooks/
+
+* `docs/rework/prompts/WP-B.5-registry-and-entity.md:47-63`: `LoxoneEntity`
+  implements `async_entity_id_changed` **because it implements
+  `async_added_to_hass`** (that is the opt-in the post requires), and
+  `async_prepare_to_add_to_hass` is named as the only sanctioned pre-add hook —
+  with the finding that **no rule of `foundation.md` needs it today**, so B.5
+  implements it only if a rule it is given actually does, and says which.
+
+### 13. Marketplace replaces HACS — done, `hacs.json` kept on purpose
+
+Rules quoted: "With this release, HACS becomes part of Home Assistant as the
+new Marketplace" / "The HACS installer stops at Home Assistant 2026.11, so a
+separate HACS installation is no longer possible on this version" / "Every
+project you install gets an 'update entity' … Updates still need a restart for
+now" (https://www.home-assistant.io/blog/2026-11-04/release-202611/); and from
+the Marketplace documentation
+(https://www.home-assistant.io/integrations/marketplace/): "A custom repository
+must meet the same requirements as the repositories in the catalog: — It is a
+**public repository on GitHub**. — It includes a **`hacs.json`** file that
+describes it. Most community projects already have one. — It holds an
+integration, dashboard, theme, or template and uses the folder structure
+required for its content type." plus "To add a custom repository, connect
+GitHub", "After you update an integration, restart Home Assistant to apply the
+update" and "Not every project is in the catalog. To add one that is missing,
+select **Add from link** and enter its repository URL."
+
+* So `hacs.json` is **kept** — the documentation the release notes point
+  publishers at still requires it as the descriptor; nothing read says
+  otherwise. `WP-C.10` keeps its `hacs.json` steps and says why in the
+  submission checklist.
+* `docs/rework/prompts/WP-C.10-release-and-announcements.md`: title `:1`
+  ("`hacs/default`" → "Marketplace submission"), `:26-32` (the R8 §5 checklist
+  predates 2026.11; the two authoritative URLs named), `:56-64` (beta install:
+  **a private repository cannot be added at all** — the GitHub connection "can
+  read only the public information"; update entity + restart step), `:87-88`
+  (release-day order: catalog submission, not `hacs/default` PR), `:91-112`
+  (`marketplace-submission.md`, the three Marketplace requirements, the I-D2
+  row, Add-from-link for the meantime), `:133-144` (`09-install-text.md`, the
+  one install blurb README/docs/forum copy: Settings → Marketplace, or Add from
+  link; install lands "straight in its setup flow, without a restart", an
+  update still needs one; never tells anyone to install HACS), `:165-169`
+  (out-of-scope line).
+* B.1's CI still runs the HACS action — that action still exists and the
+  categories post says it "warns when the key is missing, and fails on an
+  unknown category", so B.1 (already merged) was left alone.
+
+## 3. Owner decisions
+
+| Id | Default the specs are now written to | Alternative | Consequence | Where |
+|---|---|---|---|---|
+| **I-D1** child devices | a sub-control that is part of one control is a **child device** of its control; extensions and controls stay `via_device_id` the hub | keep `via_device_id` everywhere, as today | **child devices cannot be undone**: turning one back needs delete + recreate, which drops the device id, its area placement and its device automations. Deciding after a release is a breaking change on existing installs; deciding before B.5 costs one device-model rule. It also needs the area answer `LC-I.I1-1` | `foundation.md` §1.2, `storage-layout.md` §2/§4, `README.md` I-D1 row, `WP-B.5` owner row + ADR |
+| **I-D2** manifest category | `hubs_protocols.building_automation` + `hubs_protocols.smart_home_hubs` (single slug if hassfest or the catalog refuses two subcategories of one category) | `lighting.lighting_systems` / `climate` / `energy.meters_monitoring` | the post's own example ("A thermostat brand is Climate…") argues against the alternative: a Miniserver is lighting *and* climate *and* shading *and* security, so platform categories hide it from the people who search for building automation. Categories change discovery only — no stored data, cheap to revise | `README.md` I-D2 row; manifest edit owned by **B.30** |
+
+Both are marked as awaiting the owner everywhere they appear; neither was
+decided by this package.
+
+## 4. Live checks filed (`LIVE-CHECKS.md`, new "WP-I.1" section)
+
+* **`LC-I.I1-1`** — child devices: does a part inherit the area of its
+  **taken-over** parent, keep an explicit area across reload and restart, and
+  stay untouched by the §1.4 area pass? Non-blocking for code, blocking for
+  owner trust; it is what the I-D1 default rests on.
+* **`LC-I.I1-2`** — intercom: can it receive audio back over a stream Home
+  Assistant uses (WebRTC, Labs preview, HTTPS)? Gates B.22's optional
+  two-way-audio follow-up; 1.0 ships the default.
+
+Both are entries only — no agent observed anything, and neither may be run by
+an agent (AGENTS.md rule 1). `docs/spec/entities/README.md:86` lists the family
+and says why these two are not counted in the 30 `[I]` rows.
+
+## 5. Every prompt touched
+
+`WP-B.3`, `WP-B.4`, `WP-B.5`, `WP-B.6`, `WP-B.9`, `WP-B.12`, `WP-B.22`,
+`WP-B.25`, `WP-B.29`, `WP-B.30`, `WP-C.1`, `WP-C.2`, `WP-C.3`, `WP-C.4`,
+`WP-C.10`. Spec files: `foundation.md`, `storage-layout.md`, `README.md`,
+`climate.md`, `services-and-events.md`, `camera.md`, `sensor.md`. Plus
+`LIVE-CHECKS.md` and this report. Each prompt kept its structure; only the
+lines the items above touch were changed.
+
+## 6. Not done here, and requests
+
+* **RUN cards**: the package asks for the RUN cards of B.9, B.29, B.3 and C.4.
+  `RUN-B.9`, `RUN-B.29`, `RUN-B.3`, `RUN-B.4`, `RUN-C.4` were grepped for
+  `temperature_unit|current_temperature|config_entry_id|refresh_issues|delete_issue|step_id|DeviceInfo|via_device|child`:
+  **no match** — the cards delegate every rule to their prompt and restate no
+  API, so there is nothing to correct. `docs/rework/queue/**` is also outside
+  this package's owned file set (WP-I.1/I.2 split), so no card was edited and
+  none needs it.
+* **Requests to WP-I.2**: none. Nothing in this package needs `pyproject.toml`,
+  `uv.lock`, `.github/workflows/**`, `tests/**` or `docs/development.md`. The
+  one version-floor statement this branch leans on (issue tests on the 2026.11
+  floor venv, K-58) was already in `services-and-events.md` §4 and B.29.
+* **Request to the owner (no patch filed)**: `AGENTS.md`'s deprecation calendar
+  says `DeviceEntry.config_entries` is removed in 2027.8–9. For **this**
+  integration the correct horizon is 2027.10 ("a custom integration keeps
+  working with a logged warning until Home Assistant Core 2027.10"). The
+  calendar row is not wrong for core and no agent action changes because of
+  it, so no `proposed-patches/` entry was filed; say the word and it becomes
+  one.
+* **`CHANGELOG.md` `## Unreleased` untouched** — spec and prompt alignment with
+  no user-visible behaviour change, per the package's rule.
+* **`docs/integration.md`**: the energy-derivation sentence and the install
+  blurb are named as B.12's and C.10's deliverables (their prompts now say
+  so); this package does not own that file.
+* **Not verified by a reviewer yet**: this is a self-report; the branch needs
+  the `REVIEW-template.md` pass. No tests were added, so there is no
+  non-vacuity proof to give — the package adds no test and no code (its own
+  Verification block is a meta run plus a grep, §8).
+
+## 7. What 2026.11 has that the package list missed
+
+1. **`DeviceInfo.as_dict()` is mandatory wherever a device info is serialised**
+   ("orjson … writes every unset field as `0`") — this touches B.29 diagnostics
+   and the C.3 snapshot, not just entity code. Now in `foundation.md` §1.2.
+2. **Two new registration calls**: `async_get_or_create_from_info` and
+   `async_get_or_create_child_from_info` replace unpacking a device info into
+   `async_get_or_create`. Not in the package list; needed by B.3/B.5/C.3.
+3. **Child devices landed in 2026.9, not 2026.11** ("Child devices are
+   available since Home Assistant Core 2026.9"); what 2026.11 adds is the
+   dataclass. Relevant because our floor venv is 2026.10 — the shape is already
+   available there.
+4. **`UNDEFINED` itself is deprecated in 2026.12** in favour of `Undefined`
+   (https://contributors.home-assistant.io/blog/2026-11-01/undefined-helper/).
+   Item 1 tells every test to assert `is UNDEFINED`, so the next floor bump
+   renames that identifier; now noted in `foundation.md` §1.2 and B.5 so nobody
+   "fixes" it with a truthiness test.
+5. **`DeviceEntry.config_entries` grace ends 2027.10 for custom integrations**,
+   two releases later than the 2027.8 the AGENTS.md calendar row gives (§6).
+6. **Child devices are one level deep** and are deleted/disabled with the parent
+   — two constraints that shape B.25's stale sweep and C.3's move order; both
+   are now written down (B.25, C.3 step 3b).
+7. **The naming change keeps the old name as a voice alias and in
+   `friendly_name` until the name changes** — useful for the takeover story in
+   C.9's migration guide and C.10's announcement texts; not written into those
+   prompts because the package scoped item 8 to the naming rows and template
+   examples. Flagged for whoever runs C.9.
+8. **The Energy derivation also covers flow sensors** (gas, water), not only
+   power sensors — same rule, wider surface; noted under item 10.
+9. **`ir.async_delete_issue(..., defer_to_refresh=True)`** is the fourth new
+   repairs primitive (for an entity removed during a reload that may create the
+   issue again); included in `services-and-events.md` §4.
+10. **The water heater domain had the same native rename** — irrelevant here
+    (no `water_heater` platform) and recorded so in `climate.md` §1.5.
+11. **`hacs/default` is gone but the HACS *action* is not**: it still lints
+    `hacs.json` and the categories key, which is why B.1's CI row was left
+    alone rather than "modernised".
+
+## 8. Verification (package block, run with `--frozen`)
+
+```
+$ uv sync --frozen
+Checked 162 packages in 4ms
+
+$ uv run --frozen pytest tests/meta -q
+TOTAL                                                   36     14      0      0    61%
+1 file skipped due to complete coverage.
+30 passed in 0.43s
+
+$ uv run --frozen prek run --all-files
+check yaml...............................................................Passed
+check json...............................................................Passed
+check toml...............................................................Passed
+check for broken symlinks................................................Passed
+check for added large files..............................................Passed
+detect private key.......................................................Passed
+fix end of files.........................................................Passed
+trim trailing whitespace.................................................Passed
+ruff check...............................................................Passed
+ruff format..............................................................Passed
+Detect hardcoded secrets..................................................Passed
+mypy --strict............................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG).....Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4).......Passed
+guard parity (scripts/guard/* against PARITY.sha256)......................Passed
+agent files in sync with AGENTS.md........................................Passed
+agent files meta test....................................................Passed
+pytest (fast subset, no network)..........................................Passed
+
+$ grep -rnE 'device_info\[|\.get\("name"\)|"identifiers":|_attr_current_temperature|_attr_target_temperature|_attr_temperature_unit|last_states|return (True|False)' docs/spec docs/rework/prompts/WP-[BC].*.md
+docs/spec/entities/climate.md:285:  entity, never a `_attr_temperature_unit` or `_attr_current_temperature`.
+docs/rework/prompts/WP-B.4-config-flow.md:107:     bool: return False`; `LoxoneConfigFlow` inherits it and turns
+docs/rework/prompts/WP-B.9-climate.md:173:  `_attr_temperature_unit`, `_attr_current_temperature` or
+docs/rework/prompts/WP-B.9-climate.md:174:  `_attr_target_temperature`, whose names log a warning today and are gone in
+docs/rework/prompts/WP-C.1-takeover-fixtures-and-reader.md:101:  `RestoreStateData.last_states` — that attribute is removed in 2026.11 and
+```
+
+Every remaining hit is either a line that **forbids** the old way
+(`climate.md:285`, `WP-B.9:173-174`, `WP-C.1:101`) or a legitimate boolean
+helper (`WP-B.4:107`, `_takeover_available() -> bool`, not a config-entry
+function). No protected file was modified (the `protected files` hook passed on
+the whole tree), and `git status --short` is empty on this branch's tip.
+
+Also run: `scripts/check-aioloxone-ref.sh` →
+`OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/I.1/aioloxone at 723249e… == …/aioloxone@main`.
+
+## 9. Commits
+
+`docs(spec)`: device rules for the device model · I-D1/I-D2 and the tag legend ·
+climate `native_*` · repairs tied to the entry · two-way audio gate · energy
+derivation. `docs(B.*)`: B.3 device info + no issue cleanup · B.4 conditional
+fields and validator text · B.5 device model and lifecycle hooks · B.6/B.25
+child-device consequences · B.9 temperature test · B.12 power-only meter · B.22
+optional follow-up · B.29 repairs · B.30 manifest categories. `docs(C.*)`: C.4
+issue refresh · C.3 child adoption order · C.1 stored field vs property ·
+C.2 `step_id` · C.10 Marketplace. `docs(live-checks)`: LC-I.I1-1, LC-I.I1-2.
+Then the sentinel heads-up, the unload hedge, the central translation domain,
+and this report. No commit carries an AI attribution trailer or a
+`Signed-off-by`; nothing was pushed or tagged.
