@@ -279,7 +279,7 @@ check, not a side effect of any other question.
   them logs a warning. Support for the old names will be removed in Home
   Assistant Core 2027.11", and `min_temp`, `max_temp` and
   `target_temperature_step` are **not** renamed and stay in the native unit
-  [D — HA contributors.home-assistant.io/blog/2026-10-08/climate-native-temperature].
+  [D — HA contributors.home-assistant.io/blog/2026/10/08/climate-native-temperature/].
   A test for a °F installation therefore reads the
   `temperature_unit` attribute off the state and the `native_*` value off the
   entity, never a `_attr_temperature_unit` or `_attr_current_temperature`.

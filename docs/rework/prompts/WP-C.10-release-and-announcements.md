@@ -28,7 +28,7 @@ Assistant 2026.11, where HACS became the built-in Marketplace** — where the tw
 disagree, follow
 [`home-assistant.io/integrations/marketplace`](https://www.home-assistant.io/integrations/marketplace/)
 and the 2026.11 release notes
-[`home-assistant.io/blog/2026-11-04/release-202611`](https://www.home-assistant.io/blog/2026-11-04/release-202611/),
+[`www.home-assistant.io/blog/2026/11/04/release-202611/`](https://www.home-assistant.io/blog/2026/11/04/release-202611/),
 and say which one a checkbox came from.
 
 ## Goal
@@ -139,7 +139,7 @@ agent.
      "The HACS installer stops at Home Assistant 2026.11, so a separate HACS
      installation is no longer possible on this version" [D — HA
      home-assistant.io/integrations/marketplace and
-     home-assistant.io/blog/2026-11-04/release-202611]. Draft the text here;
+     www.home-assistant.io/blog/2026/11/04/release-202611/]. Draft the text here;
      the `README.md` edit itself is a docs-package change, not this file's —
      C.10 hands the text over and names where it goes.
    Positioning from R6 §7, names per proposal §8 ("Loxone Miniserver",

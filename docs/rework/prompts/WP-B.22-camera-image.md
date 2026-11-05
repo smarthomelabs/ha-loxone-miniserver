@@ -191,7 +191,7 @@ camera may declare two-way audio —
 "`_attr_camera_entity_capabilities = CameraEntityCapabilities(two_way_audio=…)"
 — and the frontend offers it only when the entity declares it **and** the
 stream is WebRTC and the user enabled the Labs preview, over HTTPS
-[D — HA contributors.home-assistant.io/blog/2026-10-24/camera-two-way-audio].
+[D — HA contributors.home-assistant.io/blog/2026/10/24/camera-two-way-audio/].
 This WP ships the default (`two_way_audio` false) and says nothing more.
 Open the follow-up **only** if `LC-I.I1-2` (filed, `LIVE-CHECKS.md`) shows the
 intercom receiving audio back over a stream Home Assistant actually uses, and

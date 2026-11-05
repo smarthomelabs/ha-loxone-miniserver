@@ -86,7 +86,7 @@ The phase-2 exit gate, made executable:
    "one to three categories"; for a custom integration the key is optional and
    "Hassfest only warns about a category it doesn't know", so a rejected value
    cannot fail the build but is worthless in the catalog) [D — HA
-   contributors.home-assistant.io/blog/2026-10-20/integration-categories].
+   contributors.home-assistant.io/blog/2026/10/20/integration-categories/].
    Record which form ran, run the hassfest step of the Verification block, and
    if the owner answered I-D2 differently, use that answer and write the choice
    back into the spec's I-D2 row.

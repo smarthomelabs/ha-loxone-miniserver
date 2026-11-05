@@ -60,7 +60,7 @@ that every platform WP is "data plus a thin entity class":
    `async_will_remove_from_hass` need to opt in to in-place `entity_id` changes
    by implementing `async_entity_id_changed`" and the remove-and-re-add fallback
    goes in 2027.11 [D — HA
-   contributors.home-assistant.io/blog/2026-10-12/new-entity-lifecycle-hooks].
+   contributors.home-assistant.io/blog/2026/10/12/new-entity-lifecycle-hooks/].
 3. **Command path** (`commands.py`): one decorator/helper through which
    every write goes: awaits the library's `CommandResult`, maps
    `aioloxone` errors to translated `HomeAssistantError` /

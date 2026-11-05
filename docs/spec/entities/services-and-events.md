@@ -195,7 +195,7 @@ Home Assistant 2026.11 — the 2026.10 test bed cannot assert it — so every
 package that raises or adopts an issue (B.29, the takeover packages) runs
 its issue tests against the 2026.11 floor venv (the F.3 switch-over).** The
 following five rules are the whole 2026.11 issue contract, quoted from
-[D — HA contributors.home-assistant.io/blog/2026-10-28/issue-registry-refresh]:
+[D — HA contributors.home-assistant.io/blog/2026/10/28/issue-registry-refresh/]:
 
 * **An entry-scoped issue belongs to its entry.** "You can now link a repair
   issue to the config entry it belongs to, by passing the new `config_entry_id`

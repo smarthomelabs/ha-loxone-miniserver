@@ -173,7 +173,7 @@ Every record of your domain (`climate`) in
   `_attr_temperature_unit`, `_attr_current_temperature` or
   `_attr_target_temperature`, whose names log a warning today and are gone in
   2027.11 (`climate.md` §1.5) [D — HA
-  contributors.home-assistant.io/blog/2026-10-08/climate-native-temperature].
+  contributors.home-assistant.io/blog/2026/10/08/climate-native-temperature/].
 - IRC v1: mode table round trip.
 - AcControl: mode, fan, swing, hvac_action, target.
 - Fan/swing only appear on an IRCv2 with linked AC controls (fixture

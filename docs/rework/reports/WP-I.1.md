@@ -13,13 +13,13 @@ Branch left for review with `docs/rework/queue/REVIEW-template.md`.
 ## 1. Sources: reachability, and what it cost
 
 Every individual blog URL named by the package **answers 404 from this
-sandbox** — `https://www.home-assistant.io/blog/2026-11-04/release-202611`
+sandbox** — `https://www.home-assistant.io/blog/2026/11/04/release-202611/`
 (and the trailing-slash and `index.html` variants), and every
 `https://contributors.home-assistant.io/blog/…` post including
 `2026-10-22/child-devices`. The URLs themselves are right: the site indexes
-link exactly those slugs (`/blog/2026-10-22/child-devices/` in the contributors
+link exactly those slugs (`/blog/2026/10/22/child-devices/` in the contributors
 blog index), and the release page's own `<link rel="canonical">` is
-`https://www.home-assistant.io/blog/2026-11-04/release-202611/`. What is
+`https://www.home-assistant.io/blog/2026/11/04/release-202611/`. What is
 reachable here is the index, `/latest-release-notes/` (title
 "2026.11: A lot in store!") and `/integrations/marketplace/`, not the post
 pages. So each rule below was read from the same content through another door:
@@ -51,7 +51,7 @@ Rule quoted: "`DeviceInfo` and `ChildDeviceInfo` are no longer `TypedDict`s.
 They are dataclasses with typed fields, which are read and written as
 attributes" and "A field which has not been set reads as `UNDEFINED`, where
 `.get()` returned `None` … Note that `UNDEFINED` is truthy, so test it
-explicitly" — https://contributors.home-assistant.io/blog/2026-10-13/device-info-class/
+explicitly" — https://contributors.home-assistant.io/blog/2026/10/13/device-info-class/
 
 * `docs/spec/entities/foundation.md:50` (`DeviceInfo(...)`, attribute access,
   no `DeviceInfo({...})`/`info["name"]`/`.get()`/`.update()`/`.copy()`, non-field
@@ -78,7 +78,7 @@ a child device in place, keeping its ID**" / rejected "if the same config entry
 already registered the device as a main device since the entry was set up" /
 "You can achieve it indirectly by **removing the child device and then
 recreating it as a main device**" —
-https://contributors.home-assistant.io/blog/2026-10-22/child-devices/
+https://contributors.home-assistant.io/blog/2026/10/22/child-devices/
 
 * **Ruling written into `docs/spec/entities/foundation.md:106-148`**: hub = main
   device; Extensions/Tree/Air = `via_device_id` the hub; a control = main device
@@ -113,7 +113,7 @@ names keep working, but implementing them, setting the `_attr_` attributes or
 reading them logs a warning. Support for the old names will be removed in Home
 Assistant Core 2027.11" / "`min_temp`, `max_temp` and `target_temperature_step`
 are not renamed, and are still specified in the native unit" —
-https://contributors.home-assistant.io/blog/2026-10-08/climate-native-temperature/
+https://contributors.home-assistant.io/blog/2026/10/08/climate-native-temperature/
 
 * `docs/spec/entities/climate.md:269-285`: names the four `native_*`
   properties plus `native_temperature_unit`, says the state attribute is
@@ -137,7 +137,7 @@ issue, put the entry ID in the `issue_id`" / "The new `ir.async_refresh_issues`
 deletes only the stale issues" / "don't wrap `async_forward_entry_setups`" /
 "`ir.async_keep_issue(hass, domain, issue_id)` … keep issues that you could not
 check" / "The refresh API only works in the event loop" —
-https://contributors.home-assistant.io/blog/2026-10-28/issue-registry-refresh/
+https://contributors.home-assistant.io/blog/2026/10/28/issue-registry-refresh/
 
 * `docs/spec/entities/services-and-events.md:195-247`: §4 now carries the five
   rules with their quotes, the no-manual-cleanup consequence for
@@ -157,15 +157,15 @@ https://contributors.home-assistant.io/blog/2026-10-28/issue-registry-refresh/
 
 Rules quoted: "Custom integrations that leave it out log a deprecation warning
 … In Home Assistant 2027.5.0, `step_id` becomes a required argument"
-(https://contributors.home-assistant.io/blog/2026-10-23/flow-results-require-step-id/);
+(https://contributors.home-assistant.io/blog/2026/10/23/flow-results-require-step-id/);
 "While it is hidden, it is not required and its value is not saved"
-(https://contributors.home-assistant.io/blog/2026-10-21/form-fields-visible/);
+(https://contributors.home-assistant.io/blog/2026/10/21/form-fields-visible/);
 "`import voluptuous as vol` still works … **Error messages are worded
 differently.** If your tests assert on validation error text, they may need
-updating" (https://contributors.home-assistant.io/blog/2026-09-30/probatio-validation-engine/);
+updating" (https://contributors.home-assistant.io/blog/2026/09/30/probatio-validation-engine/);
 "When an abort uses the central translation domain, the frontend resolves the
 reason from that domain and does not use a local key"
-(https://contributors.home-assistant.io/blog/2026-09-28/central-config-flow-abort-reasons/).
+(https://contributors.home-assistant.io/blog/2026/09/28/central-config-flow-abort-reasons/).
 
 * `docs/rework/prompts/WP-B.4-config-flow.md:34-49` (conditional fields with
   `visible={"field": …, "value": …}` for the TLS-only fields; hidden means not
@@ -189,7 +189,7 @@ reason from that domain and does not use a local key"
 Rule quoted: "All core integrations now return `None` from these functions. A
 `return False` became a raised `ConfigEntryError` … For unloading, use the new
 `async_unload_platforms_or_raise`" —
-https://contributors.home-assistant.io/blog/2026-10-23/config-entry-methods-return-none/
+https://contributors.home-assistant.io/blog/2026/10/23/config-entry-methods-return-none/
 
 The package's own grep (`return (True|False)`) still returns one line only,
 `WP-B.4-config-flow.md:107`, and that is `def _takeover_available(self) ->
@@ -209,7 +209,7 @@ Rules quoted: "Every integration in core lists one to three categories in the
 warns about a category it doesn't know" / "Picking them comes down to one
 question: what is this, and where would someone look for it? A thermostat brand
 is Climate, even when it also creates sensors and switches" —
-https://contributors.home-assistant.io/blog/2026-10-20/integration-categories/;
+https://contributors.home-assistant.io/blog/2026/10/20/integration-categories/;
 the list itself is core's `homeassistant/generated/integration_categories.json`
 (*Hubs & protocols*: "Smart home hubs and radio protocols that each bring in
 many kinds of devices", subcategories `building_automation`,
@@ -236,7 +236,7 @@ entity of the device in its settings, and it goes by the name and the area of
 the device" / "Templates: The friendly_name attribute is planned for
 deprecation. Use `entity_name()`, `device_name()`, and `area_name()` to build
 the name you need" —
-https://www.home-assistant.io/blog/2026-11-04/release-202611/
+https://www.home-assistant.io/blog/2026/11/04/release-202611/
 
 * `docs/spec/entities/foundation.md:268-286`: names are composed at render time
   (which is *why* entity names stay short and why the main entity is
@@ -258,7 +258,7 @@ Rules quoted: "Set the new `camera_entity_capabilities` property to a
 `CameraEntityCapabilities` instance with `two_way_audio` as `True`" / "The
 camera streams over WebRTC, natively or through a WebRTC provider like go2rtc.
 Two-way audio is not available over HLS" —
-https://contributors.home-assistant.io/blog/2026-10-24/camera-two-way-audio/
+https://contributors.home-assistant.io/blog/2026/10/24/camera-two-way-audio/
 
 * `docs/spec/entities/camera.md:151-166` (§5) + `:178` (§6 row): the capability
   stays at its default, because our entity is a proxied MJPEG view with `STREAM`
@@ -273,7 +273,7 @@ https://contributors.home-assistant.io/blog/2026-10-24/camera-two-way-audio/
 Rule quoted: "Add an individual device, a solar panel, or your home consumption
 with only a power sensor, and when you save, Home Assistant offers to derive the
 energy sensor from it, or to reuse one you derived from the same sensor earlier"
-— https://www.home-assistant.io/blog/2026-11-04/release-202611/
+— https://www.home-assistant.io/blog/2026/11/04/release-202611/
 
 * `docs/spec/entities/sensor.md:176-192`: Loxone's own energy registers stay our
   own frozen sensors (the takeover and `§3a` key on those entity ids); a
@@ -290,11 +290,11 @@ energy sensor from it, or to reuse one you derived from the same sensor earlier"
 Rules quoted: "As a consequence, `RestoreStateData.last_states` has been
 removed … Integrations which restore state by extending `RestoreEntity` … are
 not affected"
-(https://contributors.home-assistant.io/blog/2026-10-06/restore-state-last-states-removal/);
+(https://contributors.home-assistant.io/blog/2026/10/06/restore-state-last-states-removal/);
 "they now report at runtime: core and core integrations raise `RuntimeError`,
 custom integrations log a warning … Use `DeviceEntry.config_entry_id` and
 `DeviceEntry.config_subentry_id` instead … until Home Assistant Core 2027.10"
-(https://contributors.home-assistant.io/blog/2026-09-15/device-entry-config-entries-deprecation/).
+(https://contributors.home-assistant.io/blog/2026/09/15/device-entry-config-entries-deprecation/).
 
 * Grep over `docs/spec` **and every** `WP-B.*`/`WP-C.*` prompt:
   `last_states|RestoreStateData|async_get_last_state|\.config_entries\b` →
@@ -323,7 +323,7 @@ helper"; "Custom integrations which implement `async_prepare_to_add_to_hass`,
 `async_added_to_hass` or `async_will_remove_from_hass` need to opt in to
 in-place `entity_id` changes by implementing `async_entity_id_changed`",
 fallback removed in 2027.11 —
-https://contributors.home-assistant.io/blog/2026-10-12/new-entity-lifecycle-hooks/
+https://contributors.home-assistant.io/blog/2026/10/12/new-entity-lifecycle-hooks/
 
 * `docs/rework/prompts/WP-B.5-registry-and-entity.md:47-63`: `LoxoneEntity`
   implements `async_entity_id_changed` **because it implements
@@ -338,7 +338,7 @@ Rules quoted: "With this release, HACS becomes part of Home Assistant as the
 new Marketplace" / "The HACS installer stops at Home Assistant 2026.11, so a
 separate HACS installation is no longer possible on this version" / "Every
 project you install gets an 'update entity' … Updates still need a restart for
-now" (https://www.home-assistant.io/blog/2026-11-04/release-202611/); and from
+now" (https://www.home-assistant.io/blog/2026/11/04/release-202611/); and from
 the Marketplace documentation
 (https://www.home-assistant.io/integrations/marketplace/): "A custom repository
 must meet the same requirements as the repositories in the catalog: — It is a
@@ -446,7 +446,7 @@ lines the items above touch were changed.
    dataclass. Relevant because our floor venv is 2026.10 — the shape is already
    available there.
 4. **`UNDEFINED` itself is deprecated in 2026.12** in favour of `Undefined`
-   (https://contributors.home-assistant.io/blog/2026-11-01/undefined-helper/).
+   (https://contributors.home-assistant.io/blog/2026/11/01/undefined-helper/).
    Item 1 tells every test to assert `is UNDEFINED`, so the next floor bump
    renames that identifier; now noted in `foundation.md` §1.2 and B.5 so nobody
    "fixes" it with a truthiness test.

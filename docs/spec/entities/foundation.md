@@ -50,7 +50,7 @@ collide with a frozen shape and no second spelling can appear.
 * **A device info is a dataclass, not a mapping** — HA 2026.11: "`DeviceInfo`
   and `ChildDeviceInfo` are no longer `TypedDict`s. They are dataclasses with
   typed fields, which are read and written as attributes."
-  [D — HA `contributors.home-assistant.io/blog/2026-10-13/device-info-class`]
+  [D — HA `contributors.home-assistant.io/blog/2026/10/13/device-info-class/`]
   Every device info here is built as `DeviceInfo(...)` and read or written with
   attributes (`info.sw_version = …`, `name = info.name`), never as
   `DeviceInfo({...})` (raises `TypeError`) and never through `info["name"]`,
@@ -76,7 +76,7 @@ collide with a frozen shape and no second spelling can appear.
   sentinel's own name is on the move — "As of Home Assistant Core 2026.12, the
   `UNDEFINED` and `UndefinedType` helpers are deprecated in favor of just
   `Undefined`" [D — HA
-  contributors.home-assistant.io/blog/2026-11-01/undefined-helper]. The rule is
+  contributors.home-assistant.io/blog/2026/11/01/undefined-helper/]. The rule is
   *test identity with the undefined sentinel*, never truthiness, so that floor
   bump renames one identifier here and in the assertions and nothing else
   moves.
@@ -110,7 +110,7 @@ to each other: "The two ends of a `via_device` link are **separate physical
 products**, one acting as a gateway for the other" and "The parts of a
 child-device relationship are **one physical product**"; a child "Is deleted
 when its parent is deleted, and disabled when its parent is disabled."
-[D — HA `contributors.home-assistant.io/blog/2026-10-22/child-devices`; child
+[D — HA `contributors.home-assistant.io/blog/2026/10/22/child-devices/`; child
 devices are available since core 2026.9 and the dataclass rule of 2026.11
 applies to `ChildDeviceInfo` too]
 
@@ -206,7 +206,7 @@ What that shape costs, and the rules that follow:
   custom integration keeps working with a logged warning until Home Assistant
   Core 2027.10" and the loop they invite does not exist here, because every
   device of this integration belongs to exactly one entry
-  [D — HA `contributors.home-assistant.io/blog/2026-09-15/device-entry-config-entries-deprecation`].
+  [D — HA `contributors.home-assistant.io/blog/2026/09/15/device-entry-config-entries-deprecation/`].
   A helper that only needs "which entry owns this device" uses
   `async_get_device_and_config_entry_for_domain()`; nothing in this integration
   may read a stored device-registry `config_entries` **list** back into those
@@ -270,7 +270,7 @@ deletes areas; it only ever chooses which area a device sits in.
   name followed by the entity name, instead of the friendly name", and the main
   entity of a device is the one with "Main entity of the device" turned on — "it
   goes by the name and the area of the device"
-  [D — HA `home-assistant.io/blog/2026-11-04/release-202611`]. Two consequences
+  [D — HA `www.home-assistant.io/blog/2026/11/04/release-202611/`]. Two consequences
   for this integration, both already the shape of the rules below: entity names
   are **short** because the device name is prepended for the user, and the
   `name=None` main entity is what makes a control appear as its own name rather

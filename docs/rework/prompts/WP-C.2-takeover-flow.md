@@ -86,7 +86,7 @@ enabled-by-default free, improve it and say so in the report.
   deprecated now); central abort reasons not duplicated, and one aborted
   **explicitly** carries `translation_domain=HOMEASSISTANT_DOMAIN`, because a
   central abort resolves its text from that domain and not from a local key
-  [D — HA contributors.home-assistant.io/blog/2026-09-28/central-config-flow-abort-reasons].
+  [D — HA contributors.home-assistant.io/blog/2026/09/28/central-config-flow-abort-reasons/].
 
 ### Code from earlier WPs
 
@@ -200,7 +200,7 @@ Use the C.1 fixtures (`hass_storage`, `load_registries=False`) plus the
   in the options and subentry flows too; "Custom integrations that leave it out
   log a deprecation warning … In Home Assistant 2027.5.0, `step_id` becomes a
   required argument" [D — HA
-  contributors.home-assistant.io/blog/2026-10-23/flow-results-require-step-id],
+  contributors.home-assistant.io/blog/2026/10/23/flow-results-require-step-id/],
   so "where HA requires one" is no longer a test a takeover step can pass by
   accident.
 - **Non-vacuity proof:** create the entry before disabling the legacy one

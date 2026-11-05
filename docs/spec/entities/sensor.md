@@ -178,7 +178,7 @@ structure file's state order [D] p. 101 (`LIB energy`, "Meter"):
   the Energy dashboard: "Add an individual device, a solar panel, or your home
   consumption with only a power sensor, and when you save, Home Assistant offers
   to derive the energy sensor from it, or to reuse one you derived from the same
-  sensor earlier" [D — HA home-assistant.io/blog/2026-11-04/release-202611]. The
+  sensor earlier" [D — HA www.home-assistant.io/blog/2026/11/04/release-202611/]. The
   split this file already draws stays the rule: where Loxone reports an energy
   register (`total`, `totalNeg`, and the period totals on a meter that has them)
   the integration publishes **its own** energy sensor — that counter is the

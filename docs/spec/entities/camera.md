@@ -155,7 +155,7 @@ user, no password, no serial, no IP.**
   entity declares it **and** "The camera streams over WebRTC, natively or
   through a WebRTC provider like go2rtc. Two-way audio is not available over
   HLS" (HTTPS required for the microphone) [D — HA
-  contributors.home-assistant.io/blog/2026-10-24/camera-two-way-audio]. This
+  contributors.home-assistant.io/blog/2026/10/24/camera-two-way-audio/]. This
   entity is a proxied MJPEG view with `STREAM` deliberately absent (§4), so
   declaring the capability today would advertise a path that does not exist and
   a microphone the browser will open against a stream that cannot carry audio

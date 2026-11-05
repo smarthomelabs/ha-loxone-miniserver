@@ -38,7 +38,7 @@ menu this WP prepares an extension point for).
    (`verify_ssl`, and the certificate note) appear only when TLS/HTTPS is
    selected. "While it is hidden, it is not required and its value is not
    saved" [D — HA
-   contributors.home-assistant.io/blog/2026-10-21/form-fields-visible], which
+   contributors.home-assistant.io/blog/2026/10/21/form-fields-visible/], which
    also means a hidden key must not be demanded by the schema and must not
    land in `entry.data`: read it with the entry's own default instead
    (`storage-layout.md` §1). This is the shape for any later connection
@@ -191,7 +191,7 @@ at the pin; do not assume a spelling), A.15
   central translation domain, the frontend resolves the reason from that domain
   and does not use a local key", and without the domain the local key is what
   the frontend needs [D — HA
-  contributors.home-assistant.io/blog/2026-09-28/central-config-flow-abort-reasons].
+  contributors.home-assistant.io/blog/2026/09/28/central-config-flow-abort-reasons/].
   The reauth and
   reconfigure serial mismatch uses `_abort_if_unique_id_mismatch()`'s
   standard `unique_id_mismatch` reason — no local `wrong_miniserver`
@@ -282,14 +282,14 @@ selective import (B.26), value links (B.27), legacy-event option (C.6).
   subentry flows too: "Custom integrations that leave it out log a
   deprecation warning … In Home Assistant 2027.5.0, `step_id` becomes a
   required argument" [D — HA
-  contributors.home-assistant.io/blog/2026-10-23/flow-results-require-step-id];
+  contributors.home-assistant.io/blog/2026/10/23/flow-results-require-step-id/];
   selectors for every field; conditional fields through `visible=` (Goal 1);
   no advanced mode.
 - Schema validation runs on Probatio behind the voluptuous alias — "`import
   voluptuous as vol` still works: Home Assistant aliases the name in
   `sys.modules` at startup" — but "**Error messages are worded differently.**
   If your tests assert on validation error text, they may need updating"
-  [D — HA contributors.home-assistant.io/blog/2026-09-30/probatio-validation-engine].
+  [D — HA contributors.home-assistant.io/blog/2026/09/30/probatio-validation-engine/].
   A flow test therefore asserts on the flow's **error key**
   (`errors["base"]`, `errors[field]`) and on the resulting entry data, never
   on a validator's message text or on an "unwanted key" suggestion string.

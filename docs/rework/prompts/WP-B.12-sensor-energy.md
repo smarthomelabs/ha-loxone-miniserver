@@ -89,7 +89,7 @@ risk: unit and state class must not change for an existing entity id).
    home consumption with only a power sensor, and when you save, Home Assistant
    offers to derive the energy sensor from it, or to reuse one you derived from
    the same sensor earlier" [D — HA
-   home-assistant.io/blog/2026-11-04/release-202611]. No integration-side sum,
+   www.home-assistant.io/blog/2026/11/04/release-202611/]. No integration-side sum,
    no `total_increasing` sensor fed from a power state (`sensor.md` §2). Put one
    sentence about the Energy dashboard's own derivation into
    `docs/integration.md`'s energy section so the owner knows the option exists.
