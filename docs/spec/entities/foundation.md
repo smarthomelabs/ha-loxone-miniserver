@@ -57,10 +57,11 @@ collide with a frozen shape and no second spelling can appear.
   `.get(...)`, `.update(...)` or `.copy()` — those keep working only as a
   compatibility layer on their way out, and a key that is not a field
   (`config_entry_id`, for one) raises.
-* **An unset device field reads `UNDEFINED`, not `None`** — "A field which has
-  not been set reads as `UNDEFINED`, where `.get()` returned `None` … Note that
-  `UNDEFINED` is truthy, so test it explicitly" (same source). So a rule that
-  means "this device info says nothing about X" tests `is UNDEFINED`, an
+* **An unset device field reads `UNDEFINED`, not `None`** — "Reading a field
+  which has not been set returns `UNDEFINED`, where `.get()` returned `None`"
+  and "Note that `UNDEFINED` is truthy, so test it explicitly" (same source).
+  So a rule that means "this device info says nothing about X" tests
+  `is UNDEFINED`, an
   assignment of `UNDEFINED` clears a field again, and a test asserts
   `is UNDEFINED` — never `is None` and never `not info.<field>`
   (`via_device_id=None` *removes* the via link; it is a value, not an absence).

@@ -61,9 +61,9 @@ one paraphrase back into the page's own wording.
 
 Rule quoted: "`DeviceInfo` and `ChildDeviceInfo` are no longer `TypedDict`s.
 They are dataclasses with typed fields, which are read and written as
-attributes" and "A field which has not been set reads as `UNDEFINED`, where
-`.get()` returned `None` … Note that `UNDEFINED` is truthy, so test it
-explicitly" — https://contributors.home-assistant.io/blog/2026/10/13/device-info-class/
+attributes", "Reading a field which has not been set returns `UNDEFINED`,
+where `.get()` returned `None`" and "Note that `UNDEFINED` is truthy, so
+test it explicitly" — all three verbatim — https://contributors.home-assistant.io/blog/2026/10/13/device-info-class/
 
 * `docs/spec/entities/foundation.md:50` (`DeviceInfo(...)`, attribute access,
   no `DeviceInfo({...})`/`info["name"]`/`.get()`/`.update()`/`.copy()`, non-field
