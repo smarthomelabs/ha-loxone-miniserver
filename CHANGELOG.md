@@ -33,8 +33,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   "Test toolchain" says which of those sentences is today and which is after
   the apply. Scratch-venv evidence (not branch verification): the suite runs
   135 passed / 24 skipped on Home Assistant 2026.11.0 final with the plugin's
-  2026.11.0b6, and `pytest -p respx` reproduces the `httpx2.alias_httpx()`
-  `RuntimeError` that `-p no:respx` prevents.
+  2026.11.0b6 (scratch venv only, plugin installed `--no-deps`: that pair is
+  not installable; the installable pair today is `homeassistant==2026.11.0b6`
+  + plugin `2026.11.0b6`), and `pytest -p respx` reproduces the
+  `httpx2.alias_httpx()` `RuntimeError` that `-p no:respx` prevents.
 
 - The guard-and-skills close of WP-G.4: the push/tag hole (J-8) is closed by
   one parser — `docs/provenance/owner-patches/G.4-guard-push-global-options.patch`

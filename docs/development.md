@@ -159,9 +159,12 @@ and its runner imports `homeassistant` before pytest to dodge the old
 refresh step: `pytest-homeassistant` needs neither workaround (measured on
 Home Assistant 2026.11.0 with the plugin's 2026.11.0b6 - a plain `pytest` run
 and the wrapper both give 13 passed on `tests/test_bootstrap.py`, and the
-plugin's own bootstrap prefers to be loaded by pytest). Until those patches
-are applied this venv is still the only floor proof that exists, so the row
-above stays the documented way to exercise 2026.11 locally.
+plugin's own bootstrap prefers to be loaded by pytest) (scratch venv only,
+plugin installed `--no-deps`: that pair is not installable; the installable
+pair today is `homeassistant==2026.11.0b6` + plugin `2026.11.0b6`). Until
+those patches are applied this venv is still the only floor proof that
+exists, so the row above stays the documented way to exercise 2026.11
+locally.
 
 ## Test toolchain: `pytest-homeassistant`, one version per Home Assistant release
 
