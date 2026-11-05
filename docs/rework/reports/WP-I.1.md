@@ -912,10 +912,15 @@ script from the bytes in the tree and curled as stored, with
 * **finding 12**: zero citation sites now name the bare apex; the only remaining
   bare-host *text* is the label of a markdown link at `WP-C.10:29`, whose href is
   the `www.` form and answers 200.
-* byte check on the hyphenated form: 8 sites of `blog/2026-` left in the tree, all
-  deliberate counter-examples — 7 in this report (§1's quoted false sentence and
-  §10's counter-example column) and 1 in `docs/spec/entities/README.md`'s citation
-  rule. **0** in any spec or B/C prompt.
+* byte check on the hyphenated form, counted by script at this tip rather than
+  read off a diff: **9** sites of `blog/2026-` in the 26 diff paths, every one a
+  deliberate counter-example — 8 in this report (§1's quoted false sentence, §10's
+  counter-example column, and this bullet's own search pattern) and 1 in
+  `docs/spec/entities/README.md`'s citation rule. **0** in every other spec and
+  B/C prompt.
+* the bare-apex count at this tip is **1**, and it is not a citation:
+  `WP-C.10:29` puts the bare host as the *text* of a markdown link whose href is
+  the `www.` form, which answers 200.
 
 ### 12e. Verification at this round's tip
 
