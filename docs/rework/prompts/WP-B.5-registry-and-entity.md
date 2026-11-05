@@ -7,7 +7,7 @@
 | Depends on | WP-B.3 (merged); WP-A.8 (structure model, locks, restrictions); A.9–A.12 not required (no platform is implemented here) |
 | Runs in parallel with | **Not** WP-B.4 — `const.py` is split: B.4 lands first with the option/entry **keys**, B.5 appends the entity **constants** after it merges (README §2). Platform WPs run after this one |
 | Size | M (≈ 2 days) |
-| Owner | **D13** device model (if unanswered: one device per control with `via_device_id`, the shape a takeover finds today) — **I-D1** (round I) answers its sub-control half: parts of one control are child devices of it, `foundation.md` §1.2; if I-D1 is unanswered when you run, implement `via_device_id` for circuits, say so in the report and leave the child helper unused, **D16** unique ids (if unanswered: the verbatim formats frozen in `docs/spec/entities/storage-layout.md` §3) |
+| Owner | **D13** device model (if unanswered: one device per control with `via_device_id`, the shape a takeover finds today) — **I-D1** was **ruled by the owner on 2026-11-05**: a sub-control that rode its parent's device keeps riding it, so a `LightControllerV2` circuit gets **no device of its own**; child devices stay reserved for a part that already has its own legacy device, and `storage-layout.md` §2 lists none (`foundation.md` §1.2, `light.md` §1). If the owner later reverses that ruling the device-model change is B.5's to implement then, from the ADR the reversal must leave behind — not something this package invents — and because a device would have to be **created** for an entity that rides today, it is a device move with a tested migration, not a registration detail |
 
 ```
 R=~/github/ha-loxone-miniserver
@@ -76,9 +76,11 @@ that every platform WP is "data plus a thin entity class":
 5. **Devices** (`devices.py`): one device per control, identifier
    `(loxone_miniserver, <uuidAction>)`, `via_device_id` to the hub, model =
    Loxone control type string, manufacturer `Loxone` (`foundation.md` §1.2);
-   a **lighting-controller circuit is a control of its own** and its device
-   is keyed by the **circuit's own `uuidAction`** (Loxone's `<controller
-   uuid>/AI<n>` form), never the parent controller's; window-monitor
+   a **lighting-controller circuit is a control of its own** for addressing and
+   unique ids (Loxone's `<controller uuid>/AI<n>` form) but gets **no device of
+   its own**: its entity rides the controller's device, as it did in the legacy
+   domain (owner decision **I-D1**, ruled 2026-11-05, `foundation.md` §1.2,
+   `storage-layout.md` §2); window-monitor
    contacts get **one device per contact**, keyed by the contact's own uuid
    and named after the contact, unless the contact shares its uuid with a
    real control (`binary_sensor.md` §4); every other sub-entity attaches to
@@ -217,21 +219,21 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 - `devices.py` (extend): `control_device_info(control, runtime)` and
   `contact_device_info(contact, runtime)`, each returning a **`DeviceInfo`
   dataclass** (2026.11: `DeviceInfo(...)`, attributes in and out, never a dict
-  literal, never `info["name"]`/`.get()`/`.update()`/`.copy()`), plus
-  `circuit_device_info(circuit, control_device_id)` returning a
-  **`ChildDeviceInfo`** for a part of a control (owner decision **I-D1**,
-  `foundation.md` §1.2: circuits, intercom parts — `parent_device_id` is the
-  control device's `DeviceEntry.id`, so the control device must be registered
-  first; a `ChildDeviceInfo` goes to
-  `async_get_or_create_child_from_info`, never unpacked into
-  `async_get_or_create`); the child's device `name` = the **parent control's**
-  name, never the part's — `foundation.md` §1.2's one device-name rule applied
-  through the parent, and what makes the stripping helper below compare a
-  circuit entity name against the controller name (`light.md` §1);
+  literal, never `info["name"]`/`.get()`/`.update()`/`.copy()`). **No per-circuit
+  helper**: I-D1, as ruled, leaves a lighting-controller circuit on the
+  controller's device (`foundation.md` §1.2, `light.md` §1), so nothing here
+  builds a `ChildDeviceInfo` today. If a future part arrives that already has its
+  own legacy device (`storage-layout.md` §2 lists none), it registers through
+  `async_get_or_create_child_from_info` — never by unpacking a `ChildDeviceInfo`
+  into `async_get_or_create` — with `parent_device_id` the control's
+  `DeviceEntry.id`, so the control device exists first, and it carries no
+  `via_device_id`, no `model`, no `manufacturer` and never a serial. The device
+  `name` is the **control's own** name and a sub-entity never names the device it
+  rides — `foundation.md` §1.2's one device-name rule, and what makes the
+  stripping helper below compare a circuit entity name against the controller's
+  name (`light.md` §1);
   name stripping helper `strip_device_prefix(name, device_name)` (`foundation.md` §2);
-  `via_device_id` from `runtime.hub_device_id` **only on a main device** — a
-  child carries no `via_device_id`, no `model`, no `manufacturer` and never a
-  serial; never
+  `via_device_id` from `runtime.hub_device_id`; never
   `async_get_device` (deprecated), only `async_get_device_by_identifier`.
   A device's own entry is read as `DeviceEntry.config_entry_id` — never
   `DeviceEntry.config_entries`: "a custom integration keeps working with a
@@ -307,8 +309,8 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   `entity-unique-id`, `has-entity-name`, `entity-unavailable`,
   `parallel-updates`, `devices`.
 - `docs/decisions/B.5-unique-ids.md` (D16; R8 §3 table), `B.5-device-model.md`
-  (D13 **and I-D1**: record the child-device default you implemented, and that
-  I-D1 answers the sub-control half of D13 — `foundation.md` §1.2),
+  (D13; for **I-D1** record the owner's ruling of 2026-11-05 — sub-controls ride
+  their parent's device, no child device is created, `foundation.md` §1.2),
   `B.5-attributes.md`.
 
 ## Semantics and evidence
@@ -341,11 +343,12 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 - Unique ids: one parametrised test per frozen shape against literal strings
   from `entity_names.json`, including the hyphen/underscore/slash differences
   §3's notes call out.
-- Devices: control device has `via_device_id` = hub; the circuit device is
-  keyed by the circuit's own `uuidAction` and, under I-D1's default, is a
-  **child** of the control device (`parent_device_id` = the control's
-  `DeviceEntry.id`, no `via_device_id`, area inherited) and **named after the
-  controller**, never the circuit (`foundation.md` §1.2, `light.md` §1); a
+- Devices: control device has `via_device_id` = hub; a lighting-controller
+  circuit has **no device of its own** — its entity's `device_id` **is** the
+  controller's device, whose name is the controller's and never the circuit's, and
+  whose area the §1.4 rule sets (`foundation.md` §1.2, `light.md` §1, I-D1 as
+  ruled 2026-11-05). The test asserts the takeover creates no second device for
+  the circuit; a
   device info whose field is unset is asserted `is UNDEFINED`, never `is None`;
   no device carries
   `suggested_area`, and the area appears only through the `foundation.md`

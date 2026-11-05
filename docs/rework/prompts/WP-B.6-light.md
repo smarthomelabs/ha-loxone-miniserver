@@ -222,9 +222,12 @@ Fiction removed: none known for lights. Do not invent mood ids (no `99`).
 
 Mood scenes (B.7), the LightsceneRGB scene select (B.17), LCV2 presence
 switch (B.14), central lighting controllers, colour sequences / daylight
-effects, `addMood` / `removeMood`, child-device modelling (B.5, owner decision
-I-D1: a circuit's device shape comes from `foundation.md` §1.2 — use the
-`devices.py` helper there and never build a `ChildDeviceInfo` here).
+effects, `addMood` / `removeMood`, and all device registration (B.5). Device
+shape, stated here so B.6 does not guess: a circuit has **no device of its own**
+— its entity rides the **controller's** device (`foundation.md` §1.2's
+sub-entity rule, `light.md` §1, owner decision I-D1 as ruled 2026-11-05). Never
+register a device, and never build a `DeviceInfo` or `ChildDeviceInfo`, for a
+circuit here.
 
 ## Rules
 

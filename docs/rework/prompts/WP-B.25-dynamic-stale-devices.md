@@ -205,14 +205,19 @@ Selective import exclusions (B.26 consumes the same machinery and must be
 respected: an excluded control is never added; the option key is
 **`excluded`** — declared by B.4 per `storage-layout.md` §1, read, never
 created here), the duplicate-uuid
-guard (C.4), child devices (D13; the shape itself is B.5 under owner decision
-I-D1 — what is **not** out of scope here is that a child device is removed and
+guard (C.4), child devices (D13; the shape itself is B.5). **No Loxone part has
+a device of its own today**: owner decision I-D1, ruled 2026-11-05, leaves a
+part riding its parent control's device (`foundation.md` §1.2,
+`storage-layout.md` §2), so the stale sweep keys on **controls** — it must not
+read a circuit, register or sub-sensor as an orphaned device, and
+`async_remove_config_entry_device` has no part device to refuse. Should a part
+ever arrive that already has its own legacy device and is therefore registered as
+a child, what is **not** out of scope here is that a child device is removed and
 disabled with its parent ("Is deleted when its parent is deleted, and disabled
-when its parent is disabled", `foundation.md` §1.2), so a stale sweep or an
-`async_remove_config_entry_device` call must never treat a control's parts as
-independently removable, and must never try to re-register a removed part as a
-main device: converting a child back is unsupported and needs remove + recreate
-with the same identifiers).
+when its parent is disabled", `foundation.md` §1.2): the sweep must never treat a
+control's parts as independently removable, and never try to re-register a
+removed part as a main device — converting a child back is unsupported and needs
+remove + recreate with the same identifiers).
 
 ## Rules
 
