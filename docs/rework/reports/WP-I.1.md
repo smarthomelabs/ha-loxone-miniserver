@@ -702,7 +702,9 @@ controller name.
 ### 10b. Verification at the fix-round tip
 
 Every command run again at this round's tip, working tree clean; the outputs are
-verbatim, not restated. §8 and §8b stay as the record of the pre-review runs.
+verbatim, not restated. They ran at `271ea27` and were repeated at the final
+commit `1f32fa1` with the same counts (only the two wall-clock timings move:
+0.30 s and 4.12 s). §8 and §8b stay as the record of the pre-review runs.
 
 | command | real result |
 |---|---|
