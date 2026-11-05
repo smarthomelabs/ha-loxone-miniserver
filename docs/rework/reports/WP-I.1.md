@@ -880,15 +880,18 @@ read in `foundation.md` §1.2 and the decision tables:
 
 ### 12c. The grep that proves the sentence is gone
 
-All three run over `docs` and `LIVE-CHECKS.md` at this round's tip.
+All three run over `docs` and `LIVE-CHECKS.md`, counted at the final tip
+(`9fd39d9`). Hits inside this report are counted separately and listed as such:
+this file quotes the phrases it is disproving, so it is expected to match them
+and is not evidence of a live rule.
 
-| command | hits | what they are |
+| command | hits (total / outside this report) | what the outside-report hits are |
 |---|---|---|
-| `git grep -nEi "circuit[^.]*child\|child[^.]*circuit"` | 5 | `WP-B.5:10` and `storage-layout.md:425` (the ruling and its scoping), `foundation.md:119` ("a `LightControllerV2` circuit does pass their one-product test", inside the ruling paragraph), two lines of this report. None says a circuit has a child device |
-| `git grep -nEi "circuit's own device\|circuit device is\|the circuit device\|per-circuit device\|device per circuit"` | 5 | three in `LC-I.I1-1` and one in `light.md:55`, all negations ("**no** device per circuit"), plus this report |
-| `git grep -nEi "circuit[^.]{0,80}own (device\|main device)\|own device[^.]{0,40}circuit"` | 1 | `light.md:27`, the `EIBDimmer` row — the "own device" there is the **standalone** EIBDimmer |
+| `git grep -nEi "circuit[^.]*child\|child[^.]*circuit"` | 11 / **4** | `WP-B.5:10` and `docs/rework/prompts/README.md:488` (the ruling, in the B.5 escape hatch and the D13 ledger row), `storage-layout.md:425` (the scoping of the child row), `foundation.md:119` ("a `LightControllerV2` circuit does pass their one-product test", inside the ruling paragraph). **None says a circuit has a child device** |
+| `git grep -nEi "circuit's own device\|circuit device is\|the circuit device\|per-circuit device\|device per circuit"` | 8 / **4** | three in `LC-I.I1-1` and one in `light.md:55`, every one a negation ("**no** device per circuit") |
+| `git grep -nEi "circuit[^.]{0,80}own (device\|main device)\|own device[^.]{0,40}circuit"` | 3 / **1** | `light.md:27`, the `EIBDimmer` row — the "own device" there is the **standalone** EIBDimmer, which always had one |
 
-Inventory of every remaining `child device` / `ChildDeviceInfo` site: 14 in
+Inventory at the same tip, outside this report — 49 sites in total: 14 in
 `foundation.md` (mechanism plus the ruling), 8 in `WP-I.1-ha-2026-11-alignment.md`
 (the executed task prompt, §12f), 7 in `WP-C.3` (the scoped step 3b plus core's own
 move-guard citations), 6 in `docs/spec/entities/README.md`, 4 in `WP-B.5`, 3 in
