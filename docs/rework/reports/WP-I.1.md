@@ -880,16 +880,17 @@ read in `foundation.md` §1.2 and the decision tables:
 
 ### 12c. The grep that proves the sentence is gone
 
-All three run over `docs` and `LIVE-CHECKS.md`, counted at the final tip
-(`9fd39d9`). Hits inside this report are counted separately and listed as such:
-this file quotes the phrases it is disproving, so it is expected to match them
-and is not evidence of a live rule.
+All three run over `docs` and `LIVE-CHECKS.md` at the final tip, and all three
+**exclude this report** by pathspec. That is deliberate: this file quotes the very
+phrases it is disproving, so a total that includes it grows with every honest
+sentence written here and proves nothing. The excluded counts are the ones that
+describe the spec, and they are stable against further edits of this report.
 
-| command | hits (total / outside this report) | what the outside-report hits are |
+| command (`git grep -ciE … -- docs LIVE-CHECKS.md ':(exclude)docs/rework/reports/WP-I.1.md'`) | hits | what they are |
 |---|---|---|
-| `git grep -nEi "circuit[^.]*child\|child[^.]*circuit"` | 11 / **4** | `WP-B.5:10` and `docs/rework/prompts/README.md:488` (the ruling, in the B.5 escape hatch and the D13 ledger row), `storage-layout.md:425` (the scoping of the child row), `foundation.md:119` ("a `LightControllerV2` circuit does pass their one-product test", inside the ruling paragraph). **None says a circuit has a child device** |
-| `git grep -nEi "circuit's own device\|circuit device is\|the circuit device\|per-circuit device\|device per circuit"` | 8 / **4** | three in `LC-I.I1-1` and one in `light.md:55`, every one a negation ("**no** device per circuit") |
-| `git grep -nEi "circuit[^.]{0,80}own (device\|main device)\|own device[^.]{0,40}circuit"` | 3 / **1** | `light.md:27`, the `EIBDimmer` row — the "own device" there is the **standalone** EIBDimmer, which always had one |
+| `"circuit[^.]*child\|child[^.]*circuit"` | **4** | `WP-B.5:10` and `docs/rework/prompts/README.md:488` (the ruling, in the B.5 escape hatch and the D13 ledger row), `storage-layout.md:425` (the scoping of the child row), `foundation.md:119` ("a `LightControllerV2` circuit does pass their one-product test", inside the ruling paragraph). **None says a circuit has a child device** |
+| `"circuit's own device\|circuit device is\|the circuit device\|per-circuit device\|device per circuit"` | **4** | three in `LC-I.I1-1` and one in `light.md:55`, every one a negation ("**no** device per circuit") |
+| `"circuit[^.]{0,80}own (device\|main device)\|own device[^.]{0,40}circuit"` | **1** | `light.md:27`, the `EIBDimmer` row — the "own device" there is the **standalone** EIBDimmer, which always had one |
 
 Inventory at the same tip, outside this report — 49 sites in total: 14 in
 `foundation.md` (mechanism plus the ruling), 8 in `WP-I.1-ha-2026-11-alignment.md`
