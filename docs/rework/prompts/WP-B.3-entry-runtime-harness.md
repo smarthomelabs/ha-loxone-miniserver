@@ -68,7 +68,15 @@ every later WP a wire-level test harness on the real `hass` fixture.
    token kill (aioloxone `docs/spec/auth.md` §4.8: `killtoken` is sent
    only when the user removes the integration — never on reload, never on
    errors).
-6. The hub device has full `DeviceInfo` (dataclass, 2026.11).
+6. The hub device has full `DeviceInfo` — the 2026.11 **dataclass**, so
+   `DeviceInfo(identifiers=…, name=…, …)` with attribute reads and writes,
+   never a dict literal, never `info["name"]`/`.get(...)`/`.update(...)`;
+   an unset field reads `UNDEFINED` (truthy!), so a test asserts
+   `entity.device_info.<field> is UNDEFINED`, never `is None`, and a device
+   info that is stored or serialised goes out as `.as_dict()`
+   (`foundation.md` §1.2). The hub is a **main** device
+   (`async_get_or_create` / `async_get_or_create_from_info`), never a child of
+   anything.
 7. A test harness every later B-WP uses (below), plus stub hooks for
    takeover (C.3) and dynamic devices (B.25).
 
@@ -166,6 +174,11 @@ enabled-by-default free, improve it and say so in the report.
     token kill — the auth spec's kill policy (§4.8) reserves `killtoken`
     for exactly this moment; the integration builds the command nowhere.
     Best-effort: a transport failure is recorded at most, removal proceeds.
+    **No repair-issue cleanup here**: an issue created with
+    `config_entry_id=entry.entry_id` is deleted with the entry by Home
+    Assistant (2026.11), so a delete loop over this domain's issue ids in
+    `async_remove_entry` is a finding, not a feature
+    (`services-and-events.md` §4).
 - `custom_components/loxone_miniserver/__init__.py`: thin; delegates to
   `entry.py`; `async_setup` stays (B.28 adds services there).
 - `custom_components/loxone_miniserver/devices.py` (B.5 extends it):
