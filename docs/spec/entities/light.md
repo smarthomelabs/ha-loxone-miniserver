@@ -39,27 +39,27 @@ for a picker on its own device because the library models no such control
 
 **A circuit gets no device of its own.** Home Assistant does have child
 devices, and a `LightControllerV2` circuit passes their test — "The parts of a
-child-device relationship are **one physical product**"
-(`foundation.md` §1.2, which documents the mechanism and where it is available
-in core). This integration does not use that mechanism for circuits: owner
-decision **I-D1** was ruled on 2026-11-05 for the riding shape, because the
-legacy `loxone` domain — both the audited fork and upstream PyLoxone — always
-gave a circuit the **controller's** device. `light.py:278` hands every circuit
-the controller's `uuidAction`, `lights/switch.py:35-46`, `lights/dimmer.py:45-56`
-and `lights/colorpickers.py:160-166` build the device from it, `helpers.py:196-207`
-makes that the device identifier, and the legacy snapshot oracle
-`light.kitchen_kitchen_light_controller_ceiling` is only generatable that way;
-the circuit's own `uuidAction` was and is only its **entity** unique id
-(`storage-layout.md` §2 and §3). A circuit entity therefore rides
-`(loxone_miniserver, <controller uuidAction>)` at takeover, and a takeover does
-not create a device per circuit: that would move taken-over entities to another
-device, which the takeover contract and `foundation.md` §1.2's identity rule
-forbid without an explicit owner device decision plus a live check. The riding
-shape is itself unobserved on real hardware until `LC-I.I1-1` confirms, on the
-owner's install, that a taken-over circuit really appears on the controller's
-device and reads its area from there. If the
-owner later wants the child shape, it is a deliberate device move with its own
-ADR and migration, not a default this file may assume.
+child-device relationship are **one physical product**" (`foundation.md` §1.2,
+which documents the mechanism and where it is available in core). This
+integration does not use that mechanism for circuits: owner decision **I-D1**
+was ruled on 2026-11-05 for the riding shape, because in both lineages of the
+legacy `loxone` domain a circuit's device *was* the controller's device: the
+legacy `.storage` identifiers key a circuit entity's device on the
+**controller**, while the circuit's own `uuidAction` was and is only its
+**entity** unique id (`storage-layout.md` §2 and §3). The code evidence for
+that — which this directory may not point at directly — is in the audit trail,
+`docs/rework/research/01-current-state-audit.md` §4.2-§4.3 and §4.2.1, and the
+ruling's own record is `docs/rework/reports/WP-I.1.md` §12. A circuit entity
+therefore rides `(loxone_miniserver, <controller uuidAction>)` at takeover, and
+a takeover does not create a device per circuit: that is a **device move** for
+taken-over entities, which the takeover contract and `foundation.md` §1.2's
+identity rule forbid without an explicit owner device decision plus a live
+check. The riding shape is itself unobserved on real hardware until `LC-I.I1-1`
+confirms, on the owner's install, that a taken-over circuit really appears on
+the controller's device and reads its area from there. If the owner later wants
+the child shape, it is a deliberate device move with its own ADR and migration,
+not a default this file may assume.
+
 
 Circuits of a controller are **disabled by default**: the entry option that
 creates them ("create sub-controls of a lighting controller") is off for new

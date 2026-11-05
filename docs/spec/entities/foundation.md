@@ -117,20 +117,24 @@ applies to `ChildDeviceInfo` too]
 
 **The ruling, and why the mechanism stays documented here.** Home Assistant has
 child devices, a `LightControllerV2` circuit does pass their one-product test,
-and the owner ruled on 2026-11-05 that this integration uses them **only** for a
-part that already has its own legacy device, so that the conversion happens in
-place with identical identifiers. Circuits and every other sub-control that rode
-its parent's device keep riding it. The reason is device identity at takeover:
-in both lineages of the legacy `loxone` domain a circuit's device *was* the
-controller's — `light.py:278` hands the circuit the controller's `uuidAction`,
-`lights/switch.py:35-46`, `lights/dimmer.py:45-56` and
-`lights/colorpickers.py:160-166` build the device from it, `helpers.py:196-207`
-makes that argument the device identifier, and the legacy snapshot oracle
-`light.kitchen_kitchen_light_controller_ceiling` is only generatable from a
-device named after the controller (`storage-layout.md` §2). The rest of this
-section is mechanism documentation for the one qualifying case; the
-child-devices-for-parts path survives only as a future, deliberate device move
-(`README.md` owner decisions).
+and the owner ruled on 2026-11-05 that this integration uses them **only** for
+a part that already has its own legacy device, so that the conversion happens
+in place with identical identifiers. Circuits and every other sub-control that
+rode its parent's device keep riding it. The reason is device identity at
+takeover: in both lineages of the legacy `loxone` domain a circuit's device
+*was* the controller's, so the legacy `.storage` identifier under which a
+taken-over circuit entity's device is keyed is the **controller's** and the
+circuit's own `uuidAction` keys only its entity (`storage-layout.md` §2 and
+§3). The code lines that establish it live in the audit trail rather than here
+— `docs/rework/research/01-current-state-audit.md` §4.2-§4.3 and §4.2.1, whose
+conclusion is that entity-name oracle only a controller-named device can
+generate — with the ruling's record in `docs/rework/reports/WP-I.1.md` §12;
+`docs/spec/` cites that project neither by name nor by file and line
+(`docs/provenance/README.md`). The rest of this section is mechanism
+documentation for the one qualifying case; the child-devices-for-parts path
+survives only as a future, deliberate device move (`README.md` owner
+decisions).
+
 
 | Thing | Home Assistant shape |
 |---|---|
