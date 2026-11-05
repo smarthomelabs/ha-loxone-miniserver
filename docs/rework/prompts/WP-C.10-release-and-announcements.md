@@ -138,7 +138,7 @@ agent.
      an **update** still needs one, and never tells anyone to install HACS:
      "The HACS installer stops at Home Assistant 2026.11, so a separate HACS
      installation is no longer possible on this version" [D — HA
-     home-assistant.io/integrations/marketplace and
+     www.home-assistant.io/integrations/marketplace and
      www.home-assistant.io/blog/2026/11/04/release-202611/]. Draft the text here;
      the `README.md` edit itself is a docs-package change, not this file's —
      C.10 hands the text over and names where it goes.
