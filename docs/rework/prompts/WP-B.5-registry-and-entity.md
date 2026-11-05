@@ -7,7 +7,7 @@
 | Depends on | WP-B.3 (merged); WP-A.8 (structure model, locks, restrictions); A.9–A.12 not required (no platform is implemented here) |
 | Runs in parallel with | **Not** WP-B.4 — `const.py` is split: B.4 lands first with the option/entry **keys**, B.5 appends the entity **constants** after it merges (README §2). Platform WPs run after this one |
 | Size | M (≈ 2 days) |
-| Owner | **D13** device model (if unanswered: one device per control with `via_device_id`, the shape a takeover finds today), **D16** unique ids (if unanswered: the verbatim formats frozen in `docs/spec/entities/storage-layout.md` §3) |
+| Owner | **D13** device model (if unanswered: one device per control with `via_device_id`, the shape a takeover finds today) — **I-D1** (round I) answers its sub-control half: parts of one control are child devices of it, `foundation.md` §1.2; if I-D1 is unanswered when you run, implement `via_device_id` for circuits, say so in the report and leave the child helper unused, **D16** unique ids (if unanswered: the verbatim formats frozen in `docs/spec/entities/storage-layout.md` §3) |
 
 ```
 R=~/github/ha-loxone-miniserver
@@ -44,7 +44,23 @@ that every platform WP is "data plus a thin entity class":
    callbacks, writes state only when a value changed, is unavailable while
    the connection is down or the control has left the structure, shows
    `unknown` until the Miniserver has sent a value (design rule 3), and
-   implements `async_entity_id_changed` (2026.11 in-place id change).
+   implements `async_entity_id_changed` (2026.11 in-place id change). **On
+   lifecycle hooks** (2026.10/2026.11): `async_prepare_to_add_to_hass` is the
+   only sanctioned place for work that must run before an entity is added —
+   "Unlike `async_added_to_hass`, the hook also runs for adds which will be
+   aborted" and it "must not rely on `entity_id` or `registry_entry`", so any
+   cleanup it registers goes through `async_on_remove`, which "is called both
+   when an add is aborted and when a successfully added entity is removed";
+   overriding `add_to_platform_start` is not allowed ("an implementation detail
+   of the entity platform helper"). Neither hook is needed by a rule of
+   `foundation.md` today, so implement `async_prepare_to_add_to_hass` only when
+   a rule you are given actually needs it, and say which in the report — but
+   `async_entity_id_changed` **is** required here: "Custom integrations which
+   implement `async_prepare_to_add_to_hass`, `async_added_to_hass` or
+   `async_will_remove_from_hass` need to opt in to in-place `entity_id` changes
+   by implementing `async_entity_id_changed`" and the remove-and-re-add fallback
+   goes in 2027.11 [D — HA
+   contributors.home-assistant.io/blog/2026-10-12/new-entity-lifecycle-hooks].
 3. **Command path** (`commands.py`): one decorator/helper through which
    every write goes: awaits the library's `CommandResult`, maps
    `aioloxone` errors to translated `HomeAssistantError` /
@@ -199,10 +215,26 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   by that same pair. Platform packages **do not extend this module**
   (Goal 4): an id not registered in `storage-layout.md` §3 is not built.
 - `devices.py` (extend): `control_device_info(control, runtime)` and
-  `contact_device_info(contact, runtime)`; device name = control name;
+  `contact_device_info(contact, runtime)`, each returning a **`DeviceInfo`
+  dataclass** (2026.11: `DeviceInfo(...)`, attributes in and out, never a dict
+  literal, never `info["name"]`/`.get()`/`.update()`/`.copy()`), plus
+  `circuit_device_info(circuit, control_device_id)` returning a
+  **`ChildDeviceInfo`** for a part of a control (owner decision **I-D1**,
+  `foundation.md` §1.2: circuits, intercom parts — `parent_device_id` is the
+  control device's `DeviceEntry.id`, so the control device must be registered
+  first; a `ChildDeviceInfo` goes to
+  `async_get_or_create_child_from_info`, never unpacked into
+  `async_get_or_create`); device name = control name;
   name stripping helper `strip_device_prefix(name, device_name)` (`foundation.md` §2);
-  `via_device_id` from `runtime.hub_device_id`; never
+  `via_device_id` from `runtime.hub_device_id` **only on a main device** — a
+  child carries no `via_device_id`, no `model`, no `manufacturer` and never a
+  serial; never
   `async_get_device` (deprecated), only `async_get_device_by_identifier`.
+  A device's own entry is read as `DeviceEntry.config_entry_id` — never
+  `DeviceEntry.config_entries` (warning since 2026.11, gone in 2027.10). An
+  unset field reads `UNDEFINED`, which is **truthy**: every "is this field
+  unset?" test in this package is `is UNDEFINED`, and a device info handed to
+  storage or diagnostics is `.as_dict()`.
   Duplicate-uuid guard hook: `def claim_unique_id(hass, platform, uid,
   entry_id) -> bool` returning True today (C.4 implements the guard and
   the `duplicate_uuid_across_miniservers` issue).
@@ -265,7 +297,9 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   `entity-unique-id`, `has-entity-name`, `entity-unavailable`,
   `parallel-updates`, `devices`.
 - `docs/decisions/B.5-unique-ids.md` (D16; R8 §3 table), `B.5-device-model.md`
-  (D13), `B.5-attributes.md`.
+  (D13 **and I-D1**: record the child-device default you implemented, and that
+  I-D1 answers the sub-control half of D13 — `foundation.md` §1.2),
+  `B.5-attributes.md`.
 
 ## Semantics and evidence
 
@@ -298,7 +332,10 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   from `entity_names.json`, including the hyphen/underscore/slash differences
   §3's notes call out.
 - Devices: control device has `via_device_id` = hub; the circuit device is
-  keyed by the circuit's own `uuidAction`; no device carries
+  keyed by the circuit's own `uuidAction` and, under I-D1's default, is a
+  **child** of the control device (`parent_device_id` = the control's
+  `DeviceEntry.id`, no `via_device_id`, area inherited); a device info whose
+  field is unset is asserted `is UNDEFINED`, never `is None`; no device carries
   `suggested_area`, and the area appears only through the `foundation.md`
   §1.4 pass (with its last-applied record) when the `areas` option allows
   it. Name stripping cases from `foundation.md` §2: a name that starts with the
