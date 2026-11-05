@@ -201,11 +201,16 @@ following five rules are the whole 2026.11 issue contract, quoted from
   issue to the config entry it belongs to, by passing the new `config_entry_id`
   argument … Home Assistant deletes the issue when the config entry is removed,
   just like it does with the devices and entities of the entry." So
-  `async_remove_entry` contains **no issue cleanup at all** for this
-  integration's own issues — a package that deletes them there is doing work
-  Home Assistant now does, and the takeover's `async_remove_entry` stays
-  token-only. Three consequences the same page spells out: "The config entry
-  must exist. Passing an unknown ID raises `HomeAssistantError`" (raise an
+  `async_remove_entry` carries **no issue cleanup** for this integration's own
+  issues — a package that deletes them there is doing work Home Assistant now
+  does, and the takeover's `async_remove_entry` stays token-only. The page's
+  one exception does not reach this integration: "a persistent issue that is
+  never created again may still need to be deleted in `async_remove_entry` for
+  a while" is about an issue "created before that belongs to no entry", and
+  every issue here is created with `config_entry_id` from its first commit
+  (B.29, C.4), so no unbound issue can exist to hunt down. Three
+  consequences the same page spells out: "The config entry must exist.
+  Passing an unknown ID raises `HomeAssistantError`" (raise an
   issue only while the entry is in the registry, so a pre-setup failure is a
   `ConfigEntryError`, never an issue for an entry that does not exist yet);
   "Creating an issue that already exists replaces its `config_entry_id`, also
