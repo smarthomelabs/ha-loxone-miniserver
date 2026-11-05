@@ -11,10 +11,14 @@ release, so `homeassistant==2026.12.0b0` next to a locked
 
 What:
   - `min`: installs `requirements/ha-min.txt` (plugin + Home Assistant at
-    hacs.json's floor) and then refuses to run if
-    `pytest_homeassistant_custom_component` is importable: pip installs, it
-    never uninstalls, and a leftover phcc would keep a second `hass` fixture
-    set alive in the same row;
+    hacs.json's floor), the row the floor test now really runs on;
+  - every row refuses to start while `pytest_homeassistant_custom_component`
+    is importable: pip installs, it never uninstalls, and a leftover phcc
+    keeps a second `hass` fixture set alive in the same venv. REVIEW-I.2
+    finding 4 hoisted that check out of the `min` branch to just above the
+    matrix `case`, so `min`, `latest` and `beta` all refuse a stale phcc and a
+    half-applied switch-over (patched tests, a lock that still carries phcc)
+    cannot ride along unnoticed;
   - `beta`: picks the newest version that BOTH `homeassistant` and
     `pytest-homeassistant` publish as a non-yanked pre-release and installs
     that exact pair (`--pre --upgrade homeassistant==V pytest-homeassistant==V`);
@@ -58,7 +62,7 @@ that ends on a blank line (it turned the trailing " " context line into
 nothing and `git apply` then reported "corrupt patch at line 217"). Blank
 context lines in the middle of a patch survive the hooks and still apply.
 diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
-index 43b09e4..a6d6e34 100644
+index 43b09e4..484136b 100644
 --- a/.github/workflows/ci.yaml
 +++ b/.github/workflows/ci.yaml
 @@ -118,6 +118,8 @@ jobs:
@@ -72,10 +76,21 @@ index 43b09e4..a6d6e34 100644
 +  # never resolved without an exact pin (docs/development.md "Test toolchain").
    # ---------------------------------------------------------------------------
    test:
-@@ -158,58 +160,67 @@ jobs:
+@@ -158,58 +160,70 @@ jobs:
          run: |
            version() { uv run --no-sync python -c "from homeassistant.const import __version__ as v; print(v)"; }
 +          plugin_version() { uv run --no-sync python -c "from importlib.metadata import version as v; print(v('pytest-homeassistant'))"; }
++          # pip installs, it never uninstalls: a leftover
++          # pytest-homeassistant-custom-component would keep its own `hass`
++          # fixtures and `common` module next to the new plugin, and the row
++          # would test a mixture of both. All three rows refuse it, not just
++          # the one that installs the floor: a switch-over applied only
++          # halfway - patched tests, a lock that still carries phcc - would
++          # otherwise ride along unnoticed on `latest` and `beta`.
++          if uv run --no-sync python -c "import pytest_homeassistant_custom_component"; then
++            echo "::error::pytest-homeassistant-custom-component is installed next to pytest-homeassistant: two overlapping hass fixture sets. Drop it from the test group and re-lock (docs/development.md 'Test toolchain')."
++            exit 1
++          fi
            case "${{ matrix.ha }}" in
 -            min)    uv pip install -r requirements/ha-min.txt ;;
 +            min)
@@ -83,15 +98,7 @@ index 43b09e4..a6d6e34 100644
 +              # Assistant at hacs.json's floor, and the plugin pins that Home
 +              # Assistant, so this row now installs the floor as declared
 +              # (WP-I.2: it was red by design while phcc pinned 2026.10.4).
-+              uv pip install -r requirements/ha-min.txt
-+              # pip installs, it never uninstalls: a leftover
-+              # pytest-homeassistant-custom-component would keep its own `hass`
-+              # fixtures and `common` module next to the new plugin and the row
-+              # would test a mixture of both. Fail loudly instead.
-+              if uv run --no-sync python -c "import pytest_homeassistant_custom_component"; then
-+                echo "::error::pytest-homeassistant-custom-component is installed next to pytest-homeassistant: two overlapping hass fixture sets. Drop it from the test group and re-lock (docs/development.md 'Test toolchain')."
-+                exit 1
-+              fi ;;
++              uv pip install -r requirements/ha-min.txt ;;
              latest) echo "using the versions pinned in uv.lock" ;;
              beta)
 -              # phcc publishes no betas (finding I-4: upgrading phcc --pre was
@@ -182,7 +189,7 @@ index 43b09e4..a6d6e34 100644
 +          uv run --no-sync pytest $ARGS
        - name: coverage-gate
          if: steps.select.outputs.skip_tests != 'true'
-@@ -228,6 +239,6 @@ jobs:
+@@ -228,6 +242,6 @@ jobs:
          # Final assertion for the min row (finding I-4): the old step warned
          # and went green. The row is named "min", so anything other than the
 -        # floor's minor version fails; the way to green is the phcc
@@ -191,13 +198,13 @@ index 43b09e4..a6d6e34 100644
 +        # green is the plugin pin in requirements/ha-min.txt, not a warning.
          if: matrix.ha == 'min'
          run: |
-@@ -235,4 +246,5 @@ jobs:
+@@ -235,4 +249,5 @@ jobs:
            import json, re, sys
            from homeassistant.const import __version__
 +          from packaging.version import Version
            wanted = json.load(open("hacs.json"))["homeassistant"]
            def key(v):
-@@ -242,8 +254,15 @@ jobs:
+@@ -242,8 +257,15 @@ jobs:
                sys.exit(f"min row ran Home Assistant {__version__}, below the hacs.json floor {wanted}: "
                         "requirements/ha-min.txt does not track the floor yet "
 -                       "(docs/development.md 'phcc <-> HA version mapping')")

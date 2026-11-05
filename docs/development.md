@@ -216,8 +216,9 @@ Three rules the swap does **not** relax:
 
 - never install `pytest-homeassistant-custom-component` at all, and never
   beside the new plugin: two overlapping `hass` fixture sets. `pip`/`uv pip`
-  install without uninstalling, so the CI `min` row now refuses to run when
-  the old package is importable (`I.2-ci-matrix.patch`);
+  install without uninstalling, so every CI matrix row - the check sits above
+  the `min`/`latest`/`beta` branch - refuses to run when the old package is
+  importable (`I.2-ci-matrix.patch`, REVIEW-I.2 finding 4);
 - never resolve `pytest-homeassistant` without the exact pin: the highest
   *stable* version on that name is `0.1.3` from 2020, an unrelated package
   that borrowed the name;

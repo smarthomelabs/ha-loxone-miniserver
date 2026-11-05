@@ -23,7 +23,7 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `requirements/ha-min.txt` — no `uv.lock` hunk, because a lock for a release
   that does not exist cannot be resolved or fabricated; it carries the
   `uv lock` step instead), `I.2-ci-matrix.patch` (`min` installs the floor and
-  refuses a leftover phcc; `beta` installs the newest matching
+  every matrix row refuses a leftover phcc; `beta` installs the newest matching
   `homeassistant`+`pytest-homeassistant` **pair** because the plugin pins its
   Home Assistant; the `HA_REQUIRE_FLOOR` env and the beta import-order wrapper
   are retired) and `I.2-agents-md.patch` (the "Never" rule: never phcc at all,
