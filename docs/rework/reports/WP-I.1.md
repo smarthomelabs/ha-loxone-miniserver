@@ -925,9 +925,11 @@ script from the bytes in the tree and curled as stored, with
 
 ### 12e. Verification at this round's tip
 
-`uv run --frozen` throughout, working tree clean. The content commits end at
-`7cdc04b`; everything below ran there and was re-run after the report commits,
-which change only prose in this file.
+`uv run --frozen` throughout, working tree clean. The commands below ran at
+`7cdc04b`, the last commit that touched a spec or prompt body, and were re-run at
+the tip after `51d4fa4` (prose in the queue's decision list) and the report
+commits, with the counts below unchanged — those later commits add no code, no
+test and no citation.
 
 | command | real result |
 |---|---|
