@@ -224,7 +224,10 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   control device's `DeviceEntry.id`, so the control device must be registered
   first; a `ChildDeviceInfo` goes to
   `async_get_or_create_child_from_info`, never unpacked into
-  `async_get_or_create`); device name = control name;
+  `async_get_or_create`); the child's device `name` = the **parent control's**
+  name, never the part's — `foundation.md` §1.2's one device-name rule applied
+  through the parent, and what makes the stripping helper below compare a
+  circuit entity name against the controller name (`light.md` §1);
   name stripping helper `strip_device_prefix(name, device_name)` (`foundation.md` §2);
   `via_device_id` from `runtime.hub_device_id` **only on a main device** — a
   child carries no `via_device_id`, no `model`, no `manufacturer` and never a
@@ -341,8 +344,10 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
 - Devices: control device has `via_device_id` = hub; the circuit device is
   keyed by the circuit's own `uuidAction` and, under I-D1's default, is a
   **child** of the control device (`parent_device_id` = the control's
-  `DeviceEntry.id`, no `via_device_id`, area inherited); a device info whose
-  field is unset is asserted `is UNDEFINED`, never `is None`; no device carries
+  `DeviceEntry.id`, no `via_device_id`, area inherited) and **named after the
+  controller**, never the circuit (`foundation.md` §1.2, `light.md` §1); a
+  device info whose field is unset is asserted `is UNDEFINED`, never `is None`;
+  no device carries
   `suggested_area`, and the area appears only through the `foundation.md`
   §1.4 pass (with its last-applied record) when the `areas` option allows
   it. Name stripping cases from `foundation.md` §2: a name that starts with the

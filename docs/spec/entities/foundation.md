@@ -170,7 +170,11 @@ What that shape costs, and the rules that follow:
 * Device `name` = the control's own name from the structure file — the one
   device-name rule: only that rule names a device, and no sub-entity,
   takeover step or repair ever rewrites a device name (the sub-entity rule
-  above is its mechanical side; `storage-layout.md` §2). `model` = the
+  above is its mechanical side; `storage-layout.md` §2). On a **child** device
+  (§1.2) "the control" is the parent control it hangs on, not the part: a
+  `LightControllerV2` circuit's child device is named after the controller and
+  the circuit's own name stays on its entities, which is what keeps the §2
+  stripping rule comparing the right pair (`light.md` §1). `model` = the
   control type string; `manufacturer` = `Loxone`. `suggested_area` is **not used**:
   Home Assistant creates an area from it unconditionally at
   device-creation time, which would create areas while the `areas` option
