@@ -10,6 +10,32 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The test-toolchain switch-over to Home Assistant's own
+  `pytest-homeassistant` plugin (WP-I.2), delivered as four owner patches
+  under `docs/provenance/proposed-patches/` and **still pending** because
+  `pytest-homeassistant==2026.11.0` final is not on PyPI (only `2026.11.0b4`,
+  `b5`, `b6`, plus the unrelated 2020 `0.1.0`-`0.1.3` squat on that name):
+  `I.2-imports.patch` (the five test imports, and
+  `test_toolchain_meets_floor` loses its skip-with-switch-over branch and the
+  `HA_REQUIRE_FLOOR` opt-in, so a below-floor toolchain fails everywhere
+  instead of skipping), `I.2-uv-lock-switch.patch` (dependency swap, the
+  plugin's `pytest_homeassistant.*` mypy override, `-p no:respx`,
+  `requirements/ha-min.txt` — no `uv.lock` hunk, because a lock for a release
+  that does not exist cannot be resolved or fabricated; it carries the
+  `uv lock` step instead), `I.2-ci-matrix.patch` (`min` installs the floor and
+  refuses a leftover phcc; `beta` installs the newest matching
+  `homeassistant`+`pytest-homeassistant` **pair** because the plugin pins its
+  Home Assistant; the `HA_REQUIRE_FLOOR` env and the beta import-order wrapper
+  are retired) and `I.2-agents-md.patch` (the "Never" rule: never phcc at all,
+  never beside the plugin, always an exact pin). Until they are applied the
+  committed lock still resolves Home Assistant 2026.10.4, the CI `min` row is
+  red by design and the floor test still skips — `docs/development.md`
+  "Test toolchain" says which of those sentences is today and which is after
+  the apply. Scratch-venv evidence (not branch verification): the suite runs
+  135 passed / 24 skipped on Home Assistant 2026.11.0 final with the plugin's
+  2026.11.0b6, and `pytest -p respx` reproduces the `httpx2.alias_httpx()`
+  `RuntimeError` that `-p no:respx` prevents.
+
 - The guard-and-skills close of WP-G.4: the push/tag hole (J-8) is closed by
   one parser — `docs/provenance/owner-patches/G.4-guard-push-global-options.patch`
   and its byte-identical library twin
