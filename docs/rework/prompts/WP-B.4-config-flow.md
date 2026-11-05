@@ -31,7 +31,22 @@ menu this WP prepares an extension point for).
 
 1. **user**: host, port, username, password, `verify_ssl` (and TLS when
    the Miniserver offers it), every field with `data` and
-   `data_description`, selectors, `step_id` on every result. The form is
+   `data_description`, selectors, `step_id` on every result. **Show a field
+   only when it applies** (2026.11 conditional fields): give the
+   `data_entry_flow.Required`/`Optional` marker a `visible` condition —
+   `visible={"field": CONF_SSL, "value": True}` — so the TLS-only fields
+   (`verify_ssl`, and the certificate note) appear only when TLS/HTTPS is
+   selected. "While it is hidden, it is not required and its value is not
+   saved" [D — HA
+   contributors.home-assistant.io/blog/2026-10-21/form-fields-visible], which
+   also means a hidden key must not be demanded by the schema and must not
+   land in `entry.data`: read it with the entry's own default instead
+   (`storage-layout.md` §1). This is the shape for any later connection
+   choice too — if a connection-type selector is ever added (Remote Connect
+   is **not** in this package's scope; the library's Remote Connect support is
+   transport-internal, `docs/contract.md`), its address fields get the same
+   `visible` condition rather than an extra step, and the hidden ones are
+   neither required nor stored. The form is
    prefilled from a LoxLIVE broadcast when one answers. Before creating the
    entry the flow connects and authenticates through `aioloxone`
    (test-before-configure), reads the serial and calls
@@ -200,6 +215,12 @@ at the pin; do not assume a spelling), A.15
   LoxLIVE prefill (use the fake discovery responder from A.15's test kit;
   if A.15 has none, inject `async_discover` through the flow's documented
   seam, not through HA internals).
+- conditional fields: with the TLS/HTTPS choice off, the schema still
+  validates with the TLS-only keys **absent** and the created entry's `data`
+  carries none of them ("While it is hidden, it is not required and its value
+  is not saved"); with it on, the keys are shown and saved. Assert the
+  rendered `data_schema` markers carry the `visible` condition — not a
+  screenshot, not a validator message.
 - dhcp: new Miniserver → `discovery_confirm` → entry; known serial with a
   new IP → abort and `entry.data["host"]` updated; a **lowercase,
   colon-separated DHCP MAC matches** the stored serial through the one
@@ -248,7 +269,22 @@ selective import (B.26), value links (B.27), legacy-event option (C.6).
   implementation is [I]: it needs its live-check id before code may rely on it.
 - Do not push, tag, publish or open anything on GitHub; never contact the
   Miniserver or the owner's Home Assistant; never use `mcp__loxone__*`.
-- `step_id` on every result; selectors for every field; no advanced mode.
+- `step_id` on every result — `async_show_form`, `async_show_menu`,
+  `async_show_progress` and `async_external_step` alike, in options and
+  subentry flows too: "Custom integrations that leave it out log a
+  deprecation warning … In Home Assistant 2027.5.0, `step_id` becomes a
+  required argument" [D — HA
+  contributors.home-assistant.io/blog/2026-10-23/flow-results-require-step-id];
+  selectors for every field; conditional fields through `visible=` (Goal 1);
+  no advanced mode.
+- Schema validation runs on Probatio behind the voluptuous alias — "`import
+  voluptuous as vol` still works: Home Assistant aliases the name in
+  `sys.modules` at startup" — but "**Error messages are worded differently.**
+  If your tests assert on validation error text, they may need updating"
+  [D — HA contributors.home-assistant.io/blog/2026-09-30/probatio-validation-engine].
+  A flow test therefore asserts on the flow's **error key**
+  (`errors["base"]`, `errors[field]`) and on the resulting entry data, never
+  on a validator's message text or on an "unwanted key" suggestion string.
 - Small commits (`feat(config_flow): …`, `test(config_flow): …`), no
   `Signed-off-by`; no AI attribution trailers
   (`AGENTS.md` rule 11).
