@@ -1,0 +1,216 @@
+From: WP-I.2 (docs/rework/prompts/WP-I.2-pytest-homeassistant-migration.md)
+Subject: [PATCH] ci: make the min and beta rows test what their names say
+
+Why: with the plugin swap (I.2-uv-lock-switch.patch) the two Home Assistant
+versions a row installs are pinned by ONE distribution, so both matrix rows
+need to change shape. `min` was red by design only because phcc could not
+install the floor; `beta` installed a bare Home Assistant pre-release, which
+in the new world breaks the plugin instead (the plugin pins its matching
+release, so `homeassistant==2026.12.0b0` next to a locked
+`pytest-homeassistant==2026.11.0` is unsatisfiable).
+
+What:
+  - `min`: installs `requirements/ha-min.txt` (plugin + Home Assistant at
+    hacs.json's floor) and then refuses to run if
+    `pytest_homeassistant_custom_component` is importable: pip installs, it
+    never uninstalls, and a leftover phcc would keep a second `hass` fixture
+    set alive in the same row;
+  - `beta`: picks the newest version that BOTH `homeassistant` and
+    `pytest-homeassistant` publish as a non-yanked pre-release and installs
+    that exact pair (`--pre --upgrade homeassistant==V pytest-homeassistant==V`);
+    skips loudly, naming floor, locked plugin version and what PyPI offers,
+    when PyPI has no such pre-release or the newest one is what the lock
+    already pins. Finding J-7 survives as the exact-pin rule: a `>= floor`
+    specifier can never match a beta (`2026.11.0b6 < 2026.11.0`);
+  - the `pytest` step loses the `HA_REQUIRE_FLOOR` env (the floor test is
+    unconditional now, so every row fails below the floor) and loses the
+    beta import-order wrapper. Measured on Home Assistant 2026.11.0 with the
+    plugin's 2026.11.0b6: a plain `pytest` run and the old
+    `python -c "import homeassistant, sys, pytest; ..."` wrapper both give
+    13 passed on `tests/test_bootstrap.py`, so the wrapper is no longer
+    needed - and the plugin's own bootstrap wants to be loaded by pytest, not
+    preceded by a hand-imported `homeassistant`;
+  - the `min` floor assertion keeps its numeric checks and gains a
+    pre-release rejection: `key("2026.11.0b6") == key("2026.11.0")`, so the
+    old step would have let a beta lock pass as "min". That two-line check is
+    the guard that makes waiting for the final plugin release meaningful -
+    flag it in review if you would rather keep the step exactly as is;
+  - the deploy-key checkout lines and the `continue-on-error: beta` policy
+    are untouched.
+
+Verified: `git apply --check` clean on `main@a103802` and on
+`wp/I.2-pytest-homeassistant`; the patched YAML parses (`yaml.safe_load`:
+10 test-job steps, matrix `[min, latest, beta]`, no `env` left on the pytest
+step) and all three patched `run:` blocks pass `bash -n` with the
+`${{ ... }}` expressions substituted. The beta pair selector was executed
+for real on 2026-11-05: it prints `2026.11.0b6` as the newest matching
+pre-release, and `2026.11.0b6` as the newest release of ANY kind in the
+intersection - which is the blocked-on-release evidence in one line.
+
+Apply: THIRD, after I.2-uv-lock-switch.patch (its context is main's
+`ci.yaml`, which already carries F.2-ci-checkout, F.3-ci-matrix and
+G.3-ci-beta-row). File-disjoint from WP-I.1: `.github/workflows/ci.yaml` only.
+
+Note for the next patch author: this diff is generated with `-U2`, not the
+default `-U3`, because its last context line is the blank line that follows
+the min-version step and the `end-of-file-fixer` prek hook deletes a patch file
+that ends on a blank line (it turned the trailing " " context line into
+nothing and `git apply` then reported "corrupt patch at line 217"). Blank
+context lines in the middle of a patch survive the hooks and still apply.
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index 43b09e4..a6d6e34 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -118,6 +118,8 @@ jobs:
+   # test: the suite on the minimum Home Assistant (hacs.json), the latest
+   # release (uv.lock) and the current beta. Beta may fail without blocking.
+-  # Only pytest-homeassistant-custom-component is installed, never also
+-  # pytest-home-assistant.
++  # The toolchain is Home Assistant's own pytest-homeassistant plugin, one
++  # version per Home Assistant release; the discontinued
++  # pytest-homeassistant-custom-component is never installed, and the plugin is
++  # never resolved without an exact pin (docs/development.md "Test toolchain").
+   # ---------------------------------------------------------------------------
+   test:
+@@ -158,58 +160,67 @@ jobs:
+         run: |
+           version() { uv run --no-sync python -c "from homeassistant.const import __version__ as v; print(v)"; }
++          plugin_version() { uv run --no-sync python -c "from importlib.metadata import version as v; print(v('pytest-homeassistant'))"; }
+           case "${{ matrix.ha }}" in
+-            min)    uv pip install -r requirements/ha-min.txt ;;
++            min)
++              # requirements/ha-min.txt pins pytest-homeassistant and Home
++              # Assistant at hacs.json's floor, and the plugin pins that Home
++              # Assistant, so this row now installs the floor as declared
++              # (WP-I.2: it was red by design while phcc pinned 2026.10.4).
++              uv pip install -r requirements/ha-min.txt
++              # pip installs, it never uninstalls: a leftover
++              # pytest-homeassistant-custom-component would keep its own `hass`
++              # fixtures and `common` module next to the new plugin and the row
++              # would test a mixture of both. Fail loudly instead.
++              if uv run --no-sync python -c "import pytest_homeassistant_custom_component"; then
++                echo "::error::pytest-homeassistant-custom-component is installed next to pytest-homeassistant: two overlapping hass fixture sets. Drop it from the test group and re-lock (docs/development.md 'Test toolchain')."
++                exit 1
++              fi ;;
+             latest) echo "using the versions pinned in uv.lock" ;;
+             beta)
+-              # phcc publishes no betas (finding I-4: upgrading phcc --pre was
+-              # a no-op, so "beta" silently re-ran the lock). Move Home
+-              # Assistant itself to the newest pre-release and keep the phcc
+-              # pin. Finding J-7: under PEP 440 the final 2026.11.0 is GREATER
+-              # than every 2026.11.0bN, so ">= $FLOOR" matched no beta while
+-              # betas existed (row skipped although 2026.11.0b4 was on PyPI)
+-              # and would run the final under the name "beta" once it ships.
+-              # Demand from the floor's first beta - ">= ${FLOOR}b0" - which is
+-              # every beta of the floor, the floor itself and anything newer.
+-              # If PyPI truly has nothing beyond the lock, say so and skip
+-              # instead of running "latest" again under a misleading name.
++              # pytest-homeassistant publishes one version per Home Assistant
++              # release and pins exactly that release (2026.11.0b6 depends on
++              # homeassistant==2026.11.0b6), so a beta row must move BOTH
++              # distributions to the same pre-release: installing a bare Home
++              # Assistant beta now breaks the plugin, the inverse of the old
++              # world where the plugin pinned an old Home Assistant (WP-I.2).
++              # Finding J-7 still applies: pick an exact version rather than a
++              # ">= floor" specifier (2026.11.0b6 < 2026.11.0 under PEP 440),
++              # and skip loudly when PyPI offers nothing beyond the lock
++              # instead of re-running "latest" under the name "beta".
+               FLOOR=$(uv run --no-sync python -c "import json;print(json.load(open('hacs.json'))['homeassistant'])")
+-              LOCKED=$(version)
+-              # What PyPI offers right now (newest release, pre-releases
+-              # included) so both notices below name floor, lock and offer.
+-              OFFERED=$(uv run --no-sync python -c "import json,urllib.request;from packaging.version import Version;d=json.load(urllib.request.urlopen('https://pypi.org/pypi/homeassistant/json'));print(max(Version(k) for k,v in d['releases'].items() if v))" 2>/dev/null || echo unknown)
+-              if uv pip install --pre --upgrade "homeassistant>=${FLOOR}b0"; then
+-                INSTALLED=$(version)
+-                if [ "$INSTALLED" = "$LOCKED" ]; then
+-                  echo "::notice::beta row skips its tests: nothing beyond the lock $LOCKED satisfies homeassistant>=${FLOOR}b0 (PyPI newest, pre-releases included: $OFFERED)"
+-                  echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+-                fi
+-              else
+-                echo "::notice::beta row skips its tests: no Home Assistant >= ${FLOOR}b0 on PyPI (lock $LOCKED; PyPI newest, pre-releases included: $OFFERED)"
++              LOCKED=$(plugin_version)
++              # Newest version that BOTH names publish as a pre-release, yanked
++              # files ignored, so the notice below can name floor, lock, offer.
++              OFFERED=$(uv run --no-sync python -c "import json,urllib.request;from packaging.version import Version;rels=lambda p:{Version(v) for v,files in json.load(urllib.request.urlopen('https://pypi.org/pypi/'+p+'/json'))['releases'].items() if files and not any(x['yanked'] for x in files)};both=rels('homeassistant')&rels('pytest-homeassistant');print(max((v for v in both if v.pre is not None), default='none'))" 2>&1 | tail -1)
++              if [ "$OFFERED" = "none" ]; then
++                echo "::notice::beta row skips its tests: PyPI publishes no matching homeassistant/pytest-homeassistant pre-release (floor $FLOOR, locked plugin $LOCKED)"
++                echo "skip_tests=true" >> "$GITHUB_OUTPUT"
++              elif [ "$OFFERED" = "$LOCKED" ]; then
++                echo "::notice::beta row skips its tests: the newest matching pre-release $OFFERED is what uv.lock already pins (floor $FLOOR)"
++                echo "skip_tests=true" >> "$GITHUB_OUTPUT"
++              elif ! uv pip install --pre --upgrade "homeassistant==$OFFERED" "pytest-homeassistant==$OFFERED"; then
++                echo "::notice::beta row skips its tests: could not install the pair homeassistant==$OFFERED with pytest-homeassistant==$OFFERED (lock $LOCKED)"
+                 echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+               fi ;;
+           esac
+-          # J-7: a row may only call itself a beta row if the log says whether
+-          # what it installed really is a pre-release.
++          # J-7: a row may only call itself a beta row if the log says what it
++          # really installed; the plugin version is now as load-bearing as the
++          # Home Assistant one, so print both.
+           PRE=$(uv run --no-sync python -c "from packaging.version import Version;from homeassistant.const import __version__;print('yes' if Version(__version__).pre is not None else 'no')")
+-          echo "Home Assistant $(version) (pre-release: $PRE)"
++          echo "Home Assistant $(version) + pytest-homeassistant $(plugin_version) (pre-release: $PRE)"
+       - name: pytest
+         if: steps.select.outputs.skip_tests != 'true'
+-        env:
+-          # tests/test_bootstrap.py::test_toolchain_meets_floor skips with the
+-          # switch-over reason while the lock lags the hacs.json floor (phcc
+-          # gap, docs/development.md). The min row exists to run the floor, so
+-          # it opts into the hard assertion and fails honestly; on a
+-          # floor-satisfying lock it passes with or without this env.
+-          HA_REQUIRE_FLOOR: ${{ matrix.ha == 'min' && '1' || '' }}
+         run: |
++          # No HA_REQUIRE_FLOOR any more: tests/test_bootstrap.py::
++          # test_toolchain_meets_floor asserts unconditionally since the
++          # switch-over, so every row - not only `min` - fails below the floor.
++          # No import-order wrapper for beta either. It existed for phcc's
++          # httpx/httpx2 clash; with pytest-homeassistant a plain pytest run is
++          # enough (measured on Home Assistant 2026.11.0 with the plugin's
++          # 2026.11.0b6: 13 passed both with and without the wrapper, report
++          # docs/rework/reports/WP-I.2.md), and the plugin's own README wants
++          # pytest to load its bootstrap first, not a pre-imported homeassistant.
+           ARGS="--cov=${{ env.INTEGRATION }} --cov-branch --cov-report=term-missing:skip-covered --cov-report=json:coverage.json -p no:cacheprovider"
+-          if [ "${{ matrix.ha }}" = "beta" ]; then
+-            # Home Assistant must be imported before pytest loads its plugins
+-            # (the httpx alias clash on the 2026.11 betas; the same wrapper as
+-            # the prebuilt local 2026.11b runner, docs/development.md).
+-            uv run --no-sync python -c "import homeassistant, sys, pytest; sys.exit(pytest.main(sys.argv[1:]))" $ARGS
+-          else
+-            uv run --no-sync pytest $ARGS
+-          fi
++          uv run --no-sync pytest $ARGS
+       - name: coverage-gate
+         if: steps.select.outputs.skip_tests != 'true'
+@@ -228,6 +239,6 @@ jobs:
+         # Final assertion for the min row (finding I-4): the old step warned
+         # and went green. The row is named "min", so anything other than the
+-        # floor's minor version fails; the way to green is the phcc
+-        # switch-over (docs/development.md), not a warning.
++        # floor's minor version fails; since the WP-I.2 switch-over the way to
++        # green is the plugin pin in requirements/ha-min.txt, not a warning.
+         if: matrix.ha == 'min'
+         run: |
+@@ -235,4 +246,5 @@ jobs:
+           import json, re, sys
+           from homeassistant.const import __version__
++          from packaging.version import Version
+           wanted = json.load(open("hacs.json"))["homeassistant"]
+           def key(v):
+@@ -242,8 +254,15 @@ jobs:
+               sys.exit(f"min row ran Home Assistant {__version__}, below the hacs.json floor {wanted}: "
+                        "requirements/ha-min.txt does not track the floor yet "
+-                       "(docs/development.md 'phcc <-> HA version mapping')")
++                       "(docs/development.md 'Test toolchain')")
+           if not __version__.startswith(wanted.rsplit(".", 1)[0]):
+               sys.exit(f"min row installs {__version__}, above the hacs.json floor {wanted}: "
+                        "update the floor or requirements/ha-min.txt")
++          if Version(__version__).pre is not None:
++              # The numeric check above cannot see 2026.11.0b6 from 2026.11.0,
++              # and pytest-homeassistant pins its own pre-release, so a beta
++              # could otherwise pass as "min". The row means *the floor*.
++              sys.exit(f"min row ran the pre-release Home Assistant {__version__}: the floor is the"
++                       " final, so pytest-homeassistant must be pinned to the final too"
++                       " (docs/development.md 'Test toolchain')")
+           print(f"minimum Home Assistant {__version__} matches hacs.json {wanted}")
+           PY
