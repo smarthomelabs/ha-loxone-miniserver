@@ -1245,6 +1245,88 @@ send the command until the answer lands.
 
 ---
 
+## WP-I.1 — Home Assistant 2026.11 alignment (2026-11-05)
+
+### LC-I.I1-1. devices: child devices — does a part inherit the area its taken-over control's device carries?
+
+- **Blocking:** no for the code (the spec already refuses to set an area on a
+  child), **yes for owner trust** — it decides whether the I-D1 default places
+  a circuit where the owner expects it. Owned by: WP-B.5 (device model), with
+  B.6 for the circuits it shows.
+- **Spec:** `docs/spec/entities/foundation.md` §1.2 (child devices, owner
+  decision I-D1) and §1.4 (the area pass runs on the parent only)
+- **The doubt:** Home Assistant documents the rule — "A child with no area of
+  its own reports its parent's area. Setting an area on the child overrides
+  that" — but the documentation says nothing about the case this house actually
+  has. A takeover moves a control device that already carries an area placed by
+  the legacy room names or by the owner, and the part below it arrives as a
+  child through a conversion in place, not through a fresh registration. Whether
+  the inherited area then reads through the *moved* parent (including a parent
+  whose area the owner renamed later, and a circuit the owner had placed in a
+  different area than its controller in the legacy install) is a behaviour on
+  this installation, not something the spec may assert. A wrong answer is not
+  visible as an error: the circuit simply shows up in the wrong room.
+- **Observe first (read-only):** on the taken-over install, list one
+  `LightControllerV2` control device and one of its circuit devices with the
+  area each reports (`hass.helpers.device_registry` read, or the device page in
+  the UI); then move the **parent** to a different area in the UI and read the
+  circuit again. Nothing is sent to the Miniserver.
+- **Test (owner runs it):** with B.5's child shape on a test install, confirm
+  the circuit follows the parent automatically, then place **only the circuit**
+  in its own area and confirm it stays there across a reload and a restart, and
+  that the §1.4 area pass never writes an area onto the child afterwards.
+- **Pass:** the child reports the parent's area while it has none of its own,
+  an explicit area on the child wins and survives a reload and a restart, and
+  the area pass leaves the child alone.
+- **Fail:** if the inherited area is lost across a reload, or the §1.4 pass
+  stamps an area onto the child, stop registering parts as children (the I-D1
+  alternative: `via_device_id` as today), record the observed behaviour here,
+  and reopen the device-model ADR in B.5 rather than patching area writes into
+  the entity layer.
+- **Why it matters:** the whole I-D1 default rests on the area coming along
+  with the parent — a circuit that shows up in the wrong room is worse than a
+  circuit with no device of its own, and undoing the child shape later means
+  deleting and recreating devices on the owner's own install.
+- **Result:** open.
+
+### LC-I.I1-2. camera: intercom — can it receive audio back over a stream Home Assistant uses?
+
+- **Blocking:** no (nothing in 1.0 declares the capability; the follow-up stays
+  closed until this is answered). Owned by: WP-B.22 (intercom camera), as its
+  optional two-way-audio follow-up.
+- **Spec:** `docs/spec/entities/camera.md` §5 (capability stays at its default)
+  and WP-B.22's "Optional follow-up"
+- **The doubt:** Home Assistant 2026.11 lets a camera declare two-way audio,
+  and the Loxone intercom family has a speaker, so declaring it is tempting. Two
+  facts make it a hardware question: the frontend only offers the microphone
+  when the camera "streams over WebRTC, natively or through a WebRTC provider
+  like go2rtc. Two-way audio is not available over HLS", and this integration
+  reaches the intercom through a proxied MJPEG view over the Miniserver, never
+  through `CameraEntityFeature.STREAM` (`camera.md` §2/§4). Whether the
+  intercom — or the Miniserver in front of it — accepts an inbound audio path at
+  all, and over which transport (`audioInfo`/SIP is a separate, unexplored
+  surface), is not documented here and has never been observed.
+- **Observe first (read-only):** from the Loxone app (or Loxone Config) place a
+  call to the intercom and confirm that two-way speech works there at all, and
+  record which transport that call uses. No Home Assistant involvement.
+- **Test (owner runs it):** only once a WebRTC path to the intercom exists in
+  this integration: enable the **Two-way audio** Labs preview over an HTTPS
+  instance, declare the capability on one intercom, and confirm the far end
+  actually hears the owner — not merely that the UI showed a microphone.
+- **Pass:** audio demonstrably reaches the intercom through the stream Home
+  Assistant uses; declare the capability for that model only, and name the
+  transport that made it work.
+- **Fail:** leave `camera_entity_capabilities` at its default (as 1.0 ships),
+  close the follow-up here so nobody reopens it from the release notes, and keep
+  the two-way path out of the integration unless a real transport arrives.
+- **Why it matters:** a declared capability opens a microphone in every card
+  that shows the camera; if the audio has nowhere to go, the owner believes the
+  door intercom heard them. The claim is also unfalsifiable from a capture — it
+  is a speaker on real hardware.
+- **Result:** open.
+
+---
+
 ## Filed from other packages' reports — integration `LC-I.*` entries (WP-G.12)
 
 The spec teams of WP-F.7, WP-F.8 and WP-F.9 drafted live checks into their run
