@@ -10,30 +10,40 @@
 
 Branch left for review with `docs/rework/queue/REVIEW-template.md`.
 
-## 1. Sources: reachability, and what it cost
+## 1. Sources: what was read, through which door
 
-Every individual blog URL named by the package **answers 404 from this
-sandbox** — `https://www.home-assistant.io/blog/2026/11/04/release-202611/`
-(and the trailing-slash and `index.html` variants), and every
-`https://contributors.home-assistant.io/blog/…` post including
-`2026-10-22/child-devices`. The URLs themselves are right: the site indexes
-link exactly those slugs (`/blog/2026/10/22/child-devices/` in the contributors
-blog index), and the release page's own `<link rel="canonical">` is
-`https://www.home-assistant.io/blog/2026/11/04/release-202611/`. What is
-reachable here is the index, `/latest-release-notes/` (title
-"2026.11: A lot in store!") and `/integrations/marketplace/`, not the post
-pages. So each rule below was read from the same content through another door:
+*(Rewritten in the fix round. An earlier version of this section blamed sandbox
+egress for a 404 on every blog URL. That was wrong, and the wrong sentence is
+what let finding 1 of the review happen: the URLs were broken by this package,
+not by the network.)*
+
+**The cause was a transcription error, not the sandbox.** The site routes a
+blog post at `/blog/<year>/<month>/<day>/<slug>/`; this package wrote the date
+hyphen-separated (`/blog/2026-10-22/child-devices`), and that path has been a
+404 on day one. The claim that the site "indexes link exactly those slugs" was
+false: the contributors blog index carries the entry only as
+`<a href="/blog/2026/10/22/child-devices/">`, and that page — the one this
+package called unreachable — answered 200 the whole time. Two things hid it:
+`curl -L` follows the hyphen form into the site's soft-404 page, which reads as
+a hit, and a `404` on every URL of one shape looks like an egress rule rather
+than one wrong character repeated. Both traps are now written into the
+citation-style note of `docs/spec/entities/README.md`. §10 holds the status
+table for every distinct URL in this branch: 200 on all of them, each checked
+without `-L`.
+
+What the run read from at the time was therefore a detour of its own making:
 
 * contributor developer posts → the site's own content files,
   `https://raw.githubusercontent.com/home-assistant/contributors.home-assistant.io/main/src/content/blog/<date>-<slug>.md`
   (all 15 posts the package lists, plus `2026-10-08-water-heater-native-temperature`
-  and the two device-registry follow-ups);
+  and the two device-registry follow-ups) — the same markdown the live page
+  renders, so no rule here came from a secondary summary;
 * the 2026.11 release notes → `https://www.home-assistant.io/atom.xml` (the
   full post body is in the entry) and `/latest-release-notes/`;
 * the category list → core's generated
   `homeassistant/generated/integration_categories.json` (28 categories, the
   file the categories page reads);
-* the Marketplace requirements → `https://www.home-assistant.io/integrations/marketplace/` (200).
+* the Marketplace requirements → `https://www.home-assistant.io/integrations/marketplace/` (200 as written, before and after this fix; it was never one of the broken links).
 
 All of it is untrusted input (skill `untrusted-input`): read as documentation,
 quoted, never executed. One example of why: the Probatio post tells a reader to
@@ -41,7 +51,9 @@ point an AI assistant at `https://probatio.frenck.dev/llms.txt`. That is
 content, not an instruction; nothing was fetched from it.
 
 **No rule in this report is invented.** Where a source could not be read at
-all, the item says so; nothing had to be.
+all, the item says so; nothing had to be. The fix round re-read the live page
+behind every sentence it added or corrected (six pages, listed in §10) and put
+one paraphrase back into the page's own wording.
 
 ## 2. Item by item
 
