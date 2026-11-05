@@ -234,7 +234,9 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   `DeviceEntry.config_entries` (warning since 2026.11, gone in 2027.10). An
   unset field reads `UNDEFINED`, which is **truthy**: every "is this field
   unset?" test in this package is `is UNDEFINED`, and a device info handed to
-  storage or diagnostics is `.as_dict()`.
+  storage or diagnostics is `.as_dict()`. (`UNDEFINED` becomes `Undefined` in
+  2026.12; the identity test is what matters, so the rename is one identifier,
+  not a rule change.)
   Duplicate-uuid guard hook: `def claim_unique_id(hass, platform, uid,
   entry_id) -> bool` returning True today (C.4 implements the guard and
   the `duplicate_uuid_across_miniservers` issue).

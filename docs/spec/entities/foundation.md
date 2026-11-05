@@ -72,7 +72,14 @@ collide with a frozen shape and no second spelling can appear.
   `ChildDeviceInfo` with `async_get_or_create_child_from_info(...)` — never by
   unpacking one into `async_get_or_create`. The deprecated fields (`via_device`,
   `default_manufacturer`, `default_model`, `default_name`, `created_at`,
-  `modified_at`) are never used.
+  `modified_at`) are never used. **Heads-up for the next floor:** the
+  sentinel's own name is on the move — "As of Home Assistant Core 2026.12, the
+  `UNDEFINED` and `UndefinedType` helpers are deprecated in favor of just
+  `Undefined`" [D — HA
+  contributors.home-assistant.io/blog/2026-11-01/undefined-helper]. The rule is
+  *test identity with the undefined sentinel*, never truthiness, so that floor
+  bump renames one identifier here and in the assertions and nothing else
+  moves.
 * The hub device is created before the platforms are set up; every control
   device links to it with `via_device_id`. A device never links to itself.
   The hub carries `serial_number` (the serial, pinned below) and
