@@ -245,9 +245,9 @@ https://www.home-assistant.io/blog/2026-11-04/release-202611/
   example is built from the entity and device name (the template helpers in any
   example).
 * Checked every platform spec's naming rows against it: `alarm_control_panel.md:17`,
-  `button.md:15`, `climate.md:28` and `:371`, `cover.md:17`, `event.md:196`,
+  `button.md:15`, `climate.md:28` and `:387`, `cover.md:17`, `event.md:196`,
   `fan.md:7`, `light.md:46`, `media_player.md:25`, `number.md:13-15`,
-  `select.md:12`, `sensor.md:629`, `text.md:11`, `weather.md:29` — all already
+  `select.md:12`, `sensor.md:648`, `text.md:11`, `weather.md:29` — all already
   short-name/`translation_key` rows with the main entity unnamed, so **no
   platform file needed an edit**. `friendly_name` appeared nowhere in
   `docs/spec` or any B/C prompt before this branch (grep: no match).
