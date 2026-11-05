@@ -904,7 +904,7 @@ script from the bytes in the tree and curled as stored, with
 
 * the 16 distinct Home Assistant blog citation URLs of §10: unchanged set, still
   **16/16 = 200**.
-* every scheme-prefixed URL in the 26 diff paths plus this report — the six
+* every scheme-prefixed URL in the diff paths (27 files at the tip; `I-QUEUE.md` contributes none) — the six
   raw-markdown post files, `www.home-assistant.io/atom.xml`,
   `www.home-assistant.io/integrations/marketplace/` and
   `probatio.frenck.dev/llms.txt`: **25 distinct, 25 = 200**. §10's row for the
@@ -914,7 +914,7 @@ script from the bytes in the tree and curled as stored, with
   bare-host *text* is the label of a markdown link at `WP-C.10:29`, whose href is
   the `www.` form and answers 200.
 * byte check on the hyphenated form, counted by script at this tip rather than
-  read off a diff: **9** sites of `blog/2026-` in the 26 diff paths, every one a
+  read off a diff: **9** sites of `blog/2026-` across the 27 diff paths, every one a
   deliberate counter-example — 8 in this report (§1's quoted false sentence, §10's
   counter-example column, and this bullet's own search pattern) and 1 in
   `docs/spec/entities/README.md`'s citation rule. **0** in every other spec and
