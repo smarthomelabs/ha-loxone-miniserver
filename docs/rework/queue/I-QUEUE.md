@@ -17,9 +17,14 @@ ruling); the owner moves each into `owner-patches/` when applying it.
 
 ## Owner decisions raised (defaults given in WP-I.1)
 
-- **I-D1 child devices**: sub-controls that are parts of one Loxone control become child
-  devices of that control; extensions and controls stay `via_device` the Miniserver.
-  Child devices cannot be turned back into main devices.
+- **I-D1 child devices**: **answered by the owner on 2026-11-05 — no.** A part becomes a child
+  device only where it already has its own legacy device, and no Loxone part is in that case; a
+  `LightControllerV2` circuit and every other sub-control that rode its parent's device keeps
+  riding it, which is what the legacy domain produced and what a takeover must not change.
+  Extensions and controls stay `via_device` the Miniserver. Child devices cannot be turned back
+  into main devices, so giving a riding part a device of its own is a device move needing an
+  ADR, a live check and a tested migration. Ruling and evidence:
+  `docs/rework/reports/WP-I.1.md` §12 and `docs/spec/entities/foundation.md` §1.2.
 - **I-D2 manifest category**: the category a user would look under for a Loxone Miniserver.
 
 ## Run prompt (paste into a fresh agent; replace `<ID>`, e.g. `I.1`)
