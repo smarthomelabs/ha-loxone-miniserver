@@ -78,7 +78,15 @@ test it explicitly" — all three verbatim — https://contributors.home-assista
 * Nothing in `docs/spec` or any B/C prompt still showed the dict shape — the
   package's own grep was already empty before this branch (see §8).
 
-### 2. Child devices — done, as owner decision I-D1
+### 2. Child devices — written as owner decision I-D1 (**reversed by the owner on 2026-11-05, §12**)
+
+**Superseded below.** This item is the record of what the first round wrote. The
+owner ruled I-D1 the other way on 2026-11-05, after `REVIEW-I.1-pass2` finding 11
+showed that the child shape rested on a legacy device per circuit that neither
+lineage of the legacy integration ever created. Read the bullets as the state of
+the specs at `1b3666e`; §12 carries the ruling. What survived is the mechanism
+documentation in `foundation.md` §1.2, the device-name rule and the core-order
+facts — not the shape.
 
 Rules quoted: "The two ends of a `via_device` link are **separate physical
 products**" / "The parts of a child-device relationship are **one physical
@@ -100,17 +108,25 @@ https://contributors.home-assistant.io/blog/2026/10/22/child-devices/
   a main device because each contact is its own physical product (the post's
   own test); a sub-entity that is only a state still gets no device. Area
   inheritance means the §1.4 area pass runs on the parent only. Marked owner
-  decision **I-D1** with the alternative and its cost (§3).
+  decision **I-D1** with the alternative and its cost (§3). **Reversed**: the
+  sub-control row is now scoped to a part that already has its own legacy device,
+  which no Loxone part is, and a sub-control that rode its parent's device keeps
+  riding it (§12).
 * **Takeover half in `docs/spec/entities/storage-layout.md:134` (§2) and `:425`
   (§4)**: a part is adopted as a child **only where the identifiers stay
   identical** (the post's migration rule), the parent move precedes the child
   adoption, a part whose identifiers would change is left as a `via_device`
   device and becomes a `takeover_review` finding, and a rollback must name the
-  delete-and-recreate because the device id changes.
+  delete-and-recreate because the device id changes. **Reversed in two places**:
+  the row never had a circuit in it — §2's circuit row now says the legacy domain
+  stored no device for a circuit — and the mismatch branch that filed a
+  `takeover_review` finding per circuit is gone, because it could only ever fire
+  on a device that does not exist (§12).
 * Prompts: `WP-B.5-registry-and-entity.md:10` (I-D1 next to D13, with the
   unanswered default), `:217-247` (`circuit_device_info` → `ChildDeviceInfo`,
   parent first, `async_get_or_create_child_from_info`, the child named after
-  the controller), `:344-354` (device tests);
+  the controller), `:344-354` (device tests) — all four of those B.5 and C.3
+  blocks are gone again as of §12;
   `WP-B.6-light.md:225` (circuits take their device shape from B.5, never build
   one here); `WP-B.25-dynamic-stale-devices.md:208` (parts go with the parent;
   never re-register a removed part as a main device);
@@ -387,18 +403,24 @@ select **Add from link** and enter its repository URL."
 
 | Id | Default the specs are now written to | Alternative | Consequence | Where |
 |---|---|---|---|---|
-| **I-D1** child devices | a sub-control that is part of one control is a **child device** of its control; extensions and controls stay `via_device_id` the hub | keep `via_device_id` everywhere, as today | **child devices cannot be undone**: turning one back needs delete + recreate, which drops the device id, its area placement and its device automations. Deciding after a release is a breaking change on existing installs; deciding before B.5 costs one device-model rule. It also needs the area answer `LC-I.I1-1` | `foundation.md` §1.2, `storage-layout.md` §2/§4, `README.md` I-D1 row, `WP-B.5` owner row + ADR |
+| **I-D1** child devices | **Ruled by the owner 2026-11-05 — option (b).** A part becomes a child device only if it already has its own legacy device, so the conversion is in place with identical identifiers; no Loxone part is in that case, so nothing here is a child device today. A `LightControllerV2` circuit and every other sub-control that rode its parent's device keeps riding it (`docs/spec/entities/light.md` §1, `docs/spec/entities/storage-layout.md` §2/§4). Extensions and controls stay `via_device_id` the hub | child devices for parts anyway, as a deliberate device move: create the child, re-home the part's entities, ship a tested migration. A new **main** device for a riding part is the third shape and equally a change (§12c) | creating a device for a taken-over part changes which device that entity is filed under — device automations written against the controller do not follow it, while `entity_id` and history survive because the unique id is kept verbatim. Child devices cannot be turned back into main devices either, so the move needs the owner's explicit word, a live check (`LC-I.I1-1`) and a migration | `docs/spec/entities/foundation.md` §1.2, `docs/spec/entities/README.md` owner decisions, §12 |
 | **I-D2** manifest category | `hubs_protocols.building_automation` + `hubs_protocols.smart_home_hubs` (single slug if hassfest or the catalog refuses two subcategories of one category) | `lighting.lighting_systems` / `climate` / `energy.meters_monitoring` | the post's own example ("A thermostat brand is Climate…") argues against the alternative: a Miniserver is lighting *and* climate *and* shading *and* security, so platform categories hide it from the people who search for building automation. Categories change discovery only — no stored data, cheap to revise | `README.md` I-D2 row; manifest edit owned by **B.30** |
 
-Both are marked as awaiting the owner everywhere they appear; neither was
-decided by this package.
+**I-D1 was decided by the owner on 2026-11-05** — option (b) of pass 2's finding
+11, recorded in §12 and written into the specs from that date. **I-D2 still awaits
+the owner.** Neither was decided by this package: the first round wrote a default,
+the owner replaced it with a ruling.
 
 ## 4. Live checks filed (`LIVE-CHECKS.md`, new "WP-I.1" section)
 
-* **`LC-I.I1-1`** — child devices: does a part inherit the area of its
+* **`LC-I.I1-1`** — as first filed: does a child device inherit the area of its
   **taken-over** parent, keep an explicit area across reload and restart, and
-  stay untouched by the §1.4 area pass? Non-blocking for code, blocking for
-  owner trust; it is what the I-D1 default rests on.
+  stay untouched by the §1.4 area pass? Non-blocking for code, blocking for owner
+  trust. **Rewritten on 2026-11-05** (§12): with I-D1 ruled for the riding shape no
+  part is a child, so the entry now asks what a takeover really produces on the
+  owner's install — do a `LightControllerV2`'s circuits appear on the controller's
+  device, does the takeover create exactly one device for that controller, and
+  does the area come from that device. Still open, still read-only first.
 * **`LC-I.I1-2`** — intercom: can it receive audio back over a stream Home
   Assistant uses (WebRTC, Labs preview, HTTPS)? Gates B.22's optional
   two-way-audio follow-up; 1.0 ships the default.
@@ -572,7 +594,11 @@ and this report. No commit carries an AI attribution trailer or a
 The review of `1b3666e` returned **NOT MERGED — request changes**. This round
 takes findings 1-7; findings 8-10 are nits and are named, not taken, in §10c.
 Every commit of the round is `docs(...)`; no file under `custom_components/` or
-`tests/` was touched.
+`tests/` was touched. **This section is the pass-1 fix round's record, pinned to
+its own commits `0c5b0bd..89b082b`.** Finding 3's chosen answer is superseded by
+the owner's ruling of 2026-11-05 and §12; the reason this section gave for it is
+corrected in place below, because leaving a false justification standing in a
+report is how the next round repeats it.
 
 **Finding 1 — every citation URL was a dead link.** The sites route a blog post
 at `/blog/<year>/<month>/<day>/<slug>/`; the branch wrote the date
@@ -642,26 +668,36 @@ whole time. What was true stays — the content repos' raw markdown and
 `/integrations/marketplace/` were the doors actually used, and all of it was
 read as untrusted input per the `untrusted-input` skill.
 
-**Finding 3 — I-D1 versus `light.md`: option (a).** `light.md` §1's Device
-column now states the I-D1 shape: a `LightControllerV2` circuit is a device of
-its own, a **child** of the controller's device, and the file says so in one
-new paragraph that pins the constraints (the circuit's own `uuidAction`, the
-controller registered first, no `via_device_id`/`model`/`manufacturer`/serial,
-no `suggested_area`, area inherited, `devices.py` owns the `ChildDeviceInfo`
-and B.6 never builds one). Chosen over (b) for three reasons that point the
-same way: the queue's own I-D1 default says sub-controls that are parts of one
-control become child devices of it; `foundation.md` §1.2, `storage-layout.md`
-§2/§4 and `WP-B.5`'s `devices.py` list and device test already say child, so
-(b) would have walked back four files and the takeover rows; and
-`storage-layout.md` §2 records a legacy device for the circuit keyed by its own
+**Finding 3 — I-D1 versus `light.md`: option (a) was taken here, and it was
+wrong.** This round closed the contradiction by making `light.md` §1 say the child
+shape: a circuit is a device of its own, a child of the controller, with a
+paragraph pinning the constraints. Two of its three reasons still hold on their
+own — the queue's I-D1 default, and the fact that `foundation.md` §1.2,
+`storage-layout.md` §2/§4 and `WP-B.5` already described child devices, so option
+(b) meant editing those too. The third reason was **false**, and pass 2 disproved
+it from the legacy source. This paragraph claimed
+"`storage-layout.md` §2 records a legacy device for the circuit keyed by its own
 `uuidAction`, so the takeover data never had the circuit on the controller's
-device either. A Device-column value is a shape, not a frozen unique_id, so
-this is not a storage-format change. The name-stripping rule survives in the
-same words because the child device is still named after the controller
-(`light.md` §1 restates it with the "Kitchen Lightcontroller / Downlight"
-case), and the fallback is honest: decline I-D1 and a circuit keeps a **main**
-device of its own with `via_device_id` the hub — D13's unanswered default —
-never the old shared-device shape.
+device either", and `light.md` said the old riding shape was contradicted by the
+takeover data. The takeover data *is* the riding shape: `light.py:278` gives
+every circuit sub-control the **controller's** `uuidAction`,
+`lights/switch.py:35-46`, `lights/dimmer.py:45-56` and
+`lights/colorpickers.py:160-166` build the device from it, `helpers.py:196-207`
+documents that second argument as the device identifier, and the legacy project's
+own snapshot oracle — `light.kitchen_kitchen_light_controller_ceiling`,
+`light.bedroom_bedroom_light_controller_left` — is only generatable from a device
+named after the controller. The circuit's own `uuidAction` was and is only its
+**entity** unique id, which is what `storage-layout.md` §3 and `research/01` §4.3
+record and what this branch quoted at itself without checking. `WP-F.8.md`'s
+E-48, "circuits ride the controller device (foundation §1.2)", had it right all
+along, and the note in §10b below filed it under "historical reports that are
+deliberately not rewritten" as if it were merely out of date. The consequence was not
+cosmetic: `storage-layout.md` §4's child row and `WP-C.3` step 3b both keyed the
+takeover path on a legacy device that does not exist, so C.3 had no defined
+branch — re-home taken-over circuit entities onto a device the takeover created,
+or file a `takeover_review` repair issue for every circuit of every taken-over
+house. The owner ruled **option (b)** on 2026-11-05; §12 records the round that
+undid this one and what it left standing.
 
 **Finding 4 — rules stated with no source.** `WP-C.1` now quotes the
 restore-state post for `RestoreStateData.last_states` (and keeps its pointer to
@@ -688,16 +724,17 @@ the half-line that says why it cannot bite here: it is about an issue created
 before the `config_entry_id` argument existed, and every issue of this
 integration is created with that argument from its first commit.
 
-**One gap finding 3 exposed, closed in the same round.** Option (a) is only
-coherent if the naming rule says whose name a child device carries:
-`foundation.md` §1.2's single device-name rule read "the control's own name"
-and `WP-B.5` read "device name = control name", while `WP-B.5` also calls a
-circuit "a control of its own" — read that way the child would be named after
-the circuit and the stripping rule would compare a name against itself. Both
-places now say the parent control names the child device, `light.md` §1 says the
-circuit device is named after the controller, and `WP-B.5`'s device test asserts
-it, so `strip_device_prefix` still compares a circuit entity name against the
-controller name.
+**One gap finding 3 exposed, and what of it survives.** The round did surface a
+real naming ambiguity: `foundation.md` §1.2's single device-name rule read "the
+control's own name" while `WP-B.5` also called a circuit "a control of its own",
+so read literally a part could name the device it rides and
+`strip_device_prefix` would compare a name against itself. The correction that
+stays is the general one — a device is named after the control **whose device it
+is**, so a circuit's device is the controller's device, named after the
+controller, and the stripping rule compares a circuit entity name against the
+controller's name (`foundation.md` §1.2, `light.md` §1, `WP-B.5`'s device test).
+What the third round narrowed is the child-specific phrasing this round added:
+it now applies only in the one case where a child device exists at all (§12).
 
 ### 10b. Verification at the fix-round tip
 
@@ -740,7 +777,9 @@ Two honest notes.
   `services-and-events.md:191-254`. Historical run reports and reviews under
   `docs/rework/reports/` (e.g. `WP-F.8`, `REVIEW-R.5a-pass2`) still say
   "circuits ride the controller device"; they are evidence of what the spec said
-  at their time and are deliberately not rewritten.
+  at their time and are deliberately not rewritten. **Added by the third round:**
+  on that particular point `WP-F.8` was right and this branch was wrong — the
+  owner's ruling of 2026-11-05 (§12) lands on its decision E-48.
 
 ### 10c. Review findings 8-10, not taken
 
@@ -754,3 +793,169 @@ Two honest notes.
   owns the manifest edit, and is named here so it is not lost.
 * **10 — `AGENTS.md`'s calendar row versus 2027.10.** The owner's protected
   file, already filed as an owner request in §6; no agent action.
+
+## 12. Pass-2 review, the owner's ruling, and what it undid (third round, 2026-11-05)
+
+(Section 11 is item 11 of §2 above, so this round's record is §12.)
+
+`REVIEW-I.1-pass2.md` (committed on `review/I.1-findings` as `f586f1f`, reviewed
+at `ecf26e4`, **not merged into this branch**) closed findings 1, 2, 4, 5, 6 and 7
+as fixed and left one blocker, **finding 11**, plus one low finding, **12**. Findings
+8-10 stay as §10c left them.
+
+**Finding 11 disproved the premise of §10's option (a).** §10 justified the
+child-device shape partly with a fact about the legacy domain: that it stored a
+device per circuit, keyed by the circuit's own `uuidAction`. It never did, in
+either lineage. `light.py:278` hands every circuit sub-control the
+**controller's** `uuidAction` and shares the controller's device payload with it;
+`lights/switch.py:35-46`, `lights/dimmer.py:45-56` and
+`lights/colorpickers.py:160-166` build the device from that controller id, with
+the comments saying so; `helpers.py:196-207` documents the second argument as the
+device identifier and builds `identifiers={(DOMAIN, uuid)}` from it. The circuit's
+own `uuidAction` is only its **entity** unique id (`lights/switch.py:25`), exactly
+what `storage-layout.md` §3 and `research/01` §4.3 record. The legacy project's own
+snapshot oracle settles it: `light.kitchen_kitchen_light_controller_ceiling` and
+`light.bedroom_bedroom_light_controller_left` are `<area> + <controller name> +
+<circuit name>`, which only a device named after the controller generates; a
+circuit with its own device would read `light.kitchen_ceiling`, and standalone
+controls in the same file do read that way (`light.bedroom_standalone_dimmer`).
+
+**The owner ruled: option (b), 2026-11-05.** In the spec's words:
+
+1. a part of a control becomes a Home Assistant **child device** only where it
+   **already has its own legacy device**, so the conversion is in place with
+   identical identifiers;
+2. no Loxone part is in that case today — `storage-layout.md` §2 lists no part
+   device at all, so nothing in this integration is a child device today;
+3. circuits, and every other sub-control that rode its parent's device, keep
+   riding it — the identity the legacy domain produced and the identity a takeover
+   must not change;
+4. **"create a child device and re-home the entity" is explicitly not taken**: it
+   changes which device a taken-over entity is filed under, which the takeover
+   contract and `foundation.md` §1.2's identity rule forbid without an explicit
+   owner device decision and a live check;
+5. I-D1 stays an owner decision, now **RECORDED** rather than proposed, and the
+   child-devices-for-parts path stays alive only as a future, deliberate device
+   move with its own ADR, live check (`LC-I.I1-1`) and tested migration.
+
+**Worth stating plainly: this is not what pass 2 asked for.** Pass 2's own fix list
+kept the child shape and told the takeover to *create* the missing device per
+circuit and re-home the circuit entities, while `storage-layout.md` §4's mismatch
+branch was to become a `takeover_review` finding per circuit otherwise. Option (b)
+takes neither. Creating a device satisfies "the identifiers stay identical" only by
+breaking the stronger rule next to it — that a takeover moves devices and does not
+re-home entities onto new ones — and it would have shipped a repair issue for
+every circuit of every taken-over house. The owner's ruling keeps both rules; the
+cost is that the one-product argument for child devices is left unimplemented, on
+purpose, until an owner decision moves devices deliberately.
+
+### 12a. What changed, file by file
+
+| file | what changed | commit |
+|---|---|---|
+| `docs/spec/entities/light.md` | the four circuit rows and the circuit half of `EIBDimmer` go back to the controller's device; the constraints paragraph is gone; the sentence claiming the takeover data contradicts the riding shape is deleted; what stays is a short pointer (Home Assistant has child devices, a circuit passes the one-product test, this integration does not use them for circuits, and why) plus the legacy evidence and the `LC-I.I1-1` pointer | `f0650f4`, pointer added in `c39f685` |
+| `docs/spec/entities/storage-layout.md` | §2's circuit row: **no device of its own in the legacy domain**, the entity rides `(loxone, <controller uuidAction>)`, tagged with the four code sites; the note says the takeover keeps that device and does not create one. §4's child row: scoped to a part that already has a legacy device; "no Loxone part is in that case today"; the create-and-re-home case recorded as explicitly not taken, with the reason; the per-circuit `takeover_review` mismatch branch deleted | `d598746` |
+| `docs/spec/entities/foundation.md` | §1.2 keeps the mechanism documentation and gains the ruling; the in-place-conversion bullet scoped to parts that have a device; the identity bullet no longer implies a taken-over circuit owns a device record; the area bullet and the open-risk row point at the question that now applies; the device-name rule says whose device is named | `ead170d` |
+| `docs/spec/entities/README.md` | child-device term row says no Loxone part is a child today; the decisions section says I-D1 is answered; the I-D1 row records the ruling and keeps the child path in the Alternative column; reviewer point 7 fixed (the decline path is "a new main device of its own, `via_device_id` the hub", not "as today") | `ead170d` |
+| `WP-B.5`, `WP-B.6`, `WP-B.25`, `WP-C.3` | B.5: the escape hatch states the ruling, `devices.py` loses the circuit `ChildDeviceInfo` helper, the device test asserts no second device for a circuit, and item 4's sentence claiming a circuit's device is keyed by its own `uuidAction` — wrong before this round too, against `WP-F.8` E-48 — is corrected. B.6 points at the controller's device. B.25's sweep keys on controls. C.3 step 3b keeps "only where the identifiers stay identical" and says no part qualifies today | `d803d30` |
+| `LIVE-CHECKS.md` | `LC-I.I1-1` rewritten: what does a takeover produce on the owner's house. Read-only first, still open, and it now says the child-area question no longer applies to any part modelled here, instead of deleting it | `c39f685` |
+| `WP-C.10` | finding 12: the marketplace citation named the bare apex, which answers 301, against `README.md`'s own rule; now `www.` | `9571bd5` |
+| `docs/rework/prompts/README.md` | the D13 ledger row no longer says "child devices later": a per-part device is a device move needing owner decision, live check and tested migration | `7cdc04b` |
+| this report | §2 item 2, §3, §4 and §10 corrected as marked there; §12 added | this commit |
+
+### 12b. The three shapes, named once
+
+Reviewer point 7 was that `foundation.md:163` and `README.md:159`'s Alternative
+column both called "keep `via_device_id` … exactly as today" the decline path. For
+a sub-control that is not the status quo — today it has no device at all — so the
+sentence named a third shape and labelled it the old one. The three, as they now
+read in `foundation.md` §1.2 and the decision tables:
+
+| shape | device for a circuit | is it today's shape |
+|---|---|---|
+| **ride the parent's device** | none; the entity sits on the controller's device | **yes** — the ruling |
+| a new **main** device of its own, `via_device_id` the hub | created | no, it creates one |
+| a **child** device | created, unless the part already had one | no, unless a legacy device exists (none does) |
+
+### 12c. The grep that proves the sentence is gone
+
+All three run over `docs` and `LIVE-CHECKS.md` at this round's tip.
+
+| command | hits | what they are |
+|---|---|---|
+| `git grep -nEi "circuit[^.]*child\|child[^.]*circuit"` | 5 | `WP-B.5:10` and `storage-layout.md:425` (the ruling and its scoping), `foundation.md:119` ("a `LightControllerV2` circuit does pass their one-product test", inside the ruling paragraph), two lines of this report. None says a circuit has a child device |
+| `git grep -nEi "circuit's own device\|circuit device is\|the circuit device\|per-circuit device\|device per circuit"` | 5 | three in `LC-I.I1-1` and one in `light.md:55`, all negations ("**no** device per circuit"), plus this report |
+| `git grep -nEi "circuit[^.]{0,80}own (device\|main device)\|own device[^.]{0,40}circuit"` | 1 | `light.md:27`, the `EIBDimmer` row — the "own device" there is the **standalone** EIBDimmer |
+
+Inventory of every remaining `child device` / `ChildDeviceInfo` site: 14 in
+`foundation.md` (mechanism plus the ruling), 8 in `WP-I.1-ha-2026-11-alignment.md`
+(the executed task prompt, §12f), 7 in `WP-C.3` (the scoped step 3b plus core's own
+move-guard citations), 6 in `docs/spec/entities/README.md`, 4 in `WP-B.5`, 3 in
+`LIVE-CHECKS.md`, 2 each in `storage-layout.md` and `WP-B.25`, 1 each in
+`light.md`, `WP-B.6` and `docs/rework/prompts/README.md`. Every one is mechanism
+documentation, the ruling itself, or a prohibition.
+
+### 12d. URLs at this tip
+
+This round added no citation and hand-typed none — the table below is generated by
+script from the bytes in the tree and curled as stored, with
+`curl -s -o /dev/null -w '%{http_code}' <url>`, no `-L`, no `-f`.
+
+* the 16 distinct Home Assistant blog citation URLs of §10: unchanged set, still
+  **16/16 = 200**.
+* every scheme-prefixed URL in the 26 diff paths plus this report — the six
+  raw-markdown post files, `www.home-assistant.io/atom.xml`,
+  `www.home-assistant.io/integrations/marketplace/` and
+  `probatio.frenck.dev/llms.txt`: **25 distinct, 25 = 200**. §10's row for the
+  probatio page said "not fetched, on purpose"; it is fetched now and answers 200,
+  and the note about what it is (an instruction inside a post, not a source) stands.
+* **finding 12**: zero citation sites now name the bare apex; the only remaining
+  bare-host *text* is the label of a markdown link at `WP-C.10:29`, whose href is
+  the `www.` form and answers 200.
+* byte check on the hyphenated form: 8 sites of `blog/2026-` left in the tree, all
+  deliberate counter-examples — 7 in this report (§1's quoted false sentence and
+  §10's counter-example column) and 1 in `docs/spec/entities/README.md`'s citation
+  rule. **0** in any spec or B/C prompt.
+
+### 12e. Verification at this round's tip
+
+`uv run --frozen` throughout, working tree clean. The content commits end at
+`7cdc04b`; everything below ran there and was re-run after the report commits,
+which change only prose in this file.
+
+| command | real result |
+|---|---|
+| `uv run --frozen pytest tests/meta -q` | `30 passed in 0.35s`; `TOTAL 36 14 0 0 61%`, one file skipped for complete coverage — same as §10b, and honestly so: this round adds no test and touches no code |
+| `uv run --frozen pytest -q` | `134 passed, 25 skipped, 2 warnings in 5.14s`; coverage `TOTAL 100%`, four files skipped for complete coverage — identical to the `main` baseline pass 2 measured, delta 0 |
+| `uv run --frozen prek run --all-files` | 18 hooks, all `Passed`, none `Failed`, no `--bypass` |
+| package forbidden-pattern grep (`device_info\[`, `.get("name")`, `"identifiers":`, the three `_attr_*` temperature names, `last_states`, `return True\|False`) | exit 0, **6 lines in 4 files**, the same set as §10b: `climate.md:285`, `WP-B.9:173-174`, `WP-C.1:103-104` (each quoting a removed API in order to forbid it) and `WP-B.4:107` (`_takeover_available() -> bool: return False`, the allowed internal predicate) |
+| the three `git grep` sweeps | §12c |
+| trailer check, `main..HEAD` (47 commits) | `git log main..HEAD --format='%(trailers:only=true)'` prints **nothing** — no `Co-Authored-By`, `Assisted-by`, `Generated-by`, `Signed-off-by`, no AI attribution; the same for the seven commits of this round |
+| `git diff --name-only main...HEAD` | **26 paths**, all docs: `LIVE-CHECKS.md`, `docs/rework/prompts/README.md`, 15 `WP-*` prompts, this report, 8 `docs/spec/entities/*`. `grep -Ec '^(custom_components/\|tests/)'` → **0**; no protected file; nothing a WP-I.2 package owns |
+| `git branch -r --contains HEAD` | empty — nothing pushed; no tag, no merge, `review/I.1-findings` untouched, `main` untouched |
+| `scripts/check-aioloxone-ref.sh` | **FAIL**, unchanged environment drift from §10b: the sibling `aioloxone` worktree sits at `723249e` while library `main` is at `fd545dd`. No `AIOLOXONE_EXPECTED_REF` override, no `--no-verify`, no guard edit — this round is prose and does not depend on library work |
+
+### 12f. What this round left alone, and the risks
+
+* **The executed WP-I.1 prompt still reads as option (a).**
+  `docs/rework/prompts/WP-I.1-ha-2026-11-alignment.md` is the task text this package
+  was run against, like the historical run reports in §10b: not rewritten. Someone
+  implementing B.5 must read `foundation.md` §1.2, `light.md` §1 and
+  `storage-layout.md` §2/§4, which carry the ruling, not a prompt that has already
+  been executed.
+* **No test guards this.** `tests/` is out of scope for a docs package, so the
+  regression guard is the prose plus §12c's greps. If a per-circuit device comes
+  back into the spec, nothing in the suite fails; the B.5 device test that asserts
+  "no second device for the circuit" (`WP-B.5` §Tests) is the real guard, and it
+  does not exist until B.5 runs.
+* **`LC-I.I1-1` is still open**, so the riding shape itself — circuits on the
+  controller's device, area from that device — is unobserved on real hardware. The
+  ruling rests on the legacy source and its snapshot oracle, which is strong
+  evidence about the old integration, not an observation of the new one.
+* **A taken-over circuit that carried its own area loses that placement** under the
+  riding shape, because a sub-entity has no device to carry one. That is the cost
+  the ruling accepts, and `LC-I.I1-1` is now written to see whether it bites on the
+  owner's house.
+* **The `aioloxone` ref guard still fails** for the environment reason above; it
+  needs the per-package worktree layout of `docs/development.md`, which is owner or
+  orchestrator work, not this branch's.
