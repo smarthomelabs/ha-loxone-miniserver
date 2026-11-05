@@ -168,9 +168,13 @@ enabled-by-default free, improve it and say so in the report.
     `TokenData.to_mapping()` keys; never logged); `StructureChanged` →
     forwarded to `dynamic` (stub).
   - Unload: `await hass.config_entries.async_unload_platforms_or_raise(...)`
-    (the 2026.11 name — it raises a translated `ConfigEntryError` when a
-    platform fails to unload, so there is no boolean to check and nothing to
-    return), then `await session.close()` (no token
+    (the 2026.11 name — "It raises a translated `ConfigEntryError` when a
+    platform fails to unload, instead of returning `False`", and the entry
+    functions themselves "now return `None` instead of a boolean. They either
+    succeed, or raise one of the `ConfigEntry*` exceptions"
+    [D — HA
+    contributors.home-assistant.io/blog/2026/10/23/config-entry-methods-return-none/]),
+    then `await session.close()` (no token
     kill), run `unsubs`.
   - `async_remove_entry` (entry removed by the user): run the library's
     token kill — the auth spec's kill policy (§4.8) reserves `killtoken`

@@ -231,7 +231,12 @@ confirmed)`, `Command`, `CommandResult`, errors (`LoxoneLockedError`,
   serial; never
   `async_get_device` (deprecated), only `async_get_device_by_identifier`.
   A device's own entry is read as `DeviceEntry.config_entry_id` — never
-  `DeviceEntry.config_entries` (warning since 2026.11, gone in 2027.10). An
+  `DeviceEntry.config_entries`: "a custom integration keeps working with a
+  logged warning until Home Assistant Core 2027.10" [D — HA
+  contributors.home-assistant.io/blog/2026/09/15/device-entry-config-entries-deprecation/].
+  The warning started with the enforcement that "lands in Home Assistant Core
+  2026.10", so it is already in force on this package's floor venv — not a
+  2026.11 problem to fix later. An
   unset field reads `UNDEFINED`, which is **truthy**: every "is this field
   unset?" test in this package is `is UNDEFINED`, and a device info handed to
   storage or diagnostics is `.as_dict()`. (`UNDEFINED` becomes `Undefined` in
