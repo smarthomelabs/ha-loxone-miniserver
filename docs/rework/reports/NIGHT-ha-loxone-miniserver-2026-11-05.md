@@ -33,9 +33,13 @@ carries an AI attribution trailer or an agent `Signed-off-by`. Times from `git l
 
 `main` = `1d50a74` (`f8c404c` = the WP-I.1 merge, 59 commits off `a103802`, 27 files,
 ~+1800/-60). Re-verified in the merged tree: `pytest -q` **134 passed / 25 skipped** (identical
-to the `a103802` baseline — no test lost, no new skip), `pytest tests/meta -q` **30 passed**.
-Shared checkout clean apart from another lane's untracked `.wt-runbook/`, which was never
-touched. Branches kept: `wp/I.1-ha-2026-11-alignment` (merged), `wp/I.2-pytest-homeassistant`
+to the `a103802` baseline — no test lost, no new skip), `pytest tests/meta -q` **30 passed**,
+`prek run --all-files` 18 hooks with **exit 0**, `mypy` clean on 26 files. That run needed the
+documented per-package layout (throw-away `main` worktree beside a detached library-`main`
+worktree at `fd545dd`, both removed and pruned afterwards): in the shared checkout the same
+command fails with `No module named 'aioloxone.testing.pytest_plugin'`, because its `../aioloxone`
+sits on the `wp/A.2-day-wip` branch — finding I-5, not a defect in the merged tree. Shared
+checkout clean apart from another lane's untracked `.wt-runbook/`, which was never touched. Branches kept: `wp/I.1-ha-2026-11-alignment` (merged), `wp/I.2-pytest-homeassistant`
 (parked, ready), `review/I.1-findings`, `review/I.2-findings`.
 
 ## WP-I.1 — what merged, and what it took
