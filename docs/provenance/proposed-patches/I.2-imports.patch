@@ -42,7 +42,12 @@ pytest-homeassistant **2026.11.0b6** is **135 passed, 24 skipped, 0 failed**;
 unconditional floor test. In a second scratch venv on the OLD plugin (phcc
 0.13.375, which installs Home Assistant 2026.10.4) the same floor test
 **fails** with the below-floor message instead of skipping - the proof that
-the retired skip branch was load-bearing. All of that is scratch-venv
+the retired skip branch was load-bearing. That run is the old plugin, plus
+the new floor assertion in a copy that keeps the old imports; in a fully
+patched tree the renamed `tests/conftest.py` import aborts collection first,
+so that command never reaches the assertion (REVIEW-I.2 finding 1 - the same
+clause is in the `Non-vacuity (WP-I.2)` docstring paragraph this patch
+installs, and in docs/rework/reports/WP-I.2.md). All of that is scratch-venv
 evidence, not branch verification: `pytest-homeassistant==2026.11.0` final is
 not on PyPI yet.
 
@@ -132,7 +137,7 @@ index 189816a..a87310c 100644
  from tests.quality_scale.ast_helpers import Tree, parse_sources
  from tests.quality_scale.rulefile import MDI_FILE, RuleEntry, load_mdi_names, mdi_version
 diff --git a/tests/test_bootstrap.py b/tests/test_bootstrap.py
-index ef782b3..4f1d745 100644
+index ef782b3..c6dbf46 100644
 --- a/tests/test_bootstrap.py
 +++ b/tests/test_bootstrap.py
 @@ -10,7 +10,6 @@ are current, and the brand PNG headers carrying the required sizes.
@@ -158,7 +163,7 @@ index ef782b3..4f1d745 100644
 
  REPO_ROOT = Path(__file__).resolve().parents[1]
  INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
-@@ -185,43 +183,30 @@ def test_toolchain_meets_floor() -> None:
+@@ -185,43 +183,34 @@ def test_toolchain_meets_floor() -> None:
      `async_setup_entry` ends the entry in `SETUP_ERROR` and
      `ConfigEntries.async_unload_platforms_or_raise` does not even exist, while
      `hacs.json` declares 2026.11.0 and WP-B.3 is told to write exactly those
@@ -193,8 +198,12 @@ index ef782b3..4f1d745 100644
 +    the CI `min` row needs no opt-in to be honest.
 +
 +    Non-vacuity (WP-I.2): with the old plugin in a scratch venv - phcc
-+    0.13.375, which installs Home Assistant 2026.10.4 - this test fails with
-+    the below-floor message instead of skipping (report
++    0.13.375, which installs Home Assistant 2026.10.4 - plus the new floor
++    assertion in a copy of this file that keeps the old
++    `pytest_homeassistant_custom_component` import, this test fails with the
++    below-floor message instead of skipping. In a fully patched tree the
++    renamed `tests/conftest.py` import aborts collection before this assertion
++    is reached, which is Non-vacuity 2 (report
 +    docs/rework/reports/WP-I.2.md).
      """
      from homeassistant.const import __version__ as installed

@@ -187,7 +187,9 @@ $ ... -m pytest tests/test_bootstrap.py -q --no-cov
 
 Non-vacuity 1 — the retired skip branch is load-bearing. Old toolchain
 (`phcc==0.13.375`, which installs Home Assistant 2026.10.4), the **new** hard
-floor test:
+floor test — the old plugin, plus the new floor assertion in a copy of
+`tests/test_bootstrap.py` that keeps the old imports (the staged
+`$TMPDIR/wp-i2/suite-old` copy):
 
 ```
 $ $TMPDIR/wp-i2/venv-old/bin/python -c "...": homeassistant 2026.10.4 / phcc 0.13.375
@@ -204,7 +206,14 @@ FAILED tests/test_bootstrap.py::test_toolchain_meets_floor - AssertionError: ...
 ```
 
 No env var involved: the failure is unconditional, which is what §4's on-branch
-skip becomes. Non-vacuity 2 — the imports are load-bearing: the **unmodified**
+skip becomes. How that run was staged is part of the evidence: the line above
+only reaches the assertion in the staged copy — in a fully patched tree the
+renamed `conftest.py` import aborts collection first, and that aborted
+collection is Non-vacuity 2. The same clause is in the `Non-vacuity (WP-I.2)`
+docstring paragraph `I.2-imports.patch` installs, so a reviewer working from
+the test text alone gets the same instruction (REVIEW-I.2 finding 1).
+
+Non-vacuity 2 — the imports are load-bearing: the **unmodified**
 tree on the new plugin aborts at collection,
 `ImportError while loading conftest '.../tests/conftest.py'` /
 `tests/conftest.py:31: in <module> from pytest_homeassistant_custom_component.common import MockConfigEntry` /
