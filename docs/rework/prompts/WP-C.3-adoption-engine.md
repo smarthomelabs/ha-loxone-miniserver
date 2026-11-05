@@ -137,6 +137,27 @@ enabled-by-default free, improve it and say so in the report.
         Otherwise `async_update_device(dev.id, new_config_entry_id=…,
         new_identifiers=new_ids)`. A device with child devices is reported
         in the result, not moved.
+     3b. **Child devices after the parents** (owner decision I-D1,
+        `foundation.md` §1.2 and `storage-layout.md` §4): once a control's
+        device is moved, a part of that control which the new integration
+        models as a device is adopted as a **child** of it — with the part's
+        own unchanged identifiers, `ChildDeviceInfo`/`async_get_or_create_child`
+        converts the existing device in place and keeps its id. Three order
+        facts from the same source decide the sequence: the parent "must
+        already exist (the registry never creates it for you), must be
+        registered by the same config entry, and must belong to the same
+        config subentry" (so 3 runs before 3b, and the parent's move is what
+        makes the child eligible); "the same config entry already registered
+        the device as a main device since the entry was set up" makes the
+        conversion raise `DeviceInfoError` (so adoption registers a part **only**
+        as a child — never through a `DeviceInfo` on one of its entities, and
+        the B.5 device helper for a part must be the child one); and a re-run
+        after a partial adoption hits "Can't move device …: it has child
+        devices" on the parent (step 3's reported-not-moved case), which is
+        normal on a re-run and must not be treated as a failure. A part whose
+        identifiers would not survive the rewrite is **not** adopted as a child:
+        it stays a `via_device` main device and the mismatch is a
+        `takeover_review` finding.
      4. **Entities**: for each `er.async_entries_for_config_entry(ent_reg,
         old_id)` with `platform == LEGACY_DOMAIN`: pre-check
         `async_get_entity_id(e.domain, DOMAIN, uid_new)`; on a hit apply the
@@ -164,7 +185,11 @@ enabled-by-default free, improve it and say so in the report.
     create the
         `takeover_review` issue (C.5 fills its content; here create it with
         placeholders from a `scanner` stub) and `takeover_finish` (C.4 owns the
-        fix flow; here only the issue). The review's initial content names
+        fix flow; here only the issue). Both carry
+        `config_entry_id=entry.entry_id` of the **new** entry — Home Assistant
+        deletes them with it, and an issue bound to a disabled entry is hidden
+        from Repairs, which is why neither is ever raised against the disabled
+        legacy entry. The review's initial content names
         the **dropped options** not carried by C.2 (`generate_groups` with
         its affected group names, `generate_scenes_delay`, `hvac_auto_mode`,
         `verify_ssl`-as-option — `storage-layout.md` §1).
