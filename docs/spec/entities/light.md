@@ -22,20 +22,41 @@ Live checks: `F#13`, `F#22`, `F#29`, `F#30`, and the 2026-09-10 baseline sweep.
 | Control | Entity | Unique id | Device | Colour mode |
 |---|---|---|---|---|
 | `LightControllerV2` | one light (the controller itself) | `<uuidAction>` | the controller | `ONOFF`; `BRIGHTNESS` only once `LC-F.8-1` has passed and `masterValue` names a sub-control (§1.1) |
-| `Dimmer` (circuit of a controller) | one light | `<uuidAction>` of the circuit | the **controller's** device, named after the controller | `BRIGHTNESS` |
+| `Dimmer` (circuit of a controller) | one light | `<uuidAction>` of the circuit | its own **child** device under the controller (`foundation.md` §1.2, I-D1), named after the controller | `BRIGHTNESS` |
 | `Dimmer` (standalone) | one light | `<uuidAction>` | its own device, `model = Dimmer` | `BRIGHTNESS` |
-| `EIBDimmer` | one light | `<uuidAction>` | controller device, or own device `model = EIBDimmer` | `BRIGHTNESS` |
-| `ColorPickerV2` (circuit of a controller), `pickerType` `Rgb` or `Lumitech` | one light | `<uuidAction>` | the **controller's** device | `COLOR_TEMP` + `HS` |
-| `ColorPickerV2` (circuit of a controller), `pickerType` `TunableWhite` | one light | `<uuidAction>` | the **controller's** device | `COLOR_TEMP` only |
-| `Switch` circuit | one light | `<uuidAction>` | controller device | `ONOFF` |
+| `EIBDimmer` | one light | `<uuidAction>` | circuit: **child** device under the controller (I-D1); standalone: own device `model = EIBDimmer` | `BRIGHTNESS` |
+| `ColorPickerV2` (circuit of a controller), `pickerType` `Rgb` or `Lumitech` | one light | `<uuidAction>` | its own **child** device under the controller (`foundation.md` §1.2, I-D1) | `COLOR_TEMP` + `HS` |
+| `ColorPickerV2` (circuit of a controller), `pickerType` `TunableWhite` | one light | `<uuidAction>` | its own **child** device under the controller (`foundation.md` §1.2, I-D1) | `COLOR_TEMP` only |
+| `Switch` circuit | one light | `<uuidAction>` | its own **child** device under the controller (`foundation.md` §1.2, I-D1) | `ONOFF` |
 | `LightsceneRGB` | one light | `<uuidAction>` | its own device, `model = LightsceneRGB` | see §5 |
 
 `ColorPickerV2` is **never** a standalone entity and `Lumitech` /
 `TunableWhite` are `pickerType` values, not models: they decide the colour
-mode of a circuit light whose device is the controller's (`foundation.md`
-§1.2 — a sub-entity passes the parent's name and type). There is no row here
-for a picker on its own device because the library models no such control
-(§intro).
+mode of a circuit light and nothing else — a circuit gets no `model` of its
+own, because a child device carries no `model` (`foundation.md` §1.2). There
+is no row here for a picker on its own device because the library models no
+such control (§intro).
+
+**A circuit is a device of its own, as a child of the controller** — owner
+decision **I-D1** (`foundation.md` §1.2, default recorded there, not yet
+approved by the owner). A circuit is a part of one physical product with its
+controller, so it registers a `ChildDeviceInfo` keyed by the circuit's own
+`uuidAction` — the same identifier the legacy domain stored for it
+(`storage-layout.md` §2: "same value as today") — with `parent_device_id` the
+controller's `DeviceEntry.id`, no `via_device_id`, no `model`, no
+`manufacturer`, no serial, and no `suggested_area`: the area comes from the
+controller ("A child with no area of its own reports its parent's area", and
+`LC-I.I1-1` still has to confirm that on the owner's install). The controller
+device must already be registered when a circuit registers, and the control's
+device is registered by `devices.py`, not by this platform:
+`WP-B.6-light.md` §Out of scope sends B.6 to that helper and forbids building
+a `ChildDeviceInfo` here. If the owner declines I-D1 before B.5 runs, a
+circuit instead keeps a **main** device of its own with `via_device_id` the
+hub — D13's unanswered default — and every row of this table still names a
+device of the circuit's own; what never returns is the older shape this file
+used to describe, a circuit as a bare sub-entity on the controller's device,
+which the takeover data contradicts — `storage-layout.md` §2 lists a legacy
+device for the part, keyed by its own `uuidAction`.
 
 Circuits of a controller are **disabled by default**: the entry option that
 creates them ("create sub-controls of a lighting controller") is off for new
@@ -44,8 +65,12 @@ one legacy population that sees circuits on: entries that were migrated from
 entry version 1, which the migration stamped `true` (the three cases are
 pinned in `storage-layout.md` §1, and C.3 must read them from stored data,
 not assume). A circuit's entity name is the
-circuit's own name from the structure file; the shared device is named after
-the controller even when the circuit entity is registered first.
+circuit's own name from the structure file; the circuit's device — its own
+child device under I-D1 — is named after the **controller**, even when the
+circuit entity is registered first, so the name stripping of
+`foundation.md` §2 still runs against the controller's name and a circuit
+called "Kitchen Downlight" on the "Kitchen Lightcontroller" reads as
+"Downlight".
 
 ### 1.1 Master circuits and the controller's `BRIGHTNESS`
 
