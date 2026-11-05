@@ -81,8 +81,12 @@ enabled-by-default free, improve it and say so in the report.
 - R8 §2.1 "Disabling vs removing": `async_set_disabled_by(old_id, USER)`
   unloads and re-derives `disabled_by=CONFIG_ENTRY` on the old entities
   (`config_entries.py:2696-2731`).
-- R2 §2.5: `step_id` always passed (mandatory in 2027.5); central abort
-  reasons not duplicated.
+- R2 §2.5: `step_id` always passed on `async_show_form`, `async_show_menu`,
+  `async_show_progress` and `async_external_step` alike (mandatory in 2027.5,
+  deprecated now); central abort reasons not duplicated, and one aborted
+  **explicitly** carries `translation_domain=HOMEASSISTANT_DOMAIN`, because a
+  central abort resolves its text from that domain and not from a local key
+  [D — HA contributors.home-assistant.io/blog/2026-09-28/central-config-flow-abort-reasons].
 
 ### Code from earlier WPs
 

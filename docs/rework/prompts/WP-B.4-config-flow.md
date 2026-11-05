@@ -184,7 +184,15 @@ at the pin; do not assume a spelling), A.15
   `invalid_host`, `unknown`; aborts `no_serial`, `not_loxone_miniserver`.
   Do **not** add local copies of the central abort reasons
   (`already_configured`, `already_in_progress`, `reauth_successful`,
-  `reconfigure_successful`; central since 2026.10, R2 §2.4). The reauth and
+  `reconfigure_successful`; central since 2026.10, R2 §2.4). Where a step
+  aborts with one of those **explicitly** — `self.async_abort(reason=…)` or
+  `AbortFlow(...)` rather than a helper that already sets it — pass
+  `translation_domain=HOMEASSISTANT_DOMAIN` with it: "When an abort uses the
+  central translation domain, the frontend resolves the reason from that domain
+  and does not use a local key", and without the domain the local key is what
+  the frontend needs [D — HA
+  contributors.home-assistant.io/blog/2026-09-28/central-config-flow-abort-reasons].
+  The reauth and
   reconfigure serial mismatch uses `_abort_if_unique_id_mismatch()`'s
   standard `unique_id_mismatch` reason — no local `wrong_miniserver`
   string is added anywhere.
