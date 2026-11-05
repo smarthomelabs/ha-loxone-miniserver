@@ -1,4 +1,4 @@
-# WP-C.10: Beta, 1.0, `hacs/default`, announcements
+# WP-C.10: Beta, 1.0, Marketplace submission, announcements
 
 | | |
 |---|---|
@@ -23,7 +23,13 @@ sunset), §8 (trademark wording);
 `docs/rework/research/06-naming-governance-migration.md` §5.2 (releases),
 §6.3 phases 1–3, §6.6, §7 (order and positioning); `08-domain-switch-workplan.md`
 §5 (Marketplace, `hacs/default` checklist, PyPI), §7.1 steps 12–13, §7.2;
-`02-ha-best-practices.md` §6 (distribution).
+`02-ha-best-practices.md` §6 (distribution). **§5's checklist predates Home
+Assistant 2026.11, where HACS became the built-in Marketplace** — where the two
+disagree, follow
+[`home-assistant.io/integrations/marketplace`](https://www.home-assistant.io/integrations/marketplace/)
+and the 2026.11 release notes
+[`home-assistant.io/blog/2026-11-04/release-202611`](https://www.home-assistant.io/blog/2026-11-04/release-202611/),
+and say which one a checkbox came from.
 
 ## Goal
 
@@ -47,7 +53,15 @@ agent.
 2. `runbook-integration-beta.md`: version `1.0.0b1` (SemVer per D9; tag =
    manifest version), GitHub **pre-release** with `zip_release` asset per
    `hacs.json`, install as a custom repository in the Marketplace (pre-releases
-   only for users who opt in, R2 §6), the owner's house install order: full HA
+   only for users who opt in, R2 §6). **A custom repository needs a public
+   repository on GitHub**: "To add a custom repository, connect GitHub", and the
+   connection "can read only the public information available without signing
+   in", so a private repository cannot be installed by a beta tester at all —
+   check the visibility before naming testers. The Marketplace "creates an
+   update entity" per installed repository and "After you update an integration,
+   restart Home Assistant to apply the update", so the beta steps say
+   *install → restart → take over*, and the tester note names the update entity
+   as where the next pre-release appears, the owner's house install order: full HA
    backup → install → take over (never uninstall the old one first, R8 §7.2
    R2) → watch.
 3. `takeover-dry-run.md` (extend C.7's page if it exists): run
@@ -70,17 +84,32 @@ agent.
    suite passes** on the release commit; this is the package that adds the
    key, not B.30. Release day order: (1) `aioloxone` 1.0.0 published,
    (2) integration 1.0.0 full release, (3) the legacy bridge 1.2.0 tagged the
-   same day (C.8; never before), (4) docs deployed, (5) `hacs/default` PR,
+   same day (C.8; never before), (4) docs deployed, (5) Marketplace catalog
+   submission (§6),
    (6) announcements in the §7 order below. Release after HA 2026.11.1
    (D15, R6 §6.6).
-6. `hacs-default-submission.md`: the R8 §5 checklist with a checkbox each
-   (HACS action and hassfest green with no ignores, full release, `brand/icon.png`,
-   no core domain conflict, valid manifest, `hacs.json` name, not archived,
-   owner submits, OSI licence detected, description/topics/issues enabled,
-   **PR from the owner's personal account, not the org** so it is
-    editable, no `country`),
-   the exact PR body draft, and a note that review takes months, so the
-   guide documents the custom-repository path meanwhile.
+6. `marketplace-submission.md` — the catalog submission, replacing the old
+   `hacs-default-submission.md`: the `hacs/default` PR is gone with HACS
+   itself ("The HACS installer stops at Home Assistant 2026.11, so a separate
+   HACS installation is no longer possible on this version"), and the catalog is
+   now Home Assistant's own. Keep every R8 §5 checkbox that still means
+   something — hassfest green with no ignores, full release (not just a tag),
+   `brand/icon.png`, no core domain conflict, valid manifest, not archived,
+   OSI licence detected, description/topics/issues enabled, owner submits — and
+   add the three the Marketplace docs state as requirements: **"It is a public
+   repository on GitHub"**, **"It includes a hacs.json file that describes it"**
+   (so `hacs.json` stays: the file is how the Marketplace reads the name, the
+   Home Assistant floor and the zip asset — do not delete it because the store
+   changed its name), and "It holds an integration, dashboard, theme, or
+   template and uses the folder structure required for its content type". Add
+   the manifest `categories` row pointing at owner decision **I-D2**
+   (`docs/spec/entities/README.md`; the manifest edit is B.30's, not this
+   package's) and note that a user can already add the project today with
+   **Add from link** in Settings > Marketplace, which is what the beta and the
+   meantime both use — "Not every project is in the catalog. To add one that is
+   missing, select Add from link and enter its repository URL." Carry R8 §5's
+   "review takes months" warning as the reason the guide documents Add from
+   link first.
 7. Texts (`texts/`), each ready to paste, in the project voice, with the
    trademark disclaimer where public:
    - `01-author-private-note.md` (first, before anything public; R6 §7.1:
@@ -101,6 +130,18 @@ agent.
    - `07-loxforum-post.de.md` (German) and a request text for the LoxWiki
      maintainers (ask, don't edit, R6 §7.5);
    - `08-loxone-courtesy-note.md` (optional, no endorsement request).
+   - `09-install-text.md`: the one install blurb every other surface copies —
+     `README.md`, `docs/integration.md`, the forum thread and the LoxForum post.
+     It says **Settings → Marketplace → search "Loxone"** (or **Add from link**
+     with the repository URL while the catalog submission is in review), notes
+     that installing lands "straight in its setup flow, without a restart" but
+     an **update** still needs one, and never tells anyone to install HACS:
+     "The HACS installer stops at Home Assistant 2026.11, so a separate HACS
+     installation is no longer possible on this version" [D — HA
+     home-assistant.io/integrations/marketplace and
+     home-assistant.io/blog/2026-11-04/release-202611]. Draft the text here;
+     the `README.md` edit itself is a docs-package change, not this file's —
+     C.10 hands the text over and names where it goes.
    Positioning from R6 §7, names per proposal §8 ("Loxone Miniserver",
    `aioloxone`, tagline "Loxone Miniserver for Home Assistant").
 8. `sunset-legacy.md`: six months of security fixes for the legacy
@@ -132,8 +173,9 @@ These files are the documentation; add one CHANGELOG line.
 
 ## Out of scope
 
-Publishing, tagging, pushing, posting, emailing, opening the `hacs/default`
-PR, contacting the legacy integration's original author, the second-house
+Publishing, tagging, pushing, posting, emailing, opening the Marketplace
+catalog submission (or the `hacs/default` PR of the pre-2026.11 plan),
+contacting the legacy integration's original author, the second-house
 volunteer or Loxone, touching the owner's HA or Miniserver: all owner
 actions.
 
