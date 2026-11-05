@@ -54,7 +54,10 @@ the circuit's own `uuidAction` was and is only its **entity** unique id
 `(loxone_miniserver, <controller uuidAction>)` at takeover, and a takeover does
 not create a device per circuit: that would move taken-over entities to another
 device, which the takeover contract and `foundation.md` §1.2's identity rule
-forbid without an explicit owner device decision plus a live check. If the
+forbid without an explicit owner device decision plus a live check. The riding
+shape is itself unobserved on real hardware until `LC-I.I1-1` confirms, on the
+owner's install, that a taken-over circuit really appears on the controller's
+device and reads its area from there. If the
 owner later wants the child shape, it is a deliberate device move with its own
 ADR and migration, not a default this file may assume.
 

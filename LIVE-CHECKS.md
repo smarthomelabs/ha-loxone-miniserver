@@ -1247,46 +1247,61 @@ send the command until the answer lands.
 
 ## WP-I.1 — Home Assistant 2026.11 alignment (2026-11-05)
 
-### LC-I.I1-1. devices: child devices — does a part inherit the area its taken-over control's device carries?
+### LC-I.I1-1. devices: takeover — do a `LightControllerV2`'s circuits land on the controller's device, with its area?
 
-- **Blocking:** no for the code (the spec already refuses to set an area on a
-  child), **yes for owner trust** — it decides whether the I-D1 default places
-  a circuit where the owner expects it. Owned by: WP-B.5 (device model), with
-  B.6 for the circuits it shows.
-- **Spec:** `docs/spec/entities/foundation.md` §1.2 (child devices, owner
-  decision I-D1) and §1.4 (the area pass runs on the parent only)
-- **The doubt:** Home Assistant documents the rule — "A child with no area of
-  its own reports its parent's area. Setting an area on the child overrides
-  that" — but the documentation says nothing about the case this house actually
-  has. A takeover moves a control device that already carries an area placed by
-  the legacy room names or by the owner, and the part below it arrives as a
-  child through a conversion in place, not through a fresh registration. Whether
-  the inherited area then reads through the *moved* parent (including a parent
-  whose area the owner renamed later, and a circuit the owner had placed in a
-  different area than its controller in the legacy install) is a behaviour on
-  this installation, not something the spec may assert. A wrong answer is not
-  visible as an error: the circuit simply shows up in the wrong room.
-- **Observe first (read-only):** on the taken-over install, list one
-  `LightControllerV2` control device and one of its circuit devices with the
-  area each reports (`hass.helpers.device_registry` read, or the device page in
-  the UI); then move the **parent** to a different area in the UI and read the
-  circuit again. Nothing is sent to the Miniserver.
-- **Test (owner runs it):** with B.5's child shape on a test install, confirm
-  the circuit follows the parent automatically, then place **only the circuit**
-  in its own area and confirm it stays there across a reload and a restart, and
-  that the §1.4 area pass never writes an area onto the child afterwards.
-- **Pass:** the child reports the parent's area while it has none of its own,
-  an explicit area on the child wins and survives a reload and a restart, and
-  the area pass leaves the child alone.
-- **Fail:** if the inherited area is lost across a reload, or the §1.4 pass
-  stamps an area onto the child, stop registering parts as children (the I-D1
-  alternative: `via_device_id` as today), record the observed behaviour here,
-  and reopen the device-model ADR in B.5 rather than patching area writes into
-  the entity layer.
-- **Why it matters:** the whole I-D1 default rests on the area coming along
-  with the parent — a circuit that shows up in the wrong room is worse than a
-  circuit with no device of its own, and undoing the child shape later means
-  deleting and recreating devices on the owner's own install.
+- **Blocking:** no for the code (the spec already files a circuit on the
+  controller's device, which is what the legacy domain did), **yes for owner
+  trust** — it is the owner's own house that has to show the shape after a
+  takeover. Owned by: WP-B.5 (device model), with B.6 for the circuits it shows
+  and C.3 for the takeover that produces them.
+- **Spec:** `docs/spec/entities/foundation.md` §1.2 (sub-entity rule, child
+  devices and owner decision I-D1 as ruled 2026-11-05) and §1.4 (the area pass),
+  `docs/spec/entities/light.md` §1 (the circuit rows),
+  `docs/spec/entities/storage-layout.md` §2/§4 (what a takeover does with a circuit)
+- **The doubt:** the specs now say a takeover produces **no device per circuit** —
+  the circuit's entity moves onto the controller's device, because that is the
+  device the legacy domain gave it and I-D1 was ruled to keep it that way. What
+  has never been seen is whether the owner's install agrees, on the two things the
+  owner actually looks at. First: after a takeover, does each circuit of a
+  `LightControllerV2` appear on the controller's device page, and does the
+  takeover create exactly one device for that controller rather than one per
+  circuit? Second: does the area come from that device — does every circuit read
+  as sitting in the controller's room, including a circuit the owner had placed in
+  a different area from its controller in the legacy install, which under the
+  riding shape has nowhere of its own to carry an area? A wrong answer is not
+  visible as an error: the circuit just shows up in the wrong room, or on a device
+  the owner did not expect.
+- **No longer applies:** the child-device half of this entry — whether a child
+  inherits the area of a taken-over parent device that was converted in place —
+  died with the I-D1 ruling. No part this integration models is a child device
+  today (`storage-layout.md` §2 lists no part device at all), so there is nothing
+  left to observe there. The mechanism stays written up in `foundation.md` §1.2 for
+  the one case that would qualify, and this entry is where the question is picked
+  up again if the owner ever takes the child-device path.
+- **Observe first (read-only):** after a takeover on this install, read the
+  controller device and each circuit entity's `device_id`
+  (`hass.helpers.device_registry` and the entity registry, read-only, or the
+  device page in the UI), count how many devices the takeover created for that
+  controller, and read the area each circuit reports. Then move the controller's
+  area in the UI and read the circuits again. Nothing is sent to the Miniserver.
+- **Test (owner runs it):** confirm what happens to a circuit that carried its own
+  area in the legacy install — it either follows the controller or is reported as
+  a lost placement, and the §1.4 pass must not try to place a circuit on its own;
+  confirm a reload and a restart keep the same grouping.
+- **Pass:** every circuit of the controller appears on the controller's device, no
+  per-circuit device exists, each circuit's area reads as the controller's area,
+  and moving the controller moves its circuits.
+- **Fail:** any other shape — a circuit left on a device of its own, a circuit on
+  no device, or an area that does not follow the controller — stops the takeover
+  work on the device model, is recorded here with what was observed, and reopens
+  the device-model ADR in B.5 and `foundation.md` §1.2. Do not paper over it with
+  area writes in the entity layer, and do not create a per-circuit device as the
+  fix: that is the device move I-D1 refused, and it needs its own owner decision,
+  live check and tested migration.
+- **Why it matters:** the takeover's device story is "devices are moved, not
+  replaced" (`storage-layout.md` §4). If circuits do not land where the legacy
+  identity puts them, either that promise or the riding shape is wrong, and the
+  owner's rooms and device automations are what show it.
 - **Result:** open.
 
 ### LC-I.I1-2. camera: intercom — can it receive audio back over a stream Home Assistant uses?
