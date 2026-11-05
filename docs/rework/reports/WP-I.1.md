@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Branch | `wp/I.1-ha-2026-11-alignment` off `main@a103802` — one commit per topic (§9), this report included; verification re-run at the final tip (§8b) |
+| Branch | `wp/I.1-ha-2026-11-alignment` off `main@a103802` — one commit per topic (§9), this report included; verification re-run at the final tip (§8b); fix round for `REVIEW-I.1` findings 1-7 in §10, with its own verification in §10b |
 | Worktree | `~/github/wt/I.1/ha-loxone-miniserver`; library sibling `~/github/wt/I.1/aioloxone` detached at `723249e` = library `main` (`scripts/check-aioloxone-ref.sh`: `OK`) |
 | Kind | prose only: `docs/spec/entities/**`, `docs/rework/prompts/WP-B.*`/`WP-C.*`, `LIVE-CHECKS.md`, this report |
 | Not touched | code, tests, `pyproject.toml`, `uv.lock`, CI, protected files (no patch needed), `CHANGELOG.md` (no user-visible behaviour changed — spec/prompt alignment only) |
@@ -73,7 +73,7 @@ test it explicitly" — all three verbatim — https://contributors.home-assista
   `:71` (`async_get_or_create_from_info` / `async_get_or_create_child_from_info`,
   never unpacked), deprecated field list never used.
 * `docs/rework/prompts/WP-B.3-entry-runtime-harness.md:71` (hub rule spelled
-  out with the test form), `WP-B.5-registry-and-entity.md:218-237`
+  out with the test form), `WP-B.5-registry-and-entity.md:217-247`
   (`devices.py` returns dataclasses; `is UNDEFINED` assertions; `as_dict()`).
 * Nothing in `docs/spec` or any B/C prompt still showed the dict shape — the
   package's own grep was already empty before this branch (see §8).
@@ -92,7 +92,7 @@ already registered the device as a main device since the entry was set up" /
 recreating it as a main device**" —
 https://contributors.home-assistant.io/blog/2026/10/22/child-devices/
 
-* **Ruling written into `docs/spec/entities/foundation.md:106-148`**: hub = main
+* **Ruling written into `docs/spec/entities/foundation.md:107-166`**: hub = main
   device; Extensions/Tree/Air = `via_device_id` the hub; a control = main device
   `via_device_id` the hub; **a sub-control that is part of one control**
   (`LightControllerV2` circuit, intercom part, meter register if ever modelled
@@ -108,12 +108,13 @@ https://contributors.home-assistant.io/blog/2026/10/22/child-devices/
   device and becomes a `takeover_review` finding, and a rollback must name the
   delete-and-recreate because the device id changes.
 * Prompts: `WP-B.5-registry-and-entity.md:10` (I-D1 next to D13, with the
-  unanswered default), `:218-232` (`circuit_device_info` → `ChildDeviceInfo`,
-  parent first, `async_get_or_create_child_from_info`), `:336-343` (device tests);
+  unanswered default), `:217-247` (`circuit_device_info` → `ChildDeviceInfo`,
+  parent first, `async_get_or_create_child_from_info`, the child named after
+  the controller), `:344-354` (device tests);
   `WP-B.6-light.md:225` (circuits take their device shape from B.5, never build
   one here); `WP-B.25-dynamic-stale-devices.md:208` (parts go with the parent;
   never re-register a removed part as a main device);
-  `WP-C.3-adoption-engine.md:140-160` (step 3b, with the "Can't move device …:
+  `WP-C.3-adoption-engine.md:140-165` (step 3b, with the "Can't move device …:
   it has child devices" re-run case).
 * Live check for the area behaviour: **`LC-I.I1-1`** (§4).
 
@@ -151,7 +152,7 @@ deletes only the stale issues" / "don't wrap `async_forward_entry_setups`" /
 check" / "The refresh API only works in the event loop" —
 https://contributors.home-assistant.io/blog/2026/10/28/issue-registry-refresh/
 
-* `docs/spec/entities/services-and-events.md:195-247`: §4 now carries the five
+* `docs/spec/entities/services-and-events.md:191-254`: §4 now carries the five
   rules with their quotes, the no-manual-cleanup consequence for
   `async_remove_entry`, the entry-id-in-issue-id rule, and the carve-out that
   **legacy-domain** issues (the dropped `auth_failed`) are outside all of it —
@@ -227,7 +228,7 @@ the list itself is core's `homeassistant/generated/integration_categories.json`
 many kinds of devices", subcategories `building_automation`,
 `smart_home_hubs`, `wireless_protocols`).
 
-* `docs/spec/entities/README.md:136-141` — owner decision **I-D2** with the
+* `docs/spec/entities/README.md:160` — owner decision **I-D2** with the
   default (`hubs_protocols.building_automation`, then
   `hubs_protocols.smart_home_hubs`), the reason, the alternative (platform
   categories such as `lighting.lighting_systems`, `climate`,
@@ -250,7 +251,7 @@ deprecation. Use `entity_name()`, `device_name()`, and `area_name()` to build
 the name you need" —
 https://www.home-assistant.io/blog/2026/11/04/release-202611/
 
-* `docs/spec/entities/foundation.md:268-286`: names are composed at render time
+* `docs/spec/entities/foundation.md:268-303`: names are composed at render time
   (which is *why* entity names stay short and why the main entity is
   `name=None`), the same on a child device, and a new rule that nothing reads
   or produces `friendly_name` — a name in a test, diagnostic, review finding or
@@ -258,7 +259,7 @@ https://www.home-assistant.io/blog/2026/11/04/release-202611/
   example).
 * Checked every platform spec's naming rows against it: `alarm_control_panel.md:17`,
   `button.md:15`, `climate.md:28` and `:387`, `cover.md:17`, `event.md:196`,
-  `fan.md:7`, `light.md:46`, `media_player.md:25`, `number.md:13-15`,
+  `fan.md:7`, `light.md:67`, `media_player.md:25`, `number.md:13-15`,
   `select.md:12`, `sensor.md:648`, `text.md:11`, `weather.md:29` — all already
   short-name/`translation_key` rows with the main entity unnamed, so **no
   platform file needed an edit**. `friendly_name` appeared nowhere in
@@ -311,14 +312,14 @@ custom integrations log a warning … Use `DeviceEntry.config_entry_id` and
 * Grep over `docs/spec` **and every** `WP-B.*`/`WP-C.*` prompt:
   `last_states|RestoreStateData|async_get_last_state|\.config_entries\b` →
   after this branch the only hits are the two new prohibitions
-  (`foundation.md:204-212`, `WP-B.5:234`, `WP-C.1:92-103`) plus
+  (`foundation.md:208-218`, `WP-B.5:237`, `WP-C.1:92-113`) plus
   `hass.config_entries.*` manager calls and the *storage file names*
   `core.config_entries`. There is no `RestoreEntity` anywhere in this
   integration, so the removal touches nothing.
-* `docs/spec/entities/foundation.md:204-212`: read a device's entry as
+* `docs/spec/entities/foundation.md:208-218`: read a device's entry as
   `DeviceEntry.config_entry_id`; use `async_get_device_and_config_entry_for_domain()`
   rather than looping; the properties are never read.
-* `docs/rework/prompts/WP-C.1-takeover-fixtures-and-reader.md:92-103`: the
+* `docs/rework/prompts/WP-C.1-takeover-fixtures-and-reader.md:92-113`: the
   fixtures keep the stored `config_entries` **field** ("computed internally
   without reporting" — the WebSocket/storage surface is unchanged) while no
   helper may expose the deprecated **property**, and no code reads stored
@@ -403,7 +404,7 @@ decided by this package.
   two-way-audio follow-up; 1.0 ships the default.
 
 Both are entries only — no agent observed anything, and neither may be run by
-an agent (AGENTS.md rule 1). `docs/spec/entities/README.md:86` lists the family
+an agent (AGENTS.md rule 1). `docs/spec/entities/README.md:101` lists the family
 and says why these two are not counted in the 30 `[I]` rows.
 
 ## 5. Every prompt touched
@@ -411,7 +412,8 @@ and says why these two are not counted in the 30 `[I]` rows.
 `WP-B.3`, `WP-B.4`, `WP-B.5`, `WP-B.6`, `WP-B.9`, `WP-B.12`, `WP-B.22`,
 `WP-B.25`, `WP-B.29`, `WP-B.30`, `WP-C.1`, `WP-C.2`, `WP-C.3`, `WP-C.4`,
 `WP-C.10`. Spec files: `foundation.md`, `storage-layout.md`, `README.md`,
-`climate.md`, `services-and-events.md`, `camera.md`, `sensor.md`. Plus
+`climate.md`, `services-and-events.md`, `camera.md`, `sensor.md` and — added in
+the fix round, for I-D1 — `light.md`. Plus
 `LIVE-CHECKS.md` and this report. Each prompt kept its structure; only the
 lines the items above touch were changed.
 
@@ -440,10 +442,12 @@ lines the items above touch were changed.
 * **`docs/integration.md`**: the energy-derivation sentence and the install
   blurb are named as B.12's and C.10's deliverables (their prompts now say
   so); this package does not own that file.
-* **Not verified by a reviewer yet**: this is a self-report; the branch needs
-  the `REVIEW-template.md` pass. No tests were added, so there is no
-  non-vacuity proof to give — the package adds no test and no code (its own
-  Verification block is a meta run plus a grep, §8).
+* **Review**: `REVIEW-I.1` reviewed `1b3666e` and returned NOT MERGED with seven
+  findings to fix and three nits; findings 1-7 are closed in §10 and the nits are
+  named in §10c. This is still a self-report: the round needs its own review pass
+  before merge. No test and no code was added by the package or by the round, so
+  there is no non-vacuity proof to give — its own Verification block is a meta run
+  plus a grep (§8), re-run in §10b.
 
 ## 7. What 2026.11 has that the package list missed
 
@@ -681,3 +685,68 @@ issue cleanup **at all**" and names the page's persistent-issue exception, with
 the half-line that says why it cannot bite here: it is about an issue created
 before the `config_entry_id` argument existed, and every issue of this
 integration is created with that argument from its first commit.
+
+**One gap finding 3 exposed, closed in the same round.** Option (a) is only
+coherent if the naming rule says whose name a child device carries:
+`foundation.md` §1.2's single device-name rule read "the control's own name"
+and `WP-B.5` read "device name = control name", while `WP-B.5` also calls a
+circuit "a control of its own" — read that way the child would be named after
+the circuit and the stripping rule would compare a name against itself. Both
+places now say the parent control names the child device, `light.md` §1 says the
+circuit device is named after the controller, and `WP-B.5`'s device test asserts
+it, so `strip_device_prefix` still compares a circuit entity name against the
+controller name.
+
+### 10b. Verification at the fix-round tip
+
+Every command run again at this round's tip, working tree clean; the outputs are
+verbatim, not restated. §8 and §8b stay as the record of the pre-review runs.
+
+| command | real result |
+|---|---|
+| `uv run --frozen pytest tests/meta -q` | `30 passed in 0.31s`; `TOTAL 36 14 0 0 61%`, one file skipped for complete coverage |
+| `uv run --frozen prek run --all-files` | 18 hooks, all `Passed`, none `Failed`, no `--bypass`; includes the whole-tree `protected files`, `guard parity`, `agent files` hooks and the fast `pytest` subset |
+| the package's forbidden-pattern grep | exit 0, **six** lines (see below) |
+| `uv run --frozen pytest -q` | `134 passed, 25 skipped, 2 warnings in 4.47s`; coverage `TOTAL 36 0 0 0 100%` |
+| `git diff --name-only main...HEAD` | 25 files: `LIVE-CHECKS.md`, `docs/spec/entities/**` (9 files), `docs/rework/prompts/WP-B.*`/`WP-C.*` (14 files), this report. No `pyproject.toml`, `uv.lock`, `.github/**`, `scripts/**`, `AGENTS.md`, `CLAUDE.md`, `AI_POLICY.md`, `CHANGELOG.md`, `docs/development.md`, no gitleaks or pre-commit config, nothing under `custom_components/` or `tests/`, and nothing WP-I.2 owns |
+| trailer grep over `1b3666e..HEAD` | no `Co-Authored-By`, `Assisted-by`, `Generated-with`, `Generated-by` or `Signed-off-by` in any commit of the round |
+| `git branch -r --contains HEAD` | empty — nothing pushed |
+
+The forbidden-pattern grep now returns six lines where §8 recorded five, because
+the new `WP-C.1` quotation splits the removed attribute across two lines
+(`:103` and `:104`). Each hit is still a line that forbids the old way —
+`climate.md:285`, `WP-B.9:173-174`, `WP-C.1:103-104` — or the internal
+`_takeover_available() -> bool` predicate at `WP-B.4:107`, which is not a config
+entry function.
+
+Two honest notes.
+
+* `scripts/check-aioloxone-ref.sh` now prints `FAIL`: the sibling worktree
+  `~/github/wt/I.1/aioloxone` is detached at `723249e` while library `main` has
+  moved to `fd545dd`. It passed at the original tip and at the reviewed tip, so
+  this is drift under the branch, not a defect of it. The round touches no code
+  and no library-facing rule, so nothing was re-pinned and the guard was not
+  worked around — `AIOLOXONE_EXPECTED_REF` was not set and `--no-verify` was
+  never used. Re-detaching the sibling (or accepting the drift for a prose-only
+  branch) is the owner's or the orchestrator's call.
+* The round moved lines, so the report's own `file:line` references were
+  recomputed and corrected rather than left to rot: `README.md:101` and `:160`,
+  `foundation.md:107-166`, `:208-218` and `:268-304`, `WP-B.5:217-247`,
+  `:237` and `:344-354`, `WP-C.1:92-113`, `WP-C.3:140-165`, `light.md:67`,
+  `services-and-events.md:191-254`. Historical run reports and reviews under
+  `docs/rework/reports/` (e.g. `WP-F.8`, `REVIEW-R.5a-pass2`) still say
+  "circuits ride the controller device"; they are evidence of what the spec said
+  at their time and are deliberately not rewritten.
+
+### 10c. Review findings 8-10, not taken
+
+* **8 — the two new live-check entries omit `**Helper:**` and `**Tests that
+  depend on it:**`.** The review asks for no change and the 28 existing entries
+  use `**Spec:**`, which these two do; there is no helper to name yet.
+* **9 — `WP-B.30:81` should read "review and extend the existing `categories`"
+  rather than "add".** Accurate: `manifest.json` has carried
+  `hubs_protocols.building_automation` since `ed855e7`. One clause in a B.30
+  prompt this round had no other reason to open; it rides the B.30 run, which
+  owns the manifest edit, and is named here so it is not lost.
+* **10 — `AGENTS.md`'s calendar row versus 2027.10.** The owner's protected
+  file, already filed as an owner request in §6; no agent action.
