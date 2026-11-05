@@ -861,7 +861,8 @@ purpose, until an owner decision moves devices deliberately.
 | `LIVE-CHECKS.md` | `LC-I.I1-1` rewritten: what does a takeover produce on the owner's house. Read-only first, still open, and it now says the child-area question no longer applies to any part modelled here, instead of deleting it | `c39f685` |
 | `WP-C.10` | finding 12: the marketplace citation named the bare apex, which answers 301, against `README.md`'s own rule; now `www.` | `9571bd5` |
 | `docs/rework/prompts/README.md` | the D13 ledger row no longer says "child devices later": a per-part device is a device move needing owner decision, live check and tested migration | `7cdc04b` |
-| this report | §2 item 2, §3, §4 and §10 corrected as marked there; §12 added | this commit |
+| `docs/rework/queue/I-QUEUE.md` | the queue still listed I-D1 as an open owner decision with the child default next to it; it now carries the answer, because the queue is what the next run reads for pending decisions and a stale default there is how a per-part device comes back | `51d4fa4` |
+| this report | §2 item 2, §3, §4 and §10 corrected as marked there; §12 added | `1bc5482`, `04d3010` |
 
 ### 12b. The three shapes, named once
 
@@ -936,7 +937,7 @@ which change only prose in this file.
 | package forbidden-pattern grep (`device_info\[`, `.get("name")`, `"identifiers":`, the three `_attr_*` temperature names, `last_states`, `return True\|False`) | exit 0, **6 lines in 4 files**, the same set as §10b: `climate.md:285`, `WP-B.9:173-174`, `WP-C.1:103-104` (each quoting a removed API in order to forbid it) and `WP-B.4:107` (`_takeover_available() -> bool: return False`, the allowed internal predicate) |
 | the three `git grep` sweeps | §12c |
 | trailer check, `main..HEAD` (47 commits) | `git log main..HEAD --format='%(trailers:only=true)'` prints **nothing** — no `Co-Authored-By`, `Assisted-by`, `Generated-by`, `Signed-off-by`, no AI attribution; the same for the seven commits of this round |
-| `git diff --name-only main...HEAD` | **26 paths**, all docs: `LIVE-CHECKS.md`, `docs/rework/prompts/README.md`, 15 `WP-*` prompts, this report, 8 `docs/spec/entities/*`. `grep -Ec '^(custom_components/\|tests/)'` → **0**; no protected file; nothing a WP-I.2 package owns |
+| `git diff --name-only main...HEAD` | **26 paths** at `7cdc04b`, all docs: `LIVE-CHECKS.md`, `docs/rework/prompts/README.md`, 15 `WP-*` prompts, this report, 8 `docs/spec/entities/*`. `grep -Ec '^(custom_components/\|tests/)'` → **0**; no protected file; nothing a WP-I.2 package owns. `51d4fa4` adds `docs/rework/queue/I-QUEUE.md`, so the same command reads **27 paths** at the tip, with the same zero in the forbidden roots |
 | `git branch -r --contains HEAD` | empty — nothing pushed; no tag, no merge, `review/I.1-findings` untouched, `main` untouched |
 | `scripts/check-aioloxone-ref.sh` | **FAIL**, unchanged environment drift from §10b: the sibling `aioloxone` worktree sits at `723249e` while library `main` is at `fd545dd`. No `AIOLOXONE_EXPECTED_REF` override, no `--no-verify`, no guard edit — this round is prose and does not depend on library work |
 
