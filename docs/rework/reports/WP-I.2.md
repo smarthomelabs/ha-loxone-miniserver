@@ -1,14 +1,14 @@
-BLOCKED: pytest-homeassistant 2026.11.0 final not on PyPI
+READY FOR THE OWNER APPLY — `pytest-homeassistant` 2026.11.0 final is out and the patches are cut for it
 
 | | |
 |---|---|
 | Package | WP-I.2 — move the test toolchain to core's `pytest-homeassistant` |
 | Branch | `wp/I.2-pytest-homeassistant`, base `main@a10380262b2eb40adaad03c5d71d617ed3a0615e` |
-| Commits | `64970b5` (the four owner patches), `112fb9f` (docs + decision + CHANGELOG), `bb159d1` (this report), then the REVIEW-I.2 fix round `573360b` `92838dd` `7a2ce5a` `48534ac` (findings 1-4) and this commit (§0) |
-| Review | `docs/rework/reports/REVIEW-I.2.md` on `review/I.2-findings` (`62d6c25`): **REVIEWED — PARKED (branch ready, dependency missing)**; its §9 findings 1-4 are fixed here, finding 5 is lane housekeeping owned by the orchestrator |
-| Branch state | rule 12 green as committed (counts below, re-measured on the fix-round tip in §0); no protected file touched |
-| Blocked on | `pytest-homeassistant==2026.11.0` **final** on PyPI; everything the package allows without it is prepared, review-ready |
-| Library ref | `../aioloxone` detached at library `main`; library `main` moved **723249e → 4a551e9** during this run, the sibling was moved to `4a551e9` and `scripts/check-aioloxone-ref.sh` passes. Any `uv lock` run here records the library dev group of whatever `main` is at that moment (finding J-3) |
+| Commits | `64970b5` (the four owner patches), `112fb9f` (docs + decision + CHANGELOG), `bb159d1` (this report), the REVIEW-I.2 fix round `573360b` `92838dd` `7a2ce5a` `48534ac` (findings 1-4), `c0c3926` (§0), and this commit (§0.1, the final-release round) |
+| Review | `docs/rework/reports/REVIEW-I.2.md` on `review/I.2-findings` (`62d6c25`): **REVIEWED — PARKED (branch ready, dependency missing)**; its §9 findings 1-4 are fixed in §0, finding 5 is lane housekeeping owned by the orchestrator. The parked reason no longer holds — the dependency arrived; §0.1 is the delta |
+| Branch state | rule 12 green as committed — 134 passed / 25 skipped, mypy clean, 18 prek hooks Passed (re-measured in §0.1); no protected file committed. The **patched** tree is green on the floor too: 135 passed / 24 skipped, floor test asserting (§0.1) |
+| Blocked on | **nothing.** `pytest-homeassistant==2026.11.0` (final) is on PyPI, uploaded 2026-11-05T13:03:47Z — the one unmet dependency of this package is met, and the four patches now pin it |
+| Library ref | `../aioloxone` detached at library `main`; `main` moved again since §0 (**4a551e9 → fd545dd**), the sibling was moved to `fd545ddc561645bbf8e7bc2df1c64792509cfdf7` and `bash scripts/check-aioloxone-ref.sh` prints `OK: … == …aioloxone@main`. The `uv.lock` hunk cut in §0.1 records that sha's dev group (finding J-3) |
 
 ## 0. Fix round after REVIEW-I.2 (findings 1-4)
 
@@ -49,7 +49,195 @@ passed, 25 skipped** (coverage TOTAL 36 stmts 100 %); `uv run --frozen mypy`
 → gate passed for 4 modules. Nothing under `custom_components/` or `tests/`
 changed in this round, which is why the counts are identical to §4.
 
-## 1. The blocker, re-measured 2026-11-05
+## 0.1 The final release: re-cut, measured, nothing blocked (2026-11-06)
+
+**The dependency arrived.** `https://pypi.org/pypi/pytest-homeassistant/json`,
+fetched in this run, reports `info.version: 2026.11.0`; the final was uploaded
+2026-11-05T13:03:47Z, next to the 2020 squats `0.1.0`-`0.1.3` and the betas
+`2026.11.0b4`-`b6`. The published wheel
+(`pytest_homeassistant-2026.11.0-py3-none-any.whl`, read with `unzip -p …
+dist-info/METADATA`) says `Requires-Python: >=3.14.2` and
+`Requires-Dist: homeassistant==2026.11.0` plus exact pins
+`bleak-retry-connector==4.7.1`, `freezegun==1.5.5`, `paho-mqtt==2.1.0`,
+`pytest==9.0.3`, `pytest-aiohttp==1.1.1`, `pytest-asyncio==1.4.0`,
+`pytest-freezer==0.4.9`, `pytest-socket==0.8.1`, `pytest-xdist==3.8.0`,
+`requests-mock==1.12.1`, `respx==0.23.1`, `syrupy==6.1.1`. Two beliefs the
+previous cut inferred from b6 are now measured on the final: the wheel ships
+**no `py.typed`** marker, so the mypy override in `I.2-uv-lock-switch.patch`
+is still needed; and the plugin's own metadata still tells consumers to carry
+`addopts = "-p no:respx"`, so that hunk stands verbatim. What the final
+changes in substance is the lock: a plain `uv lock` resolves the floor pair
+with no `--prerelease=allow` switch, so `I.2-uv-lock-switch.patch` can - and
+now does - carry `uv.lock`.
+
+**Library ref first.** `git -C ../aioloxone checkout --detach $(git -C
+~/github/aioloxone rev-parse main)` moved the sibling `4a551e9 -> fd545dd`
+(library `main` again; §0 saw `4a551e9`, the review saw `79717e8`).
+`bash scripts/check-aioloxone-ref.sh` → `OK: aioloxone resolves to
+…/wt/I.2/aioloxone at fd545ddc561645bbf8e7bc2df1c64792509cfdf7 ==
+…/github/aioloxone@main`, and `tests/meta` there is **30 passed**, so the
+vendored skills did not drift with it.
+
+**What was re-cut, and what was not.** Only `I.2-uv-lock-switch.patch`. The
+`pyproject.toml` and `requirements/ha-min.txt` pins did not move (the previous
+cut already wrote `2026.11.0`, which is now a real version); the b6 evidence in
+its comments and header is replaced by the final-wheel evidence above, and the
+patch gained its lock hunk. The other three patches are byte-identical to the
+shas §3 recorded, so §3's apply order still holds.
+
+### Patch table as of this round (authoritative - supersedes §3 and `REVIEW-I.2.md` §6)
+
+| # | patch | sha256 | files | this round |
+|---|---|---|---|---|
+| 1 | `I.2-imports.patch` | `3bae551e123b414216f320e12f9628a70164a1ee95ca017896155d84dbc476f5` | `tests/**` (6 files) | unchanged |
+| 2 | `I.2-uv-lock-switch.patch` | `78ead38b6319254b3b3cc8b7e204e14ce19c04706915bc991ee0c7716509ebc6` | `pyproject.toml`, **`uv.lock`**, `requirements/ha-min.txt` | **re-cut** |
+| 3 | `I.2-ci-matrix.patch` | `dd5912cad0823f0a75136a6dd112378e0809dd30c5f7ecdfacdf268072642ede` | `.github/workflows/ci.yaml` | unchanged |
+| 4 | `I.2-agents-md.patch` | `6661258cd7215e4f279b4d46fdb21c9807fa3fc5331b80f5fede8caaafba3013` | `AGENTS.md`, `.github/copilot-instructions.md` | unchanged |
+
+Base `main@a10380262b2eb40adaad03c5d71d617ed3a0615e`, apply order 1 → 2 → 3 →
+4 with 1+2 in one commit (each alone is red) - unchanged. Re-verified twice in
+this round: on the branch tip (`git apply --check` → four `ok` lines, the §4
+loop) and, this time without registering a worktree - `git archive
+main@a103802 | tar -x` into `$TMPDIR`, so REVIEW-I.2 finding 5 cannot recur -
+where all four `--check` clean **and** a real `git apply` of all four in order
+succeeds. The three files the patch relocks are byte-identical between
+`a103802` and this tip (`git diff a103802 HEAD -- pyproject.toml uv.lock
+requirements/ha-min.txt` → empty), which is why the base needed no re-cut.
+
+**The lock hunk, and which library sha it carries (finding J-3).** 3642 →
+3189 lines, revision 3, `requires-python >=3.14.2` unchanged. Generated by
+`uv lock` in this worktree with `../aioloxone` at `fd545dd`, then restored
+with `git restore pyproject.toml uv.lock requirements/ha-min.txt`. It adds
+`pytest-homeassistant 2026.11.0`, the Home Assistant 2026.11 httpx-alias chain
+(`httpcore2`, `httpx2`, `httpx2-jsfetch`) and `pyserial`; moves `homeassistant
+2026.10.4 -> 2026.11.0` and eight other transitive pins (`cryptography`,
+`hass-nabucasa`, `orjson`, `pillow`, `python-slugify`, `securetar`, `uv`,
+`zeroconf`); drops `pytest-homeassistant-custom-component` and the 32 packages
+only it needed (`nab` and its four subpackages, `numpy`, `pydantic`,
+`pydantic-core`, `pygithub`, `pipdeptree`, `pytest-codspeed`, `pytest-picked`,
+`pytest-timeout`, `pytest-unordered`, `rich`, `tqdm`, `tomli`, `tomli-w`,
+`unidiff`, …); leaves `pytest-cov 7.1.0` and `respx 0.23.1` where they were -
+`respx` is now the plugin's dependency, which is precisely why `-p no:respx`
+is load-bearing. The hunk also carries the J-3 drift, visibly: `aioloxone`'s
+`[package.metadata.requires-dev] dev` gains `hypothesis`, `mutmut`,
+`pytest-benchmark` and `types-jsonschema` because library `main` moved. An
+owner whose sibling sits elsewhere should re-run `uv lock` on the sha they
+intend and record that sha in the owner-patch commit message; the patch header
+says so.
+
+### The patched tree on the final pair - scratch copy, not branch verification
+
+`/tmp/claude-501/i2-verify`: this worktree copied without `.venv`/`.git`, with
+`../aioloxone` reachable as a sibling symlink to the library worktree at
+`fd545dd`; all four patches applied in order, then `uv sync`. Deleted after
+the run, together with the `/tmp/claude-501/aioloxone` symlink.
+
+```
+installed: homeassistant 2026.11.0, pytest-homeassistant 2026.11.0,
+           pytest-homeassistant-custom-component ABSENT, pytest 9.0.3,
+           syrupy 6.1.1, respx 0.23.1, freezegun 1.5.5, pytest-cov 7.1.0,
+           python 3.14.8
+
+$ uv sync                     # clean install of the patched lock
+$ uv sync --frozen            # Checked 133 packages - the lock hunk IS in sync with the patched pyproject
+$ uv lock --locked            # Resolved 147 packages in 7ms, nothing to change
+$ uv run pytest -q
+135 passed, 24 skipped, 7 warnings in 4.72s      # coverage TOTAL 36 stmts 100 %
+$ HA_REQUIRE_FLOOR=1 uv run pytest -q tests -k floor
+1 passed, 158 deselected, 5 warnings in 0.15s
+$ uv run pytest -q tests/test_bootstrap.py --no-cov
+13 passed, 5 warnings in 0.22s
+$ uv run ruff check .
+All checks passed!
+$ uv run ruff format --check .
+25 files already formatted
+$ uv run mypy .
+Success: no issues found in 26 source files
+```
+
+135 / 24 equals the probe's and §5's b6 numbers, and the +1 pass / −1 skip
+against the branch's 134 / 25 is exactly the floor gate: `pytest -q -rs` shows
+all 24 skips as `tests/test_quality_scale.py` `-> WP-B.x / WP-C.x` ownership
+skips, no toolchain skip left. `HA_REQUIRE_FLOOR` survives in
+`tests/test_bootstrap.py` only in the docstring that announces its retirement,
+so in the command above the env var is a no-op and the pass is unconditional -
+which is what the next block proves is not vacuous.
+
+**Non-vacuity on the floor, on the final pair.** Raising the declared floor in
+the scratch copy fails the gate; restoring it (byte-identical, `diff` against
+the worktree empty) passes again. No env var, no old plugin, no staged copy:
+
+```
+$ python3 -c "… hacs.json homeassistant 2026.11.0 -> 2026.12.0 …"
+$ uv run pytest -q tests/test_bootstrap.py::test_toolchain_meets_floor --no-cov
+E       AssertionError: the test toolchain runs Home Assistant 2026.11.0, below the floor 2026.12.0 declared in hacs.json: the plugin pin in pyproject.toml and requirements/ha-min.txt must move to pytest-homeassistant==2026.12.0 (docs/development.md 'Test toolchain')
+E       assert (2026, 11) >= (2026, 12)
+FAILED tests/test_bootstrap.py::test_toolchain_meets_floor - AssertionError: ...
+1 failed, 5 warnings in 0.13s
+$ # hacs.json restored
+1 passed, 5 warnings in 0.08s
+```
+
+That replaces §5's staged `suite-old` route for Non-vacuity 1 in a fully
+patched tree: the assertion is reachable there because the tree runs on the
+floor and the floor is read from `hacs.json`.
+
+**CI rows, measured against the final.** The `min` row's install list is exact
+and already satisfied: `uv pip install --dry-run -r requirements/ha-min.txt`
+against the patched venv → "Would make no changes". The patched `ci.yaml`
+still parses (`yaml.safe_load`: `test` matrix `['min', 'latest', 'beta']`, 10
+steps, `continue-on-error` only for `beta`). The min-row floor gate was run as
+a unit with `homeassistant.const.__version__` stubbed - the block is pure
+version logic, so this tests the gate without a fourth venv:
+
+```
+2026.11.0    -> minimum Home Assistant 2026.11.0 matches hacs.json 2026.11.0
+2026.10.4    -> min row ran Home Assistant 2026.10.4, below the hacs.json floor 2026.11.0: …
+2026.11.0b6  -> min row ran the pre-release Home Assistant 2026.11.0b6: the floor is the final, …
+2026.12.0    -> min row installs 2026.12.0, above the hacs.json floor 2026.11.0: …
+```
+
+So `min` turns green with the apply and still refuses below, above and
+pre-release: three ways to fail, all load-bearing. The `beta` selector, run
+with the patch's own expression on today's PyPI, says `newest matching
+pre-release: 2026.11.0b6`, `newest of any kind: 2026.11.0` - see §8 for what
+that means now that the lock holds a final.
+
+**What did not work / what a reviewer should know**
+
+- The `prek` `trailing-whitespace` hook rewrote the new patch file once: `git
+  diff` writes an empty context line as a single space, the hook stores it
+  empty. Applicability above was measured **after** that rewrite, in both
+  trees, with a real `git apply` and not only `--check`, so the file as
+  committed is the file that was verified. (§0's note about the same hook on
+  patches 1-3 was the same effect.)
+- `prek run --all-files` was deliberately **not** run in the scratch copy: that
+  tree has no `.git`, and `protected-files` / `check_uv_sources` read staged
+  state, so anything they reported would be about the harness, not the tree.
+  Branch-level rule 12 is re-measured below.
+- `uv run --frozen python scripts/check-aioloxone-ref.sh` - the invocation §4
+  quotes - dies with `SyntaxError: closing parenthesis ')' does not match
+  opening parenthesis '['`: it is a shell script. `bash
+  scripts/check-aioloxone-ref.sh` is the correct call. Not touched here; §4 and
+  `docs/development.md` repeat the python form and the owner may want that line
+  fixed with the apply.
+- The `uv.lock` hunk is bound to library `fd545dd` as described above; if the
+  sibling moves, re-lock and expect the J-3 dev-group hunk to be the part that
+  changes.
+
+**Branch rule 12, re-measured on this round's tip** (only `docs/**` changes
+here): `uv run --frozen pytest -q` → **134 passed, 25 skipped** (the committed
+phcc toolchain, Home Assistant 2026.10.4 - unchanged from §4); `uv run --frozen
+mypy` → `Success: no issues found in 26 source files`; `ruff check` → `All
+checks passed!` and `ruff format --check` → `25 files already formatted`; `uv
+run --frozen prek run --all-files` → **18 hooks, all Passed**, exit 0; `git
+status --short` before this report was written listed the one re-cut patch
+file and nothing else.
+
+## 1. The blocker, as measured 2026-11-05 — superseded by §0.1
+
+Kept as history: the final landed 2026-11-05T13:03:47Z, so every "no final"
+sentence below describes 2026-11-05, not now.
 
 `https://pypi.org/pypi/pytest-homeassistant/json` (fetched twice in this run,
 identical):
@@ -100,7 +288,9 @@ After the owner applies the four patches and re-locks: the plugin pin
 `HA_REQUIRE_FLOOR` anywhere), the `min` row is green because it installs what
 its name says, and `beta` installs a matching pair. `docs/development.md`
 "Test toolchain" and `docs/decisions/B.1-ha-floor.md` carry both states
-labelled, so nobody has to guess which sentence is which.
+labelled, so nobody has to guess which sentence is which. Measured on the
+final pair in a scratch copy: `uv run pytest -q` → **135 passed, 24 skipped**,
+the floor test asserting, ruff and mypy clean (§0.1).
 
 ## 3. Owner steps, in the one apply order
 
@@ -115,8 +305,7 @@ patch and re-record its sha256.
 | # | patch | sha256 | files |
 |---|---|---|---|
 | 1 | `I.2-imports.patch` | `3bae551e123b414216f320e12f9628a70164a1ee95ca017896155d84dbc476f5` | `tests/**` (6 files) |
-| 2 | `I.2-uv-lock-switch.patch` | `c20a33679dfcdaa06c5b10890f61cf88b92a4459f444501a26b3a8a5b26283aa` | `pyproject.toml`, `requirements/ha-min.txt` |
-| 3 | `I.2-ci-matrix.patch` | `dd5912cad0823f0a75136a6dd112378e0809dd30c5f7ecdfacdf268072642ede` | `.github/workflows/ci.yaml` |
+| 2 | `I.2-uv-lock-switch.patch` | `c20a33679dfcdaa06c5b10890f61cf88b92a4459f444501a26b3a8a5b26283aa` | `pyproject.toml`, `requirements/ha-min.txt` || 3 | `I.2-ci-matrix.patch` | `dd5912cad0823f0a75136a6dd112378e0809dd30c5f7ecdfacdf268072642ede` | `.github/workflows/ci.yaml` |
 | 4 | `I.2-agents-md.patch` | `6661258cd7215e4f279b4d46fdb21c9807fa3fc5331b80f5fede8caaafba3013` | `AGENTS.md`, `.github/copilot-instructions.md` |
 
 Re-recorded in the REVIEW-I.2 fix round (§0): patches 1, 2 and 3 changed
@@ -125,13 +314,19 @@ the review hashed. `REVIEW-I.2.md` §6 still lists the pre-fix-round values —
 they are stale, **this table is the authoritative list** (base, apply order
 and file sets are unchanged).
 
+**Superseded by §0.1.** Since the final arrived, `I.2-uv-lock-switch.patch`
+was cut a third time: sha256
+`78ead38b6319254b3b3cc8b7e204e14ce19c04706915bc991ee0c7716509ebc6`, file set
+`pyproject.toml`, **`uv.lock`**, `requirements/ha-min.txt`. Patches 1, 3 and 4
+keep the values above byte-for-byte, so only row 2 of this table is stale —
+**§0.1's table is the authoritative list** from 2026-11-06.
+
 ```bash
-# 0. wait for: curl -s https://pypi.org/pypi/pytest-homeassistant/json | jq '.releases | keys | map(select(startswith("2026.11.0")))'  ->  includes "2026.11.0"
+# 0. no wait: pytest-homeassistant 2026.11.0 (final) is on PyPI (see §0.1)
 git apply docs/provenance/proposed-patches/I.2-imports.patch        # tests/**
-git apply docs/provenance/proposed-patches/I.2-uv-lock-switch.patch # pyproject + ha-min  (1+2 land in ONE commit: neither is green alone)
-uv lock                                                            # uv.lock is owner-only: take the diff as an owner patch, then git restore uv.lock
-uv sync --frozen
-uv run --frozen pytest -q                     # expect the 2026.11.0 counts in section 5 of the probe: 135 passed / 24 skipped, floor test PASSING
+git apply docs/provenance/proposed-patches/I.2-uv-lock-switch.patch # pyproject + uv.lock + ha-min  (1+2 land in ONE commit: neither is green alone)
+uv sync --frozen                     # no `uv lock` needed: the patch carries the lock (measured: uv lock --locked is clean)
+uv run --frozen pytest -q                     # 135 passed / 24 skipped, floor test PASSING (§0.1, measured on exactly this pair)
 git apply docs/provenance/proposed-patches/I.2-ci-matrix.patch     # .github/workflows/ci.yaml
 git apply docs/provenance/proposed-patches/I.2-agents-md.patch     # AGENTS.md + generated copy
 uv run --frozen prek run --all-files
@@ -205,6 +400,10 @@ matrix `[min, latest, beta]`, no `env` left on the pytest step) and its three
 `sync-agent-files.py --check` and the agent-file budget survive the rewrite.
 
 ## 5. Scratch-venv evidence — NOT branch verification
+
+> Kept as the b6-era measurement. §0.1 measures the same thing on the **final**
+> pair, with a real install (`--no-deps` is no longer needed at all) and the
+> numbers this section predicts.
 
 Every number in this section comes from throw-away venvs under `$TMPDIR/wp-i2`
 (plain `python3.14 -m venv` + `pip`, probe precedent; the repo venv, `uv.lock`
@@ -371,7 +570,7 @@ retiring the skip branch to make loud.
 |---|---|---|
 | 1 | five imports → `pytest_homeassistant` | prepared, patch-only (`I.2-imports.patch`), reasons in §6 |
 | 2 | pytest config `-p no:respx`, keep J-2 wiring, mypy override | prepared, patch-only (protected `pyproject.toml`, `I.2-uv-lock-switch.patch`); `py.typed` absence verified on the installed wheel, so the override is needed |
-| 3 | dependency swap + `requirements/ha-min.txt` mirror + lock | patch for pyproject/ha-min; **no lock hunk** (§3 explains why and gives the command); shape proven in §5 |
+| 3 | dependency swap + `requirements/ha-min.txt` mirror + lock | done as one patch: `I.2-uv-lock-switch.patch` now carries `pyproject.toml`, `uv.lock` (generated by `uv lock`, §0.1) and `requirements/ha-min.txt`; §5's shape proof is superseded by the real install in §0.1 |
 | 4 | CI rows | `I.2-ci-matrix.patch`, verified as in §4; deploy-key checkout lines untouched; `continue-on-error` for `beta` kept |
 | 5 | retirements | done in docs on-branch (mapping table, "no phcc release supports 2026.11" gate, `venv-ha202611b` + `.PATCHED`, the F.3 switch-over checklist, AGENTS.md line as a patch); the code half (skip branch, `HA_REQUIRE_FLOOR`) is patch-only |
 | 6 | `docs/development.md` test-toolchain section | done on-branch, with today/after labelled |
@@ -396,6 +595,19 @@ retiring the skip branch to make loud.
   (every commit ran prek, and one commit was refused by the `mypy`/`pytest-fast`
   hooks). The prek `protected-files` hook passed on every commit here, and
   `git show --stat` for both commits lists only `docs/**` and `CHANGELOG.md`.
+- The `beta` row means "the newest pre-release", not "newer than the lock", and
+  after the final those differ. Measured with the patch's own selector
+  expression: PyPI's newest version published by **both** names as a
+  pre-release is still `2026.11.0b6` (`newest of any kind: 2026.11.0`), the
+  pair installs (dry-run resolves), so once `uv.lock` pins the final the row
+  installs `2026.11.0b6` and tests a Home Assistant **older** than `latest`.
+  The row's name stays honest (it is a pre-release, and J-7's complaint was
+  running a final under the name `beta`), but it no longer buys forward
+  coverage until a `2026.12.x` beta exists. If the owner wants "skip unless it
+  is newer than the lock", the guard is one comparison in the `beta` case of
+  `I.2-ci-matrix.patch`; it is not added here because that hunk is what
+  `REVIEW-I.2.md` reviewed, `.github/workflows/` is protected, and the change
+  is a policy call, not a defect.
 
 ## 9. Requests outside this package's scope
 
@@ -412,6 +624,17 @@ retiring the skip branch to make loud.
   WP-I.1's; no edit made here.
 - `quality_scale.yaml` / `tests/test_quality_scale.py` need nothing: no rule is
   affected by the plugin identity.
+- Two files still tell the 2026-11-05 story and are outside what this round was
+  allowed to commit (`CHANGELOG.md` `## Unreleased` and
+  `docs/development.md` "Test toolchain", both verified against the current
+  text): the changelog says the switch-over is "**still pending** because
+  `pytest-homeassistant==2026.11.0` final is not on PyPI", describes
+  `I.2-uv-lock-switch.patch` as carrying "no `uv.lock` hunk … the `uv lock`
+  step instead", and quotes the `--no-deps` scratch pair; `docs/development.md`
+  still says the patches "are unapplied for exactly one reason" that no longer
+  exists. Both are true sentences about 2026-11-05 and false about now — they
+  want a one-paragraph refresh in the apply commit or a follow-up docs commit
+  (the patches themselves need no change for it).
 
 ## 10. Residual risks
 
@@ -430,3 +653,11 @@ retiring the skip branch to make loud.
   etc. exactly, so the repo's `pytest>=9` floor is now redundant but harmless;
   keeping it documents that the suite needs pytest 9 if the plugin pin ever
   moves down.
+- The `uv.lock` hunk in `I.2-uv-lock-switch.patch` is generated against library
+  `main` `fd545dd` and carries that sha's dev-group metadata (finding J-3). If
+  `../aioloxone` moves before the apply, `git apply` may still succeed while
+  recording a dev group the owner did not intend: run `uv lock` after moving
+  the sibling and take that lock (§0.1).
+- Two `I.2-*` patches (1+2) must land in one commit **and** the lock hunk must
+  come from the same `uv lock` run as the pin hunk; splitting them across
+  commits or hand-editing the lock reintroduces the red tree §6 documents.
