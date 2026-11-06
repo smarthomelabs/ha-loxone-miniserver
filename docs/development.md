@@ -36,7 +36,8 @@ Nothing needs a relock for this to work — `uv sync --frozen` is the whole
 setup, and every `uv` command here carries `--frozen`: plain `uv sync` and
 plain `uv run <cmd>` **silently rewrite the protected `uv.lock`** while the
 library's dev-group metadata drifts ahead of the committed lock (finding
-J-3; the refresh is gated on the phcc switch-over below). If a bare `uv`
+J-3; the refresh is the `uv lock` step of the WP-I.2 switch-over in "Test
+toolchain"). If a bare `uv`
 command slipped through, `git restore uv.lock` before anything commits.
 
 `scripts/check-aioloxone-ref.sh` proves the checkout the tests import is at
@@ -78,9 +79,10 @@ uv run --frozen prek run --all-files
 uv run --frozen python scripts/sync-agent-files.py     # after editing AGENTS.md
 ```
 
-Never install `pytest-home-assistant` next to
-`pytest-homeassistant-custom-component` (R2 §3): two competing `hass`
-fixtures. Only phcc is used.
+The suite runs on Home Assistant's own `pytest-homeassistant` plugin;
+`pytest-homeassistant-custom-component` is never installed (R2 §3: two
+competing `hass` fixtures) - see "Test toolchain", whose switch-over patches
+are still pending, so the committed lock still carries the old plugin.
 
 Tests use the real `hass` fixture and call services with
 `hass.services.async_call(..., blocking=True)`; only the Miniserver is
@@ -101,10 +103,11 @@ runner, where nothing is installed. Never add a second registration (no
 `-p aioloxone...` on a command line, no copy of the fixtures here).
 
 The fake is a real HTTP + websocket server on an ephemeral `127.0.0.1` port, so
-it cannot start under phcc, which blocks `socket.socket` for every test:
+it cannot start under the test plugin, which blocks `socket.socket` for every
+test (the same policy in both the old phcc and core's plugin):
 `tests/conftest.py` splices pytest-socket's `socket_enabled` in *before* the fake
 fixtures, for tests that request one and for no other test. That re-enables
-socket *creation* only — the `connect` guard phcc installed with
+socket *creation* only — the `connect` guard the plugin installed with
 `socket_allow_hosts(["127.0.0.1"])` stays, so a `connect` anywhere else still
 fails immediately. `tests/test_harness_wiring.py` pins all of this.
 
@@ -146,107 +149,149 @@ scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/sr
 The 2026.9 row only matters if the D2 floor is set at or below it; with the
 current floor 2026.11.0 it is reported as "skipped: below floor". Both venvs
 already have `syrupy`, `pytest-cov`, `pytest-asyncio` and `freezegun` —
-nothing was missing at the time of writing. The local patch in
-`venv-ha202611b` is recorded in the sidecar note
-`venv-ha202611b.PATCHED` (a plain file, not a venv): phcc's
-`_clear_logger_overwrites` import moved in HA 2026.11; together with the
-runner's import-order wrapper that is what makes phcc 0.13.375 run on
-2026.11.0b0. Neither workaround exists in CI — that is the phcc gap below.
+nothing was missing at the time of writing. The 2026.11b row is a workaround
+for the phcc gap, not a toolchain: `venv-ha202611b` carries a local patch
+recorded in the sidecar note `venv-ha202611b.PATCHED` (a plain file, not a
+venv) because phcc's `_clear_logger_overwrites` import moved in HA 2026.11,
+and its runner imports `homeassistant` before pytest to dodge the old
+`httpx`/`httpx2` clash. Neither workaround exists in CI. The switch-over in
+"Test toolchain" retires this runner and with it the `README-G.3.md` J-14
+refresh step: `pytest-homeassistant` needs neither workaround (measured on
+Home Assistant 2026.11.0 with the plugin's 2026.11.0b6 - a plain `pytest` run
+and the wrapper both give 13 passed on `tests/test_bootstrap.py`, and the
+plugin's own bootstrap prefers to be loaded by pytest; that run needed
+`--no-deps` only because the b6 plugin was the newest plugin at the time and
+refuses the final - the installable pair now is `homeassistant==2026.11.0` +
+plugin `2026.11.0`, no workaround). Until those patches are applied this venv
+is still the only floor proof that exists, so the row above stays the
+documented way to exercise 2026.11 locally.
 
-## phcc ↔ HA version mapping (floor-vs-reality, decision D2)
+## Test toolchain: `pytest-homeassistant`, one version per Home Assistant release
 
-| pytest-homeassistant-custom-component | Home Assistant it pins |
+The suite is meant to run on Home Assistant's own test plugin,
+`pytest-homeassistant` (core's `packages/pytest-homeassistant`). It publishes
+one version per Home Assistant release and pins exactly that release - the
+published `2026.11.0b6` wheel metadata reads `homeassistant==2026.11.0b6` -
+so **the plugin version is the Home Assistant version** and the two always
+move together. That is the whole rule; it replaces the old
+phcc↔HA mapping table and the "wait for a phcc release that supports 2026.11"
+gate, which is moot: `pytest-homeassistant-custom-component` is finished (last
+release 0.13.375, uploaded 2026-10-25, pins `homeassistant==2026.10.4`; the
+maintainer declared it broken on 2026-11-03 and pointed custom integrations at
+core's package, commits `e75cc86`/`a5d0326`).
+
+**Switch-over pending (WP-I.2) - read this before believing anything above.**
+As committed here today the repository still installs
+`pytest-homeassistant-custom-component==0.13.375`, so:
+
+- `uv.lock` resolves Home Assistant **2026.10.4**, below the `hacs.json` floor
+  2026.11.0, and `uv run --frozen pytest -q` runs on 2026.10.4;
+- `tests/test_bootstrap.py::test_toolchain_meets_floor` **skips** with the
+  switch-over reason, and fails only when the CI `min` row sets
+  `HA_REQUIRE_FLOOR=1` (`F.3-ci-matrix.patch`);
+- the CI `min` row is **red by design**, and the floor is exercised locally on
+  the patched prebuilt 2026.11.0b0 venv ("Local Home Assistant venvs").
+
+The five `I.2-*.patch`/`I.3-*.patch` files under
+`docs/provenance/proposed-patches/` carry the complete switch-over - imports,
+dependency and lock, pytest config, the CI rows, the AGENTS.md rule, and the
+retirement of the skip branch and of `HA_REQUIRE_FLOOR` - plus WP-I.3's fix of
+the `beta` row (finding 8: "newest pre-release" is not "newer than the lock").
+They are unapplied for exactly one reason: every file they touch is owner-only
+(`.github/`, `pyproject.toml`, `uv.lock`, `requirements/`, `AGENTS.md`), not
+because anything is still missing. The dependency arrived:
+`pytest-homeassistant==2026.11.0` final is on PyPI (uploaded
+2026-11-05T13:03:47Z, and it pins `homeassistant==2026.11.0`), so
+`I.2-uv-lock-switch.patch` carries the `uv.lock` hunk itself - the owner runs
+nothing but `git apply` in the order of
+`docs/provenance/proposed-patches/README.md` and `uv sync --frozen`, and the
+floor test asserts instead of skipping. The only reason to run `uv lock` is
+moving the sibling `../aioloxone` first: the committed lock records that
+library sha's dev group (finding J-3), so re-lock after a move and take that
+lock. One apply order, the counts and the proofs:
+`docs/provenance/proposed-patches/README.md` and
+`docs/rework/reports/WP-I.2.md` §3.
+
+| after the switch-over | value |
 |---|---|
-| 0.13.375 (this repo's pin) | 2026.10.4 |
-| 0.13.375, locally patched + import-order wrapper | 2026.11.0b0 (only in the prebuilt venv above) |
+| plugin pin (`pyproject.toml` test group) | `pytest-homeassistant==2026.11.0` |
+| Home Assistant it installs | `2026.11.0` - `hacs.json`'s floor, spelled out again in `requirements/ha-min.txt` |
+| floor test | asserts unconditionally; no `HA_REQUIRE_FLOOR` anywhere |
 
-There is **no phcc release that supports Home Assistant 2026.11.x** (re-checked
-on PyPI 2026-11-03: the newest of 582 releases is 0.13.375, uploaded
-2026-10-25, `requires_dist` pins `homeassistant==2026.10.4`; no release
-mentions 2026.11, and phcc publishes no betas). On 2026.11.0b0 unpatched phcc
-breaks twice: an `httpx`/`httpx2` alias clash unless `homeassistant` is
-imported first (the prebuilt runner's `-c` wrapper) and a moved
-`_clear_logger_overwrites` import (the owner's local patch). Consequences, all
-documented in `docs/decisions/B.1-ha-floor.md`: `uv.lock` resolves HA 2026.10.4,
-`hacs.json` declares the 2026.11.0 floor,
-`tests/test_bootstrap.py::test_toolchain_meets_floor` skips with that
-switch-over reason on a below-floor toolchain (and **fails**, never warns,
-when `HA_REQUIRE_FLOOR=1` demands the floor — only the CI `min` row sets it,
-via `F.3-ci-matrix.patch`), and the floor itself is exercised locally on the
-patched prebuilt venv.
+Three rules the swap does **not** relax:
 
-Until the switch-over, local `uv run pytest -q` and
-`uv run prek run --all-files` need no env var and no owner patch (AGENTS.md
-rule 12): the floor test skips with the reason on the locked venv — the skip
-is the exception, stated explicitly in its output. The hard assertion lives
-where the floor is the point: the CI `min` row runs pytest with
-`HA_REQUIRE_FLOOR=1` (`F.3-ci-matrix.patch`) and is red by design until the
-switch-over, alongside its final floor-assert step.
+- never install `pytest-homeassistant-custom-component` at all, and never
+  beside the new plugin: two overlapping `hass` fixture sets. `pip`/`uv pip`
+  install without uninstalling, so every CI matrix row - the check sits above
+  the `min`/`latest`/`beta` branch - refuses to run when the old package is
+  importable (`I.2-ci-matrix.patch`, REVIEW-I.2 finding 4);
+- never resolve `pytest-homeassistant` without the exact pin: the highest
+  *stable* version on that name is `0.1.3` from 2020, an unrelated package
+  that borrowed the name;
+- never `--no-deps` the plugin in CI: matching versions is the contract.
+  `syrupy` and `freezegun` arrive with it; `pytest-cov` stays ours (the
+  addopts carry `--cov`).
 
-**Switch-over** (WP-F.3 path A — single PR, once phcc ships a release whose
-`requires_dist` pins `homeassistant==2026.11.x`; check
-`https://pypi.org/pypi/pytest-homeassistant-custom-component/json`).
-WP-G.3 condensed it into one checklist:
+The addopts gain `-p no:respx` next to `-p no:aioloxone`
+(`I.2-uv-lock-switch.patch`), the plugin README's standing requirement: Home
+Assistant 2026.11 aliases `httpx` to `httpx2` inside `homeassistant/__init__.py`,
+so when respx's `pytest11` plugin is imported first, `httpx2.alias_httpx()`
+raises `RuntimeError: httpx was already imported; call alias_httpx() before any
+import httpx` (reproduced verbatim in the WP-I.2 report; today pytest happens
+to load the plugin first, so the flag is free insurance before the first
+respx-using test lands in WP-B.3). Keep `-p no:aioloxone` and the
+`pytest_plugins` registration exactly as they are (finding J-2, "Fake
+Miniserver in tests").
 
-1. PyPI shows a phcc release whose `requires_dist` pins
-   `homeassistant==2026.11.x` (the JSON API above; today none of the
-   releases does — that is the whole gap).
-2. `uv add --group test pytest-homeassistant-custom-component==<v>` and
-   mirror `<v>` in `requirements/ha-min.txt` (its comment too).
-3. Take the `uv.lock` diff as `docs/provenance/owner-patches/F.3-uv-lock.patch`
-   (`uv.lock` is protected). Say so in the patch header when it also carries
-   the library dev-group drift (a path dependency records the library's
-   dev-group metadata — see "Setup"), then `git restore uv.lock`.
-4. `uv run pytest -q` passes with `test_toolchain_meets_floor` **passing**
-   (not skipping) — the floor is finally on the locked toolchain.
-5. Retire the 2026.11.0b0 runner from the verification blocks above (or
-   refresh it — `README-G.3.md`, J-14), update
-   `docs/decisions/B.1-ha-floor.md` (status line), this table and
-   `docs/provenance/owner-patches/README-F.3.md`.
-6. The owner applies `F.3-uv-lock.patch`; the CI `min` row turns green
-   (its `HA_REQUIRE_FLOOR=1` may stay or be dropped — on a
-   floor-satisfying lock the test passes either way).
-
-The exact commands for steps 2–3:
-
-```bash
-uv add --group test pytest-homeassistant-custom-component==<v>  # bumps pyproject.toml + lock
-# mirror <v> in requirements/ha-min.txt (its comment too)
-uv lock
-uv sync --frozen && uv run pytest -q                             # plain, no env: the floor test must PASS now
-git diff -- uv.lock > docs/provenance/owner-patches/F.3-uv-lock.patch   # uv.lock is protected:
-git restore uv.lock                                             # deliver as owner patch, restore
-```
-
-and in the same PR retire the skip path's reason: on the floor-satisfying
-lock `test_toolchain_meets_floor` passes everywhere, with or without the
-`min` row's `HA_REQUIRE_FLOOR=1`, so that env may stay or be dropped
-(`F.3-ci-matrix.patch` already made every row honest). Update `docs/decisions/B.1-ha-floor.md` (status
-line) and this table. The owner applies `F.3-uv-lock.patch` alongside the PR.
+`uv add`, `uv pip` and `ln -s` are lane-blocked for agents (finding G-12), so a
+probe against another toolchain is a plain `python3.14 -m venv` + `pip` under
+`$TMPDIR` - never the repo venv, never `uv.lock`, never `pyproject.toml`
+(the probe and WP-I.2 both worked this way; the report lists the exact
+install commands).
 
 ## CI matrix (`.github/workflows/ci.yaml`)
 
-- `test` matrix (after the owner applies `F.2-ci-checkout.patch`,
-  `F.3-ci-matrix.patch` **and** `G.3-ci-beta-row.patch`, in the
-  `README-G.3.md` order): `min` installs `requirements/ha-min.txt` over the
-  synced venv and **fails hard** unless the installed Home Assistant is the
-  `hacs.json` floor — the old warn branch hid a row that never ran the floor
-  (finding I-4); `latest` uses the lock as committed; `beta` installs the
-  newest `homeassistant` **pre-release** `>= <floor>b0` over the synced venv
-  (phcc publishes no betas, so its pin stays). A bare `>= <floor>` would
-  never match (finding J-7, PEP 440: `2026.11.0b4 < 2026.11.0`, so no beta
-  satisfies `>= 2026.11.0` and the row skipped while 2026.11.0b4 sat on
-  PyPI); `>= <floor>b0` means the floor's first beta, the floor itself and
-  anything newer. When PyPI has nothing newer than the lock, the row prints
-  a `::notice::` naming the floor, the locked version and what PyPI offers
-  and skips its tests instead of re-running `latest` under a new name.
-  Every row prints `Home Assistant <version> (pre-release: yes|no)`; `tests/test_bootstrap.py::test_toolchain_meets_floor`
-  repeats the floor assertion inside the suite (skips with the switch-over
-  reason while the phcc pin lags the floor; fails when `HA_REQUIRE_FLOOR=1` —
-  set on `min` only — demands it; see the switch-over above). Until that
-  switch-over the `min` row is **red by design**: it refuses to pretend it tested 2026.11. The `beta` row may fail
-  on the local-patch gap described above; it stays `continue-on-error` for
-  that reason.
+- `test` matrix (rows as they read **today**, with phcc still in the lock;
+    `I.2-ci-matrix.patch` rewrites the two rows that follow, in the
+    `README-G.3.md` apply order): `min` installs `requirements/ha-min.txt`
+    over the synced venv and **fails hard** unless the installed Home Assistant
+    is the `hacs.json` floor - the old warn branch hid a row that never ran the
+    floor (finding I-4) - and is **red by design** until the WP-I.2
+    switch-over, because phcc cannot install the floor; `latest` uses the lock
+    as committed; `beta` installs the newest `homeassistant` **pre-release**
+    `>= <floor>b0` over the synced venv (phcc publishes no betas, so its pin
+    stays). A bare `>= <floor>` would never match (finding J-7, PEP 440:
+    `2026.11.0b4 < 2026.11.0`, so no beta satisfies `>= 2026.11.0` and the row
+    skipped while 2026.11.0b4 sat on PyPI). When PyPI has nothing newer than
+    the lock, the row prints a `::notice::` naming the floor, the locked
+    version and what PyPI offers, and skips its tests instead of re-running
+    `latest` under a new name. Every row prints
+    `Home Assistant <version> (pre-release: yes|no)`;
+    `tests/test_bootstrap.py::test_toolchain_meets_floor` repeats the floor
+    assertion inside the suite (skips with the switch-over reason while the
+    phcc pin lags the floor; fails when `HA_REQUIRE_FLOOR=1` - set on `min`
+    only - demands it; see "Test toolchain").
+    After the WP-I.2 patches: `min` installs plugin and Home Assistant at the
+    floor from `requirements/ha-min.txt` and refuses to run if the discarded
+    phcc is importable; `beta` installs the **pair** - the newest version that
+    both `homeassistant` and `pytest-homeassistant` publish as a pre-release -
+    because the plugin pins its Home Assistant, so a bare Home Assistant beta
+    now breaks the plugin; the `HA_REQUIRE_FLOOR` env and the beta
+    import-order wrapper are gone (the floor test is unconditional, and a plain
+    pytest run is enough: measured 13 passed both ways on 2026.11.0 with the
+    plugin's 2026.11.0b6); the `min` floor step also rejects a pre-release,
+    which its numeric comparison alone cannot see
+    (`2026.11.0b6` and `2026.11.0` compare equal there). `beta` stays
+    `continue-on-error`: a pre-release may break without blocking the floor.
+    `I.3-ci-beta-newer-than-latest.patch` then fixes WP-I.2's finding 8: with
+    the 2026.11.0 final locked, "newest pre-release of the pair" is still
+    `2026.11.0b6` - older than what `latest` runs - so the row asks
+    `scripts/beta_pair.py` and installs the pair only when that pre-release is
+    newer (PEP 440) than the newest **final** release of the pair, the version
+    `latest` moves to next; otherwise it skips with a `::notice::` naming
+    floor, lock and offer. The beta-only window still runs: while the pair has
+    no final at all (the state `2026.11.0b6` was in) the pre-release is the
+    newest thing there is.
 - `lint` (ruff, ruff-format, full prek), `typing` (mypy), `translations`,
   `hassfest`, `hacs` (skipped with a notice while the repository is
   private), `agent-files`, `secrets` (gitleaks over the whole history, via

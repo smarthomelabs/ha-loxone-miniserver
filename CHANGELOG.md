@@ -10,6 +10,48 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The test-toolchain switch-over to Home Assistant's own
+  `pytest-homeassistant` plugin (WP-I.2), delivered as five owner patches
+  under `docs/provenance/proposed-patches/`, **unapplied only because every
+  file they touch is owner-only** (`.github/`, `pyproject.toml`, `uv.lock`,
+  `requirements/`, `AGENTS.md`): `pytest-homeassistant==2026.11.0` final has
+  been on PyPI since 2026-11-05 (the 2020 `0.1.0`-`0.1.3` squat on that name
+  is still there and still unrelated, which is why the pin is always exact):
+  `I.2-imports.patch` (the five test imports, and
+  `test_toolchain_meets_floor` loses its skip-with-switch-over branch and the
+  `HA_REQUIRE_FLOOR` opt-in, so a below-floor toolchain fails everywhere
+  instead of skipping), `I.2-uv-lock-switch.patch` (dependency swap, the
+  plugin's `pytest_homeassistant.*` mypy override, `-p no:respx`,
+  `requirements/ha-min.txt` and the `uv.lock` hunk — Home Assistant
+  2026.10.4 → 2026.11.0, phcc and its 32 exclusive dependencies gone, the
+  2026.11 `httpx2` chain in, locked against library `main` `fd545dd`; re-cut
+  2026-11-06 for the final, so the owner no longer runs `uv lock`),
+  `I.2-ci-matrix.patch` (`min` installs the floor and
+  every matrix row refuses a leftover phcc; `beta` installs the newest matching
+  `homeassistant`+`pytest-homeassistant` **pair** because the plugin pins its
+  Home Assistant; the `HA_REQUIRE_FLOOR` env and the beta import-order wrapper
+  are retired) and `I.2-agents-md.patch` (the "Never" rule: never phcc at all,
+  never beside the plugin, always an exact pin). Until they are applied the
+  committed lock still resolves Home Assistant 2026.10.4, the CI `min` row is
+  red by design and the floor test still skips — `docs/development.md`
+  "Test toolchain" says which of those sentences is today and which is after
+  the apply. Measured on a scratch copy of this branch with the four patches
+  applied and `uv sync --frozen` run (the patched tree, not the branch as
+  committed): 135 passed / 24 skipped on `homeassistant` 2026.11.0 with plugin
+  2026.11.0, and `pytest -p respx` reproduces the
+  `httpx2.alias_httpx()` `RuntimeError` that `-p no:respx` prevents.
+
+- `I.3-ci-beta-newer-than-latest.patch` (WP-I.3) fixes finding 8 of the
+  WP-I.2 report: with the 2026.11.0 final locked, the `beta` row's "newest
+  pre-release of the pair" selector still answers `2026.11.0b6`, so CI
+  installed and reported a Home Assistant **older** than the `latest` row. The
+  row now runs only when that pre-release is newer than the newest final
+  release of the pair - the decision lives in `scripts/beta_pair.py`
+  (`packaging.version`, PEP 440, unit-tested in `tests/test_beta_pair.py` on
+  this branch), while the `.github/workflows/ci.yaml` hunk is the patch. It
+  applies after `I.2-ci-matrix.patch`; the shas and the one apply order are in
+  `docs/provenance/proposed-patches/README.md`.
+
 - The guard-and-skills close of WP-G.4: the push/tag hole (J-8) is closed by
   one parser — `docs/provenance/owner-patches/G.4-guard-push-global-options.patch`
   and its byte-identical library twin
