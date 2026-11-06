@@ -1,0 +1,47 @@
+# Proposed patches (owner-only files, authored on a WP branch)
+
+Patches here change files an agent may not edit (AGENTS.md: `.github/`,
+`pyproject.toml`, `uv.lock`, `requirements/`, `AGENTS.md`, `.claude/`,
+`opencode.json`, `scripts/guard/`, the protected list in
+`scripts/guard/guard_paths.sh`). They are **unapplied** as committed: the
+owner applies them, and the WP report is the evidence behind each one.
+
+## Apply order
+
+`I.2-*` is one switch-over (WP-I.2, `docs/rework/reports/WP-I.2.md` §3) and
+`I.3-*` sits on top of it. The one sequence that never conflicts:
+
+```bash
+git apply docs/provenance/proposed-patches/I.2-imports.patch          # 1 - tests only
+git apply docs/provenance/proposed-patches/I.2-uv-lock-switch.patch   # 2 - pyproject.toml, uv.lock, requirements/ha-min.txt
+git apply docs/provenance/proposed-patches/I.2-ci-matrix.patch        # 3 - .github/workflows/ci.yaml
+git apply docs/provenance/proposed-patches/I.2-agents-md.patch        # 4 - AGENTS.md (+ generated agent files)
+git apply docs/provenance/proposed-patches/I.3-ci-beta-newer-than-latest.patch  # 5 - .github/workflows/ci.yaml, after I.2-ci-matrix
+```
+
+1+2 must land in one commit (either alone leaves the tree red) and 5 needs the
+branch commit that adds `scripts/beta_pair.py` - the `beta` row calls it.
+Applied in another order, `git apply` fails on context, which is the point:
+the order is recorded here so a half-applied switch-over cannot pass as
+complete.
+
+## sha256
+
+`git apply` checks content but not which file was handed to it, so the
+fingerprints are recorded here (recompute with
+`shasum -a 256 docs/provenance/proposed-patches/*.patch` after any re-cut; a
+re-cut patch must also re-measure the verification its header claims).
+
+| patch | base | apply after | sha256 |
+|---|---|---|---|
+| `I.2-imports.patch` | `main@a103802`, re-cut on `wp/I.2-pytest-homeassistant@19cbb4d` | - (first) | `3bae551e123b414216f320e12f9628a70164a1ee95ca017896155d84dbc476f5` |
+| `I.2-uv-lock-switch.patch` | same | `I.2-imports` | `78ead38b6319254b3b3cc8b7e204e14ce19c04706915bc991ee0c7716509ebc6` |
+| `I.2-ci-matrix.patch` | same | `I.2-uv-lock-switch` | `dd5912cad0823f0a75136a6dd112378e0809dd30c5f7ecdfacdf268072642ede` |
+| `I.2-agents-md.patch` | same | `I.2-ci-matrix` | `6661258cd7215e4f279b4d46fdb21c9807fa3fc5331b80f5fede8caaafba3013` |
+| `I.3-ci-beta-newer-than-latest.patch` | the I.2-applied tree (`ci.yaml` = `main@19cbb4d` + `I.2-imports` + `I.2-uv-lock-switch` + `I.2-ci-matrix`, each applied with `git apply` and no other edit) | `I.2-ci-matrix` | `2fb6fd35d49a160c8ccff590e04e7e5067e8acbae917520cf1b8f3adac58239a` |
+
+The four `I.2-*` shas are the ones `docs/rework/reports/WP-I.2.md` §0.1
+records for the final-release re-cut; `I.3-ci-beta-newer-than-latest.patch`
+is WP-I.3's fix of finding 8 in that report (§8). `docs/development.md`
+"Test toolchain" and "CI matrix" say which sentences describe the tree before
+the apply and which after.
