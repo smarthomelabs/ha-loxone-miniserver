@@ -1,0 +1,322 @@
+From: WP-I.2 (docs/rework/prompts/WP-I.2-pytest-homeassistant-migration.md)
+Subject: [PATCH] tests: run the suite on core's pytest-homeassistant plugin
+
+Why: Home Assistant's own `pytest-homeassistant` plugin replaces the
+discontinued `pytest-homeassistant-custom-component` (last release 0.13.375,
+pins `homeassistant==2026.10.4`; upstream declared the old package broken on
+2026-11-03 and points custom integrations at core's package). This patch is
+the suite half of that switch-over.
+
+It ships as a patch rather than a branch commit for one reason: it is only
+green together with `I.2-uv-lock-switch.patch`. On the committed lock (phcc
+0.13.375, Home Assistant 2026.10.4) the renamed imports make `mypy --strict`
+fail with five missing-stub errors and make pytest fail at
+`tests/conftest.py:31`, and the fixes for both live in the PROTECTED
+`pyproject.toml` (the mypy override, the dependency swap, `-p no:respx`).
+Committing the rename alone therefore needs `--no-verify`, which is forbidden:
+the `git commit` was run, the `mypy` and `pytest-fast` hooks refused it, no
+commit was created and no guard was bypassed. Verbatim output and the rejected
+try/except-compat third route are in docs/rework/reports/WP-I.2.md.
+
+What:
+  - the five `pytest_homeassistant_custom_component` imports become
+    `pytest_homeassistant`; the submodule paths are unchanged (`.common`,
+    `.plugins`) and all five names (`MockConfigEntry`, `mock_config_flow`,
+    `mock_platform`, `HASocketBlockedError`) exist in the new package;
+  - "phcc" in test prose becomes "the plugin": the socket policy
+    (`socket_allow_hosts(["127.0.0.1"])` then `disable_socket`), the
+    `HASocketBlockedError` export and the `enable_custom_integrations`
+    switch fixture are the same in the new package, so no assertion changes;
+  - `tests/test_bootstrap.py::test_toolchain_meets_floor` loses its
+    skip-with-switch-over branch and the `HA_REQUIRE_FLOOR=1` opt-in. A plugin
+    that pins its own Home Assistant makes a below-floor toolchain a defect,
+    so the assertion is now unconditional and the CI `min` row needs no env
+    var (retired in I.2-ci-matrix.patch).
+
+Verified: `git apply --check` clean on `main@a103802` and on
+`wp/I.2-pytest-homeassistant`. With this patch plus `-p no:respx` in the
+addopts, the full suite in a scratch venv (plain `python3.14 -m venv` + pip,
+probe precedent) on Home Assistant **2026.11.0 final** with
+pytest-homeassistant **2026.11.0b6** is **135 passed, 24 skipped, 0 failed**;
+`tests/test_bootstrap.py` alone is **13 passed**, including the now
+unconditional floor test. In a second scratch venv on the OLD plugin (phcc
+0.13.375, which installs Home Assistant 2026.10.4) the same floor test
+**fails** with the below-floor message instead of skipping - the proof that
+the retired skip branch was load-bearing. That run is the old plugin, plus
+the new floor assertion in a copy that keeps the old imports; in a fully
+patched tree the renamed `tests/conftest.py` import aborts collection first,
+so that command never reaches the assertion (REVIEW-I.2 finding 1 - the same
+clause is in the `Non-vacuity (WP-I.2)` docstring paragraph this patch
+installs, and in docs/rework/reports/WP-I.2.md). All of that is scratch-venv
+evidence, not branch verification: `pytest-homeassistant==2026.11.0` final is
+not on PyPI yet.
+
+Apply: FIRST of the four WP-I.2 patches, in the same commit as
+I.2-uv-lock-switch.patch (neither is green alone). File-disjoint from WP-I.1:
+this patch touches `tests/**` only.
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 15984ca..83db903 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -1,8 +1,8 @@
+ """Shared test fixtures (WP-B.1), plus the fake-Miniserver plugin wiring (WP-G.1).
+
+ Policy (AGENTS.md, skill ha-testing): the real ``hass`` fixture from
+-pytest-homeassistant-custom-component, real service calls with
+-``blocking=True``, and the fake Miniserver from ``aioloxone.testing`` -
++``pytest-homeassistant`` (Home Assistant's own test plugin), real service calls
++with ``blocking=True``, and the fake Miniserver from ``aioloxone.testing`` -
+ never a mocked Home Assistant API. WP-B.3 replaces this thin conftest with
+ the real harness (fake-Miniserver connection, structure overlay, entry
+ factory), but keeps the two pieces of wiring below: they are how the
+@@ -17,7 +17,7 @@ this line is the single registration on both toolchains - and the only one that
+ works on the PYTHONPATH floor runner, where nothing is installed and there is
+ therefore no entry point to load.
+
+-Socket policy (finding J-1): phcc blocks ``socket.socket`` for every test; the
++Socket policy (finding J-1): the plugin blocks ``socket.socket`` for every test; the
+ library's fake serves a real HTTP + websocket server on an ephemeral
+ 127.0.0.1 port, so a test that asks for the fake needs pytest-socket's
+ ``socket_enabled`` set up first. See
+@@ -28,7 +28,7 @@ from __future__ import annotations
+
+ import pytest
+ from custom_components.loxone_miniserver.const import DOMAIN
+-from pytest_homeassistant_custom_component.common import MockConfigEntry
++from pytest_homeassistant.common import MockConfigEntry
+
+ #: The fake-Miniserver fixtures (``aioloxone.testing.pytest_plugin``) that open
+ #: a real listening socket and therefore need ``socket_enabled`` first.
+@@ -40,13 +40,13 @@ pytest_plugins = ["aioloxone.testing.pytest_plugin"]
+ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+     """Ask for pytest-socket's ``socket_enabled`` before any fake Miniserver.
+
+-    phcc's ``pytest_runtest_setup`` runs ``socket_allow_hosts(["127.0.0.1"])``
++    The plugin's ``pytest_runtest_setup`` runs ``socket_allow_hosts(["127.0.0.1"])``
+     and then ``disable_socket(allow_unix_socket=True)`` for every test, so the
+     fake's ``asyncio.start_server`` dies on ``socket.socket`` with
+     ``HASocketBlockedError`` (finding J-1). ``socket_enabled`` calls
+     pytest-socket's ``enable_socket()``, which restores ``socket.socket`` *only*
+     - the ``connect`` guard ``socket_allow_hosts`` installed on the class stays,
+-    as does phcc's own ``getaddrinfo``/``gethostbyname`` patch (it is not
++    as does the plugin's own ``getaddrinfo``/``gethostbyname`` patch (it is not
+     pytest-socket's guarded version any more). So the test may bind and reach
+     ``127.0.0.1`` and nothing else: a ``connect`` to any other host still raises
+     ``SocketConnectBlockedError`` immediately and DNS for non-literals stays
+@@ -55,8 +55,8 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+
+     ``socket_enabled`` is spliced in *before* the fake fixture (fixture setup
+     follows this list), and only for tests that request one of the fake
+-    fixtures: every other test keeps phcc's default, where creating a socket at
+-    all is an error.
++    fixtures: every other test keeps the plugin's default, where creating a
++    socket at all is an error.
+     """
+     for item in items:
+         fixturenames: list[str] = getattr(item, "fixturenames", [])
+@@ -71,7 +71,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
+     """Load integrations from ``custom_components/`` in every test.
+
+-    ``enable_custom_integrations`` is phcc's switch fixture; requesting it
++    ``enable_custom_integrations`` is the plugin's switch fixture; requesting it
+     from an autouse fixture keeps every test file free of boilerplate.
+     """
+
+diff --git a/tests/quality_scale/test_selftest.py b/tests/quality_scale/test_selftest.py
+index 189816a..a87310c 100644
+--- a/tests/quality_scale/test_selftest.py
++++ b/tests/quality_scale/test_selftest.py
+@@ -20,7 +20,7 @@ import probatio
+ import pytest
+ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+ from homeassistant.core import HomeAssistant
+-from pytest_homeassistant_custom_component.common import mock_config_flow, mock_platform
++from pytest_homeassistant.common import mock_config_flow, mock_platform
+ from tests.quality_scale import checks
+ from tests.quality_scale.ast_helpers import Tree, parse_sources
+ from tests.quality_scale.rulefile import MDI_FILE, RuleEntry, load_mdi_names, mdi_version
+diff --git a/tests/test_bootstrap.py b/tests/test_bootstrap.py
+index ef782b3..c6dbf46 100644
+--- a/tests/test_bootstrap.py
++++ b/tests/test_bootstrap.py
+@@ -10,7 +10,6 @@ are current, and the brand PNG headers carrying the required sizes.
+ from __future__ import annotations
+
+ import json
+-import os
+ import re
+ import struct
+ import subprocess
+@@ -18,13 +17,12 @@ import sys
+ from pathlib import Path
+ from typing import Any
+
+-import pytest
+ from custom_components.loxone_miniserver.const import DOMAIN
+ from homeassistant.config_entries import ConfigEntryState
+ from homeassistant.core import HomeAssistant
+ from homeassistant.helpers.translation import async_get_translations
+ from homeassistant.setup import async_setup_component
+-from pytest_homeassistant_custom_component.common import MockConfigEntry
++from pytest_homeassistant.common import MockConfigEntry
+
+ REPO_ROOT = Path(__file__).resolve().parents[1]
+ INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
+@@ -185,43 +183,34 @@ def test_toolchain_meets_floor() -> None:
+     `async_setup_entry` ends the entry in `SETUP_ERROR` and
+     `ConfigEntries.async_unload_platforms_or_raise` does not even exist, while
+     `hacs.json` declares 2026.11.0 and WP-B.3 is told to write exactly those
+-    2026.11 APIs. A row named `min` has to run the floor, so where the floor
+-    is demanded this test fails rather than warning.
+-
+-    Polarity (REVIEW-F.3 R3): below the floor the test **skips with the
+-    switch-over reason by default**, so `uv run pytest` and the `pytest-fast`
+-    hook - which run on the locked venv everywhere, per AGENTS.md rule 12 -
+-    stay green on a fresh clone while no
+-    pytest-homeassistant-custom-component release tracks the floor
+-    (`docs/development.md` "phcc <-> HA version mapping"). The hard assertion
+-    is a positive opt-in: `HA_REQUIRE_FLOOR=1` makes below-floor **fail**.
+-    Nothing sets it in-tree; the CI `min` row sets it via
+-    `docs/provenance/owner-patches/F.3-ci-matrix.patch`, where the floor is
+-    the point and the red-by-design row lives.
+-
+-    Non-vacuity (WP-F.3 re-run): on the 2026.10.4 lock this skips with the
+-    reason bare, and fails with `HA_REQUIRE_FLOOR=1`; on the prebuilt
+-    2026.11.0b0 runner it passes either way (report
+-    docs/rework/reports/WP-F.3.md).
++    2026.11 APIs. A row named `min` has to run the floor, so this test fails
++    rather than warns below it.
++
++    WP-I.2 retires the skip branch (with its `HA_REQUIRE_FLOOR=1` opt-in). It
++    existed only because no test toolchain could install the floor while
++    `pytest-homeassistant-custom-component` pinned Home Assistant 2026.10.4;
++    core's `pytest-homeassistant` publishes one version per HA release and
++    pins it, so the lock now reaches the floor and a below-floor toolchain is
++    a defect, not a known gap (`docs/development.md` "Test toolchain").
++    `HA_REQUIRE_FLOOR` is gone with it - the assertion is unconditional, so
++    the CI `min` row needs no opt-in to be honest.
++
++    Non-vacuity (WP-I.2): with the old plugin in a scratch venv - phcc
++    0.13.375, which installs Home Assistant 2026.10.4 - plus the new floor
++    assertion in a copy of this file that keeps the old
++    `pytest_homeassistant_custom_component` import, this test fails with the
++    below-floor message instead of skipping. In a fully patched tree the
++    renamed `tests/conftest.py` import aborts collection before this assertion
++    is reached, which is Non-vacuity 2 (report
++    docs/rework/reports/WP-I.2.md).
+     """
+     from homeassistant.const import __version__ as installed
+
+     floor = _ha_floor()
+-    if _year_and_minor(installed) >= _year_and_minor(floor):
+-        return
+-    if os.environ.get("HA_REQUIRE_FLOOR") == "1":
+-        pytest.fail(
+-            f"the test toolchain runs Home Assistant {installed}, below the floor {floor} declared in"
+-            " hacs.json, and HA_REQUIRE_FLOOR=1 demands the floor: no"
+-            " pytest-homeassistant-custom-component release tracks it yet"
+-            " (docs/development.md 'phcc <-> HA version mapping'). The way to green is the"
+-            " pin switch-over, not a warning."
+-        )
+-    pytest.skip(
+-        f"Home Assistant {installed} is below the declared floor {floor}: no"
+-        " pytest-homeassistant-custom-component release tracks the floor yet"
+-        " (phcc switch-over pending, docs/development.md); HA_REQUIRE_FLOOR=1"
+-        " turns this skip into a failure - the CI min row sets it"
++    assert _year_and_minor(installed) >= _year_and_minor(floor), (
++        f"the test toolchain runs Home Assistant {installed}, below the floor {floor} declared in"
++        " hacs.json: the plugin pin in pyproject.toml and requirements/ha-min.txt must move to"
++        f" pytest-homeassistant=={floor} (docs/development.md 'Test toolchain')"
+     )
+
+
+diff --git a/tests/test_harness_wiring.py b/tests/test_harness_wiring.py
+index 392e888..05369cb 100644
+--- a/tests/test_harness_wiring.py
++++ b/tests/test_harness_wiring.py
+@@ -2,15 +2,15 @@
+
+ The findings of WP-G.1, one assertion group each, no mocks:
+
+-* **J-1** — phcc blocks ``socket.socket`` for every test, so the fake (a real
+-  127.0.0.1 HTTP + websocket server) cannot start inside a test that also asks
+-  for ``hass``. ``tests/conftest.py`` puts pytest-socket's ``socket_enabled``
+-  in front of the fake fixtures; the first test is the proof that the pair now
+-  works through **Home Assistant's own** aiohttp session.
++* **J-1** — the plugin blocks ``socket.socket`` for every test, so the fake (a
++  real 127.0.0.1 HTTP + websocket server) cannot start inside a test that also
++  asks for ``hass``. ``tests/conftest.py`` puts pytest-socket's
++  ``socket_enabled`` in front of the fake fixtures; the first test is the proof
++  that the pair now works through **Home Assistant's own** aiohttp session.
+ * **J-1, the other side** — enabling sockets for the fake must not open the
+-  network: one test shows phcc's default is untouched for tests without
++  network: one test shows the plugin's default is untouched for tests without
+   the fake, another shows a non-loopback ``connect`` is still refused while
+-  the fake is running (phcc's ``socket_allow_hosts(["127.0.0.1"])`` guard lives
++  the fake is running (its ``socket_allow_hosts(["127.0.0.1"])`` guard lives
+   on the socket class and ``enable_socket()`` does not lift it).
+ * **J-1 again** — the splice covers ``fake_miniserver_factory`` too, not only
+   ``fake_miniserver`` (the second test).
+@@ -33,7 +33,7 @@ import pytest_socket
+ from aioloxone.testing import FakeMiniserverConfig, FakeMiniserverFactory
+ from homeassistant.core import HomeAssistant
+ from homeassistant.helpers.aiohttp_client import async_get_clientsession
+-from pytest_homeassistant_custom_component.plugins import HASocketBlockedError
++from pytest_homeassistant.plugins import HASocketBlockedError
+
+ if TYPE_CHECKING:
+     from aioloxone.testing import FakeMiniserver
+@@ -75,12 +75,13 @@ async def test_the_factory_fixture_gets_the_same_wiring(fake_miniserver_factory:
+
+
+ def test_sockets_stay_blocked_without_a_fake() -> None:
+-    """No fake fixture requested: phcc's socket block is still in force (J-1).
++    """No fake fixture requested: the plugin's socket block is still in force (J-1).
+
+     ``socket_enabled`` is only spliced in for tests that request a fake, so
+-    creating a socket here still raises phcc's own blocked-socket error. The
+-    error is counted by phcc and asserted away in ``verify_cleanup``, so the
+-    deliberate probe is cleared again before this test's teardown check runs.
++    creating a socket here still raises the plugin's own blocked-socket error.
++    The error is counted by the plugin and asserted away in ``verify_cleanup``,
++    so the deliberate probe is cleared again before this test's teardown check
++    runs.
+     """
+     with pytest.raises(pytest_socket.SocketBlockedError):
+         socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+@@ -93,7 +94,7 @@ async def test_the_running_fake_still_reaches_nothing_but_loopback(
+     """Sockets on for the fake, network still off: ``connect`` to TEST-NET-1 is refused.
+
+     ``socket_enabled`` calls pytest-socket's ``enable_socket()``, which restores
+-    ``socket.socket`` but not the ``connect`` guard phcc installed with
++    ``socket.socket`` but not the ``connect`` guard the plugin installed with
+     ``socket_allow_hosts(["127.0.0.1"])`` — verified here rather than assumed
+     (WP-G.1 deliverable 2), because the whole harness rests on it: the fake
+     listens on loopback and the integration talks to nothing else.
+diff --git a/tests/test_quality_scale.py b/tests/test_quality_scale.py
+index a6128a3..a5b4e84 100644
+--- a/tests/test_quality_scale.py
++++ b/tests/test_quality_scale.py
+@@ -31,7 +31,7 @@ from homeassistant.const import Platform
+ from homeassistant.core import HomeAssistant
+ from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+ from homeassistant.setup import async_setup_component
+-from pytest_homeassistant_custom_component.common import MockConfigEntry
++from pytest_homeassistant.common import MockConfigEntry
+ from tests.quality_scale import checks
+ from tests.quality_scale.ast_helpers import Tree, parse_tree
+ from tests.quality_scale.rulefile import (
+diff --git a/tests/test_release_zip.py b/tests/test_release_zip.py
+index 48c1d5a..038617d 100644
+--- a/tests/test_release_zip.py
++++ b/tests/test_release_zip.py
+@@ -89,7 +89,7 @@ async def test_extracted_copy_loads_as_a_custom_integration(
+     # The loader takes custom integrations from ``custom_components`` packages
+     # on sys.path (first directory holding the domain wins). Put the extracted
+     # HACS layout first, drop the package import caches and the loader cache -
+-    # the same switch phcc's enable_custom_integrations fixture uses - and
++    # the same switch the plugin's enable_custom_integrations fixture uses - and
+     # Home Assistant sees the extracted copy. Nothing is mocked.
+     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+     monkeypatch.setattr(sys, "path", [str(tmp_path), *list(sys.path)])
