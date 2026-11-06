@@ -3,9 +3,10 @@
 Status: **default applied**, D2 still open for the owner. The
 floor-vs-reality tension this record used to carry is **resolved in principle
 and pending in practice**: WP-I.2 prepared the switch-over to Home Assistant's
-own `pytest-homeassistant` plugin, whose pin installs the floor exactly, but
-`pytest-homeassistant==2026.11.0` final is not on PyPI yet, so the patches sit
-unapplied. See `docs/development.md` "Test toolchain" and
+own `pytest-homeassistant` plugin, whose pin installs the floor exactly, and
+the plugin's `2026.11.0` final has been on PyPI since 2026-11-05; the patches
+sit unapplied because the files they touch are owner-only, not because the
+release is missing. See `docs/development.md` "Test toolchain" and
 `docs/rework/reports/WP-I.2.md`.
 
 Decision D2 is unanswered, so WP-B.1 uses the recommended default: **floor
@@ -15,7 +16,7 @@ skeleton needs a 2026.11 API yet, so lowering the floor later costs one
 floor from users on older installs.
 
 What is true **as committed today** (before the owner applies the `I.2-*.patch`
-set, which is the interim state until the final plugin release appears):
+set, which is the interim state while those files wait for the owner):
 
 - `requirements/ha-min.txt` pins
   `pytest-homeassistant-custom-component==0.13.375`, the newest release of the
@@ -37,7 +38,8 @@ set, which is the interim state until the final plugin release appears):
   >=3.14.2, and uv refuses to resolve below it. Ruff still targets py314
   (README §4.3.9).
 
-What becomes true **when the owner applies `I.2-*.patch` and re-locks**: the
+What becomes true **when the owner applies `I.2-*.patch` (and `I.3-*.patch`,
+which sits on top of it) and re-locks**: the
 test group pins `pytest-homeassistant==2026.11.0`, which pins
 `homeassistant==2026.11.0`, so floor, lock and `requirements/ha-min.txt` agree
 and the floor is installable exactly as declared. The `min` row turns green
