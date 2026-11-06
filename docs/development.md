@@ -159,12 +159,12 @@ and its runner imports `homeassistant` before pytest to dodge the old
 refresh step: `pytest-homeassistant` needs neither workaround (measured on
 Home Assistant 2026.11.0 with the plugin's 2026.11.0b6 - a plain `pytest` run
 and the wrapper both give 13 passed on `tests/test_bootstrap.py`, and the
-plugin's own bootstrap prefers to be loaded by pytest) (scratch venv only,
-plugin installed `--no-deps`: that pair is not installable; the installable
-pair today is `homeassistant==2026.11.0b6` + plugin `2026.11.0b6`). Until
-those patches are applied this venv is still the only floor proof that
-exists, so the row above stays the documented way to exercise 2026.11
-locally.
+plugin's own bootstrap prefers to be loaded by pytest; that run needed
+`--no-deps` only because the b6 plugin was the newest plugin at the time and
+refuses the final - the installable pair now is `homeassistant==2026.11.0` +
+plugin `2026.11.0`, no workaround). Until those patches are applied this venv
+is still the only floor proof that exists, so the row above stays the
+documented way to exercise 2026.11 locally.
 
 ## Test toolchain: `pytest-homeassistant`, one version per Home Assistant release
 
@@ -193,18 +193,20 @@ As committed here today the repository still installs
   the patched prebuilt 2026.11.0b0 venv ("Local Home Assistant venvs").
 
 The four `I.2-*.patch` files under `docs/provenance/proposed-patches/` carry
-the complete switch-over - imports, dependency and lock recipe, pytest config,
+the complete switch-over - imports, dependency and lock, pytest config,
 the CI rows, the AGENTS.md rule, and the retirement of the skip branch and of
-`HA_REQUIRE_FLOOR`. They are unapplied for exactly one reason:
-`pytest-homeassistant==2026.11.0` **final** is not on PyPI (checked
-2026-11-05: releases are the 2020 squat `0.1.0`-`0.1.3`, then `2026.11.0b4`,
-`2026.11.0b5`, `2026.11.0b6`, and the newest version published for *both*
-`homeassistant` and `pytest-homeassistant` is `2026.11.0b6`, while Home
-Assistant 2026.11.0 final has been out since 2026-11-04). The day the final
-plugin sync appears: apply the four patches in their documented order, run
-`uv lock` (protected - take the diff as an owner patch as in the recipe below),
-`uv sync --frozen`, and the floor test asserts instead of skipping. One apply
-order, the counts and the proofs: `docs/rework/reports/WP-I.2.md`.
+`HA_REQUIRE_FLOOR`. They are unapplied for exactly one reason: every file they
+touch is owner-only (`.github/`, `pyproject.toml`, `uv.lock`, `requirements/`,
+`AGENTS.md`), not because anything is still missing. The dependency arrived:
+`pytest-homeassistant==2026.11.0` final is on PyPI (uploaded
+2026-11-05T13:03:47Z, and it pins `homeassistant==2026.11.0`), so
+`I.2-uv-lock-switch.patch` carries the `uv.lock` hunk itself - the owner runs
+nothing but `git apply` (in the `README-G.3.md`-style order the patch headers
+spell out) and `uv sync --frozen`, and the floor test asserts instead of
+skipping. The only reason to run `uv lock` is moving the sibling `../aioloxone`
+first: the committed lock records that library sha's dev group (finding J-3),
+so re-lock after a move and take that lock. One apply order, the counts and
+the proofs: `docs/rework/reports/WP-I.2.md` §3.
 
 | after the switch-over | value |
 |---|---|

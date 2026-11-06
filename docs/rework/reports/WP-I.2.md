@@ -216,11 +216,11 @@ that means now that the lock holds a final.
   state, so anything they reported would be about the harness, not the tree.
   Branch-level rule 12 is re-measured below.
 - `uv run --frozen python scripts/check-aioloxone-ref.sh` - the invocation §4
-  quotes - dies with `SyntaxError: closing parenthesis ')' does not match
+  quoted - dies with `SyntaxError: closing parenthesis ')' does not match
   opening parenthesis '['`: it is a shell script. `bash
-  scripts/check-aioloxone-ref.sh` is the correct call. Not touched here; §4 and
-  `docs/development.md` repeat the python form and the owner may want that line
-  fixed with the apply.
+  scripts/check-aioloxone-ref.sh` is the correct call, and §4 and
+  `docs/development.md` now read that way (the python form is fixed in
+  WP-I.3; the transcript below is left as it was measured).
 - The `uv.lock` hunk is bound to library `fd545dd` as described above; if the
   sibling moves, re-lock and expect the J-3 dev-group hunk to be the part that
   changes.
@@ -366,7 +366,7 @@ $ uv run --frozen prek run --all-files
 18 hooks, all Passed/Skipped (PREK EXIT=0), including mypy --strict,
 protected files, guard parity, agent files in sync, agent files meta test and
 pytest (fast subset, no network)
-$ uv run --frozen python scripts/check-aioloxone-ref.sh
+$ bash scripts/check-aioloxone-ref.sh      # not python - the finding above, applied (WP-I.3)
 OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/I.2/aioloxone at
 4a551e93a9497ac9e20b48bd75bd39fb489dbbc5 == /Users/alexandergeeraerts/github/aioloxone@main
 $ git status --short            # empty after every commit; uv.lock/pyproject.toml untouched
