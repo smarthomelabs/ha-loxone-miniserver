@@ -1,0 +1,115 @@
+From: WP-I.3 (docs/rework/reports/WP-I.2.md §8, finding 8 - the `beta` row after the final)
+Subject: [PATCH] ci: run the `beta` row only on a pre-release newer than the newest final
+
+Why: WP-I.2 finding 8, measured. `I.2-ci-matrix.patch` selects "the newest
+version that BOTH `homeassistant` and `pytest-homeassistant` publish as a
+pre-release". That was the right rule while `uv.lock` still pinned a
+pre-release, and it is the wrong rule now that the final exists: the newest
+pre-release of the pair is still `2026.11.0b6` (`homeassistant` has published
+nothing newer than `2026.11.0` since 2026-11-04), so with the final locked the
+row installs `2026.11.0b6` - a Home Assistant **older** than the one the
+`latest` row runs - and reports on it under the name `beta`. The row keeps its
+J-7 honesty (it really is a pre-release), but it buys zero forward coverage
+until a `2026.12.x` beta appears, and a row that costs a full matrix slot to
+re-run an older version is not worth that slot.
+
+What:
+  - `beta` asks `scripts/beta_pair.py` (delivered in this WP's branch commit,
+    not here) instead of running the inline selector: the helper reads the
+    PyPI JSON of both names, keeps versions only both publish with a
+    non-yanked file, and returns `run` only when the newest pre-release is
+    newer (PEP 440) than the newest FINAL release of that same pair - the
+    version `latest` moves to next. Otherwise `skip`, and the workflow prints
+    the helper's one-line reason as a `::notice::` and sets `skip_tests`, so
+    the row never goes green by doing nothing and never re-runs `latest` under
+    another name;
+  - the same helper keeps the beta-only window honest: while the pair has no
+    final at all (the state `2026.11.0b6` was in when G.3 and I.2 were
+    written) the pre-release *is* the newest thing there is, and the row runs.
+    A plain "newer than the lock" comparison would have skipped instead, which
+    is why the comparison is against the newest final, not against `uv.lock`;
+  - the old `[ "$OFFERED" = "$LOCKED" ]` skip goes away with it. It compared
+    `plugin_version` (a `pytest-homeassistant` version) with a
+    `homeassistant` version: equal only when the plugin lagged its own pinned
+    Home Assistant, i.e. it skipped exactly when the pair was mismatched, and
+    it never fired for the case finding 8 is about (`2026.11.0b6` vs
+    `2026.11.0`). The install-failure skip is kept;
+  - `min`, `latest`, the phcc-refusal check above the `case`, the floor
+    assertion, `continue-on-error: beta` and the checkout/deploy-key lines are
+    untouched.
+
+Verified: `git apply --check` clean on the I.2-applied tree (main +
+`I.2-imports`, `I.2-uv-lock-switch`, this patch's parent `I.2-ci-matrix`);
+the patched YAML parses (`yaml.safe_load`: 10 test-job steps, matrix
+`[min, latest, beta]`) and every `run:` block of the `test` and `lint` jobs
+passes `bash -n` with the `${{ ... }}` expressions substituted. The helper was
+run against live PyPI on 2026-11-06: with `--locked 2026.11.0 --floor
+2026.11.0` it prints the skip reason naming `2026.11.0b6`, `2026.11.0` and the
+lock, and exits 1 - the finding, reproduced by the code that replaces it. The
+patched `beta` block was then extracted and executed against two snapshots:
+today's PyPI state (prints the `::notice::`, writes `skip_tests=true`) and a
+synthetic `2026.12.0b1`-pair state (prints `beta row runs: pair
+homeassistant==2026.12.0b1 pytest-homeassistant==2026.12.0b1`, writes nothing
+to `$GITHUB_OUTPUT`). The PEP 440 decision itself is unit-tested in
+`tests/test_beta_pair.py` on the branch (b6 vs final -> skip, 2026.12.0b1 vs
+final -> run, no pre-release -> skip, beta-only window -> run, pair must exist
+under both names, yanked files ignored).
+
+Apply: AFTER `I.2-ci-matrix.patch` (its context is that patch's `beta` case)
+and therefore after `I.2-imports` + `I.2-uv-lock-switch`. Needs the branch
+commit that adds `scripts/beta_pair.py` and `tests/test_beta_pair.py`; without
+that commit the row fails at the helper, so the two must land together.
+`.github/workflows/` is owner-only (AGENTS.md rule: proposed patches under
+`docs/provenance/proposed-patches/`), which is why this is a patch and not a
+branch edit.
+
+Note for the next patch author: `-U2`, same reason as `I.2-ci-matrix.patch` -
+the `end-of-file-fixer` prek hook rewrites a patch whose last context line is
+a blank line.
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index 484136b..862f9cf 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -189,20 +189,30 @@ jobs:
+               # Finding J-7 still applies: pick an exact version rather than a
+               # ">= floor" specifier (2026.11.0b6 < 2026.11.0 under PEP 440),
+-              # and skip loudly when PyPI offers nothing beyond the lock
++              # and skip loudly when PyPI offers nothing worth testing
+               # instead of re-running "latest" under the name "beta".
++              # WP-I.2 finding 8 closes the other half of that: "newest
++              # pre-release" is not "newest". With the 2026.11.0 final locked
++              # the selector below still returned 2026.11.0b6, so the row
++              # installed and tested a Home Assistant OLDER than `latest`. The
++              # row now runs only when the newest pre-release of the pair is
++              # newer than the newest FINAL release of the pair - the version
++              # `latest` moves to next - and skips with a notice otherwise.
++              # The decision lives in scripts/beta_pair.py (PEP 440 compare,
++              # unit-tested in tests/test_beta_pair.py), not in a shell compare;
++              # it also replaces the "OFFERED = LOCKED" test, which compared the
++              # plugin version with a Home Assistant version and so skipped
++              # exactly when the plugin lagged its pinned Home Assistant.
+               FLOOR=$(uv run --no-sync python -c "import json;print(json.load(open('hacs.json'))['homeassistant'])")
+               LOCKED=$(plugin_version)
+-              # Newest version that BOTH names publish as a pre-release, yanked
+-              # files ignored, so the notice below can name floor, lock, offer.
+-              OFFERED=$(uv run --no-sync python -c "import json,urllib.request;from packaging.version import Version;rels=lambda p:{Version(v) for v,files in json.load(urllib.request.urlopen('https://pypi.org/pypi/'+p+'/json'))['releases'].items() if files and not any(x['yanked'] for x in files)};both=rels('homeassistant')&rels('pytest-homeassistant');print(max((v for v in both if v.pre is not None), default='none'))" 2>&1 | tail -1)
+-              if [ "$OFFERED" = "none" ]; then
+-                echo "::notice::beta row skips its tests: PyPI publishes no matching homeassistant/pytest-homeassistant pre-release (floor $FLOOR, locked plugin $LOCKED)"
+-                echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+-              elif [ "$OFFERED" = "$LOCKED" ]; then
+-                echo "::notice::beta row skips its tests: the newest matching pre-release $OFFERED is what uv.lock already pins (floor $FLOOR)"
+-                echo "skip_tests=true" >> "$GITHUB_OUTPUT"
+-              elif ! uv pip install --pre --upgrade "homeassistant==$OFFERED" "pytest-homeassistant==$OFFERED"; then
+-                echo "::notice::beta row skips its tests: could not install the pair homeassistant==$OFFERED with pytest-homeassistant==$OFFERED (lock $LOCKED)"
++              if ! BETA=$(uv run --no-sync python scripts/beta_pair.py --locked "$LOCKED" --floor "$FLOOR" 2>&1); then
++                echo "::notice::beta row skips its tests: $BETA"
+                 echo "skip_tests=true" >> "$GITHUB_OUTPUT"
++              else
++                OFFERED=$(printf '%s\n' "$BETA" | tail -1)
++                echo "beta row runs: pair homeassistant==$OFFERED pytest-homeassistant==$OFFERED (floor $FLOOR, locked plugin $LOCKED)"
++                if ! uv pip install --pre --upgrade "homeassistant==$OFFERED" "pytest-homeassistant==$OFFERED"; then
++                  echo "::notice::beta row skips its tests: could not install the pair homeassistant==$OFFERED with pytest-homeassistant==$OFFERED (lock $LOCKED)"
++                  echo "skip_tests=true" >> "$GITHUB_OUTPUT"
++                fi
+               fi ;;
+           esac

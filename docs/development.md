@@ -192,21 +192,25 @@ As committed here today the repository still installs
 - the CI `min` row is **red by design**, and the floor is exercised locally on
   the patched prebuilt 2026.11.0b0 venv ("Local Home Assistant venvs").
 
-The four `I.2-*.patch` files under `docs/provenance/proposed-patches/` carry
-the complete switch-over - imports, dependency and lock, pytest config,
-the CI rows, the AGENTS.md rule, and the retirement of the skip branch and of
-`HA_REQUIRE_FLOOR`. They are unapplied for exactly one reason: every file they
-touch is owner-only (`.github/`, `pyproject.toml`, `uv.lock`, `requirements/`,
-`AGENTS.md`), not because anything is still missing. The dependency arrived:
+The five `I.2-*.patch`/`I.3-*.patch` files under
+`docs/provenance/proposed-patches/` carry the complete switch-over - imports,
+dependency and lock, pytest config, the CI rows, the AGENTS.md rule, and the
+retirement of the skip branch and of `HA_REQUIRE_FLOOR` - plus WP-I.3's fix of
+the `beta` row (finding 8: "newest pre-release" is not "newer than the lock").
+They are unapplied for exactly one reason: every file they touch is owner-only
+(`.github/`, `pyproject.toml`, `uv.lock`, `requirements/`, `AGENTS.md`), not
+because anything is still missing. The dependency arrived:
 `pytest-homeassistant==2026.11.0` final is on PyPI (uploaded
 2026-11-05T13:03:47Z, and it pins `homeassistant==2026.11.0`), so
 `I.2-uv-lock-switch.patch` carries the `uv.lock` hunk itself - the owner runs
-nothing but `git apply` (in the `README-G.3.md`-style order the patch headers
-spell out) and `uv sync --frozen`, and the floor test asserts instead of
-skipping. The only reason to run `uv lock` is moving the sibling `../aioloxone`
-first: the committed lock records that library sha's dev group (finding J-3),
-so re-lock after a move and take that lock. One apply order, the counts and
-the proofs: `docs/rework/reports/WP-I.2.md` §3.
+nothing but `git apply` in the order of
+`docs/provenance/proposed-patches/README.md` and `uv sync --frozen`, and the
+floor test asserts instead of skipping. The only reason to run `uv lock` is
+moving the sibling `../aioloxone` first: the committed lock records that
+library sha's dev group (finding J-3), so re-lock after a move and take that
+lock. One apply order, the counts and the proofs:
+`docs/provenance/proposed-patches/README.md` and
+`docs/rework/reports/WP-I.2.md` §3.
 
 | after the switch-over | value |
 |---|---|
@@ -279,6 +283,15 @@ install commands).
     which its numeric comparison alone cannot see
     (`2026.11.0b6` and `2026.11.0` compare equal there). `beta` stays
     `continue-on-error`: a pre-release may break without blocking the floor.
+    `I.3-ci-beta-newer-than-latest.patch` then fixes WP-I.2's finding 8: with
+    the 2026.11.0 final locked, "newest pre-release of the pair" is still
+    `2026.11.0b6` - older than what `latest` runs - so the row asks
+    `scripts/beta_pair.py` and installs the pair only when that pre-release is
+    newer (PEP 440) than the newest **final** release of the pair, the version
+    `latest` moves to next; otherwise it skips with a `::notice::` naming
+    floor, lock and offer. The beta-only window still runs: while the pair has
+    no final at all (the state `2026.11.0b6` was in) the pre-release is the
+    newest thing there is.
 - `lint` (ruff, ruff-format, full prek), `typing` (mypy), `translations`,
   `hassfest`, `hacs` (skipped with a notice while the repository is
   private), `agent-files`, `secrets` (gitleaks over the whole history, via
