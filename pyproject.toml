@@ -20,28 +20,36 @@ dependencies = [
 [dependency-groups]
 # The only group; CI installs it with `uv sync --group test`.
 test = [
-    # Tracks Home Assistant 2026.11.0b0 (the D2 floor 2026.11.0 is not released
-    # yet; the mapping lives in docs/development.md). Never install
-    # pytest-home-assistant next to this (R2 §3): conflicting fixtures.
-    "pytest-homeassistant-custom-component==0.13.375",
-    "freezegun>=1.5",
+    # Home Assistant's own test plugin. It publishes one version per Home
+    # Assistant release and pins exactly that release (2026.11.0 depends on
+    # homeassistant==2026.11.0), so this pin IS the Home Assistant version the
+    # suite runs - plugin and Home Assistant always move together
+    # (docs/development.md "Test toolchain"). Never add
+    # pytest-homeassistant-custom-component back: it is discontinued
+    # (2026-11-03), pins homeassistant==2026.10.4 and ships overlapping `hass`
+    # fixtures. Never resolve this name without the exact pin either: the
+    # highest *stable* version on PyPI is 0.1.3 from 2020, an unrelated
+    # package that borrowed the name (docs/development.md "Test toolchain").
+    # syrupy and freezegun are gone from this list: the plugin pins them
+    # itself (2026.11.0 pins syrupy==6.1.1 and freezegun==1.5.5). pytest-cov
+    # stays - it is not a plugin dependency and the addopts carry --cov.
+    "pytest-homeassistant==2026.11.0",
     "mypy>=1.15",
     "prek>=0.3",
     "pytest>=9",
     "pytest-cov>=6",
     "ruff==0.15.20", # keep equal to the ruff hook in .pre-commit-config.yaml
-    "syrupy>=4.8",
 ]
 
 [tool.uv]
 default-groups = ["test"]
-# Floor-vs-reality (D2, docs/decisions/B.1-ha-floor.md): the declared floor is
-# 2026.11.0 (hacs.json), but 2026.11.0 is not final and NO
-# pytest-homeassistant-custom-component release supports it yet - 0.13.375
-# pins homeassistant==2026.10.4 and breaks on 2026.11.0b0 (httpx/httpx2 alias
-# clash). So the lock resolves HA 2026.10.4, the floor is exercised locally on
-# the patched prebuilt venv (docs/development.md), and the CI "min" row runs
-# what phcc can install until the switch-over documented there.
+# Floor and lock agree from here on (decision D2, docs/decisions/B.1-ha-floor.md):
+# the declared floor is 2026.11.0 (hacs.json) and pytest-homeassistant==2026.11.0
+# installs exactly that Home Assistant, so the CI "min" row is installable as
+# declared and the floor test in tests/test_bootstrap.py asserts instead of
+# skipping. `uv sync --frozen` stays mandatory (finding J-3): the aioloxone path
+# dependency records the library's dev-group metadata in this lock, and library
+# `main` carries more than the last cut recorded.
 
 [tool.uv.sources]
 # Worktrees resolve ../aioloxone relative to the project; the main checkout is
@@ -85,7 +93,7 @@ convention = "pep257"
 # long decision ladders (C901, PLR091x), it names /tmp-style paths as patterns, not
 # files it writes (S108), and one unused binding (F841) is left as delivered. The
 # library's pyproject carries the same list.
-"scripts/guard/_policy.py" = ["C901", "PLR0911", "PLR0912", "PLR2004", "D401", "D205", "S108", "PTH207", "TC003", "RUF002", "PIE810", "PERF401", "F841"]
+"scripts/guard/_policy.py" = ["C901", "PLR0911", "PLR0912", "PLR2004", "D401", "D205", "D301", "S108", "PTH207", "TC003", "RUF002", "PIE810", "PERF401", "F841", "E501", "SIM102"]
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
@@ -105,8 +113,9 @@ mypy_path = "."
 namespace_packages = true
 
 [[tool.mypy.overrides]]
-# phcc ships no py.typed marker; its API is used only in tests.
-module = ["pytest_homeassistant_custom_component.*"]
+# The core test plugin ships no py.typed marker (checked against the published
+# 2026.11.0 wheel); its API is used only in tests.
+module = ["pytest_homeassistant.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -127,7 +136,18 @@ addopts = """
     --cov-report=json
     --cov-report=term-missing:skip-covered
     -p no:aioloxone
+    -p no:respx
 """
+# ``-p no:respx`` (WP-I.2): Home Assistant 2026.11 aliases ``httpx`` to
+# ``httpx2`` inside ``homeassistant/__init__.py`` (``httpx2.alias_httpx()``), and
+# the test plugin imports ``homeassistant`` from its own ``__init__``. If
+# respx's ``pytest11`` plugin is imported first it pulls the real ``httpx`` into
+# ``sys.modules`` and the alias then raises
+# ``RuntimeError: httpx was already imported; call alias_httpx() before any
+# import httpx`` - reproduced in docs/rework/reports/WP-I.2.md. The plugin's
+# README asks every consumer to carry this flag; today pytest happens to load
+# the plugin before respx, so the flag costs nothing and removes the order
+# dependency before the first respx-using test lands (WP-B.3).
 # ``-p no:aioloxone`` (finding J-2, WP-G.1): the library registers
 # ``aioloxone.testing.pytest_plugin`` as a ``pytest11`` entry point, so an
 # installed aioloxone (the uv venv) would load it *and* tests/conftest.py would
