@@ -20,7 +20,7 @@ import probatio
 import pytest
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import mock_config_flow, mock_platform
+from pytest_homeassistant.common import mock_config_flow, mock_platform
 from tests.quality_scale import checks
 from tests.quality_scale.ast_helpers import Tree, parse_sources
 from tests.quality_scale.rulefile import MDI_FILE, RuleEntry, load_mdi_names, mdi_version

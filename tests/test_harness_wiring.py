@@ -2,15 +2,15 @@
 
 The findings of WP-G.1, one assertion group each, no mocks:
 
-* **J-1** — phcc blocks ``socket.socket`` for every test, so the fake (a real
-  127.0.0.1 HTTP + websocket server) cannot start inside a test that also asks
-  for ``hass``. ``tests/conftest.py`` puts pytest-socket's ``socket_enabled``
-  in front of the fake fixtures; the first test is the proof that the pair now
-  works through **Home Assistant's own** aiohttp session.
+* **J-1** — the plugin blocks ``socket.socket`` for every test, so the fake (a
+  real 127.0.0.1 HTTP + websocket server) cannot start inside a test that also
+  asks for ``hass``. ``tests/conftest.py`` puts pytest-socket's
+  ``socket_enabled`` in front of the fake fixtures; the first test is the proof
+  that the pair now works through **Home Assistant's own** aiohttp session.
 * **J-1, the other side** — enabling sockets for the fake must not open the
-  network: one test shows phcc's default is untouched for tests without
+  network: one test shows the plugin's default is untouched for tests without
   the fake, another shows a non-loopback ``connect`` is still refused while
-  the fake is running (phcc's ``socket_allow_hosts(["127.0.0.1"])`` guard lives
+  the fake is running (its ``socket_allow_hosts(["127.0.0.1"])`` guard lives
   on the socket class and ``enable_socket()`` does not lift it).
 * **J-1 again** — the splice covers ``fake_miniserver_factory`` too, not only
   ``fake_miniserver`` (the second test).
@@ -33,7 +33,7 @@ import pytest_socket
 from aioloxone.testing import FakeMiniserverConfig, FakeMiniserverFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from pytest_homeassistant_custom_component.plugins import HASocketBlockedError
+from pytest_homeassistant.plugins import HASocketBlockedError
 
 if TYPE_CHECKING:
     from aioloxone.testing import FakeMiniserver
@@ -75,12 +75,13 @@ async def test_the_factory_fixture_gets_the_same_wiring(fake_miniserver_factory:
 
 
 def test_sockets_stay_blocked_without_a_fake() -> None:
-    """No fake fixture requested: phcc's socket block is still in force (J-1).
+    """No fake fixture requested: the plugin's socket block is still in force (J-1).
 
     ``socket_enabled`` is only spliced in for tests that request a fake, so
-    creating a socket here still raises phcc's own blocked-socket error. The
-    error is counted by phcc and asserted away in ``verify_cleanup``, so the
-    deliberate probe is cleared again before this test's teardown check runs.
+    creating a socket here still raises the plugin's own blocked-socket error.
+    The error is counted by the plugin and asserted away in ``verify_cleanup``,
+    so the deliberate probe is cleared again before this test's teardown check
+    runs.
     """
     with pytest.raises(pytest_socket.SocketBlockedError):
         socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -93,7 +94,7 @@ async def test_the_running_fake_still_reaches_nothing_but_loopback(
     """Sockets on for the fake, network still off: ``connect`` to TEST-NET-1 is refused.
 
     ``socket_enabled`` calls pytest-socket's ``enable_socket()``, which restores
-    ``socket.socket`` but not the ``connect`` guard phcc installed with
+    ``socket.socket`` but not the ``connect`` guard the plugin installed with
     ``socket_allow_hosts(["127.0.0.1"])`` — verified here rather than assumed
     (WP-G.1 deliverable 2), because the whole harness rests on it: the fake
     listens on loopback and the integration talks to nothing else.

@@ -1,8 +1,8 @@
 """Shared test fixtures (WP-B.1), plus the fake-Miniserver plugin wiring (WP-G.1).
 
 Policy (AGENTS.md, skill ha-testing): the real ``hass`` fixture from
-pytest-homeassistant-custom-component, real service calls with
-``blocking=True``, and the fake Miniserver from ``aioloxone.testing`` -
+``pytest-homeassistant`` (Home Assistant's own test plugin), real service calls
+with ``blocking=True``, and the fake Miniserver from ``aioloxone.testing`` -
 never a mocked Home Assistant API. WP-B.3 replaces this thin conftest with
 the real harness (fake-Miniserver connection, structure overlay, entry
 factory), but keeps the two pieces of wiring below: they are how the
@@ -17,7 +17,7 @@ this line is the single registration on both toolchains - and the only one that
 works on the PYTHONPATH floor runner, where nothing is installed and there is
 therefore no entry point to load.
 
-Socket policy (finding J-1): phcc blocks ``socket.socket`` for every test; the
+Socket policy (finding J-1): the plugin blocks ``socket.socket`` for every test; the
 library's fake serves a real HTTP + websocket server on an ephemeral
 127.0.0.1 port, so a test that asks for the fake needs pytest-socket's
 ``socket_enabled`` set up first. See
@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 #: The fake-Miniserver fixtures (``aioloxone.testing.pytest_plugin``) that open
 #: a real listening socket and therefore need ``socket_enabled`` first.
@@ -40,13 +40,13 @@ pytest_plugins = ["aioloxone.testing.pytest_plugin"]
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Ask for pytest-socket's ``socket_enabled`` before any fake Miniserver.
 
-    phcc's ``pytest_runtest_setup`` runs ``socket_allow_hosts(["127.0.0.1"])``
+    The plugin's ``pytest_runtest_setup`` runs ``socket_allow_hosts(["127.0.0.1"])``
     and then ``disable_socket(allow_unix_socket=True)`` for every test, so the
     fake's ``asyncio.start_server`` dies on ``socket.socket`` with
     ``HASocketBlockedError`` (finding J-1). ``socket_enabled`` calls
     pytest-socket's ``enable_socket()``, which restores ``socket.socket`` *only*
     - the ``connect`` guard ``socket_allow_hosts`` installed on the class stays,
-    as does phcc's own ``getaddrinfo``/``gethostbyname`` patch (it is not
+    as does the plugin's own ``getaddrinfo``/``gethostbyname`` patch (it is not
     pytest-socket's guarded version any more). So the test may bind and reach
     ``127.0.0.1`` and nothing else: a ``connect`` to any other host still raises
     ``SocketConnectBlockedError`` immediately and DNS for non-literals stays
@@ -55,8 +55,8 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
     ``socket_enabled`` is spliced in *before* the fake fixture (fixture setup
     follows this list), and only for tests that request one of the fake
-    fixtures: every other test keeps phcc's default, where creating a socket at
-    all is an error.
+    fixtures: every other test keeps the plugin's default, where creating a
+    socket at all is an error.
     """
     for item in items:
         fixturenames: list[str] = getattr(item, "fixturenames", [])
@@ -71,7 +71,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Load integrations from ``custom_components/`` in every test.
 
-    ``enable_custom_integrations`` is phcc's switch fixture; requesting it
+    ``enable_custom_integrations`` is the plugin's switch fixture; requesting it
     from an autouse fixture keeps every test file free of boilerplate.
     """
 

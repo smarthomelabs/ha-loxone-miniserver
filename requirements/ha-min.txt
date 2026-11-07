@@ -1,6 +1,13 @@
 # Home Assistant floor for the CI "min" matrix row (decision D2, default
-# 2026.11.0; see docs/decisions/B.1-ha-floor.md). pytest-homeassistant-custom-component
-# is pinned to the release that tracks the floor; it pulls the matching Home
-# Assistant in. When 2026.11.0 is final, bump phcc to the release that tracks
-# it and keep hacs.json "homeassistant" in step (the CI job asserts they agree).
-pytest-homeassistant-custom-component==0.13.375
+# 2026.11.0; see docs/decisions/B.1-ha-floor.md). Home Assistant's own test
+# plugin, pytest-homeassistant, publishes one version per Home Assistant
+# release and pins exactly that release, so the plugin line IS the floor pin.
+# Both lines carry the floor on purpose: homeassistant is spelled out so the
+# row stays exact even if a future plugin release stops pinning it. Keep both
+# equal to hacs.json "homeassistant" - the CI job asserts they agree - and move
+# all three together when the floor moves.
+# Never add pytest-homeassistant-custom-component back: it is discontinued
+# (2026-11-03), pins an older Home Assistant and ships overlapping `hass`
+# fixtures (docs/development.md "Test toolchain").
+pytest-homeassistant==2026.11.0
+homeassistant==2026.11.0

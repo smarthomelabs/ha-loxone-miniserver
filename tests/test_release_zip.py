@@ -89,7 +89,7 @@ async def test_extracted_copy_loads_as_a_custom_integration(
     # The loader takes custom integrations from ``custom_components`` packages
     # on sys.path (first directory holding the domain wins). Put the extracted
     # HACS layout first, drop the package import caches and the loader cache -
-    # the same switch phcc's enable_custom_integrations fixture uses - and
+    # the same switch the plugin's enable_custom_integrations fixture uses - and
     # Home Assistant sees the extracted copy. Nothing is mocked.
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
     monkeypatch.setattr(sys, "path", [str(tmp_path), *list(sys.path)])
