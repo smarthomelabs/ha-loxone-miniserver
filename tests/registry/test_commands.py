@@ -233,9 +233,9 @@ async def test_every_command_error_key_has_text(hass: HomeAssistant) -> None:
 
     for key in get_args(CommandErrorKey.__value__):
         assert f"component.{DOMAIN}.exceptions.{key}.message" in translations
-    locked = translations[f"component.{DOMAIN}.exceptions.control_locked.message"]
-    assert "{locked_by}" in locked
-    assert "{reason}" in locked
+    for holder in ("visualisation", "logic"):
+        assert "{reason}" in translations[f"component.{DOMAIN}.exceptions.control_locked_by_{holder}.message"]
+    assert "{" not in translations[f"component.{DOMAIN}.exceptions.control_locked.message"]
 
 
 async def test_a_read_only_control_is_refused_before_sending(
@@ -267,10 +267,13 @@ async def test_a_write_without_read_back_is_unverified_none(
 ) -> None:
     """``verify=False`` drops the command's read-back: the result says ``verified=None``, not False."""
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
+    signalled: list[tuple[Any, ...]] = []
+    async_dispatcher_connect(hass, signal_unverified(mock_config_entry.entry_id), lambda *args: signalled.append(args))
 
     await _turn(hass, "toggle")
 
     assert switch_for(HALL).results == [CommandResult(code=200, value="0", verified=None)]
+    assert signalled == []  # verified None is "not asked", not "not confirmed" (review M9)
 
 
 async def test_a_secured_control_is_written_with_the_code(

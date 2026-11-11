@@ -6,6 +6,7 @@ Real ``hass``, real service calls, the library's fake; the dummy rows of
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from typing import TYPE_CHECKING, Any
 
@@ -35,10 +36,14 @@ from tests.registry.conftest import (
     HALL,
     HALL_ACTIVE,
     HALL_LOCK,
+    KITCHEN,
     KITCHEN_CIRCUIT_POSITION,
     MODIFICATIONS,
     registered,
     state_of,
+)
+from tests.registry.conftest import (
+    DOWNLIGHT as DOWNLIGHT_UUID,
 )
 from tests.registry.dummy import DUMMY_PLATFORMS, DummyReading, DummyReadingDescription, is_on_from
 
@@ -190,7 +195,7 @@ async def test_lock_attributes_and_refused_write(
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """``jLocked`` 1 → ``locked_by`` visualisation; a write raises ``control_locked`` and sends nothing (§5)."""
+    """``jLocked`` 1 → ``locked_by`` visualisation; a write is refused naming the holder, nothing is sent (§5)."""
     await _load(hass, mock_config_entry, setup_integration)
 
     loxone_harness.push(HALL_LOCK, '{"locked":1,"reason":"x"}')
@@ -203,8 +208,8 @@ async def test_lock_attributes_and_refused_write(
     with pytest.raises(ServiceValidationError) as raised:
         await hass.services.async_call("switch", "turn_on", {"entity_id": SWITCH}, blocking=True)
 
-    assert raised.value.translation_key == "control_locked"
-    assert raised.value.translation_placeholders == {"locked_by": "visualisation", "reason": "x"}
+    assert raised.value.translation_key == "control_locked_by_visualisation"
+    assert raised.value.translation_placeholders == {"reason": "x"}
     assert not [sent for sent in loxone_harness.sent[sent_before:] if HALL in sent.command]
 
     loxone_harness.push(HALL_LOCK, "")
@@ -218,13 +223,17 @@ async def test_logic_lock_names_logic(
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """``locked`` 2 is a lock held by logic (``foundation.md`` §5, F#28)."""
+    """``locked`` 2 is a lock held by logic; the refusal says so in its own sentence (``foundation.md`` §5, F#28)."""
     await _load(hass, mock_config_entry, setup_integration)
 
-    loxone_harness.push(HALL_LOCK, '{"locked":2,"reason":"night"}')
+    loxone_harness.push(HALL_LOCK, '{"locked":2}')
     await wait_until(lambda: state_of(hass, SWITCH).attributes["locked"] is True)
 
     assert state_of(hass, SWITCH).attributes["locked_by"] == "logic"
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call("switch", "turn_on", {"entity_id": SWITCH}, blocking=True)
+    assert raised.value.translation_key == "control_locked_by_logic"
+    assert raised.value.translation_placeholders == {"reason": "-"}  # no reason given: never an empty quote
 
 
 async def test_a_read_only_control_gets_no_write_entity(
@@ -402,3 +411,66 @@ def _deploy_without(harness: MiniserverHarness, uuid: str) -> None:
     fake.config.structure_text = json.dumps(document)
     fake.set_last_modified("2026-03-03 03:03:03")
     harness.push(MODIFICATIONS, 1.0)
+
+
+async def test_late_entities_without_a_snapshot_value_or_a_parent(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A stream the snapshot lacks stays unknown; a sub-control whose parent is gone has no room or category."""
+    await _load(hass, mock_config_entry, setup_integration)
+    runtime = mock_config_entry.runtime_data
+    circuit = runtime.structure.all_controls[DOWNLIGHT_UUID]
+    controller = runtime.structure.all_controls[KITCHEN]
+    # Still in the structure (same file key), but its parent key names no control.
+    orphan = dataclasses.replace(circuit, uuid_action="orphan/AI9", parent="orphan")
+    description = DummyReadingDescription(
+        key="late",
+        name="Late",
+        state_keys=("position",),
+        unique_id_fn=lambda control: unique_ids.sub_control(control.uuid_action),
+        value_fn=is_on_from("position"),
+    )
+    late = [
+        DummyReading(mock_config_entry, circuit, description, device_control=controller),
+        DummyReading(mock_config_entry, orphan, description, device_control=controller),
+    ]
+
+    runtime.add_entities[Platform.BINARY_SENSOR](late)
+    await hass.async_block_till_done()
+
+    assert late[0].values == {}  # 8011 was never pushed, so the snapshot has no value for it
+    assert state_of(hass, late[0].entity_id).state == STATE_UNKNOWN
+    orphan_attributes = state_of(hass, late[1].entity_id).attributes
+    assert orphan_attributes["uuid"] == "orphan/AI9"  # available: the shared attributes are written
+    assert "room" not in orphan_attributes
+    assert "category" not in orphan_attributes
+
+
+async def test_a_platform_cannot_override_a_shared_attribute(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """``attrs_fn`` adds the platform's extras; the eight shared attributes always win (review M12)."""
+    await _load(hass, mock_config_entry, setup_integration)
+    runtime = mock_config_entry.runtime_data
+    hall = runtime.structure.all_controls[HALL]
+    description = DummyReadingDescription(
+        key="extras",
+        name="Extras",
+        state_keys=("active",),
+        unique_id_fn=lambda control: unique_ids.state(control.states["active"]),
+        attrs_fn=lambda _control, _values: {"uuid": "spoofed", "locked": True, "monitor": "Office"},
+    )
+
+    runtime.add_entities[Platform.BINARY_SENSOR](
+        [DummyReading(mock_config_entry, hall, description, device_control=hall)]
+    )
+    await hass.async_block_till_done()
+
+    attributes = state_of(hass, "binary_sensor.hallway_hall_light_extras").attributes
+    assert attributes["uuid"] == HALL
+    assert attributes["locked"] is False
+    assert attributes["monitor"] == "Office"

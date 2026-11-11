@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import pytest
+from aioloxone.controls import CONTROL_TYPES
+from aioloxone.controls.security import SmokeAlarm
 from aioloxone.structure import Control, parse_structure
 from custom_components.loxone_miniserver import unique_ids
 from custom_components.loxone_miniserver.unique_ids import (
@@ -259,3 +261,16 @@ def test_any_control_rows_exist() -> None:
         "-unsupported",
         "-link_{subentry_id}",
     }
+
+
+def test_every_smoke_detector_type_has_its_cause_ids() -> None:
+    """``binary_sensor.md`` §1: "SmokeAlarm (and the smoke-detector family)" carry ``-cause_<name>``.
+
+    Every library control type in that family (a ``SmokeAlarm`` class or a
+    subclass) must be a key of the new-id row, or B.13 cannot build its causes
+    without editing this module - a spec gap the table must close first.
+    """
+    family = {name for name, cls in CONTROL_TYPES.items() if issubclass(cls, SmokeAlarm)}
+
+    assert family
+    assert {control_type for suffix, control_type in NEW_SUFFIXES if suffix == "-cause_{name}"} == family

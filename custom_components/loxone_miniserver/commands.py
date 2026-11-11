@@ -20,7 +20,8 @@ Error translation matches **specific classes before their parents**
 ==============================  ==========================  ======================
 library error                   Home Assistant error        translation key
 ==============================  ==========================  ======================
-``LoxoneLockedError``           ``ServiceValidationError``  ``control_locked`` /
+``LoxoneLockedError``           ``ServiceValidationError``  ``control_locked_by_*`` /
+                                                            ``control_locked`` /
                                                             ``control_read_only``
 ``LoxoneArgumentError``         ``ServiceValidationError``  ``command_argument_invalid``
 ``LoxoneSecuredCodeError``      ``HomeAssistantError``      ``secured_code_wrong``
@@ -56,7 +57,7 @@ from aioloxone import (
     LoxoneTimeoutError,
     LoxoneUnsupportedError,
 )
-from aioloxone.structure import is_writable
+from aioloxone.structure import LockSource, is_writable
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util.signal_type import SignalType
@@ -73,12 +74,14 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-#: Every translation key a command can fail with (``strings/en/exceptions.json``).
+#: Every translation key a command can fail with (B.5's fragment ``strings/en/entry.json``).
 type CommandErrorKey = Literal[
     "command_argument_invalid",
     "command_failed",
     "command_timeout",
     "control_locked",
+    "control_locked_by_logic",
+    "control_locked_by_visualisation",
     "control_read_only",
     "not_connected",
     "secured_code_required",
@@ -114,10 +117,26 @@ def _error(key: CommandErrorKey, *, validation: bool = False, **fields: str) -> 
     return cls(translation_domain=DOMAIN, translation_key=key, translation_placeholders=fields)
 
 
+#: One translated sentence per lock holder (``foundation.md`` §5): the holder is
+#: part of the text, never an English enum value put into a translated sentence.
+_LOCK_KEYS: Final[dict[LockSource, CommandErrorKey]] = {
+    LockSource.VISU: "control_locked_by_visualisation",
+    LockSource.LOGIC: "control_locked_by_logic",
+}
+#: Shown when the Miniserver gave no reason text.
+NO_REASON: Final = "-"
+
+
 def _locked_error(entity: LoxoneEntity) -> HomeAssistantError:
-    """``control_locked`` naming the holder and the reason (``foundation.md`` §5)."""
+    """Name the lock holder and the reason; the generic ``control_locked`` when the holder is unknown.
+
+    The holder is unknown when the library refused a locked control before the
+    entity's own ``jLocked`` callback ran (the entity still reads unlocked).
+    """
     lock = entity.lock_state
-    return _error("control_locked", validation=True, locked_by=lock.locked.value, reason=lock.reason)
+    if (key := _LOCK_KEYS.get(lock.locked)) is None:
+        return _error("control_locked", validation=True)
+    return _error(key, validation=True, reason=lock.reason or NO_REASON)
 
 
 def translate_error(entity: LoxoneEntity, err: LoxoneError) -> HomeAssistantError:  # noqa: PLR0911 - one branch per contract error class

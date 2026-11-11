@@ -10,7 +10,13 @@
       "message": "The Miniserver did not answer the command in time. Check the connection to the Miniserver, then try again."
     },
     "control_locked": {
-      "message": "The control is locked by the {locked_by} and does not accept commands. Reason given: \"{reason}\". Unlock it in the Loxone app or in the Loxone Config program, then try again."
+      "message": "The control is locked and does not accept commands. Unlock it in the Loxone app or in the Loxone Config program, then try again."
+    },
+    "control_locked_by_logic": {
+      "message": "The control is locked by the Loxone Config program and does not accept commands (reason: {reason}). The lock is lifted by that program's logic."
+    },
+    "control_locked_by_visualisation": {
+      "message": "The control is locked in the Loxone visualisation and does not accept commands (reason: {reason}). Unlock it in the Loxone app, then try again."
     },
     "control_read_only": {
       "message": "The control is read-only for this user. Allow commands for it in Loxone Config, then try again."

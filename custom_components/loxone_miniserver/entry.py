@@ -69,7 +69,7 @@ from .const import (
     TOKEN_DATA_KEYS,
 )
 from .const import PLATFORMS as ALL_PLATFORMS
-from .devices import area_store_key, async_setup_control_devices, hub_device_info, miniserver_url
+from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info, miniserver_url
 from .exceptions import (
     AuthFailedError,
     AuthFailureKey,
@@ -195,7 +195,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     Home Assistant deletes it with the entry (``services-and-events.md`` §4).
     The entry's area record (``foundation.md`` §1.4) is deleted first.
     """
-    await Store[dict[str, object]](hass, 1, area_store_key(entry.entry_id)).async_remove()
+    await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)
         return
