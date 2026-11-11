@@ -19,9 +19,14 @@ A row answers two questions (WP-B.5 follow-up F1):
   applies to is *unmatched*, B.26's "unsupported" input.
 * **Is it wanted on this entry?** (:meth:`ControlSchema.wanted_by`) — the
   entry's options decide (``generate_lightcontroller_subcontrols``,
-  ``generate_scenes``, …), plus any deliberate exclusion of a supported control.
-  A row that applies but is not wanted builds nothing, and its control is
-  **not** unmatched: the type is supported, the owner switched it off.
+  ``generate_scenes``, …). A row that applies but is not wanted builds nothing,
+  and its control is **not** unmatched: the type is supported, the owner
+  switched it off.
+
+A third, structural answer sits between the two: :meth:`ControlSchema.excludes`
+(``exclude``) — a supported control the spec never builds through this row (a
+lighting controller's master). It is not unmatched either, and, unlike an
+option, it never sweeps a registry entry away.
 
 The entry-level plan built from both answers is
 :func:`.platform_setup.plan_entry`; every consumer reads that one plan.
@@ -58,12 +63,17 @@ class ControlSchema:
             (``None`` for a top-level control, or when the structure has no
             such parent): ``(control, parent) -> bool``. A control it refuses
             is not matched, so it is unmatched unless another row applies.
+        exclude: A structural exclusion of a control the row applies to,
+            ``(control, parent) -> bool``: the spec names it supported but never
+            built by this row (a lighting controller's master). It is not
+            unmatched, gets no entity, and an existing registry entry for it is
+            never removed by the option sweep.
         wanted: An entry-aware gate, ``(control, parent, options) -> bool``,
-            read with the entry's ``options``; ``None`` is always wanted. It
-            holds the entry's options and any deliberate exclusion the spec
-            names for a supported control (a lighting controller's master). A
-            control it refuses still matches (it is supported, not unmatched)
-            but gets no entity, and no device unless another row builds one.
+            read with the entry's ``options`` only; ``None`` is always wanted.
+            A control it refuses still matches (it is supported, not
+            unmatched) but gets no entity, and no device unless another row
+            builds one; the reload after the option changed removes what it
+            built before (:func:`.platform_setup.async_remove_unplanned`).
     """
 
     control_types: frozenset[str]
@@ -74,6 +84,7 @@ class ControlSchema:
     sub_controls: bool = False
     parent_predicate: Callable[[Control, Control | None], bool] | None = None
     wanted: Callable[[Control, Control | None, Mapping[str, Any]], bool] | None = None
+    exclude: Callable[[Control, Control | None], bool] | None = None
 
     def matches(self, control: Control, parent: Control | None = None) -> bool:
         """Whether this row applies to ``control`` (whose parent control is ``parent``).
@@ -94,6 +105,20 @@ class ControlSchema:
     def wanted_by(self, control: Control, parent: Control | None, options: Mapping[str, Any]) -> bool:
         """Whether the entry's ``options`` want this row's entity for ``control`` (``None`` gate: yes)."""
         return self.wanted is None or self.wanted(control, parent, options)
+
+    def excludes(self, control: Control, parent: Control | None) -> bool:
+        """Whether the spec never builds this row's entity for ``control`` (``None``: never excluded)."""
+        return self.exclude is not None and self.exclude(control, parent)
+
+
+def is_unmatched(control: Control, applying: Iterable[ControlSchema]) -> bool:
+    """Apply the one unmatched rule: a visualised control no row applies to.
+
+    A control with an empty type is "do not visualise" [D Structure File v17
+    p. 15] and is never unmatched. :func:`unmatched_controls` and the entry
+    plan (:attr:`.platform_setup.EntryPlan.unmatched`) both use this.
+    """
+    return control.visualised and not any(True for _ in applying)
 
 
 def parent_of(control: Control, structure: Structure) -> Control | None:
@@ -138,7 +163,7 @@ def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | 
     return [
         control
         for control in structure.all_controls.values()
-        if control.visualised and not any(schema.matches(control, parent_of(control, structure)) for schema in rows)
+        if is_unmatched(control, schemas_for(control, rows, parent=parent_of(control, structure)))
     ]
 
 
