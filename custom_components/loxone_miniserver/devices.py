@@ -1,28 +1,60 @@
-"""Device-registry shapes: the hub device (WP-B.3); WP-B.5 adds the control devices.
+"""Device-registry shapes and the area rule: the hub (WP-B.3), the control devices (WP-B.5).
 
 Every device info here is Home Assistant 2026.11's ``DeviceInfo`` **dataclass**,
 built with keyword fields and read with attributes, never a dict literal
 (``foundation.md`` §1.2). A field this module does not set reads ``UNDEFINED``
-and never reaches the registry.
+(which is truthy: test it with ``is UNDEFINED``) and never reaches the registry.
+
+**Device model (owner decision D13, I-D1 ruled 2026-11-05;
+``docs/decisions/B.5-device-model.md``).** One main device per control,
+``(loxone_miniserver, <uuidAction>)``, ``via_device_id`` the hub. A sub-control
+with no device of its own in the legacy record — a ``LightControllerV2`` circuit
+above all — **rides its parent control's device** and gets none: no child device
+is created and no ``ChildDeviceInfo`` is built here, because ``storage-layout.md``
+§2 lists no part that already has a device. Window-monitor contacts are one main
+device per contact (``binary_sensor.md`` §4). Lookups use
+``async_get_device_by_identifier`` only, and a device's entry is read as
+``DeviceEntry.config_entry_id``, never ``config_entries``.
+
+**Areas (``foundation.md`` §1.4).** ``suggested_area`` is never set — Home
+Assistant applies it unconditionally at creation, which would bypass the entry's
+``areas`` option. :func:`async_setup_control_devices` applies the room's area
+itself and remembers what it applied, per device, in an entry-scoped store
+written in the same pass.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from aioloxone.structure import MiniserverType, software_version_string
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.storage import Store
 from yarl import URL
 
 from .const import CONF_HOST, CONF_PORT, CONF_SSL, DEFAULT_SSL, DOMAIN, MANUFACTURER
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterable, Mapping
 
-    from aioloxone.structure import Structure
+    from aioloxone.structure import Control, Structure
     from aioloxone.transport import ApiKeyInfo
+    from homeassistant.const import Platform
+    from homeassistant.core import HomeAssistant
 
-    from .runtime import LoxoneConfigEntry
+    from .runtime import LoxoneConfigEntry, LoxoneRuntime
+
+#: The entry option that lets the area pass create an area for a room that has
+#: none (``storage-layout.md`` §1 new-keys table, default on). B.4 owns the key and
+#: its form step; this module only reads it. After B.4 merges, point this at B.4's
+#: ``const.py`` constant (same spelling).
+OPTION_AREAS: Final = "areas"
+DEFAULT_AREAS: Final = True
+
+#: The area record's store (``foundation.md`` §1.4): ``{"applied": {device id: area id}}``.
+AREA_STORE_VERSION: Final = 1
 
 #: The hub model when the type code names no known generation — never blank, so
 #: a taken-over user keeps a model on the device page (``foundation.md`` §1.2;
@@ -77,3 +109,143 @@ def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfig
         sw_version=software_version_string(probe.version),
         configuration_url=str(miniserver_url(entry.data)),
     )
+
+
+# ------------------------------------------------------------------ control devices
+
+
+class NamedPart(Protocol):
+    """A window-monitor contact as the binary-sensor platform (B.13) hands it over."""
+
+    @property
+    def uuid(self) -> str:
+        """The contact's own uuid — its device identifier value."""
+
+    @property
+    def name(self) -> str:
+        """The contact's name — its device name."""
+
+
+def device_control(control: Control, structure: Structure) -> Control:
+    """Return the control whose device an entity of ``control`` rides (I-D1, ``foundation.md`` §1.2).
+
+    A top-level control owns its device. A sub-control rides its parent's
+    device — a lighting-controller circuit is the controller's — so the parent
+    is returned; a sub-control whose parent is missing from the structure falls
+    back to itself rather than to no device.
+    """
+    if control.parent is None:
+        return control
+    parent = structure.all_controls.get(control.parent)
+    return control if parent is None else parent
+
+
+def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
+    """Return the main device of one control (``foundation.md`` §1.2).
+
+    Identifier ``(loxone_miniserver, <uuidAction>)`` (the value is frozen, the
+    namespace is this integration's), ``name`` the control's **own** name,
+    ``model`` the Loxone control type string, ``manufacturer`` Loxone,
+    ``via_device_id`` the hub. No ``suggested_area``, no serial, no connections.
+    Pass the control **whose device it is** (:func:`device_control`), never a
+    part riding on it.
+    """
+    return DeviceInfo(
+        identifiers={(DOMAIN, control.uuid_action)},
+        name=control.name,
+        manufacturer=MANUFACTURER,
+        model=control.type,
+        via_device_id=runtime.hub_device_id,
+    )
+
+
+def contact_device_info(contact: NamedPart, runtime: LoxoneRuntime, *, monitor: Control) -> DeviceInfo:
+    """Return the device of one window-monitor contact (``binary_sensor.md`` §4).
+
+    One main device per contact, keyed by the **contact's** uuid and named after
+    it — several monitors report the same contact, so a monitor-keyed device would
+    fragment. A contact that shares its uuid with a real control uses that
+    control's device instead. ``model`` is the reporting monitor's type (the
+    legacy devices stored ``WindowMonitor`` for "a window monitor and its parts",
+    ``storage-layout.md`` §2).
+    """
+    for control in runtime.structure.all_controls.values():
+        if contact.uuid in (control.uuid, control.uuid_action):
+            return control_device_info(device_control(control, runtime.structure), runtime)
+    return DeviceInfo(
+        identifiers={(DOMAIN, contact.uuid)},
+        name=contact.name,
+        manufacturer=MANUFACTURER,
+        model=monitor.type,
+        via_device_id=runtime.hub_device_id,
+    )
+
+
+def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id: str) -> bool:  # noqa: ARG001
+    """Answer the duplicate-uuid guard: may this entry build ``uid`` on ``platform``.
+
+    True today. WP-C.4 implements the guard of R8 §3 (guard 1: an id already
+    registered to *another* entry of this domain is skipped and raises the
+    ``duplicate_uuid_across_miniservers`` issue — a copied project).
+    """
+    return True
+
+
+async def async_setup_control_devices(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, controls: Iterable[Control]
+) -> None:
+    """Create the device of every control that gets an entity, then run the area pass.
+
+    Runs once per setup, after the hub device and before the platforms are
+    forwarded (``foundation.md`` §1.2/§3 order), so every entity names a device
+    that already exists and a riding entity can never create, rename or re-model
+    one. ``controls`` are device-owning controls (:func:`device_control`).
+    """
+    runtime = entry.runtime_data
+    registry = dr.async_get(hass)
+    store: Store[dict[str, dict[str, str]]] = Store(hass, AREA_STORE_VERSION, area_store_key(entry.entry_id))
+    record = ((await store.async_load()) or {}).get("applied", {})
+    changed = False
+    for control in controls:
+        device = registry.async_get_or_create_from_info(
+            config_entry_id=entry.entry_id, device_info=control_device_info(control, runtime)
+        )
+        changed |= _apply_room_area(hass, entry, registry, device, control, record)
+    if changed:
+        await store.async_save({"applied": record})
+
+
+def area_store_key(entry_id: str) -> str:
+    """Return the storage key of one entry's area record (``.storage/loxone_miniserver.areas.<entry id>``)."""
+    return f"{DOMAIN}.areas.{entry_id}"
+
+
+def _apply_room_area(  # noqa: PLR0913 - the registries and the record travel together
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    registry: dr.DeviceRegistry,
+    device: dr.DeviceEntry,
+    control: Control,
+    record: dict[str, str],
+) -> bool:
+    """``foundation.md`` §1.4 for one device; return whether the record changed.
+
+    * no area → the room's area (created only when the ``areas`` option allows);
+    * exactly what was last applied → the room is the truth again;
+    * anything else → an owner placed the device: never touched again.
+    """
+    if control.room is None or not control.room.name:
+        return False
+    if device.area_id is not None and record.get(device.id) != device.area_id:
+        return False
+    areas = ar.async_get(hass)
+    area = areas.async_get_area_by_name(control.room.name)
+    if area is None:
+        if not entry.options.get(OPTION_AREAS, DEFAULT_AREAS):
+            return False
+        area = areas.async_create(control.room.name)
+    if device.area_id == area.id and record.get(device.id) == area.id:
+        return False
+    registry.async_update_device(device.id, area_id=area.id)
+    record[device.id] = area.id
+    return True

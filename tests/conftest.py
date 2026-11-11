@@ -55,16 +55,17 @@ from custom_components.loxone_miniserver.const import (
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DOMAIN,
+    PLATFORMS,
 )
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import Platform
 from pytest_homeassistant.common import MockConfigEntry
 from yarl import URL
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Iterator
 
     import aiohttp
-    from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
 
 #: The fixtures that open a real listening socket and therefore need
@@ -122,6 +123,22 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             continue
         position = min(fixturenames.index(name) for name in requested)
         fixturenames.insert(position, "socket_enabled")
+
+
+#: Platforms whose Home Assistant component cannot be imported in this test venv:
+#: ``camera`` imports ``stream``, which needs ``numpy`` and ``av`` - component
+#: requirements the venv does not install, and adding a dependency is the owner's
+#: call (AGENTS.md "Never"). Production forwards every platform (``const.PLATFORMS``);
+#: the WP-B.5 report carries the owner question, and WP-B.22 lifts this.
+UNIMPORTABLE_PLATFORMS = frozenset({Platform.CAMERA})
+
+
+@pytest.fixture(autouse=True)
+def forward_importable_platforms() -> Iterator[list[Platform]]:
+    """Forward every platform but the unimportable ones in every test (``setup_integration`` may narrow it)."""
+    platforms = [platform for platform in PLATFORMS if platform not in UNIMPORTABLE_PLATFORMS]
+    with patch("custom_components.loxone_miniserver.entry.PLATFORMS", platforms):
+        yield platforms
 
 
 @pytest.fixture(autouse=True)

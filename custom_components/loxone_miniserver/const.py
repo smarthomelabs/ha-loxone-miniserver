@@ -72,3 +72,46 @@ TOKEN_DATA_KEYS: Final = frozenset(
 #: refuses a higher major version with a translated error.
 CONFIG_ENTRY_VERSION: Final = 1
 CONFIG_ENTRY_MINOR_VERSION: Final = 1
+
+# --- entity registry constants (WP-B.5) --------------------------------------------------
+# B.4 appends the option keys above this block's neighbours; B.5 owns only what follows
+# (README §2: ``const.py`` is split between the two packages, append-only).
+
+#: Every platform an entry forwards (README §2). ``lock`` and ``valve`` ship with empty
+#: schema tables; B.24 decides what, if anything, they carry (``lock.md``, ``valve.md``).
+PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
+    ha_const.Platform.ALARM_CONTROL_PANEL,
+    ha_const.Platform.BINARY_SENSOR,
+    ha_const.Platform.BUTTON,
+    ha_const.Platform.CAMERA,
+    ha_const.Platform.CLIMATE,
+    ha_const.Platform.COVER,
+    ha_const.Platform.EVENT,
+    ha_const.Platform.FAN,
+    ha_const.Platform.IMAGE,
+    ha_const.Platform.LIGHT,
+    ha_const.Platform.LOCK,
+    ha_const.Platform.MEDIA_PLAYER,
+    ha_const.Platform.NUMBER,
+    ha_const.Platform.SCENE,
+    ha_const.Platform.SELECT,
+    ha_const.Platform.SENSOR,
+    ha_const.Platform.SWITCH,
+    ha_const.Platform.TEXT,
+    ha_const.Platform.VALVE,
+    ha_const.Platform.WEATHER,
+)
+
+#: The Loxone state name every lockable control carries its lock in (``foundation.md`` §5,
+#: [D] Structure File v17 "locking of controls"); every entity subscribes to it.
+STATE_LOCKED: Final = "jLocked"
+
+#: The shared attributes of ``foundation.md`` §8 — those eight, no less, on every entity.
+ATTR_UUID: Final = "uuid"
+ATTR_DEVICE_TYPE: Final = "device_type"
+ATTR_STATE_UUID: Final = "state_uuid"
+ATTR_ROOM: Final = "room"
+ATTR_CATEGORY: Final = "category"
+ATTR_LOCKED: Final = "locked"
+ATTR_LOCKED_BY: Final = "locked_by"
+ATTR_LOCK_REASON: Final = "lock_reason"
