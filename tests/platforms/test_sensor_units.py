@@ -50,6 +50,13 @@ FAHRENHEIT = MsInfo(temp_unit=TemperatureUnit.FAHRENHEIT)
         ("%.0f l", "Water Counter", units.SensorFormat("L", D.WATER, S.TOTAL_INCREASING, 0)),
         ("%.0f l", "Tank Level", units.SensorFormat("L", None, S.MEASUREMENT, 0)),
         ("%.3f m3", "Cistern Total", units.SensorFormat("m³", D.WATER, S.TOTAL_INCREASING, 3)),
+        # only the first token is the unit; a label after it is never one (§1, §12)
+        ("%.0f Zone A", "", units.SensorFormat(None, None, S.MEASUREMENT, 0)),
+        ("%.1f °C Zone A", "", units.SensorFormat("°C", D.TEMPERATURE, S.MEASUREMENT, 1)),
+        ("%.0f Fenster W", "", units.SensorFormat(None, None, S.MEASUREMENT, 0)),
+        # a bare F / C token is a temperature (foundation.md §6)
+        ("%.1f F", "", units.SensorFormat("°F", D.TEMPERATURE, S.MEASUREMENT, 1)),
+        ("%.1f C", "", units.SensorFormat("°C", D.TEMPERATURE, S.MEASUREMENT, 1)),
         # unmapped tokens and label-only suffixes: no unit, no class, still a number
         ("%.3f€/kWh", "", units.SensorFormat(None, None, S.MEASUREMENT, 3)),
         ("%.0f Fenster offen", "", units.SensorFormat(None, None, S.MEASUREMENT, 0)),
@@ -90,3 +97,29 @@ def test_every_row_is_legal_for_home_assistant() -> None:
         assert S.MEASUREMENT in DEVICE_CLASS_STATE_CLASSES[row.device_class], token
     assert units.UnitRow("kWh", units.Split.COUNTER).unit in DEVICE_CLASS_UNITS[D.ENERGY]
     assert S.MEASUREMENT not in DEVICE_CLASS_STATE_CLASSES[D.ENERGY]  # why a counter word is needed
+
+
+def test_a_bare_f_agrees_with_the_temperature_helper() -> None:
+    """``classify_format`` and ``temperature`` give the same answer for a bare ``F`` / ``C`` (§6)."""
+    celsius = MsInfo(temp_unit=TemperatureUnit.CELSIUS)
+    for lox_format in ("%.1f F", "%.1f C"):
+        assert units.classify_format(lox_format, celsius) == units.temperature(celsius, lox_format)
+        assert units.classify_format(lox_format, FAHRENHEIT) == units.temperature(FAHRENHEIT, lox_format)
+
+
+@pytest.mark.parametrize("name", ["Luftfeuchte Lüftung", "Akku Ventilation", "CO2 Ventilation"])
+def test_fixed_unit_readings_take_no_wording_from_the_parent(name: str) -> None:
+    """Ventilation presence/absence limits are class none whatever the unit is called (``sensor.md`` §2.8)."""
+    from aioloxone.structure import Control, Structure
+    from custom_components.loxone_miniserver import sensor
+
+    control = Control(uuid="00000000-0000-0000-0000000000000001", name=name, type="Ventilation")
+    keys = {"presence_minimum", "presence_maximum", "absence_minimum", "absence_maximum"}
+    rows = [row for row in sensor.SCHEMAS if row.description.key in keys]
+    assert len(rows) == len(keys)
+    for row in rows:
+        assert isinstance(row.description, sensor.LoxoneSensorDescription)
+        format_fn = row.description.format_fn
+        assert format_fn is not None
+        found = format_fn(control, Structure())
+        assert (found.native_unit, found.device_class) == ("%", None), row.description.key

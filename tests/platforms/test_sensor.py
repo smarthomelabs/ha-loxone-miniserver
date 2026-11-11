@@ -29,14 +29,16 @@ import asyncio
 import json
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
 from aioloxone.contract import SessionStats
+from aioloxone.controls.system import MessageCenter
 from aioloxone.structure import REDACTION
 from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import sensor
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.window_contacts import monitored_contacts
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
     MATCH_ALL,
@@ -475,6 +477,7 @@ async def test_window_positions_ride_the_contact_devices(
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """One ``<contact uuid>-state`` enum per contact, on the contact's own device; each contact once (§4)."""
     await _set_up(hass, mock_config_entry, setup_integration)
@@ -491,8 +494,12 @@ async def test_window_positions_ride_the_contact_devices(
     assert _registered(hass, kitchen).device_id == device.id
     assert (device.name, device.model) == ("Kitchen Window", "WindowMonitor")
     assert device.identifiers == {(DOMAIN, KITCHEN_WINDOW)}
-    # the central monitor re-reports the kitchen window: it builds no second entity
+    # the central monitor re-reports the kitchen window: it builds no second entity, and none is dropped
     assert er.async_get(hass).async_get_entity_id("sensor", DOMAIN, GARAGE_DOOR + "-state") is None
+    reported = [item.contact.uuid for item in monitored_contacts(mock_config_entry.runtime_data.structure)]
+    assert reported == [KITCHEN_WINDOW, BATH_WINDOW]
+    assert "already exists" not in caplog.text
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
     loxone_harness.push_text(CENTRAL_STATES, "1")
     await _barrier(hass, loxone_harness)
     assert _state(hass, kitchen).state == "open"
@@ -568,6 +575,9 @@ async def test_tracker_entries(
     assert _state(hass, DOOR_LOG).state == "Door opened, Door closed"
     empty = await _push(hass, loxone_harness, DOOR_LOG, DOOR_LOG_ENTRIES, "")
     assert (empty.state, empty.attributes["count"]) == ("", 0)
+    long = await _push(hass, loxone_harness, DOOR_LOG, DOOR_LOG_ENTRIES, "|".join(["x" * 50] * 10))
+    assert len(long.state) == sensor.MAX_TEXT_LENGTH  # the readable list, bounded (§3, §4)
+    assert long.attributes["count"] == 10  # the attribute keeps every entry
 
 
 async def test_a_nested_tracker_rides_its_parent(
@@ -775,23 +785,129 @@ async def test_the_message_centre_never_polls(
     assert _state(hass, MESSAGE_CENTER).state == STATE_UNKNOWN
 
 
+def _entries_sent(harness: MiniserverHarness) -> int:
+    """How many ``getEntries`` requests reached the device (answered by a fault or the handler)."""
+    return sum(1 for sent in harness.sent if f"{MESSAGE_CENTER}/getEntries" in sent.command)
+
+
+def _answer_entries(fake: FakeMiniserver, payload: dict[str, Any]) -> None:
+    """Answer ``getEntries`` at once with ``payload``."""
+
+    def handler(_command: str, _args: tuple[str, ...], _fake: Any) -> str:
+        return json.dumps(payload)
+
+    fake.add_handler(f"jdev/sps/io/{MESSAGE_CENTER}/getEntries", handler)
+
+
 async def test_a_failed_entries_request_keeps_the_previous_status(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """A refused request changes nothing; the next ``changed`` asks again (§7)."""
+    """A refused request changes nothing and is not retried on its own; the next ``changed`` asks again (§7)."""
     from aioloxone.testing import Fault
 
+    _answer_entries(loxone_harness.fake, ENTRIES)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
+    await wait_until(lambda: _state(hass, MESSAGE_CENTER).state == "error")
+    assert _entries_sent(loxone_harness) == 1
+
+    loxone_harness.inject(Fault.LL_CODE_477, route=f"jdev/sps/io/{MESSAGE_CENTER}/getEntries")
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 200.0)
+    await wait_until(lambda: _entries_sent(loxone_harness) == 2)
+    await asyncio.sleep(0.2)
+    await _barrier(hass, loxone_harness)
+
+    assert _entries_sent(loxone_harness) == 2  # refused once, no retry loop
+    assert _state(hass, MESSAGE_CENTER).state == "error"  # the previous status stands
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 300.0)
+    await wait_until(lambda: _entries_sent(loxone_harness) == 3)  # the next change asks again
+    await asyncio.sleep(0.2)
+    assert _entries_sent(loxone_harness) == 3
+
+
+async def test_a_failed_request_still_fetches_a_newer_change(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A request refused while a newer ``changed`` arrived: exactly one request for the newest value follows (§7)."""
+    from aioloxone.testing import Fault
+
+    _answer_entries(loxone_harness.fake, ENTRIES)
     await _set_up(hass, mock_config_entry, setup_integration)
     loxone_harness.inject(Fault.LL_CODE_477, route=f"jdev/sps/io/{MESSAGE_CENTER}/getEntries")
+    loxone_harness.inject(Fault.REPLY_DELAY, seconds=0.5)  # the refusal arrives late ...
 
     loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
-    await wait_until(lambda: any("getEntries" in sent.command for sent in loxone_harness.sent))
-    await asyncio.sleep(0.1)
+    await wait_until(lambda: _entries_sent(loxone_harness) == 1)
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 200.0)  # ... after a newer change
+    await _barrier(hass, loxone_harness)
+    loxone_harness.clear_faults()
+    await wait_until(lambda: _state(hass, MESSAGE_CENTER).state == "error")
+    await asyncio.sleep(0.2)
 
-    assert _state(hass, MESSAGE_CENTER).state == STATE_UNKNOWN
+    assert _entries_sent(loxone_harness) == 2
+
+
+async def test_an_identical_changed_sends_no_fetch(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A re-pushed ``changed`` that did not move (a reconnect's initial table) asks for nothing (§7)."""
+    _answer_entries(loxone_harness.fake, ENTRIES)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
+    await wait_until(lambda: _state(hass, MESSAGE_CENTER).state == "error")
+
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
+    await _barrier(hass, loxone_harness)
+    await asyncio.sleep(0.2)
+
+    assert _entries_sent(loxone_harness) == 1
+
+
+async def test_a_removed_message_centre_cancels_its_fetch_and_a_new_one_seeds(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Removal mid-request cancels the fetch cleanly; a sensor added later fetches from the snapshot (§7)."""
+    replies: list[asyncio.Event] = []
+    seen = _entries_handler(loxone_harness.fake, replies, ENTRIES)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    entity_id = _entity_id(hass, MESSAGE_CENTER)
+    old = cast("sensor.LoxoneMessageCenterSensor", _entity(hass, MESSAGE_CENTER))
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
+    await wait_until(lambda: len(seen) == 1)
+    task = old._task  # noqa: SLF001 - the in-flight fetch is what removal must stop
+
+    er.async_get(hass).async_remove(entity_id)
+    await hass.async_block_till_done()
+    replies[0].set()
+    await asyncio.sleep(0.2)
+
+    assert task is not None
+    assert task.cancelled()
+    assert hass.states.get(entity_id) is None
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+
+    # a message-centre sensor added after the stream started (B.25's path) seeds from the snapshot
+    runtime = mock_config_entry.runtime_data
+    block = MessageCenter.all_from_structure(runtime.structure)[0]
+    runtime.add_entities[Platform.SENSOR](
+        [sensor.LoxoneMessageCenterSensor(mock_config_entry, sensor.MESSAGE_CENTER, block)]
+    )
+    await wait_until(lambda: len(seen) == 2)  # no new push: the seeded ``changed`` asked
+    replies[1].set()
+    await wait_until(lambda: _state(hass, MESSAGE_CENTER).state == "error")
 
 
 # ------------------------------------------------------------------- §8 hub diagnostics
