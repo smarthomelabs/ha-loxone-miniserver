@@ -26,7 +26,7 @@
   "docs-installation-parameters": {"flipped_by": "WP-C.9", "notes": ""},
   "entity-unavailable": {"flipped_by": "WP-B.5", "notes": "", "evidence": []},
   "integration-owner": {"flipped_by": "WP-B.2 (done here)", "notes": "codeowners from WP-B.1"},
-  "log-when-unavailable": {"flipped_by": "WP-B.3", "notes": "info once on loss, once on recovery", "evidence": []},
+  "log-when-unavailable": {"flipped_by": "WP-B.3", "notes": "info once on loss, once on recovery", "evidence": ["tests/test_runtime.py::test_connection_loss_and_recovery_flip_availability_and_log_once_each"]},
   "parallel-updates": {"flipped_by": "WP-B.5", "notes": "stubs define it; platform WPs keep it"},
   "reauthentication-flow": {"flipped_by": "WP-B.4", "notes": "", "evidence": []},
   "test-coverage": {"flipped_by": "WP-B.30", "notes": "every module above 95 %"},
@@ -51,7 +51,7 @@
   "reconfiguration-flow": {"flipped_by": "WP-B.4", "notes": ""},
   "repair-issues": {"flipped_by": "WP-B.29", "notes": "config_entry_id= on every issue", "evidence": []},
   "stale-devices": {"flipped_by": "WP-B.25", "notes": "", "evidence": []},
-  "async-dependency": {"flipped_by": "WP-B.3", "notes": "", "evidence": []},
+  "async-dependency": {"flipped_by": "WP-B.3", "notes": "aioloxone is asyncio-only; the session runs on the event loop", "evidence": ["tests/test_runtime.py::test_runtime_data_is_the_typed_runtime"]},
   "inject-websession": {"flipped_by": "WP-B.3", "notes": "HA session for HTTP and websocket"},
   "strict-typing": {"flipped_by": "WP-B.30", "notes": "mypy strict in CI, aioloxone ships py.typed"}
 }
