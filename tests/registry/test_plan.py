@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
 from aioloxone.structure import Structure, parse_structure
 from custom_components.loxone_miniserver import light, platform_setup, registry
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.platform_setup import plan_entities
+from custom_components.loxone_miniserver.platform_setup import EntryPlan, plan_entities
+from custom_components.loxone_miniserver.runtime import LoxoneRuntime
+from homeassistant.const import Platform
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from tests.registry import dummy
@@ -23,6 +25,7 @@ from tests.registry.conftest import DIMMER, DOWNLIGHT, HALL, KITCHEN, KITCHEN_CI
 
 if TYPE_CHECKING:
     from aioloxone.structure import Control
+    from aioloxone.transport import MiniserverClient
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import Loxapp3With, SetupIntegration
@@ -222,3 +225,14 @@ async def test_a_refused_unique_id_gets_no_entity_and_no_device(
     assert DIMMER not in _devices(hass, mock_config_entry)
     unplanned = mock_config_entry.runtime_data.plan.unplanned
     assert [item.control.uuid for item in unplanned if item.schema is GATED_LIGHT] == [DIMMER]
+
+
+def test_a_runtime_starts_with_an_empty_plan(structure: Structure) -> None:
+    """Until the setup plans the entry, ``runtime.plan`` builds nothing (a runtime made elsewhere stays valid)."""
+    runtime = LoxoneRuntime(
+        session=cast("MiniserverClient", None), structure=structure, hub_device_id="hub", serial="serial"
+    )
+
+    assert runtime.plan == EntryPlan()
+    assert runtime.plan.for_platform(Platform.LIGHT) == []
+    assert runtime.plan.device_controls() == []
