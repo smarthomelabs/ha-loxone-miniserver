@@ -101,6 +101,22 @@
       }
     }
   },
+  "entity": {
+    "switch": {
+      "comfort_override": {
+        "name": "Comfort override"
+      },
+      "mute": {
+        "name": "Mute"
+      },
+      "presence_detection": {
+        "name": "Presence"
+      },
+      "presence_simulation": {
+        "name": "Presence"
+      }
+    }
+  },
   "exceptions": {
     "cannot_connect": {
       "message": "Could not connect to the Miniserver. Home Assistant keeps retrying in the background."
@@ -143,6 +159,9 @@
     },
     "secured_code_wrong": {
       "message": "The Miniserver refused the visualisation password. Enter the correct code and try again."
+    },
+    "timed_switch_kind_unknown": {
+      "message": "This timed switch does not publish \"{detail}\", so it is unknown whether it is a stairwell light or a comfort switch. Nothing was sent: on a comfort switch the stairwell command turns the light off."
     },
     "unknown_entry_version": {
       "message": "This Miniserver entry was saved by a newer version of the integration (entry version {version}). Update the integration, or remove and add the Miniserver again."

@@ -247,7 +247,9 @@
     "cat": "00000000-0000-0000-0000000000000202",
     "defaultRating": 0,
     "isSecured": false,
-    "details": {},
+    "details": {
+      "presence": 3
+    },
     "states": {
       "playState": "00000000-0000-0000-000000000000ae02",
       "serverState": "00000000-0000-0000-000000000000ae03",

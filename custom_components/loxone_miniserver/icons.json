@@ -1,1 +1,30 @@
-{}
+{
+  "entity": {
+    "switch": {
+      "comfort_override": {
+        "default": "mdi:thermometer-auto",
+        "state": {
+          "on": "mdi:sofa"
+        }
+      },
+      "mute": {
+        "default": "mdi:bell-ring",
+        "state": {
+          "on": "mdi:bell-off"
+        }
+      },
+      "presence_detection": {
+        "default": "mdi:motion-sensor-off",
+        "state": {
+          "on": "mdi:motion-sensor"
+        }
+      },
+      "presence_simulation": {
+        "default": "mdi:home-outline",
+        "state": {
+          "on": "mdi:home-account"
+        }
+      }
+    }
+  }
+}
