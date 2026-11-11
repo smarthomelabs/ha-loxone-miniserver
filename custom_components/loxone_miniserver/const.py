@@ -72,3 +72,43 @@ TOKEN_DATA_KEYS: Final = frozenset(
 #: refuses a higher major version with a translated error.
 CONFIG_ENTRY_VERSION: Final = 1
 CONFIG_ENTRY_MINOR_VERSION: Final = 1
+
+# --- config flow and options (WP-B.4) ------------------------------------------------------
+# B.4 creates every option key and every options-flow step up front
+# (``storage-layout.md`` §1 "Options a takeover carries over", ownership K-43/K-53);
+# later packages read their key and never add one here.
+
+#: The Miniserver's plain HTTP port when the user names none.
+DEFAULT_PORT: Final = 80
+
+#: One light per lighting-controller circuit (read by WP-B.6, ``light.md`` §1);
+#: carried over by a takeover; a missing key means off.
+CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = "generate_lightcontroller_subcontrols"
+DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = False
+#: Scene entities for lighting moods (read by WP-B.7, ``scene.md`` §1); carried over.
+CONF_GENERATE_SCENES: Final = "generate_scenes"
+DEFAULT_GENERATE_SCENES: Final = True
+#: What a secured alarm asks for (read by WP-B.20); carried over; default per D14.
+CONF_ALARM_CODE_FORMAT: Final = "alarm_code_format"
+ALARM_CODE_FORMAT_TEXT: Final = "text"
+ALARM_CODE_FORMAT_NUMBER: Final = "number"
+ALARM_CODE_FORMATS: Final = (ALARM_CODE_FORMAT_TEXT, ALARM_CODE_FORMAT_NUMBER)
+DEFAULT_ALARM_CODE_FORMAT: Final = ALARM_CODE_FORMAT_TEXT
+#: The room-controller operating mode an HVAC ``auto`` write sends (read by WP-B.9,
+#: ``climate.md`` §1.1): one of the three automatic codes 0, 1, 2 [D p. 73-74].
+CONF_CLIMATE_AUTO_MODE: Final = "climate_auto_mode"
+CLIMATE_AUTO_MODES: Final = (0, 1, 2)
+DEFAULT_CLIMATE_AUTO_MODE: Final = 0
+#: Seconds of the ventilation ``setTimer`` speed override (read by WP-B.10,
+#: ``fan.md`` §2; 3600 is the interval ``F#3`` observed).
+CONF_FAN_OVERRIDE_DURATION: Final = "fan_override_duration"
+DEFAULT_FAN_OVERRIDE_DURATION: Final = 3600
+#: The ``areas`` options step: create a Home Assistant area for a Loxone room
+#: that has none (``foundation.md`` §1.4, ``services-and-events.md`` §1).
+CONF_CREATE_AREAS: Final = "create_areas"
+DEFAULT_CREATE_AREAS: Final = True
+#: Declared here, rendered by their own packages' steps, never by WP-B.4:
+#: keep firing the legacy events for a taken-over entry (WP-C.6, D11) …
+CONF_LEGACY_COMPAT: Final = "legacy_compat"
+#: … and the selective-import exclusions (WP-B.26, D18; default: nothing excluded).
+CONF_EXCLUDED: Final = "excluded"
