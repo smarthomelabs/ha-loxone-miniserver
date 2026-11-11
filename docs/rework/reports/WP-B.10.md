@@ -44,34 +44,24 @@ No AI attribution trailer, no `Signed-off-by`. No protected file touched.
 
 ## 2. Parity
 
+*(Revised in review round 1, §10: the first round's added oracle record and
+`declared_exceptions/fan.yaml` were removed.)*
+
 | Unique id (frozen) | Domain | Entity id | State |
 |---|---|---|---|
-| `…ab01` (`<uuidAction>`) | fan | `fan.hallway_ventilation` | **produced**, every field matches |
-| `…ab02` (`presence` state uuid) | fan (legacy) | `fan.hallway_ventilation_presence` | **declared exception** — not produced on the fan platform |
-| `…ab02` | binary_sensor | `binary_sensor.hallway_ventilation_presence` | still pending in `pending/binary_sensor.txt` (B.13) |
+| `…ab01` (`<uuidAction>`) | fan | `fan.hallway_ventilation` | **produced**, every field matches; `pending/fan.txt` deleted |
+| `…ab02` (`presence` state uuid) | binary_sensor | `binary_sensor.hallway_ventilation_presence` | still pending in `pending/binary_sensor.txt` (B.13); not built on the fan platform (tested) |
 
-The declared-exception entry (`tests/parity/declared_exceptions/fan.yaml`):
-
-```yaml
-"00000000-0000-0000-000000000000ab02":
-  legacy_entity_id: fan.hallway_ventilation_presence
-  reason: <the presence input is a digital reading, not a fan; rebuilt as binary_sensor under the same unique id, so the domain changes and a registry move cannot keep the fan.* id>
-  replacement: binary_sensor (WP-B.13, binary_sensor.md §1/§3), same unique id
-  evidence: "[I] storage-layout.md §3 (ventilation presence paragraph), fan.md §5; installs holding it: LC-I.F7-2"
-  owner: WP-B.10
-  decision: docs/decisions/B.10-ventilation-model.md
-```
-
-It carries the prompt's fields (`legacy_entity_id`, `reason`, `replacement`; the
-key is the `unique_id`) **and** the four `tests/parity/checks.py` requires
-(`reason`, `evidence`, `owner`, `decision`).
-
-**Deviation, needed for the scaffold:** the snapshot held no `fan` record for the
-presence — B.5 rendered only its new `binary_sensor` record — and
-`checks.file_problems()` refuses a declared id that is not a record of that file
-stem. So `gen_entity_names.py` gains one rule, citing `storage-layout.md` §3's
-ventilation presence paragraph, that renders the legacy `fan` record; the
-regenerated snapshot has exactly that one record more (`--check` passes).
+**Parity exception (report and ADR §8, not the oracle):** a very old legacy
+version may have left a `fan.*` ventilation-presence entity id whose unique id is
+the `presence` state uuid. `storage-layout.md` §3 says that id has no registry
+data and is "a parity exception in B.10's report, not a registry move". It is
+therefore **not** a record of `tests/snapshots/entity_names.json` and has no
+`declared_exceptions` entry: nobody has recorded such a registry entry's name,
+flags or entity id. Gated on **`LC-I.F7-2`**: if the owner's legacy registry dump
+shows one, the takeover lists it as "not continued" (a move cannot change the
+domain), and a declared-exception entry with the *recorded* values may follow only
+after a reviewed amendment of `storage-layout.md` §3.
 
 ## 3. Verification
 
@@ -212,23 +202,73 @@ Out-of-scope findings (not in the diff):
 
 ## 9. Owner live checks (after merge; these **write** — never run by an agent)
 
-Full steps are in `LIVE-CHECKS.md`; in short, on the house's Ventilation with
-debug logging on:
+The full procedures are in `LIVE-CHECKS.md` (rewritten in review round 1): the
+`LC-R.5a-3` entry and the `## WP-B.10 — fan` section (the integration side of
+`LC-A.11-6`). Both start with a read-only baseline (`speed`, `mode`,
+`activeTimerProfile`, `overwriteUntil`, `ventReason`, and the override-duration
+option), switch debug logging on, and end with a restore to exactly that baseline
+(the option to its recorded value, a running profile re-selected) and logging off.
 
-1. **`LC-R.5a-3` — durable stop.** Read-only baseline of `speed`,
-   `activeTimerProfile` (−2), `overwriteUntil` (0), `ventReason`, `mode`. Set the
-   override duration option to 300 s. `fan.set_percentage` 0 → log shows
-   `setTimer/300/0/<mode>/-1`; read back speed 0, −1, `overwriteUntil` ≈ now+300,
-   `ventReason` 7; note whether the unit physically stops and what the app shows.
-   **Wait 330 s**: −2, 0, speed back at the automatic level. Then 40 % and preset
-   "Automatic" → `setTimer/0`, −2/0 at once, unit still running? If the app has an
-   off/stop control, use it once and record the five states (`ventReason` 4?).
-   Restore 3600 s.
-2. **`LC-A.11-6` — profile selection** (library row). Counts only from the
-   structure (profiles, `speed.enabled` false ones, interval/speed/modes/defaultMode).
-   Check `preset_modes` = "Automatic" + profiles in index order. Select the index-0
-   profile → `setTimer/{interval}/{speed}/{defaultMode}/0`; read back
-   `activeTimerProfile` 0 (fan preset shows it), speed, `overwriteUntil` ≈
-   now+interval, whether `mode` changed. Select a `speed.enabled: false` profile
-   (if any): does speed move? End with "Automatic" (−2, 0) — no need to wait out a
-   profile's interval.
+1. **`LC-R.5a-3` — durable stop.** Option to 300 s; `fan.set_percentage` 0 →
+   `setTimer/300/0/<baseline mode>/-1`, read back speed 0, −1, `overwriteUntil` ≈
+   now+300, `ventReason` 7, and whether the unit physically stops; **wait 330 s**
+   for the revert; 40 % then "Automatic" (`setTimer/0`). Only if the app has its own
+   stop: use it once, record, **undo it in the app**, then "Automatic", then compare
+   with the baseline. `ventReason` 4 is the wired St input and is not expected.
+2. **`LC-A.11-6` — profile selection.** Flag (and never select) any profile with
+   interval ≤ 0, no `defaultMode` or no `speed.value`; check `preset_modes`; select
+   index 0 → `setTimer/{interval}/{speed}/{defaultMode}/0` and read back; a
+   `speed.enabled: false` profile if any; restore with "Automatic" and check `speed`
+   and `mode` against the baseline.
+
+## 10. Review round 1 (2026-11-11)
+
+The review (verdict CHANGES) was addressed with new commits on top of `a9de882`;
+no history was rewritten.
+
+| Commit | What |
+|---|---|
+| `20708ef` | `git merge main` (`437327f`: F1 options-aware planning, B.11 core sensors). Resolved: `docs/integration.md` keeps the fan row and B.11's sensor row; the generated JSONs re-run through `build_strings.py`; `test_registry.py` is `cover + fan + light + sensor + switch` with main's parent-aware `schemas_for` and `matched == lights \| switches \| sensors`; `dummy.py` keeps the cover/sensor blanking and adds fan. CHANGELOG auto-merged with every entry kept. The fan row uses only `ControlSchema` defaults beyond type, platform, description and class, so F1's `wanted`/`exclude`/`parent_predicate` leave it planned as before (all fan and parity tests pass on the merged tree). |
+| `226d3a7` | Item 1: removed the generator rule, its `entity_names.json` record and `declared_exceptions/fan.yaml`; the fan-domain presence is a report/ADR parity exception gated on `LC-I.F7-2` (§2 above, ADR §8). CHANGELOG softened ("an old `fan.…` presence entity id, where one survives, is not continued"). |
+| `74ae9c5` | Items 4-7 and the non-blocking pin: `preset_labels` reserves every installer name and grows a fallback until it is free; `override_seconds` clamps to 60 … 86 400 s (bounds moved to `const.py`, shared with the options form); incomplete profiles are **refused with a translated reason, not hidden** (`ventilation_profile_incomplete`, placeholders `profile`, `detail`) — the profile is the installer's and the app may run it, so the fan must still show it as the active preset; `PARALLEL_UPDATES == 1` pinned. |
+| `8955d9c` | Items 2 and 3: `LC-R.5a-3` body rewritten as one procedure (right states, `fan.md` §4/§6, baseline before any write, logging on/off, undo for the app's stop then "Automatic" then a baseline check, option restored to its recorded value, no `ventReason` 4 expectation); the `LC-A.11-6` integration steps gain a baseline, never select a flagged profile (interval ≤ 0, no `defaultMode`, no `speed.value`), and restore `speed`/`mode`. ADR §1, §3, §5, §8 updated. |
+| this | report |
+
+**Library pin:** library `main` moved to `b5c8bbb` (WP-A.15b, anonymiser and CLI
+only; no control module changed); the detached worktree was moved there and every
+gate below re-run. Step 0 is green at `b5c8bbb`.
+
+**Verification (round 1, on the merged tree):**
+
+| Command | Result |
+|---|---|
+| `scripts/check-aioloxone-ref.sh` | OK, `b5c8bbb` == library `main` |
+| `uv run --frozen pytest -q` | **653 passed, 11 skipped** (180 snapshots) |
+| ruff check / ruff format --check | clean (101 files) |
+| mypy | no issues in 102 files |
+| `build_strings.py --check`, `gen_entity_names.py --check` | up to date |
+| `check_coverage.py` | gate passed (46 modules); **`fan.py` 100 %** |
+| `prek run --all-files` | all hooks pass (one earlier run failed `tests/registry/test_commands.py:118`, a caplog count in a main-owned test, while the floor suite ran in parallel; re-run alone: prek green, and the module passed 3/3 times) |
+| floor `pytest-ha202611` (HA 2026.11.0), ref-checked `--path ../aioloxone` | **653 passed, 11 skipped** |
+
+**Mutations (round 1),** each applied to `fan.py`, `tests/platforms/test_fan.py` run:
+
+| Defect | Killed by |
+|---|---|
+| R1 `is_on` also on when `activeTimerProfile` is reported (reviewer M1b) | `test_automatic_at_zero_percent_is_off` |
+| R2 `is_on` also on when a preset is active (reviewer M11) | `test_automatic_at_zero_percent_is_off`, `test_everything_is_unknown_before_the_first_report`, `test_on_and_off_is_the_reported_speed[unreadable]`, `test_every_fan_entity` |
+| R3 Home Assistant's default `is_on` with unknown kept | `test_automatic_at_zero_percent_is_off` |
+| R4a the round-0 fallback (no collision loop) | `test_a_fallback_label_never_takes_an_installers_name`, `test_an_installers_name_stays_on_its_own_profile` |
+| R4b collision loop without reserving installer names | `test_an_installers_name_stays_on_its_own_profile` |
+| R5 no clamp | `test_the_override_lasts_the_entry_option[zero-clamped, negative-clamped, huge-clamped]` |
+| R6-R8 interval / `defaultMode` / `speed.value` check removed | `test_an_incomplete_profile_is_offered_but_refused[interval / defaultMode / speed.value]` |
+
+`PARALLEL_UPDATES = 0` (reviewer M9) is now killed by `test_the_platform_updates_serially`.
+
+**Still open, not this package's:** the library could refuse an interval ≤ 0 in
+`command_preset` itself (the integration now refuses first); `sensor.md` §2.8 makes
+the override-end sensor diagnostic and disabled by default while `fan.md` §2/§7 want
+the expiry visible — a spec reconciliation for the spec owner and B.11; the library's
+own `LC-A.11-6` step 5 needs the same restore line. The §6 findings about the
+duplicate-`…ab02` C.7 seeding and the declared-exception schema drift no longer
+apply to B.10 (no fan record exists).
