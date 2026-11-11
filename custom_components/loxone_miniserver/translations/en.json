@@ -1,14 +1,103 @@
 {
   "config": {
     "abort": {
-      "not_implemented": "The Loxone Miniserver integration is being rebuilt and cannot be set up yet."
+      "already_configured": "This Miniserver is already configured.",
+      "no_serial": "The device did not report a serial number, so it cannot be added as a Miniserver.",
+      "not_loxone_miniserver": "The discovered Loxone device is not a Miniserver.",
+      "unique_id_mismatch": "A different Miniserver answered. Use the address of the Miniserver this entry belongs to."
     },
+    "error": {
+      "cannot_connect": "Could not connect to the Miniserver. Check the host, the port and the HTTPS setting, and that the Miniserver is running.",
+      "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
+      "invalid_auth": "The Miniserver refused the user name or password. User names are case-sensitive.",
+      "invalid_host": "This is not a valid host name or IP address.",
+      "unknown": "Unexpected error. The Home Assistant log has the details.",
+      "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
+      "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."
+    },
+    "flow_title": "Miniserver {serial} ({host})",
     "step": {
+      "discovery_confirm": {
+        "data": {
+          "password": "Password",
+          "username": "Username"
+        },
+        "data_description": {
+          "password": "The password of that Miniserver user.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+        },
+        "description": "A Loxone Miniserver was found at {host}. Enter the user Home Assistant logs in as.",
+        "title": "Add the discovered Miniserver"
+      },
       "reauth_confirm": {
-        "description": "The Miniserver refused the stored credentials. Entering new credentials here arrives with a later version of this integration."
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The current password of the Miniserver user named above."
+        },
+        "description": "The Miniserver refused the stored credentials of the user {username}. Enter that user's current password.",
+        "title": "Log in to the Miniserver again"
+      },
+      "reconfigure": {
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        },
+        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one.",
+        "title": "Change the Miniserver connection"
+      },
+      "setup": {
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "username": "Username",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "password": "The password of that Miniserver user.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        },
+        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
+        "title": "Connect to a Loxone Miniserver"
       },
       "user": {
-        "description": "The Loxone Miniserver integration is being rebuilt and cannot connect to a Miniserver yet."
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "username": "Username",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "password": "The password of that Miniserver user.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        },
+        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
+        "menu_options": {
+          "setup": "Set up a Miniserver",
+          "takeover_select": "Take over an existing Loxone configuration"
+        },
+        "title": "Connect to a Loxone Miniserver"
       }
     }
   },
@@ -30,6 +119,60 @@
     },
     "user_disabled": {
       "message": "The Miniserver user is disabled or has expired. Enable it in Loxone Config, then enter the credentials again."
+    }
+  },
+  "options": {
+    "step": {
+      "areas": {
+        "data": {
+          "create_areas": "Create missing areas"
+        },
+        "data_description": {
+          "create_areas": "Create a Home Assistant area for a Loxone room that has none. When this is off, devices only join areas that already exist."
+        },
+        "description": "Devices follow their Loxone room into the matching Home Assistant area until you move them yourself.",
+        "title": "Areas"
+      },
+      "entities": {
+        "data": {
+          "alarm_code_format": "Code format of secured alarms",
+          "climate_auto_mode": "Operating mode for \"auto\"",
+          "fan_override_duration": "Ventilation override duration",
+          "generate_lightcontroller_subcontrols": "One light per lighting-controller circuit",
+          "generate_scenes": "Scenes for lighting moods"
+        },
+        "data_description": {
+          "alarm_code_format": "What a secured alarm asks for when you arm or disarm it: any text, or digits only.",
+          "climate_auto_mode": "Which automatic operating mode a room controller switches to when you set it to \"auto\" in Home Assistant.",
+          "fan_override_duration": "How long a ventilation speed set from Home Assistant holds before the ventilation returns to automatic, in seconds.",
+          "generate_lightcontroller_subcontrols": "Create a light for every circuit of a lighting controller, in addition to the controller itself.",
+          "generate_scenes": "Create a scene for every mood of a lighting controller."
+        },
+        "description": "Which entities the Miniserver creates, and how some of them behave. A change reloads the integration.",
+        "title": "Entities"
+      },
+      "init": {
+        "menu_options": {
+          "areas": "Areas",
+          "entities": "Entities"
+        },
+        "title": "Miniserver options"
+      }
+    }
+  },
+  "selector": {
+    "alarm_code_format": {
+      "options": {
+        "number": "Number",
+        "text": "Text"
+      }
+    },
+    "climate_auto_mode": {
+      "options": {
+        "0": "Automatic, heating and cooling",
+        "1": "Automatic, heating only",
+        "2": "Automatic, cooling only"
+      }
     }
   }
 }

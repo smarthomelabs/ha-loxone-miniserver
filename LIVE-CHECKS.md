@@ -1545,6 +1545,38 @@ library's own. Check the repository before reading an id.
 
 ---
 
+### LC-I.B4-1. config flow: do other Loxone devices answer the Miniserver probe?
+
+- **Blocking:** no (a wrong guess shows a discovery card for a device that is
+  not a Miniserver, or hides one that is). Owned by: WP-B.4 (config flow, DHCP
+  step).
+- **Spec:** `docs/spec/entities/foundation.md` §1.2 (identity from the probe);
+  R2 §2.5; library `docs/spec/transport.md` §2.7.
+- **Where:** `config_flow.py` `LoxoneConfigFlow.async_step_dhcp` — the
+  `not_loxone_miniserver` abort after `HttpApi.probe_api_key()`.
+- **The doubt:** [I] other Loxone devices share the OUI `50:4F:94` (Intercom,
+  Audioserver, R2 §2.5) and so trigger the manifest's DHCP matcher
+  `504F94*`. The flow assumes they do **not** answer `GET /jdev/cfg/apiKey`
+  with an LL reply that carries `snr` and `version`, and aborts
+  `not_loxone_miniserver` for them. If one does answer, it would be offered as
+  a Miniserver.
+- **Observe first (read-only):** for each Loxone device in the house other
+  than the Miniserver (if any), from a LAN host run
+  `curl -s http://<device-ip>/jdev/cfg/apiKey` — a read-only GET, no
+  credentials. Note only the HTTP status and whether the body is an LL envelope
+  with `snr` and `version` keys; do not copy the values (serial, key) anywhere.
+- **Pass:** no non-Miniserver device answers with such an envelope → the abort
+  stands as written.
+- **Fail:** a device answers with `snr` and `version` → the DHCP step needs a
+  second discriminator (for example the structure file's `msInfo`, which needs
+  credentials) before it shows the confirm form; change `async_step_dhcp`.
+- **Why it matters:** a discovery card that cannot be completed is noise, and
+  completing it with Miniserver credentials against an Intercom fails in a
+  confusing way.
+- **Result:** open.
+
+---
+
 ## Regression sweep
 
 User-visible symptoms to confirm fixed before a release (the upstream issue numbers are

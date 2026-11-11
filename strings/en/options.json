@@ -1,1 +1,56 @@
-{}
+{
+  "options": {
+    "step": {
+      "init": {
+        "title": "Miniserver options",
+        "menu_options": {
+          "entities": "Entities",
+          "areas": "Areas"
+        }
+      },
+      "entities": {
+        "title": "Entities",
+        "description": "Which entities the Miniserver creates, and how some of them behave. A change reloads the integration.",
+        "data": {
+          "generate_lightcontroller_subcontrols": "One light per lighting-controller circuit",
+          "generate_scenes": "Scenes for lighting moods",
+          "alarm_code_format": "Code format of secured alarms",
+          "climate_auto_mode": "Operating mode for \"auto\"",
+          "fan_override_duration": "Ventilation override duration"
+        },
+        "data_description": {
+          "generate_lightcontroller_subcontrols": "Create a light for every circuit of a lighting controller, in addition to the controller itself.",
+          "generate_scenes": "Create a scene for every mood of a lighting controller.",
+          "alarm_code_format": "What a secured alarm asks for when you arm or disarm it: any text, or digits only.",
+          "climate_auto_mode": "Which automatic operating mode a room controller switches to when you set it to \"auto\" in Home Assistant.",
+          "fan_override_duration": "How long a ventilation speed set from Home Assistant holds before the ventilation returns to automatic, in seconds."
+        }
+      },
+      "areas": {
+        "title": "Areas",
+        "description": "Devices follow their Loxone room into the matching Home Assistant area until you move them yourself.",
+        "data": {
+          "create_areas": "Create missing areas"
+        },
+        "data_description": {
+          "create_areas": "Create a Home Assistant area for a Loxone room that has none. When this is off, devices only join areas that already exist."
+        }
+      }
+    }
+  },
+  "selector": {
+    "alarm_code_format": {
+      "options": {
+        "text": "Text",
+        "number": "Number"
+      }
+    },
+    "climate_auto_mode": {
+      "options": {
+        "0": "Automatic, heating and cooling",
+        "1": "Automatic, heating only",
+        "2": "Automatic, cooling only"
+      }
+    }
+  }
+}

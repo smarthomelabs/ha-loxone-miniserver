@@ -212,26 +212,17 @@ def test_toolchain_meets_floor() -> None:
     )
 
 
-async def test_user_flow_aborts_not_implemented(hass: HomeAssistant) -> None:
-    """The WP-B.1 stub flow aborts with the translated reason (hassfest needs the module)."""
-    assert await async_setup_component(hass, DOMAIN, {})
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["type"] == "abort"
-    assert result["reason"] == "not_implemented"
-
-
 async def test_abort_reason_resolves(hass: HomeAssistant) -> None:
     """The frontend looks the abort reason up as a plain key and finds a string.
 
-    The user flow aborts with ``not_implemented`` (see
-    ``test_user_flow_aborts_not_implemented``); the frontend renders that as
-    ``component.<domain>.config.abort.<reason>``. While the string was nested one
-    level too deep, that key was missing and only
-    ``...abort.not_implemented.reason`` existed, so the UI showed a raw key.
+    A flow abort such as ``no_serial`` (WP-B.4) is rendered by the frontend as
+    ``component.<domain>.config.abort.<reason>``. While a string was nested one
+    level too deep, that key was missing and only ``...abort.<reason>.reason``
+    existed, so the UI showed a raw key.
     """
     assert await async_setup_component(hass, DOMAIN, {})
     translations = await async_get_translations(hass, "en", "config", [DOMAIN])
-    reason = translations.get(f"component.{DOMAIN}.config.abort.not_implemented")
+    reason = translations.get(f"component.{DOMAIN}.config.abort.no_serial")
     assert isinstance(reason, str), f"abort reason is not a translated string, keys: {sorted(translations)}"
     assert reason
     assert not [key for key in translations if key.endswith(".reason")], (

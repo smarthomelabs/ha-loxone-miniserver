@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
@@ -49,6 +50,10 @@ from tests.quality_scale.rulefile import (
     load_tiers,
     owner_of,
 )
+from yarl import URL
+
+if TYPE_CHECKING:
+    from aioloxone.testing import MiniserverHarness
 
 #: Parsed sources of the integration under test.
 PACKAGE: Tree = parse_tree(RULES_FILE.parent)
@@ -214,7 +219,7 @@ _TODO_CONFIG_FLOW = _skip_while_todo("config-flow")
 
 
 @pytest.mark.skipif(_TODO_CONFIG_FLOW is not None, reason=_TODO_CONFIG_FLOW or "")
-async def test_config_flow_fields_translated(hass: HomeAssistant) -> None:
+async def test_config_flow_fields_translated(hass: HomeAssistant, loxone_harness: MiniserverHarness) -> None:
     """pylint config-flow-field-not-translated via the real flow manager.
 
     Every step form the manager shows must give every field a ``data`` label
@@ -223,9 +228,14 @@ async def test_config_flow_fields_translated(hass: HomeAssistant) -> None:
     the data they demand, not bare). The options flow is covered by the same
     check in WP-B.4's own tests (its manager needs a loaded entry); the CI
     translations job cross-checks the strings side.
+
+    The dhcp source probes the advertised address before it shows a form
+    (WP-B.4), so the probe is pointed at the library's fake Miniserver on
+    loopback; without it the test would open a blocked socket.
     """
     assert await async_setup_component(hass, DOMAIN, {})
-    steps, skipped, start_problems = await _flow_form_fields(hass, DOMAIN)
+    with patch("custom_components.loxone_miniserver.config_flow.DHCP_PROBE_PORT", URL(loxone_harness.fake.url).port):
+        steps, skipped, start_problems = await _flow_form_fields(hass, DOMAIN)
     listed = ", ".join(skipped) if skipped else "none"
     assert not start_problems, f"sources the handler defines but that cannot be started: {start_problems}"
     assert steps, f"the flow manager showed no forms at all (sources skipped as not defined: {listed})"

@@ -20,8 +20,22 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   clear error instead of a reauthentication loop. A lost connection is logged
   once at info, and so is its return. A refreshed token is saved into the
   entry without reloading it; the token is revoked on the Miniserver only
-  when the integration is removed, never on a reload. The reauthentication
-  step is a placeholder until WP-B.4 adds the password form.
+  when the integration is removed, never on a reload.
+- Setup, discovery, reauthentication, reconfiguration and options (WP-B.4).
+  The Miniserver is added from a form that logs in before it saves anything
+  and names each problem it meets: a wrong password, a blocked or disabled
+  user, an unreachable or invalid address, firmware older than 10.2. The
+  certificate check is asked for only when HTTPS is chosen. The Miniserver's
+  serial identifies the entry, in whichever spelling it is stored, so the same
+  Miniserver cannot be added twice. A Miniserver that appears on the network
+  is offered as a discovery and asks only for its credentials; a configured
+  one whose IP address changes has its entry follow it, but a host name is
+  never replaced by an address. Refused credentials are fixed by entering the
+  password again, and host, port and HTTPS can be changed without removing
+  the entry, as long as the same Miniserver answers. The options cover circuit
+  lights, mood scenes, the secured-alarm code format, the room controller's
+  automatic mode, the ventilation override duration and area creation; the
+  legacy "generate groups" and "scene delay" options are gone.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test
