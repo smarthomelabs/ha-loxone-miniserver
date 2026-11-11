@@ -4,14 +4,32 @@
       "not_implemented": "The Loxone Miniserver integration is being rebuilt and cannot be set up yet."
     },
     "step": {
+      "reauth_confirm": {
+        "description": "The Miniserver refused the stored credentials. Entering new credentials here arrives with a later version of this integration."
+      },
       "user": {
         "description": "The Loxone Miniserver integration is being rebuilt and cannot connect to a Miniserver yet."
       }
     }
   },
   "exceptions": {
-    "not_implemented": {
-      "message": "The Loxone Miniserver integration loads but cannot connect yet; setup is retried automatically."
+    "cannot_connect": {
+      "message": "Could not connect to the Miniserver. Home Assistant keeps retrying in the background."
+    },
+    "firmware_unsupported": {
+      "message": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
+    },
+    "invalid_auth": {
+      "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
+    },
+    "unknown_entry_version": {
+      "message": "This Miniserver entry was saved by a newer version of the integration (entry version {version}). Update the integration, or remove and add the Miniserver again."
+    },
+    "user_blocked": {
+      "message": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then enter the credentials again."
+    },
+    "user_disabled": {
+      "message": "The Miniserver user is disabled or has expired. Enable it in Loxone Config, then enter the credentials again."
     }
   }
 }
