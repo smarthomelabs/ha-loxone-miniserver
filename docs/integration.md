@@ -88,7 +88,7 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 | cover | TODO (WP-B.8) |
 | climate | TODO (WP-B.9) |
 | fan | TODO (WP-B.10) |
-| sensor | TODO (WP-B.11; energy model WP-B.12) |
+| sensor | Virtual analog and text values (`InfoOnlyAnalog`, `InfoOnlyText`) with unit and class from the Loxone format, status blocks (`TextState`), room-controller comfort temperatures and override reason (`IRoomControllerV2`), the climate controller's demand (`ClimateController`), window positions and window-monitor counters (`WindowMonitor`), tracker entries (`Tracker`), ventilation readings (`Ventilation`), the NFC reader's last user, code date, last access and device state (`NfcCodeTouch`), and the Miniserver's notification text, message-centre status, firmware and traffic. Energy blocks: WP-B.12. |
 | binary_sensor | TODO (WP-B.13) |
 | switch | TODO (WP-B.14) |
 | button | TODO (WP-B.15) |

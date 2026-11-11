@@ -1,0 +1,7 @@
+# Declared exceptions of the core sensor platform (WP-B.11): none.
+#
+# sensor.md §4 and §10 retire no frozen sensor id: every core sensor record of
+# tests/snapshots/entity_names.json is produced (the presence illuminance/noise
+# path is kept guarded, not retired, F#23). The energy registers' exceptions
+# (sensor.md §2.6) are WP-B.12's, in energy.yaml.
+{}
