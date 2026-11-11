@@ -63,6 +63,10 @@ def _reauth_flows(hass: HomeAssistant, entry: MockConfigEntry) -> list[Any]:
     ]
 
 
+#: Token and password login commands (the ones the fake's ``ll_code_401`` knob refuses).
+_LOGIN_COMMANDS = ("authwithtoken", "jdev/sys/getjwt", "jdev/sys/gettoken")
+
+
 def _has_command(harness: MiniserverHarness, word: str) -> bool:
     return any(word in sent.command for sent in harness.sent)
 
@@ -666,6 +670,7 @@ async def test_brief_runtime_401_reconnects_quietly_without_reauth(
     states: list[ConnectionState] = []
     runtime.session.subscribe_connection(lambda event: states.append(event.state))
     loxone_harness.fake.config.ll_code_401 = LlCode401(count=2)
+    before = len(loxone_harness.sent)
 
     loxone_harness.inject(Fault.DROP_TCP)
     await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
@@ -676,6 +681,8 @@ async def test_brief_runtime_401_reconnects_quietly_without_reauth(
     assert _reauth_flows(hass, mock_config_entry) == []
     assert mock_config_entry.state is ConfigEntryState.LOADED
     assert ConnectionState.AUTH_REQUIRED not in states
+    logins = [c.command for c in loxone_harness.sent[before:] if c.command.startswith(_LOGIN_COMMANDS)]
+    assert len(logins) >= 3  # two refused with 401, then one accepted: the 401s did happen
 
 
 # ------------------------------------------------- setup-time 401 (owner ruling, round 3)
