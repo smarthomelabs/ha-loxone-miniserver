@@ -19,9 +19,9 @@ A row answers two questions (WP-B.5 follow-up F1):
   applies to is *unmatched*, B.26's "unsupported" input.
 * **Is it wanted on this entry?** (:meth:`ControlSchema.wanted_by`) — the
   entry's options decide (``generate_lightcontroller_subcontrols``,
-  ``generate_scenes``, …). A row that applies but is not wanted builds nothing,
-  and its control is **not** unmatched: the type is supported, the owner
-  switched it off.
+  ``generate_scenes``, …), plus any deliberate exclusion of a supported control.
+  A row that applies but is not wanted builds nothing, and its control is
+  **not** unmatched: the type is supported, the owner switched it off.
 
 The entry-level plan built from both answers is
 :func:`.platform_setup.plan_entry`; every consumer reads that one plan.
@@ -59,7 +59,9 @@ class ControlSchema:
             such parent): ``(control, parent) -> bool``. A control it refuses
             is not matched, so it is unmatched unless another row applies.
         wanted: An entry-aware gate, ``(control, parent, options) -> bool``,
-            read with the entry's ``options``; ``None`` is always wanted. A
+            read with the entry's ``options``; ``None`` is always wanted. It
+            holds the entry's options and any deliberate exclusion the spec
+            names for a supported control (a lighting controller's master). A
             control it refuses still matches (it is supported, not unmatched)
             but gets no entity, and no device unless another row builds one.
     """

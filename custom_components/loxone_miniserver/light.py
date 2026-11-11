@@ -16,11 +16,11 @@ Five behaviour families, each one entity class on the generic
 A circuit has **no device of its own**: it rides the controller's device (owner
 decision I-D1, ``foundation.md`` §1.2), which the shared platform setup already
 arranges. A circuit row applies only to a sub-control of a ``LightControllerV2``
-that is not one of its masters (``details.masterValue`` / ``masterColor``,
-§1.1) — the row's ``parent_predicate`` — and is wanted only while the entry
-option ``generate_lightcontroller_subcontrols`` is on (``light.md`` §1,
-``storage-layout.md`` §1) — the row's ``wanted`` gate. Both are planning
-rules, so the devices, the unmatched list and the platform agree (F1).
+(the row's ``parent_predicate``), and builds only while the entry option
+``generate_lightcontroller_subcontrols`` is on and the sub-control is not one of
+the controller's masters (``details.masterValue`` / ``masterColor``, §1.1) —
+the row's ``wanted`` gate (``light.md`` §1, ``storage-layout.md`` §1). Both are
+planning rules, so the devices, the unmatched list and the platform agree (F1).
 
 Nothing here decodes the protocol: mood tokens, colour strings, the percent <->
 position rescale and every command segment are the library's
@@ -591,22 +591,29 @@ class LoxoneLightsceneLight(LoxoneLight):
 # ------------------------------------------------------------------------ rows
 
 
-def is_circuit(control: Control, parent: Control | None) -> bool:
-    """Whether ``control`` is a circuit of its parent (``light.md`` §1, §1.1): the row's ``parent_predicate``.
+def is_controller_part(_control: Control, parent: Control | None) -> bool:
+    """Answer the circuit rows' ``parent_predicate``: a sub-control of a ``LightControllerV2`` (``light.md`` §1).
 
-    A circuit is a sub-control of a ``LightControllerV2`` that is neither of its
-    master references; a sub-control of any other parent (an intercom's
-    ``Switch``) is not a light, and a top-level control has its own row.
+    A sub-control of any other parent (an intercom's ``Switch``) is not a light,
+    so no circuit row applies to it and it stays unmatched; a top-level control
+    has its own row.
     """
-    if parent is None or parent.type != CONTROLLER_TYPE:
+    return parent is not None and parent.type == CONTROLLER_TYPE
+
+
+def wants_circuit(control: Control, parent: Control | None, options: Mapping[str, Any]) -> bool:
+    """Answer the circuit rows' ``wanted`` gate: the entry option, and never a master (``light.md`` §1, §1.1).
+
+    ``generate_lightcontroller_subcontrols`` decides; a missing key is off
+    (``storage-layout.md`` §1). A controller's master references
+    (``details.masterValue`` / ``masterColor``) are the controller's own
+    brightness and colour, never a light of their own; they are supported, so
+    they are not unmatched either.
+    """
+    if not options.get(CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS):
         return False
     details = cast("LightControllerV2", parent).typed_details
     return not {control.uuid, control.uuid_action} & {details.master_value, details.master_color}
-
-
-def builds_circuits(_control: Control, _parent: Control | None, options: Mapping[str, Any]) -> bool:
-    """Answer the circuit rows' ``wanted`` gate: the entry option; a missing key is off (``storage-layout.md`` §1)."""
-    return bool(options.get(CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS))
 
 
 def _circuit_id(control: Control) -> str:
@@ -649,8 +656,8 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         description=_circuit("dimmer_circuit", "position", "min", "max"),
         entity_cls=LoxoneDimmerLight,
         sub_controls=True,
-        parent_predicate=is_circuit,
-        wanted=builds_circuits,
+        parent_predicate=is_controller_part,
+        wanted=wants_circuit,
     ),
     ControlSchema(
         control_types=frozenset({ColorPickerV2.loxone_type}),
@@ -658,8 +665,8 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         description=_circuit("picker_circuit", "color"),
         entity_cls=LoxonePickerLight,
         sub_controls=True,
-        parent_predicate=is_circuit,
-        wanted=builds_circuits,
+        parent_predicate=is_controller_part,
+        wanted=wants_circuit,
     ),
     ControlSchema(
         control_types=frozenset({SWITCH_TYPE}),
@@ -667,8 +674,8 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         description=_circuit("switch_circuit", "active"),
         entity_cls=LoxoneSwitchCircuitLight,
         sub_controls=True,
-        parent_predicate=is_circuit,
-        wanted=builds_circuits,
+        parent_predicate=is_controller_part,
+        wanted=wants_circuit,
     ),
     ControlSchema(
         control_types=frozenset({LightsceneRGB.loxone_type}),
