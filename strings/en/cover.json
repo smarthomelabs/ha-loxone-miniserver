@@ -1,1 +1,13 @@
-{}
+{
+  "exceptions": {
+    "gate_position_unverified": {
+      "message": "This gate cannot be moved to a position yet: the position command is not confirmed for gates. Use open, close or stop."
+    },
+    "quick_shade_unsupported": {
+      "message": "Quick shade needs a blind with slats; this cover has none."
+    },
+    "sun_automation_unsupported": {
+      "message": "This cover has no sun automation: it is not configured as an automatic shading block in Loxone Config."
+    }
+  }
+}

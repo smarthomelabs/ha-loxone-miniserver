@@ -635,6 +635,11 @@ everywhere.
   → `stop` does not work on a Gate with this firmware (a 200 reply proves nothing) and
   the stop command needs a verified command before release.
 - **Why it matters:** a moving part in the physical world.
+- **WP-B.8 (2026-11-11):** the Gate cover's stop sends the library's
+  `gate_stop_command()` (`stop`, documented for the Gate), never the opposite
+  direction; that function is the one place to change. The Window cover's stop is the
+  library's `window_stop_command()`, sent whatever the window reports about its motion
+  — whether a chain drive halts mid-travel is the library's `LC-A.10-2`.
 - **Result:** open.
 
 ### LC-I.B1-1. discovery: DHCP matcher for a Gen 1 Miniserver's OUI
@@ -760,6 +765,14 @@ grep for the id, do not assume a missing number means a missing row.
   and report the position as unknown during a self-close.
 - **Why it matters:** a gate is the one cover where a wrong direction is a safety
   issue.
+- **WP-B.8 (2026-11-11):** the Gate cover reads the documented `position` state
+  (1 = open, Structure File v17 p. 68; the doubt text's `actualPosition` is not a Gate
+  state there) and ships its position **read-only**: `SET_POSITION` is not advertised
+  and a position write is refused with `gate_position_unverified`. When this check
+  passes, `cover.GATE_POSITION_VERIFIED = True` opens the write through the library's
+  `gate_position_command` (`manualPosition/{p}`, 100 = open); the word and its base
+  ride on the library's `LC-A.10-1`. The test step therefore needs that flag flipped
+  in a follow-up; the observe step does not.
 - **Result:** open.
 
 ### LC-R.5a-6. light / scene: LightsceneRGB — scene numbering, `off`, colour authority

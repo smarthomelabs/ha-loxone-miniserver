@@ -65,14 +65,15 @@ def test_unmatched_controls_lists_types_without_a_row(structure: Structure) -> N
 
 
 def test_production_registers_the_delivered_platforms_only(structure: Structure) -> None:
-    """WP-B.5 shipped the machinery only; the rows are the delivered platforms' (WP-B.6 ``light``, WP-B.14 ``switch``).
+    """WP-B.5 shipped the machinery only; the rows are the delivered platforms'
+    (WP-B.6 ``light``, WP-B.8 ``cover``, WP-B.14 ``switch``).
 
     Each platform package adds its module here as it fills ``SCHEMAS``; a control
     no row matches is still reported as unmatched (B.26's input).
     """
-    from custom_components.loxone_miniserver import light, switch
+    from custom_components.loxone_miniserver import cover, light, switch
 
-    assert registry.all_schemas() == light.SCHEMAS + switch.SCHEMAS
+    assert registry.all_schemas() == cover.SCHEMAS + light.SCHEMAS + switch.SCHEMAS
     # the house's light-typed controls: the standalone dimmer, the controller and its three dimmer circuits
     lights = {DIMMER, KITCHEN, DOWNLIGHT, KITCHEN_CIRCUIT, SPOT}
     # the house's top-level ``Switch`` controls (the read-only one matches; planning skips its write row)

@@ -68,6 +68,22 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   the picker's own Kelvin range; a scene light (`LightsceneRGB`) switches on
   and off only until its colour command is known (`F#22`). A light shows what
   the Miniserver reports, never what it was asked for.
+- Covers (WP-B.8). Blinds, shutters and curtains (`Jalousie`), gates and
+  garage doors (`Gate`) and motorised windows (`Window`) are covers. A
+  blind's position and slats are shown the Home Assistant way round (100 is
+  fully open) and sent in the Miniserver's own orientation; slats exist only
+  on a blind, and a slat command is sent exactly as asked, never nudged by a
+  fraction to defeat a repeat. Stop always stops, on every cover, and never
+  turns into the opposite direction. A gate shows its position, but cannot
+  be moved to one until a live check confirms the gate's position command
+  (`LC-R.5a-5`); open, close and stop work. The device class follows the
+  drive type configured in Loxone Config, and a type the documentation does
+  not name gets no class rather than a guessed one (no "awning"). A blind
+  configured as automatic shading can switch its sun automation on and off
+  and start a one-shot shade move, ready for the cover actions to come
+  (WP-B.28), and shows whether the automation is on, its text, its target,
+  the safety shutdown and the movement lock as attributes. Position,
+  motion and closed stay unknown until the Miniserver reports them.
 - Switches (WP-B.14). Loxone switches, timed switches, an intercom's mute,
   a room controller's comfort override, a lighting controller's presence
   detection and an audio zone's presence simulation are switches; the

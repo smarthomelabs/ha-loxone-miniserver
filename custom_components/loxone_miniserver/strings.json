@@ -148,17 +148,26 @@
     "firmware_unsupported": {
       "message": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
     },
+    "gate_position_unverified": {
+      "message": "This gate cannot be moved to a position yet: the position command is not confirmed for gates. Use open, close or stop."
+    },
     "invalid_auth": {
       "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
     },
     "not_connected": {
       "message": "Home Assistant is not connected to the Miniserver. Wait for the connection to return, then try again."
     },
+    "quick_shade_unsupported": {
+      "message": "Quick shade needs a blind with slats; this cover has none."
+    },
     "secured_code_required": {
       "message": "The control is secured with a visualisation password. Enter the code to send this command."
     },
     "secured_code_wrong": {
       "message": "The Miniserver refused the visualisation password. Enter the correct code and try again."
+    },
+    "sun_automation_unsupported": {
+      "message": "This cover has no sun automation: it is not configured as an automatic shading block in Loxone Config."
     },
     "timed_switch_kind_unknown": {
       "message": "This timed switch does not publish \"{detail}\", so it is unknown whether it is a stairwell light or a comfort switch. Nothing was sent: on a comfort switch the stairwell command turns the light off."
