@@ -1,1 +1,28 @@
-{}
+{
+  "exceptions": {
+    "command_argument_invalid": {
+      "message": "The Miniserver cannot accept this value for the control. Check the value and try again."
+    },
+    "command_failed": {
+      "message": "The Miniserver refused the command. Check the control in Loxone Config, then try again."
+    },
+    "command_timeout": {
+      "message": "The Miniserver did not answer the command in time. Check the connection to the Miniserver, then try again."
+    },
+    "control_locked": {
+      "message": "The control is locked by the {locked_by} and does not accept commands. Reason given: \"{reason}\". Unlock it in the Loxone app or in the Loxone Config program, then try again."
+    },
+    "control_read_only": {
+      "message": "The control is read-only for this user. Allow commands for it in Loxone Config, then try again."
+    },
+    "not_connected": {
+      "message": "Home Assistant is not connected to the Miniserver. Wait for the connection to return, then try again."
+    },
+    "secured_code_required": {
+      "message": "The control is secured with a visualisation password. Enter the code to send this command."
+    },
+    "secured_code_wrong": {
+      "message": "The Miniserver refused the visualisation password. Enter the correct code and try again."
+    }
+  }
+}
