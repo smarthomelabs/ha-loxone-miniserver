@@ -98,7 +98,8 @@ async def test_hub_device_fields(
     assert hub.configuration_url == f"{url}"
     assert hub.via_device_id is None
     assert hub.area_id is None  # no suggested_area: areas follow foundation.md §1.4 only
-    assert len(dr.async_entries_for_config_entry(registry, mock_config_entry.entry_id)) == 1
+    devices = dr.async_entries_for_config_entry(registry, mock_config_entry.entry_id)
+    assert [device for device in devices if device.via_device_id is None] == [hub]  # one hub; controls hang off it
 
 
 async def test_hub_device_info_leaves_unset_fields_undefined(
