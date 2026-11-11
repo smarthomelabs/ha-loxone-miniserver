@@ -102,6 +102,17 @@
     }
   },
   "entity": {
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "automatic": "Automatic"
+            }
+          }
+        }
+      }
+    },
     "sensor": {
       "absence_maximum": {
         "name": "Absence maximum"
@@ -371,6 +382,15 @@
     },
     "user_disabled": {
       "message": "The Miniserver user is disabled or has expired. Enable it in Loxone Config, then enter the credentials again."
+    },
+    "ventilation_mode_not_listed": {
+      "message": "The ventilation reports airflow mode {mode}, which is not one of its configured modes. Nothing was sent: a speed override must keep the current airflow mode."
+    },
+    "ventilation_mode_unknown": {
+      "message": "The ventilation has not reported its current airflow mode yet. Nothing was sent: a speed override must keep the current airflow mode, so try again once the mode is known."
+    },
+    "ventilation_profile_incomplete": {
+      "message": "The ventilation profile \"{profile}\" has no usable \"{detail}\" in its Loxone Config settings, so it cannot be started from Home Assistant. Nothing was sent."
     }
   },
   "options": {

@@ -103,6 +103,11 @@ DEFAULT_CLIMATE_AUTO_MODE: Final = 0
 #: ``fan.md`` §2; 3600 is the interval ``F#3`` observed).
 CONF_FAN_OVERRIDE_DURATION: Final = "fan_override_duration"
 DEFAULT_FAN_OVERRIDE_DURATION: Final = 3600
+#: The ventilation override's bounds in seconds: one minute to one day. A policy
+#: choice, not a Loxone limit (``fan.md`` §2: ``setTimer`` takes any duration);
+#: the options form enforces them and the fan clamps a stored value into them.
+FAN_OVERRIDE_MIN: Final = 60
+FAN_OVERRIDE_MAX: Final = 86_400
 #: The ``areas`` options step: create a Home Assistant area for a Loxone room
 #: that has none (``foundation.md`` §1.4, ``services-and-events.md`` §1).
 CONF_CREATE_AREAS: Final = "create_areas"
