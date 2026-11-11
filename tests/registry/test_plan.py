@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
 from aioloxone.structure import Structure, parse_structure
-from custom_components.loxone_miniserver import light, platform_setup, registry, switch
+from custom_components.loxone_miniserver import binary_sensor, light, platform_setup, registry, switch
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.platform_setup import EntryPlan, Unplanned, plan_entities, plan_entry
 from custom_components.loxone_miniserver.runtime import LoxoneRuntime
@@ -320,7 +320,11 @@ async def test_the_sweep_judges_domain_and_unique_id_together(
     setup_integration: SetupIntegration,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A switch switched off leaves the planned binary sensor with the same unique id alone (review R8)."""
+    """A switch switched off leaves the planned binary sensor with the same unique id alone (review R8).
+
+    Never removed, not merely recreated: Home Assistant would restore a removed
+    entry's entity id, so the test watches the registry's ``remove`` events.
+    """
     dummy.install(monkeypatch)
     monkeypatch.setattr(switch, "SCHEMAS", (replace(dummy.SWITCH_ROW, wanted=_option_on),))
     mock_config_entry.add_to_hass(hass)
@@ -330,11 +334,61 @@ async def test_the_sweep_judges_domain_and_unique_id_together(
     assert entities.async_get_entity_id("switch", DOMAIN, HALL) is not None
     reading = entities.async_get_entity_id("binary_sensor", DOMAIN, HALL)
     assert reading is not None
+    removed = _removals(hass)
 
     await _reload_with(hass, mock_config_entry, {OPTION: False})
 
     assert entities.async_get_entity_id("switch", DOMAIN, HALL) is None
     assert entities.async_get_entity_id("binary_sensor", DOMAIN, HALL) == reading
+    assert reading not in removed
+
+
+def _removals(hass: HomeAssistant) -> list[str]:
+    """Collect the entity ids and device ids the registries remove from now on."""
+    removed: list[str] = []
+
+    def entity(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        if event.data["action"] == "remove":
+            removed.append(event.data["entity_id"])
+
+    def device(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        if event.data["action"] == "remove":
+            removed.append(event.data["device_id"])
+
+    hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, entity)
+    hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, device)
+    return removed
+
+
+def _option_off(_control: Control, _parent: Control | None, options: Any) -> bool:
+    return not options.get(OPTION, False)
+
+
+async def test_a_device_another_row_now_plans_is_not_swept(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The option swaps the switch for the reading on one device: the device is emptied, but kept (review R2).
+
+    At sweep time the reading is not registered yet, so only the plan knows
+    the device is still wanted.
+    """
+    dummy.install(monkeypatch)
+    monkeypatch.setattr(switch, "SCHEMAS", (replace(dummy.SWITCH_ROW, wanted=_option_on),))
+    monkeypatch.setattr(binary_sensor, "SCHEMAS", (replace(dummy.READING_ROW, wanted=_option_off),))
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, options={OPTION: True})
+    await setup_integration(hass, mock_config_entry, platforms=dummy.DUMMY_PLATFORMS)
+    hall = _devices(hass, mock_config_entry)[HALL]
+    removed = _removals(hass)
+
+    await _reload_with(hass, mock_config_entry, {OPTION: False})
+
+    assert hall.id not in removed
+    assert er.async_get(hass).async_get_entity_id("binary_sensor", DOMAIN, HALL) is not None
+    assert er.async_get(hass).async_get_entity_id("switch", DOMAIN, HALL) is None
 
 
 async def test_a_key_another_row_still_plans_is_not_swept(
@@ -346,13 +400,7 @@ async def test_a_key_another_row_still_plans_is_not_swept(
     """Two rows build one (domain, unique id); one switched off does not remove what the other plans (review R4)."""
     dummy.install(monkeypatch)
     monkeypatch.setattr(light, "SCHEMAS", (GATED_LIGHT, replace(dummy.LIGHT_ROW, predicate=lambda c: c.parent is None)))
-    removed: list[str] = []
-
-    def record(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
-        if event.data["action"] == "remove":
-            removed.append(event.data["entity_id"])
-
-    hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, record)
+    removed = _removals(hass)
     await setup_integration(hass, mock_config_entry, platforms=dummy.DUMMY_PLATFORMS)
     dimmer = er.async_get(hass).async_get_entity_id("light", DOMAIN, DIMMER)
     assert dimmer is not None
