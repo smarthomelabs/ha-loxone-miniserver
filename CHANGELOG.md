@@ -22,6 +22,23 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   entry without reloading it; the token is revoked on the Miniserver only
   when the integration is removed, never on a reload. The reauthentication
   step is a placeholder until WP-B.4 adds the password form.
+- The machinery every platform builds on (WP-B.5, developer-facing). A
+  declarative control registry (`registry.py`) turns Loxone controls into
+  entities from each platform module's `SCHEMAS`; one generic entity
+  (`entity.py`) subscribes per state uuid, writes a state only when a value
+  changed, stays unknown until the Miniserver reports a value, goes
+  unavailable with the connection or when its control leaves the structure,
+  and carries the eight shared attributes, including who holds a lock. Every
+  command goes through one awaited path (`commands.py`) that refuses a locked
+  or read-only control before sending and raises a translated error on any
+  failure. Every unique id comes from one module (`unique_ids.py`) in the
+  frozen shapes a takeover needs, without a serial prefix. Each control gets
+  one device linked to the Miniserver; a lighting-controller circuit rides its
+  controller's device. Rooms become areas only through the integration's own
+  area rule, never through `suggested_area`. Twenty platform modules ship
+  empty, and `tests/snapshots/entity_names.json` with
+  `tests/parity/` holds the frozen identity list each platform package
+  delivers against ("Adding a control type" in `docs/development.md`).
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test

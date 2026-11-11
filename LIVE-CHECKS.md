@@ -1706,3 +1706,31 @@ Loxone app and watch Home Assistant recover on its own.
 - Note for anyone driving RGB strips through a third-party device that Home Assistant
   supports natively: going via a Loxone `LightsceneRGB` is only worthwhile if the
   Loxone *scenes* need to be visible in Home Assistant.
+
+---
+
+## WP-B.5 — registry, generic entity, command path
+
+### LC-I.B5-1. all write platforms: does any control in the house carry a read-only `restrictions` bit?
+
+- **Owned by:** WP-B.5
+- **Where:** `platform_setup.plan_entities` (the `writes` rule) and
+  `commands.async_send`, both through the library's `is_writable`.
+- **The doubt:** [D] Structure File v17 p. 15-16 documents `restrictions` bit 1
+  (read-only, internal) and bit 5 (read-only, external); bits 0/4 only mark a
+  control as referenced. The integration builds no write entity for a control
+  with bit 1 or 5 set and refuses a write to one with `control_read_only`. No
+  non-zero value has ever been observed on a real integration user (library
+  `LC-A.8-1`), so whether the rule ever hides an entity on a real house is open.
+- **Observe first (read-only):** the owner inspects the house structure file
+  (the private copy, never committed) for any control or sub-control whose
+  `restrictions` value is non-zero, and records only the **count** per bit and
+  the control **types** — no names, no uuids.
+- **Test (owner runs it):** read-only inspection only. No command is sent.
+- **Pass:** no control carries bit 1 or 5 — the rule hides nothing on this house.
+- **Fail:** some control carries bit 1 or 5 — note its type; if the Loxone app
+  still lets that user switch it, the bit is not enforced for this user and the
+  side question goes to the library's `LC-A.8-1`.
+- **Why it matters:** a wrongly read bit would silently drop every write entity
+  of a control at setup.
+- **Result:** open. Non-blocking.
