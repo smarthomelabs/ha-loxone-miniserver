@@ -13,7 +13,7 @@
   "docs-installation-instructions": {"flipped_by": "WP-C.9", "notes": ""},
   "docs-removal-instructions": {"flipped_by": "WP-C.9", "notes": ""},
   "docs-triggers": {"flipped_by": "exempt (WP-B.2)", "notes": "event entities only"},
-  "entity-event-setup": {"flipped_by": "WP-B.5", "notes": "per-uuid subscriptions through async_on_remove", "evidence": ["tests/registry/test_entity.py::test_connection_loss_makes_entities_unavailable_until_it_returns", "tests/registry/test_entity.py::test_entity_id_change_in_place_keeps_the_subscriptions", "tests/registry/test_entity.py::test_a_late_entity_seeds_from_the_snapshot"]},
+  "entity-event-setup": {"flipped_by": "WP-B.5", "notes": "per-uuid subscriptions through async_on_remove", "evidence": ["tests/registry/test_entity.py::test_connection_loss_makes_entities_unavailable_until_it_returns", "tests/registry/test_entity.py::test_entity_id_change_in_place_keeps_the_subscriptions", "tests/registry/test_entity.py::test_a_late_entity_seeds_from_the_snapshot", "tests/registry/test_entity.py::test_a_removed_entity_releases_its_subscriptions", "tests/registry/test_entity.py::test_a_reload_leaves_no_subscription_on_the_old_session"]},
   "entity-unique-id": {"flipped_by": "WP-B.5", "notes": "verbatim fork formats (D16)"},
   "has-entity-name": {"flipped_by": "WP-B.5", "notes": ""},
   "runtime-data": {"flipped_by": "WP-B.3", "notes": ""},

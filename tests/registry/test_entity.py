@@ -14,6 +14,7 @@ from aioloxone import ConnectionState
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import unique_ids
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.entity import LoxoneEntity
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
     EVENT_STATE_REPORTED,
@@ -321,3 +322,83 @@ async def test_an_unplaced_control_on_its_own_address(
     assert "state_uuid" not in attributes
     assert "room" not in attributes
     assert "category" not in attributes
+
+
+@pytest.fixture
+def callback_spy(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """Record (entity_id, callback) for every value and structure callback an entity runs."""
+    calls: list[tuple[str, str]] = []
+    on_value = LoxoneEntity._on_value  # noqa: SLF001 - the callbacks under test
+    on_structure = LoxoneEntity._on_structure_changed  # noqa: SLF001
+
+    def spy_value(self: LoxoneEntity, name: str, value: Any) -> None:
+        calls.append((self.entity_id, "value"))
+        on_value(self, name, value)
+
+    def spy_structure(self: LoxoneEntity, event: Any) -> None:
+        calls.append((self.entity_id, "structure"))
+        on_structure(self, event)
+
+    monkeypatch.setattr(LoxoneEntity, "_on_value", spy_value)
+    monkeypatch.setattr(LoxoneEntity, "_on_structure_changed", spy_structure)
+    return calls
+
+
+async def test_a_removed_entity_releases_its_subscriptions(  # noqa: PLR0913 - fixtures
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+    callback_spy: list[tuple[str, str]],
+) -> None:
+    """Removing one entity while the session stays up stops its value and structure callbacks (B.25's path)."""
+    await _load(hass, mock_config_entry, setup_integration)
+    entity_registry.async_remove(DOWNLIGHT)
+    await hass.async_block_till_done()
+    assert hass.states.get(DOWNLIGHT) is None
+    callback_spy.clear()
+
+    loxone_harness.push(DOWNLIGHT_POSITION, 40.0)
+    loxone_harness.push(KITCHEN_CIRCUIT_POSITION, 10.0)  # a barrier: per-connection order holds
+    await wait_until(lambda: state_of(hass, KITCHEN_CIRCUIT).state == STATE_ON)
+    _deploy_without(loxone_harness, HALL)
+    await wait_until(lambda: state_of(hass, SWITCH).state == STATE_UNAVAILABLE)
+
+    assert (KITCHEN_CIRCUIT, "value") in callback_spy
+    assert (KITCHEN_CIRCUIT, "structure") in callback_spy
+    assert [call for call in callback_spy if call[0] == DOWNLIGHT] == []
+
+
+async def test_a_reload_leaves_no_subscription_on_the_old_session(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """After a reload the old session holds no state or structure subscriber of the old entities.
+
+    The library exposes no subscriber count, so this reads its two registries
+    (``MiniserverClient._state_subscribers`` / ``_structure_subscribers``).
+    """
+    await _load(hass, mock_config_entry, setup_integration)
+    old = mock_config_entry.runtime_data.session
+    assert any(old._state_subscribers.values())  # noqa: SLF001 - no public count
+    assert old._structure_subscribers  # noqa: SLF001
+
+    assert await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert not any(old._state_subscribers.values())  # noqa: SLF001
+    assert not old._structure_subscribers  # noqa: SLF001
+    assert mock_config_entry.runtime_data.session is not old
+
+
+def _deploy_without(harness: MiniserverHarness, uuid: str) -> None:
+    """Serve a structure without ``uuid`` and announce it (library ``transport.md`` §7.7)."""
+    fake = harness.fake
+    document = fake.config.resolved_structure()
+    del document["controls"][uuid]
+    document["lastModified"] = "2026-03-03 03:03:03"
+    fake.config.structure_text = json.dumps(document)
+    fake.set_last_modified("2026-03-03 03:03:03")
+    harness.push(MODIFICATIONS, 1.0)
