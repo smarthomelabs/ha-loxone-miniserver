@@ -68,6 +68,15 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   the picker's own Kelvin range; a scene light (`LightsceneRGB`) switches on
   and off only until its colour command is known (`F#22`). A light shows what
   the Miniserver reports, never what it was asked for.
+- Options that switch entities off now clean up after themselves (WP-B.5
+  follow-up F1/F4). Turning the circuit-light option off removes the circuit
+  lights on the reload instead of leaving them behind as unavailable entries,
+  and a device is only created for a Loxone block that actually gets an
+  entity, so an intercom no longer appears as an empty device. For platform
+  authors: a registry row can now carry a parent-aware test and an
+  entry-option gate, and every entry is planned once, so its devices, its
+  entities and its list of unsupported blocks always agree ("Adding a
+  control type" in `docs/development.md`).
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test

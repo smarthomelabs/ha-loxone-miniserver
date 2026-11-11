@@ -63,7 +63,7 @@ Open the entry's **Configure** button. The options are split into two pages; sav
 
 | Option | Default | Meaning |
 |---|---|---|
-| One light per lighting-controller circuit | off | Also create a light for every circuit of a lighting controller. |
+| One light per lighting-controller circuit | off | Also create a light for every circuit of a lighting controller. Turning it off again removes those lights. |
 | Scenes for lighting moods | on | Create a scene for every mood of a lighting controller. |
 | Code format of secured alarms | Text | What a secured alarm asks for: any text, or digits only. |
 | Operating mode for "auto" | Automatic, heating and cooling | The automatic mode a room controller switches to when set to *auto* in Home Assistant. |
