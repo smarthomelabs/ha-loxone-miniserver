@@ -36,6 +36,7 @@ class ProbeRecord:
     state_at_setup: ConnectionState | None = None
     snapshot_at_setup: object = "not set up"
     enable_sent_at_setup: bool | None = None
+    setups: int = 0
     values: list[StateValue] = field(default_factory=list)
 
 
@@ -49,6 +50,7 @@ async def install_probe_platform(hass: HomeAssistant, harness: MiniserverHarness
         async_add_entities: AddConfigEntryEntitiesCallback,
     ) -> None:
         runtime = entry.runtime_data
+        record.setups += 1
         record.state_at_setup = runtime.session.state
         record.snapshot_at_setup = runtime.session.snapshot()
         record.enable_sent_at_setup = any("enablebinstatusupdate" in sent.command for sent in harness.sent)

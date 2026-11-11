@@ -16,12 +16,15 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone import ConnectionState
-from aioloxone.testing import Fault, MiniserverHarness
+from aioloxone.testing import Fault, LlCode401, MiniserverHarness
+from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import entry as entry_module
 from custom_components.loxone_miniserver.const import (
     CONF_PASSWORD,
+    CONF_SSL,
     CONF_TOKEN,
     CONF_TOKEN_VALID_UNTIL,
+    CONF_VERIFY_SSL,
     DOMAIN,
 )
 from custom_components.loxone_miniserver.exceptions import UnknownEntryVersionError
@@ -30,6 +33,7 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
@@ -178,22 +182,33 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A pass that fails after the platforms were forwarded retries cleanly: the platforms unload first."""
-    await install_probe_platform(hass, loxone_harness, TEMPERATURE_VALUE_UUID)
+    """A pass that fails after the platforms were forwarded retries cleanly: the platforms unload first.
+
+    Non-vacuity: skipping the platform unload on that failure makes Home
+    Assistant refuse the second forward ("has already been setup"), so the
+    probe platform is set up once only and an error is logged (review B.3
+    finding 2).
+    """
+    record = await install_probe_platform(hass, loxone_harness, TEMPERATURE_VALUE_UUID)
     loxone_harness.inject(Fault.LL_CODE_503, route="jdev/sps/enablebinstatusupdate")
 
     with patch.object(entry_module, "PLATFORMS", [Platform.SENSOR]):
         await _set_up(hass, mock_config_entry)
         assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
         assert mock_config_entry.error_reason_translation_key == "cannot_connect"
+        assert record.setups == 1
 
         loxone_harness.clear_faults()
+        caplog.clear()
         # The retry forwards the same platform again; that only works because it was unloaded.
         assert await hass.config_entries.async_reload(mock_config_entry.entry_id)
         await hass.async_block_till_done()
         # mypy keeps the SETUP_RETRY narrowing across the reload; the state did change.
         assert mock_config_entry.state is ConfigEntryState.LOADED  # type: ignore[comparison-overlap]
+        assert record.setups == 2
+        assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
         assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
 
 
@@ -526,3 +541,174 @@ async def test_reauth_placeholder_aborts_on_submit(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "not_implemented"
+
+
+# ------------------------------------------------------------- TLS and the websession
+
+
+@pytest.mark.parametrize(
+    ("tls", "verify", "scheme", "ssl"),
+    [
+        pytest.param(False, None, "http", False, id="plain"),
+        pytest.param(True, False, "https", None, id="tls-no-verify"),
+        pytest.param(True, True, "https", None, id="tls-verify"),
+    ],
+)
+async def test_session_is_built_on_the_shared_websession_with_the_entry_tls_choice(  # noqa: PLR0913 - fixtures and parameters
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    tls: bool,  # noqa: FBT001 - a pytest parameter
+    verify: bool | None,  # noqa: FBT001 - a pytest parameter
+    scheme: str,
+    ssl: bool | None,  # noqa: FBT001 - a pytest parameter
+) -> None:
+    """``inject-websession``: Home Assistant's shared session for the entry's ``verify_ssl``, ``ssl`` from TLS.
+
+    The fake has no TLS listener, so a TLS entry stops at ``cannot_connect``;
+    the constructor arguments are recorded on the way (the library class is
+    wrapped, no Home Assistant API is). Non-vacuity: ``ssl=False`` for every
+    entry, or ``async_get_clientsession(hass)`` without ``verify_ssl``, fails
+    this test (review B.3 finding 4).
+    """
+    data: dict[str, Any] = {CONF_SSL: tls}
+    if verify is not None:
+        data[CONF_VERIFY_SSL] = verify
+    entry = loxone_entry_factory(loxone_harness, **data)
+    built: list[tuple[Any, str, dict[str, Any]]] = []
+    real_client = MiniserverClient
+
+    def recording_client(http: Any, url: str, **kwargs: Any) -> Any:
+        built.append((http, url, kwargs))
+        return real_client(http, url, **kwargs)
+
+    with patch.object(entry_module, "MiniserverClient", recording_client):
+        await _set_up(hass, entry)
+
+    expected_state = ConfigEntryState.SETUP_RETRY if tls else ConfigEntryState.LOADED
+    assert entry.state is expected_state
+    http, url, kwargs = built[0]
+    assert http is async_get_clientsession(hass, verify_ssl=verify is not False)
+    assert url.startswith(f"{scheme}://")
+    assert kwargs["ssl"] is ssl
+    if entry.state is ConfigEntryState.LOADED:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ------------------------------------------------------------------- lifecycle paths
+
+
+async def test_home_assistant_stop_ends_the_session(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Home Assistant stopping cancels the entry-owned task; ``run()`` closes the session on the way out.
+
+    Non-vacuity: not creating the entry background task leaves the session
+    connected after the stop (review B.3 finding 5).
+    """
+    await setup_integration(hass, mock_config_entry)
+    session = mock_config_entry.runtime_data.session
+
+    await hass.async_stop(force=True)
+
+    assert session.state is ConnectionState.CLOSED
+    await wait_until(lambda: loxone_harness.fake.connections == 0)
+    leftover = [t.get_name() for t in asyncio.all_tasks() if t.get_name().startswith("aioloxone-") and not t.done()]
+    assert leftover == []
+
+
+async def test_token_revoke_on_removal_is_bounded_by_its_timeout(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A stalled Miniserver cannot hold the removal: the revoke gives up at ``KILL_TOKEN_TIMEOUT``.
+
+    Non-vacuity: catching only ``LoxoneError`` lets the ``TimeoutError`` escape
+    into Home Assistant's removal, which logs it as an error (review B.3 finding 5).
+    """
+    await setup_integration(hass, mock_config_entry)
+    await hass.config_entries.async_unload(mock_config_entry.entry_id)
+    loxone_harness.inject(Fault.STALL)
+    caplog.clear()
+
+    with patch.object(entry_module, "KILL_TOKEN_TIMEOUT", 0.3):
+        async with asyncio.timeout(10):
+            await hass.config_entries.async_remove(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert hass.config_entries.async_get_entry(mock_config_entry.entry_id) is None
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING] == []
+    loxone_harness.clear_faults()
+
+
+async def test_brief_runtime_401_reconnects_quietly_without_reauth(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A rebooting Miniserver answers 401 for a moment: the library's grace window absorbs it, no reauth.
+
+    Semantics row 3 of the WP-B.3 prompt (library ``transport.md`` §7.5): the
+    integration reacts to ``AuthRequired`` only. Non-vacuity: starting reauth on
+    an auth-flavoured ``ConnectionChanged`` reason fails this test.
+    """
+    await setup_integration(hass, mock_config_entry)
+    runtime = mock_config_entry.runtime_data
+    states: list[ConnectionState] = []
+    runtime.session.subscribe_connection(lambda event: states.append(event.state))
+    loxone_harness.fake.config.ll_code_401 = LlCode401(count=2)
+
+    loxone_harness.inject(Fault.DROP_TCP)
+    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+    await wait_for_connection(runtime.session, ConnectionState.CONNECTED, within=30)
+    await hass.async_block_till_done()
+
+    assert runtime.connected is True
+    assert _reauth_flows(hass, mock_config_entry) == []
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert ConnectionState.AUTH_REQUIRED not in states
+
+
+# ------------------------------------------------- setup-time 401 (owner ruling, round 3)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "owner ruling 2026-11-11: the library extends the transient-401 grace window to connect() "
+        "when a stored token exists; WP-B.3 round 3 wires the library's failure history"
+    ),
+)
+async def test_setup_time_transient_401_with_a_stored_token_does_not_start_reauth(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """HA and the Miniserver restart together: one 401 at setup, then success, must not open reauth.
+
+    Review B.3 finding 1 (the 2026-09-02 reboot incident, library
+    ``transport.md`` §7.5). The entry holds a token from an earlier setup; the
+    booting Miniserver refuses one whole setup pass with 401 - the token
+    login, its retry and the library's password fallback (three commands; a
+    shorter stretch is already absorbed by that fallback) - and answers
+    normally afterwards. Today the pass's ``LoxoneInvalidCredentialsError``
+    lands in ``SETUP_ERROR`` with a reauth flow open.
+    """
+    await setup_integration(hass, mock_config_entry)
+    assert CONF_TOKEN in mock_config_entry.data
+    assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
+    loxone_harness.fake.config.ll_code_401 = LlCode401(count=3)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert _reauth_flows(hass, mock_config_entry) == []
+    assert mock_config_entry.state is not ConfigEntryState.SETUP_ERROR

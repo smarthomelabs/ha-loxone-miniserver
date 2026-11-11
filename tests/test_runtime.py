@@ -300,3 +300,40 @@ async def test_connection_loss_and_recovery_flip_availability_and_log_once_each(
     assert "Lost the connection" in ours[0].getMessage()
     assert "is back" in ours[1].getMessage()
     assert loxone_harness.fake.connections_opened == 2
+
+
+#: A probe serial that differs from the structure's ``msInfo.serialNr`` (synthetic).
+PROBE_ONLY_SERIAL = "504F940000FF"
+
+
+async def test_hub_serial_comes_from_the_probe_not_from_msinfo(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The probe's ``snr`` is the identity; ``msInfo.serialNr`` never is (``foundation.md`` §1.2).
+
+    The fake keeps ``msInfo.serialNr`` equal to its ``serial``, so the probe
+    route answers a different ``snr`` here through ``fake.add_handler``.
+    Non-vacuity: keying the hub on ``structure.ms_info.serial_nr`` fails this test.
+    """
+    config = loxone_harness.fake.config
+
+    def api_key(command: str, args: tuple[str, ...], fake: Any) -> str:
+        return (
+            f"{{'snr': '{PROBE_ONLY_SERIAL}', 'version': '{config.firmware_version}', "
+            f"'key': '{config.api_key}', 'local': true, 'isInTrust': false}}"
+        )
+
+    loxone_harness.fake.add_handler("jdev/cfg/apiKey", api_key)
+
+    await setup_integration(hass, mock_config_entry)
+
+    runtime = mock_config_entry.runtime_data
+    assert runtime.structure.ms_info.serial_nr == config.serial  # the structure still says 504F94000001
+    assert runtime.serial == PROBE_ONLY_SERIAL
+    hub = dr.async_get(hass).async_get(runtime.hub_device_id)
+    assert isinstance(hub, dr.DeviceEntry)
+    assert hub.identifiers == {(DOMAIN, PROBE_ONLY_SERIAL)}
+    assert hub.serial_number == PROBE_ONLY_SERIAL
