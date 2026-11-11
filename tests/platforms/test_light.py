@@ -827,3 +827,17 @@ def test_a_lightscene_reads_colour_first_then_the_scene() -> None:
     assert light.lightscene_is_on(None, 2) is True
     assert light.lightscene_is_on(None, 0) is False
     assert light.lightscene_is_on(None, None) is None
+
+
+async def test_a_master_needs_a_controller_parent(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """``is_master`` answers no without a controller parent, so ``ControlSchema.excludes`` is safe to call alone."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    controls = mock_config_entry.runtime_data.structure.all_controls
+
+    assert light.is_master(controls[MASTER], controls[KITCHEN])
+    assert not light.is_master(controls[MASTER], None)
+    assert not light.is_master(controls[FRONT_DOOR_LIGHT], controls[FRONT_DOOR])
