@@ -18,7 +18,7 @@ device per contact (``binary_sensor.md`` §4). Lookups use
 
 **Areas (``foundation.md`` §1.4).** ``suggested_area`` is never set — Home
 Assistant applies it unconditionally at creation, which would bypass the entry's
-``areas`` option. :func:`async_setup_control_devices` applies the room's area
+``create_areas`` option. :func:`async_setup_control_devices` applies the room's area
 itself and remembers what it applied, per device, in an entry-scoped store
 written in the same pass.
 """
@@ -34,7 +34,16 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.storage import Store
 from yarl import URL
 
-from .const import CONF_HOST, CONF_PORT, CONF_SSL, DEFAULT_SSL, DOMAIN, MANUFACTURER
+from .const import (
+    CONF_CREATE_AREAS,
+    CONF_HOST,
+    CONF_PORT,
+    CONF_SSL,
+    DEFAULT_CREATE_AREAS,
+    DEFAULT_SSL,
+    DOMAIN,
+    MANUFACTURER,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -45,13 +54,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .runtime import LoxoneConfigEntry, LoxoneRuntime
-
-#: The entry option that lets the area pass create an area for a room that has
-#: none (``storage-layout.md`` §1 new-keys table, default on). B.4 owns the key and
-#: its form step; this module only reads it. After B.4 merges, point this at B.4's
-#: ``const.py`` constant (same spelling).
-OPTION_AREAS: Final = "areas"
-DEFAULT_AREAS: Final = True
 
 #: The area record's store (``foundation.md`` §1.4): ``{"applied": {device id: area id}}``.
 AREA_STORE_VERSION: Final = 1
@@ -230,7 +232,7 @@ def _apply_room_area(  # noqa: PLR0913 - the registries and the record travel to
 ) -> bool:
     """``foundation.md`` §1.4 for one device; return whether the record changed.
 
-    * no area → the room's area (created only when the ``areas`` option allows);
+    * no area → the room's area (created only when the ``create_areas`` option allows);
     * exactly what was last applied → the room is the truth again;
     * anything else → an owner placed the device: never touched again.
     """
@@ -241,7 +243,7 @@ def _apply_room_area(  # noqa: PLR0913 - the registries and the record travel to
     areas = ar.async_get(hass)
     area = areas.async_get_area_by_name(control.room.name)
     if area is None:
-        if not entry.options.get(OPTION_AREAS, DEFAULT_AREAS):
+        if not entry.options.get(CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS):
             return False
         area = areas.async_create(control.room.name)
     if device.area_id == area.id and record.get(device.id) == area.id:

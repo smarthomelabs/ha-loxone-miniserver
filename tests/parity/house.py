@@ -14,6 +14,8 @@ import json
 from pathlib import Path
 from typing import Any, Final
 
+from custom_components.loxone_miniserver.const import CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, CONF_GENERATE_SCENES
+
 FIXTURES: Final = Path(__file__).resolve().parents[1] / "fixtures"
 
 #: ``globalStates.notifications``: the legacy notifications sensor's id is this
@@ -34,8 +36,8 @@ SCENE_LIST: Final = '["Evening","Party"]'
 #: shape - circuit lights on (an entry migrated from version 1) and scenes on
 #: (``storage-layout.md`` §1 carried keys).
 PARITY_OPTIONS: Final[dict[str, Any]] = {
-    "generate_lightcontroller_subcontrols": True,
-    "generate_scenes": True,
+    CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: True,
+    CONF_GENERATE_SCENES: True,
 }
 
 #: Text states the fake serves on the text table; every other state is a number.

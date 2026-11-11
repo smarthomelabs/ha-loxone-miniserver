@@ -12,9 +12,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from custom_components.loxone_miniserver.const import DOMAIN, MANUFACTURER
+from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, DOMAIN, MANUFACTURER
 from custom_components.loxone_miniserver.devices import (
-    OPTION_AREAS,
     area_store_key,
     contact_device_info,
     control_device_info,
@@ -135,7 +134,7 @@ async def test_a_riding_entity_names_its_device_by_identifier_only(
 async def test_device_infos_set_no_suggested_area(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
-    """``foundation.md`` §1.2: ``suggested_area`` is never used, so the ``areas`` option is not bypassed."""
+    """``foundation.md`` §1.2: ``suggested_area`` is never used, so the ``create_areas`` option is not bypassed."""
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
     runtime = mock_config_entry.runtime_data
     controls = runtime.structure.all_controls
@@ -203,7 +202,7 @@ async def test_no_area_is_created_when_the_option_is_off(
     """``areas`` off: a missing area is not created; an existing area of the room's name is still applied."""
     hallway = area_registry.async_create(HALLWAY)
     mock_config_entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(mock_config_entry, options={OPTION_AREAS: False})
+    hass.config_entries.async_update_entry(mock_config_entry, options={CONF_CREATE_AREAS: False})
 
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
 
@@ -280,3 +279,27 @@ async def test_removing_the_entry_drops_the_area_record(
 def test_strip_device_prefix(name: str, device: str, expected: str) -> None:
     """``foundation.md`` §2: a leading device name is stripped; an equal or merely containing name is kept."""
     assert strip_device_prefix(name, device) == expected
+
+
+@pytest.mark.parametrize("create", [True, False], ids=["on", "off"])
+async def test_the_options_flow_switches_area_creation(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    area_registry: ar.AreaRegistry,
+    create: bool,  # noqa: FBT001 - the parameter column
+) -> None:
+    """B.4's real options flow writes ``create_areas``; the reload's area pass obeys it (review M15)."""
+    await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
+    living = area_registry.async_get_area_by_name(LIVING_ROOM)
+    assert living is not None
+    area_registry.async_delete(living.id)  # the kitchen device has no area again
+
+    menu = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    form = await hass.config_entries.options.async_configure(menu["flow_id"], {"next_step_id": "areas"})
+    await hass.config_entries.options.async_configure(form["flow_id"], {CONF_CREATE_AREAS: create})
+    await hass.async_block_till_done()  # OptionsFlowWithReload reloads the entry
+
+    assert mock_config_entry.options[CONF_CREATE_AREAS] is create
+    assert (area_registry.async_get_area_by_name(LIVING_ROOM) is not None) is create
+    assert (_device(hass, mock_config_entry, KITCHEN).area_id is not None) is create
