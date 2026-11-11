@@ -47,7 +47,13 @@ from homeassistant.exceptions import ServiceValidationError
 
 from . import platform_setup
 from .commands import async_send, loxone_command
-from .const import CONF_FAN_OVERRIDE_DURATION, DEFAULT_FAN_OVERRIDE_DURATION, DOMAIN
+from .const import (
+    CONF_FAN_OVERRIDE_DURATION,
+    DEFAULT_FAN_OVERRIDE_DURATION,
+    DOMAIN,
+    FAN_OVERRIDE_MAX,
+    FAN_OVERRIDE_MIN,
+)
 from .entity import LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
 
@@ -98,16 +104,22 @@ def preset_labels(presets: Sequence[VentilationPreset]) -> dict[str, Ventilation
     """Label each timer profile with the installer's own name, once (``fan.md`` §3, ADR B.10 §3).
 
     Home Assistant addresses a preset by its text, so every label must be unique
-    and must not be the permanent ``automatic`` preset. A profile whose name is
-    empty, repeats an earlier label or *is* ``automatic`` is labelled
-    ``"<name> #<index>"`` (``"#<index>"`` when unnamed) — every profile stays
-    selectable, none is dropped or merged. List order is the profile index.
+    and must not be the permanent ``automatic`` preset. The first profile with a
+    given name keeps it verbatim. A profile whose name is empty, repeats an
+    earlier one or *is* ``automatic`` is labelled ``"<name> #<index>"``
+    (``"#<index>"`` when unnamed); a fallback never takes a label already given
+    **or any installer name of a later profile** — it grows another
+    ``" #<index>"`` until it is free. Every profile stays selectable, none is
+    dropped or merged. List order is the profile index.
     """
+    reserved = {preset.name for preset in presets if preset.name and preset.name != PRESET_AUTOMATIC}
     labels: dict[str, VentilationPreset] = {}
     for preset in presets:
         label = preset.name
         if not label or label == PRESET_AUTOMATIC or label in labels:
             label = f"{preset.name} #{preset.index}".strip()
+            while label in labels or label in reserved or label == PRESET_AUTOMATIC:
+                label = f"{label} #{preset.index}"
         labels[label] = preset
     return labels
 
@@ -161,8 +173,43 @@ def current_mode_id(control: Control, values: Mapping[str, RawValue]) -> int:
 
 
 def override_seconds(entry: LoxoneConfigEntry) -> int:
-    """Return the override interval: the option ``fan_override_duration`` (``storage-layout.md`` §1, ``fan.md`` §2)."""
-    return int(entry.options.get(CONF_FAN_OVERRIDE_DURATION, DEFAULT_FAN_OVERRIDE_DURATION))
+    """Return the override interval: the option ``fan_override_duration`` (``storage-layout.md`` §1, ``fan.md`` §2).
+
+    Clamped into the option's own bounds (60 … 86 400 s): the options form
+    enforces them, but a stored value that bypassed it must never become an
+    interval of 0 — ``setTimer/0/…`` has no documented meaning [D p. 141 names
+    only the bare ``setTimer/0``].
+    """
+    value = int(entry.options.get(CONF_FAN_OVERRIDE_DURATION, DEFAULT_FAN_OVERRIDE_DURATION))
+    return min(max(value, FAN_OVERRIDE_MIN), FAN_OVERRIDE_MAX)
+
+
+def sendable_preset(preset: VentilationPreset, label: str) -> VentilationPreset:
+    """Return ``preset`` when ``setTimer`` can be built from it; refuse with a translated reason otherwise.
+
+    A profile is still **offered** (it is the installer's, and the app may run
+    it, so the fan must be able to show it as the active preset), but one
+    without a positive ``interval``, a ``defaultMode`` or a ``speed.value``
+    cannot be sent: an interval of 0 would send the undocumented
+    ``setTimer/0/…`` (only the bare ``setTimer/0`` is documented [D p. 141]),
+    and the library refuses a missing mode or speed with a generic argument
+    error. The refusal names the profile and the missing detail; nothing is
+    sent (ADR B.10 §3).
+    """
+    missing = None
+    if preset.interval_seconds <= 0:
+        missing = "interval"
+    elif preset.default_mode is None:
+        missing = "defaultMode"
+    elif preset.speed_percent is None:
+        missing = "speed.value"
+    if missing is not None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="ventilation_profile_incomplete",
+            translation_placeholders={"profile": label, "detail": missing},
+        )
+    return preset
 
 
 # --------------------------------------------------------------- entities
@@ -226,7 +273,7 @@ class LoxoneVentilationFan(LoxoneEntity, FanEntity):
         if preset_mode == PRESET_AUTOMATIC:
             await self._send(self.ventilation.command_automatic())
             return
-        preset = preset_labels(self.ventilation.presets)[preset_mode]
+        preset = sendable_preset(preset_labels(self.ventilation.presets)[preset_mode], preset_mode)
         await self._send(self.ventilation.command_preset(preset))
 
     async def _send(self, action: str) -> None:

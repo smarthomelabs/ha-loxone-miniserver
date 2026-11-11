@@ -8,7 +8,8 @@ fake: the fixture house plus ``tests/fixtures/controls/B.10.json``:
   "Resting" (index **0**, 1800 s, 30 %), "Quick Ventilating" (900 s, 100 %) and
   "Party" (7200 s, 60 %, ``speed.enabled`` false) — lockable, with a
   ``presence`` state (B.13's binary sensor, never a fan here);
-* "Attic Ventilation": a ``Ventilation`` with no modes and no profiles;
+* "Attic Ventilation": a ``Ventilation`` with no modes and three profiles that
+  cannot be sent (interval 0, no ``defaultMode``, no ``speed.value``);
 * "Cellar Ventilation": a read-only one (``restrictions`` bit 1);
 * "Heat Pump": a ``ClimateController`` (HVAC; nothing on the fan platform).
 
@@ -51,6 +52,8 @@ HEAT_PUMP: Final = P + "e131"
 READ_STATES: Final = frozenset({SPEED, MODE, PROFILE, ATTIC_SPEED, ATTIC_MODE, ATTIC_PROFILE})
 
 PRESETS: Final = ["automatic", "Resting", "Quick Ventilating", "Party"]
+#: The attic's profiles and the detail each one lacks (ADR B.10 §3).
+INCOMPLETE: Final = {"No Interval": "interval", "No Mode": "defaultMode", "No Speed": "speed.value"}
 
 
 @pytest.fixture
@@ -170,7 +173,7 @@ async def test_the_presets_are_automatic_and_the_installers_profiles(
     await _set_up(hass, mock_config_entry, setup_integration)
 
     assert _state(hass).attributes[ATTR_PRESET_MODES] == PRESETS
-    assert _state(hass, ATTIC).attributes[ATTR_PRESET_MODES] == ["automatic"]
+    assert _state(hass, ATTIC).attributes[ATTR_PRESET_MODES] == ["automatic", *INCOMPLETE]
     assert not {"Heat exchanger", "Exhaust", "Supply"} & set(_state(hass).attributes[ATTR_PRESET_MODES])
 
 
@@ -246,6 +249,23 @@ async def test_the_preset_follows_the_active_timer_profile(  # noqa: PLR0913 - t
     assert state.state == STATE_ON  # the preset never decides on/off (§4)
 
 
+async def test_automatic_at_zero_percent_is_off(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """ADR B.10 §5: speed alone decides; the ``automatic`` preset at 0 % is **off**, not on."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _push(hass, loxone_harness, PROFILE, -2.0)
+    assert _state(hass).state == STATE_UNKNOWN  # a preset without a speed decides nothing
+    state = await _push(hass, loxone_harness, SPEED, 0.0)
+
+    assert state.state == STATE_OFF
+    assert state.attributes[ATTR_PRESET_MODE] == "automatic"
+    assert state.attributes[ATTR_PERCENTAGE] == 0
+
+
 # ------------------------------------------------------------------ writing
 
 
@@ -274,19 +294,51 @@ async def test_a_percentage_is_a_timed_override_in_the_current_mode(
     assert state.state == STATE_OFF
 
 
-async def test_the_override_lasts_the_entry_option(
+@pytest.mark.parametrize(
+    ("stored", "interval"),
+    [(900, 900), (0, 60), (-5, 60), (10**6, 86_400)],
+    ids=["option", "zero-clamped", "negative-clamped", "huge-clamped"],
+)
+async def test_the_override_lasts_the_entry_option(  # noqa: PLR0913 - the fixtures plus two parameters
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
+    stored: int,
+    interval: int,
 ) -> None:
-    """``fan_override_duration`` is the interval (``storage-layout.md`` §1); no second key."""
-    await _set_up(hass, mock_config_entry, setup_integration, options={CONF_FAN_OVERRIDE_DURATION: 900})
+    """``fan_override_duration`` is the interval (``storage-layout.md`` §1), clamped to 60 … 86 400 s.
+
+    A stored 0 must never become ``setTimer/0/…`` (undocumented; only the bare
+    ``setTimer/0`` is [D p. 141]).
+    """
+    await _set_up(hass, mock_config_entry, setup_integration, options={CONF_FAN_OVERRIDE_DURATION: stored})
     await _push_mode(hass, loxone_harness, 1.0)
 
     await _call(hass, "set_percentage", percentage=35)
 
-    assert _writes(loxone_harness) == [f"{LIVING}/setTimer/900/35/1/-1"]
+    assert _writes(loxone_harness) == [f"{LIVING}/setTimer/{interval}/35/1/-1"]
+
+
+@pytest.mark.parametrize(("preset", "detail"), list(INCOMPLETE.items()), ids=list(INCOMPLETE.values()))
+async def test_an_incomplete_profile_is_offered_but_refused(  # noqa: PLR0913 - the fixtures plus two parameters
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    preset: str,
+    detail: str,
+) -> None:
+    """ADR B.10 §3: a profile without interval, default mode or speed is refused naming it; nothing is sent."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "set_preset_mode", ATTIC, preset_mode=preset)
+
+    assert raised.value.translation_domain == DOMAIN
+    assert raised.value.translation_key == "ventilation_profile_incomplete"
+    assert raised.value.translation_placeholders == {"profile": preset, "detail": detail}
+    assert _writes(loxone_harness) == []
 
 
 async def test_an_unknown_mode_refuses_the_override(
@@ -457,3 +509,28 @@ def test_every_profile_gets_a_unique_selectable_label() -> None:
 
     assert list(labels) == ["Resting", "Resting #1", "#2", "automatic #3", "Party"]
     assert [preset.index for preset in labels.values()] == [0, 1, 2, 3, 4]
+
+
+def test_a_fallback_label_never_takes_an_installers_name() -> None:
+    """``Resting``, ``Resting #2``, ``Resting``: the third profile's fallback would be the second's own name."""
+    labels = fan.preset_labels([_profile(0, "Resting"), _profile(1, "Resting #2"), _profile(2, "Resting")])
+
+    assert len(labels) == 3
+    assert [preset.index for preset in labels.values()] == [0, 1, 2]
+    assert labels["Resting"].index == 0
+    assert labels["Resting #2"].index == 1
+    assert labels["Resting #2 #2"].index == 2
+
+
+def test_an_installers_name_stays_on_its_own_profile() -> None:
+    """``Resting``, ``Resting``, ``Resting #1``: the second's fallback must not take the third's own name."""
+    labels = fan.preset_labels([_profile(0, "Resting"), _profile(1, "Resting"), _profile(2, "Resting #1")])
+
+    assert [preset.index for preset in labels.values()] == [0, 1, 2]
+    assert labels["Resting #1"].index == 2
+    assert labels["Resting #1 #1"].index == 1
+
+
+def test_the_platform_updates_serially() -> None:
+    """``foundation.md`` §3: a platform that sends commands updates one entity at a time."""
+    assert fan.PARALLEL_UPDATES == 1

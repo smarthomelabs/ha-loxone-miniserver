@@ -8,6 +8,9 @@
     'capabilities': dict({
       <FanEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
         'automatic',
+        'No Interval',
+        'No Mode',
+        'No Speed',
       ]),
     }),
     'config_entry_id': <ANY>,
@@ -52,6 +55,9 @@
       <FanEntityStateAttribute.PRESET_MODE: 'preset_mode'>: None,
       <FanEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
         'automatic',
+        'No Interval',
+        'No Mode',
+        'No Speed',
       ]),
       'room': 'Hallway',
       'state_uuid': '00000000-0000-0000-000000000000e112',

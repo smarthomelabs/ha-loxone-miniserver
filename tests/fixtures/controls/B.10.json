@@ -88,7 +88,45 @@
     "cat": "00000000-0000-0000-0000000000000202",
     "defaultRating": 0,
     "isSecured": false,
-    "details": {},
+    "details": {
+      "timerProfiles": [
+        {
+          "name": "No Interval",
+          "useCase": "",
+          "interval": 0,
+          "speed": {
+            "value": 50,
+            "enabled": true
+          },
+          "modes": [
+            1
+          ],
+          "defaultMode": 1
+        },
+        {
+          "name": "No Mode",
+          "useCase": "",
+          "interval": 600,
+          "speed": {
+            "value": 50,
+            "enabled": true
+          },
+          "modes": []
+        },
+        {
+          "name": "No Speed",
+          "useCase": "",
+          "interval": 600,
+          "speed": {
+            "enabled": false
+          },
+          "modes": [
+            1
+          ],
+          "defaultMode": 1
+        }
+      ]
+    },
     "states": {
       "speed": "00000000-0000-0000-000000000000e112",
       "mode": "00000000-0000-0000-000000000000e113",
