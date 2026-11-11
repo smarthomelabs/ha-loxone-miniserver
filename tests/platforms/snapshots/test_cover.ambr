@@ -1,0 +1,610 @@
+# serializer version: 1
+# name: test_every_cover_entity[cover.hallway_attic_blind-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d831')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.hallway_attic_blind',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 15>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d831',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_attic_blind-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
+      'current_position_loxone_style': 0.0,
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Blind',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d834',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
+      'uuid': '00000000-0000-0000-000000000000d831',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.hallway_attic_blind',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'open',
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_driveway_gate-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d851')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.hallway_driveway_gate',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <CoverDeviceClass.GATE: 'gate'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 11>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d851',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_driveway_gate-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 0,
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'gate',
+      'device_type': 'Gate',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Driveway Gate',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: True,
+      'locked': False,
+      'prevent_close': False,
+      'prevent_open': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d852',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
+      'uuid': '00000000-0000-0000-000000000000d851',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.hallway_driveway_gate',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'opening',
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_pergola_blind-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d891')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.hallway_pergola_blind',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <CoverDeviceClass.SHUTTER: 'shutter'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 11>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d891',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_pergola_blind-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'shutter',
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Pergola Blind',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: None,
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d892',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
+      'uuid': '00000000-0000-0000-000000000000d891',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.hallway_pergola_blind',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_roof_window-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d871')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.hallway_roof_window',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <CoverDeviceClass.WINDOW: 'window'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 15>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d871',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_roof_window-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 0,
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
+      'device_type': 'Window',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Roof Window',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: True,
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d872',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
+      'target_position': 0.0,
+      'uuid': '00000000-0000-0000-000000000000d871',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.hallway_roof_window',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'closed',
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_shed_door-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d861')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.hallway_shed_door',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <CoverDeviceClass.DOOR: 'door'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 11>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d861',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_shed_door-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 0,
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'door',
+      'device_type': 'Gate',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Shed Door',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: True,
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d862',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
+      'uuid': '00000000-0000-0000-000000000000d861',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.hallway_shed_door',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'closed',
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_terrace_blind-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d841')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.hallway_terrace_blind',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 15>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d841',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_terrace_blind-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
+      'current_position_loxone_style': 0.0,
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Terrace Blind',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d844',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
+      'uuid': '00000000-0000-0000-000000000000d841',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.hallway_terrace_blind',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'open',
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_vent_window-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d8a1')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.hallway_vent_window',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <CoverDeviceClass.WINDOW: 'window'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 11>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d8a1',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.hallway_vent_window-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
+      'device_type': 'Window',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Vent Window',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: None,
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d8a3',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
+      'uuid': '00000000-0000-0000-000000000000d8a1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.hallway_vent_window',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_cover_entity[cover.living_room_bedroom_shutter-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d811')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.living_room_bedroom_shutter',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <CoverDeviceClass.SHUTTER: 'shutter'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 15>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d811',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.living_room_bedroom_shutter-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
+      'current_position_loxone_style': 0.0,
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'shutter',
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Shutter',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d814',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
+      'uuid': '00000000-0000-0000-000000000000d811',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.living_room_bedroom_shutter',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'open',
+  })
+# ---
+# name: test_every_cover_entity[cover.living_room_living_blind-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d801')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.living_room_living_blind',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <CoverDeviceClass.BLIND: 'blind'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 191>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d801',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.living_room_living_blind-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'automatic_text': '',
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 75,
+      'current_position_loxone_style': 0.25,
+      <CoverEntityStateAttribute.CURRENT_TILT_POSITION: 'current_tilt_position'>: 100,
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'blind',
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living Blind',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
+      'is_sun_automation_enabled': False,
+      'locked': False,
+      'movement_locked': False,
+      'room': 'Living Room',
+      'safety_active': False,
+      'state_uuid': '00000000-0000-0000-000000000000d804',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 191>,
+      'target_position': 0.0,
+      'uuid': '00000000-0000-0000-000000000000d801',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.living_room_living_blind',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'open',
+  })
+# ---
+# name: test_every_cover_entity[cover.living_room_studio_curtain-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d821')]>,
+    'disabled_by': None,
+    'domain': 'cover',
+    'entity_category': None,
+    'entity_id': 'cover.living_room_studio_curtain',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <CoverEntityFeature: 15>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d821',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_cover_entity[cover.living_room_studio_curtain-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
+      'current_position_loxone_style': 0.0,
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Studio Curtain',
+      <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d824',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
+      'uuid': '00000000-0000-0000-000000000000d821',
+    }),
+    'context': <ANY>,
+    'entity_id': 'cover.living_room_studio_curtain',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'open',
+  })
+# ---
