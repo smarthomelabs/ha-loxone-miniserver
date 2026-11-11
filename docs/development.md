@@ -109,14 +109,49 @@ test (the same policy in both the old phcc and core's plugin):
 fixtures, for tests that request one and for no other test. That re-enables
 socket *creation* only — the `connect` guard the plugin installed with
 `socket_allow_hosts(["127.0.0.1"])` stays, so a `connect` anywhere else still
-fails immediately. `tests/test_harness_wiring.py` pins all of this.
+fails immediately. `tests/test_harness_wiring.py` pins all of this. The splice
+also covers this suite's `loxone_harness` and `loxone_harness_factory`.
+
+### Test harness
+
+`tests/conftest.py` (WP-B.3) is the harness every platform test uses. The fake,
+its steering and its faults are the library's (`aioloxone.testing`, owner
+decision N2); the fixtures here only bind the kit to the fixture house and load
+the integration on the real `hass`. Later WPs add fixtures in their own
+`tests/<area>/conftest.py` and never redefine a kit fixture name
+(`miniserver_harness`, `fake_miniserver`, `fake_miniserver_config`,
+`fake_miniserver_factory`; library `testing.md` §8.4).
+
+| Fixture | What it gives |
+|---|---|
+| `loxapp3` | `tests/fixtures/LoxAPP3.json` (synthetic, frozen; serial `504F94000001`), a deep copy the test may edit |
+| `loxapp3_with(*overlays, uuid_shift=0)` | the house plus `tests/fixtures/controls/<name>.json` files or dicts deep-merged into `controls`; `uuid_shift` moves the uuid family for a second, disjoint Miniserver |
+| `loxone_fake_config_factory(document=None, **knobs)` | the kit's `FakeMiniserverConfig` for a structure, with the synthetic identity (`test`/`test`, the serial); knobs such as `firmware_version`, `token_ttl` win |
+| `loxone_fake_config` | the config `loxone_harness` starts with; override it in a test module to steer one device |
+| `loxone_harness` | the kit's `MiniserverHarness` from `run_harness`, bound to the house: `harness.fake`, `push`/`push_text`, `sent`, `inject(Fault.…)`, `clear_faults()`, `fake.add_handler(prefix, fn)` |
+| `loxone_harness_factory` | `await factory(config)` starts one more harness (a second Miniserver); request it before `setup_integration` |
+| `loxone_entry_factory(harness, **data)` | a `MockConfigEntry` pointing at that harness's fake, unique id = serial |
+| `mock_config_entry` | that entry for `loxone_harness` |
+| `setup_integration(hass, entry, *, platforms=None)` | adds and sets up the entry, asserts `LOADED` and the session `CONNECTED`; `platforms=[Platform.X]` patches `PLATFORMS` (R2 §3); unloads on teardown |
+
+`loxone_harness` is deliberately **not set up**: the client under test is the
+integration's own session (`entry.runtime_data.session`, on Home Assistant's
+aiohttp session). The kit's `miniserver_harness` always connects the kit's own
+client too, which would add a second login to `harness.sent` and to the fake's
+connection count; this is reported to the library as a gap (WP-B.3 report).
+`tests/helpers.py` holds the Home Assistant-side waits (`wait_for_connection`,
+`wait_until`) and `install_probe_platform`.
 
 ```python
-async def test_switch_sends_on(hass, fake_miniserver, setup_integration) -> None:  # WP-B.3's fixtures
-    await setup_integration()                                   # connects aioloxone to fake_miniserver
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.hall"}, blocking=True)
-    assert fake_miniserver.sent[-1].command.endswith("/on")      # what went over the wire
+async def test_switch_sends_on(hass, mock_config_entry, setup_integration, loxone_harness) -> None:
+    await setup_integration(hass, mock_config_entry, platforms=[Platform.SWITCH])
+    loxone_harness.push(SWITCH_ACTIVE_UUID, 1.0)                  # the Miniserver reports a state
+    await hass.async_block_till_done()
+    assert hass.states.get("switch.hall").state == "on"
+    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.hall"}, blocking=True)
+    assert loxone_harness.sent[-1].command.endswith("/off")       # what went over the wire
     # and never the state: that arrives from the Miniserver, not from this call (hard rule 7)
+    loxone_harness.inject(Fault.DROP_TCP)                          # availability: wait_for_connection(...)
 ```
 
 ## Translations and icons (conflict-free for 20 parallel WPs)

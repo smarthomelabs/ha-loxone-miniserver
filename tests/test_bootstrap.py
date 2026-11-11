@@ -18,11 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from custom_components.loxone_miniserver.const import DOMAIN
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant.common import MockConfigEntry
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
@@ -214,17 +212,6 @@ def test_toolchain_meets_floor() -> None:
     )
 
 
-async def test_integration_loads_and_entry_parks_in_retry(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry
-) -> None:
-    """The domain sets up; an entry waits with ConfigEntryNotReady, not error."""
-    assert await async_setup_component(hass, DOMAIN, {})
-    mock_config_entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(mock_config_entry.entry_id)
-    await hass.async_block_till_done()
-    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
-
-
 async def test_user_flow_aborts_not_implemented(hass: HomeAssistant) -> None:
     """The WP-B.1 stub flow aborts with the translated reason (hassfest needs the module)."""
     assert await async_setup_component(hass, DOMAIN, {})
@@ -250,13 +237,6 @@ async def test_abort_reason_resolves(hass: HomeAssistant) -> None:
     assert not [key for key in translations if key.endswith(".reason")], (
         "abort reasons must not be nested under a 'reason' key"
     )
-
-
-async def test_unload_entry_is_trivially_true(hass: HomeAssistant, mock_config_entry: MockConfigEntry) -> None:
-    """Unload of the skeleton always succeeds (WP-B.3 makes it symmetric)."""
-    from custom_components.loxone_miniserver import async_unload_entry
-
-    assert await async_unload_entry(hass, mock_config_entry)
 
 
 def test_generated_files_are_current() -> None:

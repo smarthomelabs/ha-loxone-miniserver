@@ -4,6 +4,9 @@
       "not_implemented": "The Loxone Miniserver integration is being rebuilt and cannot be set up yet."
     },
     "step": {
+      "reauth_confirm": {
+        "description": "The Miniserver refused the stored credentials. Entering new credentials here arrives with a later version of this integration."
+      },
       "user": {
         "description": "The Loxone Miniserver integration is being rebuilt and cannot connect to a Miniserver yet."
       }

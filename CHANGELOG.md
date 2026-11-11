@@ -10,6 +10,23 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- Connects to the Miniserver; the Miniserver appears as a device (WP-B.3).
+  A config entry now logs in through `aioloxone` on Home Assistant's own
+  aiohttp session, registers the Miniserver as a hub device named after the
+  house, with its serial, model and firmware and no MAC or IP connection
+  (owner decision O1), and starts the push stream only once the platforms are
+  set up. An unreachable Miniserver is retried quietly, refused credentials
+  start the reauthentication flow, and firmware older than 10.2 stops with a
+  clear error instead of a reauthentication loop. A lost connection is logged
+  once at info, and so is its return. A refreshed token is saved into the
+  entry without reloading it; the token is revoked on the Miniserver only
+  when the integration is removed, never on a reload. The reauthentication
+  step is a placeholder until WP-B.4 adds the password form.
+- The test harness for every later package: `tests/conftest.py` binds the
+  library's Miniserver harness to the synthetic fixture house
+  `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test
+  harness").
+
 - The test-toolchain switch-over to Home Assistant's own
   `pytest-homeassistant` plugin (WP-I.2), delivered as five owner patches
   under `docs/provenance/proposed-patches/`, **unapplied only because every
