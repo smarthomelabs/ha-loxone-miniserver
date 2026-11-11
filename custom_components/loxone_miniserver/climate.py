@@ -144,10 +144,13 @@ HA_UNITS: Final[Mapping[TemperatureUnit, UnitOfTemperature]] = {
 #: codes read ``heat_cool`` / ``heat`` / ``cool`` [D p. 73-74 codes; the mapping
 #: is the spec's].
 #:
-#: **Transitional** (WP-B.9 review S1): the spec names the library's
-#: ``OperatingMode.climate_mode`` as the read, but at ``aioloxone`` ``main`` it maps
-#: 1 / 2 to heat / cool. Remove this table and read ``climate_mode`` once the owner
-#: rules on ``docs/provenance/proposed-patches/B.9-aioloxone-automatic-modes-read-auto.patch``.
+#: **Transitional** (WP-B.9 review S1): the owner ruled (2026-11-11) that automatic
+#: modes read ``auto``; the library change lands separately (aioloxone branch
+#: ``wp/climate-auto-modes``, from
+#: ``docs/provenance/proposed-patches/B.9-aioloxone-automatic-modes-read-auto.patch``).
+#: Until it is on library ``main``, ``OperatingMode.climate_mode`` still maps 1 / 2
+#: to heat / cool, so this table stays; it goes once the patch is on ``main`` and
+#: the integration reads ``climate_mode``.
 IRC_MODE_TO_HVAC: Final[Mapping[OperatingMode, HVACMode]] = {
     OperatingMode.OFF: HVACMode.OFF,
     OperatingMode.AUTO_HEAT_COOL: HVACMode.AUTO,
@@ -178,10 +181,10 @@ SAFE_SUPERSET: Final = (HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT, HVACMode.COO
 #: 4/6 cooling [D p. 80]. Service mode 1 wins over all of them (read as off), and
 #: a code with no row reads as off (§2).
 #:
-#: **Transitional**, like :data:`IRC_MODE_TO_HVAC`: the library's
-#: ``IRoomController.MODE_TO_CLIMATE`` maps 1 / 2 to heat / cool until the proposed
-#: library patch lands; then read ``IRoomController.climate_mode`` (keeping the
-#: "``mode`` not reported -> unknown" guard, which the library reads as off).
+#: **Transitional**, like :data:`IRC_MODE_TO_HVAC` (same owner ruling, same library
+#: branch): it goes once the patch is on library ``main`` and the integration reads
+#: ``IRoomController.climate_mode`` (keeping the "``mode`` not reported -> unknown"
+#: guard, which the library reads as off).
 LEGACY_MODE_TO_HVAC: Final[Mapping[int, HVACMode]] = {
     0: HVACMode.AUTO,
     1: HVACMode.AUTO,

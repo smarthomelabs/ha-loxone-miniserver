@@ -972,6 +972,19 @@ grep for the id, do not assume a missing number means a missing row.
   lists are read with the library's `parse_named_modes`, which accepts only
   `{id, name}` records: a plain-name list currently yields **no** fan/swing
   feature (the "position ids" fail branch needs a library change first).
+- **Type string (WP-B.9 review S5):** *Structure File* v17 heads the section
+  `ACControl` (TOC and p. 150), while the library registers `AcControl` and the
+  registry matches the type string **exactly**: on a real file that spells it
+  `ACControl`, no AC entity is created at all. The fix point is the library's
+  `AcControl.loxone_type` (one constant), not an alias list here; the parity row
+  for the AC entity waits for this check.
+- **Unreadable lists (WP-B.9 review F4 addendum):** a published
+  `operatingmodes` text that does not parse (for example plain names) offers the
+  documented 1-5 range **without** `dry` and `fan_only`
+  (`climate.ac_hvac_modes(..., unreadable=True)`): those are the optional
+  features a unit may lack, while automatic, heating and cooling keep it usable.
+  An absent list still offers the whole 1-5 range. Pass with `{id, name}` lists
+  makes this moot; plain names → the library parses them first.
 - **Result:** open.
 
 ### LC-R.5a-4. media_player: audio zone — power stream, the `-1` sentinels, external volume, `tts`
@@ -1392,8 +1405,12 @@ send the command until the answer lands.
   offers, and a write that does nothing leaves Home Assistant believing it
   commanded heat while the controller keeps running the schedule.
 - **Where (WP-B.9):** `climate.IRC_HVAC_TO_MODE` (heat → 4, cool → 5) is the
-  one write table; the tests carrying `LC-I.G11-2` in their ids pin it
+  one write table, and **the two writes are gated off** by
+  `climate.IRC_HEAT_COOL_WRITES_VERIFIED = False` (review C3): `heat`/`cool`
+  stay offered and read, a write is refused with `heat_cool_write_unverified`.
+  The tests carrying `LC-I.G11-2` in their ids flip the flag and pin the rows
   (`test_hvac_mode_writes_the_one_table[heat-LC-I.G11-2]`, `[cool-LC-I.G11-2]`).
+  Pass → set the flag to `True`.
   The read side is `climate.IRC_MODE_TO_HVAC` (every automatic code reads
   `auto`).
 - **Result:** open.

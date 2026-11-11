@@ -48,16 +48,22 @@ an unknown code yields `None`):
 | 4 | manual, heating | `heat` |
 | 5 | manual, cooling | `cool` |
 
-* **Read: the displayed mode is exactly the library's
-  `OperatingMode.climate_mode`** (aioloxone `controls/climate` — the three
-  *automatic* codes all read `auto`, the manual ones read `heat_cool` / `heat`
-  / `cool`). An automatic mode does **not** read as `heat` or `cool` because it
-  happens to be heating right now: what the control is *doing* is
-  `hvac_action` (§1.5), what it is *set to* is the mode, and mixing the two
-  would make the mode change on its own under an automation. The library keeps
-  its mapping neutral for exactly this reason (its `climate_mode` docstring:
-  `currentMode` and the active override are the consumer's to combine, the
-  mapping is not); this platform does not combine them either.
+* **Read: the three *automatic* codes all read `auto`, the manual ones read
+  `heat_cool` / `heat` / `cool`.** An automatic mode does **not** read as
+  `heat` or `cool` because it happens to be heating right now: what the control
+  is *doing* is `hvac_action` (§1.5), what it is *set to* is the mode, and mixing
+  the two would make the mode change on its own under an automation. This
+  presentation rule is **this spec's** [S]: the library's
+  `OperatingMode.climate_mode` (docstring "The neutral mode this operating mode
+  presents") states no such rule and, at aioloxone `main@b5c8bbb`, maps 1 / 2
+  to `heat` / `cool`. The owner ruled (2026-11-11) that automatic modes read
+  `auto`; the WP-B.9 library patch
+  (`docs/provenance/proposed-patches/B.9-aioloxone-automatic-modes-read-auto.patch`)
+  lands on aioloxone branch `wp/climate-auto-modes`. Until it is on library
+  `main`, the platform carries this read table itself as a transitional table
+  (`climate.IRC_MODE_TO_HVAC`); once the library agrees, the read is
+  `OperatingMode.climate_mode` again. `currentMode` and the active override are
+  never combined into the mode.
 
 * The offered mode list comes from `details.possibleCapabilities`, a bitmask
   where bit 1 = active heating and bit 2 = active cooling [D] p. 72 (aioloxone
@@ -308,7 +314,20 @@ through the `service` command [D] p. 81.
 | `cool` | service mode 0 (when it was 1), then `mode/4` |
 
 Read: service mode 1 wins (`off`) whatever the mode says; otherwise the table
-above, modes 1/2 reading as `auto`. An unknown code reads as `off`
+above, modes 1/2 reading as `auto`, 3/5 as `heat` and 4/6 as `cool`.
+
+* **Deliberate asymmetry with §1.1** (for the `F#4` volunteer): the legacy
+  codes 3/4 are *automatic* heating/cooling [D p. 80] yet read and write as
+  `heat`/`cool`, while the V2 automatic heat-only/cool-only codes 1/2 read as
+  `auto`. The legacy write table follows the document's own instruction that
+  1/2 are "not manually selectable … use 3 & 4 instead" [D p. 80], so `heat`/
+  `cool` write 3/4 (not the manual 5/6, unlike V2's manual 4/5), and reading 3/4
+  back as `heat`/`cool` keeps the table symmetric. `F#4`
+  should confirm that 3/4 behave as the app's heating/cooling selection. As in
+  §1.1, the library's `IRoomController.MODE_TO_CLIMATE` currently reads 1/2 as
+  heat/cool; the platform's `LEGACY_MODE_TO_HVAC` is the transitional table.
+
+An unknown code reads as `off`
 (a heating system whose state we cannot read should not claim to be heating)
 [D]/[I] → `F#4`, which is still open: no legacy controller exists on the test
 installation, and no capture records the command argument form either, so the

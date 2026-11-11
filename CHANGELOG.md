@@ -102,7 +102,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   its configuration allows; every automatic operating mode shows as *auto*,
   and what it is doing right now (preheating, cooling, idle, off) is the
   action. Setting *auto* uses the automatic mode chosen in the options;
-  *heat* and *cool* switch to manual heating or cooling (`LC-I.G11-2`). The
+  *heat* and *cool* are shown but cannot be set from Home Assistant until a
+  live check confirms which operating mode they should send (`LC-I.G11-2`). A
+  target sent together with a mode is planned for that mode, and a refused
+  request sends nothing at all. The
   presets are the controller's own timer modes by their own names, plus
   *Schedule*, and a read-only *Custom* while the schedule or the app sets a
   temperature. An override started from a preset now ends on its own, when
