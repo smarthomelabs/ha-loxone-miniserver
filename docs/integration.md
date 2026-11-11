@@ -49,7 +49,7 @@ The Miniserver's serial number identifies the entry, so the same Miniserver cann
 
 **Reauthentication.** When the Miniserver refuses the stored credentials (for example after a password change), Home Assistant asks for the user's password again; the entry then reconnects with a fresh login.
 
-**Reconfigure.** *Reconfigure* on the entry changes host, port and HTTPS. The Miniserver at the new address must be the same one (same serial).
+**Reconfigure.** *Reconfigure* on the entry changes host, port and HTTPS. The Miniserver at the new address must be the same one (same serial). The entry then logs in afresh; the login token it held before stays valid on the Miniserver until it expires, because the integration revokes a token only when it is removed. Loxone Config lists stored tokens if you want to delete it earlier.
 
 **Taking over the legacy `loxone` integration** will appear as a choice on the first step in a later version.
 

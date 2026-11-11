@@ -234,3 +234,87 @@ touched (WP-B.5).
 - **B.27**: return `{"value_link": …}` from `subentry_flow.async_get_supported_subentry_types`.
 - **B.20 / B.9**: the selector translations for `alarm_code_format` and
   `climate_auto_mode` live in `strings/en/options.json` (`selector.*`).
+
+## Round 2 (review `B.4-review.md`, verdict CHANGES)
+
+The review accepted decisions 1-7 and asked for two fixes and four smaller
+items. The const.py / quality_scale.yaml overlap with WP-B.5 is left to the
+orchestrator's merge, as instructed.
+
+### Commits
+
+```
+68237df fix(config_flow): identify the Miniserver before logging in
+62eaa08 test(config_flow): no orphan token on an abort, reconfigure ledger, review nits
+<this>  docs(report): WP-B.4 round 2
+```
+
+### Findings
+
+| # | Status | What changed |
+|---|---|---|
+| 1 orphan tokens (required) | fixed | `_async_validate` now **identifies before it logs in**. It probes `/jdev/cfg/apiKey` with `HttpApi(..., tries=1).probe_api_key()` on the same dial the library's own probe uses (`parse_url` of the entry URL; `ssl` = the session default with TLS, `False` without), then runs `_async_accept_serial` (the C.4 seam for reconfigure, then the claim: `already_configured`, `unique_id_mismatch`), and only then `connect()`. The serial of the login's own probe is checked again, against a device answering in between. Every abort the review listed now happens before any token exists. The C.4 seam `_async_reconfigure_serial_changed(entry, serial)` now gets the probe serial (no `ValidatedMiniserver` exists yet) and leaves the step through a private carrier (`_StepTaken`). |
+| 2 reconfigure ledger (required) | fixed | `test_reconfigure_login_uses_the_entry_401_ledger`, the twin of the reauth test (mutation R1 now fails it). |
+| 3a firmware string | fixed | `firmware_unsupported` reads `{minimum_firmware}`, filled from `aioloxone.structure.MINIMUM_SUPPORTED_FIRMWARE` on every form (`10.2.0` today). B.3's `exceptions.json` text still says "10.2"; it is not this package's string. |
+| 3b redundant cast | **kept, with a comment** | Not redundant under mypy strict: `MiniserverClient.structure` is typed as the contract's `Structure` protocol, which declares no `ms_info` (`"Structure" has no attribute "ms_info"` without the cast). B.3's `entry.py` casts the same way. |
+| 3c survivors R4, R9 | fixed | `test_an_ignored_miniserver_stays_ignored`, `test_host_is_stored_without_surrounding_spaces`. |
+| 3d `raise_on_progress` | changed | The user source claims with `raise_on_progress=False`; discovery keeps `True` (no duplicate cards). Why: the user has typed the address and password; ending that with `already_in_progress` because a DHCP card for the same Miniserver happens to be pending throws the work away, and creating the entry already ends the card (Home Assistant aborts the other flows of a unique id when an entry is created). Pinned by `test_a_pending_discovery_does_not_end_a_manual_add`. |
+| 4 report | done | this section, and the items below |
+
+### Known limit (decision 2)
+
+Reconfigure (and reauth) replace the entry's token keys as a set. The token
+the entry held before stays valid on the Miniserver until it expires: the
+library's kill policy allows `killtoken` only when the entry is removed
+(aioloxone `auth.md` §4.8), so the integration cannot revoke it. Reauth is
+usually entered because that token is already dead; reconfigure abandons a
+live one. `docs/integration.md` (Reconfigure) says so and points to Loxone
+Config, where stored tokens are listed and deleted. A remaining narrow case:
+a different device answering between the identity probe and the login's own
+probe still aborts after the login (the second check); that token is
+orphaned, but only in that race.
+
+### Library follow-ups (for the owner to file)
+
+1. A distinct reason word for a probe answer **without a serial** (today it
+   is folded into `probe-reply-unparsable` with a missing `version`).
+2. A **contract-level probe function** in `docs/contract.md` (the flow uses
+   the exported `aioloxone.transport.HttpApi(...).probe_api_key()` with
+   `DialTarget` and `parse_url`, none of which the contract names).
+3. When WP-A.15 lands, wire `loxlive.async_discover` to the name it actually
+   exports: its prompt says `aioloxone.discovery.discover(timeout)`, the
+   WP-B.4 prompt says `async_discover`. The module docstring says to check
+   `aioloxone.discovery.__all__` at the pin.
+
+Also for the owner (from the review): the B.26 and C.6 prompts still say B.4
+creates their option step/field; with this package they append a name to
+`OPTION_STEPS` and add `async_step_<name>` instead.
+
+### Non-vacuity (round 2)
+
+Each proof ran through `prove_nonvacuous.sh` on the committed tree: the defect
+failed the test, the clean tree passed.
+
+| Mutation | Tests that failed |
+|---|---|
+| A: login before the identity check (pre-login `_async_accept_serial` removed) | `test_user.py::test_a_configured_serial_aborts`, `test_dhcp.py::test_confirm_for_a_meanwhile_configured_serial_leaves_no_token`, `test_reauth.py::test_reauth_against_another_miniserver_aborts`, `test_reconfigure.py::test_reconfigure_to_another_miniserver_aborts`, `test_extension_points.py::test_reconfigure_hands_a_new_serial_to_the_replaced_seam` (each asserts `fake.issued_tokens == ()`) |
+| B: reconfigure without the entry ledger (R1) | `test_reconfigure.py::test_reconfigure_login_uses_the_entry_401_ledger` |
+| C: ignored entries not matched (R4) | `test_dhcp.py::test_an_ignored_miniserver_stays_ignored` |
+| D: host not stripped (R9) | `test_user.py::test_host_is_stored_without_surrounding_spaces` |
+| E: `raise_on_progress=True` for the user source | `test_user.py::test_a_pending_discovery_does_not_end_a_manual_add` |
+| F: no second check after the login | `test_user.py::test_a_different_serial_at_login_is_checked_again` |
+
+### Verification (round 2)
+
+| Command | Result |
+|---|---|
+| `scripts/check-aioloxone-ref.sh` | OK, `ee37853` == library `main` |
+| `uv sync --frozen` | OK |
+| `uv run --frozen pytest -q` | **256 passed, 15 skipped** |
+| `ruff check .` / `ruff format --check .` | clean |
+| `mypy` | no issues in 48 files |
+| `build_strings.py --check` | up to date |
+| `check_coverage.py` (gate) | pass; `config_flow.py` 213/213, `options_flow.py`, `subentry_flow.py`, `takeover/flow.py` at 100 %, enforced |
+| `prek run --all-files` | all hooks pass |
+| `pytest-ha202611` (HA 2026.11.0, no install) | 256 passed, 15 skipped |
+| hassfest | not run: Docker is not running |

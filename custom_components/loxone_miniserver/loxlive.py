@@ -13,7 +13,9 @@ nothing else, so tests replace that one function and nothing of Home
 Assistant. While the library pinned here has no ``aioloxone.discovery`` the
 default answers "nothing found", and the form simply opens empty. Once
 WP-A.15 is on the pinned ``main``, the follow-up is one line in the body
-below: ``return await aioloxone.discovery.discover(timeout)``.
+below: ``return await aioloxone.discovery.discover(timeout)`` — with the
+name A.15 actually exports (its prompt says ``discover``, WP-B.4's prompt
+``async_discover``; check ``aioloxone.discovery.__all__`` at the pin).
 """
 
 from __future__ import annotations
