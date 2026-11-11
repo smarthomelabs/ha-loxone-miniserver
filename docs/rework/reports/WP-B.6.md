@@ -142,9 +142,10 @@ Decisions taken here (each in the code docstrings; the effects one in its ADR):
 4. **At-min read:** a position at `min` is *on* with brightness 1 (light.md §2,
    prompt), although the library's `position_to_percent` calls it 0 %
    (library `LC-G.14-1`).
-5. **Dark picker turn-on:** "last known brightness" is the last *lit* level; a
-   dark picker turns on at 100 % rather than re-sending 0 (N7 still holds for an
-   explicit 0).
+5. **Dark picker turn-on** (corrected in round 2, C1): the picker remembers the
+   last level above 0 the Miniserver reported; a plain turn-on of a dark picker
+   sends that level, and 100 % only when it was never reported lit since setup
+   (F#30's pass text). It never re-sends 0; N7 still holds for an explicit 0.
 6. **Unnamed picker type** (integer, unknown string): brightness only, until
    `F#13` names the mapping.
 7. **Unknown, not unavailable,** before the first value (B.5's entity, light.md
@@ -191,3 +192,54 @@ like the controller does; every platform package adds its module to
 4. **`LC-I.F8-2`** — mix two moods in the app and note the `activeMoods` order.
 5. **`F#13`**, **`F#22`** — on an installation with integer picker types / a
    configured LightsceneRGB.
+
+## Round 2 (review `B.6-review.md`, verdict CHANGES)
+
+Branch tip after round 2: see `git log --oneline -1`. Library still `ee37853`
+(step 0 OK).
+
+### Commits
+
+```
+d11c000 fix(light): a dark picker turns on at its previous reported level
+64a797c test(registry): pin the light-typed controls the production rows match
+<this>  docs(report): WP-B.6 round 2
+```
+
+### Findings
+
+| # | Status | What changed |
+|---|---|---|
+| C1 dark picker at 100 % | fixed | `LoxonePickerLight._apply` (over the `LoxoneEntity` value hook) remembers `_last_lit`, the last reported level above 0; `turn_on_command` carries it, 100 only when never reported lit. Docstring, the `F#30` note in `LIVE-CHECKS.md` and decision 5 above now say this. Tests: `test_a_dark_tunable_white_turns_on_at_its_previous_level` (cold → `temp(100,4000)`; `temp(60,3000)` → `temp(0,3000)` → `temp(60,3000)`) and `test_a_dark_rgb_picker_turns_on_at_its_previous_level` (`hsv(120,50,0)` never lit → `hsv(120,50,100)`; `hsv(120,50,80)` → `hsv(120,50,0)` → `hsv(120,50,80)`). |
+| C2 tautological assertion | fixed | `test_production_registers_the_delivered_platforms_only` keeps `all_schemas() == light.SCHEMAS` and now names the matched set literally (`DIMMER`, `KITCHEN`, `DOWNLIGHT`, `KITCHEN_CIRCUIT`, `SPOT`) and checks none of them is unmatched. |
+| C3 surviving M13 | fixed | `test_picker_turn_on_is_one_command` adds `turn_on(hs_color=(240,100))` on a picker at `hsv(120,50,80)` → `hsv(240,100,80)`. |
+| F1-F4 | not done here | scheduled separately by the coordinator (machinery gate, library `EIBDimmer` / `color_temp_range`, spec and live-check texts, orphaned circuits). |
+
+### Verification (round 2)
+
+| Command | Result |
+|---|---|
+| `scripts/check-aioloxone-ref.sh` | OK, `ee37853` |
+| `uv sync --frozen` | OK |
+| `uv run --frozen pytest -q` | **446 passed, 11 skipped** (30 snapshots unchanged) |
+| `ruff check` / `ruff format --check` | clean |
+| `mypy` | no issues in 94 files |
+| `build_strings.py --check`, `gen_entity_names.py --check` | up to date |
+| `check_coverage.py` | gate passed (44 modules); `light.py` 100 % (288/288) |
+| `prek run --all-files` | all hooks pass |
+| floor `pytest-ha202611` (2026.11.0, camera dependencies now installed) | **446 passed, 11 skipped** — round 1's camera failure is gone |
+| hassfest | not run (Docker down) |
+
+### Non-vacuity (round 2)
+
+Each with `prove_nonvacuous.sh` on the committed tree: failed with the defect,
+passed without it.
+
+| Mutation | Test that failed |
+|---|---|
+| plain turn-on uses the current level only (round 1's behaviour) | `test_a_dark_tunable_white_turns_on_at_its_previous_level`, `test_a_dark_rgb_picker_turns_on_at_its_previous_level` |
+| `_apply` does not record the lit level | the same two |
+| M13: an hs turn-on with `brightness_pct=None` | `test_picker_turn_on_is_one_command` |
+| the circuit row's predicate always true (top-level switches matched) | `tests/registry/test_registry.py::test_production_registers_the_delivered_platforms_only` |
+
+Nothing is BLOCKED; no owner patch.
