@@ -23,6 +23,9 @@
     "economy_offset_unverified": {
       "message": "The economy temperatures cannot be changed from Home Assistant yet: the sign of the economy offsets is not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
     },
+    "heat_cool_write_unverified": {
+      "message": "This room controller cannot be set to \"{mode}\" from Home Assistant yet: which operating mode that should send is not confirmed on a Miniserver. Nothing was sent; choose it in the Loxone app, or use \"auto\" or \"heat_cool\"."
+    },
     "legacy_room_controller_unverified": {
       "message": "This room controller (first generation) is read-only in Home Assistant: its commands are not confirmed on a Miniserver yet. Nothing was sent."
     },

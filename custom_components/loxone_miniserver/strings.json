@@ -374,6 +374,9 @@
     "gate_position_unverified": {
       "message": "This gate cannot be moved to a position yet: the position command is not confirmed for gates. Use open, close or stop."
     },
+    "heat_cool_write_unverified": {
+      "message": "This room controller cannot be set to \"{mode}\" from Home Assistant yet: which operating mode that should send is not confirmed on a Miniserver. Nothing was sent; choose it in the Loxone app, or use \"auto\" or \"heat_cool\"."
+    },
     "invalid_auth": {
       "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
     },

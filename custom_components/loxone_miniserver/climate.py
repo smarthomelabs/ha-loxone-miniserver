@@ -100,6 +100,14 @@ PARALLEL_UPDATES = 1
 #: check passes, this one flag opens the write table below.
 LEGACY_ROOM_CONTROLLER_VERIFIED = False
 
+#: ``LC-I.G11-2`` (blocking, ``climate.md`` §1.1): whether ``heat`` / ``cool`` on a
+#: room controller V2 should send the manual codes 4 / 5 of
+#: :data:`IRC_HVAC_TO_MODE`. **Open** - so the two writes are refused with
+#: ``heat_cool_write_unverified``; ``heat`` and ``cool`` stay offered and read
+#: (a controller set to manual heating in the app still shows ``heat``). When the
+#: check passes, this one flag opens the two rows; if it fails, the table changes.
+IRC_HEAT_COOL_WRITES_VERIFIED = False
+
 #: The two preset keys this platform adds to a room controller's timer modes
 #: (``climate.md`` §1.4); translated through ``state_attributes.preset_mode``.
 PRESET_SCHEDULE: Final = "schedule"
@@ -135,6 +143,11 @@ HA_UNITS: Final[Mapping[TemperatureUnit, UnitOfTemperature]] = {
 #: ``auto``** - heating right now is the action, not the mode - and the manual
 #: codes read ``heat_cool`` / ``heat`` / ``cool`` [D p. 73-74 codes; the mapping
 #: is the spec's].
+#:
+#: **Transitional** (WP-B.9 review S1): the spec names the library's
+#: ``OperatingMode.climate_mode`` as the read, but at ``aioloxone`` ``main`` it maps
+#: 1 / 2 to heat / cool. Remove this table and read ``climate_mode`` once the owner
+#: rules on ``docs/provenance/proposed-patches/B.9-aioloxone-automatic-modes-read-auto.patch``.
 IRC_MODE_TO_HVAC: Final[Mapping[OperatingMode, HVACMode]] = {
     OperatingMode.OFF: HVACMode.OFF,
     OperatingMode.AUTO_HEAT_COOL: HVACMode.AUTO,
@@ -164,6 +177,11 @@ SAFE_SUPERSET: Final = (HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT, HVACMode.COO
 #: "automatic, currently heating/cooling", read-only states), 3/5 heating,
 #: 4/6 cooling [D p. 80]. Service mode 1 wins over all of them (read as off), and
 #: a code with no row reads as off (§2).
+#:
+#: **Transitional**, like :data:`IRC_MODE_TO_HVAC`: the library's
+#: ``IRoomController.MODE_TO_CLIMATE`` maps 1 / 2 to heat / cool until the proposed
+#: library patch lands; then read ``IRoomController.climate_mode`` (keeping the
+#: "``mode`` not reported -> unknown" guard, which the library reads as off).
 LEGACY_MODE_TO_HVAC: Final[Mapping[int, HVACMode]] = {
     0: HVACMode.AUTO,
     1: HVACMode.AUTO,
@@ -232,6 +250,11 @@ def irc_hvac_modes(control: IRoomControllerV2) -> list[HVACMode]:
     """
     single = control.typed_details.single_comfort_temperature
     modes = capability_modes(control.details.get("possibleCapabilities"), range_allowed=not single)
+    if not modes:
+        # The library's own source order (``IRoomControllerV2.range_possible``): the
+        # configured mask, else a runtime ``capabilities`` mask delivered inline. A
+        # role that names a uuid is no mask, and ``capability_modes`` reads it as none.
+        modes = capability_modes(control.states.get("capabilities"), range_allowed=not single)
     if not modes:
         return [mode for mode in SAFE_SUPERSET if not (single and mode is HVACMode.HEAT_COOL)]
     return [HVACMode(mode.value) for mode in modes]
@@ -328,12 +351,20 @@ def ac_known_mode(mode: int | None) -> bool:
     return mode is not None and any(int(member) == mode for member in AcControlMode)
 
 
-def ac_hvac_modes(operating_modes: Iterable[NamedMode]) -> list[HVACMode]:
+#: The optional AC modes a unit offers only when its published list names them.
+AC_OPTIONAL_MODES: Final = frozenset({HVACMode.DRY, HVACMode.FAN_ONLY})
+
+
+def ac_hvac_modes(operating_modes: Iterable[NamedMode], *, unreadable: bool = False) -> list[HVACMode]:
     """``off`` plus the modes the unit publishes in ``operatingmodes`` (``climate.md`` §3) [D p. 151].
 
     A published id maps through the library's AC table (the 1-5 meanings are
     [I] -> ``LC-R.5a-18`` / library ``LC-A.11-2``); an id outside the table is
-    skipped, never guessed. No published list offers the documented 1-5 range.
+    skipped, never guessed. No published list offers the documented 1-5 range. A
+    list that *was* published but does not parse (``unreadable``: plain names,
+    say) offers that range **without** ``dry`` and ``fan_only``: those are the
+    optional features a unit may lack, and offering one it lacks would send a mode
+    it cannot run; automatic, heating and cooling stay, so the unit stays usable.
     """
     ids: list[object] = [entry.id for entry in operating_modes] or [int(member) for member in AcControlMode]
     modes = [HVACMode.OFF]
@@ -341,6 +372,8 @@ def ac_hvac_modes(operating_modes: Iterable[NamedMode]) -> list[HVACMode]:
         mode = ac_climate_mode(_AC_ON, identifier)
         if mode is not ClimateMode.OFF and HVACMode(mode.value) not in modes:
             modes.append(HVACMode(mode.value))
+    if unreadable:
+        return [mode for mode in modes if mode not in AC_OPTIONAL_MODES]
     return modes
 
 
@@ -551,20 +584,29 @@ class LoxoneRoomControllerV2(LoxoneClimate):
             return None
         if self._active.custom is not None:
             return PRESET_CUSTOM
-        if self._active.mode is None:
-            return None
-        return named_mode_name(self._timer_modes, int(self._active.mode))
+        # A stored active state is known (``_apply``), so without a custom value it has a mode.
+        return named_mode_name(self._timer_modes, self._active.mode)
 
     # ------------------------------------------------------------- writing
 
-    @loxone_command
-    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """``setOperatingMode/{n}`` from the one write table (§1.1); a mode without a row sends nothing."""
+    def _operating_mode_for(self, hvac_mode: HVACMode) -> OperatingMode:
+        """Return the code the write table sends for ``hvac_mode``, or refuse before anything is sent (§1.1).
+
+        A mode without a row is ``mode_not_supported``; ``heat`` / ``cool`` are
+        refused while :data:`IRC_HEAT_COOL_WRITES_VERIFIED` is off (``LC-I.G11-2``).
+        """
         target = irc_write_mode(hvac_mode, self.entry.options.get(CONF_CLIMATE_AUTO_MODE, DEFAULT_CLIMATE_AUTO_MODE))
         if target is None:
             _LOGGER.debug("%s: no operating mode is documented for %s; nothing sent", self.entity_id, hvac_mode)
             _refuse("mode_not_supported", mode=str(hvac_mode))
-        await self._send(self.control.command_set_operating_mode(target))
+        if hvac_mode in (HVACMode.HEAT, HVACMode.COOL) and not IRC_HEAT_COOL_WRITES_VERIFIED:
+            _refuse("heat_cool_write_unverified", mode=str(hvac_mode))
+        return target
+
+    @loxone_command
+    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        """``setOperatingMode/{n}`` from the one write table (§1.1); a refused mode sends nothing."""
+        await self._send(self.control.command_set_operating_mode(self._operating_mode_for(hvac_mode)))
 
     async def async_turn_on(self) -> None:
         """Send the ``auto`` row of the write table (§1.5): an alias, never a second state source."""
@@ -598,22 +640,32 @@ class LoxoneRoomControllerV2(LoxoneClimate):
         The economy offsets and the building-protection targets are refused
         until their checks pass (``LC-I.G11-1``, library ``LC-A.11-7``); a plan
         that is already in force sends nothing.
+
+        Everything is decided before the first send, so a refusal means nothing
+        was sent, ``hvac_mode`` included (review C1). When ``hvac_mode`` comes
+        along, the plan is computed against the operating mode this same call
+        writes, not the one last reported (review C2): from ``auto``,
+        ``hvac_mode=heat`` with a target is a manual target. That is planning
+        input only; the displayed mode still waits for the read-back (§6).
         """
         target: float | None = kwargs.get(ATTR_TEMPERATURE)
         low: float | None = kwargs.get(ATTR_TARGET_TEMP_LOW)
         high: float | None = kwargs.get(ATTR_TARGET_TEMP_HIGH)
         self._check_range(target, low, high)
+        actions: list[str] = []
+        operating_mode = self._operating_mode
         if (hvac_mode := kwargs.get(ATTR_HVAC_MODE)) is not None:
-            await self.async_set_hvac_mode(hvac_mode)
-        plan = self.control.command_set_temperature_plan(self._target_state(), low, high, target)
+            operating_mode = self._operating_mode_for(hvac_mode)
+            actions.append(self.control.command_set_operating_mode(operating_mode))
+        plan = self.control.command_set_temperature_plan(self._target_state(operating_mode), low, high, target)
         self._refuse_unverified(plan)
-        await self._send_all(plan)
+        await self._send_all([*actions, *plan])
 
-    def _target_state(self) -> ClimateTargetState:
-        """Return the reported states the library plans against; ``None`` stays unknown (§1.3: checked, not truthy)."""
+    def _target_state(self, operating_mode: OperatingMode | None) -> ClimateTargetState:
+        """Return the states the library plans against; ``None`` stays unknown (§1.3: checked, not truthy)."""
         values = self.values
         return ClimateTargetState(
-            operating_mode=self._operating_mode,
+            operating_mode=operating_mode,
             active_state=self._active if self._active is not None else ActiveState(mode=None, custom=None),
             range_possible=self._range,
             comfort_temperature=number(values.get("comfortTemperature")),
@@ -751,9 +803,19 @@ class LoxoneAcControl(LoxoneClimate):
         """Bind the unit; an inline list is parsed once here, a streamed one once per push (§3)."""
         self._lists: dict[str, tuple[NamedMode, ...]] = dict.fromkeys(self._LISTS, ())
         self._ac_mode: int | None = None
+        #: Lists the unit published as text that did not parse (``LC-R.5a-18``: the shape is open).
+        self._unreadable: set[str] = set()
         super().__init__(entry, control, description, device_control=device_control)
         for name, text in self.control.inline_mode_lists.items():
-            self._lists[name] = parse_named_modes(text)
+            self._store_list(name, text)
+
+    def _store_list(self, name: str, value: RawValue) -> None:
+        """Parse one published list once; remember a non-empty text that yields no entry as unreadable."""
+        self._lists[name] = parse_named_modes(value)
+        if isinstance(value, str) and value.strip() and not self._lists[name]:
+            self._unreadable.add(name)
+        else:
+            self._unreadable.discard(name)
 
     def _streams(self) -> dict[str, str]:
         """Return the described streams, minus a list the structure file carries inline (it is no uuid)."""
@@ -764,7 +826,7 @@ class LoxoneAcControl(LoxoneClimate):
         """Store the value; parse a pushed list once, and keep the last known mode on an unknown code."""
         changed = super()._apply(name, value)
         if changed and name in self._LISTS:
-            self._lists[name] = parse_named_modes(value)
+            self._store_list(name, value)
         elif changed and name == "mode":
             mode = code(value)
             if ac_known_mode(mode):
@@ -788,7 +850,7 @@ class LoxoneAcControl(LoxoneClimate):
     @property
     def hvac_modes(self) -> list[HVACMode]:
         """:func:`ac_hvac_modes` over the published ``operatingmodes``."""
-        return ac_hvac_modes(self._lists["operatingmodes"])
+        return ac_hvac_modes(self._lists["operatingmodes"], unreadable="operatingmodes" in self._unreadable)
 
     @property
     def _is_on(self) -> bool | None:
@@ -819,17 +881,26 @@ class LoxoneAcControl(LoxoneClimate):
         """``targetTemperature`` [D p. 152]; changes only on read-back."""
         return number(self.values.get("targetTemperature"))
 
+    def _limits(self) -> tuple[float, float]:
+        """``minTemp``/``maxTemp`` (15.3+) once both are reported as a real span, else the fallback [D p. 152].
+
+        A pair that is no span (both 0 before a firmware fills them, or min at or
+        above max) would refuse every target; it reads as "not reported".
+        """
+        low, high = number(self.values.get("minTemp")), number(self.values.get("maxTemp"))
+        if low is None or high is None or low >= high:
+            return fallback_span(self._unit)
+        return low, high
+
     @property
     def min_temp(self) -> float:
-        """``minTemp`` (15.3+) once reported, else the fallback span [D p. 152]."""
-        reported = number(self.values.get("minTemp"))
-        return reported if reported is not None else fallback_span(self._unit)[0]
+        """The lower limit of :meth:`_limits`."""
+        return self._limits()[0]
 
     @property
     def max_temp(self) -> float:
-        """``maxTemp`` (15.3+) once reported, else the fallback span [D p. 152]."""
-        reported = number(self.values.get("maxTemp"))
-        return reported if reported is not None else fallback_span(self._unit)[1]
+        """The upper limit of :meth:`_limits`."""
+        return self._limits()[1]
 
     @property
     def fan_modes(self) -> list[str] | None:

@@ -74,6 +74,13 @@ AC_STATUS, AC_MODE, AC_FAN, AC_VENT, AC_MODES, AC_FANS, AC_AIRFLOWS = (
 AC_TARGET, AC_MIN, AC_MAX = P + "e94a", P + "e94b", P + "e94c"
 ATTIC_AC: Final = P + "e951"
 GUEST: Final = P + "e971"
+LOFT: Final = P + "e981"  # single comfort temperature, no capability mask
+PORCH: Final = P + "e991"  # a readable mask with neither heat nor cooling (shading only)
+STUDIO: Final = P + "e9b1"  # no configured mask, an inline runtime ``capabilities`` mask 1 (heat)
+GARAGE_AC: Final = P + "e961"  # publishes fan speeds, no airflows
+GARAGE_FANS: Final = P + "e963"
+CABIN_AC: Final = P + "e9a1"  # publishes an operating-mode list that does not parse
+CABIN_MODES: Final = P + "e9a3"
 
 #: Every state "Bath Climate" reads; a test drops them all to start from nothing.
 BATH_STATES: Final = frozenset(
@@ -130,7 +137,17 @@ def loxone_fake_config(
     document["msInfo"]["tempUnit"] = temp_unit
     states = initial_states(document)
     states.pop(INLINE_MODES, None)
-    states.update({AC_MODES: MODES_JSON, AC_FANS: FANS_JSON, AC_AIRFLOWS: AIRFLOWS_JSON, BATH_ENTRIES: "[]"})
+    states.pop("1", None)  # "Studio Climate"'s inline runtime mask is no stream
+    states.update(
+        {
+            AC_MODES: MODES_JSON,
+            AC_FANS: FANS_JSON,
+            AC_AIRFLOWS: AIRFLOWS_JSON,
+            BATH_ENTRIES: "[]",
+            GARAGE_FANS: FANS_JSON,
+            CABIN_MODES: '["Auto", "Cool"]',
+        }
+    )
     for uuid in dropped:
         states.pop(uuid, None)
     return loxone_fake_config_factory(document, states=states)
@@ -209,7 +226,7 @@ async def test_one_climate_per_controller_on_its_own_device(
 
     built = {entry.unique_id for entry in er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)}
 
-    assert built == {BATH, HALL, GUEST, CELLAR, OFFICE_AC, ATTIC_AC}
+    assert built == {BATH, HALL, GUEST, LOFT, PORCH, STUDIO, CELLAR, OFFICE_AC, ATTIC_AC, GARAGE_AC, CABIN_AC}
     assert BATH_SCHEDULE not in built
     for uid, model in ((BATH, "IRoomControllerV2"), (CELLAR, "IRoomController"), (OFFICE_AC, "AcControl")):
         entry = entities.async_get(_entity_id(hass, uid))
@@ -264,6 +281,13 @@ async def test_hvac_modes_follow_the_capabilities(
     assert hall["hvac_modes"] == [HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT]
     assert not hall["supported_features"] & range_feature
     assert guest["hvac_modes"] == ALL_RANGE
+    loft, porch, studio = (_state(hass, uid).attributes for uid in (LOFT, PORCH, STUDIO))
+    assert loft["hvac_modes"] == [HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT, HVACMode.COOL]  # superset, no range
+    assert not loft["supported_features"] & range_feature
+    assert porch["hvac_modes"] == [HVACMode.OFF]  # a readable mask without heat/cool bits
+    assert not porch["supported_features"] & ClimateEntityFeature.TURN_ON  # no auto, so nothing to turn on to
+    assert porch["supported_features"] & ClimateEntityFeature.TURN_OFF
+    assert studio["hvac_modes"] == [HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT]  # the runtime mask (review S3)
     for attributes in (bath, hall, guest):
         assert attributes["supported_features"] & ClimateEntityFeature.TURN_ON
         assert attributes["supported_features"] & ClimateEntityFeature.TURN_OFF
@@ -351,7 +375,8 @@ async def test_the_legacy_controller_refuses_a_mode_outside_its_restriction(
     [
         (HVACMode.OFF, "setOperatingMode/-1"),
         (HVACMode.HEAT_COOL, "setOperatingMode/3"),
-        # LC-I.G11-2 (open, blocking): heat/cool send the manual codes 4/5, not the automatic 1/2.
+        # LC-I.G11-2 (open, blocking): heat/cool send the manual codes 4/5, not the automatic 1/2;
+        # the rows are reached only with the flag on.
         (HVACMode.HEAT, "setOperatingMode/4"),
         (HVACMode.COOL, "setOperatingMode/5"),
     ],
@@ -360,16 +385,38 @@ async def test_the_legacy_controller_refuses_a_mode_outside_its_restriction(
 async def test_hvac_mode_writes_the_one_table(
     hass: HomeAssistant,
     ready: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
     mode: HVACMode,
     action: str,
 ) -> None:
     """Each HVAC mode sends its row of ``climate.md`` §1.1, and the mode is not assumed (§6)."""
+    monkeypatch.setattr(climate, "IRC_HEAT_COOL_WRITES_VERIFIED", True)
     await _report(hass, ready, BATH, operatingMode=0.0)
 
     await _call(hass, "set_hvac_mode", BATH, hvac_mode=mode)
 
     assert _writes(ready) == [f"{BATH}/{action}"]
     assert _state(hass, BATH).state == HVACMode.AUTO
+
+
+@pytest.mark.parametrize("mode", [HVACMode.HEAT, HVACMode.COOL])
+async def test_heat_and_cool_writes_are_refused_while_lc_i_g11_2_is_open(
+    hass: HomeAssistant,
+    ready: MiniserverHarness,
+    mode: HVACMode,
+) -> None:
+    """Heat and cool stay offered and readable; their writes are refused naming the check (review C3)."""
+    await _report(hass, ready, BATH, operatingMode=4.0)
+    assert _state(hass, BATH).state == HVACMode.HEAT
+    assert mode in _state(hass, BATH).attributes["hvac_modes"]
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "set_hvac_mode", BATH, hvac_mode=mode)
+    assert raised.value.translation_key == "heat_cool_write_unverified"
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "set_temperature", BATH, hvac_mode=mode, temperature=20)
+    assert raised.value.translation_key == "heat_cool_write_unverified"
+    assert _writes(ready) == []
 
 
 @pytest.mark.parametrize("auto_mode", [0, 1, 2])
@@ -482,19 +529,49 @@ async def test_set_temperature_sends_what_the_library_plans(
     assert _writes(ready) == [f"{BATH}/{action}" for action in expected]
 
 
-async def test_set_temperature_with_a_mode_sends_the_mode_first(
+async def test_a_target_with_a_mode_is_planned_against_the_mode_written(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    loxone_harness: MiniserverHarness,
-    setup_integration: SetupIntegration,
+    ready: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``hvac_mode`` alongside a target is the mode row, then the plan for the reported state."""
-    await _set_up(hass, mock_config_entry, setup_integration)
-    await _report(hass, loxone_harness, BATH, operatingMode=4.0)
+    """From ``auto``, ``hvac_mode=heat`` with 20 is manual heating at 20, not a comfort change (review C2)."""
+    monkeypatch.setattr(climate, "IRC_HEAT_COOL_WRITES_VERIFIED", True)
+    await _report(hass, ready, BATH, operatingMode=0.0, activeMode=1.0)
 
     await _call(hass, "set_temperature", BATH, hvac_mode=HVACMode.HEAT, temperature=20)
 
-    assert _writes(loxone_harness) == [f"{BATH}/setOperatingMode/4", f"{BATH}/setManualTemperature/20"]
+    assert _writes(ready) == [f"{BATH}/setOperatingMode/4", f"{BATH}/setManualTemperature/20"]
+    assert _state(hass, BATH).state == HVACMode.AUTO  # the mode still waits for its read-back
+
+
+@pytest.mark.parametrize(
+    ("reported", "asked", "refusal"),
+    [
+        (
+            {"activeMode": 0.0, "comfortTemperature": 21.0, "comfortTemperatureCool": 24.0},
+            {"target_temp_low": 17, "target_temp_high": 26},
+            "economy_offset_unverified",
+        ),
+        ({"activeMode": 2.0}, {"target_temp_low": 6, "target_temp_high": 34}, "building_protection_target_unverified"),
+        ({"activeMode": 2.0}, {ATTR_TEMPERATURE: 21}, "building_protection_target_unverified"),
+    ],
+    ids=["economy", "building-protection-pair", "building-protection-one-number"],
+)
+async def test_a_refused_target_with_a_mode_sends_nothing(
+    hass: HomeAssistant,
+    ready: MiniserverHarness,
+    reported: dict[str, float],
+    asked: dict[str, float],
+    refusal: str,
+) -> None:
+    """The refusal comes before the mode write: "Nothing was sent" is true, ``hvac_mode`` included (review C1)."""
+    await _report(hass, ready, BATH, operatingMode=0.0, **reported)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "set_temperature", BATH, hvac_mode=HVACMode.AUTO, **asked)
+
+    assert raised.value.translation_key == refusal
+    assert _writes(ready) == []
 
 
 async def test_the_target_changes_only_on_read_back(
@@ -916,6 +993,16 @@ async def test_ac_modes_fan_and_swing_come_from_the_published_lists(
     assert attic["hvac_modes"] == [HVACMode.OFF, HVACMode.HEAT, HVACMode.COOL, HVACMode.DRY]
     assert not attic["supported_features"] & fan_swing
     assert "fan_modes" not in attic
+    garage = _state(hass, GARAGE_AC).attributes
+    assert garage["supported_features"] & fan_swing == ClimateEntityFeature.FAN_MODE  # fan list only, no swing
+    assert garage["fan_modes"] == ["Auto", "Low", "High"]
+    # a published list that does not parse: the documented range without the optional dry and fan-only
+    assert _state(hass, CABIN_AC).attributes["hvac_modes"] == [
+        HVACMode.OFF,
+        HVACMode.AUTO,
+        HVACMode.HEAT,
+        HVACMode.COOL,
+    ]
 
 
 async def test_ac_reads_mode_action_fan_swing_and_target(
@@ -947,7 +1034,7 @@ async def test_ac_writes(
 ) -> None:
     """``on`` + ``setMode``, ``off``, ``setTarget``, ``setFan``/``setAirDir`` by the list's own ids (§3) [D p. 153]."""
     await _set_up(hass, mock_config_entry, setup_integration)
-    await _report(hass, loxone_harness, OFFICE_AC, minTemp=-10.0)
+    await _report(hass, loxone_harness, OFFICE_AC, minTemp=-10.0, maxTemp=30.0)
 
     await _call(hass, "set_hvac_mode", OFFICE_AC, hvac_mode=HVACMode.HEAT)
     await _call(hass, "set_hvac_mode", OFFICE_AC, hvac_mode=HVACMode.OFF)
@@ -995,6 +1082,8 @@ async def test_ac_limits_come_from_the_unit_once_reported(
 ) -> None:
     """``minTemp``/``maxTemp`` (15.3+) replace the fallback span [D p. 152]; an unknown mode code is kept out."""
     await _set_up(hass, mock_config_entry, setup_integration)
+    await _report(hass, loxone_harness, OFFICE_AC, minTemp=0.0, maxTemp=0.0)
+    assert (_entity(hass, OFFICE_AC).min_temp, _entity(hass, OFFICE_AC).max_temp) == (5, 40)  # no span: fallback
     await _report(hass, loxone_harness, OFFICE_AC, minTemp=16.0, maxTemp=30.0, status=1.0, mode=2.0)
     await _report(hass, loxone_harness, OFFICE_AC, mode=9.0)
 
@@ -1038,3 +1127,54 @@ def test_the_helpers_keep_unknown_unknown() -> None:
     assert climate.irc_action({}) is None
     assert climate.is_overridden({}) is False
     assert climate.ac_known_mode(None) is False
+
+
+async def test_a_controller_without_a_range_shows_no_range(
+    hass: HomeAssistant,
+    ready: MiniserverHarness,
+) -> None:
+    """A heat-only single-comfort controller has no low/high pair, even in a comfort window (§1.3)."""
+    await _report(hass, ready, HALL, activeMode=1.0, comfortTemperature=21.0)
+
+    entity = _entity(hass, HALL)
+    assert (entity.native_target_temperature_low, entity.native_target_temperature_high) == (None, None)
+
+
+async def test_unsupported_names_are_refused_before_anything_is_sent(
+    hass: HomeAssistant,
+    ready: MiniserverHarness,
+) -> None:
+    """An unknown preset and an AC ``heat_cool`` (no AC code) are ``mode_not_supported`` when called directly."""
+    with pytest.raises(ServiceValidationError) as raised:
+        await _entity(hass, BATH).async_set_preset_mode("Holiday")
+    assert raised.value.translation_key == "mode_not_supported"
+    with pytest.raises(ServiceValidationError) as raised:
+        await _entity(hass, OFFICE_AC).async_set_hvac_mode(HVACMode.HEAT_COOL)
+    assert raised.value.translation_key == "mode_not_supported"
+    assert climate.ac_mode_code(HVACMode.HEAT_COOL) is None
+    assert _writes(ready) == []
+
+
+async def test_a_mode_alongside_a_target_on_the_legacy_controller_and_the_ac_unit(
+    hass: HomeAssistant,
+    ready: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``hvac_mode`` with a target: the mode first, then the target; a mode alone sends only the mode."""
+    monkeypatch.setattr(climate, "LEGACY_ROOM_CONTROLLER_VERIFIED", True)
+    await _report(hass, ready, CELLAR, serviceMode=0.0, mode=0.0, currHeatTempIx=1.0)
+
+    await _call(hass, "set_temperature", CELLAR, hvac_mode=HVACMode.HEAT, temperature=21)
+    await _entity(hass, CELLAR).async_set_temperature(hvac_mode=HVACMode.AUTO)
+    await _call(hass, "set_temperature", OFFICE_AC, hvac_mode=HVACMode.COOL, temperature=22)
+    await _entity(hass, OFFICE_AC).async_set_temperature(hvac_mode=HVACMode.OFF)
+
+    assert _writes(ready) == [
+        f"{CELLAR}/mode/3",
+        f"{CELLAR}/settemp/1/21",
+        f"{CELLAR}/mode/0",
+        f"{OFFICE_AC}/on",
+        f"{OFFICE_AC}/setMode/3",
+        f"{OFFICE_AC}/setTarget/22",
+        f"{OFFICE_AC}/off",
+    ]
