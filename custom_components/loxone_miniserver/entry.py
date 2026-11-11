@@ -64,6 +64,7 @@ from .const import (
     DEFAULT_SSL,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
+    TOKEN_DATA_KEYS,
 )
 from .devices import hub_device_info, miniserver_url
 from .exceptions import (
@@ -285,9 +286,13 @@ class _SessionEvents:
 
         The keys are the library's ``TokenData.to_mapping()`` keys
         (``storage-layout.md`` §1's integration-owned set); the token is never logged.
+        The token keys are replaced as a set: an optional key the new mapping
+        omits (``token_rights``, ``client_uuid``: unknown for this token) is
+        dropped, never left over from the previous token.
         """
         entry = self._entry
-        self._hass.config_entries.async_update_entry(entry, data={**entry.data, **event.token.to_mapping()})
+        kept = {key: value for key, value in entry.data.items() if key not in TOKEN_DATA_KEYS}
+        self._hass.config_entries.async_update_entry(entry, data={**kept, **event.token.to_mapping()})
 
     def _connection_changed(self, event: ConnectionChanged) -> None:
         """Flip availability once per change and log the loss and the recovery once each, at info.

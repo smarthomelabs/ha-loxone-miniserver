@@ -15,14 +15,16 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
-from aioloxone import ConnectionState
+from aioloxone import ConnectionState, TokenChanged, TokenData
 from aioloxone.testing import Fault, LlCode401, MiniserverHarness
 from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import entry as entry_module
 from custom_components.loxone_miniserver.const import (
+    CONF_CLIENT_UUID,
     CONF_PASSWORD,
     CONF_SSL,
     CONF_TOKEN,
+    CONF_TOKEN_RIGHTS,
     CONF_TOKEN_VALID_UNTIL,
     CONF_VERIFY_SSL,
     DOMAIN,
@@ -712,3 +714,27 @@ async def test_setup_time_transient_401_with_a_stored_token_does_not_start_reaut
 
     assert _reauth_flows(hass, mock_config_entry) == []
     assert mock_config_entry.state is not ConfigEntryState.SETUP_ERROR
+
+
+async def test_token_change_drops_optional_keys_the_new_token_omits(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The token keys are rewritten as a set: no stale ``token_rights`` from an earlier token (review finding 10).
+
+    The fake always states token rights, so the event is delivered through the
+    entry's own session-event handler with a token that omits them.
+    Non-vacuity: merging the new mapping over ``entry.data`` keeps the old key.
+    """
+    await setup_integration(hass, mock_config_entry)
+    assert CONF_TOKEN_RIGHTS in mock_config_entry.data
+    handler = entry_module._SessionEvents(hass, mock_config_entry)  # noqa: SLF001 - the entry's own handler
+    token = TokenData(token="synthetic-token", valid_until=1, hash_alg="SHA256")  # noqa: S106 - synthetic
+
+    handler.handle(TokenChanged(token=token))
+
+    assert CONF_TOKEN_RIGHTS not in mock_config_entry.data
+    assert CONF_CLIENT_UUID not in mock_config_entry.data
+    assert {key: mock_config_entry.data[key] for key in token.to_mapping()} == token.to_mapping()
+    assert mock_config_entry.data[CONF_PASSWORD] == "test"  # non-token keys untouched
