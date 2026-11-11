@@ -114,6 +114,208 @@
         }
       }
     },
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "automatic": "Automatic"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "absence_maximum": {
+        "name": "Absence maximum"
+      },
+      "absence_minimum": {
+        "name": "Absence minimum"
+      },
+      "air_quality": {
+        "name": "Air quality"
+      },
+      "air_quality_limit": {
+        "name": "Air quality limit"
+      },
+      "airflow_mode": {
+        "name": "Airflow mode"
+      },
+      "closed_count": {
+        "name": "Closed"
+      },
+      "code_date": {
+        "name": "Codes last changed"
+      },
+      "comfort_temperature": {
+        "name": "Comfort temperature"
+      },
+      "comfort_temperature_cool": {
+        "name": "Comfort temperature (cool)"
+      },
+      "device_state": {
+        "name": "Device state",
+        "state": {
+          "offline": "Offline",
+          "online": "Online"
+        },
+        "state_attributes": {
+          "flags": {
+            "name": "Flags",
+            "state": {
+              "dummy": "Dummy",
+              "nfc_unavailable": "NFC unavailable"
+            }
+          }
+        }
+      },
+      "firmware_version": {
+        "name": "Firmware version"
+      },
+      "frost_protection": {
+        "name": "Frost protection"
+      },
+      "history_date": {
+        "name": "Last access"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "humidity_limit": {
+        "name": "Humidity limit"
+      },
+      "illuminance": {
+        "name": "Illuminance"
+      },
+      "indoor_temperature": {
+        "name": "Indoor temperature"
+      },
+      "last_state_message": {
+        "name": "Last state message"
+      },
+      "locked_count": {
+        "name": "Locked"
+      },
+      "messages_in": {
+        "name": "Messages in"
+      },
+      "messages_out": {
+        "name": "Messages out"
+      },
+      "noise": {
+        "name": "Noise"
+      },
+      "notification": {
+        "name": "Notification"
+      },
+      "offline_count": {
+        "name": "Offline"
+      },
+      "open_count": {
+        "name": "Open"
+      },
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "override_end": {
+        "name": "Override end"
+      },
+      "override_reason": {
+        "name": "Override reason",
+        "state": {
+          "comfort_override": "Comfort override",
+          "cooling_forbidden": "Cooling forbidden",
+          "device_offline": "Device offline",
+          "different_from_central": "Mode differs from the central one",
+          "different_mode": "Different mode",
+          "eco_override": "Eco override",
+          "eco_plus_override": "Eco+ override",
+          "heating_forbidden": "Heating forbidden",
+          "load_shedding": "Load shedding",
+          "locked": "Locked",
+          "low_request": "Low request",
+          "manual": "Manual",
+          "no_cooling": "No cooling available",
+          "no_heating": "No heating available",
+          "none": "None",
+          "overridden_by_source": "Source demand",
+          "pause_timer": "Pause timer",
+          "prepare_cool": "Preparing to cool",
+          "prepare_heat": "Preparing to heat",
+          "presence_comfort": "Presence: comfort",
+          "window_eco": "Window open: eco+"
+        }
+      },
+      "presence_maximum": {
+        "name": "Presence maximum"
+      },
+      "presence_minimum": {
+        "name": "Presence minimum"
+      },
+      "service_message": {
+        "name": "Service message",
+        "state": {
+          "error": "Error",
+          "info": "Info",
+          "ok": "OK",
+          "warning": "Warning"
+        }
+      },
+      "system_status": {
+        "name": "System status",
+        "state": {
+          "critical": "Critical",
+          "error": "Error",
+          "info": "Info",
+          "warning": "Warning"
+        },
+        "state_attributes": {
+          "critical": {
+            "name": "Critical"
+          },
+          "error": {
+            "name": "Errors"
+          },
+          "info": {
+            "name": "Info"
+          },
+          "warning": {
+            "name": "Warnings"
+          }
+        }
+      },
+      "target_temperature": {
+        "name": "Target temperature"
+      },
+      "tilted_count": {
+        "name": "Tilted"
+      },
+      "unlocked_count": {
+        "name": "Unlocked"
+      },
+      "ventilation_reason": {
+        "name": "Ventilation reason",
+        "state": {
+          "basic": "Basic ventilation",
+          "exhaust": "Exhaust",
+          "fall_asleep": "Fall asleep",
+          "frost_protection": "Frost protection",
+          "increased": "Increased ventilation",
+          "manual": "Manual",
+          "stop": "Stop",
+          "turbo": "Turbo",
+          "window_open": "Window open"
+        }
+      },
+      "window_position": {
+        "name": "Position",
+        "state": {
+          "closed": "Closed",
+          "open": "Open",
+          "tilted": "Tilted"
+        }
+      }
+    },
     "switch": {
       "comfort_override": {
         "name": "Comfort override"
@@ -213,6 +415,15 @@
     },
     "user_disabled": {
       "message": "The Miniserver user is disabled or has expired. Enable it in Loxone Config, then enter the credentials again."
+    },
+    "ventilation_mode_not_listed": {
+      "message": "The ventilation reports airflow mode {mode}, which is not one of its configured modes. Nothing was sent: a speed override must keep the current airflow mode."
+    },
+    "ventilation_mode_unknown": {
+      "message": "The ventilation has not reported its current airflow mode yet. Nothing was sent: a speed override must keep the current airflow mode, so try again once the mode is known."
+    },
+    "ventilation_profile_incomplete": {
+      "message": "The ventilation profile \"{profile}\" has no usable \"{detail}\" in its Loxone Config settings, so it cannot be started from Home Assistant. Nothing was sent."
     }
   },
   "options": {

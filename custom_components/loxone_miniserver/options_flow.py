@@ -52,6 +52,8 @@ from .const import (
     DEFAULT_FAN_OVERRIDE_DURATION,
     DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     DEFAULT_GENERATE_SCENES,
+    FAN_OVERRIDE_MAX,
+    FAN_OVERRIDE_MIN,
 )
 
 if TYPE_CHECKING:
@@ -59,11 +61,6 @@ if TYPE_CHECKING:
 
 #: The options steps, in menu order (extension point for WP-B.26 and WP-C.6).
 OPTION_STEPS: list[str] = ["entities", "areas"]
-
-#: The ventilation override's bounds in seconds: one minute to one day. A policy
-#: choice, not a Loxone limit (``fan.md`` §2: ``setTimer`` takes any duration).
-FAN_OVERRIDE_MIN: Final = 60
-FAN_OVERRIDE_MAX: Final = 86_400
 
 _DURATION = NumberSelector(
     NumberSelectorConfig(

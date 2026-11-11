@@ -1,0 +1,147 @@
+# serializer version: 1
+# name: test_every_fan_entity[fan.hallway_attic_ventilation-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <FanEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
+        'automatic',
+        'No Interval',
+        'No Mode',
+        'No Speed',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e111')]>,
+    'disabled_by': None,
+    'domain': 'fan',
+    'entity_category': None,
+    'entity_id': 'fan.hallway_attic_ventilation',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <FanEntityFeature: 9>,
+    'translation_key': 'ventilation',
+    'unique_id': '00000000-0000-0000-000000000000e111',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_fan_entity[fan.hallway_attic_ventilation-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Ventilation',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Ventilation',
+      'locked': False,
+      <FanEntityStateAttribute.PERCENTAGE: 'percentage'>: None,
+      <FanEntityStateAttribute.PERCENTAGE_STEP: 'percentage_step'>: 1.0,
+      <FanEntityStateAttribute.PRESET_MODE: 'preset_mode'>: None,
+      <FanEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
+        'automatic',
+        'No Interval',
+        'No Mode',
+        'No Speed',
+      ]),
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000e112',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <FanEntityFeature: 9>,
+      'uuid': '00000000-0000-0000-000000000000e111',
+    }),
+    'context': <ANY>,
+    'entity_id': 'fan.hallway_attic_ventilation',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_fan_entity[fan.living_room_living_ventilation-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <FanEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
+        'automatic',
+        'Resting',
+        'Quick Ventilating',
+        'Party',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e101')]>,
+    'disabled_by': None,
+    'domain': 'fan',
+    'entity_category': None,
+    'entity_id': 'fan.living_room_living_ventilation',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <FanEntityFeature: 9>,
+    'translation_key': 'ventilation',
+    'unique_id': '00000000-0000-0000-000000000000e101',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_fan_entity[fan.living_room_living_ventilation-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Ventilation',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living Ventilation',
+      'locked': False,
+      <FanEntityStateAttribute.PERCENTAGE: 'percentage'>: 30,
+      <FanEntityStateAttribute.PERCENTAGE_STEP: 'percentage_step'>: 1.0,
+      <FanEntityStateAttribute.PRESET_MODE: 'preset_mode'>: 'Resting',
+      <FanEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
+        'automatic',
+        'Resting',
+        'Quick Ventilating',
+        'Party',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e102',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <FanEntityFeature: 9>,
+      'uuid': '00000000-0000-0000-000000000000e101',
+    }),
+    'context': <ANY>,
+    'entity_id': 'fan.living_room_living_ventilation',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---

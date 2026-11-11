@@ -195,6 +195,23 @@ its string and icon fragments, its pending parity file and its tests.
    module's `SCHEMAS`. `sensor.py` and `binary_sensor.py` aggregate the
    shared modules (`energy`, `health`, `unsupported`, `value_links`,
    `media_diagnostics`) — a package that owns one of those edits only it.
+   Three optional fields narrow a row; leave them at `None` when the spec
+   has no such rule (see "Parent- and option-aware rows" below):
+   * `parent_predicate=(control, parent) -> bool` — whether the row
+     **applies** at all, seeing the control's parent (`None` at top level).
+     A control no row applies to is *unmatched* (B.26's "unsupported" input).
+   * `exclude=(control, parent) -> bool` — a supported control the spec
+     never builds through this row (a lighting controller's master). Not
+     unmatched, no entity, and an existing registry entry is never swept.
+   * `wanted=(control, parent, options) -> bool` — whether **this entry**
+     builds the row's entity, from the entry's `options` only (an option gate
+     such as `generate_scenes`). A refused control stays matched: it gets no
+     entity, no device of its own, and no "unsupported" sensor; what it built
+     before is removed on the reload after the option changed.
+
+   Never filter entities in `async_setup_entry` or wrap the add-entities
+   callback: the devices, the duplicate-uuid hook and the unmatched list are
+   decided before the platform runs, from the same plan, and would disagree.
 5. **Strings and icons.** `strings/en/<platform>.json`
    (`entity.<platform>.<translation_key>.name`) and `icons/<platform>.json`,
    then `uv run --frozen python scripts/build_strings.py`.
@@ -266,6 +283,68 @@ is the test-only dummy set in `tests/registry/dummy.py`; its suites
 (`tests/registry/`) show the test shapes: `harness.push` for a state,
 `harness.echo` for a write that moves a state, `harness.inject(Fault.…)` for
 a failure, and `hass.services.async_call(..., blocking=True)` for every write.
+
+### Parent- and option-aware rows
+
+Every entry is planned **once** per setup: `platform_setup.plan_entry(hass,
+entry, structure)` returns an `EntryPlan` (on `entry.runtime_data.plan`)
+with the `entities` to build, the `unplanned` rows (they apply but build
+nothing, each with its `Unplanned` reason: `EXCLUDED`, `NOT_WANTED`,
+`READ_ONLY` for a writing row, `REFUSED` unique id) and the `unmatched`
+controls. Everything reads that plan, so nothing can
+disagree:
+
+| Consumer | Reads |
+|---|---|
+| control devices (`entry.py`, `devices.async_setup_control_devices`) | `plan.device_controls()` — a control none of whose entities is planned gets no device |
+| duplicate-uuid hook (`devices.claim_unique_id`, C.4) | asked inside `plan_entry`, so a refused id creates no device either |
+| unsupported controls (B.26) | `plan.unmatched` (equal to `registry.unmatched_controls(structure)`) |
+| every platform (`platform_setup.async_setup_platform`) | `plan.for_platform(platform)` |
+| the stale sweep on reload (`platform_setup.async_remove_unplanned`) | `plan.unplanned` with reason `NOT_WANTED` only — see below |
+
+**An option gate** — the light circuits (`light.py`) are the worked example.
+`generate_lightcontroller_subcontrols` off means no circuit lights:
+
+```python
+def is_controller_part(_control: Control, parent: Control | None) -> bool:
+    return parent is not None and parent.type == "LightControllerV2"  # applies: an intercom's Switch does not
+
+
+def wants_circuit(_control: Control, _parent: Control | None, options: Mapping[str, Any]) -> bool:
+    # the entry option, read with its documented default
+    return bool(options.get(CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS))
+
+
+def is_master(control: Control, parent: Control | None) -> bool:
+    if parent is None or parent.type != "LightControllerV2":
+        return False
+    details = cast("LightControllerV2", parent).typed_details
+    return bool({control.uuid, control.uuid_action} & {details.master_value, details.master_color})  # never a light
+
+
+ControlSchema(..., sub_controls=True, parent_predicate=is_controller_part, wanted=wants_circuit, exclude=is_master)
+```
+
+B.7's scenes take the same shape: `wanted=lambda _c, _p, options:
+bool(options.get(CONF_GENERATE_SCENES, DEFAULT_GENERATE_SCENES))` on the scene
+rows. Read the option with the default `storage-layout.md` §1 gives (a
+missing key is not always "off"), and keep the gate a pure function of its
+three arguments: it runs once per setup, before any entity exists.
+
+**Turning an option off.** The options flow reloads the entry
+(`OptionsFlowWithReload`); the new plan no longer builds the gated rows, and
+`async_remove_unplanned` removes their entity registry entries, then every
+device of such a row's control that no planned entity rides and that carries
+no entity at all, disabled ones included (`remove_config_entry_id`, the
+stale-devices pattern). Only `NOT_WANTED` rows are swept: an excluded row, a
+read-only control or a refused id never removes a registry entry, because a
+takeover may have moved such a legacy entry here before its review (K-17).
+Home Assistant keeps a removed entity's and device's settings
+(`deleted_entities`, `DeletedDeviceEntry`) and restores them when the option
+is turned back on. It judges only what a row could build — entities and devices made
+by any other path are left alone — so a package needs no cleanup code of its
+own. Controls that left the structure are WP-B.25's sweep (`foundation.md`
+§1.3), not this one.
 
 ## Translations and icons (conflict-free for 20 parallel WPs)
 

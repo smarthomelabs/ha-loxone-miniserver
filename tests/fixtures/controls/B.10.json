@@ -1,0 +1,173 @@
+{
+  "00000000-0000-0000-000000000000e101": {
+    "name": "Living Ventilation",
+    "type": "Ventilation",
+    "uuidAction": "00000000-0000-0000-000000000000e101",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "jLockable": true,
+      "hasPresence": true,
+      "type": 0,
+      "modes": [
+        {
+          "name": "Heat exchanger",
+          "id": 2
+        },
+        {
+          "name": "Exhaust",
+          "id": 1
+        },
+        {
+          "name": "Supply",
+          "id": 0
+        }
+      ],
+      "timerProfiles": [
+        {
+          "name": "Resting",
+          "useCase": "",
+          "interval": 1800,
+          "speed": {
+            "value": 30,
+            "enabled": true
+          },
+          "modes": [
+            0,
+            1,
+            2
+          ],
+          "defaultMode": 2
+        },
+        {
+          "name": "Quick Ventilating",
+          "useCase": "",
+          "interval": 900,
+          "speed": {
+            "value": 100,
+            "enabled": true
+          },
+          "modes": [
+            1,
+            2
+          ],
+          "defaultMode": 1
+        },
+        {
+          "name": "Party",
+          "useCase": "Guests",
+          "interval": 7200,
+          "speed": {
+            "value": 60,
+            "enabled": false
+          },
+          "modes": [
+            2
+          ],
+          "defaultMode": 2
+        }
+      ]
+    },
+    "states": {
+      "speed": "00000000-0000-0000-000000000000e102",
+      "mode": "00000000-0000-0000-000000000000e103",
+      "activeTimerProfile": "00000000-0000-0000-000000000000e104",
+      "overwriteUntil": "00000000-0000-0000-000000000000e105",
+      "ventReason": "00000000-0000-0000-000000000000e106",
+      "presence": "00000000-0000-0000-000000000000e107",
+      "jLocked": "00000000-0000-0000-000000000000e109"
+    }
+  },
+  "00000000-0000-0000-000000000000e111": {
+    "name": "Attic Ventilation",
+    "type": "Ventilation",
+    "uuidAction": "00000000-0000-0000-000000000000e111",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "timerProfiles": [
+        {
+          "name": "No Interval",
+          "useCase": "",
+          "interval": 0,
+          "speed": {
+            "value": 50,
+            "enabled": true
+          },
+          "modes": [
+            1
+          ],
+          "defaultMode": 1
+        },
+        {
+          "name": "No Mode",
+          "useCase": "",
+          "interval": 600,
+          "speed": {
+            "value": 50,
+            "enabled": true
+          },
+          "modes": []
+        },
+        {
+          "name": "No Speed",
+          "useCase": "",
+          "interval": 600,
+          "speed": {
+            "enabled": false
+          },
+          "modes": [
+            1
+          ],
+          "defaultMode": 1
+        }
+      ]
+    },
+    "states": {
+      "speed": "00000000-0000-0000-000000000000e112",
+      "mode": "00000000-0000-0000-000000000000e113",
+      "activeTimerProfile": "00000000-0000-0000-000000000000e114"
+    }
+  },
+  "00000000-0000-0000-000000000000e121": {
+    "name": "Cellar Ventilation",
+    "type": "Ventilation",
+    "uuidAction": "00000000-0000-0000-000000000000e121",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "modes": [
+        {
+          "name": "Heat exchanger",
+          "id": 2
+        }
+      ]
+    },
+    "states": {
+      "speed": "00000000-0000-0000-000000000000e122",
+      "mode": "00000000-0000-0000-000000000000e123",
+      "activeTimerProfile": "00000000-0000-0000-000000000000e124"
+    },
+    "restrictions": 2
+  },
+  "00000000-0000-0000-000000000000e131": {
+    "name": "Heat Pump",
+    "type": "ClimateController",
+    "uuidAction": "00000000-0000-0000-000000000000e131",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {},
+    "states": {
+      "currentMode": "00000000-0000-0000-000000000000e132",
+      "autoMode": "00000000-0000-0000-000000000000e133"
+    }
+  }
+}

@@ -45,6 +45,15 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+    from .platform_setup import EntryPlan
+
+
+def _no_plan() -> EntryPlan:
+    """Return an empty plan until the setup has planned the entry (the planner imports this module)."""
+    from .platform_setup import EntryPlan  # noqa: PLC0415 - import cycle: platform_setup -> entity -> runtime
+
+    return EntryPlan()
+
 
 @dataclass(slots=True, kw_only=True)
 class LoxoneRuntime:
@@ -67,6 +76,10 @@ class LoxoneRuntime:
             platform's own ``async_setup_entry`` so dynamic devices (WP-B.25)
             can add entities later.
         unsubs: Unsubscribe handles the unload runs, in order.
+        plan: The entry's one entity plan (:func:`.platform_setup.plan_entry`):
+            the devices, the platforms, the unmatched list and the stale sweep
+            all read it. Set once per setup; WP-B.25 replaces it when the
+            structure changes.
     """
 
     session: MiniserverClient
@@ -76,6 +89,7 @@ class LoxoneRuntime:
     connected: bool = False
     add_entities: dict[Platform, AddConfigEntryEntitiesCallback] = field(default_factory=dict)
     unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
+    plan: EntryPlan = field(default_factory=_no_plan)
 
 
 type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]
