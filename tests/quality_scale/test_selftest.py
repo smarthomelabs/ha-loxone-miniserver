@@ -378,6 +378,10 @@ def test_has_entity_name_detection() -> None:
     assert any("Orphan" in p for p in checks.check_has_entity_name(bad))
     ok = _tree(entity=_ENTITY_BASE + "\nclass LoxoneLight(LoxoneEntity):\n    pass\n")
     assert checks.check_has_entity_name(ok) == []
+    class_level = _tree(entity="class Base(Entity):\n    _attr_has_entity_name = True\n\nclass Lamp(Base):\n    pass\n")
+    assert checks.check_has_entity_name(class_level) == []
+    class_level_false = _tree(entity="class Base(Entity):\n    _attr_has_entity_name = False\n")
+    assert any("Base" in p for p in checks.check_has_entity_name(class_level_false))
 
 
 def test_unique_id_detection() -> None:
