@@ -34,7 +34,6 @@ from custom_components.loxone_miniserver.runtime import AUTH_FAILURES, signal_co
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.translation import async_get_translations
@@ -526,27 +525,6 @@ async def test_older_minor_version_is_migrated_and_loads(
     await setup_integration(hass, entry)
 
     assert (entry.version, entry.minor_version) == (1, 1)
-
-
-# --------------------------------------------------------------- reauth placeholder
-
-
-async def test_reauth_placeholder_aborts_on_submit(
-    hass: HomeAssistant,
-    loxone_harness: MiniserverHarness,
-    loxone_entry_factory: EntryFactory,
-) -> None:
-    """The WP-B.3 placeholder reauth step shows its form and aborts on submit (WP-B.4 replaces it)."""
-    entry = loxone_entry_factory(loxone_harness)
-    entry.add_to_hass(hass)
-
-    result = await entry.start_reauth_flow(hass)
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "reauth_confirm"
-
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "not_implemented"
 
 
 # ------------------------------------------------------------- TLS and the websession

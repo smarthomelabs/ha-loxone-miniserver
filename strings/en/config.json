@@ -1,15 +1,104 @@
 {
   "config": {
-    "abort": {
-      "not_implemented": "The Loxone Miniserver integration is being rebuilt and cannot be set up yet."
-    },
+    "flow_title": "Miniserver {serial} ({host})",
     "step": {
-      "reauth_confirm": {
-        "description": "The Miniserver refused the stored credentials. Entering new credentials here arrives with a later version of this integration."
-      },
       "user": {
-        "description": "The Loxone Miniserver integration is being rebuilt and cannot connect to a Miniserver yet."
+        "title": "Connect to a Loxone Miniserver",
+        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify the certificate",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "password": "The password of that Miniserver user."
+        },
+        "menu_options": {
+          "setup": "Set up a Miniserver",
+          "takeover_select": "Take over an existing Loxone configuration"
+        }
+      },
+      "setup": {
+        "title": "Connect to a Loxone Miniserver",
+        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify the certificate",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "password": "The password of that Miniserver user."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Add the discovered Miniserver",
+        "description": "A Loxone Miniserver was found at {host}. Enter the user Home Assistant logs in as.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "password": "The password of that Miniserver user."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in to the Miniserver again",
+        "description": "The Miniserver refused the stored credentials of the user {username}. Enter that user's current password.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The current password of the Miniserver user named above."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the Miniserver connection",
+        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the Miniserver. Check the host, the port and the HTTPS setting, and that the Miniserver is running.",
+      "invalid_auth": "The Miniserver refused the user name or password. User names are case-sensitive.",
+      "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
+      "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again.",
+      "invalid_host": "This is not a valid host name or IP address.",
+      "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
+      "unknown": "Unexpected error. The Home Assistant log has the details."
+    },
+    "abort": {
+      "already_configured": "This Miniserver is already configured.",
+      "unique_id_mismatch": "A different Miniserver answered. Use the address of the Miniserver this entry belongs to.",
+      "no_serial": "The device did not report a serial number, so it cannot be added as a Miniserver.",
+      "not_loxone_miniserver": "The discovered Loxone device is not a Miniserver."
     }
   }
 }
