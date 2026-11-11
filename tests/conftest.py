@@ -125,12 +125,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
         fixturenames.insert(position, "socket_enabled")
 
 
-#: Platforms whose Home Assistant component cannot be imported in this test venv:
-#: ``camera`` imports ``stream``, which needs ``numpy`` and ``av`` - component
-#: requirements the venv does not install, and adding a dependency is the owner's
-#: call (AGENTS.md "Never"). Production forwards every platform (``const.PLATFORMS``);
-#: the WP-B.5 report carries the owner question, and WP-B.22 lifts this.
-UNIMPORTABLE_PLATFORMS = frozenset({Platform.CAMERA})
+#: Platforms whose Home Assistant component cannot be imported in this test venv.
+#: Empty since the camera test dependencies (numpy, PyTurboJPEG) landed (owner
+#: decision 2026-11-11); kept as the one place to list such a platform again.
+UNIMPORTABLE_PLATFORMS: frozenset[Platform] = frozenset()
 
 
 @pytest.fixture(autouse=True)
