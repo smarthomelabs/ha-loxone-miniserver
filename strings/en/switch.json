@@ -1,1 +1,23 @@
-{}
+{
+  "entity": {
+    "switch": {
+      "comfort_override": {
+        "name": "Comfort override"
+      },
+      "mute": {
+        "name": "Mute"
+      },
+      "presence_detection": {
+        "name": "Presence"
+      },
+      "presence_simulation": {
+        "name": "Presence"
+      }
+    }
+  },
+  "exceptions": {
+    "timed_switch_kind_unknown": {
+      "message": "This timed switch does not publish \"{detail}\", so it is unknown whether it is a stairwell light or a comfort switch. Nothing was sent: on a comfort switch the stairwell command turns the light off."
+    }
+  }
+}

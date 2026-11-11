@@ -85,12 +85,12 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 |---|---|
 | light | Lighting controllers (`LightControllerV2`: on/off, moods as effects), dimmers (`Dimmer`, `EIBDimmer`: brightness), the circuits of a lighting controller when the circuit option is on (dimmers, switches, colour pickers with colour and colour temperature), and scene lights (`LightsceneRGB`: on/off). |
 | scene | TODO (WP-B.7) |
-| cover | TODO (WP-B.8) |
+| cover | Blinds, shutters and curtains (`Jalousie`: position, slats on blinds only, open/close/stop), gates and garage doors (`Gate`: open/close/stop; the position is shown but cannot be set until a live check confirms the gate's position command), and motorised windows (`Window`: position, open/close/stop). |
 | climate | TODO (WP-B.9) |
 | fan | TODO (WP-B.10) |
 | sensor | TODO (WP-B.11; energy model WP-B.12) |
 | binary_sensor | TODO (WP-B.13) |
-| switch | TODO (WP-B.14) |
+| switch | Switches (`Switch`), timed switches (`TimedSwitch`: a stairwell timer turns on with its impulse, a comfort timer permanently, the remaining and configured time as attributes), an intercom's mute (`IntercomV2`), and three configuration toggles: a room controller's comfort override (`IRoomControllerV2`), a lighting controller's presence detection (`LightControllerV2`) and an audio zone's presence simulation (`AudioZoneV2`, only when the zone allows presence). |
 | button | TODO (WP-B.15) |
 | event | TODO (WP-B.16) |
 | select | TODO (WP-B.17) |

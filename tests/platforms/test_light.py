@@ -32,6 +32,7 @@ from custom_components.loxone_miniserver.const import (
     DOMAIN,
 )
 from custom_components.loxone_miniserver.options_flow import OPTION_DEFAULTS
+from custom_components.loxone_miniserver.platform_setup import device_controls
 from homeassistant.components.light import ColorMode, LightEntityFeature
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN, Platform
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -243,9 +244,12 @@ async def test_devices_entities_and_unmatched_follow_one_plan(
 
     circuits_on = options[CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS]
     assert built == (LIGHT_DEVICES | CIRCUITS if circuits_on else LIGHT_DEVICES)
-    assert set(devices) == LIGHT_DEVICES
+    # other platforms' rows (WP-B.14 switch, WP-B.8 cover) own devices too; this test forwards only the light platform
+    light_owners = {control.uuid_action for control in device_controls(runtime.plan.for_platform(Platform.LIGHT))}
+    assert light_owners == LIGHT_DEVICES
+    assert light_owners <= set(devices)
     assert FRONT_DOOR not in devices
-    assert all(er.async_entries_for_device(entities, device.id) for device in devices.values())
+    assert all(er.async_entries_for_device(entities, devices[owner].id) for owner in light_owners)
     assert {control.uuid_action for control in runtime.plan.device_controls()} == set(devices)
     assert FRONT_DOOR_LIGHT in unmatched
     assert not unmatched & (CIRCUITS | {MASTER, MASTER_COLOUR, STUDY_MASTER})

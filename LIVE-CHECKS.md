@@ -259,6 +259,10 @@ everywhere.
   intercom command helpers and the three entity classes.
 - **Why it matters:** a stuck `on` holds the door strike; a missed doorbell event is
   invisible to the user.
+- **WP-B.14 (2026-11-11):** the mute half of step (d) ships as the `Mute` switch
+  (`<uuidAction>/mute`): `mute/1` / `mute/0` at the intercom's own address, the
+  state read back from `muted` through the library's `IntercomV2.muted`; the
+  switch never shows a state it was not sent.
 - **Result:** open.
 
 ### F#18. button: `UpDownDigital` rocker on-press semantics (WP-6.6, PS-26)
@@ -631,6 +635,11 @@ everywhere.
   → `stop` does not work on a Gate with this firmware (a 200 reply proves nothing) and
   the stop command needs a verified command before release.
 - **Why it matters:** a moving part in the physical world.
+- **WP-B.8 (2026-11-11):** the Gate cover's stop sends the library's
+  `gate_stop_command()` (`stop`, documented for the Gate), never the opposite
+  direction; that function is the one place to change. The Window cover's stop is the
+  library's `window_stop_command()`, sent whatever the window reports about its motion
+  — whether a chain drive halts mid-travel is the library's `LC-A.10-2`.
 - **Result:** open.
 
 ### LC-I.B1-1. discovery: DHCP matcher for a Gen 1 Miniserver's OUI
@@ -756,6 +765,14 @@ grep for the id, do not assume a missing number means a missing row.
   and report the position as unknown during a self-close.
 - **Why it matters:** a gate is the one cover where a wrong direction is a safety
   issue.
+- **WP-B.8 (2026-11-11):** the Gate cover reads the documented `position` state
+  (1 = open, Structure File v17 p. 68; the doubt text's `actualPosition` is not a Gate
+  state there) and ships its position **read-only**: `SET_POSITION` is not advertised
+  and a position write is refused with `gate_position_unverified`. When this check
+  passes, `cover.GATE_POSITION_VERIFIED = True` opens the write through the library's
+  `gate_position_command` (`manualPosition/{p}`, 100 = open); the word and its base
+  ride on the library's `LC-A.10-1`. The test step therefore needs that flag flipped
+  in a follow-up; the observe step does not.
 - **Result:** open.
 
 ### LC-R.5a-6. light / scene: LightsceneRGB — scene numbering, `off`, colour authority
@@ -1201,6 +1218,13 @@ send the command until the answer lands.
   fallback decision, not a guessed verb.
 - **Why it matters:** one guessed verb for every timed block was the legacy
   behaviour, and on a comfort block it silently means "off".
+- **WP-B.14 (2026-11-11):** shipped as specified, behind
+  `switch.timed_switch_turn_on`: `pulse` for `isStairwayLs` true, `on` for
+  false, and a `ServiceValidationError` with `timed_switch_kind_unknown` (naming
+  `isStairwayLs`) when the detail is missing — nothing is sent. Turn-off is
+  `off` in every branch. The remaining time is the `deactivation_delay`
+  attribute only while the countdown is above 0; the total is
+  `deactivation_delay_total`.
 - **Result:** open.
 
 ---
@@ -1789,4 +1813,33 @@ Loxone app and watch Home Assistant recover on its own.
   side question goes to the library's `LC-A.8-1`.
 - **Why it matters:** a wrongly read bit would silently drop every write entity
   of a control at setup.
+- **Result:** open. Non-blocking.
+
+---
+
+## WP-B.14 — switch
+
+### LC-B.14-1. switch: audio zone presence simulation — what does the zone's `presence` state carry?
+
+- **Owned by:** WP-B.14 (switch); the zone itself is WP-B.21 (media_player).
+- **Where:** `switch.zone_presence_is_on`.
+- **The doubt:** [I] `switch.md` §2 reads the presence-simulation switch from the
+  zone's `presence` **state** (its uuid is also the frozen unique id), but the
+  library documents no such state on `AudioZoneV2` — only the `details.presence`
+  permission mask and the `presenceFrom`/`presenceTo` window (aioloxone
+  `controls/audio.md`). The integration reads the state through the shared on/off
+  decoder (`foundation.md` §7): above 0 on, 0 off. Whether the state is a 0/1 flag,
+  a bitmask like the permission detail, or something else is not documented.
+  The write half is [D] (`presence/on` / `presence/off`).
+- **Observe first (read-only):** on a zone whose `details.presence` has both bits
+  set (value 3 or 7), watch the zone's `presence` state while turning the presence
+  simulation on and off in the Loxone app. Record only the values, no names.
+- **Test (owner runs it):** with a B.14 build, turn the zone's `Presence` switch on
+  and off in Home Assistant and watch the same state and the app.
+- **Pass:** the state is 0 while the simulation is off and a positive value while
+  it is on, and the switch follows it.
+- **Fail:** the state carries something else (a mask, a time) → give it its own
+  decoder in the library and read it there; the switch keeps its id and commands.
+- **Why it matters:** a misread state shows presence simulation off while the
+  house is pretending to be occupied, or the reverse.
 - **Result:** open. Non-blocking.

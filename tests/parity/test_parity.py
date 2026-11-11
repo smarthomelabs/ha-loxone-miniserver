@@ -8,6 +8,7 @@ delivered entity's identity field by field (``tests/parity/checks.py``).
 from __future__ import annotations
 
 import importlib
+import shutil
 import subprocess
 import sys
 from typing import TYPE_CHECKING
@@ -19,6 +20,8 @@ from tests.parity.house import PARITY_OPTIONS
 from tests.registry import dummy
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import SetupIntegration
@@ -59,8 +62,18 @@ async def test_the_scaffold_catches_a_produced_but_pending_id(
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    """A package that builds an id must also remove it from pending: the dummy switch builds "Hall Light"."""
+    """A package that builds an id must also remove it from pending: the dummy switch builds "Hall Light".
+
+    WP-B.14 delivered every switch record and deleted ``pending/switch.txt``; the
+    dummy row replaces the production switch rows, so the test restores the
+    switch records as pending in a copy of the lists.
+    """
+    shutil.copytree(checks.PENDING, tmp_path / "pending")
+    switch_ids = sorted(record["unique_id"] for record in checks.records() if record["domain"] == "switch")
+    (tmp_path / "pending" / "switch.txt").write_text("\n".join(switch_ids) + "\n", encoding="utf-8")
+    monkeypatch.setattr(checks, "PENDING", tmp_path / "pending")
     monkeypatch.setattr(switch, "SCHEMAS", (dummy.SWITCH_ROW,))
     await _set_up(hass, mock_config_entry, setup_integration)
 
