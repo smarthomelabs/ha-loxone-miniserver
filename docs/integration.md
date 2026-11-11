@@ -24,19 +24,58 @@ TODO (WP-B.26): unsupported-controls page content.
 
 Numbered steps to prepare the installation before adding the integration: creating a dedicated Loxone user with the right access, and network access from Home Assistant to the Miniserver.
 
-TODO (WP-B.4): numbered prerequisites (Loxone user creation, required rights, network access).
+1. In Loxone Config, create a user for Home Assistant (for example `homeassistant`) and give it access to the controls Home Assistant should see and operate. User names are case-sensitive.
+2. Make sure Home Assistant reaches the Miniserver over the network on its web port (80 for HTTP, or 443 for HTTPS on a Miniserver Gen 2 or Compact).
+3. Optional: give the Miniserver a fixed address or a DHCP reservation. The integration follows a Miniserver whose IP address changes (see DHCP discovery below), but only while the entry stores an IP address.
 
 ## Configuration
 
 Step-by-step of the config flow (Add Integration → search "Loxone Miniserver") and each field it asks for (host, port, user, password), with what each field means and how DHCP discovery and takeover of the legacy `loxone` integration appear in the flow.
 
-TODO (WP-B.4): config flow steps and field descriptions.
+Go to **Settings → Devices & services → Add integration** and search for "Loxone Miniserver". The integration connects and logs in before it saves anything, so a wrong address or password is reported on the form, not later.
+
+| Field | Meaning |
+|---|---|
+| Host | Host name or IP address of the Miniserver. For HTTPS use its dynamic-DNS name: the certificate does not cover an IP address. |
+| Port | Web server port, 80 by default. The port never decides encryption: port 443 can be plain HTTP. |
+| Use HTTPS | Connect over HTTPS and an encrypted websocket (Miniserver Gen 2 and Compact only). |
+| Verify the certificate | Shown only with HTTPS on. Turn it off only for a certificate Home Assistant does not trust. |
+| Username | The Miniserver user from the prerequisites; case-sensitive. |
+| Password | That user's password. |
+
+The Miniserver's serial number identifies the entry, so the same Miniserver cannot be added twice. The entry is named after the Miniserver's name in Loxone Config.
+
+**DHCP discovery.** When a Miniserver takes an address on the network, Home Assistant offers it under *Discovered*; confirming asks only for the username and password. Other Loxone devices that share the vendor prefix (Intercom, Audioserver) are recognised and not offered. For a Miniserver that is already set up, a new IP address is written into its entry, unless the entry uses a host name (such as the dynamic-DNS name an HTTPS connection needs), which is never replaced.
+
+**Reauthentication.** When the Miniserver refuses the stored credentials (for example after a password change), Home Assistant asks for the user's password again; the entry then reconnects with a fresh login.
+
+**Reconfigure.** *Reconfigure* on the entry changes host, port and HTTPS. The Miniserver at the new address must be the same one (same serial).
+
+**Taking over the legacy `loxone` integration** will appear as a choice on the first step in a later version.
 
 ## Configuration options
 
 The options flow (gear icon) and every option it exposes, with defaults and when to change them.
 
-TODO (WP-B.4): configuration options reference.
+Open the entry's **Configure** button. The options are split into two pages; saving one page never changes the other, and a change reloads the integration.
+
+**Entities**
+
+| Option | Default | Meaning |
+|---|---|---|
+| One light per lighting-controller circuit | off | Also create a light for every circuit of a lighting controller. |
+| Scenes for lighting moods | on | Create a scene for every mood of a lighting controller. |
+| Code format of secured alarms | Text | What a secured alarm asks for: any text, or digits only. |
+| Operating mode for "auto" | Automatic, heating and cooling | The automatic mode a room controller switches to when set to *auto* in Home Assistant. |
+| Ventilation override duration | 3600 s | How long a ventilation speed set from Home Assistant holds before the ventilation returns to automatic. |
+
+**Areas**
+
+| Option | Default | Meaning |
+|---|---|---|
+| Create missing areas | on | Create a Home Assistant area for a Loxone room that has none. Devices follow their room until you move them yourself. |
+
+The legacy options "generate groups" and "scene delay" no longer exist.
 
 ## Supported functionality
 
