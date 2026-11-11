@@ -184,6 +184,12 @@ async def _push(hass: HomeAssistant, harness: MiniserverHarness, uid: str, uuid:
     return _state(hass, uid)
 
 
+async def _barrier(hass: HomeAssistant, harness: MiniserverHarness) -> None:
+    """Wait until everything pushed before has been handled: values arrive in order on one socket."""
+    marker = _state(hass, RAIN).state
+    await _push(hass, harness, RAIN, RAIN_VALUE, (float(marker) + 1) if marker != STATE_UNKNOWN else 1.0)
+
+
 async def _enable(hass: HomeAssistant, entry: MockConfigEntry, *uids: str) -> None:
     """Enable disabled-by-default sensors and reload so they are added."""
     registry = er.async_get(hass)
@@ -331,7 +337,7 @@ async def test_climate_controller_demand_summary(
 
     state = await _push(hass, loxone_harness, HEAT_PUMP, HEAT_PUMP_ROOMS, json.dumps(rooms))
     loxone_harness.push_text(HEAT_PUMP_ROOMS, "not json")
-    await hass.async_block_till_done()
+    await _barrier(hass, loxone_harness)
 
     assert state.state == "3"
     assert (state.attributes["rooms_heating"], state.attributes["rooms_cooling"], state.attributes["rooms"]) == (
@@ -488,7 +494,7 @@ async def test_window_positions_ride_the_contact_devices(
     # the central monitor re-reports the kitchen window: it builds no second entity
     assert er.async_get(hass).async_get_entity_id("sensor", DOMAIN, GARAGE_DOOR + "-state") is None
     loxone_harness.push_text(CENTRAL_STATES, "1")
-    await hass.async_block_till_done()
+    await _barrier(hass, loxone_harness)
     assert _state(hass, kitchen).state == "open"
 
 
@@ -554,7 +560,7 @@ async def test_tracker_entries(
 
     state = await _push(hass, loxone_harness, DOOR_LOG, DOOR_LOG_ENTRIES, "Door opened|Door\x14closed")
     loxone_harness.push(DOOR_LOG_ENTRIES, 1.5)
-    await hass.async_block_till_done()
+    await _barrier(hass, loxone_harness)
 
     assert state.state == "Door opened, Door closed"
     assert state.attributes["entries"] == ["Door opened", "Door\nclosed"]
