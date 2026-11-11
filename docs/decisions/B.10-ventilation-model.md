@@ -22,7 +22,10 @@ choices it leaves open.
    `setTimer/{interval}/{speed}/{modeId}/-1` [D SF17 p. 141]. `{interval}` is
    the entry option `fan_override_duration` (`storage-layout.md` §1, default
    3600 s, read on every write so an options change applies without a guess at
-   a second key). A request for **0 %** is the same override with speed 0
+   a second key), clamped into the option's own bounds 60 … 86 400 s
+   (`const.FAN_OVERRIDE_MIN`/`MAX`, shared with the options form): a stored 0
+   would otherwise send `setTimer/0/…`, which is undocumented — only the bare
+   `setTimer/0` is. A request for **0 %** is the same override with speed 0
    (`fan.md` §4): honest, and it reverts like any other.
 2. **The mode id is the block's own current `mode` state.** Never a literal. The
    write is refused, before anything is sent, with a translated
@@ -40,15 +43,29 @@ choices it leaves open.
    `automatic` is a translated preset id (`entity.fan.ventilation.state_attributes.preset_mode.state.automatic`)
    and sends `command_automatic()` = `setTimer/0` [D SF17 p. 141]. A profile's
    label is the installer's own name, verbatim and untranslated. Home Assistant
-   addresses a preset by its text, so labels must be unique: a profile whose
-   name is empty, repeats an earlier label, or is literally `automatic` is
-   labelled `"<name> #<index>"` (`"#<index>"` when unnamed) — no profile is
-   dropped or merged (`fan.preset_labels`). Selecting a profile sends
-   `command_preset(preset)` — the profile's own interval, speed and
-   `defaultMode` at its own index [D SF17 p. 136-138, p. 141]. The library
-   refuses a profile that records no speed or no default mode rather than invent
-   one; that reaches the user as `command_argument_invalid`. Airflow modes
-   (`details.modes`) are never presets (`F#2`).
+   addresses a preset by its text, so labels must be unique: the first profile
+   with a name keeps it; a profile whose name is empty, repeats an earlier one,
+   or is literally `automatic` is labelled `"<name> #<index>"` (`"#<index>"`
+   when unnamed), and that fallback never takes a label already given **or any
+   installer name of another profile** — it grows another `" #<index>"` until
+   it is free (`["Resting", "Resting #2", "Resting"]` → `Resting`,
+   `Resting #2`, `Resting #2 #2`). No profile is dropped or merged
+   (`fan.preset_labels`). Selecting a profile sends `command_preset(preset)` —
+   the profile's own interval, speed and `defaultMode` at its own index
+   [D SF17 p. 136-138, p. 141]. Airflow modes (`details.modes`) are never
+   presets (`F#2`).
+
+   **A profile that cannot be sent is offered, but refused with a translated
+   reason** (`fan.sendable_preset`, key `ventilation_profile_incomplete`,
+   placeholders `profile` and `detail`): an `interval` of 0 or less (it would
+   send the undocumented `setTimer/0/…`), no `defaultMode`, or no
+   `speed.value` (the library would refuse those two with the generic
+   `command_argument_invalid`). Nothing is sent. *Why refuse rather than hide:*
+   the profile is the installer's and the app may run it, so the fan must still
+   show it as the active preset when `activeTimerProfile` names its index; a
+   hidden profile would make that reading "no preset" and the list would
+   silently disagree with the app. The refusal names the profile and the missing
+   Loxone Config detail, so the user knows what to fix.
 4. **The current preset follows `activeTimerProfile` exactly** (library
    `VentilationTimerState`): −2 → `automatic`; −1 (a manual timer, the app's or
    this entity's speed write) → none, the percentage tells the level; −3
@@ -58,7 +75,8 @@ choices it leaves open.
 5. **No `TURN_ON`/`TURN_OFF`.** On/off is the reported speed alone (above 0 on,
    exactly 0 off, `"0"` too; unknown before a report). Home Assistant's default
    `FanEntity.is_on` would also call the fan *on* whenever a preset is active;
-   the entity overrides it, because `automatic` at speed 0 is not "on".
+   the entity overrides it, because `automatic` at speed 0 is not "on"
+   (pinned by `test_automatic_at_zero_percent_is_off`).
    `turn_on`/`turn_off`/`toggle` are refused by Home Assistant itself
    (`ServiceNotSupported`) because the features are not advertised; the entity
    does not implement them. `LC-R.5a-3` decides what is added and how
@@ -73,18 +91,22 @@ choices it leaves open.
    They are HVAC summaries: the parity row is the `sensor.md` §5 summary sensor
    (WP-B.11). A `select` for `autoMode` is post-1.0 (S14). The B.10 fixture
    carries one `ClimateController` and the inventory test asserts no fan for it.
-8. **Parity break: the ventilation presence leaves the fan domain.** The legacy
-   integration put the presence input on the fan platform, so a takeover may
-   find a `fan.*_ventilation_presence` registry record whose unique id is the
-   `presence` state uuid. It is rebuilt as a `binary_sensor` under the same
-   unique id (WP-B.13, `binary_sensor.md` §1/§3); the domain change means the
-   entity id cannot be kept (`storage-layout.md` §3, ventilation presence
-   paragraph). The generated `tests/snapshots/entity_names.json` therefore
-   carries that legacy record as a `fan` row (its rule cites the same
-   paragraph), and `tests/parity/declared_exceptions/fan.yaml` declares it —
-   `test_parity.py` checks it is never produced, and C.3/C.7's "not continued"
-   list consumes the file. Whether real installs still hold it is
-   `LC-I.F7-2`.
+8. **Parity exception: a leftover fan-domain ventilation presence.** The
+   presence input is frozen only as a `binary_sensor` under the `presence`
+   state uuid (`storage-layout.md` §3 frozen-id table and §3a; built by
+   WP-B.13). `storage-layout.md` §3 says of the fan side only: "Where a very old
+   version left a `fan.*` entity id behind without registry data, that is a
+   parity exception in B.10's report, not a registry move." So it is recorded
+   **here and in the B.10 report, not in the identity oracle**:
+   `tests/snapshots/entity_names.json` gets no `fan` record for it and
+   `tests/parity/declared_exceptions/` gets no `fan.yaml` — nobody has recorded
+   such a registry entry (its name, flags or entity id), and the oracle must not
+   carry invented legacy fields. The exception is **gated on `LC-I.F7-2`**
+   (the owner's read-only dump of a running legacy registry): if a real install
+   shows a `fan.*` record with the presence state uuid, the takeover lists it as
+   "not continued" in `takeover_review` (a move cannot change the domain), and
+   only then — after a reviewed amendment of `storage-layout.md` §3 adding that
+   legacy row — may a declared-exception entry carry the recorded values.
 
 ## Consequences
 
