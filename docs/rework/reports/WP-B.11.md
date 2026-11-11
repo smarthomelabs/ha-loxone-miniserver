@@ -257,3 +257,37 @@ and `tests/snapshots/entity_names.json` (new rule rows, two changed rows);
    status sensor follows after one `getEntries/2`.
 9. **`LC-R.5a-11`** — review the enabled/disabled bundle on the first build's
    entity list.
+
+## Round 2 (review `B.11-review.md`, verdict CHANGES)
+
+Library still `4c2478b` (step 0 OK). Main **not** merged (the coordinator merges
+after F1). New commits, no history rewritten:
+
+```
+aa82c16 fix(sensor): review round 1 — failed fetch, unit token, fixed-unit wording, bare F/C
+92ed034 test(sensor): review round 1 — message centre paths, contact dedupe, tracker bound
+<this>  docs(report): WP-B.11 round 2
+```
+
+| # | Status | What changed |
+|---|---|---|
+| 1 failed fetch drops a newer `changed` | fixed | `_async_resync`: on `LoxoneError`, `continue` once when `changed` moved during the request, else return. Test `test_a_failed_request_still_fetches_a_newer_change` (the refusal held back with `REPLY_DELAY` while a newer `changed` arrives: exactly two requests, status set). |
+| 2 message-centre paths | covered | `test_an_identical_changed_sends_no_fetch`; `test_a_removed_message_centre_cancels_its_fetch_and_a_new_one_seeds` (removal mid-request: task cancelled, no state, no error log; a sensor added later seeds from the snapshot and fetches without a new push); `test_a_failed_entries_request_keeps_the_previous_status` now sets a status first, sees exactly one refused request (no retry loop) and the next `changed` asking again. |
+| 3 unit from a label | fixed | `units.classify_unit` reads only the **first** token of the unit text; vectors `%.0f Zone A` → no unit, `%.1f °C Zone A` → °C, `%.0f Fenster W` → no unit. |
+| 4 fixed-unit wording | fixed | `sensor._fixed` passes no wording (`sensor.md` §2.8); rows that want a class name it. Test over the four presence/absence rows with parent names carrying humidity, battery and CO₂ words. |
+| 5 bare `F` / `C` | fixed | `classify_format` returns the temperature row for a first token `F`/`C`, with the unit the library's `temperature_unit` decided; test that it equals `units.temperature()` on both installations. |
+| 6 M8, M13 | covered | the window test asserts `monitored_contacts` reports each contact once and no "already exists" / error is logged; the tracker test asserts the 255-character state bound with all entries kept in the attribute. |
+
+**Reviewer mutations** (`b11_mut.py`, re-pointed at this worktree; M3, M4 and M12
+re-anchored to the new code, same defects): **all 16 killed** — Re, Rb, M1-M14,
+including the four that survived round 1 (M1, M2, M8, M12, M13). Three more for
+this round's fixes, all killed: N1 failure ignores a newer `changed`, N2 fixed-unit
+rows take the parent's wording, N3 bare F/C not a temperature.
+
+| Command | Result |
+|---|---|
+| `uv run --frozen pytest -q` | **538 passed, 11 skipped**, 136 snapshots |
+| ruff / format / mypy (98 files) / `build_strings --check` / `gen_entity_names --check` | clean |
+| `check_coverage.py` | gate passed; `sensor.py` 98 %, `units.py` and `window_contacts.py` 100 % |
+| `prek run --all-files` | all pass |
+| floor `pytest-ha202611` (2026.11.0) | **538 passed, 11 skipped** |
