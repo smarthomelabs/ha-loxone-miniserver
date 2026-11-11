@@ -39,9 +39,16 @@ re-cut patch must also re-measure the verification its header claims).
 | `I.2-ci-matrix.patch` | same | `I.2-uv-lock-switch` | `dd5912cad0823f0a75136a6dd112378e0809dd30c5f7ecdfacdf268072642ede` |
 | `I.2-agents-md.patch` | same | `I.2-ci-matrix` | `6661258cd7215e4f279b4d46fdb21c9807fa3fc5331b80f5fede8caaafba3013` |
 | `I.3-ci-beta-newer-than-latest.patch` | the I.2-applied tree (`ci.yaml` = `main@19cbb4d` + `I.2-imports` + `I.2-uv-lock-switch` + `I.2-ci-matrix`, each applied with `git apply` and no other edit) | `I.2-ci-matrix` | `2fb6fd35d49a160c8ccff590e04e7e5067e8acbae917520cf1b8f3adac58239a` |
+| `B.9-aioloxone-automatic-modes-read-auto.patch` | **library** `aioloxone` `main@4c2478b` (apply in `~/github/aioloxone`, not here) | - (independent) | `47390ab9453b38fca6f7d31ba657d3d01311aec1db58a791d926466289659455` |
 
 The four `I.2-*` shas are the ones `docs/rework/reports/WP-I.2.md` §0.1
 records for the final-release re-cut; `I.3-ci-beta-newer-than-latest.patch`
 is WP-I.3's fix of finding 8 in that report (§8). `docs/development.md`
 "Test toolchain" and "CI matrix" say which sentences describe the tree before
 the apply and which after.
+
+`B.9-aioloxone-automatic-modes-read-auto.patch` is a **library** change, not an
+owner-only file of this repository: WP-B.9 may not edit `aioloxone`, so the
+alignment of `OperatingMode.climate_mode` and `IRoomController.MODE_TO_CLIMATE`
+with `climate.md` §1.1/§2 (every automatic code reads `auto`) is proposed here;
+its header and `docs/rework/reports/WP-B.9.md` carry the why.
