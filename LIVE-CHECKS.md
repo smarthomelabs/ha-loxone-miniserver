@@ -740,6 +740,36 @@ grep for the id, do not assume a missing number means a missing row.
   caveat under `F#27`) or off reports a stale level → implement off as the documented
   zero-timer command and mark a level of `-1`/stale as unknown, then re-sync the spec.
 - **Why it matters:** the fan entity's off and preset buttons are all command words.
+- **WP-B.10 (2026-11-11):** shipped **without** `TURN_ON`/`TURN_OFF`, behind
+  `fan.LoxoneVentilationFan` (`_attr_supported_features`) and `fan.fan_is_on`.
+  The `level`/`levelStat`/`boostLevelStat` names above are not states of a
+  `Ventilation` block; the states to watch are `speed`, `activeTimerProfile`,
+  `overwriteUntil`, `ventReason` and `mode` (library `controls/ventilation.md`
+  §States). On/off is the reported `speed` (above 0 on, exactly 0 off). A
+  speed write is `setTimer/{fan_override_duration}/{speed}/{current mode}/-1`
+  (`fan.async_set_percentage`), 0 % included; "Automatic" is `setTimer/0`.
+  Exact steps for the owner, after merge, on the house's Ventilation (these
+  **write**):
+  1. *Read-only first:* with the app idle, note `speed`, `activeTimerProfile`
+     (expected −2), `overwriteUntil` (expected 0), `ventReason` and `mode`.
+  2. In the entry's options set the ventilation override duration to 300 s.
+  3. In Home Assistant call `fan.set_percentage` with 0 on the ventilation fan.
+     The debug log shows `setTimer/300/0/<mode>/-1`. Read back: `speed` 0,
+     `activeTimerProfile` −1, `overwriteUntil` ≈ now + 300, `ventReason` 7.
+     Note whether the unit's fans physically stop and what the app shows.
+  4. Wait 330 s without touching anything. Read back: `activeTimerProfile` −2,
+     `overwriteUntil` 0, `speed` back at the automatic level (fan entity on).
+  5. Set 40 % again, then choose the preset "Automatic". The log shows
+     `setTimer/0`; read back −2 / 0 at once; note whether the unit keeps
+     running (expected: yes — automatic is not off).
+  6. If the Loxone app offers an off/stop control for this block, use it once
+     and record the same five states (does `ventReason` become 4, "Stop"?) —
+     that read-back is the capture a documented stop needs.
+  7. Restore the override duration (3600 s).
+  **Settles:** speed 0 stops the unit for the interval and the app agrees →
+  `TURN_OFF` may map to that override (still timed, `fan.md` §4); the app's
+  stop shows a word or state that holds → that becomes `TURN_OFF`; neither →
+  the fan stays without on/off and "Automatic" remains the way back.
 - **Result:** open.
 
 ### LC-R.5a-5. cover: Gate — `manualPosition` orientation and the self-close report
@@ -1698,6 +1728,12 @@ Loxone app and watch Home Assistant recover on its own.
     / set a mode are still unknown and must be determined (Loxone docs or an app-side
     capture) before WP-B.10 implements them — guessing them is how PC-31 went wrong
     the first time.
+- **WP-B.10 (2026-11-11):** closed out in code. No `setMode` exists in the library or
+  the integration; presets are `automatic` plus `details.timerProfiles`
+  (`fan.preset_labels`, `command_preset`); the airflow mode is read from `mode` and
+  only ever passed back as the override's `{modeId}`. A test asserts that no fan
+  write is ever `setMode` (`tests/platforms/test_fan.py::test_no_write_is_ever_set_mode`).
+  Decision record: `docs/decisions/B.10-ventilation-model.md`.
 
 ## CONFIRMED 2026-09-13: F#3. fan: ventilation speed is only a self-reverting timed override (PC-29)
 
@@ -1711,6 +1747,12 @@ Loxone app and watch Home Assistant recover on its own.
   the user moved was bound to `absenceMin` (a config parameter), which is why an app
   "52 %" did not appear as `speed`. WP-B.10 must model percentage as an explicit
   temporary override (see also F#2's redesign note).
+- **WP-B.10 (2026-11-11):** closed out in code. `percentage` is `speed`; a speed
+  write is `Ventilation.command_timer(fan_override_duration, speed, <current
+  mode>, -1)` and reverts at the interval end; the interval is the entry option
+  (default 3600 s, the value observed here). The revert becomes visible with
+  WP-B.11's override-end sensor (`sensor.md` §2.8). Decision record:
+  `docs/decisions/B.10-ventilation-model.md`.
 
 ## RESOLVED 2026-09-13: F#1. alarm arm-home/away was inverted — and the earlier "fix" made it worse
 
@@ -1843,3 +1885,36 @@ Loxone app and watch Home Assistant recover on its own.
 - **Why it matters:** a misread state shows presence simulation off while the
   house is pretending to be occupied, or the reverse.
 - **Result:** open. Non-blocking.
+
+---
+
+## WP-B.10 — fan
+
+No new `LC-B.10-<n>` entry: every write the fan platform sends is documented
+(`setTimer/…`, `setTimer/0` [D SF17 p. 141]) or observed (`F#3`), and the one
+open hardware question per write already has its row — `LC-R.5a-3` above (a
+durable stop; the B.10 steps are in that entry) and the library's **`LC-A.11-6`**
+(profile selection; aioloxone `LIVE-CHECKS.md`). The integration side of
+`LC-A.11-6`, for the owner after merge (these **write**):
+
+1. *Read-only first:* from the structure file, note **counts only** — how many
+   `timerProfiles`, which have `speed.enabled` false, and each profile's
+   `interval`, `speed.value`, `modes` and `defaultMode` (no names into any
+   repository). In the app, note which `activeTimerProfile` index each profile
+   shows while it runs.
+2. Check that the fan's `preset_modes` are "Automatic" followed by the
+   profiles in that index order, under the names given in Loxone Config.
+3. Select the **index 0** profile from Home Assistant. The debug log shows
+   `setTimer/{interval}/{speed}/{defaultMode}/0`. Read back: `activeTimerProfile`
+   0 (the fan's preset shows that profile — index 0 is a profile, not "none"),
+   `speed` = the profile's speed, `overwriteUntil` ≈ now + interval, and whether
+   `mode` changed to the profile's `defaultMode`.
+4. If a profile has `speed.enabled` false, select it and note whether `speed`
+   moves to the profile's `speed.value` or stays.
+5. Choose "Automatic": `setTimer/0`, read back −2 and `overwriteUntil` 0.
+
+**Settles:** a profile index behaves like the manual timer and the preset reads
+back → no change; a non-changeable profile ignores the speed → no change (the
+library sends it anyway, `command_preset`); it applies the speed → the library's
+`command_preset` must send the device's own value instead; `defaultMode` is not
+the mode the app uses → the library's preset builder changes, not this platform.

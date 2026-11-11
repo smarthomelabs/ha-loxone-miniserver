@@ -84,6 +84,23 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   (WP-B.28), and shows whether the automation is on, its text, its target,
   the safety shutdown and the movement lock as attributes. Position,
   motion and closed stay unknown until the Miniserver reports them.
+- Ventilation works again (WP-B.10). A Loxone ventilation is a fan whose
+  speed is the speed the Miniserver reports, *unknown* until it does. Setting
+  a speed starts a timed override in the ventilation's current airflow mode
+  that returns to automatic after the ventilation override duration from the
+  options (one hour by default), exactly as the Loxone app's manual timer
+  does; 0 % is such an override too, not a permanent stop. When the current
+  airflow mode is not known yet, the speed change is refused with the reason
+  instead of guessing a mode. The presets are "Automatic", which ends any
+  override, and the ventilation's own timer profiles under the names given
+  in Loxone Config; the active preset follows what the Miniserver reports.
+  The legacy presets (Low, Medium, High, Auto, Away) are gone: their mode
+  command does nothing on a real ventilation (`F#2`). The fan cannot be
+  switched on or off until a live check shows a command that stops the unit
+  for good (`LC-R.5a-3`). Its presence input is no longer a fan: it becomes
+  a binary sensor with the same unique id, so its entity id changes from
+  `fan.…` to `binary_sensor.…` (WP-B.13); its readings become sensors
+  (WP-B.11).
 - Switches (WP-B.14). Loxone switches, timed switches, an intercom's mute,
   a room controller's comfort override, a lighting controller's presence
   detection and an audio zone's presence simulation are switches; the
