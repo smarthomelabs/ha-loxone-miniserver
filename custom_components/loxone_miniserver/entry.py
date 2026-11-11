@@ -74,7 +74,13 @@ from .exceptions import (
     FirmwareUnsupportedError,
     UnknownEntryVersionError,
 )
-from .runtime import LoxoneConfigEntry, LoxoneRuntime, signal_connection
+from .runtime import (
+    LoxoneConfigEntry,
+    LoxoneRuntime,
+    auth_failure_ledger,
+    drop_auth_failure_ledger,
+    signal_connection,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -184,6 +190,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     Home Assistant deletes it with the entry (``services-and-events.md`` §4).
     """
     if CONF_TOKEN not in entry.data:
+        drop_auth_failure_ledger(hass, entry.entry_id)
         return
     session = _build_session(hass, entry)
     try:
@@ -194,10 +201,16 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
         _LOGGER.debug("The Miniserver token could not be revoked (%s); the entry is removed anyway", type(err).__name__)
     finally:
         await session.close()
+        drop_auth_failure_ledger(hass, entry.entry_id)
 
 
 def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry) -> MiniserverClient:
     """Build the library session for an entry on Home Assistant's own aiohttp session.
+
+    Every session of the entry shares the entry's 401 ledger
+    (:func:`~.runtime.auth_failure_ledger`), so a Miniserver that refuses a
+    stored token while it boots stays ``ConfigEntryNotReady`` across retries and
+    reaches reauth only past the library's §7.5 line.
 
     The TLS choice is the entry's: plain entries pass ``ssl=False``; a TLS entry
     passes ``ssl=None`` and lets the shared session's connector decide
@@ -214,6 +227,7 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry) -> MiniserverC
         password=str(data[CONF_PASSWORD]),
         ssl=None if use_tls else False,
         token=_stored_token(data),
+        auth_failures=auth_failure_ledger(hass, entry.entry_id),
     )
 
 

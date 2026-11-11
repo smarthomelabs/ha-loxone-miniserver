@@ -17,7 +17,7 @@ from unittest.mock import patch
 import pytest
 from aioloxone import ConnectionState, TokenChanged, TokenData
 from aioloxone.testing import Fault, LlCode401, MiniserverHarness
-from aioloxone.transport import MiniserverClient
+from aioloxone.transport import AuthFailureLedger, MiniserverClient
 from custom_components.loxone_miniserver import entry as entry_module
 from custom_components.loxone_miniserver.const import (
     CONF_CLIENT_UUID,
@@ -30,7 +30,7 @@ from custom_components.loxone_miniserver.const import (
     DOMAIN,
 )
 from custom_components.loxone_miniserver.exceptions import UnknownEntryVersionError
-from custom_components.loxone_miniserver.runtime import signal_connection
+from custom_components.loxone_miniserver.runtime import AUTH_FAILURES, signal_connection
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -685,31 +685,42 @@ async def test_brief_runtime_401_reconnects_quietly_without_reauth(
     assert len(logins) >= 3  # two refused with 401, then one accepted: the 401s did happen
 
 
-# ------------------------------------------------- setup-time 401 (owner ruling, round 3)
+# ------------------------------------------- setup-time 401 (owner ruling 2026-11-11)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "owner ruling 2026-11-11: the library extends the transient-401 grace window to connect() "
-        "when a stored token exists; WP-B.3 round 3 wires the library's failure history"
-    ),
-)
+def _ledger(hass: HomeAssistant, entry: MockConfigEntry) -> AuthFailureLedger:
+    return hass.data[AUTH_FAILURES][entry.entry_id]
+
+
+async def _stored_token_entry(
+    hass: HomeAssistant, entry: MockConfigEntry, harness: MiniserverHarness, setup_integration: SetupIntegration
+) -> None:
+    """Load once so the entry holds a token, unload, and let the booting fake refuse every login."""
+    await setup_integration(hass, entry)
+    assert CONF_TOKEN in entry.data
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    harness.fake.config.ll_code_401 = LlCode401(count=10_000)
+
+
+async def _retry(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Run the next setup attempt now (what Home Assistant's retry timer does later)."""
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_setup_time_transient_401_with_a_stored_token_does_not_start_reauth(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """HA and the Miniserver restart together: one 401 at setup, then success, must not open reauth.
+    """HA and the Miniserver restart together: a 401 at setup is a retry, not reauth (review finding 1).
 
-    Review B.3 finding 1 (the 2026-09-02 reboot incident, library
-    ``transport.md`` §7.5). The entry holds a token from an earlier setup; the
-    booting Miniserver refuses one whole setup pass with 401 - the token
-    login, its retry and the library's password fallback (three commands; a
-    shorter stretch is already absorbed by that fallback) - and answers
-    normally afterwards. Today the pass's ``LoxoneInvalidCredentialsError``
-    lands in ``SETUP_ERROR`` with a reauth flow open.
+    The entry holds a token from an earlier setup; the booting Miniserver
+    refuses one whole setup pass with 401 (the token login, its retry and the
+    password fallback: three commands). Below the library's §7.5 line
+    ``connect()`` raises ``LoxoneConnectionError(code=401)``, which is
+    ``ConfigEntryNotReady`` (owner ruling 2026-11-11, WP-A.7b).
     """
     await setup_integration(hass, mock_config_entry)
     assert CONF_TOKEN in mock_config_entry.data
@@ -719,8 +730,92 @@ async def test_setup_time_transient_401_with_a_stored_token_does_not_start_reaut
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert mock_config_entry.error_reason_translation_key == "cannot_connect"
     assert _reauth_flows(hass, mock_config_entry) == []
-    assert mock_config_entry.state is not ConfigEntryState.SETUP_ERROR
+    assert _ledger(hass, mock_config_entry).failures == 1
+
+
+async def test_setup_401s_cross_the_line_across_retries_and_reauth_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The window counts across setup retries: past ≥5 failures over ≥300 s the entry asks for reauth, once.
+
+    Every retry builds a new session; only the entry's one ledger carries the
+    count from attempt to attempt. The 300 s are simulated by moving the first
+    failure's reading back (the ledger's readings are the event loop's
+    monotonic clock, which the test cannot advance). Non-vacuity: not passing
+    the ledger to the session, or creating a fresh ledger per setup, keeps every
+    attempt at one failure, and reauth never starts.
+    """
+    await _stored_token_entry(hass, mock_config_entry, loxone_harness, setup_integration)
+
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    for _ in range(3):
+        assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+        await _retry(hass, mock_config_entry)
+    ledger = _ledger(hass, mock_config_entry)
+    assert ledger.failures == 4
+    assert _reauth_flows(hass, mock_config_entry) == []
+    assert ledger.first_failure is not None
+    ledger.first_failure -= 301  # the outage has lasted past the 300 s bound
+
+    await _retry(hass, mock_config_entry)
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert mock_config_entry.error_reason_translation_key == "invalid_auth"
+    assert len(_reauth_flows(hass, mock_config_entry)) == 1
+    assert ledger.failures == 0  # the escalation is reported once, then the count starts over
+
+
+async def test_successful_setup_after_401s_resets_the_window(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A setup that gets through empties the entry's ledger; the next outage starts its own window.
+
+    Non-vacuity: not passing the entry's ledger to the session leaves it at
+    zero failures before the success, which this test asserts against.
+    """
+    await _stored_token_entry(hass, mock_config_entry, loxone_harness, setup_integration)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    await _retry(hass, mock_config_entry)
+    ledger = _ledger(hass, mock_config_entry)
+    assert ledger.failures == 2
+
+    loxone_harness.fake.config.ll_code_401 = LlCode401()  # the Miniserver has finished booting
+    await _retry(hass, mock_config_entry)
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert _ledger(hass, mock_config_entry) is ledger  # one ledger for the entry's lifetime
+    assert ledger.failures == 0
+    assert ledger.first_failure is None
+    assert _reauth_flows(hass, mock_config_entry) == []
+    assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+
+async def test_removing_the_entry_drops_its_401_ledger(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The ledger lives as long as the entry: kept across unload, dropped on removal."""
+    await setup_integration(hass, mock_config_entry)
+    ledger = _ledger(hass, mock_config_entry)
+    assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
+    assert _ledger(hass, mock_config_entry) is ledger
+
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert mock_config_entry.entry_id not in hass.data[AUTH_FAILURES]
 
 
 async def test_token_change_drops_optional_keys_the_new_token_omits(

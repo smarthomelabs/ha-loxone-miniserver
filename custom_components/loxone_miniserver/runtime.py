@@ -15,6 +15,15 @@ The dispatcher already gives that symmetric add/remove and per-entry
 isolation (the signal name carries the entry id), so the runtime needs no
 listener bookkeeping of its own. There is no coordinator: state is pushed per
 state uuid through ``runtime.session.subscribe``.
+
+**One thing outlives ``runtime_data``: the 401 ledger.** The library's
+transient-401 window (aioloxone ``transport.md`` §7.5, owner ruling
+2026-11-11, WP-A.7b) counts credentials rejections across setup attempts, and
+Home Assistant builds a new session for every retry while ``runtime_data``
+exists only after a successful setup. So each entry keeps one
+:class:`~aioloxone.transport.AuthFailureLedger` for its whole lifetime under
+the typed key :data:`AUTH_FAILURES` (never ``hass.data[DOMAIN]``), handed to
+every session built for the entry and dropped when the entry is removed.
 """
 
 from __future__ import annotations
@@ -22,7 +31,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from aioloxone.transport import AuthFailureLedger
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.signal_type import SignalType
 
 from .const import DOMAIN
@@ -31,7 +42,7 @@ if TYPE_CHECKING:
     from aioloxone.structure import Structure
     from aioloxone.transport import MiniserverClient
     from homeassistant.const import Platform
-    from homeassistant.core import CALLBACK_TYPE
+    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 
@@ -78,3 +89,18 @@ def signal_connection(entry_id: str) -> SignalType[bool]:
     :attr:`LoxoneRuntime.connected` value.
     """
     return SignalType(f"{DOMAIN}_connection_{entry_id}")
+
+
+#: Each entry's transient-401 ledger, keyed by entry id; it survives setup
+#: retries and reloads and is dropped on removal (module docstring).
+AUTH_FAILURES: HassKey[dict[str, AuthFailureLedger]] = HassKey(f"{DOMAIN}_auth_failures")
+
+
+def auth_failure_ledger(hass: HomeAssistant, entry_id: str) -> AuthFailureLedger:
+    """Return the entry's ledger, creating it on first use (one per entry, never per setup)."""
+    return hass.data.setdefault(AUTH_FAILURES, {}).setdefault(entry_id, AuthFailureLedger())
+
+
+def drop_auth_failure_ledger(hass: HomeAssistant, entry_id: str) -> None:
+    """Forget the entry's ledger: the entry was removed."""
+    hass.data.get(AUTH_FAILURES, {}).pop(entry_id, None)
