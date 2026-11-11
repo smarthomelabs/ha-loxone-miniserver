@@ -36,7 +36,7 @@ documentation and this report, and recorded the non-vacuity proofs.
 Commits (`git log --oneline main..`):
 
 ```
-<report commit>  docs(report): WP-B.3 report
+208b10d docs(report): WP-B.3 report
 d1e577a docs(changelog): the Miniserver connects and appears as a device
 1946354 docs(harness): document the test harness and the WP-B.3 changelog entry
 64a93fe chore(quality): flip the six WP-B.3 rules to done
@@ -144,8 +144,12 @@ Proofs 1 to 4 are the four the prompt requires.
    password=, ssl=, token=)`. The token goes in as a `TokenData`, not as a
    `token_store`. `ssl=None` on a TLS entry lets the connector of
    `async_get_clientsession(verify_ssl=…)` decide verification, so no SSL
-   context is built. There is no `structure_store` seam (CG-F12-7 is not in
-   the pin).
+   context is built. *(Corrected in round 2.)* The constructor **does** take
+   `structure_store: StructureStore | None` (CG-F12-7 / CG-G10-3, documented in
+   `contract.md`), and the live re-read path (`modifications` → cache gate →
+   download, apply, then `StructureChanged`, `transport.md` §7.7) is in the
+   pin too. B.3 passes no store, because persisting the structure belongs to
+   B.25.
 6. **`async_remove_entry` connects a short-lived session** with the stored
    token to send `kill_token()`, because the unload has already closed the
    entry's session. The connection is bounded by 30 s, best-effort, and logged
@@ -205,3 +209,68 @@ with `self.async_on_remove(async_dispatcher_connect(...))` and reads
 **WP-B.29:** turn the `firmware_unsupported` setup error into a repair issue
 with `config_entry_id=`. `async_remove_entry` deliberately does no issue
 cleanup.
+
+## Round 2 (review `B.3-review.md`, verdict CHANGES)
+
+The review found one correctness item and four weak tests. It also found one
+error in this report, and four follow-ups.
+
+### Commits
+
+```
+8c184b3 test(entry): pin the review B.3 findings 1-5
+d5abeb0 fix(entry): replace the token keys as a set on TokenChanged
+065242a test(entry): the runtime 401 test proves the 401s were sent
+<this>  docs(report): WP-B.3 round 2
+```
+
+### Findings
+
+| # | Status | What changed |
+|---|---|---|
+| 1 setup-time 401 | **open, deferred to round 3** (owner ruling) | The owner ruled that the **library** extends the transient-401 grace window to `connect()` when a stored token exists, through an injectable failure-history object that the integration keeps across setup retries. A library agent is implementing it. The setup error mapping is unchanged, and the integration builds no window of its own (R9 §6.4). The new test `test_setup_time_transient_401_with_a_stored_token_does_not_start_reauth` is a **strict xfail** named for the ruling. It sets up once, so a token is stored, and unloads. The fake then refuses one whole setup pass with 401 (`LlCode401(count=3)`: the token login, its retry and the password fallback; `count=1` and `count=2` are already absorbed by the library's password fallback, measured). Today that pass lands in `SETUP_ERROR` with a reauth flow open, so the xfail holds. **B.3 round 3 wires the library's mechanism** (keep the failure history on the entry across retries) and removes the xfail marker; strict mode turns an early pass into a failure. |
+| 2 post-forward failure | fixed | The probe platform counts its setups. The test asserts 1 setup after the failed pass, 2 after the retry, and no `ERROR` record during the retry. |
+| 3 serial source | fixed | New test `test_hub_serial_comes_from_the_probe_not_from_msinfo`. The fake forces `msInfo.serialNr` to its `serial`, so `fake.add_handler("jdev/cfg/apiKey", …)` answers a different `snr` (`504F940000FF`, synthetic). The test asserts the structure still says `504F94000001` and the hub uses the probe's serial. |
+| 4 TLS / `verify_ssl` | fixed; `inject-websession` stays `done` | New parametrised test `test_session_is_built_on_the_shared_websession_with_the_entry_tls_choice` (plain, TLS without verify, TLS with verify). It wraps the **library** class (no Home Assistant API is patched) to record the constructor arguments. It asserts the session is `async_get_clientsession(hass, verify_ssl=…)` for the entry's choice, the URL scheme, and `ssl=False` / `ssl=None`. The fake has no TLS listener, so a TLS entry ends in `SETUP_RETRY`. |
+| 5 lifecycle | fixed | Three new tests. `test_home_assistant_stop_ends_the_session`: `hass.async_stop(force=True)` leaves the session `CLOSED`, no fake connection and no `aioloxone-*` task. `test_token_revoke_on_removal_is_bounded_by_its_timeout`: `Fault.STALL` with `KILL_TOKEN_TIMEOUT` patched to 0.3 s; the removal finishes and nothing is logged at warning or above. `test_brief_runtime_401_reconnects_quietly_without_reauth`: `LlCode401(count=2)` then `DROP_TCP`; the session reconnects with no `AUTH_REQUIRED`, no reauth flow and the entry still `LOADED`. The test also asserts that at least three login commands were sent, so the 401s really happened (with the knob off, that assertion fails: 1 login). |
+| 6 report error | fixed | Section 5 item 5 is corrected: `structure_store` and the CG-F12-7 re-read path are both in the pin. |
+| 7 firmware reason string | open, library follow-up | `"firmware-below-floor"` is still a local constant. The owner should ask the library to name it in `contract.md` §Errors, or export it. |
+| 8 outage logged ~4 times | documented, no code change | The integration logs exactly one info line each way (pinned by the availability test). The other two lines are the library supervisor's own (`aioloxone.transport.supervisor`, "pass ended … reconnecting" and "reconnected"). They belong to the library's logger, and a user can turn them down with Home Assistant's `logger` settings. If the owner wants a single pair in total, the library should log those lines at debug when a consumer owns availability. |
+| 9 revoke does a full pass | not changed, noted | The library has no lighter kill path: `kill_token()` needs an authenticated pass, and `connect()` includes the structure step. The structure download could be avoided by passing the revoke session a `structure_store` that B.25 provides. The "skip the kill after an auth failure" idea is not small: Home Assistant resets the entry to `NOT_LOADED` (and clears its error reason) before `async_remove_entry` runs, so the integration would need to keep its own flag. The removal stays bounded by `KILL_TOKEN_TIMEOUT` (now tested). Proposed library item: a `kill_token` path that skips the structure step. |
+| 10 stale optional token keys | fixed | `_token_changed` now drops every `TOKEN_DATA_KEYS` key before merging the new `to_mapping()`, so an omitted `token_rights` or `client_uuid` no longer survives from the previous token. New test `test_token_change_drops_optional_keys_the_new_token_omits`. It drives the entry's own handler with a `TokenChanged` whose token has no rights, because the fake always states them. |
+| 11 redundant code | kept | As the review allows. |
+
+### Non-vacuity (round 2)
+
+Each proof was run with `prove_nonvacuous.sh` on the committed tree. Each
+mutation failed its test, and the clean tree passed again.
+
+| Mutation | Test that failed |
+|---|---|
+| `if forwarded:` → `if False:` | `test_start_updates_failure_unloads_the_platforms_and_retries` |
+| hub identifier from `str(info.serial_nr)` | `test_hub_serial_comes_from_the_probe_not_from_msinfo` |
+| `ssl=False` for every entry | `test_session_is_built_on_the_shared_websession_with_the_entry_tls_choice` (TLS cases) |
+| `async_get_clientsession(hass)` without `verify_ssl` | same test (`tls-no-verify`) |
+| no `entry.async_create_background_task` | `test_home_assistant_stop_ends_the_session` |
+| `except LoxoneError` without `TimeoutError` | `test_token_revoke_on_removal_is_bounded_by_its_timeout` |
+| reauth started on any non-connected `ConnectionChanged` | `test_brief_runtime_401_reconnects_quietly_without_reauth` |
+| `kept = dict(entry.data)` (old merge) | `test_token_change_drops_optional_keys_the_new_token_omits` |
+
+The xfail of finding 1 is its own proof: under `--runxfail` it fails today
+(`SETUP_ERROR`, reauth open), and strict mode fails the suite once it passes.
+
+### Verification (round 2)
+
+| Command | Result |
+|---|---|
+| `scripts/check-aioloxone-ref.sh` | OK, `251bbee` == library `main` |
+| `uv sync --frozen` | OK |
+| `uv run --frozen pytest -q` | **200 passed, 18 skipped, 1 xfailed** (the finding-1 strict xfail) |
+| `ruff check .` / `ruff format --check .` | clean |
+| `mypy` | no issues in 36 files |
+| `build_strings.py --check` | up to date |
+| `check_coverage.py --report` | pass: every module 100 % except `entry.py` 99.44 % |
+| `prek run --all-files` | all hooks pass |
+| `pytest-ha202611` (Home Assistant 2026.11.0, no install) | 200 passed, 18 skipped, 1 xfailed |
+| entry and runtime suites, 3 repeats | 49 passed, 1 xfailed each time (no flakes) |
+| hassfest | not run: Docker is not running |
