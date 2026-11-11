@@ -181,25 +181,28 @@ def unit_row(token: str) -> UnitRow | None:
 
 
 def classify_unit(unit_text: str, wording: Iterable[str] = ()) -> SensorFormat:
-    """Classify a resolved unit text (no format specifier) by its first whole token in the table.
+    """Classify a resolved unit text (no format specifier) by its **first** whole token.
+
+    The unit sits right after the number; anything after it is a label
+    (``%.0f Zone A`` is a zone, not an ampere — ``sensor.md`` §1, §12), so only
+    the first token is looked up, and a first token outside the table is no unit.
 
     Args:
         unit_text: The unit text, a bare ``°`` already resolved (``clean_unit``).
         wording: The whole words of the control's name and category (:func:`words`).
     """
-    for token in unit_text.split():
-        row = unit_row(token)
-        if row is None:
-            continue
-        if row.device_class is Split.COUNTER:
-            if set(wording) & COUNTER_WORDS:
-                return SensorFormat(row.unit, _counter_class(row.unit), SensorStateClass.TOTAL_INCREASING)
-            return SensorFormat(row.unit, None, SensorStateClass.MEASUREMENT)
-        if isinstance(row.device_class, Split):
-            device_class, state_class = keyword_class(row.device_class, wording)
-            return SensorFormat(row.unit, device_class, state_class)
-        return SensorFormat(row.unit, row.device_class, SensorStateClass.MEASUREMENT)
-    return PLAIN
+    tokens = unit_text.split()
+    row = unit_row(tokens[0]) if tokens else None
+    if row is None:
+        return PLAIN
+    if row.device_class is Split.COUNTER:
+        if set(wording) & COUNTER_WORDS:
+            return SensorFormat(row.unit, _counter_class(row.unit), SensorStateClass.TOTAL_INCREASING)
+        return SensorFormat(row.unit, None, SensorStateClass.MEASUREMENT)
+    if isinstance(row.device_class, Split):
+        device_class, state_class = keyword_class(row.device_class, wording)
+        return SensorFormat(row.unit, device_class, state_class)
+    return SensorFormat(row.unit, row.device_class, SensorStateClass.MEASUREMENT)
 
 
 def classify_format(lox_format: str | None, ms_info: MsInfo | None, wording: Iterable[str] = ()) -> SensorFormat:
@@ -215,7 +218,12 @@ def classify_format(lox_format: str | None, ms_info: MsInfo | None, wording: Ite
     info = parse_format(lox_format)
     if info.kind == _TEXT_KIND:
         return TEXT
-    unit_text = clean_unit(lox_format, temperature_unit(ms_info, lox_format))
+    decided = temperature_unit(ms_info, lox_format)
+    unit_text = clean_unit(lox_format, decided)
+    if unit_text.split()[:1] in (["F"], ["C"]):
+        # foundation.md §6: a bare ``F`` / ``C`` token is a temperature; the library's
+        # ``temperature_unit`` already decided which (the same answer as :func:`temperature`).
+        return SensorFormat(str(decided), SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT, info.precision)
     found = classify_unit(unit_text, wording)
     return SensorFormat(found.native_unit, found.device_class, found.state_class, info.precision)
 

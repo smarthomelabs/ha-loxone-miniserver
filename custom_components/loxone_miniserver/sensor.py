@@ -551,10 +551,16 @@ def _temperature(control: Control, structure: Structure) -> units.SensorFormat:
 
 
 def _fixed(unit: str) -> FormatFn:
-    """Classify a reading whose unit the document fixes (``%``, ``ppm``, ``lx``, ``dB``) by §1.1."""
+    """Classify a reading whose unit the document fixes (``%``, ``ppm``, ``lx``, ``dB``) by §1.1.
 
-    def found(control: Control, _structure: Structure) -> units.SensorFormat:
-        return units.classify_unit(unit, _wording(control))
+    **No wording**: the class of these readings is fixed by their table row
+    (``sensor.md`` §2.8, §10), never by the parent control's name — a
+    ventilation unit named "… Humidity" must not turn its presence limits into
+    humidity sensors. A row that wants a class names it in its description.
+    """
+
+    def found(_control: Control, _structure: Structure) -> units.SensorFormat:
+        return units.classify_unit(unit)
 
     return found
 
@@ -1017,6 +1023,8 @@ class LoxoneMessageCenterSensor(LoxoneStateHubSensor):
                 result = await self._runtime.session.command(self._block.get_entries_command())
             except LoxoneError as err:
                 _LOGGER.debug("message centre entries request failed: %s", type(err).__name__)
+                if self._wanted != wanted:
+                    continue  # a newer ``changed`` arrived meanwhile: one request for it still goes out (§7)
                 return
             if self._wanted != wanted:
                 continue
