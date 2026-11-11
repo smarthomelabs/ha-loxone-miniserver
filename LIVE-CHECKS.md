@@ -64,6 +64,15 @@ everywhere.
   platform builds the mode command and the temperature command (one place each).
 - **Why it matters:** wrong mode commands silently put heating/cooling into the wrong
   operating mode.
+- **Where (WP-B.9):** `climate.LoxoneRoomController` — read through
+  `climate.LEGACY_MODE_TO_HVAC` (service mode 1 wins, unknown codes off); the
+  writes are the library's `command_service` / `command_for_mode` /
+  `command_set_temperature` (index from `temperature_id_for`). Because this
+  check is open, the family ships **read-only** behind the single flag
+  `climate.LEGACY_ROOM_CONTROLLER_VERIFIED = False` (`climate.md` §2); the
+  test `test_the_legacy_write_table_round_trips_once_f4_passes` pins the
+  table the flag opens. Pass → flip the flag; the argument form itself is
+  library `LC-A.11-4`.
 - **Result:** open. Not testable on the 2026-09-10 installation (no legacy
   room-controller block there).
 
@@ -465,6 +474,12 @@ everywhere.
   compare the app's wording with the sensor state.
 - **Pass:** the slug matches the app's wording for the forced reason.
 - **Fail:** remap the code in the one table.
+- **WP-B.9 note (2026-11-11):** *Structure File* v17 p. 74 now documents the
+  whole 0–20 `overrideEntries.reason` table (9 cooling forbidden … 20 different
+  mode than central; 14 is "Low request"), so the codes are [D] in v17 and only
+  the slug wording remains (library `LC-A.11-3`). The climate entity reads the
+  reason only to decide "overridden" for the Schedule preset
+  (`climate.is_overridden`); the reason sensor is WP-B.11's.
 - **WP-B.11 (2026-11-11):** the override-reason sensor maps codes 0-20 through the
   library's `override_reason` slugs (hyphens as underscores) to translated states; any
   other code is Home Assistant's unknown, no option is named `unknown`
@@ -622,6 +637,9 @@ everywhere.
 - **Fail:** if `stopOverride` does not end a non-timer override, the override case
   needs `override/{modeId}` semantics or nothing more than a docstring note — remap
   inside the helper.
+- **Where (WP-B.9):** `climate.is_overridden` (an `overrideEntries` entry or a
+  non-zero `overrideReason`) feeds the library's `schedule_preset_commands`
+  (library `LC-A.11-5`); the preset is `climate.PRESET_SCHEDULE`.
 - **Result:** open.
 
 ### F#33. alarm: secured alarm with a letter in the visualisation password (WP-7.5, upstream d13ef23, #413)
@@ -948,6 +966,25 @@ grep for the id, do not assume a missing number means a missing row.
   recorded here.
 - **Why it matters:** a mismatched type string silently drops a whole control
   family; a wrong mode table writes heating when the owner asked for cooling.
+- **Where (WP-B.9):** the filter is the library's `AcControl.loxone_type`
+  (`"AcControl"`), the one constant; modes map through the library's AC table
+  (`climate.ac_hvac_modes` / `climate.ac_mode_code`, library `LC-A.11-2`). The
+  lists are read with the library's `parse_named_modes`, which accepts only
+  `{id, name}` records: a plain-name list currently yields **no** fan/swing
+  feature (the "position ids" fail branch needs a library change first).
+- **Type string (WP-B.9 review S5):** *Structure File* v17 heads the section
+  `ACControl` (TOC and p. 150), while the library registers `AcControl` and the
+  registry matches the type string **exactly**: on a real file that spells it
+  `ACControl`, no AC entity is created at all. The fix point is the library's
+  `AcControl.loxone_type` (one constant), not an alias list here; the parity row
+  for the AC entity waits for this check.
+- **Unreadable lists (WP-B.9 review F4 addendum):** a published
+  `operatingmodes` text that does not parse (for example plain names) offers the
+  documented 1-5 range **without** `dry` and `fan_only`
+  (`climate.ac_hvac_modes(..., unreadable=True)`): those are the optional
+  features a unit may lack, while automatic, heating and cooling keep it usable.
+  An absent list still offers the whole 1-5 range. Pass with `{id, name}` lists
+  makes this moot; plain names → the library parses them first.
 - **Result:** open.
 
 ### LC-R.5a-4. media_player: audio zone — power stream, the `-1` sentinels, external volume, `tts`
@@ -1105,6 +1142,8 @@ grep for the id, do not assume a missing number means a missing row.
 - **Why it matters:** the range is what the thermostat card's +/- buttons do; a range
   copied from another installation lets an owner request a temperature the hardware
   ignores.
+- **Where (WP-B.9):** `climate.FALLBACK_SPAN` (5–40 °C / 41–104 °F, in the
+  control's unit); an AC unit's reported `minTemp`/`maxTemp` (15.3+) replace it.
 - **Result:** open.
 
 ### LC-R.5a-14. weather: condition mapping, wind direction and the forecast cadence
@@ -1331,6 +1370,9 @@ send the command until the answer lands.
 - **Why it matters:** economy periods run on these offsets every day, and a
   flipped sign silently heats when it should cool while every value still
   looks plausible.
+- **Where (WP-B.9):** read — `climate.economy_targets` (the one sign); write —
+  refused while open (`economy_offset_unverified`, `climate.LoxoneRoomControllerV2._refuse_unverified`).
+  Pass → drop the offset words from that refusal.
 - **Result:** open.
 
 ### LC-I.G11-2. climate: heat/cool writes — does `setOperatingMode/4` / `5` (manual) do what the app does, and is 1/2 ever the right write?
@@ -1362,6 +1404,15 @@ send the command until the answer lands.
 - **Why it matters:** heat/cool are the only HVAC mode writes the entity
   offers, and a write that does nothing leaves Home Assistant believing it
   commanded heat while the controller keeps running the schedule.
+- **Where (WP-B.9):** `climate.IRC_HVAC_TO_MODE` (heat → 4, cool → 5) is the
+  one write table, and **the two writes are gated off** by
+  `climate.IRC_HEAT_COOL_WRITES_VERIFIED = False` (review C3): `heat`/`cool`
+  stay offered and read, a write is refused with `heat_cool_write_unverified`.
+  The tests carrying `LC-I.G11-2` in their ids flip the flag and pin the rows
+  (`test_hvac_mode_writes_the_one_table[heat-LC-I.G11-2]`, `[cool-LC-I.G11-2]`).
+  Pass → set the flag to `True`.
+  The read side is `climate.IRC_MODE_TO_HVAC` (every automatic code reads
+  `auto`).
 - **Result:** open.
 
 ---

@@ -93,6 +93,31 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   (WP-B.28), and shows whether the automation is on, its text, its target,
   the safety shutdown and the movement lock as attributes. Position,
   motion and closed stay unknown until the Miniserver reports them.
+- Climate (WP-B.9). Room controllers (`IRoomControllerV2`), the legacy room
+  controller (`IRoomController`) and air-conditioning units (`AcControl`) are
+  thermostats. Temperatures are reported in the Miniserver's own unit through
+  Home Assistant 2026.11's native temperature properties, so a Fahrenheit
+  Miniserver is converted by Home Assistant, and a label with an "F" in it no
+  longer flips a Celsius controller. A room controller offers only the modes
+  its configuration allows; every automatic operating mode shows as *auto*,
+  and what it is doing right now (preheating, cooling, idle, off) is the
+  action. Setting *auto* uses the automatic mode chosen in the options;
+  *heat* and *cool* are shown but cannot be set from Home Assistant until a
+  live check confirms which operating mode they should send (`LC-I.G11-2`). A
+  target sent together with a mode is planned for that mode, and a refused
+  request sends nothing at all. The
+  presets are the controller's own timer modes by their own names, plus
+  *Schedule*, and a read-only *Custom* while the schedule or the app sets a
+  temperature. An override started from a preset now ends on its own, when
+  it is stopped or the schedule takes over: the override-duration option is
+  gone (`docs/decisions/B.9-irc-override-until.md`). The economy and the
+  building-protection temperatures are shown but cannot yet be changed from
+  Home Assistant, and say why (`LC-I.G11-1`, `LC-A.11-7`). The legacy room
+  controller is read-only until its commands are confirmed on hardware
+  (`F#4`). An air-conditioning unit offers the modes, fan speeds and airflow
+  directions it publishes, and no fan or swing control when it publishes
+  none. Mode, preset and targets show what the Miniserver reports, never what
+  was asked for, and stay unknown until reported.
 - Ventilation works again (WP-B.10). A Loxone ventilation is a fan whose
   speed is the speed the Miniserver reports, *unknown* until it does. Setting
   a speed starts a timed override in the ventilation's current airflow mode

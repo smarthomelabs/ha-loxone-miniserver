@@ -1,0 +1,292 @@
+{
+  "00000000-0000-0000-000000000000e901": {
+    "name": "Bath Climate",
+    "type": "IRoomControllerV2",
+    "uuidAction": "00000000-0000-0000-000000000000e901",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "format": "%.1f°",
+      "timerModes": [
+        {
+          "id": 0,
+          "name": "Economy"
+        },
+        {
+          "id": 1,
+          "name": "Comfort"
+        },
+        {
+          "id": 2,
+          "name": "Building protection"
+        }
+      ],
+      "possibleCapabilities": 3,
+      "linkedAcControls": [
+        "00000000-0000-0000-000000000000e941"
+      ],
+      "jLockable": true
+    },
+    "states": {
+      "tempActual": "00000000-0000-0000-000000000000e902",
+      "tempTarget": "00000000-0000-0000-000000000000e903",
+      "operatingMode": "00000000-0000-0000-000000000000e904",
+      "currentMode": "00000000-0000-0000-000000000000e905",
+      "activeMode": "00000000-0000-0000-000000000000e906",
+      "prepareState": "00000000-0000-0000-000000000000e907",
+      "openWindow": "00000000-0000-0000-000000000000e908",
+      "comfortTemperature": "00000000-0000-0000-000000000000e909",
+      "comfortTemperatureCool": "00000000-0000-0000-000000000000e90a",
+      "absentMinOffset": "00000000-0000-0000-000000000000e90b",
+      "absentMaxOffset": "00000000-0000-0000-000000000000e90c",
+      "frostProtectTemperature": "00000000-0000-0000-000000000000e90d",
+      "heatProtectTemperature": "00000000-0000-0000-000000000000e90e",
+      "overrideReason": "00000000-0000-0000-000000000000e90f",
+      "overrideEntries": "00000000-0000-0000-000000000000e910",
+      "jLocked": "00000000-0000-0000-000000000000e911"
+    },
+    "subControls": {
+      "00000000-0000-0000-000000000000e912": {
+        "name": "Bath Climate Schedule",
+        "type": "IRCV2Daytimer",
+        "uuidAction": "00000000-0000-0000-000000000000e912",
+        "defaultRating": 0,
+        "isSecured": false,
+        "details": {
+          "analog": true,
+          "format": "%.1f°"
+        },
+        "states": {
+          "mode": "00000000-0000-0000-000000000000e913",
+          "entriesAndDefaultValue": "00000000-0000-0000-000000000000e914",
+          "value": "00000000-0000-0000-000000000000e915"
+        }
+      }
+    }
+  },
+  "00000000-0000-0000-000000000000e921": {
+    "name": "Hall Climate",
+    "type": "IRoomControllerV2",
+    "uuidAction": "00000000-0000-0000-000000000000e921",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "format": "%.1f°C Floor",
+      "timerModes": [
+        {
+          "id": 0,
+          "name": "Economy"
+        },
+        {
+          "id": 1,
+          "name": "Comfort"
+        },
+        {
+          "id": 2,
+          "name": "Building protection"
+        },
+        {
+          "id": 4,
+          "name": "schedule"
+        }
+      ],
+      "possibleCapabilities": 1,
+      "SingleComfortTemperature": true
+    },
+    "states": {
+      "tempActual": "00000000-0000-0000-000000000000e922",
+      "tempTarget": "00000000-0000-0000-000000000000e923",
+      "operatingMode": "00000000-0000-0000-000000000000e924",
+      "activeMode": "00000000-0000-0000-000000000000e925",
+      "comfortTemperature": "00000000-0000-0000-000000000000e926"
+    }
+  },
+  "00000000-0000-0000-000000000000e931": {
+    "name": "Cellar Climate",
+    "type": "IRoomController",
+    "uuidAction": "00000000-0000-0000-000000000000e931",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "restrictedToMode": 2,
+      "temperatures": [
+        {
+          "id": 0,
+          "isAbsolute": true
+        },
+        {
+          "id": 1,
+          "isAbsolute": true
+        },
+        {
+          "id": 2,
+          "isAbsolute": true
+        },
+        {
+          "id": 3,
+          "isAbsolute": true
+        },
+        {
+          "id": 4,
+          "isAbsolute": true
+        },
+        {
+          "id": 5,
+          "isAbsolute": true
+        },
+        {
+          "id": 6,
+          "isAbsolute": true
+        },
+        {
+          "id": 7,
+          "isAbsolute": true
+        }
+      ]
+    },
+    "states": {
+      "tempActual": "00000000-0000-0000-000000000000e932",
+      "tempTarget": "00000000-0000-0000-000000000000e933",
+      "mode": "00000000-0000-0000-000000000000e934",
+      "serviceMode": "00000000-0000-0000-000000000000e935",
+      "currHeatTempIx": "00000000-0000-0000-000000000000e936",
+      "currCoolTempIx": "00000000-0000-0000-000000000000e937"
+    }
+  },
+  "00000000-0000-0000-000000000000e941": {
+    "name": "Office AC",
+    "type": "AcControl",
+    "uuidAction": "00000000-0000-0000-000000000000e941",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "format": "%.1f°"
+    },
+    "states": {
+      "status": "00000000-0000-0000-000000000000e942",
+      "mode": "00000000-0000-0000-000000000000e943",
+      "fan": "00000000-0000-0000-000000000000e944",
+      "ventMode": "00000000-0000-0000-000000000000e945",
+      "operatingmodes": "00000000-0000-0000-000000000000e946",
+      "fanspeeds": "00000000-0000-0000-000000000000e947",
+      "airflows": "00000000-0000-0000-000000000000e948",
+      "temperature": "00000000-0000-0000-000000000000e949",
+      "targetTemperature": "00000000-0000-0000-000000000000e94a",
+      "minTemp": "00000000-0000-0000-000000000000e94b",
+      "maxTemp": "00000000-0000-0000-000000000000e94c"
+    }
+  },
+  "00000000-0000-0000-000000000000e951": {
+    "name": "Attic AC",
+    "type": "AcControl",
+    "uuidAction": "00000000-0000-0000-000000000000e951",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {},
+    "states": {
+      "status": "00000000-0000-0000-000000000000e952",
+      "mode": "00000000-0000-0000-000000000000e953",
+      "temperature": "00000000-0000-0000-000000000000e954",
+      "targetTemperature": "00000000-0000-0000-000000000000e955",
+      "operatingmodes": "[{\"id\":2,\"name\":\"Warm\"},{\"id\":3,\"name\":\"Cold\"},{\"id\":4,\"name\":\"Dry\"}]"
+    }
+  },
+  "00000000-0000-0000-000000000000e971": {
+    "name": "Guest Climate",
+    "type": "IRoomControllerV2",
+    "uuidAction": "00000000-0000-0000-000000000000e971",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {},
+    "states": {
+      "tempActual": "00000000-0000-0000-000000000000e972",
+      "tempTarget": "00000000-0000-0000-000000000000e973"
+    }
+  },
+  "00000000-0000-0000-000000000000e981": {
+    "name": "Loft Climate",
+    "type": "IRoomControllerV2",
+    "uuidAction": "00000000-0000-0000-000000000000e981",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "SingleComfortTemperature": true
+    },
+    "states": {
+      "tempActual": "00000000-0000-0000-000000000000e982"
+    }
+  },
+  "00000000-0000-0000-000000000000e991": {
+    "name": "Porch Climate",
+    "type": "IRoomControllerV2",
+    "uuidAction": "00000000-0000-0000-000000000000e991",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "possibleCapabilities": 4
+    },
+    "states": {
+      "tempActual": "00000000-0000-0000-000000000000e992"
+    }
+  },
+  "00000000-0000-0000-000000000000e9b1": {
+    "name": "Studio Climate",
+    "type": "IRoomControllerV2",
+    "uuidAction": "00000000-0000-0000-000000000000e9b1",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {},
+    "states": {
+      "tempActual": "00000000-0000-0000-000000000000e9b2",
+      "capabilities": "1"
+    }
+  },
+  "00000000-0000-0000-000000000000e961": {
+    "name": "Garage AC",
+    "type": "AcControl",
+    "uuidAction": "00000000-0000-0000-000000000000e961",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {},
+    "states": {
+      "status": "00000000-0000-0000-000000000000e962",
+      "fanspeeds": "00000000-0000-0000-000000000000e963",
+      "temperature": "00000000-0000-0000-000000000000e964"
+    }
+  },
+  "00000000-0000-0000-000000000000e9a1": {
+    "name": "Cabin AC",
+    "type": "AcControl",
+    "uuidAction": "00000000-0000-0000-000000000000e9a1",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {},
+    "states": {
+      "status": "00000000-0000-0000-000000000000e9a2",
+      "operatingmodes": "00000000-0000-0000-000000000000e9a3",
+      "temperature": "00000000-0000-0000-000000000000e9a4"
+    }
+  }
+}

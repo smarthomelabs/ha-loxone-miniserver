@@ -1,0 +1,101 @@
+Proposed library patch from WP-B.9 (unapplied; apply in ~/github/aioloxone on main@4c2478b).
+
+Why: the integration spec (docs/spec/entities/climate.md §1.1 and §2) reads every
+automatic operating mode as `auto` - IRCv2 codes 0/1/2 and legacy codes 0/1/2 -
+and says the IRCv2 read "is exactly the library's OperatingMode.climate_mode".
+The library maps IRCv2 1/2 and legacy 1/2 to HEAT/COOL instead, so a write of
+`auto` with the registered option climate_auto_mode = 1 or 2 would read back
+as heat/cool (the §6 read/write symmetry rule) and LIVE-CHECKS LC-I.G11-2 calls
+the read path "settled" on a premise the library does not meet. WP-B.9 keeps
+the spec's tables in the integration (climate.IRC_MODE_TO_HVAC,
+climate.LEGACY_MODE_TO_HVAC); once this lands, the integration may read
+OperatingMode.climate_mode directly. Verified: `uv run pytest -q
+tests/controls/test_climate.py` 114 passed with the patch applied; ruff clean.
+
+diff --git a/src/aioloxone/controls/climate.py b/src/aioloxone/controls/climate.py
+index 3db27ef..6fc001b 100644
+--- a/src/aioloxone/controls/climate.py
++++ b/src/aioloxone/controls/climate.py
+@@ -459,11 +459,13 @@ class VentilationTimerState(IntEnum):
+     SOMEONE_CHANGING_SETTINGS = -3
+
+
++#: Every automatic code presents as AUTO: heating right now is the consumer's
++#: action reading, not the mode (consumer spec climate.md §1.1 read table) [S].
+ _OPERATING_TO_CLIMATE: Final[Mapping[OperatingMode, ClimateMode]] = {
+     OperatingMode.OFF: ClimateMode.OFF,
+     OperatingMode.AUTO_HEAT_COOL: ClimateMode.AUTO,
+-    OperatingMode.AUTO_HEAT: ClimateMode.HEAT,
+-    OperatingMode.AUTO_COOL: ClimateMode.COOL,
++    OperatingMode.AUTO_HEAT: ClimateMode.AUTO,
++    OperatingMode.AUTO_COOL: ClimateMode.AUTO,
+     OperatingMode.MANUAL_HEAT_COOL: ClimateMode.HEAT_COOL,
+     OperatingMode.MANUAL_HEAT: ClimateMode.HEAT,
+     OperatingMode.MANUAL_COOL: ClimateMode.COOL,
+@@ -1985,8 +1987,10 @@ class IRoomController(Control):
+     #: The v1 mode table onto the neutral vocabulary [D §IRC v1 3360-3420].
+     MODE_TO_CLIMATE: ClassVar[Mapping[int, ClimateMode]] = {
+         LegacyRoomMode.AUTOMATIC: ClimateMode.AUTO,
+-        LegacyRoomMode.AUTOMATIC_HEATING: ClimateMode.HEAT,
+-        LegacyRoomMode.AUTOMATIC_COOLING: ClimateMode.COOL,
++        # "automatic, currently heating/cooling" are automatic states, not a mode
++        # anyone selected (consumer spec climate.md §2: 1/2 read auto) [D + S].
++        LegacyRoomMode.AUTOMATIC_HEATING: ClimateMode.AUTO,
++        LegacyRoomMode.AUTOMATIC_COOLING: ClimateMode.AUTO,
+         LegacyRoomMode.AUTOMATIC_HEAT: ClimateMode.HEAT,
+         LegacyRoomMode.AUTOMATIC_COOL: ClimateMode.COOL,
+         LegacyRoomMode.MANUAL_HEAT: ClimateMode.HEAT,
+diff --git a/tests/controls/test_climate.py b/tests/controls/test_climate.py
+index 512aae7..2aa9b81 100644
+--- a/tests/controls/test_climate.py
++++ b/tests/controls/test_climate.py
+@@ -1243,8 +1243,8 @@ def test_irc_v1_service_mode_off_wins_over_the_mode() -> None:
+     assert block.climate_mode(3, 1) is ClimateMode.OFF
+     assert block.climate_mode(6, 1) is ClimateMode.OFF
+     assert block.climate_mode(0, 0) is ClimateMode.AUTO
+-    assert block.climate_mode(1, 0) is ClimateMode.HEAT
+-    assert block.climate_mode(2, 0) is ClimateMode.COOL
++    assert block.climate_mode(1, 0) is ClimateMode.AUTO, "automatic, currently heating, is still automatic"
++    assert block.climate_mode(2, 0) is ClimateMode.AUTO
+     assert block.climate_mode(3, 3) is ClimateMode.HEAT
+     assert block.climate_mode(4, 4) is ClimateMode.COOL
+     assert block.climate_mode(5, 0) is ClimateMode.HEAT
+@@ -1588,8 +1588,8 @@ def test_operating_mode_presents_a_neutral_mode() -> None:
+     """Each operating mode has exactly one neutral presentation [D §IRCv2 3064-3078]."""
+     assert OperatingMode.OFF.climate_mode is ClimateMode.OFF
+     assert OperatingMode.AUTO_HEAT_COOL.climate_mode is ClimateMode.AUTO
+-    assert OperatingMode.AUTO_HEAT.climate_mode is ClimateMode.HEAT
+-    assert OperatingMode.AUTO_COOL.climate_mode is ClimateMode.COOL
++    assert OperatingMode.AUTO_HEAT.climate_mode is ClimateMode.AUTO
++    assert OperatingMode.AUTO_COOL.climate_mode is ClimateMode.AUTO
+     assert OperatingMode.MANUAL_HEAT_COOL.climate_mode is ClimateMode.HEAT_COOL
+     assert OperatingMode.MANUAL_HEAT.climate_mode is ClimateMode.HEAT
+     assert OperatingMode.MANUAL_COOL.climate_mode is ClimateMode.COOL
+@@ -1674,8 +1674,8 @@ def test_irc_v1_mode_table_and_class_constants() -> None:
+         "COOLING_MODES": frozenset({2, 4, 6}),
+     }
+     assert IRoomController.MODE_TO_CLIMATE[LegacyRoomMode.AUTOMATIC] is ClimateMode.AUTO
+-    assert IRoomController.MODE_TO_CLIMATE[LegacyRoomMode.AUTOMATIC_HEATING] is ClimateMode.HEAT
+-    assert IRoomController.MODE_TO_CLIMATE[LegacyRoomMode.AUTOMATIC_COOLING] is ClimateMode.COOL
++    assert IRoomController.MODE_TO_CLIMATE[LegacyRoomMode.AUTOMATIC_HEATING] is ClimateMode.AUTO
++    assert IRoomController.MODE_TO_CLIMATE[LegacyRoomMode.AUTOMATIC_COOLING] is ClimateMode.AUTO
+     assert IRoomController.MODE_TO_CLIMATE[LegacyRoomMode.MANUAL_COOL] is ClimateMode.COOL
+     block = _block(IRoomController)
+     assert block.command_mode(LegacyRoomMode.AUTOMATIC_HEAT) == "mode/3"
+@@ -1789,3 +1789,16 @@ def test_builders_refuse_with_the_one_error_type(value: object) -> None:
+         if error is not None:
+             assert isinstance(error, LoxoneArgumentError), type(error)
+             assert error.reason == "argument_out_of_range"
++
++
++def test_every_automatic_operating_mode_presents_as_auto() -> None:
++    """IRCv2 codes 0, 1 and 2 are all automatic; heating right now is the action (consumer climate.md §1.1)."""
++    assert [OperatingMode(code).climate_mode for code in range(-1, 6)] == [
++        ClimateMode.OFF,
++        ClimateMode.AUTO,
++        ClimateMode.AUTO,
++        ClimateMode.AUTO,
++        ClimateMode.HEAT_COOL,
++        ClimateMode.HEAT,
++        ClimateMode.COOL,
++    ]

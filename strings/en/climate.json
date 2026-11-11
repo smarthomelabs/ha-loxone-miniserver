@@ -1,1 +1,42 @@
-{}
+{
+  "entity": {
+    "climate": {
+      "room_controller": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "custom": "Custom",
+              "schedule": "Schedule"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "building_protection_target_unverified": {
+      "message": "The building protection temperatures cannot be changed from Home Assistant yet: their commands are not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
+    },
+    "custom_preset_read_only": {
+      "message": "\"Custom\" is a temperature the Loxone schedule or app set; it cannot be selected. Choose a timer mode or \"Schedule\" instead."
+    },
+    "economy_offset_unverified": {
+      "message": "The economy temperatures cannot be changed from Home Assistant yet: the sign of the economy offsets is not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
+    },
+    "heat_cool_write_unverified": {
+      "message": "This room controller cannot be set to \"{mode}\" from Home Assistant yet: which operating mode that should send is not confirmed on a Miniserver. Nothing was sent; choose it in the Loxone app, or use \"auto\" or \"heat_cool\"."
+    },
+    "legacy_room_controller_unverified": {
+      "message": "This room controller (first generation) is read-only in Home Assistant: its commands are not confirmed on a Miniserver yet. Nothing was sent."
+    },
+    "legacy_target_index_unknown": {
+      "message": "The room controller has not reported which of its temperatures is active yet, so it is unknown which one to change. Nothing was sent."
+    },
+    "mode_not_supported": {
+      "message": "This device cannot be set to \"{mode}\". Nothing was sent."
+    },
+    "temperature_out_of_range": {
+      "message": "{temperature} is outside this device's range of {min_temp} to {max_temp}. Nothing was sent."
+    }
+  }
+}

@@ -102,6 +102,18 @@
     }
   },
   "entity": {
+    "climate": {
+      "room_controller": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "custom": "Custom",
+              "schedule": "Schedule"
+            }
+          }
+        }
+      }
+    },
     "fan": {
       "ventilation": {
         "state_attributes": {
@@ -320,6 +332,9 @@
     }
   },
   "exceptions": {
+    "building_protection_target_unverified": {
+      "message": "The building protection temperatures cannot be changed from Home Assistant yet: their commands are not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
+    },
     "cannot_connect": {
       "message": "Could not connect to the Miniserver. Home Assistant keeps retrying in the background."
     },
@@ -344,6 +359,12 @@
     "control_read_only": {
       "message": "The control is read-only for this user. Allow commands for it in Loxone Config, then try again."
     },
+    "custom_preset_read_only": {
+      "message": "\"Custom\" is a temperature the Loxone schedule or app set; it cannot be selected. Choose a timer mode or \"Schedule\" instead."
+    },
+    "economy_offset_unverified": {
+      "message": "The economy temperatures cannot be changed from Home Assistant yet: the sign of the economy offsets is not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
+    },
     "effect_unknown": {
       "message": "The lighting controller has no mood named \"{effect}\". Pick one of the effects the light lists."
     },
@@ -353,8 +374,20 @@
     "gate_position_unverified": {
       "message": "This gate cannot be moved to a position yet: the position command is not confirmed for gates. Use open, close or stop."
     },
+    "heat_cool_write_unverified": {
+      "message": "This room controller cannot be set to \"{mode}\" from Home Assistant yet: which operating mode that should send is not confirmed on a Miniserver. Nothing was sent; choose it in the Loxone app, or use \"auto\" or \"heat_cool\"."
+    },
     "invalid_auth": {
       "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
+    },
+    "legacy_room_controller_unverified": {
+      "message": "This room controller (first generation) is read-only in Home Assistant: its commands are not confirmed on a Miniserver yet. Nothing was sent."
+    },
+    "legacy_target_index_unknown": {
+      "message": "The room controller has not reported which of its temperatures is active yet, so it is unknown which one to change. Nothing was sent."
+    },
+    "mode_not_supported": {
+      "message": "This device cannot be set to \"{mode}\". Nothing was sent."
     },
     "not_connected": {
       "message": "Home Assistant is not connected to the Miniserver. Wait for the connection to return, then try again."
@@ -370,6 +403,9 @@
     },
     "sun_automation_unsupported": {
       "message": "This cover has no sun automation: it is not configured as an automatic shading block in Loxone Config."
+    },
+    "temperature_out_of_range": {
+      "message": "{temperature} is outside this device's range of {min_temp} to {max_temp}. Nothing was sent."
     },
     "timed_switch_kind_unknown": {
       "message": "This timed switch does not publish \"{detail}\", so it is unknown whether it is a stairwell light or a comfort switch. Nothing was sent: on a comfort switch the stairwell command turns the light off."

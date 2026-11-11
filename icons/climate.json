@@ -1,1 +1,17 @@
-{}
+{
+  "entity": {
+    "climate": {
+      "room_controller": {
+        "state_attributes": {
+          "preset_mode": {
+            "default": "mdi:thermostat",
+            "state": {
+              "custom": "mdi:thermometer-lines",
+              "schedule": "mdi:calendar-clock"
+            }
+          }
+        }
+      }
+    }
+  }
+}
