@@ -39,6 +39,12 @@ test = [
     "pytest>=9",
     "pytest-cov>=6",
     "ruff==0.15.20", # keep equal to the ruff hook in .pre-commit-config.yaml
+    # Home Assistant's camera component imports these; without them the
+    # camera platform cannot load in tests (WP-B.5 review, owner decision
+    # 2026-11-11). Pins follow HA 2026.11.0's camera manifest; `av` is only
+    # needed when a test drives the stream worker, so it is left out.
+    "numpy==2.3.2",
+    "PyTurboJPEG==1.8.3",
 ]
 
 [tool.uv]
