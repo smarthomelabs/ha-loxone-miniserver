@@ -126,6 +126,9 @@
     "control_read_only": {
       "message": "The control is read-only for this user. Allow commands for it in Loxone Config, then try again."
     },
+    "effect_unknown": {
+      "message": "The lighting controller has no mood named \"{effect}\". Pick one of the effects the light lists."
+    },
     "firmware_unsupported": {
       "message": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
     },

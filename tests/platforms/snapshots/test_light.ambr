@@ -1,0 +1,1047 @@
+# serializer version: 1
+# name: test_every_light_entity[light.hallway_hall_lights-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.EFFECT_LIST: 'effect_list'>: list([
+        'Cosy',
+        'Bright',
+      ]),
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c101')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.hallway_hall_lights',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <LightEntityFeature: 4>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c101',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.hallway_hall_lights-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <LightEntityStateAttribute.EFFECT: 'effect'>: None,
+      <LightEntityCapabilityAttribute.EFFECT_LIST: 'effect_list'>: list([
+        'Cosy',
+        'Bright',
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Lights',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000c102',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 4>,
+      'uuid': '00000000-0000-0000-000000000000c101',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.hallway_hall_lights',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.hallway_hall_lights_hall_spots-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c101')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.hallway_hall_lights_hall_spots',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Hall Spots',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Hall Spots',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c101/AI1',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.hallway_hall_lights_hall_spots-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Lights Hall Spots',
+      'light_controller': 'Hall Lights',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000c111',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c101/AI1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.hallway_hall_lights_hall_spots',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.hallway_hall_lights_hall_strip-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c101')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.hallway_hall_lights_hall_strip',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Hall Strip',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Hall Strip',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c101/AI2',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.hallway_hall_lights_hall_strip-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Lights Hall Strip',
+      'light_controller': 'Hall Lights',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000c121',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c101/AI2',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.hallway_hall_lights_hall_strip',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.hallway_porch_dimmer-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c301')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.hallway_porch_dimmer',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c301',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.hallway_porch_dimmer-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'Dimmer',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Porch Dimmer',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000c302',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c301',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.hallway_porch_dimmer',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.hallway_stairs-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c201')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.hallway_stairs',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c201',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.hallway_stairs-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightsceneRGB',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Stairs',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000c202',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c201',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.hallway_stairs',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.EFFECT_LIST: 'effect_list'>: list([
+        'Cosy',
+        'Bright',
+      ]),
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_kitchen',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <LightEntityFeature: 4>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c001',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: <ColorMode.ONOFF: 'onoff'>,
+      'device_type': 'LightControllerV2',
+      <LightEntityStateAttribute.EFFECT: 'effect'>: 'Cosy',
+      <LightEntityCapabilityAttribute.EFFECT_LIST: 'effect_list'>: list([
+        'Cosy',
+        'Bright',
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c002',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 4>,
+      'uuid': '00000000-0000-0000-000000000000c001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_kitchen',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_colour-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.MAX_COLOR_TEMP_KELVIN: 'max_color_temp_kelvin'>: 6000,
+      <LightEntityCapabilityAttribute.MIN_COLOR_TEMP_KELVIN: 'min_color_temp_kelvin'>: 2200,
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.COLOR_TEMP: 'color_temp'>,
+        <ColorMode.HS: 'hs'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_kitchen_colour',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Colour',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Colour',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c001/AI3',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_colour-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: 204,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: <ColorMode.HS: 'hs'>,
+      <LightEntityStateAttribute.COLOR_TEMP_KELVIN: 'color_temp_kelvin'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Colour',
+      <LightEntityStateAttribute.HS_COLOR: 'hs_color'>: tuple(
+        120.0,
+        50.0,
+      ),
+      'light_controller': 'Kitchen',
+      'locked': False,
+      <LightEntityCapabilityAttribute.MAX_COLOR_TEMP_KELVIN: 'max_color_temp_kelvin'>: 6000,
+      <LightEntityCapabilityAttribute.MIN_COLOR_TEMP_KELVIN: 'min_color_temp_kelvin'>: 2200,
+      <LightEntityStateAttribute.RGB_COLOR: 'rgb_color'>: tuple(
+        128,
+        255,
+        128,
+      ),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c031',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.COLOR_TEMP: 'color_temp'>,
+        <ColorMode.HS: 'hs'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c001/AI3',
+      <LightEntityStateAttribute.XY_COLOR: 'xy_color'>: tuple(
+        0.245,
+        0.545,
+      ),
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_kitchen_colour',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_downlight-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_kitchen_downlight',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Downlight',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Downlight',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c001/AI1',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_downlight-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Downlight',
+      'light_controller': 'Kitchen',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c011',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c001/AI1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_kitchen_downlight',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_island-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_kitchen_island',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Island',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Island',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c001/AI2',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_island-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Island',
+      'light_controller': 'Kitchen',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c021',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c001/AI2',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_kitchen_island',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_legacy-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_kitchen_legacy',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Legacy',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Legacy',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c001/AI8',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_legacy-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Legacy',
+      'light_controller': 'Kitchen',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c081',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c001/AI8',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_kitchen_legacy',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_pantry-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_kitchen_pantry',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Pantry',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Pantry',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c001/AI4',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_pantry-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Pantry',
+      'light_controller': 'Kitchen',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c041',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c001/AI4',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_kitchen_pantry',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_white-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.MAX_COLOR_TEMP_KELVIN: 'max_color_temp_kelvin'>: 5000,
+      <LightEntityCapabilityAttribute.MIN_COLOR_TEMP_KELVIN: 'min_color_temp_kelvin'>: 2700,
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.COLOR_TEMP: 'color_temp'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_kitchen_white',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'White',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'White',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c001/AI7',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_kitchen_white-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      <LightEntityStateAttribute.COLOR_TEMP_KELVIN: 'color_temp_kelvin'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen White',
+      <LightEntityStateAttribute.HS_COLOR: 'hs_color'>: None,
+      'light_controller': 'Kitchen',
+      'locked': False,
+      <LightEntityCapabilityAttribute.MAX_COLOR_TEMP_KELVIN: 'max_color_temp_kelvin'>: 5000,
+      <LightEntityCapabilityAttribute.MIN_COLOR_TEMP_KELVIN: 'min_color_temp_kelvin'>: 2700,
+      <LightEntityStateAttribute.RGB_COLOR: 'rgb_color'>: None,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c071',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.COLOR_TEMP: 'color_temp'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c001/AI7',
+      <LightEntityStateAttribute.XY_COLOR: 'xy_color'>: None,
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_kitchen_white',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_living_room_dimmer-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-0000000000002001')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_living_room_dimmer',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-0000000000002001',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_living_room_dimmer-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'Dimmer',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living Room Dimmer',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-0000000000002002',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.BRIGHTNESS: 'brightness'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-0000000000002001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_living_room_dimmer',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_study-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.EFFECT_LIST: 'effect_list'>: list([
+        'Cosy',
+        'Bright',
+      ]),
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c601')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_study',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <LightEntityFeature: 4>,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c601',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_study-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <LightEntityStateAttribute.EFFECT: 'effect'>: None,
+      <LightEntityCapabilityAttribute.EFFECT_LIST: 'effect_list'>: list([
+        'Cosy',
+        'Bright',
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000c602',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 4>,
+      'uuid': '00000000-0000-0000-000000000000c601',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_study',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_light_entity[light.living_room_study_lamp-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000c601')]>,
+    'disabled_by': None,
+    'domain': 'light',
+    'entity_category': None,
+    'entity_id': 'light.living_room_study_lamp',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Lamp',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Lamp',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000c601/AI2',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_light_entity[light.living_room_study_lamp-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Lamp',
+      'light_controller': 'Study',
+      'locked': False,
+      'room': 'Living Room',
+      <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
+        <ColorMode.ONOFF: 'onoff'>,
+      ]),
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000c601/AI2',
+    }),
+    'context': <ANY>,
+    'entity_id': 'light.living_room_study_lamp',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

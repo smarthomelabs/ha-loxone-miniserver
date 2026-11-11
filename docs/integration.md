@@ -83,7 +83,7 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 
 | Platform | Supported |
 |---|---|
-| light | TODO (WP-B.6) |
+| light | Lighting controllers (`LightControllerV2`: on/off, moods as effects), dimmers (`Dimmer`, `EIBDimmer`: brightness), the circuits of a lighting controller when the circuit option is on (dimmers, switches, colour pickers with colour and colour temperature), and scene lights (`LightsceneRGB`: on/off). |
 | scene | TODO (WP-B.7) |
 | cover | TODO (WP-B.8) |
 | climate | TODO (WP-B.9) |

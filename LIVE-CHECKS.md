@@ -165,6 +165,11 @@ everywhere.
 - **Pass:** right class per integer type; a plausible warm-neutral cold start.
 - **Fail:** a wrong class → correct the integer mapping; an unpleasant default → pick
   a better constant.
+- **WP-B.6 (2026-11-11):** pickers read `pickerType` through the library's `PickerType`
+  (the three strings only); any other value — an integer included — builds a
+  brightness-only light (`light.picker_color_modes`), the one place to change when this
+  check names the integer mapping. The cold-start Kelvin is the library's
+  `DEFAULT_TURN_ON_KELVIN` (4000), clamped into the picker's range.
 - **Result:** open.
 
 ### F#14. media_player: stop uses `pause` (PC-43)
@@ -358,6 +363,10 @@ everywhere.
 - **Fail:** a command is a no-op → correct the command shape in the helper the failing
   direction uses (one place each); the `color` stream is the one that actually moves →
   consume it instead of/alongside the channels (one place).
+- **WP-B.6 (2026-11-11):** the light is on/off only — `on` and `off`, no colour or
+  channel write, no colour feature; on/off reads `color` first, then `activeScene`
+  (0 = off) (`light.lightscene_is_on`). The doubt text above describes the legacy
+  shape; this check still decides whether colour ships at all.
 - **Result:** open — the 2026-09-10 attempt was INCONCLUSIVE, see Resolved below.
 
 ### F#23. sensor: `PresenceDetector` illuminance / noise sub-sensors (WP-6.1, #461)
@@ -484,6 +493,9 @@ everywhere.
   it came from); manual mode misread → the is-on rule (fallback chain is circuits →
   master → unknown); plain turn-on dark instead of bright, or jumps to a surprise mood
   → the plain-turn-on command and the all-on id are the one place to change.
+- **WP-B.6 (2026-11-11):** on/off is the library's `lcv2_is_on`; the plain turn-on is
+  `lcv2_plain_turn_on_command` (`changeTo/777`, else the first non-off mood, else
+  `plus`). Run the check on one controller with and one without a master.
 - **Result:** open.
 
 ### F#30. light: colour temperature range from TWMin/TWMax and the TunableWhite plain turn-on (WP-7.2)
@@ -518,6 +530,11 @@ everywhere.
   the span accordingly. TunableWhite half: the plain turn-on must bring the light back
   at its previous level — not full brightness, not dark; if it stays dark, the picker
   wants `temp()` instead, and the turn-on plan is the one place to change the command.
+- **WP-B.6 (2026-11-11):** the Kelvin span is the library's `color_temp_range`; every
+  turn-on of a tunable-white picker is one `temp(level,kelvin)` from
+  `plan_temp_turn_on` (not `setBrightness`), carrying the last level above 0 the
+  Miniserver reported (100 only when the picker was never reported lit since setup), and
+  the last Kelvin or 4000, clamped into the span.
 - **Result:** open (RGB 2200 K half testable at the house; TunableWhite half needs
   another installation).
 
@@ -1127,6 +1144,10 @@ send the command until the answer lands.
   brightness feature is dropped from `light.md` §1.1.
 - **Why it matters:** a brightness slider that commands one lamp while the UI
   shows the whole room is the optimistic-state defect in feature clothing.
+- **WP-B.6 (2026-11-11):** the flag is `light.CONTROLLER_BRIGHTNESS_VERIFIED`
+  (`False`); setting it opens `BRIGHTNESS` on every controller whose `masterValue`
+  names a dimmer, reads the master's `position` and writes `{pos}` at the master's own
+  address (tested with the flag forced on).
 - **Result:** open.
 
 ### LC-I.F8-2. light: `activeMoods` ordering when several moods are active
@@ -1148,6 +1169,9 @@ send the command until the answer lands.
   here.
 - **Why it matters:** the effect dropdown is the only signal that a mixed
   state exists; a dropdown that alternates names teaches owners to ignore it.
+- **WP-B.6 (2026-11-11):** the effect is the first `activeMoods` token that names a
+  listed, non-off mood (`LoxoneControllerLight.effect`); the effect list is the
+  non-off moods by name (`docs/decisions/B.6-lcv2-effects.md`).
 - **Result:** open.
 
 ### LC-I.F8-3. switch: `TimedSwitch` turn-on per `isStairwayLs`, and the refusal when the detail is missing

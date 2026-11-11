@@ -53,6 +53,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   empty, and `tests/snapshots/entity_names.json` with
   `tests/parity/` holds the frozen identity list each platform package
   delivers against ("Adding a control type" in `docs/development.md`).
+- Lights (WP-B.6). A lighting controller is a light whose on/off follows
+  its active moods, then its circuits, then its master brightness, and reads
+  *unknown* rather than *off* until the Miniserver reports any of them. Its
+  moods are the light's effects, under the names given in Loxone Config;
+  choosing one plays that mood, turning the light off plays the off mood, and
+  a plain turn-on plays the "all on" mood when the controller has one. The
+  controller is an on/off light until a live check shows that its master
+  brightness dims the whole room (`LC-I.F8-1`). Dimmers, EIB dimmers and the
+  circuits of a controller (only when the circuit option is on, on the
+  controller's own device) follow the dimmer's own minimum and maximum, so a
+  low brightness never turns the light off; colour circuits offer colour and
+  colour temperature, or colour temperature only for tunable white, within
+  the picker's own Kelvin range; a scene light (`LightsceneRGB`) switches on
+  and off only until its colour command is known (`F#22`). A light shows what
+  the Miniserver reports, never what it was asked for.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test

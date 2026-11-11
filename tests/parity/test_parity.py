@@ -1,12 +1,13 @@
 """The parity scaffold: the frozen identity list against the integration (WP-B.5).
 
-WP-B.5 produces no record, so every record is pending; each platform package
-deletes its pending lines as it delivers them, and this test then checks the
+Every record starts pending (WP-B.5); each platform package deletes its
+pending lines as it delivers them, and this test then checks the
 delivered entity's identity field by field (``tests/parity/checks.py``).
 """
 
 from __future__ import annotations
 
+import importlib
 import subprocess
 import sys
 from typing import TYPE_CHECKING
@@ -40,11 +41,17 @@ async def test_the_integration_matches_the_frozen_identity_list(
     assert checks.entity_problems(hass) == []
 
 
-def test_every_record_is_pending_in_wp_b5() -> None:
-    """WP-B.5 ships no production schema: the pending lists hold the whole snapshot."""
+def test_a_platform_without_schemas_has_every_record_pending() -> None:
+    """A platform module with no production row yet (``SCHEMAS`` empty) still lists all its records as pending.
+
+    WP-B.5 shipped no schema, so this held for the whole snapshot; each platform
+    package removes its own file once it builds the ids (WP-B.6: ``light``).
+    """
     waiting = checks.pending()
     for record in checks.records():
-        assert record["unique_id"] in waiting[checks.list_file(record)]
+        module = importlib.import_module(f"custom_components.loxone_miniserver.{record['domain']}")
+        if not module.SCHEMAS:
+            assert record["unique_id"] in waiting[checks.list_file(record)]
 
 
 async def test_the_scaffold_catches_a_produced_but_pending_id(

@@ -64,10 +64,20 @@ def test_unmatched_controls_lists_types_without_a_row(structure: Structure) -> N
     assert unmatched == {control.uuid for control in structure.all_controls.values()} - switches
 
 
-def test_production_registers_no_rows_yet(structure: Structure) -> None:
-    """WP-B.5 ships the machinery only: every platform's ``SCHEMAS`` is empty."""
-    assert registry.all_schemas() == ()
-    assert len(registry.unmatched_controls(structure)) == len(structure.all_controls)
+def test_production_registers_the_delivered_platforms_only(structure: Structure) -> None:
+    """WP-B.5 shipped the machinery only; the rows are the delivered platforms' (WP-B.6: ``light``).
+
+    Each platform package adds its module here as it fills ``SCHEMAS``; a control
+    no row matches is still reported as unmatched (B.26's input).
+    """
+    from custom_components.loxone_miniserver import light
+
+    assert registry.all_schemas() == light.SCHEMAS
+    # the house's light-typed controls: the standalone dimmer, the controller and its three dimmer circuits
+    lights = {DIMMER, KITCHEN, DOWNLIGHT, KITCHEN_CIRCUIT, SPOT}
+    matched = {control.uuid for control in structure.all_controls.values() if registry.schemas_for(control)}
+    assert matched == lights
+    assert not lights & {control.uuid for control in registry.unmatched_controls(structure)}
 
 
 @pytest.mark.usefixtures("dummy_registry")
