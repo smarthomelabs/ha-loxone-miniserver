@@ -1,0 +1,14 @@
+# Declared parity exceptions of the fan platform (WP-B.10). README.md in this
+# directory states the rules; the snapshot tests/snapshots/entity_names.json is
+# the oracle for the id, so it is not repeated outside this key.
+"00000000-0000-0000-000000000000ab02":
+  legacy_entity_id: fan.hallway_ventilation_presence
+  reason: >-
+    The legacy integration added the ventilation presence input as a fan-platform
+    entity; it is a digital reading, not a fan. The new integration builds it as a
+    binary_sensor under the same unique id (the presence state uuid), so the
+    entity domain changes and a registry move cannot keep the fan.* entity id.
+  replacement: binary_sensor (WP-B.13, binary_sensor.md §1/§3), same unique id
+  evidence: "[I] storage-layout.md §3 (ventilation presence paragraph), fan.md §5; installs holding it: LC-I.F7-2"
+  owner: WP-B.10
+  decision: docs/decisions/B.10-ventilation-model.md

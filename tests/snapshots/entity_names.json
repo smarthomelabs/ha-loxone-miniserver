@@ -203,6 +203,16 @@
       "source": "fan.md §1 one fan per control"
     },
     {
+      "domain": "fan",
+      "unique_id": "00000000-0000-0000-000000000000ab02",
+      "entity_id": "fan.hallway_ventilation_presence",
+      "has_entity_name": true,
+      "original_name": "Presence",
+      "disabled_by_default": false,
+      "device_model": "Ventilation",
+      "source": "storage-layout.md §3 ventilation presence: the legacy fan-platform record, not continued (declared exception, WP-B.10); rebuilt as binary_sensor.md §1"
+    },
+    {
       "domain": "light",
       "unique_id": "00000000-0000-0000-0000000000002001",
       "entity_id": "light.living_room_living_room_dimmer",

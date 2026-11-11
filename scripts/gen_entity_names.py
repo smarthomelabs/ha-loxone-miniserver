@@ -194,6 +194,13 @@ RULES: tuple[Rule, ...] = (
     Rule("UpDownAnalog", "number", "{uuidAction}", None, "number.md §1 UpDownAnalog (type string LC-R.5a-9)"),
     Rule("TextInput", "text", "{uuidAction}", None, "text.md §1 TextInput"),
     Rule("Ventilation", "fan", "{uuidAction}", None, "fan.md §1 one fan per control"),
+    Rule(
+        "Ventilation",
+        "fan",
+        "{state:presence}",
+        "Presence",
+        "storage-layout.md §3 ventilation presence: the legacy fan-platform record, not continued (declared exception, WP-B.10); rebuilt as binary_sensor.md §1",
+    ),
     Rule("Gate", "cover", "{uuidAction}", None, "cover.md §1 Gate"),
     Rule("Window", "cover", "{uuidAction}", None, "cover.md §1 Window"),
     Rule(
