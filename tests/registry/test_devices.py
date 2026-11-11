@@ -105,8 +105,10 @@ async def test_a_circuit_rides_the_controller_device(
         "Attic Switch",
         "Garage Light",
         "Hall Light",
+        "House Status",  # the fixture house's sensors (WP-B.11) ride devices of their own
         "Kitchen",
         "Living Room Dimmer",
+        "Outdoor Temperature",
         "Test Miniserver",
         "Vault Switch",
     ]
