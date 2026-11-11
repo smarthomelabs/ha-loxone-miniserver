@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from aioloxone import Command, CommandResult, LoxoneArgumentError, VerifySpec
 from aioloxone.controls.inputs import digital_value_is_on
-from custom_components.loxone_miniserver import binary_sensor, light, switch, unique_ids
+from custom_components.loxone_miniserver import binary_sensor, cover, light, switch, unique_ids
 from custom_components.loxone_miniserver.commands import async_send, loxone_command
 from custom_components.loxone_miniserver.entity import LoxoneEntity, LoxoneEntityDescription
 from custom_components.loxone_miniserver.registry import ControlSchema
@@ -187,3 +187,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(switch, "SCHEMAS", (SWITCH_ROW,))
     monkeypatch.setattr(binary_sensor, "SCHEMAS", (READING_ROW,))
     monkeypatch.setattr(light, "SCHEMAS", (LIGHT_ROW,))
+    monkeypatch.setattr(cover, "SCHEMAS", ())  # a delivered platform's rows stay out of the dummy suites
