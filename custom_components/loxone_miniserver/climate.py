@@ -139,27 +139,10 @@ HA_UNITS: Final[Mapping[TemperatureUnit, UnitOfTemperature]] = {
 
 # ----------------------------------------------------------------- the tables
 
-#: Room controller V2, read (``climate.md`` §1.1): **every automatic code reads
-#: ``auto``** - heating right now is the action, not the mode - and the manual
-#: codes read ``heat_cool`` / ``heat`` / ``cool`` [D p. 73-74 codes; the mapping
-#: is the spec's].
-#:
-#: **Transitional** (WP-B.9 review S1): the owner ruled (2026-11-11) that automatic
-#: modes read ``auto``; the library change lands separately (aioloxone branch
-#: ``wp/climate-auto-modes``, from
-#: ``docs/provenance/proposed-patches/B.9-aioloxone-automatic-modes-read-auto.patch``).
-#: Until it is on library ``main``, ``OperatingMode.climate_mode`` still maps 1 / 2
-#: to heat / cool, so this table stays; it goes once the patch is on ``main`` and
-#: the integration reads ``climate_mode``.
-IRC_MODE_TO_HVAC: Final[Mapping[OperatingMode, HVACMode]] = {
-    OperatingMode.OFF: HVACMode.OFF,
-    OperatingMode.AUTO_HEAT_COOL: HVACMode.AUTO,
-    OperatingMode.AUTO_HEAT: HVACMode.AUTO,
-    OperatingMode.AUTO_COOL: HVACMode.AUTO,
-    OperatingMode.MANUAL_HEAT_COOL: HVACMode.HEAT_COOL,
-    OperatingMode.MANUAL_HEAT: HVACMode.HEAT,
-    OperatingMode.MANUAL_COOL: HVACMode.COOL,
-}
+# Reading a mode is the library's ``climate_mode`` (owner ruling 2026-11-11,
+# owner patch 45): every automatic code reads ``auto`` - heating right now is the
+# action, not the mode - and the manual codes read ``heat_cool`` / ``heat`` /
+# ``cool``; the legacy controller's service mode 1 reads ``off``.
 
 #: Room controller V2, write (``climate.md`` §1.1), every row but ``auto`` (the
 #: registered option). ``off`` is the documented off value [D p. 74];
@@ -176,24 +159,6 @@ IRC_HVAC_TO_MODE: Final[Mapping[HVACMode, OperatingMode]] = {
 #: The safe superset when ``possibleCapabilities`` is missing or unreadable (§1.1).
 SAFE_SUPERSET: Final = (HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT, HVACMode.COOL, HVACMode.HEAT_COOL)
 
-#: Legacy room controller, read (``climate.md`` §2): 0-2 automatic (1/2 are
-#: "automatic, currently heating/cooling", read-only states), 3/5 heating,
-#: 4/6 cooling [D p. 80]. Service mode 1 wins over all of them (read as off), and
-#: a code with no row reads as off (§2).
-#:
-#: **Transitional**, like :data:`IRC_MODE_TO_HVAC` (same owner ruling, same library
-#: branch): it goes once the patch is on library ``main`` and the integration reads
-#: ``IRoomController.climate_mode`` (keeping the "``mode`` not reported -> unknown"
-#: guard, which the library reads as off).
-LEGACY_MODE_TO_HVAC: Final[Mapping[int, HVACMode]] = {
-    0: HVACMode.AUTO,
-    1: HVACMode.AUTO,
-    2: HVACMode.AUTO,
-    3: HVACMode.HEAT,
-    4: HVACMode.COOL,
-    5: HVACMode.HEAT,
-    6: HVACMode.COOL,
-}
 
 _AC_BASE_FEATURES: Final = (
     ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
@@ -548,8 +513,8 @@ class LoxoneRoomControllerV2(LoxoneClimate):
 
     @property
     def hvac_mode(self) -> HVACMode | None:
-        """``operatingMode`` through :data:`IRC_MODE_TO_HVAC`; unknown until reported (§1.1)."""
-        return None if self._operating_mode is None else IRC_MODE_TO_HVAC[self._operating_mode]
+        """``operatingMode`` through the library's ``climate_mode``; unknown until reported (§1.1)."""
+        return None if self._operating_mode is None else HVACMode(self._operating_mode.climate_mode.value)
 
     @property
     def hvac_action(self) -> HVACAction | None:
@@ -725,14 +690,11 @@ class LoxoneRoomController(LoxoneClimate):
 
     @property
     def hvac_mode(self) -> HVACMode | None:
-        """Service mode 1 is off whatever the mode says; else :data:`LEGACY_MODE_TO_HVAC`, unknown codes off (§2)."""
-        if code(self.values.get("serviceMode")) == IRoomController.SERVICE_OFF:
-            return HVACMode.OFF
-        raw = self.values.get("mode")
-        if raw is None:
+        """The library's ``climate_mode`` (service mode 1 is off, unknown codes off); unknown until reported (§2)."""
+        service = self.values.get("serviceMode")
+        if code(service) != IRoomController.SERVICE_OFF and self.values.get("mode") is None:
             return None
-        mode = code(raw)
-        return HVACMode.OFF if mode is None else LEGACY_MODE_TO_HVAC.get(mode, HVACMode.OFF)
+        return HVACMode(self.control.climate_mode(self.values.get("mode"), service).value)
 
     @property
     def native_target_temperature(self) -> float | None:
