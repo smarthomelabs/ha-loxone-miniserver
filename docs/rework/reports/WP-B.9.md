@@ -236,3 +236,40 @@ named block, read-only first:
 
 Teardown after merge:
 `git -C ~/github/ha-loxone-miniserver worktree remove ~/github/wt/B.9/ha-loxone-miniserver && git -C ~/github/aioloxone worktree remove ~/github/wt/B.9/aioloxone && rmdir ~/github/wt/B.9`.
+
+## 9. Review round (2026-11-11, review verdict CHANGES)
+
+Merged `main@5664910` (F1, B.11, B.10), with the library worktree moved to
+`aioloxone main@b5c8bbb`; conflicts resolved as the review sketched
+(`dummy.py` blanks `climate` next to `cover`/`sensor`/`fan`; the registry test
+sums `climate + cover + fan + light + sensor + switch` with the matched set
+unchanged; B.9's climate row replaces the TODO; CHANGELOG and LIVE-CHECKS keep
+both sides; generated JSON rebuilt).
+
+| Item | Change |
+|---|---|
+| C1 partial write | `LoxoneRoomControllerV2.async_set_temperature` range-checks, resolves the mode code, plans and runs `_refuse_unverified` before the first send; tests `test_a_refused_target_with_a_mode_sends_nothing[economy / building-protection-pair / building-protection-one-number]` |
+| C2 stale mode | the plan uses the operating mode written in the same call (`_target_state(operating_mode)`); from auto, `hvac_mode=heat, temperature=20` sends `setOperatingMode/4` + `setManualTemperature/20` (`test_a_target_with_a_mode_is_planned_against_the_mode_written`) |
+| C3 gate | `IRC_HEAT_COOL_WRITES_VERIFIED = False`: heat/cool offered and read, writes refused with `heat_cool_write_unverified` naming LC-I.G11-2 (also via `set_temperature(hvac_mode=…)`); the `[heat/cool-LC-I.G11-2]` table tests flip the flag |
+| C4 | fixture rows Loft (single comfort, no mask), Porch (mask 4), Studio (inline runtime mask), Garage AC (fan list only), Cabin AC (unparsable mode list); tests for range on a non-range controller, unknown preset, AC `heat_cool`, `hvac_mode`+target on legacy and AC; dead `mode is None` branch removed |
+| S2 / S4 | `climate.md` §1.1 no longer cites a nonexistent docstring and records the ruling; §2 states the legacy 3/4 vs V2 1/2 asymmetry for F#4 |
+| S3 | `irc_hvac_modes` falls back to an inline runtime `capabilities` mask, the library's own source order |
+| S5, F4 addendum | LC-R.5a-18 notes the exact-match `ACControl`/`AcControl` risk; an unparsable published `operatingmodes` list now offers 1-5 **without** `dry`/`fan_only` (fixed, not only documented: offering an optional mode a unit lacks sends a mode it cannot run, while auto/heat/cool keep it usable) |
+| Transitional tables | `IRC_MODE_TO_HVAC` / `LEGACY_MODE_TO_HVAC` marked transitional; per the owner's ruling (automatic reads `auto`, library change on aioloxone `wp/climate-auto-modes`) they go once that is on `main` and `climate_mode` is read. Proposed patch unchanged. |
+| Found while fixing | an AC `minTemp`/`maxTemp` pair that is no span (0/0 before a firmware fills it) made the range 0..0 and refused every target (the old snapshot showed it); such a pair now reads as not reported |
+
+Mutations (each with `prove_nonvacuous.sh` against `tests/platforms/test_climate.py`, all killed):
+reviewer survivors M3 (superset keeps `heat_cool` on single comfort), M4 (`TURN_ON`
+unconditional), M5 (fan/swing lists swapped), M10 (range without capability);
+plus C1 (mode sent before the refusal), C2 (plan against the reported mode),
+C3 (heat/cool ungated), S3 (no runtime mask), F4 (unreadable list offers all),
+AC zero span used.
+
+Verification of this round: `uv run --frozen pytest -q` 733 passed, 11 skipped,
+202 snapshots (`climate.py` 99 %, total 99 %); ruff, ruff format, mypy (103
+files), `build_strings --check`, `gen_entity_names --check`, `check_coverage`
+(46 modules) and `prek run --all-files` all pass. Library `main` moved from
+`b5c8bbb` to `a7e5605` during the run (anonymiser/record checklist only, no
+climate change); the library worktree now sits at `a7e5605`, the ref check
+passes, and the floor venv (`pytest-ha202611`, HA 2026.11.0) gives 733 passed,
+11 skipped.
