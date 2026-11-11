@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-0000000000004001",
+      "entity_id": "binary_sensor.hallway_front_door_contact",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "InfoOnlyDigital",
+      "source": "binary_sensor.md §1 InfoOnlyDigital"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000a611-lock",
+      "entity_id": "binary_sensor.office_window_lock",
+      "has_entity_name": true,
+      "original_name": "Lock",
+      "disabled_by_default": false,
+      "device_model": "WindowMonitor",
+      "source": "binary_sensor.md §4 lock, created once a lock bit was pushed (name: B.5 placeholder); storage-layout.md §3 -lock"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000a611-window",
+      "entity_id": "binary_sensor.office_window",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "WindowMonitor",
+      "source": "binary_sensor.md §4 contact; storage-layout.md §3 -window"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000a901",
+      "entity_id": "binary_sensor.hallway_hall_presence",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "PresenceDetector",
+      "source": "binary_sensor.md §1 PresenceDetector"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000aa01",
+      "entity_id": "binary_sensor.hallway_hall_smoke",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "SmokeAlarm",
+      "source": "binary_sensor.md §1 SmokeAlarm"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab02",
+      "entity_id": "binary_sensor.hallway_ventilation_presence",
+      "has_entity_name": true,
+      "original_name": "Presence",
+      "disabled_by_default": false,
+      "device_model": "Ventilation",
+      "source": "binary_sensor.md §1 Ventilation; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "button",
+      "unique_id": "00000000-0000-0000-0000000000005001",
+      "entity_id": "button.hallway_hallway_button",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "Pushbutton",
+      "source": "button.md §1 Pushbutton"
+    },
+    {
+      "domain": "button",
+      "unique_id": "00000000-0000-0000-000000000000a001/answer",
+      "entity_id": "button.hallway_front_door_intercom_answer",
+      "has_entity_name": true,
+      "original_name": "Answer",
+      "disabled_by_default": false,
+      "device_model": "IntercomV2",
+      "source": "button.md §1 intercom answer; storage-layout.md §3 /answer"
+    },
+    {
+      "domain": "button",
+      "unique_id": "00000000-0000-0000-000000000000a101/down",
+      "entity_id": "button.living_room_blind_rocker_down",
+      "has_entity_name": true,
+      "original_name": "Down",
+      "disabled_by_default": false,
+      "device_model": "UpDownDigital",
+      "source": "button.md §1 rocker; storage-layout.md §3 /down"
+    },
+    {
+      "domain": "button",
+      "unique_id": "00000000-0000-0000-000000000000a101/up",
+      "entity_id": "button.living_room_blind_rocker_up",
+      "has_entity_name": true,
+      "original_name": "Up",
+      "disabled_by_default": false,
+      "device_model": "UpDownDigital",
+      "source": "button.md §1 rocker; storage-layout.md §3 /up"
+    },
+    {
+      "domain": "climate",
+      "unique_id": "00000000-0000-0000-000000000000a401",
+      "entity_id": "climate.living_room_office_climate",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "IRoomControllerV2",
+      "source": "climate.md §1 room controller V2"
+    },
+    {
+      "domain": "cover",
+      "unique_id": "00000000-0000-0000-000000000000a301",
+      "entity_id": "cover.living_room_office_blind",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "Jalousie",
+      "source": "cover.md §1 Jalousie"
+    },
+    {
+      "domain": "event",
+      "unique_id": "00000000-0000-0000-000000000000a001/bell",
+      "entity_id": "event.hallway_front_door_intercom_doorbell",
+      "has_entity_name": true,
+      "original_name": "Doorbell",
+      "disabled_by_default": false,
+      "device_model": "IntercomV2",
+      "source": "event.md §1, §5; storage-layout.md §3 /bell"
+    },
+    {
+      "domain": "light",
+      "unique_id": "00000000-0000-0000-0000000000002001",
+      "entity_id": "light.living_room_living_room_dimmer",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "Dimmer",
+      "source": "light.md §1 Dimmer (standalone)"
+    },
+    {
+      "domain": "light",
+      "unique_id": "00000000-0000-0000-000000000000a201",
+      "entity_id": "light.hallway_stairs_light",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "LightsceneRGB",
+      "source": "light.md §1 LightsceneRGB"
+    },
+    {
+      "domain": "light",
+      "unique_id": "00000000-0000-0000-000000000000ac01",
+      "entity_id": "light.living_room_kitchen",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "LightControllerV2",
+      "source": "light.md §1 LightControllerV2"
+    },
+    {
+      "domain": "light",
+      "unique_id": "00000000-0000-0000-000000000000ac01/AI1",
+      "entity_id": "light.living_room_kitchen_downlight",
+      "has_entity_name": true,
+      "original_name": "Downlight",
+      "disabled_by_default": false,
+      "device_model": "LightControllerV2",
+      "source": "light.md §1 circuit (I-D1: the controller's device); storage-layout.md §3 <sub-control uuidAction>"
+    },
+    {
+      "domain": "light",
+      "unique_id": "00000000-0000-0000-000000000000ac01/AI2",
+      "entity_id": "light.living_room_kitchen_island",
+      "has_entity_name": true,
+      "original_name": "Island",
+      "disabled_by_default": false,
+      "device_model": "LightControllerV2",
+      "source": "light.md §1 circuit (I-D1: the controller's device); storage-layout.md §3 <sub-control uuidAction>"
+    },
+    {
+      "domain": "scene",
+      "unique_id": "00000000-0000-0000-000000000000ac01-0",
+      "entity_id": "scene.living_room_kitchen_off",
+      "has_entity_name": true,
+      "original_name": "Off",
+      "disabled_by_default": false,
+      "device_model": "LightControllerV2",
+      "source": "scene.md §2; storage-layout.md §3 <uuidAction>-<moodId>"
+    },
+    {
+      "domain": "scene",
+      "unique_id": "00000000-0000-0000-000000000000ac01-777",
+      "entity_id": "scene.living_room_kitchen_bright",
+      "has_entity_name": true,
+      "original_name": "Bright",
+      "disabled_by_default": false,
+      "device_model": "LightControllerV2",
+      "source": "scene.md §2; storage-layout.md §3 <uuidAction>-<moodId>"
+    },
+    {
+      "domain": "select",
+      "unique_id": "00000000-0000-0000-000000000000a201/scene",
+      "entity_id": "select.hallway_stairs_light_scene",
+      "has_entity_name": true,
+      "original_name": "Scene",
+      "disabled_by_default": false,
+      "device_model": "LightsceneRGB",
+      "source": "select.md §1; storage-layout.md §3 /scene"
+    },
+    {
+      "domain": "select",
+      "unique_id": "00000000-0000-0000-000000000000a301/sun-auto",
+      "entity_id": "select.living_room_office_blind_sun_automation",
+      "has_entity_name": true,
+      "original_name": "Sun automation",
+      "disabled_by_default": false,
+      "device_model": "Jalousie",
+      "source": "select.md §1; storage-layout.md §3 /sun-auto"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-0000000000000304",
+      "entity_id": "sensor.test_miniserver_notification",
+      "has_entity_name": true,
+      "original_name": "Notification",
+      "disabled_by_default": false,
+      "device_model": "Miniserver",
+      "source": "sensor.md §8; storage-layout.md §3 note"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-0000000000003001",
+      "entity_id": "sensor.living_room_outdoor_temperature",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "InfoOnlyAnalog",
+      "source": "sensor.md §1"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-0000000000006002",
+      "entity_id": "sensor.living_room_house_status",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "TextState",
+      "source": "foundation.md §1.1 <state uuid> (TextState text); sensor.md §3"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a402",
+      "entity_id": "sensor.living_room_office_climate_comfort_temperature",
+      "has_entity_name": true,
+      "original_name": "Comfort temperature",
+      "disabled_by_default": false,
+      "device_model": "IRoomControllerV2",
+      "source": "sensor.md §5"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a403",
+      "entity_id": "sensor.living_room_office_climate_override_reason",
+      "has_entity_name": true,
+      "original_name": "Override reason",
+      "disabled_by_default": false,
+      "device_model": "IRoomControllerV2",
+      "source": "sensor.md §5"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a501",
+      "entity_id": "sensor.hallway_entrance_keypad",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "NfcCodeTouch",
+      "source": "sensor.md §6 Last user"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a501-code_date",
+      "entity_id": "sensor.hallway_entrance_keypad_code_date",
+      "has_entity_name": true,
+      "original_name": "Code date",
+      "disabled_by_default": false,
+      "device_model": "NfcCodeTouch",
+      "source": "sensor.md §6; storage-layout.md §3 -code_date"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a501-device_state",
+      "entity_id": "sensor.hallway_entrance_keypad_device_state",
+      "has_entity_name": true,
+      "original_name": "Device state",
+      "disabled_by_default": false,
+      "device_model": "NfcCodeTouch",
+      "source": "sensor.md §6; storage-layout.md §3 -device_state"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a501-history_date",
+      "entity_id": "sensor.hallway_entrance_keypad_last_access",
+      "has_entity_name": true,
+      "original_name": "Last access",
+      "disabled_by_default": false,
+      "device_model": "NfcCodeTouch",
+      "source": "sensor.md §6; storage-layout.md §3 -history_date"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a611-state",
+      "entity_id": "sensor.office_window_position",
+      "has_entity_name": true,
+      "original_name": "Position",
+      "disabled_by_default": false,
+      "device_model": "WindowMonitor",
+      "source": "binary_sensor.md §4 position (name: B.5 placeholder); storage-layout.md §3 -state"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a702",
+      "entity_id": "sensor.hallway_heat_pump_meter_actual",
+      "has_entity_name": true,
+      "original_name": "Actual",
+      "disabled_by_default": false,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 register actual; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a703",
+      "entity_id": "sensor.hallway_heat_pump_meter_total",
+      "has_entity_name": true,
+      "original_name": "Total",
+      "disabled_by_default": false,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "504F94000001-loxone_keep_alive_sensor_uuid",
+      "entity_id": "sensor.test_miniserver_last_state_message",
+      "has_entity_name": true,
+      "original_name": "Last state message",
+      "disabled_by_default": true,
+      "device_model": "Miniserver",
+      "source": "sensor.md §8"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "504F94000001-loxone_software_version_uuid",
+      "entity_id": "sensor.test_miniserver_firmware_version",
+      "has_entity_name": true,
+      "original_name": "Firmware version",
+      "disabled_by_default": false,
+      "device_model": "Miniserver",
+      "source": "sensor.md §8"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "504F94000001-loxone_traffic_inbound",
+      "entity_id": "sensor.test_miniserver_messages_in",
+      "has_entity_name": true,
+      "original_name": "Messages in",
+      "disabled_by_default": false,
+      "device_model": "Miniserver",
+      "source": "sensor.md §8"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "504F94000001-loxone_traffic_outbound",
+      "entity_id": "sensor.test_miniserver_messages_out",
+      "has_entity_name": true,
+      "original_name": "Messages out",
+      "disabled_by_default": false,
+      "device_model": "Miniserver",
+      "source": "sensor.md §8"
+    },
+    {
+      "domain": "switch",
+      "unique_id": "00000000-0000-0000-0000000000001001",
+      "entity_id": "switch.hallway_hall_light",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "Switch",
+      "source": "switch.md §1 Switch; storage-layout.md §3 <uuidAction>"
+    },
+    {
+      "domain": "switch",
+      "unique_id": "00000000-0000-0000-000000000000a001/mute",
+      "entity_id": "switch.hallway_front_door_intercom_mute",
+      "has_entity_name": true,
+      "original_name": "Mute",
+      "disabled_by_default": false,
+      "device_model": "IntercomV2",
+      "source": "switch.md §1 IntercomV2 mute; storage-layout.md §3 /mute"
+    },
+    {
+      "domain": "switch",
+      "unique_id": "00000000-0000-0000-000000000000a401_override",
+      "entity_id": "switch.living_room_office_climate_comfort_override",
+      "has_entity_name": true,
+      "original_name": "Comfort override",
+      "disabled_by_default": false,
+      "device_model": "IRoomControllerV2",
+      "source": "switch.md §1 comfort override (name: B.5 placeholder); storage-layout.md §3 _override"
+    },
+    {
+      "domain": "switch",
+      "unique_id": "00000000-0000-0000-000000000000a801",
+      "entity_id": "switch.hallway_stair_timer",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "TimedSwitch",
+      "source": "switch.md §1 TimedSwitch"
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Generate ``tests/snapshots/entity_names.json``: the frozen identity list (WP-B.5).
+
+The parity oracle of the takeover (``storage-layout.md`` §3/§4): every unique id
+and entity id the specs freeze, materialised against the parity house
+(``tests/parity/house.py``). Each rule below transcribes one inventory row of a
+spec section, and the record carries that row as its ``source`` so a reviewer
+checks the script against the spec, row by row. The unique-id **templates are
+spelled out here as text**, never built with the integration's
+``unique_ids.py`` — the snapshot is the independent witness that module is
+tested against.
+
+Names: the main entity of a control has no name of its own (``foundation.md``
+§2); a sub-entity's name is the spec's (or, where the spec names none, a
+placeholder the owning platform package confirms in a reviewed snapshot diff).
+Entity ids follow Home Assistant 2026.11's own rule for a new ``has_entity_name``
+entity: ``<domain>.<slug of "area device entity">`` — the area is the one the
+``foundation.md`` §1.4 pass gave the device (the control's room; none for the hub
+and for a window contact's own device) before the entity was registered.
+
+Usage::
+
+    uv run --frozen python scripts/gen_entity_names.py          # write the snapshot
+    uv run --frozen python scripts/gen_entity_names.py --check  # exit 1 when it is stale
+"""
+
+# ruff: noqa: E501 - the rule table keeps one spec row per line, so a reviewer reads it beside the spec
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from homeassistant.util import slugify
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+from tests.parity.house import MOOD_LIST, parity_house  # noqa: E402
+
+SNAPSHOT = REPO_ROOT / "tests" / "snapshots" / "entity_names.json"
+
+#: The fixture serial (synthetic, ``storage-layout.md`` §5).
+SERIAL = "504F94000001"
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One spec inventory row: an entity a control of ``control_type`` must produce.
+
+    ``uid`` is the frozen template: ``{uuidAction}``, ``{state:<name>}`` (a state
+    uuid of the control) or ``{contact}`` (each window-monitor contact's uuid).
+    ``name`` ``None`` is the main entity (takes the device name).
+    """
+
+    control_type: str
+    domain: str
+    uid: str
+    name: str | None
+    source: str
+    enabled: bool = True
+
+
+RULES: tuple[Rule, ...] = (
+    Rule("Switch", "switch", "{uuidAction}", None, "switch.md §1 Switch; storage-layout.md §3 <uuidAction>"),
+    Rule("TimedSwitch", "switch", "{uuidAction}", None, "switch.md §1 TimedSwitch"),
+    Rule("Dimmer", "light", "{uuidAction}", None, "light.md §1 Dimmer (standalone)"),
+    Rule("LightControllerV2", "light", "{uuidAction}", None, "light.md §1 LightControllerV2"),
+    Rule("LightsceneRGB", "light", "{uuidAction}", None, "light.md §1 LightsceneRGB"),
+    Rule("LightsceneRGB", "select", "{uuidAction}/scene", "Scene", "select.md §1; storage-layout.md §3 /scene"),
+    Rule("InfoOnlyAnalog", "sensor", "{uuidAction}", None, "sensor.md §1"),
+    Rule(
+        "TextState",
+        "sensor",
+        "{state:textAndIcon}",
+        None,
+        "foundation.md §1.1 <state uuid> (TextState text); sensor.md §3",
+    ),
+    Rule("InfoOnlyDigital", "binary_sensor", "{uuidAction}", None, "binary_sensor.md §1 InfoOnlyDigital"),
+    Rule("PresenceDetector", "binary_sensor", "{uuidAction}", None, "binary_sensor.md §1 PresenceDetector"),
+    Rule("SmokeAlarm", "binary_sensor", "{uuidAction}", None, "binary_sensor.md §1 SmokeAlarm"),
+    Rule(
+        "Ventilation",
+        "binary_sensor",
+        "{state:presence}",
+        "Presence",
+        "binary_sensor.md §1 Ventilation; storage-layout.md §3 <state uuid>",
+    ),
+    Rule("Pushbutton", "button", "{uuidAction}", None, "button.md §1 Pushbutton"),
+    Rule("UpDownDigital", "button", "{uuidAction}/up", "Up", "button.md §1 rocker; storage-layout.md §3 /up"),
+    Rule("UpDownDigital", "button", "{uuidAction}/down", "Down", "button.md §1 rocker; storage-layout.md §3 /down"),
+    Rule(
+        "IntercomV2",
+        "button",
+        "{uuidAction}/answer",
+        "Answer",
+        "button.md §1 intercom answer; storage-layout.md §3 /answer",
+    ),
+    Rule("IntercomV2", "event", "{uuidAction}/bell", "Doorbell", "event.md §1, §5; storage-layout.md §3 /bell"),
+    Rule(
+        "IntercomV2", "switch", "{uuidAction}/mute", "Mute", "switch.md §1 IntercomV2 mute; storage-layout.md §3 /mute"
+    ),
+    Rule("Jalousie", "cover", "{uuidAction}", None, "cover.md §1 Jalousie"),
+    Rule(
+        "Jalousie", "select", "{uuidAction}/sun-auto", "Sun automation", "select.md §1; storage-layout.md §3 /sun-auto"
+    ),
+    Rule("IRoomControllerV2", "climate", "{uuidAction}", None, "climate.md §1 room controller V2"),
+    Rule(
+        "IRoomControllerV2",
+        "switch",
+        "{uuidAction}_override",
+        "Comfort override",
+        "switch.md §1 comfort override (name: B.5 placeholder); storage-layout.md §3 _override",
+    ),
+    Rule("IRoomControllerV2", "sensor", "{state:comfortTemperature}", "Comfort temperature", "sensor.md §5"),
+    Rule("IRoomControllerV2", "sensor", "{state:overrideReason}", "Override reason", "sensor.md §5"),
+    Rule("NfcCodeTouch", "sensor", "{uuidAction}", None, "sensor.md §6 Last user"),
+    Rule(
+        "NfcCodeTouch", "sensor", "{uuidAction}-code_date", "Code date", "sensor.md §6; storage-layout.md §3 -code_date"
+    ),
+    Rule(
+        "NfcCodeTouch",
+        "sensor",
+        "{uuidAction}-history_date",
+        "Last access",
+        "sensor.md §6; storage-layout.md §3 -history_date",
+    ),
+    Rule(
+        "NfcCodeTouch",
+        "sensor",
+        "{uuidAction}-device_state",
+        "Device state",
+        "sensor.md §6; storage-layout.md §3 -device_state",
+    ),
+    Rule(
+        "WindowMonitor",
+        "binary_sensor",
+        "{contact}-window",
+        None,
+        "binary_sensor.md §4 contact; storage-layout.md §3 -window",
+    ),
+    Rule(
+        "WindowMonitor",
+        "sensor",
+        "{contact}-state",
+        "Position",
+        "binary_sensor.md §4 position (name: B.5 placeholder); storage-layout.md §3 -state",
+    ),
+    Rule(
+        "WindowMonitor",
+        "binary_sensor",
+        "{contact}-lock",
+        "Lock",
+        "binary_sensor.md §4 lock, created once a lock bit was pushed (name: B.5 placeholder); storage-layout.md §3 -lock",
+    ),
+    Rule(
+        "Meter",
+        "sensor",
+        "{state:actual}",
+        "Actual",
+        "sensor.md §2.1 register actual; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "Meter", "sensor", "{state:total}", "Total", "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>"
+    ),
+)
+
+#: A lighting-controller circuit (``light.md`` §1): its own ``uuidAction``, on the
+#: controller's device, named after itself with the controller's name stripped.
+CIRCUIT_SOURCE = "light.md §1 circuit (I-D1: the controller's device); storage-layout.md §3 <sub-control uuidAction>"
+MOOD_SOURCE = "scene.md §2; storage-layout.md §3 <uuidAction>-<moodId>"
+
+#: The hub's frozen diagnostics (``sensor.md`` §8; ``storage-layout.md`` §3).
+HUB_RULES: tuple[tuple[str, str, str, str, bool], ...] = (
+    ("sensor", f"{SERIAL}-loxone_keep_alive_sensor_uuid", "Last state message", "sensor.md §8", False),
+    ("sensor", f"{SERIAL}-loxone_software_version_uuid", "Firmware version", "sensor.md §8", True),
+    ("sensor", f"{SERIAL}-loxone_traffic_inbound", "Messages in", "sensor.md §8", True),
+    ("sensor", f"{SERIAL}-loxone_traffic_outbound", "Messages out", "sensor.md §8", True),
+)
+
+
+def _strip(name: str, device_name: str) -> str:
+    """``foundation.md`` §2: drop a leading device name followed by whitespace; keep an equal name."""
+    if name.startswith(device_name) and name[len(device_name) : len(device_name) + 1].isspace():
+        return name[len(device_name) :].strip() or name
+    return name
+
+
+def _record(
+    domain: str,
+    uid: str,
+    device: str,
+    name: str | None,
+    model: str,
+    source: str,
+    *,
+    area: str | None = None,
+    enabled: bool = True,
+) -> dict[str, Any]:
+    """One snapshot record; the entity id is Home Assistant's ``has_entity_name`` slug."""
+    shown = " ".join(part for part in (area, device, name) if part)
+    return {
+        "domain": domain,
+        "unique_id": uid,
+        "entity_id": f"{domain}.{slugify(shown)}",
+        "has_entity_name": True,
+        "original_name": name,
+        "disabled_by_default": not enabled,
+        "device_model": model,
+        "source": source,
+    }
+
+
+def _fill(template: str, control: dict[str, Any], contact: str = "") -> str:
+    """Fill a uid template from one control (text substitution only)."""
+    uid = template.replace("{uuidAction}", control["uuidAction"]).replace("{contact}", contact)
+    if template.startswith("{state:"):
+        state = template[len("{state:") : template.index("}")]
+        uid = control["states"][state] + template[template.index("}") + 1 :]
+    return uid
+
+
+def build(document: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every frozen record the parity house must produce, sorted by (domain, unique id)."""
+    records: list[dict[str, Any]] = []
+    hub = document["msInfo"]["msName"]
+    for control in document["controls"].values():
+        room = document["rooms"].get(control.get("room", ""), {}).get("name")
+        for rule in (rule for rule in RULES if rule.control_type == control["type"]):
+            contacts = [window["uuid"] for window in control.get("details", {}).get("windows", [])] or [""]
+            for contact in contacts if "{contact}" in rule.uid else [""]:
+                device, area = control["name"], room
+                if contact:  # a contact's own device: named after it, no room of its own
+                    device = next(w["name"] for w in control["details"]["windows"] if w["uuid"] == contact)
+                    area = None
+                uid = _fill(rule.uid, control, contact)
+                records.append(
+                    _record(
+                        rule.domain,
+                        uid,
+                        device,
+                        rule.name,
+                        control["type"],
+                        rule.source,
+                        area=area,
+                        enabled=rule.enabled,
+                    )
+                )
+        if control["type"] == "LightControllerV2":
+            for circuit in control.get("subControls", {}).values():
+                name = _strip(circuit["name"], control["name"])
+                records.append(
+                    _record(
+                        "light",
+                        circuit["uuidAction"],
+                        control["name"],
+                        name,
+                        control["type"],
+                        CIRCUIT_SOURCE,
+                        area=room,
+                    )
+                )
+            for mood in json.loads(_mood_list(control)):
+                uid = f"{control['uuidAction']}-{mood['id']}"
+                records.append(
+                    _record("scene", uid, control["name"], mood["name"], control["type"], MOOD_SOURCE, area=room)
+                )
+    notifications = document["globalStates"].get("notifications")
+    if notifications is not None:
+        records.append(
+            _record(
+                "sensor", notifications, hub, "Notification", "Miniserver", "sensor.md §8; storage-layout.md §3 note"
+            )
+        )
+    for domain, uid, name, source, enabled in HUB_RULES:
+        records.append(_record(domain, uid, hub, name, "Miniserver", source, enabled=enabled))
+    return sorted(records, key=lambda record: (record["domain"], record["unique_id"]))
+
+
+def _mood_list(control: dict[str, Any]) -> str:
+    """The parity house's mood list for a controller (the fake serves the same text)."""
+    return MOOD_LIST if "moodList" in control["states"] else "[]"
+
+
+def render() -> str:
+    """The snapshot file's exact text."""
+    return json.dumps({"version": 1, "records": build(parity_house())}, indent=2, ensure_ascii=False) + "\n"
+
+
+def main() -> int:
+    """Write the snapshot, or with ``--check`` report whether it is stale."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="exit 1 when the committed snapshot differs")
+    args = parser.parse_args()
+    text = render()
+    if args.check:
+        if SNAPSHOT.read_text(encoding="utf-8") != text:
+            print(f"{SNAPSHOT.relative_to(REPO_ROOT)} is stale; run scripts/gen_entity_names.py")
+            return 1
+        print("entity_names.json is up to date")
+        return 0
+    SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
+    SNAPSHOT.write_text(text, encoding="utf-8")
+    print(f"wrote {SNAPSHOT.relative_to(REPO_ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -2,7 +2,9 @@
 
 The fake serves the fixture house plus ``tests/fixtures/controls/B.5.json``: a
 ``jLocked`` state on "Hall Light", a lighting controller "Kitchen" with three
-circuits, and a read-only switch "Garage Light" (``restrictions`` bit 1). The
+circuits, a read-only switch "Garage Light" (``restrictions`` bit 1), a secured
+"Vault Switch" and an "Attic Switch" with no room or category whose value
+arrives on its own control address. The
 dummy rows of :mod:`tests.registry.dummy` stand in for the platform packages.
 """
 
@@ -31,6 +33,10 @@ KITCHEN_CIRCUIT: Final = KITCHEN + "/AI2"
 KITCHEN_CIRCUIT_POSITION: Final = P + "0000000000008021"
 SPOT: Final = KITCHEN + "/AI3"
 GARAGE: Final = P + "0000000000009001"
+#: ``isSecured``: written through ``secured_command`` with the visualisation password.
+VAULT: Final = P + "0000000000009101"
+#: No room, no category, and its value arrives on the control address itself.
+ATTIC: Final = P + "0000000000009201"
 LIVING_ROOM: Final = "Living Room"
 HALLWAY: Final = "Hallway"
 MODIFICATIONS: Final = P + "0000000000000303"

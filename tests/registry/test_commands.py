@@ -27,15 +27,17 @@ from aioloxone import (
 )
 from aioloxone.testing import Fault
 from aioloxone.transport import MiniserverClient
+from custom_components.loxone_miniserver import platform_setup
 from custom_components.loxone_miniserver.commands import CommandErrorKey, signal_unverified, translate_error
 from custom_components.loxone_miniserver.const import DOMAIN
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_ON, Platform
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.translation import async_get_translations
 from tests.helpers import wait_until
-from tests.registry.conftest import HALL, HALL_ACTIVE, state_of
-from tests.registry.dummy import DUMMY_PLATFORMS, DummySwitch
+from tests.registry.conftest import GARAGE, HALL, HALL_ACTIVE, VAULT, state_of
+from tests.registry.dummy import DUMMY_PLATFORMS, SWITCH_ROW, DummySwitch, switch_for
 
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
@@ -90,7 +92,7 @@ async def test_a_confirmed_write_is_verified(
 
     await _turn(hass, "turn_on")
 
-    (entity,) = DummySwitch.instances
+    entity = switch_for(HALL)
     assert entity.results == [CommandResult(code=200, value="1", verified=True)]
     await wait_until(lambda: state_of(hass, SWITCH).state == STATE_ON)
     assert signalled == []
@@ -111,7 +113,7 @@ async def test_an_unconfirmed_write_is_reported_not_raised(
 
     await _turn(hass, "turn_on")
 
-    (entity,) = DummySwitch.instances
+    entity = switch_for(HALL)
     assert entity.results[0].verified is False
     assert len(signalled) == 1
     assert signalled[0][0] is entity
@@ -217,7 +219,7 @@ async def test_error_translation_matches_the_specific_class_first(  # noqa: PLR0
 ) -> None:
     """``foundation.md`` §5: ``LoxoneLockedError`` before its parent ``LoxoneCommandError``, and so on."""
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
-    (entity,) = DummySwitch.instances
+    entity = switch_for(HALL)
 
     translated = translate_error(entity, error)
 
@@ -234,3 +236,79 @@ async def test_every_command_error_key_has_text(hass: HomeAssistant) -> None:
     locked = translations[f"component.{DOMAIN}.exceptions.control_locked.message"]
     assert "{locked_by}" in locked
     assert "{reason}" in locked
+
+
+async def test_a_read_only_control_is_refused_before_sending(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Even a write entity added later (B.25) for a read-only control never reaches the wire: ``control_read_only``."""
+    await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
+    runtime = mock_config_entry.runtime_data
+    garage = runtime.structure.all_controls[GARAGE]
+    runtime.add_entities[Platform.SWITCH](
+        [DummySwitch(mock_config_entry, garage, SWITCH_ROW.description, device_control=garage)]
+    )
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.hallway_garage_light"}, blocking=True)
+
+    assert raised.value.translation_key == "control_read_only"
+    assert not [sent for sent in loxone_harness.sent if GARAGE in sent.command]
+
+
+async def test_a_write_without_read_back_is_unverified_none(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """``verify=False`` drops the command's read-back: the result says ``verified=None``, not False."""
+    await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
+
+    await _turn(hass, "toggle")
+
+    assert switch_for(HALL).results == [CommandResult(code=200, value="0", verified=None)]
+
+
+async def test_a_secured_control_is_written_with_the_code(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``isSecured``: no code → ``secured_code_required``, a wrong one → ``secured_code_wrong``, the right one works."""
+    await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
+    vault = {"entity_id": "switch.hallway_vault_switch"}
+
+    with pytest.raises(ServiceValidationError) as missing:
+        await hass.services.async_call("switch", "turn_on", vault, blocking=True)
+    monkeypatch.setattr(DummySwitch, "code", "not-the-code")
+    with pytest.raises(HomeAssistantError) as wrong:
+        await hass.services.async_call("switch", "turn_on", vault, blocking=True)
+    monkeypatch.setattr(DummySwitch, "code", loxone_harness.fake.config.visu_code)
+    await hass.services.async_call("switch", "turn_on", vault, blocking=True)
+
+    assert missing.value.translation_key == "secured_code_required"
+    assert wrong.value.translation_key == "secured_code_wrong"
+    assert [sent.secured for sent in loxone_harness.sent if VAULT in sent.command][-1] is True
+    assert switch_for(VAULT).results[-1].code == 200
+
+
+async def test_the_duplicate_uuid_hook_can_veto_an_entity(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """``claim_unique_id`` is consulted for every entity (C.4 fills the guard of R8 §3)."""
+    monkeypatch.setattr(platform_setup, "claim_unique_id", lambda hass, platform, uid, entry_id: uid != HALL)
+
+    await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
+
+    assert entity_registry.async_get_entity_id("switch", DOMAIN, HALL) is None
+    assert entity_registry.async_get_entity_id("switch", DOMAIN, VAULT) is not None

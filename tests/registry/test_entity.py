@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from aioloxone import ConnectionState
 from aioloxone.testing import Fault
+from custom_components.loxone_miniserver import unique_ids
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -20,12 +21,14 @@ from homeassistant.const import (
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    Platform,
 )
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from tests.helpers import wait_for_connection, wait_until
 from tests.registry.conftest import (
+    ATTIC,
     DOWNLIGHT_POSITION,
     GARAGE,
     HALL,
@@ -36,7 +39,7 @@ from tests.registry.conftest import (
     registered,
     state_of,
 )
-from tests.registry.dummy import DUMMY_PLATFORMS
+from tests.registry.dummy import DUMMY_PLATFORMS, DummyReading, DummyReadingDescription, is_on_from
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -273,3 +276,48 @@ async def test_entity_id_change_in_place_keeps_the_subscriptions(
 
     await wait_until(lambda: state_of(hass, "switch.renamed").state == STATE_ON)
     assert hass.states.get(SWITCH) is None  # the old id is gone
+
+
+async def test_a_late_entity_seeds_from_the_snapshot(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """An entity added after ``CONNECTED`` (B.25's path) shows the snapshot value without waiting for a push (§3)."""
+    await _load(hass, mock_config_entry, setup_integration)
+    runtime = mock_config_entry.runtime_data
+    hall = runtime.structure.all_controls[HALL]
+    description = DummyReadingDescription(
+        key="late",
+        name="Late",
+        state_keys=("active",),
+        unique_id_fn=lambda control: unique_ids.state(control.states["active"]),
+        value_fn=is_on_from("active"),
+        device_type="digital_sensor",
+    )
+    assert runtime.session.snapshot() is not None
+
+    runtime.add_entities[Platform.BINARY_SENSOR](
+        [DummyReading(mock_config_entry, hall, description, device_control=hall)]
+    )
+    await hass.async_block_till_done()
+
+    state = state_of(hass, "binary_sensor.hallway_hall_light_late")
+    assert state.state == STATE_OFF
+    assert state.attributes["device_type"] == "digital_sensor"  # foundation.md §9: a platform's frozen label
+
+
+async def test_an_unplaced_control_on_its_own_address(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """No room, no category, value on the control address: those three attributes are absent, not empty (§8)."""
+    await _load(hass, mock_config_entry, setup_integration)
+
+    attributes = state_of(hass, "switch.attic_switch").attributes
+
+    assert attributes["uuid"] == ATTIC
+    assert "state_uuid" not in attributes
+    assert "room" not in attributes
+    assert "category" not in attributes

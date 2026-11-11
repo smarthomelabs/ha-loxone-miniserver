@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 VERIFY_TIMEOUT: Final = 0.3
 
 
-def _is_on(state: str) -> Any:
+def is_on_from(state: str) -> Any:
     """``value_fn`` for one on/off state through the library's shared decoder (``foundation.md`` §7)."""
 
     def value(_control: Control, values: Mapping[str, float | str]) -> bool | None:
@@ -63,6 +63,8 @@ class DummySwitch(LoxoneEntity, SwitchEntity):
 
     entity_description: DummySwitchDescription
     instances: ClassVar[list[DummySwitch]] = []
+    #: The visualisation password the dummy sends for an ``isSecured`` control.
+    code: ClassVar[str | None] = None
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Remember every instance and its command results for the test to read."""
@@ -83,7 +85,17 @@ class DummySwitch(LoxoneEntity, SwitchEntity):
             action="on",
             verify=VerifySpec(state_uuid=self.control.states["active"], predicate="== 1", timeout=VERIFY_TIMEOUT),
         )
-        self.results.append(await async_send(self, command))
+        secured_code = self.code if self.control.is_secured else None
+        self.results.append(await async_send(self, command, secured_code=secured_code))
+
+    async def async_toggle(self, **kwargs: Any) -> None:
+        """Send ``pulse`` without its read-back: the result is honestly ``verified=None``."""
+        command = Command(
+            uuid=self.control.uuid_action,
+            action="pulse",
+            verify=VerifySpec(state_uuid=self.control.states["active"], predicate="== 1", timeout=VERIFY_TIMEOUT),
+        )
+        self.results.append(await async_send(self, command, verify=False))
 
     @loxone_command
     async def async_turn_off(self, **kwargs: Any) -> None:
@@ -117,16 +129,15 @@ class DummyLight(LoxoneEntity, LightEntity):
 
     @property
     def is_on(self) -> bool | None:
-        """On when ``position`` is above zero; unknown until it was reported."""
-        value: bool | None = self.described_value
-        return value
+        """On when ``position`` is above zero; unknown until it was reported (reads ``values``)."""
+        return digital_value_is_on(self.values.get("position"))
 
 
 SWITCH_ROW: Final = ControlSchema(
     control_types=frozenset({"Switch"}),
     platform=Platform.SWITCH,
     description=DummySwitchDescription(
-        key="dummy_switch", state_keys=("active",), value_fn=_is_on("active"), writes=True, primary=True
+        key="dummy_switch", state_keys=("active",), value_fn=is_on_from("active"), writes=True, primary=True
     ),
     entity_cls=DummySwitch,
 )
@@ -135,7 +146,7 @@ READING_ROW: Final = ControlSchema(
     control_types=frozenset({"Switch"}),
     platform=Platform.BINARY_SENSOR,
     description=DummyReadingDescription(
-        key="dummy_reading", name="Reading", state_keys=("active",), value_fn=_is_on("active")
+        key="dummy_reading", name="Reading", state_keys=("active",), value_fn=is_on_from("active")
     ),
     entity_cls=DummyReading,
 )
@@ -153,7 +164,6 @@ LIGHT_ROW: Final = ControlSchema(
         key="dummy_light",
         state_keys=("position",),
         unique_id_fn=_circuit_or_primary,
-        value_fn=_is_on("position"),
         writes=True,
         primary=True,
     ),
@@ -165,9 +175,15 @@ LIGHT_ROW: Final = ControlSchema(
 DUMMY_PLATFORMS: Final = [Platform.SWITCH, Platform.BINARY_SENSOR, Platform.LIGHT]
 
 
+def switch_for(uuid: str) -> DummySwitch:
+    """The dummy switch built for the control ``uuid``."""
+    return next(entity for entity in DummySwitch.instances if entity.control.uuid == uuid)
+
+
 def install(monkeypatch: pytest.MonkeyPatch) -> None:
     """Register the dummy rows in the platform modules' ``SCHEMAS`` for one test."""
     DummySwitch.instances.clear()
+    monkeypatch.setattr(DummySwitch, "code", None)
     monkeypatch.setattr(switch, "SCHEMAS", (SWITCH_ROW,))
     monkeypatch.setattr(binary_sensor, "SCHEMAS", (READING_ROW,))
     monkeypatch.setattr(light, "SCHEMAS", (LIGHT_ROW,))

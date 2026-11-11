@@ -17,7 +17,7 @@ from custom_components.loxone_miniserver import const, registry
 from custom_components.loxone_miniserver.platform_setup import device_controls, plan_entities
 from homeassistant.const import Platform
 from tests.registry import dummy
-from tests.registry.conftest import DIMMER, DOWNLIGHT, GARAGE, HALL, KITCHEN, KITCHEN_CIRCUIT, SPOT
+from tests.registry.conftest import ATTIC, DIMMER, DOWNLIGHT, GARAGE, HALL, KITCHEN, KITCHEN_CIRCUIT, SPOT, VAULT
 
 if TYPE_CHECKING:
     from tests.conftest import Loxapp3With
@@ -33,7 +33,7 @@ def test_a_row_matches_by_type(structure: Structure) -> None:
     """A row matches every top-level control of its types and nothing else."""
     matched = [control.uuid for control in structure.all_controls.values() if dummy.SWITCH_ROW.matches(control)]
 
-    assert matched == [HALL, GARAGE]
+    assert matched == [HALL, GARAGE, VAULT, ATTIC]
 
 
 def test_a_predicate_narrows_a_row(structure: Structure) -> None:
@@ -59,10 +59,9 @@ def test_unmatched_controls_lists_types_without_a_row(structure: Structure) -> N
     """``unmatched_controls`` (B.26's input) lists every visualised control no row matches."""
     unmatched = {control.uuid for control in registry.unmatched_controls(structure, [dummy.SWITCH_ROW])}
 
-    assert HALL not in unmatched
-    assert GARAGE not in unmatched
+    switches = {HALL, GARAGE, VAULT, ATTIC}
     assert {DIMMER, KITCHEN, DOWNLIGHT, KITCHEN_CIRCUIT, SPOT} <= unmatched
-    assert unmatched == {control.uuid for control in structure.all_controls.values()} - {HALL, GARAGE}
+    assert unmatched == {control.uuid for control in structure.all_controls.values()} - switches
 
 
 def test_production_registers_no_rows_yet(structure: Structure) -> None:
@@ -95,8 +94,8 @@ def test_a_write_row_is_never_planned_for_a_read_only_control(structure: Structu
     readings = [item.control.uuid for item in plan_entities(structure, platform=Platform.BINARY_SENSOR)]
 
     assert structure.all_controls[GARAGE].restrictions.read_only
-    assert switches == [HALL]
-    assert readings == [HALL, GARAGE]
+    assert switches == [HALL, VAULT, ATTIC]
+    assert readings == [HALL, GARAGE, VAULT, ATTIC]
 
 
 @pytest.mark.usefixtures("dummy_registry")
