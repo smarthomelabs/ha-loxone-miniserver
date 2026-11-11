@@ -189,6 +189,11 @@ def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id:
     True today. WP-C.4 implements the guard of R8 §3 (guard 1: an id already
     registered to *another* entry of this domain is skipped and raises the
     ``duplicate_uuid_across_miniservers`` issue — a copied project).
+
+    Asked while the entry is planned (:func:`.platform_setup.plan_entry`):
+    before any device exists, and again on every re-plan (each setup, and
+    WP-B.25's structure changes) — so the implementation, its repair issue
+    included, must be idempotent.
     """
     return True
 

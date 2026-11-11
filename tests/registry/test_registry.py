@@ -78,7 +78,11 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
     lights = {DIMMER, KITCHEN, DOWNLIGHT, KITCHEN_CIRCUIT, SPOT}
     # the house's top-level ``Switch`` controls (the read-only one matches; planning skips its write row)
     switches = {HALL, GARAGE, VAULT, ATTIC}
-    matched = {control.uuid for control in structure.all_controls.values() if registry.schemas_for(control)}
+    matched = {
+        control.uuid
+        for control in structure.all_controls.values()
+        if registry.schemas_for(control, parent=registry.parent_of(control, structure))
+    }
     assert matched == lights | switches
     assert not (lights | switches) & {control.uuid for control in registry.unmatched_controls(structure)}
 
