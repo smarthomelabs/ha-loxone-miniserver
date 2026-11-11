@@ -280,7 +280,7 @@ aa82c16 fix(sensor): review round 1 — failed fetch, unit token, fixed-unit wor
 
 **Reviewer mutations** (`b11_mut.py`, re-pointed at this worktree; M3, M4 and M12
 re-anchored to the new code, same defects): **all 16 killed** — Re, Rb, M1-M14,
-including the four that survived round 1 (M1, M2, M8, M12, M13). Three more for
+including the five that survived round 1 (M1, M2, M8, M12, M13). Three more for
 this round's fixes, all killed: N1 failure ignores a newer `changed`, N2 fixed-unit
 rows take the parent's wording, N3 bare F/C not a temperature.
 
