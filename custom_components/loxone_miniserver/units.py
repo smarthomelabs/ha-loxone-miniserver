@@ -154,11 +154,11 @@ def words(*texts: str | None) -> frozenset[str]:
 
 
 def keyword_class(split: Split, wording: Iterable[str]) -> tuple[SensorDeviceClass | None, SensorStateClass]:
-    """``sensor.md`` §1.2's wording rule for one split unit [I, ``LC-R.5a-10``].
+    """``sensor.md`` §1.2's wording rule for a percent or a ppm unit [I, ``LC-R.5a-10``].
 
-    Returns the device class and state class the wording gives. Without a
-    matching word an energy or volume token is an honest plain number (class
-    dropped, ``measurement``), never a guessed counter.
+    Returns the device class and state class the wording gives: humidity or
+    battery for a percent, carbon dioxide for a ppm reading, else no class. The
+    counter split of energy and volume tokens is :func:`classify_unit`'s.
     """
     found = set(wording)
     if split is Split.PERCENT:
@@ -167,9 +167,7 @@ def keyword_class(split: Split, wording: Iterable[str]) -> tuple[SensorDeviceCla
         if found & BATTERY_WORDS:
             return SensorDeviceClass.BATTERY, SensorStateClass.MEASUREMENT
         return None, SensorStateClass.MEASUREMENT
-    if split is Split.PPM:
-        return (SensorDeviceClass.CO2 if found & CO2_WORDS else None), SensorStateClass.MEASUREMENT
-    return None, SensorStateClass.MEASUREMENT
+    return (SensorDeviceClass.CO2 if found & CO2_WORDS else None), SensorStateClass.MEASUREMENT
 
 
 def _counter_class(unit: str) -> SensorDeviceClass:
