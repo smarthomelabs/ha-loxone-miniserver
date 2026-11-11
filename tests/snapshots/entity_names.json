@@ -424,6 +424,16 @@
     },
     {
       "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a404",
+      "entity_id": "sensor.living_room_office_climate_comfort_temperature_cool",
+      "has_entity_name": true,
+      "original_name": "Comfort temperature (cool)",
+      "disabled_by_default": false,
+      "device_model": "IRoomControllerV2",
+      "source": "sensor.md §5 (new row, WP-B.11)"
+    },
+    {
+      "domain": "sensor",
       "unique_id": "00000000-0000-0000-000000000000a501",
       "entity_id": "sensor.hallway_entrance_keypad",
       "has_entity_name": true,
@@ -435,12 +445,12 @@
     {
       "domain": "sensor",
       "unique_id": "00000000-0000-0000-000000000000a501-code_date",
-      "entity_id": "sensor.hallway_entrance_keypad_code_date",
+      "entity_id": "sensor.hallway_entrance_keypad_codes_last_changed",
       "has_entity_name": true,
-      "original_name": "Code date",
+      "original_name": "Codes last changed",
       "disabled_by_default": false,
       "device_model": "NfcCodeTouch",
-      "source": "sensor.md §6; storage-layout.md §3 -code_date"
+      "source": "sensor.md §6 (the name says what it timestamps, WP-B.11); storage-layout.md §3 -code_date"
     },
     {
       "domain": "sensor",
@@ -448,9 +458,9 @@
       "entity_id": "sensor.hallway_entrance_keypad_device_state",
       "has_entity_name": true,
       "original_name": "Device state",
-      "disabled_by_default": false,
+      "disabled_by_default": true,
       "device_model": "NfcCodeTouch",
-      "source": "sensor.md §6; storage-layout.md §3 -device_state"
+      "source": "sensor.md §6 (diagnostic, disabled by default); storage-layout.md §3 -device_state"
     },
     {
       "domain": "sensor",
@@ -461,6 +471,66 @@
       "disabled_by_default": false,
       "device_model": "NfcCodeTouch",
       "source": "sensor.md §6; storage-layout.md §3 -history_date"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a603",
+      "entity_id": "sensor.hallway_windows_open",
+      "has_entity_name": true,
+      "original_name": "Open",
+      "disabled_by_default": false,
+      "device_model": "WindowMonitor",
+      "source": "sensor.md §9 counter (split LC-R.5a-11)"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a604",
+      "entity_id": "sensor.hallway_windows_closed",
+      "has_entity_name": true,
+      "original_name": "Closed",
+      "disabled_by_default": true,
+      "device_model": "WindowMonitor",
+      "source": "sensor.md §9 counter (split LC-R.5a-11)"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a605",
+      "entity_id": "sensor.hallway_windows_tilted",
+      "has_entity_name": true,
+      "original_name": "Tilted",
+      "disabled_by_default": false,
+      "device_model": "WindowMonitor",
+      "source": "sensor.md §9 counter (split LC-R.5a-11)"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a606",
+      "entity_id": "sensor.hallway_windows_offline",
+      "has_entity_name": true,
+      "original_name": "Offline",
+      "disabled_by_default": true,
+      "device_model": "WindowMonitor",
+      "source": "sensor.md §9 counter (split LC-R.5a-11)"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a607",
+      "entity_id": "sensor.hallway_windows_locked",
+      "has_entity_name": true,
+      "original_name": "Locked",
+      "disabled_by_default": true,
+      "device_model": "WindowMonitor",
+      "source": "sensor.md §9 counter (split LC-R.5a-11)"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000a608",
+      "entity_id": "sensor.hallway_windows_unlocked",
+      "has_entity_name": true,
+      "original_name": "Unlocked",
+      "disabled_by_default": true,
+      "device_model": "WindowMonitor",
+      "source": "sensor.md §9 counter (split LC-R.5a-11)"
     },
     {
       "domain": "sensor",
@@ -491,6 +561,176 @@
       "disabled_by_default": false,
       "device_model": "Meter",
       "source": "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab03",
+      "entity_id": "sensor.hallway_ventilation_indoor_temperature",
+      "has_entity_name": true,
+      "original_name": "Indoor temperature",
+      "disabled_by_default": false,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab04",
+      "entity_id": "sensor.hallway_ventilation_outdoor_temperature",
+      "has_entity_name": true,
+      "original_name": "Outdoor temperature",
+      "disabled_by_default": false,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab05",
+      "entity_id": "sensor.hallway_ventilation_target_temperature",
+      "has_entity_name": true,
+      "original_name": "Target temperature",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab06",
+      "entity_id": "sensor.hallway_ventilation_humidity",
+      "has_entity_name": true,
+      "original_name": "Humidity",
+      "disabled_by_default": false,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab07",
+      "entity_id": "sensor.hallway_ventilation_humidity_limit",
+      "has_entity_name": true,
+      "original_name": "Humidity limit",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab08",
+      "entity_id": "sensor.hallway_ventilation_air_quality",
+      "has_entity_name": true,
+      "original_name": "Air quality",
+      "disabled_by_default": false,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab09",
+      "entity_id": "sensor.hallway_ventilation_air_quality_limit",
+      "has_entity_name": true,
+      "original_name": "Air quality limit",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab0a",
+      "entity_id": "sensor.hallway_ventilation_presence_minimum",
+      "has_entity_name": true,
+      "original_name": "Presence minimum",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab0b",
+      "entity_id": "sensor.hallway_ventilation_presence_maximum",
+      "has_entity_name": true,
+      "original_name": "Presence maximum",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab0c",
+      "entity_id": "sensor.hallway_ventilation_absence_minimum",
+      "has_entity_name": true,
+      "original_name": "Absence minimum",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab0d",
+      "entity_id": "sensor.hallway_ventilation_absence_maximum",
+      "has_entity_name": true,
+      "original_name": "Absence maximum",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab0e",
+      "entity_id": "sensor.hallway_ventilation_frost_protection",
+      "has_entity_name": true,
+      "original_name": "Frost protection",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab0f",
+      "entity_id": "sensor.hallway_ventilation_override_end",
+      "has_entity_name": true,
+      "original_name": "Override end",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab10",
+      "entity_id": "sensor.hallway_ventilation_ventilation_reason",
+      "has_entity_name": true,
+      "original_name": "Ventilation reason",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab11",
+      "entity_id": "sensor.hallway_ventilation_airflow_mode",
+      "has_entity_name": true,
+      "original_name": "Airflow mode",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ab12",
+      "entity_id": "sensor.hallway_ventilation_service_message",
+      "has_entity_name": true,
+      "original_name": "Service message",
+      "disabled_by_default": true,
+      "device_model": "Ventilation",
+      "source": "sensor.md §2.8 ventilation reading"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ad04",
+      "entity_id": "sensor.hallway_house_alarm_tracker",
+      "has_entity_name": true,
+      "original_name": "Tracker",
+      "disabled_by_default": false,
+      "device_model": "Alarm",
+      "source": "sensor.md §4 nested tracker; storage-layout.md §3 <sub-control uuidAction>"
     },
     {
       "domain": "sensor",
@@ -531,6 +771,26 @@
       "disabled_by_default": false,
       "device_model": "InfoOnlyText",
       "source": "sensor.md §3 InfoOnlyText"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000ba01",
+      "entity_id": "sensor.hallway_event_log",
+      "has_entity_name": true,
+      "original_name": null,
+      "disabled_by_default": false,
+      "device_model": "Tracker",
+      "source": "sensor.md §4 Tracker"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000bb01",
+      "entity_id": "sensor.test_miniserver_system_status",
+      "has_entity_name": true,
+      "original_name": "System status",
+      "disabled_by_default": false,
+      "device_model": "Miniserver",
+      "source": "sensor.md §7 message-centre status (new, WP-B.11); storage-layout.md §3 <uuidAction>"
     },
     {
       "domain": "sensor",

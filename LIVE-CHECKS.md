@@ -224,6 +224,12 @@ everywhere.
   raw payload for the same list.
 - **Fail:** the payload is another shape (objects with names, device uuids, …) → parse
   it in the one tracker-entries helper so the sensor reads the intended value.
+- **WP-B.11 (2026-11-11):** the sensor reads the payload only through the library's
+  `tracker_entries`; the state is the entries joined with `, ` (bounded at 255
+  characters), `entries` and `count` are attributes, and an unreadable payload keeps the
+  previous list (`sensor.LoxoneTrackerSensor`). No JSON branch of its own. Owner, after
+  merge (read-only): push or wait for one tracker entry and compare the sensor's
+  `entries` attribute with the app's list, line by line.
 - **Result:** open.
 
 ### F#17. intercom: outputs, doorbell and mute (WP-6.3, #466)
@@ -338,6 +344,12 @@ everywhere.
 - **Confirmed meanwhile:** `lastcode`/`lasttag` are treated as credentials and are
   *not* published as state, attribute or event payload (the credential rule; no
   test exists yet — enforcement lands with `WP-B.16` and `WP-C.6`).
+- **WP-B.11 (2026-11-11), date half:** `-code_date` (named "Codes last changed") and
+  `-history_date` ("Last access") read Unix **milliseconds** through one named helper,
+  `sensor.nfc_date` over the library's `nfc_timestamp`, which accepts a number and a
+  date text; `lastuser` is the reader's unnamed main sensor. Owner, after merge
+  (read-only): authenticate once at a reader and check that "Last access" shows that
+  minute in 2026 (not 2065, not 1970) and "Codes last changed" does not move.
 - **Result:** open.
 
 ### F#22. light: LightsceneRGB colour authority, write commands and scene shape (WP-6.10, PS-27)
@@ -389,6 +401,11 @@ everywhere.
   as `InfoOnlyAnalog`).
 - **Fail:** a firmware does publish them → keep the path and record the firmware
   version and the value format.
+- **WP-B.11 (2026-11-11):** the path is kept **guarded**: rows for `illuminance` and
+  `noise` exist, and a sensor is built only for a detector whose `states` map advertises
+  that state (lux → illuminance, dB → sound pressure, both measurement, keyed by the state
+  uuid, on the detector's device). No test asserts that any real block has them; the
+  docs do not present them as a feature.
 - **Result:** open.
 
 ### F#24. binary_sensor: `WindowMonitor` decoding (#524)
@@ -409,6 +426,12 @@ everywhere.
   tilted and open, `Lock` is on while unlocked or open.
 - **Fail:** change the decoding in the position parse and the lock parse (one place
   each).
+- **WP-B.11 (2026-11-11):** the position sensor `<contact uuid>-state` decodes through
+  the library's `parse_window_states` / `window_position` only: 4 open, 2 tilted, any other
+  set bit closed, 0 offline (the contact is unavailable, as is a contact beyond the end of
+  the list). A contact is reported by the first monitor that lists it and skipped when its
+  uuid is a `Jalousie`/`Gate`/`Window` control (`window_contacts.monitored_contacts`,
+  shared with WP-B.13).
 - **Result:** open.
 
 ### F#25. sensor: `TextState` icon payload (#529)
@@ -423,6 +446,8 @@ everywhere.
   and color attributes.
 - **Pass:** both follow the Loxone app.
 - **Fail:** adjust the parser.
+- **WP-B.11 (2026-11-11):** `loxone_icon` and `color` are attributes of the status
+  sensor through the library's `text_state_icon_and_color`; never the entity icon.
 - **Result:** open.
 
 ### F#26. climate: `IRoomControllerV2` override reasons 9–20 (upstream #530)
@@ -440,6 +465,10 @@ everywhere.
   compare the app's wording with the sensor state.
 - **Pass:** the slug matches the app's wording for the forced reason.
 - **Fail:** remap the code in the one table.
+- **WP-B.11 (2026-11-11):** the override-reason sensor maps codes 0-20 through the
+  library's `override_reason` slugs (hyphens as underscores) to translated states; any
+  other code is Home Assistant's unknown, no option is named `unknown`
+  (`sensor.OVERRIDE_REASONS`, the one table).
 - **Result:** open.
 
 ### F#28. system: control locks (`jLocked`)
@@ -1014,6 +1043,10 @@ grep for the id, do not assume a missing number means a missing row.
   the registry (one table, no code branches) and record the corrected rule here.
 - **Why it matters:** a wrong device class breaks the energy dashboard and long-term
   statistics.
+- **WP-B.11 (2026-11-11):** the word lists live in one module, `units.py`
+  (`COUNTER_WORDS`, `HUMIDITY_WORDS`, `BATTERY_WORDS`, `CO2_WORDS`), matched on whole words
+  of the control's name and category; the message centre's state is the library's
+  `message_center_summary` bucket and the counts are attributes.
 - **Result:** open.
 
 ### LC-R.5a-11. naming, model labels and enabled-by-default: the bundle
@@ -1039,6 +1072,11 @@ grep for the id, do not assume a missing number means a missing row.
   platform's default flag.
 - **Why it matters:** names are the only part of the integration the owner reads every
   day, and the takeover cannot fix a name the owner dislikes later without work.
+- **WP-B.11 (2026-11-11), sensors:** window counters `open`/`tilted` enabled,
+  `closed`/`locked`/`unlocked` disabled, `offline` disabled and diagnostic; the ventilation
+  limits, target and frost temperatures, override end, reason, airflow mode and service
+  message disabled and diagnostic; the NFC device state and the hub keep-alive disabled.
+  Names: "Codes last changed" (the `-code_date` sensor), "Comfort temperature (cool)".
 - **Result:** open — the first build's entity list is the review artefact.
 
 ### LC-R.5a-15. climate: fallback temperature span when the structure file gives none
@@ -1538,6 +1576,11 @@ library's own. Check the repository before reading an id.
   state plus a flags attribute is right.
 - **Fail:** the other bits carry the useful signal → the state becomes the
   flag sensor instead.
+- **WP-B.11 (2026-11-11):** `sensor.nfc_device_state` decodes bit 0 to `online`/
+  `offline` and bits 1-2 to the translated `flags` attribute (`dummy`,
+  `nfc_unavailable`); a negative, fractional or non-numeric value is no information. The
+  sensor is disabled by default and diagnostic. Owner, after merge (read-only): enable it
+  on one reader and note the raw values over a day (the `flags` attribute).
 - **Result:** open.
 
 ### LC-I.F9-3. sensor: EnergyFlowMonitor — which nodes carry their own state
@@ -1582,6 +1625,9 @@ library's own. Check the repository before reading an id.
   `presence` is a real binary sensor.
 - **Fail:** only speed/mode arrive → the rows stay specced but create nothing,
   and `airQualityIndoor` loses its `carbon_dioxide` class if it is not ppm.
+- **WP-B.11 (2026-11-11):** a state the block does not advertise builds no sensor, so a
+  missing state is a missing card; `presence` stays a binary sensor (WP-B.13) and `speed`
+  the fan's (WP-B.10).
 - **Result:** open.
 
 ### LC-I.F9-6. sensor: energy prices — what a price format actually carries

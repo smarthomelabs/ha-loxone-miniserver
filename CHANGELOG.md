@@ -68,6 +68,15 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   the picker's own Kelvin range; a scene light (`LightsceneRGB`) switches on
   and off only until its colour command is known (`F#22`). A light shows what
   the Miniserver reports, never what it was asked for.
+- Options that switch entities off now clean up after themselves (WP-B.5
+  follow-up F1/F4). Turning the circuit-light option off removes the circuit
+  lights on the reload instead of leaving them behind as unavailable entries,
+  and a device is only created for a Loxone block that actually gets an
+  entity, so an intercom no longer appears as an empty device. For platform
+  authors: a registry row can now carry a parent-aware test and an
+  entry-option gate, and every entry is planned once, so its devices, its
+  entities and its list of unsupported blocks always agree ("Adding a
+  control type" in `docs/development.md`).
 - Covers (WP-B.8). Blinds, shutters and curtains (`Jalousie`), gates and
   garage doors (`Gate`) and motorised windows (`Window`) are covers. A
   blind's position and slats are shown the Home Assistant way round (100 is
@@ -114,6 +123,33 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   caused by presence, a window or load shedding; the presence toggles follow
   both permission bits, and an audio zone gets one only when its permission
   allows presence.
+- Sensors (WP-B.11; the energy blocks follow in WP-B.12). Virtual analog
+  values get their unit, device class, state class and display precision
+  from the format written in Loxone Config, through one table: a whole unit
+  token is matched, never a letter inside a label, a bare `°` follows the
+  Miniserver's temperature unit, an energy or volume value is a running total
+  only when its name says it is a meter or counter, and a text format carries
+  no numeric state class; -1 is a reading like any other. Text and status
+  blocks show their text, the status icon and colour as attributes. Room
+  controllers add comfort temperature, the new comfort temperature for
+  cooling and a translated override reason; a climate controller counts the
+  rooms asking for heat or cold; the window monitor shows each window's
+  position on the window's own device and its counters on the monitor; a
+  tracker shows its entries, also when it sits inside an alarm; a
+  ventilation unit shows its readings (temperatures, humidity, air quality,
+  limits, override end, reason, airflow mode, service message) as sensors
+  of its own, the less used ones disabled. The NFC reader shows who
+  authenticated last, when its codes were last changed, when it was last
+  used and, disabled by default, its device state decoded as a bitmap
+  (online/offline plus flags such as "NFC unavailable"); codes, tags and the
+  reader's event text never reach a state, attribute, event or log line.
+  The Miniserver itself shows its notification text, the message centre's
+  most severe open entry (fetched once each time the Miniserver says the
+  entries changed, never on a timer), its firmware, messages in and out per
+  minute and, disabled by default, the last keep-alive reply. A presence
+  detector's illuminance or noise sensor is created only when the block
+  actually advertises such a state, which no known block does (`F#23`): the
+  path is kept guarded so a taken-over sensor survives, it is not a feature.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test

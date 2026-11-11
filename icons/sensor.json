@@ -1,1 +1,38 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "airflow_mode": { "default": "mdi:fan" },
+      "closed_count": { "default": "mdi:window-closed-variant" },
+      "code_date": { "default": "mdi:calendar-edit" },
+      "device_state": {
+        "default": "mdi:nfc-variant",
+        "state": { "offline": "mdi:nfc-variant-off" }
+      },
+      "firmware_version": { "default": "mdi:chip" },
+      "history_date": { "default": "mdi:account-clock" },
+      "last_state_message": { "default": "mdi:heart-pulse" },
+      "locked_count": { "default": "mdi:lock" },
+      "messages_in": { "default": "mdi:download" },
+      "messages_out": { "default": "mdi:upload" },
+      "notification": { "default": "mdi:message-text" },
+      "offline_count": { "default": "mdi:lan-disconnect" },
+      "open_count": { "default": "mdi:window-open-variant" },
+      "override_reason": { "default": "mdi:thermostat" },
+      "service_message": {
+        "default": "mdi:information",
+        "state": { "error": "mdi:alert-circle", "warning": "mdi:alert" }
+      },
+      "system_status": {
+        "default": "mdi:information",
+        "state": { "critical": "mdi:alert-circle", "error": "mdi:alert-circle", "warning": "mdi:alert" }
+      },
+      "tilted_count": { "default": "mdi:window-open" },
+      "unlocked_count": { "default": "mdi:lock-open-variant" },
+      "ventilation_reason": { "default": "mdi:fan-clock" },
+      "window_position": {
+        "default": "mdi:window-closed-variant",
+        "state": { "open": "mdi:window-open-variant", "tilted": "mdi:window-open" }
+      }
+    }
+  }
+}

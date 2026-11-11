@@ -77,7 +77,7 @@ from .exceptions import (
     FirmwareUnsupportedError,
     UnknownEntryVersionError,
 )
-from .platform_setup import device_controls, plan_entities
+from .platform_setup import async_remove_unplanned, plan_entry
 from .runtime import (
     LoxoneConfigEntry,
     LoxoneRuntime,
@@ -139,10 +139,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             hub_device_id=hub.id,
             serial=probe.serial,
             unsubs=[unsubscribe],
+            plan=plan_entry(hass, entry, structure),
         )
         events.runtime = runtime
         entry.runtime_data = runtime
-        await async_setup_control_devices(hass, entry, device_controls(plan_entities(structure)))
+        async_remove_unplanned(hass, entry, runtime.plan)
+        await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         forwarded = True
         await dynamic.async_watch_structure(hass, entry)

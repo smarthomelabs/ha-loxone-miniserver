@@ -119,10 +119,21 @@ RULES: tuple[Rule, ...] = (
         "switch.md §1 comfort override (name: B.5 placeholder); storage-layout.md §3 _override",
     ),
     Rule("IRoomControllerV2", "sensor", "{state:comfortTemperature}", "Comfort temperature", "sensor.md §5"),
+    Rule(
+        "IRoomControllerV2",
+        "sensor",
+        "{state:comfortTemperatureCool}",
+        "Comfort temperature (cool)",
+        "sensor.md §5 (new row, WP-B.11)",
+    ),
     Rule("IRoomControllerV2", "sensor", "{state:overrideReason}", "Override reason", "sensor.md §5"),
     Rule("NfcCodeTouch", "sensor", "{uuidAction}", None, "sensor.md §6 Last user"),
     Rule(
-        "NfcCodeTouch", "sensor", "{uuidAction}-code_date", "Code date", "sensor.md §6; storage-layout.md §3 -code_date"
+        "NfcCodeTouch",
+        "sensor",
+        "{uuidAction}-code_date",
+        "Codes last changed",
+        "sensor.md §6 (the name says what it timestamps, WP-B.11); storage-layout.md §3 -code_date",
     ),
     Rule(
         "NfcCodeTouch",
@@ -136,7 +147,8 @@ RULES: tuple[Rule, ...] = (
         "sensor",
         "{uuidAction}-device_state",
         "Device state",
-        "sensor.md §6; storage-layout.md §3 -device_state",
+        "sensor.md §6 (diagnostic, disabled by default); storage-layout.md §3 -device_state",
+        enabled=False,
     ),
     Rule(
         "WindowMonitor",
@@ -237,6 +249,169 @@ RULES: tuple[Rule, ...] = (
     Rule(
         "Meter", "sensor", "{state:total}", "Total", "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>"
     ),
+    Rule("WindowMonitor", "sensor", "{state:numOpen}", "Open", "sensor.md §9 counter (split LC-R.5a-11)", enabled=True),
+    Rule(
+        "WindowMonitor",
+        "sensor",
+        "{state:numTilted}",
+        "Tilted",
+        "sensor.md §9 counter (split LC-R.5a-11)",
+        enabled=True,
+    ),
+    Rule(
+        "WindowMonitor",
+        "sensor",
+        "{state:numClosed}",
+        "Closed",
+        "sensor.md §9 counter (split LC-R.5a-11)",
+        enabled=False,
+    ),
+    Rule(
+        "WindowMonitor",
+        "sensor",
+        "{state:numLocked}",
+        "Locked",
+        "sensor.md §9 counter (split LC-R.5a-11)",
+        enabled=False,
+    ),
+    Rule(
+        "WindowMonitor",
+        "sensor",
+        "{state:numUnlocked}",
+        "Unlocked",
+        "sensor.md §9 counter (split LC-R.5a-11)",
+        enabled=False,
+    ),
+    Rule(
+        "WindowMonitor",
+        "sensor",
+        "{state:numOffline}",
+        "Offline",
+        "sensor.md §9 counter (split LC-R.5a-11)",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:temperatureIndoor}",
+        "Indoor temperature",
+        "sensor.md §2.8 ventilation reading",
+        enabled=True,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:temperatureOutdoor}",
+        "Outdoor temperature",
+        "sensor.md §2.8 ventilation reading",
+        enabled=True,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:temperatureTarget}",
+        "Target temperature",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:humidityIndoor}",
+        "Humidity",
+        "sensor.md §2.8 ventilation reading",
+        enabled=True,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:humidityMax}",
+        "Humidity limit",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:airQualityIndoor}",
+        "Air quality",
+        "sensor.md §2.8 ventilation reading",
+        enabled=True,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:airQualityMax}",
+        "Air quality limit",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:presenceMin}",
+        "Presence minimum",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:presenceMax}",
+        "Presence maximum",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:absenceMin}",
+        "Absence minimum",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:absenceMax}",
+        "Absence maximum",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:frostTemp}",
+        "Frost protection",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:overwriteUntil}",
+        "Override end",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:ventReason}",
+        "Ventilation reason",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule("Ventilation", "sensor", "{state:mode}", "Airflow mode", "sensor.md §2.8 ventilation reading", enabled=False),
+    Rule(
+        "Ventilation",
+        "sensor",
+        "{state:controlInfo}",
+        "Service message",
+        "sensor.md §2.8 ventilation reading",
+        enabled=False,
+    ),
+    Rule("Tracker", "sensor", "{uuidAction}", None, "sensor.md §4 Tracker"),
 )
 
 #: A lighting-controller circuit (``light.md`` §1: ``Dimmer``, ``EIBDimmer``,
@@ -244,6 +419,10 @@ RULES: tuple[Rule, ...] = (
 #: controller's device, named after itself with the controller's name stripped.
 CIRCUIT_SOURCE = "light.md §1 circuit (I-D1: the controller's device); storage-layout.md §3 <sub-control uuidAction>"
 MOOD_SOURCE = "scene.md §2; storage-layout.md §3 <uuidAction>-<moodId>"
+#: A tracker nested under another control (an alarm's sensor list): its own ``uuidAction``,
+#: on the parent's device, named after itself with the parent's name stripped.
+NESTED_TRACKER_SOURCE = "sensor.md §4 nested tracker; storage-layout.md §3 <sub-control uuidAction>"
+MESSAGE_CENTER_SOURCE = "sensor.md §7 message-centre status (new, WP-B.11); storage-layout.md §3 <uuidAction>"
 
 #: The hub's frozen diagnostics (``sensor.md`` §8; ``storage-layout.md`` §3).
 HUB_RULES: tuple[tuple[str, str, str, str, bool], ...] = (
@@ -321,6 +500,7 @@ def build(document: dict[str, Any]) -> list[dict[str, Any]]:
                         enabled=rule.enabled,
                     )
                 )
+        records += _nested_trackers(control, room)
         if control["type"] == "LightControllerV2":
             for circuit in control.get("subControls", {}).values():
                 name = _strip(circuit["name"], control["name"])
@@ -347,9 +527,30 @@ def build(document: dict[str, Any]) -> list[dict[str, Any]]:
                 "sensor", notifications, hub, "Notification", "Miniserver", "sensor.md §8; storage-layout.md §3 note"
             )
         )
+    records += [
+        _record("sensor", block["uuidAction"], hub, "System status", "Miniserver", MESSAGE_CENTER_SOURCE)
+        for block in (document.get("messageCenter") or {}).values()
+    ]
     for domain, uid, name, source, enabled in HUB_RULES:
         records.append(_record(domain, uid, hub, name, "Miniserver", source, enabled=enabled))
     return sorted(records, key=lambda record: (record["domain"], record["unique_id"]))
+
+
+def _nested_trackers(control: dict[str, Any], room: str | None) -> list[dict[str, Any]]:
+    """A tracker sub-control (``sensor.md`` §4): its own id, on the parent's device, its name stripped."""
+    return [
+        _record(
+            "sensor",
+            nested["uuidAction"],
+            control["name"],
+            _strip(nested["name"], control["name"]),
+            control["type"],
+            NESTED_TRACKER_SOURCE,
+            area=room,
+        )
+        for nested in control.get("subControls", {}).values()
+        if nested.get("type") == "Tracker"
+    ]
 
 
 def _mood_list(control: dict[str, Any]) -> str:

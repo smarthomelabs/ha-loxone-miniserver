@@ -63,7 +63,7 @@ Open the entry's **Configure** button. The options are split into two pages; sav
 
 | Option | Default | Meaning |
 |---|---|---|
-| One light per lighting-controller circuit | off | Also create a light for every circuit of a lighting controller. |
+| One light per lighting-controller circuit | off | Also create a light for every circuit of a lighting controller. Turning it off again removes those lights. |
 | Scenes for lighting moods | on | Create a scene for every mood of a lighting controller. |
 | Code format of secured alarms | Text | What a secured alarm asks for: any text, or digits only. |
 | Operating mode for "auto" | Automatic, heating and cooling | The automatic mode a room controller switches to when set to *auto* in Home Assistant. |
@@ -88,7 +88,7 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 | cover | Blinds, shutters and curtains (`Jalousie`: position, slats on blinds only, open/close/stop), gates and garage doors (`Gate`: open/close/stop; the position is shown but cannot be set until a live check confirms the gate's position command), and motorised windows (`Window`: position, open/close/stop). |
 | climate | TODO (WP-B.9) |
 | fan | Ventilation (`Ventilation`): the reported speed; setting a speed starts a timed override in the current airflow mode that returns to automatic after the ventilation override duration (options); presets "Automatic" plus the ventilation's own timer profiles from Loxone Config. No on/off until a live check confirms a durable stop (`LC-R.5a-3`); the presence input is a binary sensor and the readings are sensors. |
-| sensor | TODO (WP-B.11; energy model WP-B.12) |
+| sensor | Virtual analog and text values (`InfoOnlyAnalog`, `InfoOnlyText`) with unit and class from the Loxone format, status blocks (`TextState`), room-controller comfort temperatures and override reason (`IRoomControllerV2`), the climate controller's demand (`ClimateController`), window positions and window-monitor counters (`WindowMonitor`), tracker entries (`Tracker`), ventilation readings (`Ventilation`), the NFC reader's last user, code date, last access and device state (`NfcCodeTouch`), and the Miniserver's notification text, message-centre status, firmware and traffic. Energy blocks: WP-B.12. |
 | binary_sensor | TODO (WP-B.13) |
 | switch | Switches (`Switch`), timed switches (`TimedSwitch`: a stairwell timer turns on with its impulse, a comfort timer permanently, the remaining and configured time as attributes), an intercom's mute (`IntercomV2`), and three configuration toggles: a room controller's comfort override (`IRoomControllerV2`), a lighting controller's presence detection (`LightControllerV2`) and an audio zone's presence simulation (`AudioZoneV2`, only when the zone allows presence). |
 | button | TODO (WP-B.15) |
