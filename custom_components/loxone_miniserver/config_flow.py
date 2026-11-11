@@ -204,9 +204,9 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         not answer it the way a Miniserver does.
         """
         ip = discovery_info.ip
-        if (known := self._entry_with_serial(discovery_info.macaddress)) is not None:
-            # Always aborts: the serial is configured (already_configured).
-            await self._async_claim_serial(str(known.unique_id), updates=_host_updates(known, ip))
+        if self._entry_with_serial(discovery_info.macaddress) is not None:
+            # Always aborts (already_configured), after the host update.
+            await self._async_claim_serial(discovery_info.macaddress, discovered_host=ip)
         try:
             probe, _ = await HttpApi(
                 async_get_clientsession(self.hass),
@@ -217,11 +217,7 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             ).probe_api_key()
         except LoxoneError:
             return self.async_abort(reason="not_loxone_miniserver")
-        known = self._entry_with_serial(probe.serial)
-        await self._async_claim_serial(
-            probe.serial if known is None else str(known.unique_id),
-            updates=None if known is None else _host_updates(known, ip),
-        )
+        await self._async_claim_serial(probe.serial, discovered_host=ip)
         self._discovered_host = ip
         # Host and serial only: the Miniserver's name needs an authenticated structure read.
         self.context["title_placeholders"] = {"host": ip, "serial": probe.serial}
@@ -311,14 +307,15 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
                 return entry
         return None
 
-    async def _async_claim_serial(self, serial: str, *, updates: dict[str, Any] | None = None) -> None:
+    async def _async_claim_serial(self, serial: str, *, discovered_host: str | None = None) -> None:
         """Make *serial* the flow's unique id and abort on a conflict — the one place it is set.
 
-        A user or discovery flow aborts ``already_configured`` for a known
-        serial (with *updates* written to that entry first); a reauth or
-        reconfigure flow aborts ``unique_id_mismatch`` when the serial is not
-        the entry's own. A stored unique id is never re-spelt: a serial that
-        names the flow's entry in another spelling is claimed in the stored one.
+        A stored unique id is never re-spelt: a serial that names a configured
+        entry in another spelling (:mod:`.serial`) is claimed in the stored one.
+        A user or discovery flow then aborts ``already_configured`` for a known
+        serial — after writing *discovered_host* to that entry where
+        :func:`_host_updates` allows it; a reauth or reconfigure flow aborts
+        ``unique_id_mismatch`` when the serial is not its entry's own.
         """
         if self.source in (SOURCE_REAUTH, SOURCE_RECONFIGURE):
             entry = self._get_reauth_entry() if self.source == SOURCE_REAUTH else self._get_reconfigure_entry()
@@ -326,7 +323,9 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(stored if same_serial(stored, serial) else serial, raise_on_progress=False)
             self._abort_if_unique_id_mismatch()
             return
-        await self.async_set_unique_id(serial)
+        known = self._entry_with_serial(serial)
+        updates = _host_updates(known, discovered_host) if known is not None and discovered_host else None
+        await self.async_set_unique_id(serial if known is None else known.unique_id)
         self._abort_if_unique_id_configured(updates=updates)
 
     async def _async_validate(
@@ -436,15 +435,14 @@ def _without_token(data: Mapping[str, Any]) -> dict[str, Any]:
 def _library_error_key(err: LoxoneError) -> str:
     """Return the flow error for a library refusal, the specific class before its parent (contract §Errors).
 
-    An unusable address is the configuration-class refusal ``url-*``
-    (aioloxone ``transport.md`` §2.1); a firmware below the library's floor is
-    an answer the user can act on, not a connection problem.
+    A firmware below the library's floor is an answer the user can act on, not
+    a connection problem. (An unusable host never reaches the library: the
+    address is built by :func:`~.devices.miniserver_url` first, whose refusal is
+    ``invalid_host``.)
     """
     for kind, key in _AUTH_ERROR_KEYS:
         if isinstance(err, kind):
             return key
-    if isinstance(err, LoxoneConnectionError) and (err.reason or "").startswith("url-"):
-        return "invalid_host"
     if isinstance(err, LoxoneUnsupportedError) and err.reason == FIRMWARE_BELOW_FLOOR:
         return "firmware_unsupported"
     return "cannot_connect"
