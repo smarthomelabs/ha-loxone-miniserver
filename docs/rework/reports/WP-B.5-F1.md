@@ -121,8 +121,16 @@ From the B.25 prompt, its "Deliverables" and `foundation.md` §1.3:
 - **Re-planning on `StructureChanged`** (call `plan_entry`, assign `runtime.plan`,
   sweep). The hook is ready; the call is B.25's.
 - **The area record store** keeps the device id of a device this sweep removed.
-  That is harmless, because a recreated device gets a new id. Pruning the store
-  belongs with B.25's ownership of it.
+  That is harmless: Home Assistant 2026.11 keeps a `DeletedDeviceEntry`, and
+  `DeletedDeviceEntry.to_device_entry` restores the device's **id**, `area_id`,
+  `name_by_user`, labels and `disabled_by` when it is recreated, so the record
+  still matches. (Round 1 claimed a recreated device gets a new id; that was
+  wrong, the conclusion holds.) No pruning is needed.
+- **Round 2:** the sweep now acts on option-switched-off rows
+  (`Unplanned.NOT_WANTED`) only. Excluded rows (masters), read-only controls and
+  refused ids never remove a registry entry, so a legacy entity a takeover
+  moved here for any of those reasons survives until C.3/C.4 and B.25 decide
+  (see §9).
 - **Open question for C.3/C.4:** should the option sweep honour the K-17 takeover
   exemption too?
   - Today the takeover carries `generate_lightcontroller_subcontrols` and
@@ -192,3 +200,47 @@ No new protocol claim and no new live check.
   option-off house would become an "unsupported control" sensor.
 - **Owner question.** Confirm decision 1: an option-gated control (circuits off,
   later scenes off, B.26's own exclusions) is **not** listed as unsupported.
+
+## 9. Round 2 (review `F1-review.md`, CHANGES 1-5)
+
+Merged `main` `9c27a9d` (B.14 switch, B.8 cover) into the branch, with a
+merge commit and no rebase. Library `main` is still `4c2478b`, and step 0 is green.
+
+| Review item | Fix |
+|---|---|
+| 1. Narrow the F4 sweep (R-1, K-17) | `PlannedEntity.reason` is an `Unplanned` value: `EXCLUDED`, `NOT_WANTED`, `READ_ONLY` or `REFUSED`, defaulting to `None`. `async_remove_unplanned` acts on `NOT_WANTED` only. The masters moved out of `wanted` into a new optional field `ControlSchema.exclude(control, parent)` (`light.is_master`, which guards against a missing parent). `wanted_circuit` is now the option alone. One test per reason. |
+| 2. Data-loss guards | R1: `test_the_sweep_keeps_a_device_that_still_carries_an_entity[disabled]`, which checks that the device and its disabled rider both survive. R6: `registry.is_unmatched` is now the one rule, used by both `unmatched_controls` and the plan; `test_a_control_that_is_not_visualised_is_never_unmatched` covers it. |
+| 3. Platform-robust light test | Merge resolution: the plan test's device assertions are scoped to `device_controls(plan.for_platform(Platform.LIGHT))`. `test_registry` is parent-aware, with `cover + light + switch` and `matched == lights \| switches`. CHANGELOG keeps all entries. Re-running `build_strings.py` changed nothing. |
+| 4. Report §4 | Corrected. HA restores a recreated device's id and area through `DeletedDeviceEntry.to_device_entry`, so no pruning is needed. |
+| 5. Optional | `is_master` is guarded against `parent is None`. `claim_unique_id` documents that it runs on every re-plan, so it must be idempotent (for C.4). Tests added for R2, R4 and R8. |
+
+**API delta in round 2** (all optional and backward compatible):
+- `ControlSchema.exclude` and `ControlSchema.excludes(control, parent)`;
+- `registry.is_unmatched(control, applying)`;
+- `platform_setup.Unplanned` and `PlannedEntity.reason`.
+
+Masters now count as `EXCLUDED`, not as not-wanted. This matters for B.7 and
+B.26: put option gates in `wanted` and structural "never through this row" cases
+in `exclude`.
+
+**Mutations, round 2.** Each was applied to production code and run against the
+light, registry and parity suites. All are killed.
+
+| # | Mutation | Killed by |
+|---|---|---|
+| R1 | sweep ignores disabled entities | `test_the_sweep_keeps_a_device_that_still_carries_an_entity[disabled]` (`prove_nonvacuous.sh`: non-vacuous) |
+| R2 | `- kept` dropped | `test_a_device_another_row_now_plans_is_not_swept` |
+| R4 | `- planned` dropped | `test_a_key_another_row_still_plans_is_not_swept` |
+| R6 | unmatched ignores `visualised` | `test_a_control_that_is_not_visualised_is_never_unmatched` (`prove_nonvacuous.sh`: non-vacuous) |
+| R8 | sweep matches the unique id only | `test_the_sweep_judges_domain_and_unique_id_together` |
+| S1 | sweep acts on every reason | `test_the_sweep_acts_on_switched_off_rows_only[excluded/read_only/refused]` (`prove_nonvacuous.sh`: non-vacuous) |
+| S2 | the circuit rows lose `exclude` | 5 light tests and the snapshot |
+| S3 | an excluded row is reported as `NOT_WANTED` | the light plan test `[on/off]` and `[excluded]` |
+
+R3 (drop `platform == DOMAIN`) and R5 (masters checked by `uuid` only, a gap that
+predates B.6) are still not pinned; the reviewer rated both low.
+
+**Owner question, extended.** Excluded rows (masters), read-only controls and
+refused ids no longer remove anything. Should B.25 or C.3/C.4 ever remove a legacy
+entry for those reasons, once `takeover_review` is resolved? `foundation.md` §1.3
+has no rule for it today.
