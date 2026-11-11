@@ -274,3 +274,77 @@ The xfail of finding 1 is its own proof: under `--runxfail` it fails today
 | `pytest-ha202611` (Home Assistant 2026.11.0, no install) | 200 passed, 18 skipped, 1 xfailed |
 | entry and runtime suites, 3 repeats | 49 passed, 1 xfailed each time (no flakes) |
 | hassfest | not run: Docker is not running |
+
+## Round 3: the setup-401 grace window (library `ee37853`, WP-A.7b)
+
+The library merged the owner ruling of 2026-11-11. With a stored token,
+`connect()` now judges a 401 against the same §7.5 line as the supervisor
+(≥ 5 failures **and** ≥ 300 s), using a caller-owned
+`aioloxone.transport.AuthFailureLedger`. Below the line it raises
+`LoxoneConnectionError(code=401)`. Crossing the line raises
+`LoxoneInvalidCredentialsError` once, and a success clears the ledger. The
+library worktree moved to `ee37853`, and step 0 was re-run (OK).
+
+### What changed
+
+- `runtime.py`: one `AuthFailureLedger` per config entry for the entry's
+  lifetime, under the typed key `AUTH_FAILURES =
+  HassKey("loxone_miniserver_auth_failures")`, keyed by entry id.
+  `auth_failure_ledger(hass, entry_id)` creates the ledger on first use, and
+  `drop_auth_failure_ledger` removes it.
+  - It cannot live on `runtime_data`, because that exists only after a
+    successful setup, and the count has to survive the failed ones.
+  - It is deliberately **not** `hass.data[DOMAIN]`. AGENTS.md and the gated
+    `runtime-data` check (`test_no_hass_data_domain`) forbid that key, and the
+    check still passes. `DOMAIN` is still absent from `hass.data`.
+- `entry.py`: `_build_session` passes the entry's ledger to every
+  `MiniserverClient` it builds, both the setup session and the revoke session
+  at removal. `async_remove_entry` drops the ledger, including when there is
+  no token to revoke.
+- The setup error mapping is unchanged, as instructed. `LoxoneConnectionError`
+  already mapped to `ConfigEntryNotReady` (`cannot_connect`), and
+  `LoxoneInvalidCredentialsError` to `ConfigEntryAuthFailed` (`invalid_auth`,
+  reauth). **Review finding 1 is closed.**
+
+### Tests
+
+All four are in `tests/test_entry.py`.
+
+| Test | What it pins |
+|---|---|
+| `test_setup_time_transient_401_with_a_stored_token_does_not_start_reauth` | The strict xfail marker is removed. One refused setup pass ends in `SETUP_RETRY` (`cannot_connect`), with no reauth flow and a ledger at 1 failure |
+| `test_setup_401s_cross_the_line_across_retries_and_reauth_once` | The same entry goes through 4 refused attempts (`SETUP_RETRY`, no reauth). The first failure's reading is then moved back by 301 s, and the 5th attempt ends in `SETUP_ERROR` (`invalid_auth`) with exactly one reauth flow; the ledger is empty again. The 300 s are simulated through the ledger's own reading, because the readings are the event loop's monotonic clock, which a test cannot advance |
+| `test_successful_setup_after_401s_resets_the_window` | After 2 refused attempts the 401s stop. The setup loads, the ledger is the same object and is empty (`failures == 0`, `first_failure is None`), and there is no reauth |
+| `test_removing_the_entry_drops_its_401_ledger` | The ledger survives an unload (same object) and is gone after removal |
+
+### Non-vacuity (round 3)
+
+Each proof was run with `prove_nonvacuous.sh` on the committed tree: the
+mutation fails the test, and the clean tree passes.
+
+| Mutation | Test that failed |
+|---|---|
+| the ledger is not passed (`auth_failures=None`) | `test_setup_401s_cross_the_line_across_retries_and_reauth_once` |
+| a fresh ledger per setup | `test_setup_401s_cross_the_line_across_retries_and_reauth_once` |
+| the ledger is not passed | `test_successful_setup_after_401s_resets_the_window` |
+| the ledger is not dropped on removal | `test_removing_the_entry_drops_its_401_ledger` |
+
+### Verification (round 3)
+
+| Command | Result |
+|---|---|
+| `scripts/check-aioloxone-ref.sh` | OK, `ee37853` == library `main` |
+| `uv sync --frozen` | OK |
+| `uv run --frozen pytest -q` | **204 passed, 18 skipped**, no xfail left |
+| `ruff check .` / `ruff format --check .` | clean |
+| `mypy` | no issues in 36 files |
+| `build_strings.py --check` | up to date |
+| `check_coverage.py --report` | pass: every module 100 % except `entry.py` 99.44 % |
+| `prek run --all-files` | all hooks pass |
+| `pytest-ha202611` (Home Assistant 2026.11.0, no install) | 204 passed, 18 skipped |
+| `tests/test_entry.py`, 2 repeats | 33 passed each time |
+| hassfest | not run: Docker is not running |
+
+Still open from round 2 as library follow-ups: finding 7 (name or export the
+`firmware-below-floor` reason), finding 8 (the supervisor's own reconnect log
+lines) and finding 9 (a lighter kill path).
