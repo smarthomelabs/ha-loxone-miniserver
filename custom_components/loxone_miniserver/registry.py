@@ -10,15 +10,30 @@ branch here (``docs/development.md`` "Adding a control type").
 
 Rows match the library's typed control classes (``aioloxone.controls``), never a
 raw structure dict; ``control.type`` is the Loxone type string verbatim.
+
+A row answers two questions (WP-B.5 follow-up F1):
+
+* **Does it apply?** (:meth:`ControlSchema.matches`) — the structure alone
+  decides: the type, the sub-control flag, the ``predicate`` on the control and
+  the ``parent_predicate`` on the control and its parent. A control no row
+  applies to is *unmatched*, B.26's "unsupported" input.
+* **Is it wanted on this entry?** (:meth:`ControlSchema.wanted_by`) — the
+  entry's options decide (``generate_lightcontroller_subcontrols``,
+  ``generate_scenes``, …). A row that applies but is not wanted builds nothing,
+  and its control is **not** unmatched: the type is supported, the owner
+  switched it off.
+
+The entry-level plan built from both answers is
+:func:`.platform_setup.plan_entry`; every consumer reads that one plan.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Mapping
 
     from aioloxone.structure import Control, Structure
     from homeassistant.const import Platform
@@ -39,6 +54,14 @@ class ControlSchema:
             ``None`` matches every control of the listed types.
         sub_controls: Whether a sub-control (``control.parent`` set) of a
             listed type matches too; top-level controls always do.
+        parent_predicate: A structural test that also sees the control's parent
+            (``None`` for a top-level control, or when the structure has no
+            such parent): ``(control, parent) -> bool``. A control it refuses
+            is not matched, so it is unmatched unless another row applies.
+        wanted: An entry-aware gate, ``(control, parent, options) -> bool``,
+            read with the entry's ``options``; ``None`` is always wanted. A
+            control it refuses still matches (it is supported, not unmatched)
+            but gets no entity, and no device unless another row builds one.
     """
 
     control_types: frozenset[str]
@@ -47,14 +70,33 @@ class ControlSchema:
     entity_cls: type[LoxoneEntity]
     predicate: Callable[[Control], bool] | None = None
     sub_controls: bool = False
+    parent_predicate: Callable[[Control, Control | None], bool] | None = None
+    wanted: Callable[[Control, Control | None, Mapping[str, Any]], bool] | None = None
 
-    def matches(self, control: Control) -> bool:
-        """Whether this row builds an entity for ``control``."""
+    def matches(self, control: Control, parent: Control | None = None) -> bool:
+        """Whether this row applies to ``control`` (whose parent control is ``parent``).
+
+        The structure alone decides; the entry's options do not
+        (:meth:`wanted_by`). Pass the parent for a sub-control
+        (:func:`parent_of`): a row with a ``parent_predicate`` sees ``None``
+        otherwise.
+        """
         if control.type not in self.control_types:
             return False
         if control.parent is not None and not self.sub_controls:
             return False
-        return self.predicate is None or self.predicate(control)
+        if self.predicate is not None and not self.predicate(control):
+            return False
+        return self.parent_predicate is None or self.parent_predicate(control, parent)
+
+    def wanted_by(self, control: Control, parent: Control | None, options: Mapping[str, Any]) -> bool:
+        """Whether the entry's ``options`` want this row's entity for ``control`` (``None`` gate: yes)."""
+        return self.wanted is None or self.wanted(control, parent, options)
+
+
+def parent_of(control: Control, structure: Structure) -> Control | None:
+    """Return ``control``'s parent control, or ``None`` (top level, or a parent the structure lacks)."""
+    return None if control.parent is None else structure.all_controls.get(control.parent)
 
 
 def all_schemas() -> tuple[ControlSchema, ...]:
@@ -74,22 +116,27 @@ def all_schemas() -> tuple[ControlSchema, ...]:
     return tuple(rows)
 
 
-def schemas_for(control: Control, schemas: Iterable[ControlSchema] | None = None) -> list[ControlSchema]:
-    """Return the rows that build an entity for ``control`` (all registered rows by default)."""
-    return [schema for schema in (all_schemas() if schemas is None else schemas) if schema.matches(control)]
+def schemas_for(
+    control: Control, schemas: Iterable[ControlSchema] | None = None, *, parent: Control | None = None
+) -> list[ControlSchema]:
+    """Return the rows that apply to ``control`` (all registered rows by default; options not read)."""
+    return [schema for schema in (all_schemas() if schemas is None else schemas) if schema.matches(control, parent)]
 
 
 def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | None = None) -> list[Control]:
-    """Every visualised control (sub-controls included) that no row matches — B.26's input.
+    """Every visualised control (sub-controls included) that no row applies to — B.26's input.
 
     A control with an empty type is "do not visualise" [D Structure File v17
-    p. 15] and is never listed.
+    p. 15] and is never listed. The entry's options play no part: a control
+    whose row an option switched off is supported, not unmatched. An entry's
+    own list is :attr:`.platform_setup.EntryPlan.unmatched`, built by the same
+    rule in the same pass as its entities.
     """
     rows = all_schemas() if schemas is None else tuple(schemas)
     return [
         control
         for control in structure.all_controls.values()
-        if control.visualised and not any(schema.matches(control) for schema in rows)
+        if control.visualised and not any(schema.matches(control, parent_of(control, structure)) for schema in rows)
     ]
 
 

@@ -15,10 +15,12 @@ Five behaviour families, each one entity class on the generic
 
 A circuit has **no device of its own**: it rides the controller's device (owner
 decision I-D1, ``foundation.md`` §1.2), which the shared platform setup already
-arranges. Circuits exist only while the entry option
-``generate_lightcontroller_subcontrols`` is on (``light.md`` §1,
-``storage-layout.md`` §1), and a controller's master sub-controls
-(``details.masterValue`` / ``masterColor``) never become entities (§1.1).
+arranges. A circuit row applies only to a sub-control of a ``LightControllerV2``
+that is not one of its masters (``details.masterValue`` / ``masterColor``,
+§1.1) — the row's ``parent_predicate`` — and is wanted only while the entry
+option ``generate_lightcontroller_subcontrols`` is on (``light.md`` §1,
+``storage-layout.md`` §1) — the row's ``wanted`` gate. Both are planning
+rules, so the devices, the unmatched list and the platform agree (F1).
 
 Nothing here decodes the protocol: mood tokens, colour strings, the percent <->
 position rescale and every command segment are the library's
@@ -73,11 +75,10 @@ from .entity import SHARED_ATTRIBUTES, LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Mapping
 
     from aioloxone.structure import Control
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.entity import Entity
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .entity import RawValue
@@ -590,9 +591,22 @@ class LoxoneLightsceneLight(LoxoneLight):
 # ------------------------------------------------------------------------ rows
 
 
-def _is_sub_control(control: Control) -> bool:
-    """Match sub-controls only: the top-level types have rows of their own."""
-    return control.parent is not None
+def is_circuit(control: Control, parent: Control | None) -> bool:
+    """Whether ``control`` is a circuit of its parent (``light.md`` §1, §1.1): the row's ``parent_predicate``.
+
+    A circuit is a sub-control of a ``LightControllerV2`` that is neither of its
+    master references; a sub-control of any other parent (an intercom's
+    ``Switch``) is not a light, and a top-level control has its own row.
+    """
+    if parent is None or parent.type != CONTROLLER_TYPE:
+        return False
+    details = cast("LightControllerV2", parent).typed_details
+    return not {control.uuid, control.uuid_action} & {details.master_value, details.master_color}
+
+
+def builds_circuits(_control: Control, _parent: Control | None, options: Mapping[str, Any]) -> bool:
+    """Answer the circuit rows' ``wanted`` gate: the entry option; a missing key is off (``storage-layout.md`` §1)."""
+    return bool(options.get(CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS))
 
 
 def _circuit_id(control: Control) -> str:
@@ -634,24 +648,27 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         platform=Platform.LIGHT,
         description=_circuit("dimmer_circuit", "position", "min", "max"),
         entity_cls=LoxoneDimmerLight,
-        predicate=_is_sub_control,
         sub_controls=True,
+        parent_predicate=is_circuit,
+        wanted=builds_circuits,
     ),
     ControlSchema(
         control_types=frozenset({ColorPickerV2.loxone_type}),
         platform=Platform.LIGHT,
         description=_circuit("picker_circuit", "color"),
         entity_cls=LoxonePickerLight,
-        predicate=_is_sub_control,
         sub_controls=True,
+        parent_predicate=is_circuit,
+        wanted=builds_circuits,
     ),
     ControlSchema(
         control_types=frozenset({SWITCH_TYPE}),
         platform=Platform.LIGHT,
         description=_circuit("switch_circuit", "active"),
         entity_cls=LoxoneSwitchCircuitLight,
-        predicate=_is_sub_control,
         sub_controls=True,
+        parent_predicate=is_circuit,
+        wanted=builds_circuits,
     ),
     ControlSchema(
         control_types=frozenset({LightsceneRGB.loxone_type}),
@@ -667,43 +684,8 @@ SCHEMAS: tuple[ControlSchema, ...] = (
 # ------------------------------------------------------------------------ setup
 
 
-def builds_circuits(entry: LoxoneConfigEntry) -> bool:
-    """Read the entry option that creates circuit lights; a missing key is off (``storage-layout.md`` §1)."""
-    return bool(
-        entry.options.get(CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS)
-    )
-
-
-def is_wanted(entity: Entity, entry: LoxoneConfigEntry) -> bool:
-    """Keep a top-level light; keep a sub-control light only as a wanted circuit (``light.md`` §1, §1.1).
-
-    A circuit is a sub-control of a ``LightControllerV2`` that is neither of its
-    master references, built only while the entry option is on. A sub-control
-    of any other parent is not a light.
-    """
-    if not isinstance(entity, LoxoneLight) or entity.control.parent is None:
-        return True  # a top-level light, or a row this module does not own (a test's dummy row)
-    if not entity.is_circuit or not builds_circuits(entry):
-        return False
-    details = cast("LightControllerV2", entity.device_control).typed_details
-    return not {entity.control.uuid, entity.control.uuid_action} & {details.master_value, details.master_color}
-
-
 async def async_setup_entry(
     hass: HomeAssistant, entry: LoxoneConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    """Build this platform's entities from the registry, keeping only the wanted circuits."""
-
-    def add_wanted(
-        new_entities: Iterable[Entity],
-        update_before_add: bool = False,  # noqa: FBT001, FBT002 - Home Assistant's callback signature
-        *,
-        config_subentry_id: str | None = None,
-    ) -> None:
-        async_add_entities(
-            [entity for entity in new_entities if is_wanted(entity, entry)],
-            update_before_add,
-            config_subentry_id=config_subentry_id,
-        )
-
-    await platform_setup.async_setup_platform(hass, entry, add_wanted, Platform.LIGHT)
+    """Build this platform's entities from the entry's plan."""
+    await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.LIGHT)
