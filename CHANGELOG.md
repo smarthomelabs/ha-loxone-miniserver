@@ -106,10 +106,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   The legacy presets (Low, Medium, High, Auto, Away) are gone: their mode
   command does nothing on a real ventilation (`F#2`). The fan cannot be
   switched on or off until a live check shows a command that stops the unit
-  for good (`LC-R.5a-3`). Its presence input is no longer a fan: it becomes
-  a binary sensor with the same unique id, so its entity id changes from
-  `fan.…` to `binary_sensor.…` (WP-B.13); its readings become sensors
-  (WP-B.11).
+  for good (`LC-R.5a-3`). Its presence input is a binary sensor (WP-B.13)
+  and its readings are sensors (WP-B.11); an old `fan.…` presence entity id,
+  where one survives from a very old version, is not continued.
 - Switches (WP-B.14). Loxone switches, timed switches, an intercom's mute,
   a room controller's comfort override, a lighting controller's presence
   detection and an audio zone's presence simulation are switches; the
