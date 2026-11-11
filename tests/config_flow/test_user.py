@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, patch
 import probatio
 import pytest
 from aioloxone.testing import Fault
-from aioloxone.transport import MiniserverClient
+from aioloxone.transport import DialTarget, HttpApi, MiniserverClient
 from custom_components.loxone_miniserver import config_flow
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
@@ -219,19 +219,28 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(
 ) -> None:
     """TLS on: ``verify_ssl`` is shown and saved; the session dials ``https`` on the matching websession.
 
-    The fake has no TLS listener, so the library class is wrapped where the flow
-    uses it: the constructor arguments are recorded, then the client is built on
-    the plain fake.
+    The fake has no TLS listener, so the library classes are wrapped where the
+    flow uses them (the identity probe and the session): their arguments are
+    recorded, then they are built on the plain fake.
     """
     seen: list[tuple[Any, str, Any]] = []
-    plain = f"http://{address(loxone_harness).host}:{address(loxone_harness).port}"
+    probed: list[tuple[str, Any]] = []
+    where = address(loxone_harness)
+    plain = f"http://{where.host}:{where.port}"
 
     def build(http: Any, url: str, **kwargs: Any) -> MiniserverClient:
         seen.append((http, url, kwargs["ssl"]))
         return MiniserverClient(http, plain, **{**kwargs, "ssl": False})
 
+    def probe(http: Any, target: DialTarget, **kwargs: Any) -> HttpApi:
+        probed.append((target.scheme, kwargs["ssl"]))
+        return HttpApi(http, DialTarget(scheme="http", host=where.host, port=where.port), **{**kwargs, "ssl": False})
+
     result = await start_user(hass)
-    with patch.object(config_flow, "MiniserverClient", side_effect=build):
+    with (
+        patch.object(config_flow, "MiniserverClient", side_effect=build),
+        patch.object(config_flow, "HttpApi", side_effect=probe),
+    ):
         result = await submit(
             hass, result["flow_id"], user_input(loxone_harness, **{CONF_SSL: True, CONF_VERIFY_SSL: False})
         )
@@ -243,3 +252,4 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(
     assert url.startswith("https://")
     assert ssl is None
     assert http is async_get_clientsession(hass, verify_ssl=False)
+    assert probed == [("https", True)]  # the identity probe dials TLS on the session default too

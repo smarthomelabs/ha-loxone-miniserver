@@ -8,7 +8,7 @@
     },
     "error": {
       "cannot_connect": "Could not connect to the Miniserver. Check the host, the port and the HTTPS setting, and that the Miniserver is running.",
-      "firmware_unsupported": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update it with Loxone Config first.",
+      "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
       "invalid_auth": "The Miniserver refused the user name or password. User names are case-sensitive.",
       "invalid_host": "This is not a valid host name or IP address.",
       "unknown": "Unexpected error. The Home Assistant log has the details.",

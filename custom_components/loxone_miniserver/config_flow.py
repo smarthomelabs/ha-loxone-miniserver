@@ -41,11 +41,13 @@ from aioloxone import (
     LoxoneUserBlockedError,
     LoxoneUserDisabledError,
 )
-from aioloxone.transport import DialTarget, HttpApi, MiniserverClient
+from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
+from aioloxone.transport import DialTarget, HttpApi, MiniserverClient, parse_url
 from homeassistant import data_entry_flow
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
+    SOURCE_USER,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -183,13 +185,14 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             data = {**_connection_data(user_input), **_credentials(user_input)}
             validated, errors = await self._async_validate(data)
             if validated is not None:
-                await self._async_claim_serial(validated.serial)
                 return self._create_entry(data, validated)
             defaults = user_input
         else:
             defaults = await _async_loxlive_defaults()
         schema = probatio.Schema({**_connection_schema(defaults), **_credentials_schema(defaults)})
-        return self.async_show_form(step_id=step_id, data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id=step_id, data_schema=schema, errors=errors, description_placeholders=_placeholders()
+        )
 
     # ---------------------------------------------------------------------------- dhcp
 
@@ -231,13 +234,12 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             data = {CONF_HOST: host, CONF_PORT: DHCP_PROBE_PORT, CONF_SSL: False, **_credentials(user_input)}
             validated, errors = await self._async_validate(data)
             if validated is not None:
-                await self._async_claim_serial(validated.serial)
                 return self._create_entry(data, validated)
         return self.async_show_form(
             step_id="discovery_confirm",
             data_schema=probatio.Schema(_credentials_schema(user_input or {})),
             errors=errors,
-            description_placeholders={"host": host},
+            description_placeholders=_placeholders(host=host),
         )
 
     # -------------------------------------------------------------------------- reauth
@@ -254,13 +256,12 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             data = {**_without_token(entry.data), CONF_PASSWORD: str(user_input[CONF_PASSWORD])}
             validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
             if validated is not None:
-                await self._async_claim_serial(validated.serial)
                 return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD}),
             errors=errors,
-            description_placeholders={CONF_USERNAME: str(entry.data.get(CONF_USERNAME, ""))},
+            description_placeholders=_placeholders(**{CONF_USERNAME: str(entry.data.get(CONF_USERNAME, ""))}),
         )
 
     # --------------------------------------------------------------------- reconfigure
@@ -272,27 +273,32 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             kept = {key: value for key, value in _without_token(entry.data).items() if key != CONF_VERIFY_SSL}
             data = {**kept, **_connection_data(user_input)}
-            validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
+            try:
+                validated, errors = await self._async_validate(
+                    data, ledger=auth_failure_ledger(self.hass, entry.entry_id)
+                )
+            except _StepTaken as taken:
+                return taken.result
             if validated is not None:
-                if not same_serial(validated.serial, entry.unique_id) and (
-                    replaced := await self._async_reconfigure_serial_changed(entry, validated)
-                ):
-                    return replaced
-                await self._async_claim_serial(validated.serial)
                 return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
         defaults = user_input if user_input is not None else entry.data
         return self.async_show_form(
-            step_id="reconfigure", data_schema=probatio.Schema(_connection_schema(defaults)), errors=errors
+            step_id="reconfigure",
+            data_schema=probatio.Schema(_connection_schema(defaults)),
+            errors=errors,
+            description_placeholders=_placeholders(),
         )
 
     async def _async_reconfigure_serial_changed(
         self,
         entry: ConfigEntry,  # noqa: ARG002 - WP-C.4 reads it
-        validated: ValidatedMiniserver,  # noqa: ARG002 - WP-C.4 reads it
+        serial: str,  # noqa: ARG002 - WP-C.4 reads it
     ) -> ConfigFlowResult | None:
         """Handle another serial answering at the new address: the "Miniserver replaced" seam (WP-C.4).
 
-        ``None`` (today) lets the standard ``unique_id_mismatch`` abort run.
+        Called with the probe's *serial* **before** any login, so taking this
+        path leaves no token behind. ``None`` (today) lets the standard
+        ``unique_id_mismatch`` abort run.
         WP-C.4 returns its own step here — ``storage-layout.md`` §4: replace the
         entry, never re-key an id.
         """
@@ -306,6 +312,21 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             if same_serial(entry.unique_id, serial):
                 return entry
         return None
+
+    async def _async_accept_serial(self, serial: str) -> None:
+        """Check the identity a validation found: the C.4 seam for reconfigure, then the claim.
+
+        Raises:
+            _StepTaken: the "Miniserver replaced" seam took over (reconfigure only).
+            AbortFlow: the serial is configured already, or is not the entry's own.
+        """
+        if self.source == SOURCE_RECONFIGURE:
+            entry = self._get_reconfigure_entry()
+            if not same_serial(serial, entry.unique_id) and (
+                replaced := await self._async_reconfigure_serial_changed(entry, serial)
+            ):
+                raise _StepTaken(replaced)
+        await self._async_claim_serial(serial)
 
     async def _async_claim_serial(self, serial: str, *, discovered_host: str | None = None) -> None:
         """Make *serial* the flow's unique id and abort on a conflict — the one place it is set.
@@ -325,50 +346,74 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             return
         known = self._entry_with_serial(serial)
         updates = _host_updates(known, discovered_host) if known is not None and discovered_host else None
-        await self.async_set_unique_id(serial if known is None else known.unique_id)
+        # A manual add wins over a pending discovery card for the same Miniserver:
+        # creating the entry ends that card, so the user's typed form is not lost.
+        await self.async_set_unique_id(
+            serial if known is None else known.unique_id, raise_on_progress=self.source != SOURCE_USER
+        )
         self._abort_if_unique_id_configured(updates=updates)
 
     async def _async_validate(
         self, data: Mapping[str, Any], *, ledger: AuthFailureLedger | None = None
     ) -> tuple[ValidatedMiniserver | None, dict[str, str]]:
-        """Connect and authenticate with *data*; return what was learned, or the flow's error.
+        """Identify the Miniserver, then connect and authenticate; return what was learned, or the error.
+
+        **Identity before login.** A login earns a token valid for weeks
+        (permission 4, D7) that only the entry's removal may revoke (aioloxone
+        ``auth.md`` §4.8). So the API-key probe runs first (one try, no
+        credentials) and its serial is checked — ``already_configured``,
+        ``unique_id_mismatch`` or the C.4 seam end the flow **before** any
+        token exists. Only then does ``connect()`` log in; its own probe serial
+        is checked again, against a different device answering in between.
 
         Library errors map specific class before parent (aioloxone
         ``docs/contract.md`` §Errors); only an unexpected exception is logged.
-        An API-key probe answer without a usable serial aborts ``no_serial``.
-        *ledger* is the entry's 401 ledger for a flow on an existing entry
-        (``runtime.py``), so a success there also clears the entry's window.
+        A probe answer without a usable serial aborts ``no_serial``. *ledger* is
+        the entry's 401 ledger for a flow on an existing entry (``runtime.py``),
+        so a success there also clears the entry's window.
         """
         try:
             url = str(miniserver_url(data))
         except ValueError:
             return None, {"base": "invalid_host"}
+        use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
+        http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
+        try:
+            address = parse_url(url)
+            probe, _ = await HttpApi(
+                http,
+                DialTarget(scheme=address.scheme, host=address.host, port=address.port),
+                ssl=use_tls,
+                sleep=asyncio.sleep,
+                tries=1,
+            ).probe_api_key()
+        except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
+            return None, {"base": _flow_error(err)}
+        await self._async_accept_serial(probe.serial)
         session = MiniserverClient(
-            async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL))),
+            http,
             url,
             user=str(data[CONF_USERNAME]),
             password=str(data[CONF_PASSWORD]),
-            ssl=None if data.get(CONF_SSL, DEFAULT_SSL) else False,
+            ssl=None if use_tls else False,
             auth_failures=ledger,
         )
         try:
             await session.connect()
-            probe = session.probe
+            logged_in = session.probe
             token = session.token
+            # The cast is needed: the session types ``structure`` as the contract's
+            # protocol, which does not declare ``ms_info`` (mypy strict).
             name = cast("Structure", session.structure).ms_info.ms_name
-        except LoxoneError as err:
-            if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
-                raise AbortFlow(NO_SERIAL) from err
-            return None, {"base": _library_error_key(err)}
-        except Exception:
-            _LOGGER.exception("Unexpected error while validating the Miniserver connection")
-            return None, {"base": "unknown"}
+        except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
+            return None, {"base": _flow_error(err)}
         finally:
             await session.close()
-        if probe is None:  # pragma: no cover - connect() returned, so the pass's probe is set
+        if logged_in is None:  # pragma: no cover - connect() returned, so the pass's probe is set
             raise AbortFlow(NO_SERIAL)
+        await self._async_accept_serial(logged_in.serial)
         mapping = token.to_mapping() if token is not None else {}
-        return ValidatedMiniserver(serial=probe.serial, name=name, token=mapping), {}
+        return ValidatedMiniserver(serial=logged_in.serial, name=name, token=mapping), {}
 
     def _create_entry(self, data: Mapping[str, Any], validated: ValidatedMiniserver) -> ConfigFlowResult:
         """Create the entry: the Miniserver's own name as the title, the earned token with the data."""
@@ -430,6 +475,34 @@ def _credentials(user_input: Mapping[str, Any]) -> dict[str, Any]:
 def _without_token(data: Mapping[str, Any]) -> dict[str, Any]:
     """Return *data* without the integration-owned token keys (``storage-layout.md`` §1)."""
     return {key: value for key, value in data.items() if key not in TOKEN_DATA_KEYS}
+
+
+def _flow_error(err: Exception) -> str:
+    """Return the flow error for an exception of a validation; log only the unexpected one.
+
+    Raises:
+        AbortFlow: ``no_serial`` — the probe answer carries no usable serial.
+    """
+    if not isinstance(err, LoxoneError):
+        _LOGGER.exception("Unexpected error while validating the Miniserver connection")
+        return "unknown"
+    if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
+        raise AbortFlow(NO_SERIAL) from err
+    return _library_error_key(err)
+
+
+def _placeholders(**extra: str) -> dict[str, str]:
+    """Return a form's description placeholders: the firmware floor (from the library) plus *extra*."""
+    return {"minimum_firmware": ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE), **extra}
+
+
+class _StepTaken(Exception):  # noqa: N818 - a control-flow carrier, not an error
+    """Carry the result of the C.4 seam out of a validation."""
+
+    def __init__(self, result: ConfigFlowResult) -> None:
+        """Hold the step result the seam returned."""
+        super().__init__()
+        self.result = result
 
 
 def _library_error_key(err: LoxoneError) -> str:

@@ -91,7 +91,7 @@
       "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
       "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again.",
       "invalid_host": "This is not a valid host name or IP address.",
-      "firmware_unsupported": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update it with Loxone Config first.",
+      "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
       "unknown": "Unexpected error. The Home Assistant log has the details."
     },
     "abort": {
