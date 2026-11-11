@@ -25,8 +25,13 @@ from typing import TYPE_CHECKING, Any, Final
 import pytest
 from aioloxone.controls.lighting import HsvColor, TempColor
 from aioloxone.testing import Fault
-from custom_components.loxone_miniserver import light
-from custom_components.loxone_miniserver.const import CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, DOMAIN
+from custom_components.loxone_miniserver import light, registry
+from custom_components.loxone_miniserver.const import (
+    CONF_CREATE_AREAS,
+    CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
+    DOMAIN,
+)
+from custom_components.loxone_miniserver.options_flow import OPTION_DEFAULTS
 from homeassistant.components.light import ColorMode, LightEntityFeature
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN, Platform
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -72,7 +77,8 @@ STAIRS_SCENE, STAIRS_COLOR = P + "c202", P + "c203"
 PORCH: Final = P + "c301"
 PORCH_LOCK: Final = P + "c309"
 CELLAR: Final = P + "c401"
-FRONT_DOOR_LIGHT: Final = P + "c501/AI1"
+FRONT_DOOR: Final = P + "c501"
+FRONT_DOOR_LIGHT: Final = FRONT_DOOR + "/AI1"
 #: The standalone dimmer of the fixture house.
 LIVING_DIMMER: Final = "00000000-0000-0000-0000000000002001"
 LIVING_DIMMER_POSITION: Final = "00000000-0000-0000-0000000000002002"
@@ -80,6 +86,13 @@ LIVING_DIMMER_POSITION: Final = "00000000-0000-0000-0000000000002002"
 #: A project mood list: the off mood, a mood, the all-on mood and the field-known off token.
 MOODS: Final = '[{"id":0,"name":"Off"},{"id":3,"name":"Cosy"},{"id":777,"name":"Bright"},{"id":778,"name":"All off"}]'
 CIRCUITS_ON: Final = {CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: True}
+CIRCUITS_OFF: Final = {CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: False}
+#: Every circuit light of the overlay (masters excluded).
+CIRCUITS: Final = frozenset(
+    {DOWNLIGHT, ISLAND, COLOUR, PANTRY, WHITE, LEGACY, HALL + "/AI1", HALL + "/AI2", STUDY + "/AI2"}
+)
+#: The controls that own a light device: the controllers, the lightscene, the writable dimmers.
+LIGHT_DEVICES: Final = frozenset({KITCHEN, HALL, STUDY, STAIRS, PORCH, LIVING_DIMMER})
 
 
 @pytest.fixture
@@ -189,6 +202,85 @@ async def test_no_circuit_lights_while_the_option_is_off(
     built = {entry.unique_id for entry in er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)}
 
     assert built == {KITCHEN, HALL, STUDY, STAIRS, PORCH, LIVING_DIMMER}
+
+
+# ------------------------------------------------------- one plan (F1, F4)
+
+
+def _control_devices(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, dr.DeviceEntry]:
+    """The entry's devices other than the hub, by their identifier value."""
+    hub = entry.runtime_data.hub_device_id
+    return {
+        value: device
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        if device.id != hub
+        for domain, value in device.identifiers
+        if domain == DOMAIN
+    }
+
+
+@pytest.mark.parametrize("options", [CIRCUITS_ON, CIRCUITS_OFF], ids=["on", "off"])
+async def test_devices_entities_and_unmatched_follow_one_plan(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    options: dict[str, Any],
+) -> None:
+    """Devices, entities and the unmatched list agree with each other and with the option (F1).
+
+    Either way: the light devices are exactly the controllers, the lightscene and
+    the writable dimmers, and no device is empty — the "Front Door" intercom,
+    whose ``Switch`` sub-control is no light, gets none. That sub-control is
+    unmatched (B.26's input); the circuits and masters never are, whatever the
+    option says: they are supported.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration, options)
+    runtime = mock_config_entry.runtime_data
+    entities = er.async_get(hass)
+    devices = _control_devices(hass, mock_config_entry)
+    built = {entry.unique_id for entry in er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)}
+    unmatched = {control.uuid for control in runtime.plan.unmatched}
+
+    circuits_on = options[CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS]
+    assert built == (LIGHT_DEVICES | CIRCUITS if circuits_on else LIGHT_DEVICES)
+    assert set(devices) == LIGHT_DEVICES
+    assert FRONT_DOOR not in devices
+    assert all(er.async_entries_for_device(entities, device.id) for device in devices.values())
+    assert {control.uuid_action for control in runtime.plan.device_controls()} == set(devices)
+    assert FRONT_DOOR_LIGHT in unmatched
+    assert not unmatched & (CIRCUITS | {MASTER, MASTER_COLOUR, STUDY_MASTER})
+    assert unmatched == {control.uuid for control in registry.unmatched_controls(runtime.structure)}
+
+
+async def test_turning_circuits_off_removes_their_entities_on_reload(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The real options flow turns circuits off; the reload removes their registry entries (F4).
+
+    A circuit rides its controller's device, so the device stays (the
+    controller's light is still planned); only the circuit entities go — not
+    left behind as orphaned "unavailable" entries. Back on, they return.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration, CIRCUITS_ON)
+    entities = er.async_get(hass)
+    kitchen = _control_devices(hass, mock_config_entry)[KITCHEN]
+    assert all(entities.async_get_entity_id("light", DOMAIN, circuit) for circuit in CIRCUITS)
+
+    for circuits_on in (False, True):
+        menu = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+        form = await hass.config_entries.options.async_configure(menu["flow_id"], {"next_step_id": "entities"})
+        schema = form["data_schema"]
+        assert schema is not None
+        answer = {key: schema({})[key] for key in OPTION_DEFAULTS if key != CONF_CREATE_AREAS}
+        answer[CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS] = circuits_on
+        await hass.config_entries.options.async_configure(form["flow_id"], answer)
+        await hass.async_block_till_done()  # OptionsFlowWithReload reloads the entry
+
+        registered = {e.unique_id for e in er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)}
+        assert registered == (LIGHT_DEVICES | CIRCUITS if circuits_on else LIGHT_DEVICES)
+        assert _control_devices(hass, mock_config_entry)[KITCHEN].id == kitchen.id
 
 
 # ------------------------------------------------------------- the controller
