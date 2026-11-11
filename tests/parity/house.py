@@ -22,6 +22,10 @@ FIXTURES: Final = Path(__file__).resolve().parents[1] / "fixtures"
 #: state uuid (``storage-layout.md`` §3 note, ``sensor.md`` §8).
 NOTIFICATIONS_UUID: Final = "00000000-0000-0000-0000000000000304"
 
+#: The message centre (``sensor.md`` §7): one block, its ``changed`` counter.
+MESSAGE_CENTER_UUID: Final = "00000000-0000-0000-000000000000bb01"
+MESSAGE_CENTER_CHANGED_UUID: Final = "00000000-0000-0000-000000000000bb02"
+
 #: The parity lighting controller and its mood list (``scene.md`` §1-§2): mood
 #: ``0`` is a real scene with a frozen id, ``777`` the all-on mood.
 CONTROLLER_UUID: Final = "00000000-0000-0000-000000000000ac01"
@@ -50,6 +54,14 @@ def parity_house() -> dict[str, Any]:
     overlay: dict[str, Any] = json.loads((FIXTURES / "controls" / "parity.json").read_text(encoding="utf-8"))
     document["controls"].update(copy.deepcopy(overlay))
     document["globalStates"]["notifications"] = NOTIFICATIONS_UUID
+    document["messageCenter"] = {
+        MESSAGE_CENTER_UUID: {
+            "uuid": MESSAGE_CENTER_UUID,
+            "name": "System Status",
+            "uuidAction": MESSAGE_CENTER_UUID,
+            "states": {"changed": MESSAGE_CENTER_CHANGED_UUID},
+        }
+    }
     return document
 
 

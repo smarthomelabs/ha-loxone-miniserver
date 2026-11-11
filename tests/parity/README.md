@@ -23,9 +23,11 @@ rows of: `alarm_control_panel.md` §1, `binary_sensor.md` §1/§4, `button.md` �
 §1 doorbells (V1 and V2), `fan.md` §1, `light.md` §1 (standalone dimmer,
 controller, `Dimmer`/`EIBDimmer`/`ColorPickerV2`/`Switch` circuits,
 `LightsceneRGB`), `media_player.md` §1 (main and its two diagnostics),
-`number.md` §1, `scene.md` §2 moods, `select.md` §1, `sensor.md` §1, §3, §5
-(room controller, climate controller), §6 (NFC), §2.1 (`actual`, `total`), §8
-(hub), `switch.md` §1, `text.md` §1.
+`number.md` §1, `scene.md` §2 moods, `select.md` §1, `sensor.md` §1, §2.8
+(ventilation readings), §3, §4 (top-level and nested `Tracker`), §5 (room
+controller with comfort cool, climate controller), §6 (NFC), §7 (message
+centre), §2.1 (`actual`, `total`), §8 (hub), §9 (window-monitor counters),
+`switch.md` §1, `text.md` §1.
 
 ## Pending for addition (named, not silent)
 
@@ -44,5 +46,3 @@ rule row and parity-house control in a reviewed diff before it ships them:
 | `-unsupported`, `-link_<subentry-id>`, `<serial>-health_<key>` (`sensor.md` §8.1) | B.26, B.27, B.29 |
 | `ACControl` climate (real type string `LC-R.5a-18`, `climate.md` §3) | B.9 |
 | meter registers `totalNeg`, `storage`, period totals; `EnergyManager`, `EnergyManager2`, `PowerUnit`, `Wallbox` (`sensor.md` §2.1-§2.5) | B.12 |
-| ventilation sub-readings (`sensor.md` §2.8), window-monitor counters (§9), NFC history/last-user variants beyond §6's three rows | B.10, B.11, B.13 |
-| `Tracker` nested sensor list (`storage-layout.md` §3 `<sub-control uuidAction>`) | B.11 |

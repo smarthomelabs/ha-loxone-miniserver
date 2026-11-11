@@ -88,7 +88,7 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 | cover | Blinds, shutters and curtains (`Jalousie`: position, slats on blinds only, open/close/stop), gates and garage doors (`Gate`: open/close/stop; the position is shown but cannot be set until a live check confirms the gate's position command), and motorised windows (`Window`: position, open/close/stop). |
 | climate | TODO (WP-B.9) |
 | fan | TODO (WP-B.10) |
-| sensor | TODO (WP-B.11; energy model WP-B.12) |
+| sensor | Virtual analog and text values (`InfoOnlyAnalog`, `InfoOnlyText`) with unit and class from the Loxone format, status blocks (`TextState`), room-controller comfort temperatures and override reason (`IRoomControllerV2`), the climate controller's demand (`ClimateController`), window positions and window-monitor counters (`WindowMonitor`), tracker entries (`Tracker`), ventilation readings (`Ventilation`), the NFC reader's last user, code date, last access and device state (`NfcCodeTouch`), and the Miniserver's notification text, message-centre status, firmware and traffic. Energy blocks: WP-B.12. |
 | binary_sensor | TODO (WP-B.13) |
 | switch | Switches (`Switch`), timed switches (`TimedSwitch`: a stairwell timer turns on with its impulse, a comfort timer permanently, the remaining and configured time as attributes), an intercom's mute (`IntercomV2`), and three configuration toggles: a room controller's comfort override (`IRoomControllerV2`), a lighting controller's presence detection (`LightControllerV2`) and an audio zone's presence simulation (`AudioZoneV2`, only when the zone allows presence). |
 | button | TODO (WP-B.15) |
