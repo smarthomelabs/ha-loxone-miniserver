@@ -54,7 +54,8 @@ def _shape(uid: str) -> str:
     return re.sub(r"/AI\d+", "/AI<n>", re.sub(r"[0-9a-f]{8}-0000-0000-[0-9a-f]{16}", "<u>", uid))
 
 
-#: (builder, the literal the snapshot holds). One case per frozen shape of §3.
+#: (builder, the literal the snapshot holds). One case per shape the snapshot holds:
+#: every frozen shape of §3 plus the new ids the parity house carries.
 FROZEN_CASES: Final[list[tuple[str, Callable[[], str], str]]] = [
     ("<uuidAction>", lambda: unique_ids.primary(_control(P + "0000000000001001")), P + "0000000000001001"),
     (
@@ -87,6 +88,16 @@ FROZEN_CASES: Final[list[tuple[str, Callable[[], str], str]]] = [
     ("-lock", lambda: unique_ids.suffixed(P + "000000000000a611", "-lock"), P + "000000000000a611-lock"),
     ("<uuidAction>-<moodId>", lambda: unique_ids.mood(P + "000000000000ac01", "0"), P + "000000000000ac01-0"),
     ("<uuidAction>-777", lambda: unique_ids.mood(P + "000000000000ac01", "777"), P + "000000000000ac01-777"),
+    (
+        "-server_state (new id)",
+        lambda: unique_ids.new_id(P + "000000000000ae01", "-server_state", "AudioZoneV2"),
+        P + "000000000000ae01-server_state",
+    ),
+    (
+        "-client_state (new id)",
+        lambda: unique_ids.new_id(P + "000000000000ae01", "-client_state", "AudioZoneV2"),
+        P + "000000000000ae01-client_state",
+    ),
     (
         "keep-alive",
         lambda: unique_ids.miniserver_diag(SERIAL, HubDiagnostic.KEEP_ALIVE),

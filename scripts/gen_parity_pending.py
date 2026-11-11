@@ -22,27 +22,19 @@ import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SNAPSHOT = REPO_ROOT / "tests" / "snapshots" / "entity_names.json"
-PENDING = REPO_ROOT / "tests" / "parity" / "pending"
+sys.path.insert(0, str(REPO_ROOT))
 
-#: The energy blocks whose sensors WP-B.12 owns (README §2).
-ENERGY_MODELS = frozenset({"Meter", "EnergyManager", "EnergyManager2", "PowerUnit", "Wallbox"})
+from tests.parity.checks import PENDING, SNAPSHOT, list_file  # noqa: E402 - one split rule, shared with the test
 
 
-def pending_file(record: dict[str, object]) -> str:
-    """The pending file a snapshot record belongs to."""
-    if record["domain"] == "sensor" and record["device_model"] in ENERGY_MODELS:
-        return "energy"
-    return str(record["domain"])
-
-
-def split(records: list[dict[str, object]]) -> dict[str, list[str]]:
+def split(records: list[dict[str, Any]]) -> dict[str, list[str]]:
     """Unique ids per pending file, sorted."""
     files: dict[str, list[str]] = defaultdict(list)
     for record in records:
-        files[pending_file(record)].append(str(record["unique_id"]))
+        files[list_file(record)].append(str(record["unique_id"]))
     return {name: sorted(ids) for name, ids in sorted(files.items())}
 
 

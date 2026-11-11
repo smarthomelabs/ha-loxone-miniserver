@@ -13,7 +13,9 @@ tested against.
 Names: the main entity of a control has no name of its own (``foundation.md``
 §2); a sub-entity's name is the spec's (or, where the spec names none, a
 placeholder the owning platform package confirms in a reviewed snapshot diff).
-Entity ids follow Home Assistant 2026.11's own rule for a new ``has_entity_name``
+**The ``entity_id`` column is a fresh-install oracle, not a spec-frozen value**
+(owner ruling, WP-B.5 round 2): a taken-over entity keeps its legacy registry id
+(C.7, ``LC-I.F7-2``); a fresh entity's id follows Home Assistant 2026.11's own rule for a new ``has_entity_name``
 entity: ``<domain>.<slug of "area device entity">`` — the area is the one the
 ``foundation.md`` §1.4 pass gave the device (the control's room; none for the hub
 and for a window contact's own device) before the entity was registered.
@@ -157,6 +159,67 @@ RULES: tuple[Rule, ...] = (
         "Lock",
         "binary_sensor.md §4 lock, created once a lock bit was pushed (name: B.5 placeholder); storage-layout.md §3 -lock",
     ),
+    Rule("Alarm", "alarm_control_panel", "{uuidAction}", None, "alarm_control_panel.md §1 Alarm"),
+    Rule("AudioZoneV2", "media_player", "{uuidAction}", None, "media_player.md §1 AudioZoneV2"),
+    Rule(
+        "AudioZoneV2",
+        "sensor",
+        "{uuidAction}-server_state",
+        "Server state",
+        "media_player.md §1-§2 (new id; name: B.5 placeholder); storage-layout.md §3 New ids",
+    ),
+    Rule(
+        "AudioZoneV2",
+        "sensor",
+        "{uuidAction}-client_state",
+        "Client state",
+        "media_player.md §1-§2 (new id; name: B.5 placeholder); storage-layout.md §3 New ids",
+    ),
+    Rule(
+        "AudioZoneV2",
+        "switch",
+        "{state:presence}",
+        "Presence",
+        "switch.md §1 audio zone presence simulation; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "LightControllerV2",
+        "switch",
+        "{state:presence}",
+        "Presence",
+        "switch.md §1 lighting controller presence (name: B.5 placeholder); storage-layout.md §3 <state uuid>",
+    ),
+    Rule("Slider", "number", "{uuidAction}", None, "number.md §1 Slider"),
+    Rule("ValueSelector", "number", "{uuidAction}", None, "number.md §1 ValueSelector"),
+    Rule("UpDownAnalog", "number", "{uuidAction}", None, "number.md §1 UpDownAnalog (type string LC-R.5a-9)"),
+    Rule("TextInput", "text", "{uuidAction}", None, "text.md §1 TextInput"),
+    Rule("Ventilation", "fan", "{uuidAction}", None, "fan.md §1 one fan per control"),
+    Rule("Gate", "cover", "{uuidAction}", None, "cover.md §1 Gate"),
+    Rule("Window", "cover", "{uuidAction}", None, "cover.md §1 Window"),
+    Rule(
+        "Intercom",
+        "button",
+        "{uuidAction}/answer",
+        "Answer",
+        "button.md §1 intercom answer (generation 1); storage-layout.md §3 /answer",
+    ),
+    Rule(
+        "Intercom",
+        "event",
+        "{uuidAction}/bell",
+        "Doorbell",
+        "event.md §1 Intercom doorbell; storage-layout.md §3 /bell",
+    ),
+    Rule("ClimateController", "sensor", "{uuidAction}", None, "sensor.md §5 climate controller demand summary"),
+    Rule("InfoOnlyText", "sensor", "{uuidAction}", None, "sensor.md §3 InfoOnlyText"),
+    Rule("Radio", "select", "{uuidAction}", None, "select.md §1 Radio"),
+    Rule(
+        "IRoomController",
+        "climate",
+        "{uuidAction}",
+        None,
+        "climate.md §2 legacy room controller; storage-layout.md §3a main entities",
+    ),
     Rule(
         "Meter",
         "sensor",
@@ -169,7 +232,8 @@ RULES: tuple[Rule, ...] = (
     ),
 )
 
-#: A lighting-controller circuit (``light.md`` §1): its own ``uuidAction``, on the
+#: A lighting-controller circuit (``light.md`` §1: ``Dimmer``, ``EIBDimmer``,
+#: ``ColorPickerV2`` and ``Switch`` circuits alike): its own ``uuidAction``, on the
 #: controller's device, named after itself with the controller's name stripped.
 CIRCUIT_SOURCE = "light.md §1 circuit (I-D1: the controller's device); storage-layout.md §3 <sub-control uuidAction>"
 MOOD_SOURCE = "scene.md §2; storage-layout.md §3 <uuidAction>-<moodId>"
@@ -288,7 +352,16 @@ def _mood_list(control: dict[str, Any]) -> str:
 
 def render() -> str:
     """The snapshot file's exact text."""
-    return json.dumps({"version": 1, "records": build(parity_house())}, indent=2, ensure_ascii=False) + "\n"
+    document = {
+        "version": 1,
+        "entity_id_note": (
+            "entity_id is a fresh-install oracle (Home Assistant 2026.11 composes area + device + entity name), "
+            "not a spec-frozen value; a taken-over entity keeps its legacy registry id (C.7, LC-I.F7-2). "
+            "unique_id and domain are the frozen identity (storage-layout.md §3)."
+        ),
+        "records": build(parity_house()),
+    }
+    return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
 
 
 def main() -> int:
