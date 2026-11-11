@@ -259,6 +259,10 @@ everywhere.
   intercom command helpers and the three entity classes.
 - **Why it matters:** a stuck `on` holds the door strike; a missed doorbell event is
   invisible to the user.
+- **WP-B.14 (2026-11-11):** the mute half of step (d) ships as the `Mute` switch
+  (`<uuidAction>/mute`): `mute/1` / `mute/0` at the intercom's own address, the
+  state read back from `muted` through the library's `IntercomV2.muted`; the
+  switch never shows a state it was not sent.
 - **Result:** open.
 
 ### F#18. button: `UpDownDigital` rocker on-press semantics (WP-6.6, PS-26)
@@ -1201,6 +1205,13 @@ send the command until the answer lands.
   fallback decision, not a guessed verb.
 - **Why it matters:** one guessed verb for every timed block was the legacy
   behaviour, and on a comfort block it silently means "off".
+- **WP-B.14 (2026-11-11):** shipped as specified, behind
+  `switch.timed_switch_turn_on`: `pulse` for `isStairwayLs` true, `on` for
+  false, and a `ServiceValidationError` with `timed_switch_kind_unknown` (naming
+  `isStairwayLs`) when the detail is missing — nothing is sent. Turn-off is
+  `off` in every branch. The remaining time is the `deactivation_delay`
+  attribute only while the countdown is above 0; the total is
+  `deactivation_delay_total`.
 - **Result:** open.
 
 ---
@@ -1789,4 +1800,33 @@ Loxone app and watch Home Assistant recover on its own.
   side question goes to the library's `LC-A.8-1`.
 - **Why it matters:** a wrongly read bit would silently drop every write entity
   of a control at setup.
+- **Result:** open. Non-blocking.
+
+---
+
+## WP-B.14 — switch
+
+### LC-B.14-1. switch: audio zone presence simulation — what does the zone's `presence` state carry?
+
+- **Owned by:** WP-B.14 (switch); the zone itself is WP-B.21 (media_player).
+- **Where:** `switch.zone_presence_is_on`.
+- **The doubt:** [I] `switch.md` §2 reads the presence-simulation switch from the
+  zone's `presence` **state** (its uuid is also the frozen unique id), but the
+  library documents no such state on `AudioZoneV2` — only the `details.presence`
+  permission mask and the `presenceFrom`/`presenceTo` window (aioloxone
+  `controls/audio.md`). The integration reads the state through the shared on/off
+  decoder (`foundation.md` §7): above 0 on, 0 off. Whether the state is a 0/1 flag,
+  a bitmask like the permission detail, or something else is not documented.
+  The write half is [D] (`presence/on` / `presence/off`).
+- **Observe first (read-only):** on a zone whose `details.presence` has both bits
+  set (value 3 or 7), watch the zone's `presence` state while turning the presence
+  simulation on and off in the Loxone app. Record only the values, no names.
+- **Test (owner runs it):** with a B.14 build, turn the zone's `Presence` switch on
+  and off in Home Assistant and watch the same state and the app.
+- **Pass:** the state is 0 while the simulation is off and a positive value while
+  it is on, and the switch follows it.
+- **Fail:** the state carries something else (a mask, a time) → give it its own
+  decoder in the library and read it there; the switch keeps its id and commands.
+- **Why it matters:** a misread state shows presence simulation off while the
+  house is pretending to be occupied, or the reverse.
 - **Result:** open. Non-blocking.

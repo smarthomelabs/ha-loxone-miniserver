@@ -68,6 +68,19 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   the picker's own Kelvin range; a scene light (`LightsceneRGB`) switches on
   and off only until its colour command is known (`F#22`). A light shows what
   the Miniserver reports, never what it was asked for.
+- Switches (WP-B.14). Loxone switches, timed switches, an intercom's mute,
+  a room controller's comfort override, a lighting controller's presence
+  detection and an audio zone's presence simulation are switches; the
+  override and presence toggles are settings, filed under the device's
+  configuration. A switch reads *unknown* until the Miniserver reports it
+  and never shows what it was asked for. A stairwell timer is turned on with
+  its impulse, a comfort timer with permanent on, and a timer that does not
+  say which kind it is refuses to turn on rather than guess (`LC-I.F8-3`);
+  its remaining and configured time are attributes. The comfort override
+  reads on only for the owner's own comfort override, not for an override
+  caused by presence, a window or load shedding; the presence toggles follow
+  both permission bits, and an audio zone gets one only when its permission
+  allows presence.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test

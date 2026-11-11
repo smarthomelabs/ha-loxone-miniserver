@@ -90,7 +90,7 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 | fan | TODO (WP-B.10) |
 | sensor | TODO (WP-B.11; energy model WP-B.12) |
 | binary_sensor | TODO (WP-B.13) |
-| switch | TODO (WP-B.14) |
+| switch | Switches (`Switch`), timed switches (`TimedSwitch`: a stairwell timer turns on with its impulse, a comfort timer permanently, the remaining and configured time as attributes), an intercom's mute (`IntercomV2`), and three configuration toggles: a room controller's comfort override (`IRoomControllerV2`), a lighting controller's presence detection (`LightControllerV2`) and an audio zone's presence simulation (`AudioZoneV2`, only when the zone allows presence). |
 | button | TODO (WP-B.15) |
 | event | TODO (WP-B.16) |
 | select | TODO (WP-B.17) |
