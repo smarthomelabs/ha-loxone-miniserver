@@ -20,8 +20,8 @@ if TYPE_CHECKING:
     from .registry import ControlSchema
     from .runtime import LoxoneConfigEntry
 
-#: commands are serialised per platform; the latency is the accepted cost (``foundation.md`` §3, owner decision O2).
-PARALLEL_UPDATES = 1
+#: read-only platform: no per-entity work to serialise (``foundation.md`` §3, owner decision O2).
+PARALLEL_UPDATES = 0
 
 SCHEMAS: tuple[ControlSchema, ...] = ()
 
