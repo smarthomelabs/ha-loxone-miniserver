@@ -13,20 +13,21 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
 from aioloxone.structure import Structure, parse_structure
-from custom_components.loxone_miniserver import light, platform_setup, registry
+from custom_components.loxone_miniserver import light, platform_setup, registry, switch
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.platform_setup import EntryPlan, plan_entities
+from custom_components.loxone_miniserver.platform_setup import EntryPlan, Unplanned, plan_entities, plan_entry
 from custom_components.loxone_miniserver.runtime import LoxoneRuntime
 from homeassistant.const import Platform
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED, RegistryEntryDisabler
 from tests.registry import dummy
-from tests.registry.conftest import DIMMER, DOWNLIGHT, HALL, KITCHEN, KITCHEN_CIRCUIT, SPOT
+from tests.registry.conftest import DIMMER, DOWNLIGHT, GARAGE, HALL, KITCHEN, KITCHEN_CIRCUIT, SPOT
 
 if TYPE_CHECKING:
     from aioloxone.structure import Control
     from aioloxone.transport import MiniserverClient
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import Event, HomeAssistant
     from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import Loxapp3With, SetupIntegration
 
@@ -175,20 +176,31 @@ async def test_turning_an_option_off_removes_entities_and_emptied_devices(
     assert {DIMMER, KITCHEN} <= set(_devices(hass, mock_config_entry))
 
 
+@pytest.mark.parametrize("disabled_by", [None, RegistryEntryDisabler.USER], ids=["enabled", "disabled"])
 @pytest.mark.usefixtures("gated_registry")
 async def test_the_sweep_keeps_a_device_that_still_carries_an_entity(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    disabled_by: RegistryEntryDisabler | None,
 ) -> None:
-    """An emptied device is removed only when no entity at all rides it; another integration's one keeps it."""
+    """An emptied device is removed only when no entity at all rides it — a disabled one counts too (review R1).
+
+    Deleting a device takes its entities with it, so a device carried only by a
+    disabled entity (B.26's unsupported sensors are disabled by default) must stay.
+    """
     mock_config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(mock_config_entry, options={OPTION: True})
     await setup_integration(hass, mock_config_entry, platforms=dummy.DUMMY_PLATFORMS)
     dimmer = _devices(hass, mock_config_entry)[DIMMER]
-    er.async_get(hass).async_get_or_create("sensor", "template", "rides-the-dimmer", device_id=dimmer.id)
+    rider = er.async_get(hass).async_get_or_create(
+        "sensor", "template", "rides-the-dimmer", device_id=dimmer.id, disabled_by=disabled_by
+    )
 
     await _reload_with(hass, mock_config_entry, {OPTION: False})
 
     assert _devices(hass, mock_config_entry)[DIMMER].id == dimmer.id
+    assert er.async_get(hass).async_get(rider.entity_id) is not None
     assert KITCHEN not in _devices(hass, mock_config_entry)
 
 
@@ -236,3 +248,138 @@ def test_a_runtime_starts_with_an_empty_plan(structure: Structure) -> None:
     assert runtime.plan == EntryPlan()
     assert runtime.plan.for_platform(Platform.LIGHT) == []
     assert runtime.plan.device_controls() == []
+
+
+# ------------------------------------------------- what the sweep never removes (review R-1)
+
+
+def _is_master_dimmer(control: Control, _parent: Control | None) -> bool:
+    return control.uuid == DIMMER
+
+
+#: The dummy light with a structural exclusion of the standalone dimmer.
+EXCLUDING_LIGHT: Final = replace(dummy.LIGHT_ROW, exclude=_is_master_dimmer)
+
+
+@pytest.mark.parametrize(
+    ("reason", "domain", "uid"),
+    [
+        (Unplanned.EXCLUDED, "light", DIMMER),
+        (Unplanned.READ_ONLY, "switch", GARAGE),
+        (Unplanned.REFUSED, "light", DIMMER),
+    ],
+    ids=["excluded", "read_only", "refused"],
+)
+async def test_the_sweep_acts_on_switched_off_rows_only(  # noqa: PLR0913 - the fixtures plus the parameter columns
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: Unplanned,
+    domain: str,
+    uid: str,
+) -> None:
+    """An excluded row, a read-only control and a refused id leave an existing registry entry alone (K-17).
+
+    Such an entry may be a legacy one a takeover moved here before its review
+    (``foundation.md`` §1.3); only an option the owner turned off removes.
+    """
+    dummy.install(monkeypatch)
+    if reason is Unplanned.EXCLUDED:
+        monkeypatch.setattr(light, "SCHEMAS", (EXCLUDING_LIGHT,))
+    if reason is Unplanned.REFUSED:
+        monkeypatch.setattr(platform_setup, "claim_unique_id", lambda _hass, _platform, uid, _entry: uid != DIMMER)
+    mock_config_entry.add_to_hass(hass)
+    existing = er.async_get(hass).async_get_or_create(domain, DOMAIN, uid, config_entry=mock_config_entry)
+
+    await setup_integration(hass, mock_config_entry, platforms=dummy.DUMMY_PLATFORMS)
+
+    plan = mock_config_entry.runtime_data.plan
+    unplanned = {(str(item.schema.platform), item.unique_id): item.reason for item in plan.unplanned}
+    assert unplanned[(domain, uid)] is reason
+    assert er.async_get(hass).async_get(existing.entity_id) is not None
+    assert uid not in {control.uuid for control in plan.unmatched}
+
+
+@pytest.mark.usefixtures("gated_registry")
+async def test_switched_off_rows_carry_their_reason(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """Every row the option switched off is ``NOT_WANTED`` — the one reason the sweep removes for."""
+    await setup_integration(hass, mock_config_entry, platforms=dummy.DUMMY_PLATFORMS)
+
+    reasons = {item.control.uuid: item.reason for item in mock_config_entry.runtime_data.plan.unplanned}
+
+    assert {uid: reasons[uid] for uid in LIGHTS} == dict.fromkeys(LIGHTS, Unplanned.NOT_WANTED)
+    assert reasons[GARAGE] is Unplanned.READ_ONLY
+
+
+async def test_the_sweep_judges_domain_and_unique_id_together(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A switch switched off leaves the planned binary sensor with the same unique id alone (review R8)."""
+    dummy.install(monkeypatch)
+    monkeypatch.setattr(switch, "SCHEMAS", (replace(dummy.SWITCH_ROW, wanted=_option_on),))
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, options={OPTION: True})
+    await setup_integration(hass, mock_config_entry, platforms=dummy.DUMMY_PLATFORMS)
+    entities = er.async_get(hass)
+    assert entities.async_get_entity_id("switch", DOMAIN, HALL) is not None
+    reading = entities.async_get_entity_id("binary_sensor", DOMAIN, HALL)
+    assert reading is not None
+
+    await _reload_with(hass, mock_config_entry, {OPTION: False})
+
+    assert entities.async_get_entity_id("switch", DOMAIN, HALL) is None
+    assert entities.async_get_entity_id("binary_sensor", DOMAIN, HALL) == reading
+
+
+async def test_a_key_another_row_still_plans_is_not_swept(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two rows build one (domain, unique id); one switched off does not remove what the other plans (review R4)."""
+    dummy.install(monkeypatch)
+    monkeypatch.setattr(light, "SCHEMAS", (GATED_LIGHT, replace(dummy.LIGHT_ROW, predicate=lambda c: c.parent is None)))
+    removed: list[str] = []
+
+    def record(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        if event.data["action"] == "remove":
+            removed.append(event.data["entity_id"])
+
+    hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, record)
+    await setup_integration(hass, mock_config_entry, platforms=dummy.DUMMY_PLATFORMS)
+    dimmer = er.async_get(hass).async_get_entity_id("light", DOMAIN, DIMMER)
+    assert dimmer is not None
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert dimmer not in removed
+    assert er.async_get(hass).async_get_entity_id("light", DOMAIN, DIMMER) == dimmer
+
+
+# ------------------------------------------------------------- unmatched (review R6)
+
+
+async def test_a_control_that_is_not_visualised_is_never_unmatched(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, loxapp3_with: Loxapp3With
+) -> None:
+    """``type == ""`` is "do not visualise": neither the entry plan nor ``unmatched_controls`` lists it."""
+    hidden = "00000000-0000-0000-0000000000009901"
+    document = loxapp3_with({hidden: {"name": "Hidden", "type": "", "uuidAction": hidden, "states": {}}})
+    structure = parse_structure(json.dumps(document).encode())
+    mock_config_entry.add_to_hass(hass)
+
+    plan = plan_entry(hass, mock_config_entry, structure, schemas=[dummy.SWITCH_ROW])
+
+    assert hidden in structure.all_controls
+    assert not structure.all_controls[hidden].visualised
+    assert hidden not in {control.uuid for control in plan.unmatched}
+    assert DIMMER in {control.uuid for control in plan.unmatched}
+    assert list(plan.unmatched) == registry.unmatched_controls(structure, [dummy.SWITCH_ROW])

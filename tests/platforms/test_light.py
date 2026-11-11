@@ -32,7 +32,7 @@ from custom_components.loxone_miniserver.const import (
     DOMAIN,
 )
 from custom_components.loxone_miniserver.options_flow import OPTION_DEFAULTS
-from custom_components.loxone_miniserver.platform_setup import device_controls
+from custom_components.loxone_miniserver.platform_setup import Unplanned, device_controls
 from homeassistant.components.light import ColorMode, LightEntityFeature
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN, Platform
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -253,6 +253,9 @@ async def test_devices_entities_and_unmatched_follow_one_plan(
     assert {control.uuid_action for control in runtime.plan.device_controls()} == set(devices)
     assert FRONT_DOOR_LIGHT in unmatched
     assert not unmatched & (CIRCUITS | {MASTER, MASTER_COLOUR, STUDY_MASTER})
+    reasons = {item.control.uuid: item.reason for item in runtime.plan.unplanned}
+    assert {reasons[master] for master in (MASTER, MASTER_COLOUR, STUDY_MASTER)} == {Unplanned.EXCLUDED}
+    assert {reasons.get(circuit) for circuit in CIRCUITS} == ({None} if circuits_on else {Unplanned.NOT_WANTED})
     assert unmatched == {control.uuid for control in registry.unmatched_controls(runtime.structure)}
 
 
