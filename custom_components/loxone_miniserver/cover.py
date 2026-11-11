@@ -24,8 +24,9 @@ sent even when the reported position already matches it (§8).
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from aioloxone import Command
 from aioloxone.controls.inputs import digital_value_is_on
@@ -213,9 +214,9 @@ class LoxoneCover(LoxoneEntity, CoverEntity):
     _unrecorded_attributes = SHARED_ATTRIBUTES | _MOVING_ATTRIBUTES
 
     @property
+    @abstractmethod
     def _motion(self) -> MotionDirection | None:
         """The decoded travel direction, ``None`` until reported (each control class decodes its own)."""
-        return None
 
     @property
     def is_opening(self) -> bool | None:
@@ -340,8 +341,8 @@ class LoxoneJalousieCover(LoxoneCover):
         """Refuse a Jalousie without the automatic, then send the library's automation word (§4)."""
         if not has_sun_automation(self.control):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="sun_automation_unsupported")
-        if (action := jalousie_auto_command(mode)) is not None:
-            await self._send(action)
+        # The builder answers ``None`` only for an empty mode; every ``JalousieAutoMode`` has its word.
+        await self._send(cast("str", jalousie_auto_command(mode)))
 
 
 class LoxoneGateCover(LoxoneCover):
