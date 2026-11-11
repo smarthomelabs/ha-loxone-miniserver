@@ -8,7 +8,8 @@ Setup order (``foundation.md`` §3, library ``transport.md`` §3.7, CG-F12-1):
 2. ``await session.connect()`` — probe, key exchange, authentication, the
    structure; nothing is pushed yet (there is no separate HTTP-only step);
 3. ``takeover.async_adopt_if_needed`` (WP-C.3), then the hub device;
-4. ``entry.runtime_data``, then ``async_forward_entry_setups``;
+4. ``entry.runtime_data``, then the control devices and their areas (WP-B.5,
+   ``foundation.md`` §1.2/§1.4), then ``async_forward_entry_setups``;
 5. ``dynamic.async_watch_structure`` (WP-B.25);
 6. ``await session.start_updates()`` — ``enablebinstatusupdate`` and the first
    ``CONNECTED``; nothing reaches a subscriber before this (``transport.md``
@@ -51,6 +52,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
 
 from . import dynamic, takeover
 from .const import (
@@ -66,7 +68,8 @@ from .const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from .devices import hub_device_info, miniserver_url
+from .const import PLATFORMS as ALL_PLATFORMS
+from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info, miniserver_url
 from .exceptions import (
     AuthFailedError,
     AuthFailureKey,
@@ -74,6 +77,7 @@ from .exceptions import (
     FirmwareUnsupportedError,
     UnknownEntryVersionError,
 )
+from .platform_setup import device_controls, plan_entities
 from .runtime import (
     LoxoneConfigEntry,
     LoxoneRuntime,
@@ -93,9 +97,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-#: The platforms an entry forwards to. Empty until WP-B.5 adds the first one;
-#: tests patch it to a single platform (R2 §3, the bosch_alarm pattern).
-PLATFORMS: list[Platform] = []
+#: The platforms an entry forwards: every platform module (``const.PLATFORMS``,
+#: WP-B.5). Tests patch it to a single platform (R2 §3, the bosch_alarm pattern).
+PLATFORMS: list[Platform] = list(ALL_PLATFORMS)
 
 #: The library's refusal word for a firmware below its floor, raised by
 #: ``connect()`` from the probe before the socket opens (library
@@ -138,6 +142,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         )
         events.runtime = runtime
         entry.runtime_data = runtime
+        await async_setup_control_devices(hass, entry, device_controls(plan_entities(structure)))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         forwarded = True
         await dynamic.async_watch_structure(hass, entry)
@@ -188,7 +193,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     a failure is recorded at debug level and the removal proceeds. Repair issues
     need no cleanup here: every issue is created with ``config_entry_id`` and
     Home Assistant deletes it with the entry (``services-and-events.md`` §4).
+    The entry's area record (``foundation.md`` §1.4) is deleted first.
     """
+    await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)
         return

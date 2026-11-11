@@ -46,6 +46,7 @@ _OUR_LOGGER = "custom_components.loxone_miniserver"
 
 async def test_runtime_data_is_the_typed_runtime(
     hass: HomeAssistant,
+    forward_importable_platforms: list[Platform],
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
@@ -60,7 +61,7 @@ async def test_runtime_data_is_the_typed_runtime(
     assert runtime.structure is runtime.session.structure
     assert runtime.serial == loxone_harness.fake.config.serial
     assert runtime.connected is True
-    assert runtime.add_entities == {}
+    assert set(runtime.add_entities) == set(forward_importable_platforms)  # every forwarded platform registered
     assert DOMAIN not in hass.data
     hub = dr.async_get(hass).async_get(runtime.hub_device_id)
     assert hub is not None

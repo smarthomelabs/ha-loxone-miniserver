@@ -56,15 +56,15 @@ To flip a rule `todo -> done`:
 3. For `docs-*` rules also drop the `TODO` marker from the section — the
    check fails while a done rule's section still carries one.
 4. If the rule has no gated check (its `ownership.json` row says
-   `"evidence": []` — today `action-exceptions`, `async-dependency`,
-   `devices`, `discovery-update-info`, `dynamic-devices`, `entity-category`,
-   `entity-device-class`, `entity-disabled-by-default`, `entity-event-setup`,
-   `entity-unavailable`, `log-when-unavailable`, `reauthentication-flow`,
-   `repair-issues`, `stale-devices`, `test-before-configure`), fill
+   `"evidence": []` — today `action-exceptions`, `discovery-update-info`,
+   `dynamic-devices`, `entity-category`, `entity-device-class`,
+   `entity-disabled-by-default`, `reauthentication-flow`, `repair-issues`,
+   `stale-devices`, `test-before-configure`), fill
    `evidence` with the `tests/<file>.py::<test>` ids that prove it — the
    enforcement test fails a `done` rule whose list is empty or names a test
    that does not exist. (WP-B.3 flips `async-dependency` and
-   `log-when-unavailable` this way.)
+   `log-when-unavailable` this way, WP-B.5 `devices`, `entity-event-setup`
+   and `entity-unavailable`.)
 5. Flip the one line in `quality_scale.yaml` (for `appropriate-polling`,
    list the allowed polling modules in the rule's `comment`), commit with
    the evidence in the body. Never lower a status without the owner.

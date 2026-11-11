@@ -105,11 +105,41 @@
     "cannot_connect": {
       "message": "Could not connect to the Miniserver. Home Assistant keeps retrying in the background."
     },
+    "command_argument_invalid": {
+      "message": "The Miniserver cannot accept this value for the control. Check the value and try again."
+    },
+    "command_failed": {
+      "message": "The Miniserver refused the command. Check the control in Loxone Config, then try again."
+    },
+    "command_timeout": {
+      "message": "The Miniserver did not answer the command in time. Check the connection to the Miniserver, then try again."
+    },
+    "control_locked": {
+      "message": "The control is locked and does not accept commands. Unlock it in the Loxone app or in the Loxone Config program, then try again."
+    },
+    "control_locked_by_logic": {
+      "message": "The control is locked by the Loxone Config program and does not accept commands (reason: {reason}). The lock is lifted by that program's logic."
+    },
+    "control_locked_by_visualisation": {
+      "message": "The control is locked in the Loxone visualisation and does not accept commands (reason: {reason}). Unlock it in the Loxone app, then try again."
+    },
+    "control_read_only": {
+      "message": "The control is read-only for this user. Allow commands for it in Loxone Config, then try again."
+    },
     "firmware_unsupported": {
       "message": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
     },
     "invalid_auth": {
       "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
+    },
+    "not_connected": {
+      "message": "Home Assistant is not connected to the Miniserver. Wait for the connection to return, then try again."
+    },
+    "secured_code_required": {
+      "message": "The control is secured with a visualisation password. Enter the code to send this command."
+    },
+    "secured_code_wrong": {
+      "message": "The Miniserver refused the visualisation password. Enter the correct code and try again."
     },
     "unknown_entry_version": {
       "message": "This Miniserver entry was saved by a newer version of the integration (entry version {version}). Update the integration, or remove and add the Miniserver again."

@@ -1,0 +1,111 @@
+"""The control registry: rows, matching, collection and the unmatched list (WP-B.5).
+
+Rows match the library's typed controls parsed from the fixture house plus the
+WP-B.5 overlay (``aioloxone.structure.parse_structure``); nothing here builds a
+raw structure dict by hand for the code under test.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+import pytest
+from aioloxone.structure import Structure, parse_structure
+from custom_components.loxone_miniserver import const, registry
+from custom_components.loxone_miniserver.platform_setup import device_controls, plan_entities
+from homeassistant.const import Platform
+from tests.registry import dummy
+from tests.registry.conftest import ATTIC, DIMMER, DOWNLIGHT, GARAGE, HALL, KITCHEN, KITCHEN_CIRCUIT, SPOT, VAULT
+
+if TYPE_CHECKING:
+    from tests.conftest import Loxapp3With
+
+
+@pytest.fixture
+def structure(loxapp3_with: Loxapp3With) -> Structure:
+    """The fixture house plus the WP-B.5 overlay, parsed by the library."""
+    return parse_structure(json.dumps(loxapp3_with("B.5")).encode())
+
+
+def test_a_row_matches_by_type(structure: Structure) -> None:
+    """A row matches every top-level control of its types and nothing else."""
+    matched = [control.uuid for control in structure.all_controls.values() if dummy.SWITCH_ROW.matches(control)]
+
+    assert matched == [HALL, GARAGE, VAULT, ATTIC]
+
+
+def test_a_predicate_narrows_a_row(structure: Structure) -> None:
+    """A predicate on the typed control decides among controls of one type."""
+    row = replace(dummy.SWITCH_ROW, predicate=lambda control: control.restrictions.read_only)
+
+    assert registry.schemas_for(structure.all_controls[GARAGE], [row]) == [row]
+    assert registry.schemas_for(structure.all_controls[HALL], [row]) == []
+
+
+def test_sub_controls_match_only_when_the_row_asks(structure: Structure) -> None:
+    """A circuit (``…/AI<n>``) matches a row with ``sub_controls=True`` only."""
+    top_level_only = replace(dummy.LIGHT_ROW, sub_controls=False)
+    circuit = structure.all_controls[DOWNLIGHT]
+
+    assert circuit.parent == KITCHEN
+    assert registry.schemas_for(circuit, [dummy.LIGHT_ROW]) == [dummy.LIGHT_ROW]
+    assert registry.schemas_for(circuit, [top_level_only]) == []
+    assert registry.schemas_for(structure.all_controls[DIMMER], [top_level_only]) == [top_level_only]
+
+
+def test_unmatched_controls_lists_types_without_a_row(structure: Structure) -> None:
+    """``unmatched_controls`` (B.26's input) lists every visualised control no row matches."""
+    unmatched = {control.uuid for control in registry.unmatched_controls(structure, [dummy.SWITCH_ROW])}
+
+    switches = {HALL, GARAGE, VAULT, ATTIC}
+    assert {DIMMER, KITCHEN, DOWNLIGHT, KITCHEN_CIRCUIT, SPOT} <= unmatched
+    assert unmatched == {control.uuid for control in structure.all_controls.values()} - switches
+
+
+def test_production_registers_no_rows_yet(structure: Structure) -> None:
+    """WP-B.5 ships the machinery only: every platform's ``SCHEMAS`` is empty."""
+    assert registry.all_schemas() == ()
+    assert len(registry.unmatched_controls(structure)) == len(structure.all_controls)
+
+
+@pytest.mark.usefixtures("dummy_registry")
+def test_all_schemas_collects_every_platform_module_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A row reachable from two platform modules (``health`` in sensor and binary_sensor) is collected once."""
+    from custom_components.loxone_miniserver import sensor
+
+    monkeypatch.setattr(sensor, "SCHEMAS", (dummy.READING_ROW,))
+
+    assert registry.all_schemas() == (dummy.READING_ROW, dummy.LIGHT_ROW, dummy.SWITCH_ROW)
+
+
+def test_every_platform_module_is_collected() -> None:
+    """The registry's module list is ``const.PLATFORMS``, in order (no platform is skipped)."""
+    names = [module.__name__.rsplit(".", 1)[1] for module in registry._PLATFORM_MODULES]  # noqa: SLF001 - the module list itself is under test
+
+    assert names == [platform.value for platform in const.PLATFORMS]
+
+
+@pytest.mark.usefixtures("dummy_registry")
+def test_a_write_row_is_never_planned_for_a_read_only_control(structure: Structure) -> None:
+    """``restrictions`` bit 1 (read-only, R4 §2.9): the write row skips it, the read row keeps it."""
+    switches = [item.control.uuid for item in plan_entities(structure, platform=Platform.SWITCH)]
+    readings = [item.control.uuid for item in plan_entities(structure, platform=Platform.BINARY_SENSOR)]
+
+    assert structure.all_controls[GARAGE].restrictions.read_only
+    assert switches == [HALL, VAULT, ATTIC]
+    assert readings == [HALL, GARAGE, VAULT, ATTIC]
+
+
+@pytest.mark.usefixtures("dummy_registry")
+def test_circuits_ride_the_controller_in_the_plan(structure: Structure) -> None:
+    """A circuit's device control is its controller; the device list names the controller once (I-D1)."""
+    planned = {item.control.uuid: item.device_control.uuid for item in plan_entities(structure)}
+
+    assert planned[DOWNLIGHT] == KITCHEN
+    assert planned[KITCHEN_CIRCUIT] == KITCHEN
+    assert planned[DIMMER] == DIMMER
+    owners = [control.uuid for control in device_controls(plan_entities(structure))]
+    assert owners.count(KITCHEN) == 1
+    assert DOWNLIGHT not in owners

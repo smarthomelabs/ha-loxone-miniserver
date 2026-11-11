@@ -154,6 +154,119 @@ async def test_switch_sends_on(hass, mock_config_entry, setup_integration, loxon
     loxone_harness.inject(Fault.DROP_TCP)                          # availability: wait_for_connection(...)
 ```
 
+`forward_importable_platforms` (autouse) forwards every platform except
+`camera`: Home Assistant's camera component imports `stream`, which needs
+`numpy` and `av`, and the test venv carries no component requirements (adding
+them is an owner decision; WP-B.5 report). `setup_integration(platforms=…)`
+narrows it further.
+
+## Adding a control type
+
+Every platform package is "data plus a thin entity class" (WP-B.5). The
+machinery — `registry.py`, `entity.py`, `commands.py`, `devices.py`,
+`unique_ids.py`, `platform_setup.py` — is shared and is not edited by a
+platform package; a platform owns its module's `SCHEMAS`, its entity class,
+its string and icon fragments, its pending parity file and its tests.
+
+1. **The unique id.** Pick the builder from `unique_ids.py` for the spec's
+   shape (`primary`, `sub_control`, `state`, `suffixed`, `mood`,
+   `miniserver_diag`, or `new_id` for a row of the "New ids" table). An id
+   that `storage-layout.md` §3 does not list is not built: stop and file a
+   spec finding. Never edit `unique_ids.py`.
+2. **The description.** One description class per platform, inheriting both
+   `LoxoneEntityDescription` and Home Assistant's own description, and one
+   instance per entity: `state_keys` (the Loxone state names it reads;
+   `jLocked` is added for you), `unique_id_fn`, `value_fn` (return `None` while
+   a needed state has not arrived — unknown is a state), `writes=True` for an
+   entity that sends commands (never built for a read-only control),
+   `primary=True` for the control's main entity (no name of its own), a
+   `translation_key` for every other one, `device_type` only for a frozen
+   `foundation.md` §9 label.
+3. **The entity class.** `class LoxoneX(LoxoneEntity, XEntity)` with
+   `entity_description: LoxoneXDescription`. Read `self.values`,
+   `self.described_value`, `self.lock_state`, `self.control` (the library's
+   typed control — never a raw structure dict). Decoding is the library's
+   (`digital_value_is_on`, `analog_value`, `parse_format`, …). Every write is
+   `await async_send(self, command)` with a `Command` from the library's typed
+   builders; wrap a method whose builder can refuse before sending in
+   `@loxone_command`. Never write a state from a command.
+4. **The row.** Append a `ControlSchema(control_types=…, platform=…,
+   description=…, entity_cls=…, predicate=…, sub_controls=…)` to the
+   module's `SCHEMAS`. `sensor.py` and `binary_sensor.py` aggregate the
+   shared modules (`energy`, `health`, `unsupported`, `value_links`,
+   `media_diagnostics`) — a package that owns one of those edits only it.
+5. **Strings and icons.** `strings/en/<platform>.json`
+   (`entity.<platform>.<translation_key>.name`) and `icons/<platform>.json`,
+   then `uv run --frozen python scripts/build_strings.py`.
+6. **Parity.** Delete the ids you now produce from
+   `tests/parity/pending/<platform>.txt` (delete the file once empty);
+   `tests/parity/test_parity.py` then checks each one against
+   `tests/snapshots/entity_names.json`. A record you deliberately do not
+   reproduce goes to `tests/parity/declared_exceptions/<platform>.yaml`
+   with its reason, evidence, owner and decision record.
+7. **Evidence.** A rule that is inferred rather than documented or observed
+   sits behind a named helper with an `LC-<WP>-<n>` entry in `LIVE-CHECKS.md`.
+
+A complete small example — a switch for the library's `Switch` control:
+
+```python
+# custom_components/loxone_miniserver/switch.py (the module already exists as a stub)
+from dataclasses import dataclass
+from typing import Any
+
+from aioloxone import Command
+from aioloxone.controls.inputs import Switch, digital_value_is_on
+from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
+from homeassistant.const import Platform
+
+from . import platform_setup, unique_ids
+from .commands import async_send
+from .entity import LoxoneEntity, LoxoneEntityDescription
+from .registry import ControlSchema
+
+PARALLEL_UPDATES = 1  # foundation.md §3, owner decision O2
+
+
+@dataclass(frozen=True, kw_only=True)
+class LoxoneSwitchDescription(LoxoneEntityDescription, SwitchEntityDescription):
+    """A Loxone switch."""
+
+
+class LoxoneSwitch(LoxoneEntity, SwitchEntity):
+    """On/off from `active`; commands through the one command path."""
+
+    entity_description: LoxoneSwitchDescription
+    control: Switch
+
+    @property
+    def is_on(self) -> bool | None:
+        return digital_value_is_on(self.values.get("active"))  # None until reported
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await async_send(self, Command(uuid=self.control.uuid_action, action=self.control.command_on()))
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await async_send(self, Command(uuid=self.control.uuid_action, action=self.control.command_off()))
+
+
+SCHEMAS: tuple[ControlSchema, ...] = (
+    ControlSchema(
+        control_types=frozenset({"Switch"}),
+        platform=Platform.SWITCH,
+        description=LoxoneSwitchDescription(
+            key="switch", state_keys=("active",), unique_id_fn=unique_ids.primary, writes=True, primary=True
+        ),
+        entity_cls=LoxoneSwitch,
+    ),
+)
+```
+
+The working version of this example, with a read-back and a builder refusal,
+is the test-only dummy set in `tests/registry/dummy.py`; its suites
+(`tests/registry/`) show the test shapes: `harness.push` for a state,
+`harness.echo` for a write that moves a state, `harness.inject(Fault.…)` for
+a failure, and `hass.services.async_call(..., blocking=True)` for every write.
+
 ## Translations and icons (conflict-free for 20 parallel WPs)
 
 Never hand-edit `custom_components/loxone_miniserver/strings.json`,

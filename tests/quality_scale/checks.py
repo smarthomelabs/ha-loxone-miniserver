@@ -610,7 +610,7 @@ def check_has_entity_name(tree: Tree) -> list[str]:
             cache[name] = any(
                 any(
                     isinstance(stmt, ast.Assign) and literal_true(stmt.value)
-                    for stmt in attr_stores(cls, "_attr_has_entity_name")
+                    for stmt in (*attr_stores(cls, "_attr_has_entity_name"), *_class_level_stores(cls))
                 )
                 for cls_name in _chain_classes(tree, name)
                 if (cls := _class_node(tree, cls_name)) is not None
@@ -618,6 +618,16 @@ def check_has_entity_name(tree: Tree) -> list[str]:
         if not cache[name]:
             problems.append(f"{module}: entity {name} never sets _attr_has_entity_name = True")
     return problems
+
+
+def _class_level_stores(cls: ast.ClassDef) -> list[ast.Assign]:
+    """Class-body ``_attr_has_entity_name = ...`` - Home Assistant's own idiom (WP-B.5's base entity)."""
+    return [
+        stmt
+        for stmt in cls.body
+        if isinstance(stmt, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "_attr_has_entity_name" for target in stmt.targets)
+    ]
 
 
 def check_unique_id_set(tree: Tree) -> list[str]:
