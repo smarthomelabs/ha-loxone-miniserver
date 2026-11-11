@@ -80,8 +80,10 @@ illuminance/noise parity row. `pending/sensor.txt` is **not deleted**: its last 
 lines are B.21's AudioZoneV2 diagnostics, not core rows — whichever of B.12/B.21
 empties it deletes it (`energy.txt` is untouched, B.12's).
 
-**Structure File v17 finding for PresenceDetector** (`F#23`): p. 113 lists
-`active`, `activeSince`, `locked`, `infoText`, `time` — no illuminance, no noise.
+**Structure File v17 finding for PresenceDetector** (`F#23`, read in the
+document text): p. 113-114 list the states `activeSince`, `active`, `locked`,
+`infoText`, `time` — no illuminance, no noise — and a `trackerSubcontrol`
+sub-control, which the nested-tracker row (sub-controls on) already covers.
 The path is kept guarded (rows exist; a sensor only for a detector that
 advertises the state); only the synthetic overlay has such states.
 
