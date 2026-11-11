@@ -668,7 +668,7 @@ def is_wanted(entity: Entity, entry: LoxoneConfigEntry) -> bool:
     of any other parent is not a light.
     """
     if not isinstance(entity, LoxoneLight) or entity.control.parent is None:
-        return True
+        return True  # a top-level light, or a row this module does not own (a test's dummy row)
     if not entity.is_circuit or not builds_circuits(entry):
         return False
     details = cast("LightControllerV2", entity.device_control).typed_details
