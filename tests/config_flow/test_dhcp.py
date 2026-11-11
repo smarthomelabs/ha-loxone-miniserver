@@ -13,7 +13,7 @@ import pytest
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import config_flow
 from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, CONF_SSL, DOMAIN
-from homeassistant.config_entries import SOURCE_DHCP
+from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
@@ -139,3 +139,29 @@ async def test_probe_failure_is_not_a_miniserver(hass: HomeAssistant, loxone_har
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "not_loxone_miniserver"
     assert hass.config_entries.async_entries(DOMAIN) == []
+
+
+@pytest.mark.usefixtures("probe_port")
+async def test_confirm_for_a_meanwhile_configured_serial_leaves_no_token(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness
+) -> None:
+    """The serial got configured while the card waited: the confirm aborts before any login (no orphan token)."""
+    result = await _discover(hass, address(loxone_harness).host)
+    MockConfigEntry(domain=DOMAIN, unique_id="504F94000001", data={CONF_HOST: "192.0.2.10"}).add_to_hass(hass)
+    config = loxone_harness.fake.config
+
+    result = await submit(hass, result["flow_id"], {"username": config.username, "password": config.credential})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert loxone_harness.fake.issued_tokens == ()
+
+
+async def test_an_ignored_miniserver_stays_ignored(hass: HomeAssistant) -> None:
+    """An ignored entry is matched by MAC too: no new card, ``already_configured``."""
+    MockConfigEntry(domain=DOMAIN, unique_id="504F94000001", source=SOURCE_IGNORE, data={}).add_to_hass(hass)
+
+    result = await _discover(hass, "192.0.2.20")
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"

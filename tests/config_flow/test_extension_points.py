@@ -131,6 +131,7 @@ async def test_reconfigure_hands_a_new_serial_to_the_replaced_seam(
 
     assert result["reason"] == "miniserver_replaced"
     assert entry.unique_id == "504F94000002"
+    assert loxone_harness.fake.issued_tokens == ()  # the seam runs before any login
 
 
 @pytest.mark.parametrize(

@@ -13,6 +13,7 @@ from custom_components.loxone_miniserver.const import (
     CONF_TOKEN,
     CONF_VERIFY_SSL,
 )
+from custom_components.loxone_miniserver.runtime import auth_failure_ledger
 from homeassistant.data_entry_flow import FlowResultType
 from tests.config_flow.conftest import STALE_TOKEN, address, submit
 
@@ -83,3 +84,21 @@ async def test_reconfigure_to_another_miniserver_aborts(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "unique_id_mismatch"
     assert entry.data[CONF_PORT] == address(loxone_harness).port
+    assert other.fake.issued_tokens == ()  # identified before any login: no orphan token
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_reconfigure_login_uses_the_entry_401_ledger(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness, loxone_entry_factory: EntryFactory
+) -> None:
+    """The flow's login shares the entry's ledger: its success empties the transient-401 window."""
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    ledger = auth_failure_ledger(hass, entry.entry_id)
+    ledger.record(0.0)
+    result = dict(await entry.start_reconfigure_flow(hass))
+
+    result = await submit(hass, result["flow_id"], _connection(loxone_harness))
+
+    assert result["reason"] == "reconfigure_successful"
+    assert ledger.failures == 0

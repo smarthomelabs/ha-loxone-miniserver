@@ -90,6 +90,7 @@ async def test_reauth_against_another_miniserver_aborts(
     assert result["reason"] == "unique_id_mismatch"
     assert entry.data[CONF_PASSWORD] == "outdated"
     assert entry.data[CONF_TOKEN] == STALE_TOKEN[CONF_TOKEN]
+    assert loxone_harness.fake.issued_tokens == ()  # identified before any login: no orphan token
 
 
 @pytest.mark.usefixtures("mock_setup_entry")

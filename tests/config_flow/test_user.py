@@ -29,8 +29,10 @@ from custom_components.loxone_miniserver.const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
+from homeassistant.config_entries import SOURCE_DHCP
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
 from tests.config_flow.conftest import address, marker, start_user, submit, user_input
 
@@ -154,6 +156,7 @@ async def test_a_configured_serial_aborts(hass: HomeAssistant, loxone_harness: M
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert loxone_harness.fake.issued_tokens == ()  # identified before any login: no orphan token
 
 
 async def test_a_device_without_serial_aborts(hass: HomeAssistant, loxone_harness: MiniserverHarness) -> None:
@@ -253,3 +256,55 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(
     assert ssl is None
     assert http is async_get_clientsession(hass, verify_ssl=False)
     assert probed == [("https", True)]  # the identity probe dials TLS on the session default too
+
+
+async def test_host_is_stored_without_surrounding_spaces(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness
+) -> None:
+    """A host pasted with spaces around it is stored (and dialled) trimmed."""
+    result = await start_user(hass)
+    host = address(loxone_harness).host
+
+    result = await submit(hass, result["flow_id"], user_input(loxone_harness, **{CONF_HOST: f"  {host} "}))
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].data[CONF_HOST] == host
+
+
+async def test_a_pending_discovery_does_not_end_a_manual_add(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness
+) -> None:
+    """A DHCP card for the same Miniserver is pending: the manual add still creates the entry, and the card goes."""
+    where = address(loxone_harness)
+    with patch.object(config_flow, "DHCP_PROBE_PORT", where.port):
+        card = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_DHCP},
+            data=DhcpServiceInfo(ip=where.host, hostname="loxone-test", macaddress="504f94000001"),
+        )
+    assert card["step_id"] == "discovery_confirm"
+    result = await start_user(hass)
+
+    result = await submit(hass, result["flow_id"], user_input(loxone_harness))
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
+
+
+async def test_a_different_serial_at_login_is_checked_again(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness
+) -> None:
+    """The login's own probe serial is checked too: another, configured device answering in between aborts."""
+    MockConfigEntry(domain=DOMAIN, unique_id="504F94000002", data={CONF_HOST: "192.0.2.10"}).add_to_hass(hass)
+    answers = iter(["504F94000009", "504F94000002"])  # identity probe, then the login's probe
+
+    def probe(*_: Any) -> str:
+        return "{'snr': '" + next(answers) + "', 'version': '17.0.0.0'}"
+
+    loxone_harness.fake.add_handler("jdev/cfg/apiKey", probe)
+    result = await start_user(hass)
+
+    result = await submit(hass, result["flow_id"], user_input(loxone_harness))
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
