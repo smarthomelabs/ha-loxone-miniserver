@@ -1,1 +1,7 @@
-{}
+{
+  "exceptions": {
+    "effect_unknown": {
+      "message": "The lighting controller has no mood named \"{effect}\". Pick one of the effects the light lists."
+    }
+  }
+}
