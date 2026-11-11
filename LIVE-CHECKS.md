@@ -532,8 +532,9 @@ everywhere.
   wants `temp()` instead, and the turn-on plan is the one place to change the command.
 - **WP-B.6 (2026-11-11):** the Kelvin span is the library's `color_temp_range`; every
   turn-on of a tunable-white picker is one `temp(level,kelvin)` from
-  `plan_temp_turn_on` (not `setBrightness`), carrying the last lit level or 100 when
-  the picker is dark, and the last Kelvin or 4000, clamped into the span.
+  `plan_temp_turn_on` (not `setBrightness`), carrying the last level above 0 the
+  Miniserver reported (100 only when the picker was never reported lit since setup), and
+  the last Kelvin or 4000, clamped into the span.
 - **Result:** open (RGB 2200 K half testable at the house; TunableWhite half needs
   another installation).
 

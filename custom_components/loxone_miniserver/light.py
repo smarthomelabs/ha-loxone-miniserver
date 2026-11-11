@@ -441,6 +441,20 @@ class LoxonePickerLight(LoxoneLight):
         self._picker = self.control.typed_details.picker_type
         self._attr_supported_color_modes = picker_color_modes(self._picker)
         self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = self.control.color_temp_range
+        #: The last brightness percent above 0 the Miniserver reported (``light.md`` §3, F#30).
+        self._last_lit: float | None = None
+
+    def _apply(self, name: str, value: RawValue) -> bool:
+        """Store a reported value, and remember its brightness when it is lit.
+
+        A turn-on of a dark picker brings it back at this level (F#30: "at its
+        previous level - not full brightness, not dark"). It is a reported value,
+        never the request, so it is not optimistic state.
+        """
+        changed = super()._apply(name, value)
+        if name == "color" and (level := self._level) is not None and level > 0:
+            self._last_lit = level
+        return changed
 
     @property
     def _color(self) -> HsvColor | TempColor | None:
@@ -496,15 +510,15 @@ class LoxonePickerLight(LoxoneLight):
     def turn_on_command(self, request: Mapping[str, Any]) -> str:
         """Plan the turn-on; every Kelvin is clamped into the picker's own range by the library.
 
-        The "last known" brightness is the reported one only while the picker is
-        lit: a plain turn-on of a dark picker must not send brightness 0 again,
-        so it falls through to the library's full-scale default. An explicit
-        request is sent as asked (N7).
+        The "last known" brightness is the last level above 0 the Miniserver
+        reported (:meth:`_apply`): a plain turn-on of a dark picker returns to its
+        previous level instead of sending brightness 0 again (F#30), and falls
+        through to the library's full-scale default only when the picker was never
+        reported lit. An explicit request is sent as asked (N7).
         """
         brightness = request.get(ATTR_BRIGHTNESS)
         requested = None if brightness is None else percent_from_brightness(brightness)
-        level = self._level
-        last = level if level is not None and level > 0 else None
+        last = self._last_lit
         current = self._color
         if (hs_color := request.get(ATTR_HS_COLOR)) is not None:
             return plan_turn_on(

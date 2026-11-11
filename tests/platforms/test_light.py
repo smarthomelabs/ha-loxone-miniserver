@@ -517,11 +517,12 @@ async def test_picker_turn_on_is_one_command(
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """Colour and brightness travel together in ``hsv()``/``temp()``; off is ``setBrightness/0`` (§4)."""
+    """One ``hsv()``/``temp()`` per turn-on; a colour alone keeps the level; off is ``setBrightness/0`` (§4)."""
     await _set_up(hass, mock_config_entry, setup_integration, CIRCUITS_ON)
     await _push(hass, loxone_harness, COLOUR, COLOUR_COLOR, "hsv(120,50,80)")
 
     await _call(hass, "turn_on", COLOUR, hs_color=(240, 100), brightness=255)
+    await _call(hass, "turn_on", COLOUR, hs_color=(240, 100))
     await _call(hass, "turn_on", COLOUR, color_temp_kelvin=3000)
     await _call(hass, "turn_on", COLOUR, brightness=1)
     await _call(hass, "turn_on", COLOUR)
@@ -529,6 +530,7 @@ async def test_picker_turn_on_is_one_command(
 
     assert _writes(loxone_harness) == [
         f"{COLOUR}/hsv(240,100,100)",
+        f"{COLOUR}/hsv(240,100,80)",  # a colour alone keeps the reported level (library ctl-lt-013)
         f"{COLOUR}/temp(80,3000)",
         f"{COLOUR}/hsv(120,50,1)",
         f"{COLOUR}/hsv(120,50,80)",
@@ -552,20 +554,39 @@ async def test_picker_kelvin_is_clamped_into_its_range(
     assert _writes(loxone_harness) == [f"{COLOUR}/temp(50,6000)", f"{COLOUR}/temp(50,2200)"]
 
 
-async def test_a_dark_tunable_white_turns_on_bright_at_its_last_kelvin(
+async def test_a_dark_tunable_white_turns_on_at_its_previous_level(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """A plain turn-on of a dark picker never re-sends brightness 0; cold, it plans the clamped default (F#30)."""
+    """Never lit: the clamped cold-start default at full scale; dark after 60 %: back at 60 %, last Kelvin (F#30)."""
     await _set_up(hass, mock_config_entry, setup_integration, CIRCUITS_ON)
 
     await _call(hass, "turn_on", WHITE)
+    await _push(hass, loxone_harness, WHITE, WHITE_COLOR, "temp(60,3000)")
     await _push(hass, loxone_harness, WHITE, WHITE_COLOR, "temp(0,3000)")
     await _call(hass, "turn_on", WHITE)
 
-    assert _writes(loxone_harness) == [f"{WHITE}/temp(100,4000)", f"{WHITE}/temp(100,3000)"]
+    assert _writes(loxone_harness) == [f"{WHITE}/temp(100,4000)", f"{WHITE}/temp(60,3000)"]
+
+
+async def test_a_dark_rgb_picker_turns_on_at_its_previous_level(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Dark but never reported lit: full scale; dark after 80 %: back at 80 %, never brightness 0 (F#30, §3)."""
+    await _set_up(hass, mock_config_entry, setup_integration, CIRCUITS_ON)
+
+    await _push(hass, loxone_harness, COLOUR, COLOUR_COLOR, "hsv(120,50,0)")
+    await _call(hass, "turn_on", COLOUR)
+    await _push(hass, loxone_harness, COLOUR, COLOUR_COLOR, "hsv(120,50,80)")
+    await _push(hass, loxone_harness, COLOUR, COLOUR_COLOR, "hsv(120,50,0)")
+    await _call(hass, "turn_on", COLOUR)
+
+    assert _writes(loxone_harness) == [f"{COLOUR}/hsv(120,50,100)", f"{COLOUR}/hsv(120,50,80)"]
 
 
 async def test_an_unnamed_picker_type_sets_brightness_only(
