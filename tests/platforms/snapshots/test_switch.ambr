@@ -1,0 +1,563 @@
+# serializer version: 1
+# name: test_every_switch_entity[switch.hallway_door_intercom_mute-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d451')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': None,
+    'entity_id': 'switch.hallway_door_intercom_mute',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Mute',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Mute',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'mute',
+    'unique_id': '00000000-0000-0000-000000000000d451/mute',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_door_intercom_mute-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'IntercomV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Door Intercom Mute',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d452',
+      'uuid': '00000000-0000-0000-000000000000d451',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.hallway_door_intercom_mute',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_hall_light-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-0000000000001001')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': None,
+    'entity_id': 'switch.hallway_hall_light',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-0000000000001001',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_hall_light-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'Switch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Light',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-0000000000001002',
+      'uuid': '00000000-0000-0000-0000000000001001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.hallway_hall_light',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_old_timer-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d421')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': None,
+    'entity_id': 'switch.hallway_old_timer',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d421',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_old_timer-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'TimeSwitch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Old Timer',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d422',
+      'uuid': '00000000-0000-0000-000000000000d421',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.hallway_old_timer',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_porch_switch-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d431')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': None,
+    'entity_id': 'switch.hallway_porch_switch',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d431',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_porch_switch-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'Switch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Porch Switch',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d432',
+      'uuid': '00000000-0000-0000-000000000000d431',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.hallway_porch_switch',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_stairwell-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d401')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': None,
+    'entity_id': 'switch.hallway_stairwell',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d401',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.hallway_stairwell-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'deactivation_delay': 45.0,
+      'deactivation_delay_total': 120.0,
+      'device_type': 'TimeSwitch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Stairwell',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d402',
+      'uuid': '00000000-0000-0000-000000000000d401',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.hallway_stairwell',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_bath_speaker_presence-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d491')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.living_room_bath_speaker_presence',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Presence',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Presence',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'presence_simulation',
+    'unique_id': '00000000-0000-0000-000000000000d493',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_bath_speaker_presence-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'AudioZoneV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bath Speaker Presence',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d493',
+      'uuid': '00000000-0000-0000-000000000000d491',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.living_room_bath_speaker_presence',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_bathroom_fan-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d411')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': None,
+    'entity_id': 'switch.living_room_bathroom_fan',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d411',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_bathroom_fan-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'TimeSwitch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bathroom Fan',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d412',
+      'uuid': '00000000-0000-0000-000000000000d411',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.living_room_bathroom_fan',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_bedroom_climate_comfort_override-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d461')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.living_room_bedroom_climate_comfort_override',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Comfort override',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Comfort override',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'comfort_override',
+    'unique_id': '00000000-0000-0000-000000000000d461_override',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_bedroom_climate_comfort_override-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'IRoomControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Climate Comfort override',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d462',
+      'uuid': '00000000-0000-0000-000000000000d461',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.living_room_bedroom_climate_comfort_override',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_lounge_presence-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d481')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.living_room_lounge_presence',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Presence',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Presence',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'presence_detection',
+    'unique_id': '00000000-0000-0000-000000000000d484',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_lounge_presence-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lounge Presence',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d484',
+      'uuid': '00000000-0000-0000-000000000000d481',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.living_room_lounge_presence',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_study_climate_comfort_override-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d471')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.living_room_study_climate_comfort_override',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Comfort override',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Comfort override',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'comfort_override',
+    'unique_id': '00000000-0000-0000-000000000000d471_override',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_switch_entity[switch.living_room_study_climate_comfort_override-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'IRoomControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Climate Comfort override',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d472',
+      'uuid': '00000000-0000-0000-000000000000d471',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.living_room_study_climate_comfort_override',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
