@@ -67,14 +67,11 @@ class Rule:
     enabled: bool = True
 
 
-#: Row groups of ``sensor.md`` §2 written once for a family that has two spellings:
-#: the meter family (§1.1/§2.1) and the wallbox block, whose wire type is
-#: ``Wallbox2`` and whose older spelling is the alias ``Wallbox`` (§2.5).
-#: ``_applicable`` applies the group to both.
-ENERGY_FAMILIES: Final = (
-    frozenset({"Meter", "EnergyMeter"}),
-    frozenset({"Wallbox", "Wallbox2"}),
-)
+#: A row group of ``sensor.md`` §2 written once for a type with two spellings: the
+#: wallbox block, whose wire type is ``Wallbox2`` and whose older spelling is the
+#: alias ``Wallbox`` (§2.5). ``_applicable`` applies the group to both, the way the
+#: integration's row table lists both type strings on one group of rows.
+ENERGY_FAMILIES: Final = (frozenset({"Wallbox", "Wallbox2"}),)
 
 
 RULES: tuple[Rule, ...] = (

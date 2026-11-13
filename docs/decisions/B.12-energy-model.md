@@ -31,8 +31,8 @@ Home Assistant refuses).
 
 ## Decision
 
-1. **One register table, one family.** `Meter` and `EnergyMeter` are one row
-   group (§2.1): `actual` power/`measurement`, `total` energy/`total_increasing`,
+1. **One register table, one control type.** `Meter` is the only type with
+   register rows (§2.1): `actual` power/`measurement`, `total` energy/`total_increasing`,
    `totalNeg` export energy with the `totalFormatNeg` → `totalFormat` → `"%.1f"`
    chain, `storage` per §2.2, and the eight period totals, **disabled by
    default**. No other control type gets a register row. Nothing in
@@ -93,9 +93,10 @@ Home Assistant refuses).
 9. **Unknown until the Miniserver says otherwise.** No energy entity starts at
    0; the fake serves the overlay states empty and every test pushes what it
    asserts (`foundation.md` §3).
-10. **Two names, one row group, one list.** `Wallbox2` and its alias `Wallbox`
-    share the rows, the way `Meter` and `EnergyMeter` do — the oracle writes a
-    family once (`scripts/gen_entity_names.py`, `ENERGY_FAMILIES`). The declared
+10. **Two spellings, one row group, one list.** `Wallbox2` and its alias
+    `Wallbox` share the rows (§2.5): the integration lists both type strings on
+    the same rows, and the oracle writes that group once
+    (`scripts/gen_entity_names.py`, `ENERGY_FAMILIES`). The declared
     list is `sensor_energy.yaml` because `sensor.md` §2.6 names it, so
     `checks.list_file` returns that stem for the energy split and
     `tests/parity/README.md` says so.
