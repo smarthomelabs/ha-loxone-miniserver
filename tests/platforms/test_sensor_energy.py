@@ -415,6 +415,34 @@ async def test_a_wallbox_without_a_session_state_still_reports_power(
     assert "session" not in actual.attributes
 
 
+async def test_no_entity_is_invented_for_the_states_the_spec_leaves_out(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """`connected`, `active`, `mode`, `loadshed`: states the block carries and §2.3 and §2.5 give no row.
+
+    Their binary sensors are not in 1.0 (`binary_sensor.md`, WP-B.13) and the
+    limitation mode is a write, out of scope (post-1.0) — so the sensor inventory
+    of these two blocks is exactly the rows of their section.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    assert _names(hass, mock_config_entry, P + "f03") == [
+        "Consumed Power",
+        "Grid Power",
+        "Maximum Power",
+        "Minimum State of Charge",
+        "Provided Power",
+        "State of Charge",
+    ]
+    assert _names(hass, mock_config_entry, P + "f07") == [
+        "Actual",
+        "Charge Power Limit",
+        "Price per Hour",
+        "Price per kWh",
+        "Total",
+    ]
+
+
 async def test_the_blocks_without_a_sensor_in_1_0_are_supported_but_empty(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
