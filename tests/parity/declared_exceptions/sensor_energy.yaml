@@ -1,0 +1,88 @@
+# Frozen identity records of the energy blocks that this integration does not
+# produce (`sensor.md` §2.6, `storage-layout.md` §3a "Not continued").
+#
+# The legacy integration ran the `Meter` register table (`actual` / `total` /
+# `totalNeg` / `storage`, named Actual / Total / Total Neg / Level) over every
+# energy block, not only over `Meter` (`sensor.md` §2.1 and §2.6). The blocks it
+# ran it over advertise nothing behind those state uuids, so the sensor it
+# created could never receive a value: a permanently unavailable card. The
+# Structure File v17 sections name the states each type really has —
+# `EnergyManager` p. 60, `EnergyManager2` p. 61, `PowerUnit` p. 143, `Wallbox2`
+# p. 41 (the alias `Wallbox`) — and none of them names a meter register.
+#
+# Whether a real install still holds such entities is the owner's
+# entity-registry question `LC-I.F7-2`; C.7's "not continued" list must equal
+# this file plus `sensor.yaml` (prompts README §2). A `Meter`'s own registers are
+# **not** here: they keep their frozen ids, units and classes (`sensor.md` §2.6).
+
+# `EnergyManager` (v1): its only value state is the `loads` text (§2.7), which is
+# an attribute, not a sensor.
+"00000000-0000-0000-000000000000f153":
+  reason: "`EnergyManager` has no `actual` register — the register loop never ran here"
+  evidence: "[D] Structure File v17 p. 60 `EnergyManager` state list; [I] whether an install holds the entity is `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f154":
+  reason: "`EnergyManager` has no `total` register — the register loop never ran here"
+  evidence: "[D] Structure File v17 p. 60 `EnergyManager` state list; [I] whether an install holds the entity is `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f155":
+  reason: "`EnergyManager` has no `totalNeg` register — the register loop never ran here"
+  evidence: "[D] Structure File v17 p. 60 `EnergyManager` state list; [I] whether an install holds the entity is `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f156":
+  reason: "`EnergyManager` has no `storage` register — the register loop never ran here"
+  evidence: "[D] Structure File v17 p. 60 `EnergyManager` state list; [I] whether an install holds the entity is `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+
+# `EnergyManager2`: `Gpwr` / `Spwr` / `Ppwr` / `Ssoc` / `MinSoc` / `MaxSpwr` are
+# its power and state-of-charge states (§2.3); no meter register.
+"00000000-0000-0000-000000000000f128":
+  reason: "`EnergyManager2` has no `actual` register; its grid power is `Gpwr` (§2.3)"
+  evidence: "[D] Structure File v17 p. 61 `EnergyManager2` state list; [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f129":
+  reason: "`EnergyManager2` has no `total` register; it meters nothing (§2.3)"
+  evidence: "[D] Structure File v17 p. 61 `EnergyManager2` state list; [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f12a":
+  reason: "`EnergyManager2` has no `totalNeg` register; it meters nothing (§2.3)"
+  evidence: "[D] Structure File v17 p. 61 `EnergyManager2` state list; [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f12b":
+  reason: "`EnergyManager2` has no `storage` register; its state of charge is `Ssoc` (§2.3)"
+  evidence: "[D] Structure File v17 p. 61 `EnergyManager2` state list; [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+
+# `PowerUnit`: `outputPower`, `CP1`…`CP7`, `batteryStateOfCharge`,
+# `supplyTimeRemaining` (§2.4); no meter register.
+"00000000-0000-0000-000000000000f139":
+  reason: "`PowerUnit` has no `actual` register; its output is `outputPower` (§2.4)"
+  evidence: "[D] Structure File v17 p. 143 `PowerUnit` state list; [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f13a":
+  reason: "`PowerUnit` has no `total` register; it meters nothing (§2.4)"
+  evidence: "[D] Structure File v17 p. 143 `PowerUnit` state list; [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+
+# `Wallbox` (alias of `Wallbox2`): meter-like registers are exactly `actual` +
+# `total` (§2.5) — those two stay; the export and storage ones go.
+"00000000-0000-0000-000000000000f148":
+  reason: "a wallbox has no `totalNeg` register — `actual` and `total` are the only ones (§2.5)"
+  evidence: "[D] Structure File v17 p. 41 `Wallbox2` state list, exactly two meter registers (see Meter); [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md
+"00000000-0000-0000-000000000000f149":
+  reason: "a wallbox has no `storage` register — `actual` and `total` are the only ones (§2.5)"
+  evidence: "[D] Structure File v17 p. 41 `Wallbox2` state list, exactly two meter registers (see Meter); [I] `LC-I.F7-2`"
+  owner: WP-B.12
+  decision: docs/decisions/B.12-energy-model.md

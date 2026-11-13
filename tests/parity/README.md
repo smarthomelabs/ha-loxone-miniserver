@@ -27,7 +27,11 @@ controller, `Dimmer`/`EIBDimmer`/`ColorPickerV2`/`Switch` circuits,
 (ventilation readings), §3, §4 (top-level and nested `Tracker`), §5 (room
 controller with comfort cool, climate controller), §6 (NFC), §7 (message
 centre), §2.1 (`actual`, `total`), §8 (hub), §9 (window-monitor counters),
-`switch.md` §1, `text.md` §1.
+`switch.md` §1, `text.md` §1, and the energy model of `sensor.md` §2: the meter
+registers of §2.1 (`actual`, `total`, `totalNeg`, `storage`) with their period
+totals, and the block states of §2.3-§2.5 (`EnergyManager2`, `PowerUnit`,
+`Wallbox2` and its alias `Wallbox`). The twelve phantom ids of §2.6 are
+declared exceptions, not records this integration reproduces.
 
 ## Pending for addition (named, not silent)
 
@@ -45,4 +49,3 @@ rule row and parity-house control in a reviewed diff before it ships them:
 | `/zone<id>` (`valve.md` §1) | B.24 |
 | `-unsupported`, `-link_<subentry-id>`, `<serial>-health_<key>` (`sensor.md` §8.1) | B.26, B.27, B.29 |
 | `ACControl` climate (real type string `LC-R.5a-18`, `climate.md` §3) | B.9 |
-| meter registers `totalNeg`, `storage`, period totals; `EnergyManager`, `EnergyManager2`, `PowerUnit`, `Wallbox` (`sensor.md` §2.1-§2.5) | B.12 |

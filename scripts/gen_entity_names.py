@@ -35,7 +35,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from homeassistant.util import slugify
 
@@ -65,6 +65,16 @@ class Rule:
     name: str | None
     source: str
     enabled: bool = True
+
+
+#: Row groups of ``sensor.md`` §2 written once for a family that has two spellings:
+#: the meter family (§1.1/§2.1) and the wallbox block, whose wire type is
+#: ``Wallbox2`` and whose older spelling is the alias ``Wallbox`` (§2.5).
+#: ``_applicable`` applies the group to both.
+ENERGY_FAMILIES: Final = (
+    frozenset({"Meter", "EnergyMeter"}),
+    frozenset({"Wallbox", "Wallbox2"}),
+)
 
 
 RULES: tuple[Rule, ...] = (
@@ -240,7 +250,211 @@ RULES: tuple[Rule, ...] = (
         "sensor.md §2.1 register actual; storage-layout.md §3 <state uuid>",
     ),
     Rule(
-        "Meter", "sensor", "{state:total}", "Total", "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>"
+        "Meter",
+        "sensor",
+        "{state:total}",
+        "Total",
+        "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>",
+    ),
+    # --- WP-B.12: the rest of the meter family (``sensor.md`` §2.1-§2.2).
+    Rule(
+        "Meter",
+        "sensor",
+        "{state:totalNeg}",
+        "Total Neg",
+        "sensor.md §2.1 register totalNeg; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "Meter",
+        "sensor",
+        "{state:storage}",
+        "Level",
+        "sensor.md §2.2 storage register; storage-layout.md §3 <state uuid>",
+    ),
+    *(
+        Rule(
+            "Meter",
+            "sensor",
+            f"{{state:{state}}}",
+            f"Total {period}",
+            "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>",
+            enabled=False,
+        )
+        for state, period in (
+            ("totalDay", "Day"),
+            ("totalWeek", "Week"),
+            ("totalMonth", "Month"),
+            ("totalYear", "Year"),
+            ("totalNegDay", "Neg Day"),
+            ("totalNegWeek", "Neg Week"),
+            ("totalNegMonth", "Neg Month"),
+            ("totalNegYear", "Neg Year"),
+        )
+    ),
+    # --- WP-B.12: ``EnergyManager2`` (§2.3) and ``PowerUnit`` (§2.4) keep their own
+    # state-uuid ids; the wallboxes (§2.5) keep the frozen meter-form ids of
+    # ``actual`` and ``total`` above. The ``totalNeg`` / ``storage`` ids of a
+    # wallbox, and the whole four-register set the legacy loop ran over
+    # ``EnergyManager2`` and ``PowerUnit``, are records too: the states exist in a
+    # structure, no entity ever came of them (``sensor.md`` §2.6-§2.7), so they are
+    # declared exceptions in ``tests/parity/declared_exceptions/energy.yaml``.
+    Rule(
+        "EnergyManager2",
+        "sensor",
+        "{state:Gpwr}",
+        "Grid Power",
+        "sensor.md §2.3; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "EnergyManager2",
+        "sensor",
+        "{state:Spwr}",
+        "Provided Power",
+        "sensor.md §2.3; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "EnergyManager2",
+        "sensor",
+        "{state:Ppwr}",
+        "Consumed Power",
+        "sensor.md §2.3; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "EnergyManager2",
+        "sensor",
+        "{state:Ssoc}",
+        "State of Charge",
+        "sensor.md §2.3 state of charge; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "EnergyManager2",
+        "sensor",
+        "{state:MinSoc}",
+        "Minimum State of Charge",
+        "sensor.md §2.3 configuration value; storage-layout.md §3 <state uuid>",
+        enabled=False,
+    ),
+    Rule(
+        "EnergyManager2",
+        "sensor",
+        "{state:MaxSpwr}",
+        "Maximum Power",
+        "sensor.md §2.3 configuration value; storage-layout.md §3 <state uuid>",
+        enabled=False,
+    ),
+    *(
+        Rule(
+            "EnergyManager",
+            "sensor",
+            f"{{state:{state}}}",
+            name,
+            "sensor.md §2.6 — no values behind the loop's ids here",
+        )
+        for state, name in (("actual", "Actual"), ("total", "Total"), ("totalNeg", "Total Neg"), ("storage", "Level"))
+    ),
+    *(
+        Rule(
+            "EnergyManager2",
+            "sensor",
+            f"{{state:{state}}}",
+            name,
+            "sensor.md §2.6 — no values behind the loop's ids here",
+        )
+        for state, name in (("actual", "Actual"), ("total", "Total"), ("totalNeg", "Total Neg"), ("storage", "Level"))
+    ),
+    Rule(
+        "PowerUnit",
+        "sensor",
+        "{state:outputPower}",
+        "Output Power",
+        "sensor.md §2.4; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "PowerUnit",
+        "sensor",
+        "{state:CP1}",
+        "Charge Power 1",
+        "sensor.md §2.4 one card per advertised output; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "PowerUnit",
+        "sensor",
+        "{state:CP2}",
+        "Charge Power 2",
+        "sensor.md §2.4 one card per advertised output; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "PowerUnit",
+        "sensor",
+        "{state:batteryStateOfCharge}",
+        "Battery",
+        "sensor.md §2.4 state of charge; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "PowerUnit",
+        "sensor",
+        "{state:supplyTimeRemaining}",
+        "Supply Time Remaining",
+        "sensor.md §2.4 end of the backup supply; storage-layout.md §3 <state uuid>",
+    ),
+    *(
+        Rule(
+            "PowerUnit",
+            "sensor",
+            f"{{state:{state}}}",
+            name,
+            "sensor.md §2.6 — no values behind the loop's ids here",
+        )
+        for state, name in (("actual", "Actual"), ("total", "Total"))
+    ),
+    Rule(
+        "Wallbox",
+        "sensor",
+        "{state:actual}",
+        "Actual",
+        "sensor.md §2.5 meter-form power row; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "Wallbox",
+        "sensor",
+        "{state:total}",
+        "Total",
+        "sensor.md §2.5 meter-form energy row; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "Wallbox",
+        "sensor",
+        "{state:limit}",
+        "Charge Power Limit",
+        "sensor.md §2.5; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "Wallbox",
+        "sensor",
+        "{state:pricePerHour}",
+        "Price per Hour",
+        "sensor.md §2.5; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "Wallbox",
+        "sensor",
+        "{state:pricePerkWh}",
+        "Price per kWh",
+        "sensor.md §2.5; storage-layout.md §3 <state uuid>",
+    ),
+    Rule(
+        "Wallbox",
+        "sensor",
+        "{state:totalNeg}",
+        "Total Neg",
+        "sensor.md §2.5 — only actual and total of the register set exist here",
+    ),
+    Rule(
+        "Wallbox",
+        "sensor",
+        "{state:storage}",
+        "Level",
+        "sensor.md §2.5 — only actual and total of the register set exist here",
     ),
     Rule("WindowMonitor", "sensor", "{state:numOpen}", "Open", "sensor.md §9 counter (split LC-R.5a-11)", enabled=True),
     Rule(
@@ -458,13 +672,42 @@ def _record(
     }
 
 
+def _state_name(template: str) -> str | None:
+    """The state a uid template names, or ``None`` for a ``{uuidAction}`` / ``{contact}`` template."""
+    return None if not template.startswith("{state:") else template[len("{state:") : template.index("}")]
+
+
 def _fill(template: str, control: dict[str, Any], contact: str = "") -> str:
-    """Fill a uid template from one control (text substitution only)."""
+    """Fill a uid template from one control (text substitution only).
+
+    Only called for a control that advertises the state the template names
+    (``_advertises``), so a one-way meter never mints a ``totalNeg`` id.
+    """
     uid = template.replace("{uuidAction}", control["uuidAction"]).replace("{contact}", contact)
-    if template.startswith("{state:"):
-        state = template[len("{state:") : template.index("}")]
+    if (state := _state_name(template)) is not None:
         uid = control["states"][state] + template[template.index("}") + 1 :]
     return uid
+
+
+def _advertises(rule: Rule, control: dict[str, Any]) -> bool:
+    """Whether the control advertises the state the rule's template names.
+
+    A rule whose state is not in the control's ``states`` map produces no record:
+    a one-way meter has no ``totalNeg``, a Meter without a storage register no
+    ``storage``, and no entity is frozen for a state that is not there
+    (``sensor.md`` §2.1).
+    """
+    state = _state_name(rule.uid)
+    return state is None or state in control["states"]
+
+
+def _applicable(control: dict[str, Any]) -> tuple[Rule, ...]:
+    """The rules of one control type whose state that control advertises.
+
+    A family's rows are written once — see ``ENERGY_FAMILIES``.
+    """
+    family = next((group for group in ENERGY_FAMILIES if control["type"] in group), frozenset({control["type"]}))
+    return tuple(rule for rule in RULES if rule.control_type in family and _advertises(rule, control))
 
 
 def build(document: dict[str, Any]) -> list[dict[str, Any]]:
@@ -473,7 +716,7 @@ def build(document: dict[str, Any]) -> list[dict[str, Any]]:
     hub = document["msInfo"]["msName"]
     for control in document["controls"].values():
         room = document["rooms"].get(control.get("room", ""), {}).get("name")
-        for rule in (rule for rule in RULES if rule.control_type == control["type"]):
+        for rule in _applicable(control):
             contacts = [window["uuid"] for window in control.get("details", {}).get("windows", [])] or [""]
             for contact in contacts if "{contact}" in rule.uid else [""]:
                 device, area = control["name"], room
