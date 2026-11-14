@@ -108,10 +108,14 @@ _SESSION: Final = "session"
 _POWER_UNITS: Final = frozenset({UnitOfPower.WATT, UnitOfPower.KILO_WATT})
 _ENERGY_UNITS: Final = frozenset({UnitOfEnergy.WATT_HOUR, UnitOfEnergy.KILO_WATT_HOUR, UnitOfEnergy.MEGA_WATT_HOUR})
 
-#: [I] The currency tokens seen at the head of a price format as a **bare**
-#: token (``%.2f€``). A rate (``%.3f€/kWh``) is no currency — §2.5. Which
-#: spellings real projects carry, and whether ``details.format`` is there at
-#: all, is ``LC-I.F9-6``. The currency is never taken from ``msInfo.currency``.
+#: [I] The currency tokens a price format may carry as a **bare** token and
+#: nothing else (``%.2f€``, ``%.2f EUR``), spelled exactly as listed: the
+#: symbols and the upper-case ISO 4217 codes. A rate (``%.3f€/kWh``), a text
+#: that only *starts* with a currency (``%.2f € / kWh``, ``%.2f EUR pro h``) and
+#: a lower-case spelling are no currency — §2.5 gives ``monetary`` + ``total``
+#: only to a plain currency. Which spellings real projects carry, and whether
+#: ``details.format`` is there at all, is ``LC-I.F9-6``. The currency is never
+#: taken from ``msInfo.currency``.
 _CURRENCY_TOKENS: Final = frozenset(
     {
         "€",
@@ -236,6 +240,18 @@ def storage_is_a_level(control: Control) -> bool:
     )
 
 
+def _bare_currency(lox_format: str) -> str | None:
+    """Return the format's unit text when the **whole** text is one bare currency token (§2.5).
+
+    Reading only the first token would call ``%.2f € / kWh`` (unit ``€``) and
+    ``%.2f EUR pro h`` (unit ``EUR``) a currency: what follows the token is part
+    of what the number means, and a rate or a per-hour text is not a plain
+    currency that ``monetary`` and ``total`` may claim.
+    """
+    unit = parse_format(lox_format).unit.strip()
+    return unit if unit in _CURRENCY_TOKENS else None
+
+
 def price_format(lox_format: str | None) -> SensorFormat:
     """``sensor.md`` §2.5: a price carries no class and no unit unless its token is a bare currency.
 
@@ -243,16 +259,17 @@ def price_format(lox_format: str | None) -> SensorFormat:
     instantaneous price is neither; a Loxone price format is usually a **rate**
     (``%.3f€/kWh`` [D `LIB energy`]), so the honest row is no device class, no
     unit and ``measurement``, with a name that says what the number is. Only a
-    bare currency token earns ``monetary`` + ``total``. [I] which spellings
+    format whose **whole** unit text is one bare currency token (§2.5, and
+    :func:`_bare_currency`) earns ``monetary`` + ``total``. [I] which spellings
     appear → ``LC-I.F9-6``; the currency never comes from ``msInfo.currency``,
     only from this control's own format or nowhere.
     """
     if not lox_format:
         return SensorFormat(state_class=SensorStateClass.MEASUREMENT)
     info = parse_format(lox_format)
-    token = _unit_token(lox_format)
-    if token and "/" not in token and token.upper() in _CURRENCY_TOKENS:
-        return SensorFormat(token, SensorDeviceClass.MONETARY, SensorStateClass.TOTAL, info.precision)
+    currency = _bare_currency(lox_format)
+    if currency is not None:
+        return SensorFormat(currency, SensorDeviceClass.MONETARY, SensorStateClass.TOTAL, info.precision)
     return SensorFormat(None, None, SensorStateClass.MEASUREMENT, info.precision)
 
 

@@ -196,8 +196,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   end (no reading is a 1970 card); its fuse and device-state bitmasks are
   attributes, never numbers. A wallbox (`Wallbox2`, and the older spelling
   `Wallbox`) shows power, energy, the charge-power limit, and the price per hour
-  and per kWh — a price carries no unit and no device class unless its format is
-  a bare currency, the documented "no price" value −1337 shows as unknown, and
+  and per kWh — a price carries no unit and no device class unless the whole
+  unit text of its format is one bare currency (a rate such as `%.2f € / kWh`
+  stays a plain number), the documented "no price" value −1337 shows as unknown, and
   the current charging session is an attribute on the power sensor, not an
   entity. No energy sensor starts at zero: they are unknown until the Miniserver
   reports a value, and a meter that only reports power stays a power sensor for

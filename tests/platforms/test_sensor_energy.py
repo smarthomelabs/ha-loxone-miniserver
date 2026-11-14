@@ -658,6 +658,30 @@ async def test_a_price_is_only_monetary_for_a_bare_currency(  # noqa: PLR0913 - 
     )
 
 
+@pytest.mark.parametrize(
+    ("lox_format", "unit", "device_class", "state_class"),
+    [
+        pytest.param("%.2f€", "€", SensorDeviceClass.MONETARY, SensorStateClass.TOTAL, id="bare-symbol"),
+        pytest.param("%.2f€ ", "€", SensorDeviceClass.MONETARY, SensorStateClass.TOTAL, id="padded-symbol"),
+        pytest.param("%.2f EUR", "EUR", SensorDeviceClass.MONETARY, SensorStateClass.TOTAL, id="bare-iso-code"),
+        pytest.param("%.3f€/kWh", None, None, SensorStateClass.MEASUREMENT, id="rate"),
+        pytest.param("%.2f € / kWh", None, None, SensorStateClass.MEASUREMENT, id="currency-then-rate"),
+        pytest.param("%.2f EUR pro h", None, None, SensorStateClass.MEASUREMENT, id="iso-code-then-text"),
+        pytest.param("%.2f eur", None, None, SensorStateClass.MEASUREMENT, id="lower-case-code"),
+    ],
+)
+def test_only_a_whole_currency_unit_makes_a_price_monetary(
+    lox_format: str,
+    unit: str | None,
+    device_class: SensorDeviceClass | None,
+    state_class: SensorStateClass,
+) -> None:
+    """§2.5: the **whole** unit text has to be the currency, not merely start with it."""
+    row = energy.price_format(lox_format)
+
+    assert (row.native_unit, row.device_class, row.state_class) == (unit, device_class, state_class)
+
+
 async def test_the_documented_price_sentinel_is_no_value(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,

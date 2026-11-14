@@ -306,7 +306,10 @@ Not meters. Sensors only for the states the block advertises; unique id = the
   price format is a *rate* (`%.3f€/kWh` for a `SpotPriceOptimizer` [D]
   `LIB energy`), so the honest row is: no device class, no unit, `measurement`,
   and a name that says what the number is (`Price per kWh`). Only a format
-  whose token is a **bare currency** gets `monetary` + `total`. [I] which
+  whose **whole** unit text is one bare currency token — the symbol or the
+  upper-case ISO 4217 code, nothing else — gets `monetary` + `total`; a rate,
+  a text that merely starts with a currency (`%.2f € / kWh`, `%.2f EUR pro h`)
+  and a lower-case spelling (`%.2f eur`) do not. [I] which
   spellings real formats carry, and whether `details.format` is present at all
   on a wallbox → `LC-I.F9-6`.
 * The currency is never read from `msInfo.currency` to build a unit: the
