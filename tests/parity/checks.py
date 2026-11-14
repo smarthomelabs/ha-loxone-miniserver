@@ -31,9 +31,7 @@ PENDING: Final = ROOT / "pending"
 DECLARED: Final = ROOT / "declared_exceptions"
 
 #: The energy blocks whose sensors live in ``energy.txt`` (README §2, WP-B.12).
-ENERGY_MODELS: Final = frozenset(
-    {"Meter", "EnergyMeter", "EnergyManager", "EnergyManager2", "PowerUnit", "Wallbox", "Wallbox2"}
-)
+ENERGY_MODELS: Final = frozenset({"Meter", "EnergyManager", "EnergyManager2", "PowerUnit", "Wallbox", "Wallbox2"})
 #: What every declared exception must state (WP-B.5 prompt).
 DECLARED_FIELDS: Final = frozenset({"reason", "evidence", "owner", "decision"})
 

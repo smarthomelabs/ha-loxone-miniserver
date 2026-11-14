@@ -174,8 +174,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   detector's illuminance or noise sensor is created only when the block
   actually advertises such a state, which no known block does (`F#23`): the
   path is kept guarded so a taken-over sensor survives, it is not a feature.
-- The energy blocks read their own states (WP-B.12). A meter (`Meter`,
-  `EnergyMeter`) now shows what it actually reports, register by register, each
+- The energy blocks read their own states (WP-B.12). A meter (`Meter`) now
+  shows what it actually reports, register by register, each
   with the unit, display precision and format detail written for that register
   in Loxone Config: current power, total energy, export energy (its own
   `totalFormatNeg`, falling back to the total's format and then to a bare
