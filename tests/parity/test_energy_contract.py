@@ -10,21 +10,27 @@ which would make the test vacuous (WP-B.12 prompt, Tests).
 
 The parity house (`tests/parity/conftest.py`) is built on the fake Miniserver and
 each entity is compared with its row. One row is **takeover-visible** by design:
-the `Meter` storage register (`sensor.md` §2.2). That row is not skipped — the
-test asserts the legacy triple it replaces, so the difference stays on the table
-with its `declared_exceptions` entry and its registry question `LC-I.F7-2`.
+the `Meter` storage register (`sensor.md` §2.2). That row is not skipped: the
+test shows the legacy triple the row records is one Home Assistant itself
+refuses, on a real entity added through a real sensor platform, so the change
+stands on the platform's own rule and not on this file agreeing with itself —
+and it stays tied to its `declared_exceptions` entry and registry question
+`LC-I.F7-2`.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import Platform
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockEntityPlatform
 from tests.parity import checks
 
 if TYPE_CHECKING:
@@ -53,6 +59,25 @@ def _sensor(hass: HomeAssistant, entity_id: str) -> Any:
     return entity
 
 
+class _LegacyLevelSensor(SensorEntity):
+    """One sensor carrying the triple the legacy integration shipped, handed in as data.
+
+    Only Home Assistant's own `EntityPlatform` (through the plugin's constructor
+    defaults) adds it, so nothing about the validation under test is mocked:
+    this is the platform's real check of a real entity.
+    """
+
+    _attr_name = "Level"
+    _attr_native_value = 25.0
+
+    def __init__(self, unit: str | None, device_class: str, state_class: str) -> None:
+        """Take the triple from the contract file, so the file is what is tested."""
+        super().__init__()
+        self._attr_native_unit_of_measurement = unit
+        self._attr_device_class = SensorDeviceClass(device_class)
+        self._attr_state_class = SensorStateClass(state_class)
+
+
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize("row", _rows(), ids=lambda row: row["entity_id"].removeprefix("sensor."))
 async def test_an_energy_entity_keeps_the_statistics_identity_of_its_id(
@@ -77,7 +102,10 @@ async def test_an_energy_entity_keeps_the_statistics_identity_of_its_id(
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_the_storage_level_change_is_the_documented_one(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The one takeover-visible row: `energy` + `measurement` is refused, so `battery` replaces it (§2.2)."""
     await _set_up(hass, mock_config_entry, setup_integration)
@@ -86,22 +114,34 @@ async def test_the_storage_level_change_is_the_documented_one(
     legacy = row["takeover_visible_change"]
     entity = _sensor(hass, row["entity_id"])
 
-    assert (row["unit_of_measurement"], row["device_class"], row["state_class"]) == (
-        "%",
-        "battery",
-        "measurement",
-    )
-    assert (legacy["unit_of_measurement"], legacy["device_class"], legacy["state_class"]) == (
-        "%",
-        "energy",
-        "measurement",
+    assert (
+        (row["unit_of_measurement"], row["device_class"], row["state_class"])
+        == (
+            entity.native_unit_of_measurement,
+            entity.device_class,
+            entity.state_class,
+        )
+        == ("%", SensorDeviceClass.BATTERY, SensorStateClass.MEASUREMENT)
     )
     assert legacy["declared_exceptions_entry"] == "sensor.storage_level_model"
-    assert (entity.native_unit_of_measurement, entity.device_class, entity.state_class) == (
-        "%",
-        "battery",
-        "measurement",
-    )
+
+    # The legacy half is not a comparison of this file with itself: the triple the
+    # contract records as shipped by the legacy integration is one Home Assistant
+    # itself refuses, on a real entity added through a real platform (§1's table).
+    platform = MockEntityPlatform(hass, domain=str(Platform.SENSOR), platform_name=DOMAIN)
+    with caplog.at_level(logging.WARNING, logger="homeassistant.components.sensor"):
+        await platform.async_add_entities(
+            [_LegacyLevelSensor(legacy["unit_of_measurement"], legacy["device_class"], legacy["state_class"])],
+        )
+
+    refused = [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno >= logging.WARNING and "impossible considering device class" in record.getMessage()
+    ]
+    assert refused, f"Home Assistant accepted the legacy triple {legacy}"
+    assert "'measurement'" in refused[0]
+    assert "'energy'" in refused[0]
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
