@@ -300,8 +300,8 @@ Not meters. Sensors only for the states the block advertises; unique id = the
   |---|---|---|
   | `actual` | `Actual` | §2.1's first row, applied by "see Meter" above [D] p. 41 |
   | `total` | `Total` | §2.1's second row, applied by "see Meter" above [D] p. 41 |
-  | `limit` | `Charge Power Limit` | [S] named in WP-B.12 review; legacy had no name |
-  | `pricePerHour` | `Price per Hour` | [S] named in WP-B.12 review; legacy had no name |
+  | `limit` | `Charge Power Limit` | [S] integrator ruling at the WP-B.12 merge (2026-11-14), the name the package first shipped; legacy had no name |
+  | `pricePerHour` | `Price per Hour` | [S] integrator ruling at the WP-B.12 merge (2026-11-14), the name the package first shipped; legacy had no name |
   | `pricePerkWh` | `Price per kWh` | the prices row below, which names it [S] |
 
 * **Prices**: `monetary` requires `state_class=total` (§1's table), which an

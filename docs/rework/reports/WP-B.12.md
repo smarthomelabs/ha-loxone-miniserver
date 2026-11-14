@@ -26,7 +26,7 @@ Unix-seconds conversion and the `0`-is-unknown rule are not re-implemented here.
 | `tests/platforms/test_sensor_energy.py`, `tests/platforms/snapshots/test_sensor_energy.ambr` | 36 tests on the real `hass` fixture and the library's fake Miniserver (102 snapshots: registry entry and state of every overlay and house sensor) |
 | `tests/fixtures/controls/B.12.json` | synthetic overlay (uuid family `…f0xx`): bidirectional Meter, storage Meter (`storageMax` 12000), free-form-type Meter, a Meter with no format detail at all, two `EnergyManager2` (one with `MaxSpwrLocked`), `EnergyManager` v1, `PowerUnit`, `Wallbox` (alias spelling, rate price) and `Wallbox2` (bare currency), a format-less `Wallbox2`, a `PowerUnit` without bitmasks, an `EnergyFlowMonitor` with a node tree |
 | `tests/fixtures/controls/parity.json` | seven energy controls for the parity house: a bidirectional `Meter` with period totals, a storage `Meter`, an `EnergyManager2`, `EnergyManager`, `PowerUnit`, `Wallbox` and `Wallbox2` — each block that the legacy loop ran over also advertises the registers that block never reports, which is what makes the phantom ids real records |
-| `scripts/gen_entity_names.py` | energy rules (§2.1–§2.5); `ENERGY_FAMILIES` writes the `Wallbox2`/`Wallbox` group once; `_advertises` mints no id for a state the control does not advertise (a one-way meter has no `Total Neg`) |
+| `scripts/gen_entity_names.py` | energy rules (§2.1–§2.5); `ENERGY_FAMILIES` writes the `Wallbox2`/`Wallbox` group once; `_advertises` raises on a state the control does not advertise unless the rule row is `optional` (a one-way meter has no `Total Neg`); round 1 skipped silently |
 | `tests/snapshots/entity_names.json` | 45 new records (134 total, from 89): 47 energy records, 35 produced and 12 declared. Round 1 wrote "34 new records" here; the count was wrong, the 47/35/12 split was not |
 | `tests/parity/checks.py` | `list_file` returns the stem `sensor_energy` for the energy split (the name `sensor.md` §2.6 gives the file) and `ENERGY_MODELS` gains the `Wallbox2` spelling |
 | `tests/parity/declared_exceptions/sensor_energy.yaml` | the twelve phantom ids, four each on `EnergyManager` and `EnergyManager2`, two on `PowerUnit`, two on `Wallbox`, each with its per-type v17 section as evidence |
@@ -193,8 +193,8 @@ Round 2 adds to that list:
   "whole unit text" for a bare currency). Spec text, owner review before merge.
 * `LIVE-CHECKS.md` — `LC-B.12-1`'s chain, corrected to the per-register one.
 * `tests/fixtures/controls/B.12.json` + `tests/platforms/snapshots/test_sensor_energy.ambr`
-  — three synthetic meters added (`Yard`, `Broken Store`, `Loft`) and the six
-  registry/state rows that come of them.
+  — three synthetic meters added (`Yard`, `Broken Store`, `Loft`) and the five
+  entities (ten snapshot entries) that come of them.
 
 ## 8. Notes for dependent packages
 * **Owner (spec ruling needed, kept as is here)**: §2's `[O]` note says the four
@@ -253,7 +253,7 @@ The review of `77629f0` said CHANGES. `main` (`2c7d297`) merged in clean
 | # | Finding | What was done | Commit |
 |---|---|---|---|
 | 1 | `EnergyMeter` is an invented type this package ships, and B12-F2 blamed it on B.5 | Removed from `ENERGY_MODELS`, `CHANGELOG.md` and `docs/integration.md`; §6 B12-F2 now says the entry came from `df68525`, a commit of this package (the base `83bf1bc` has none) | `4fb83cf` |
-| 2 | `Charge Power Limit` and `Price per Hour` had no spec row | `sensor.md` §2.5 gains a names table for the wallbox device: those two are `[S]` "named in WP-B.12 review; legacy had no name", next to `Price per kWh`; the oracle now cites the row it applies. Ids and entity names unchanged | `ca884de` |
+| 2 | `Charge Power Limit` and `Price per Hour` had no spec row | `sensor.md` §2.5 gains a names table for the wallbox device: those two are `[S]` "integrator ruling at the WP-B.12 merge; legacy had no name", next to `Price per kWh`; the oracle now cites the row it applies. Ids and entity names unchanged | `ca884de` |
 | 3 | §2.2's storage rule only looked at `storageMax` | `storage_is_a_level` also requires `MeterType.STORAGE` (legacy and free-form included, §2.2); `Yard Meter` (bidirectional with a capacity) and `Broken Store Meter` (capacity −1) carry the two cases and report the raw value with no device class | `736d2ec` |
 | 4 | The bare-currency test read only the first unit token | `_bare_currency` compares the **whole** stripped unit text with the token set, spelled exactly; `%.2f € / kWh`, `%.2f EUR pro h` and `%.2f eur` are no longer monetary (§2.5 and the changelog updated) | `1d69824` |
 | 5 | (round 1's §1 count) | 45 records were added, not 34 — corrected in §1 above | this commit |
@@ -265,7 +265,7 @@ The review of `77629f0` said CHANGES. `main` (`2c7d297`) merged in clean
 | 11 | Spec question, not blocking: `monetary` + `total` on a **rate** that happens to be spelled as a bare currency (`pricePerHour`, `pricePerkWh`) | Not changed — §2.5 is the owner's call and this package follows it. Summed price deltas in long-term statistics is the argument against; it sits with `LC-I.F9-6`, which is where the price spellings get settled | — |
 | 12 | `LC-B.12-1` described one global format chain | The entry now describes the per-register chain the library implements: `actual` → `actualFormat`, every total → `totalFormat`, `storage` → `storageFormat`, only `totalNeg*` trying `totalFormatNeg` first, each ending at `"%.1f"` on its own | `ed7815a` |
 
-Non-vacuity of the new tests (`scripts/prove_nonvacuous.sh`, each defect
+Non-vacuity of the new tests (`.agents/skills/ha-testing/scripts/prove_nonvacuous.sh`, each defect
 reintroduced and reverted):
 
 | Defect | Test | Result |
