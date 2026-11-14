@@ -65,6 +65,11 @@ class Rule:
     name: str | None
     source: str
     enabled: bool = True
+    #: True **only** where a real block of this type may legitimately not
+    #: advertise the state the row names (a one-way meter has no ``totalNeg``, an
+    #: old meter no period totals). Any other rule that names a state its control
+    #: lacks is a misspelling and raises — see :func:`_advertises`.
+    optional: bool = False
 
 
 #: A row group of ``sensor.md`` §2 written once for a type with two spellings: the
@@ -245,6 +250,7 @@ RULES: tuple[Rule, ...] = (
         "{state:actual}",
         "Actual",
         "sensor.md §2.1 register actual; storage-layout.md §3 <state uuid>",
+        optional=True,
     ),
     Rule(
         "Meter",
@@ -252,14 +258,21 @@ RULES: tuple[Rule, ...] = (
         "{state:total}",
         "Total",
         "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>",
+        optional=True,
     ),
     # --- WP-B.12: the rest of the meter family (``sensor.md`` §2.1-§2.2).
+    # Every meter row is ``optional``: §2.1 freezes a register per **advertised**
+    # state, so a block may carry a subset (the parity house's Store Meter has
+    # only ``storage``, the Heat Pump Meter no export and no period totals) and a
+    # missing register is no record. A misspelt state is caught all the same,
+    # because ``optional`` is stated per row and not assumed.
     Rule(
         "Meter",
         "sensor",
         "{state:totalNeg}",
         "Total Neg",
         "sensor.md §2.1 register totalNeg; storage-layout.md §3 <state uuid>",
+        optional=True,
     ),
     Rule(
         "Meter",
@@ -267,6 +280,7 @@ RULES: tuple[Rule, ...] = (
         "{state:storage}",
         "Level",
         "sensor.md §2.2 storage register; storage-layout.md §3 <state uuid>",
+        optional=True,
     ),
     *(
         Rule(
@@ -276,6 +290,7 @@ RULES: tuple[Rule, ...] = (
             f"Total {period}",
             "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>",
             enabled=False,
+            optional=True,
         )
         for state, period in (
             ("totalDay", "Day"),
@@ -445,6 +460,7 @@ RULES: tuple[Rule, ...] = (
         "{state:totalNeg}",
         "Total Neg",
         "sensor.md §2.5 — only actual and total of the register set exist here",
+        optional=True,
     ),
     Rule(
         "Wallbox",
@@ -452,6 +468,7 @@ RULES: tuple[Rule, ...] = (
         "{state:storage}",
         "Level",
         "sensor.md §2.5 — only actual and total of the register set exist here",
+        optional=True,
     ),
     Rule("WindowMonitor", "sensor", "{state:numOpen}", "Open", "sensor.md §9 counter (split LC-R.5a-11)", enabled=True),
     Rule(
@@ -687,15 +704,23 @@ def _fill(template: str, control: dict[str, Any], contact: str = "") -> str:
 
 
 def _advertises(rule: Rule, control: dict[str, Any]) -> bool:
-    """Whether the control advertises the state the rule's template names.
+    """Whether ``rule`` applies to ``control``, or is legitimately absent.
 
-    A rule whose state is not in the control's ``states`` map produces no record:
-    a one-way meter has no ``totalNeg``, a Meter without a storage register no
-    ``storage``, and no entity is frozen for a state that is not there
-    (``sensor.md`` §2.1).
+    A rule whose state is not in the control's ``states`` map produces no record
+    **only when the rule says that can happen** (``optional``): a one-way meter
+    has no ``totalNeg``, a Meter without a storage register no ``storage``, and no
+    entity is frozen for a state that is not there (``sensor.md`` §2.1). Any other
+    miss is a misspelt state in the rule table — skipping it silently mints no
+    record and says nothing, which is how a frozen id goes missing, so it raises
+    (WP-B.12 review, finding 7).
     """
     state = _state_name(rule.uid)
-    return state is None or state in control["states"]
+    if state is None or state in control["states"]:
+        return True
+    if rule.optional:
+        return False
+    msg = f"{control['type']} {control['name']!r}: rule {rule.uid} names state {state!r} it does not advertise"
+    raise KeyError(msg)
 
 
 def _applicable(control: dict[str, Any]) -> tuple[Rule, ...]:
