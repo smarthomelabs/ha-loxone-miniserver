@@ -285,6 +285,17 @@ Not meters. Sensors only for the states the block advertises; unique id = the
 * Other value states: `limit` (power, measurement, kW) [D] p. 41;
   `pricePerHour` and `pricePerkWh` (§1.1's rate row); `session` is a JSON
   document the library parses (`parse_wallbox_session`), not a sensor (§2.7).
+* **Names on the wallbox device** (each state's entity name; ids stay the
+  state uuid, `storage-layout.md` §3):
+
+  | State | Name | Evidence |
+  |---|---|---|
+  | `actual` | `Actual` | §2.1's first row, applied by "see Meter" above [D] p. 41 |
+  | `total` | `Total` | §2.1's second row, applied by "see Meter" above [D] p. 41 |
+  | `limit` | `Charge Power Limit` | [S] named in WP-B.12 review; legacy had no name |
+  | `pricePerHour` | `Price per Hour` | [S] named in WP-B.12 review; legacy had no name |
+  | `pricePerkWh` | `Price per kWh` | the prices row below, which names it [S] |
+
 * **Prices**: `monetary` requires `state_class=total` (§1's table), which an
   instantaneous price is not, and the unit must be a plain currency. A Loxone
   price format is a *rate* (`%.3f€/kWh` for a `SpotPriceOptimizer` [D]

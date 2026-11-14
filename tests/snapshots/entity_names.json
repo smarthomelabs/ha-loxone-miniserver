@@ -1100,7 +1100,7 @@
       "original_name": "Charge Power Limit",
       "disabled_by_default": false,
       "device_model": "Wallbox",
-      "source": "sensor.md §2.5; storage-layout.md §3 <state uuid>"
+      "source": "sensor.md §2.5 name row `limit`; storage-layout.md §3 <state uuid>"
     },
     {
       "domain": "sensor",
@@ -1110,7 +1110,7 @@
       "original_name": "Price per Hour",
       "disabled_by_default": false,
       "device_model": "Wallbox",
-      "source": "sensor.md §2.5; storage-layout.md §3 <state uuid>"
+      "source": "sensor.md §2.5 name row `pricePerHour`; storage-layout.md §3 <state uuid>"
     },
     {
       "domain": "sensor",
@@ -1120,7 +1120,7 @@
       "original_name": "Price per kWh",
       "disabled_by_default": false,
       "device_model": "Wallbox",
-      "source": "sensor.md §2.5; storage-layout.md §3 <state uuid>"
+      "source": "sensor.md §2.5 name row `pricePerkWh`; storage-layout.md §3 <state uuid>"
     },
     {
       "domain": "sensor",
@@ -1210,7 +1210,7 @@
       "original_name": "Charge Power Limit",
       "disabled_by_default": false,
       "device_model": "Wallbox2",
-      "source": "sensor.md §2.5; storage-layout.md §3 <state uuid>"
+      "source": "sensor.md §2.5 name row `limit`; storage-layout.md §3 <state uuid>"
     },
     {
       "domain": "sensor",
@@ -1220,7 +1220,7 @@
       "original_name": "Price per Hour",
       "disabled_by_default": false,
       "device_model": "Wallbox2",
-      "source": "sensor.md §2.5; storage-layout.md §3 <state uuid>"
+      "source": "sensor.md §2.5 name row `pricePerHour`; storage-layout.md §3 <state uuid>"
     },
     {
       "domain": "sensor",
@@ -1230,7 +1230,7 @@
       "original_name": "Price per kWh",
       "disabled_by_default": false,
       "device_model": "Wallbox2",
-      "source": "sensor.md §2.5; storage-layout.md §3 <state uuid>"
+      "source": "sensor.md §2.5 name row `pricePerkWh`; storage-layout.md §3 <state uuid>"
     },
     {
       "domain": "sensor",
