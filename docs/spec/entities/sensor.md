@@ -202,7 +202,10 @@ structure file's state order [D] p. 101 (`LIB energy`, "Meter"):
   with a free-form `details.type` (say `Module Meter`) instead shows that text
   with only its first letter in upper case, followed by a space and the word
   `Meter` — a literal composition rule, because the string sits on the device
-  card. A `Meter` without that detail is `Meter`. [I] the exact spelling is
+  card. The rest of the text is kept exactly as the block spells it, so
+  `legacy` becomes `Legacy Meter` and `Module Meter` becomes
+  `Module Meter Meter` [S]; the composition never trims a repeated word.
+  A `Meter` without that detail is `Meter`. [I] the exact spelling is
   user-visible data → `LC-R.5a-11`.
 * A missing format detail does not abort the platform: it falls back to the
   library's chain and then to the bare default `"%.1f"`, which carries **no

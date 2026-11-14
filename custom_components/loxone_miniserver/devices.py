@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
+from aioloxone.controls.energy import Meter, MeterType
 from aioloxone.structure import MiniserverType, software_version_string
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -62,6 +63,31 @@ AREA_STORE_VERSION: Final = 1
 #: a taken-over user keeps a model on the device page (``foundation.md`` §1.2;
 #: legacy devices stored this literal, ``storage-layout.md`` §2).
 PLAIN_MODEL = "Miniserver"
+
+
+#: The word every meter's model ends with (``sensor.md`` §2.1).
+METER_MODEL_SUFFIX: Final = "Meter"
+
+
+def meter_model(control: Control) -> str:
+    """Return the device model of one block (``sensor.md`` §2.1).
+
+    For every block but a ``Meter`` that is the control type, unchanged. For a
+    meter it is the control type too, unless the block carries the document's
+    ``legacy`` label for old meter objects or a free-form ``details.type`` text
+    (``MeterType.from_details`` classes both as legacy): then the model is that
+    text with only its first letter in upper case — the rest of the text kept as
+    the block spells it — followed by a space and the word ``Meter``. The
+    composition is literal on purpose: the string sits on the device card, where
+    the owner reads their own text back, and a meter without the detail stays
+    ``Meter``. [I] the exact spelling is user-visible data → ``LC-R.5a-11``.
+    """
+    if not isinstance(control, Meter) or control.meter_type is not MeterType.LEGACY:
+        return control.type
+    text = control.details.get("type")
+    if not isinstance(text, str) or not (text := text.strip()):
+        return control.type
+    return f"{text[:1].upper()}{text[1:]} {METER_MODEL_SUFFIX}"
 
 
 def miniserver_url(data: Mapping[str, Any]) -> URL:
@@ -156,7 +182,7 @@ def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
         identifiers={(DOMAIN, control.uuid_action)},
         name=control.name,
         manufacturer=MANUFACTURER,
-        model=control.type,
+        model=meter_model(control),
         via_device_id=runtime.hub_device_id,
     )
 

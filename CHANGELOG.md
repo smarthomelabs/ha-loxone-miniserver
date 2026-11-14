@@ -202,7 +202,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   the current charging session is an attribute on the power sensor, not an
   entity. No energy sensor starts at zero: they are unknown until the Miniserver
   reports a value, and a meter that only reports power stays a power sensor for
-  Home Assistant's own Energy-dashboard derivation.
+  Home Assistant's own Energy-dashboard derivation. A meter whose type text is
+  the label old meter objects carry, or any free-form text, shows that text on
+  its device card (`Legacy Meter`); the other meters show `Meter`.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test

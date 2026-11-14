@@ -12,6 +12,8 @@ family ``…f0xx``:
   ``totalFormatNeg``, and a ``storage`` register with no ``storageMax``;
 * **Attic Meter** (``Meter``): no format detail at all — the ``%.1f`` tail of the
   documented chain, which carries no unit;
+* **Loft Meter** (``Meter``, ``type: legacy``): the document's label for old
+  meter objects, which §2.1 shows on the device card;
 * **Yard Meter** (``Meter``, bidirectional) and **Broken Store Meter** (``Meter``,
   storage, ``storageMax`` of -1): each carries a ``storage`` register with a
   ``storageMax`` that makes it **no** state of charge (§2.2);
@@ -38,6 +40,7 @@ from custom_components.loxone_miniserver import energy, registry
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import STATE_UNKNOWN, EntityCategory, Platform
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import initial_states
@@ -58,6 +61,7 @@ STORE, STORE_STORAGE = P + "f011", P + "f014"
 CELLAR_METER, CELLAR_TOTAL, CELLAR_NEG, CELLAR_STORAGE = P + "f021", P + "f022", P + "f024", P + "f023"
 YARD_METER, YARD_TOTAL, YARD_STORAGE = P + "f0e1", P + "f0e2", P + "f0e3"
 BROKEN_STORE, BROKEN_STORAGE = P + "f0f1", P + "f0f2"
+LOFT_METER, LOFT_ACTUAL, LOFT_TOTAL = P + "f0f4", P + "f0f5", P + "f0f6"
 ATTIC_METER, ATTIC_ACTUAL, ATTIC_TOTAL = P + "f0a1", P + "f0a2", P + "f0a3"
 
 EM2, EM2_GPWR, EM2_SSOC, EM2_MINSOC, EM2_MAXSPWR = P + "f031", P + "f032", P + "f035", P + "f036", P + "f037"
@@ -268,6 +272,36 @@ async def test_a_meter_named_after_a_meter_still_reports_power_on_actual(
     await _push(hass, loxone_harness, GRID_ACTUAL, GRID_ACTUAL, 1.0)
 
     assert _entity(hass, GRID_ACTUAL).device_class is SensorDeviceClass.POWER
+
+
+@pytest.mark.parametrize(
+    ("uid", "model"),
+    [
+        pytest.param(GRID, "Meter", id="bidirectional"),
+        pytest.param(STORE, "Meter", id="storage"),
+        pytest.param(CELLAR_METER, "Module Meter Meter", id="free-form-text"),
+        pytest.param(LOFT_METER, "Legacy Meter", id="legacy-label"),
+    ],
+)
+async def test_the_meter_device_model_follows_its_type_text(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    uid: str,
+    model: str,
+) -> None:
+    """§2.1: the control type, or the block's own ``details.type`` text plus ``Meter``.
+
+    The composition is literal and the rest of the text is kept as the block
+    spells it: the string sits on the device card. [I] the exact spelling is
+    ``LC-R.5a-11``.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, uid), mock_config_entry.entry_id)
+    assert device is not None, uid
+
+    assert device.model == model
 
 
 # ---------------------------------------------------------------------- §2.2 the storage register
