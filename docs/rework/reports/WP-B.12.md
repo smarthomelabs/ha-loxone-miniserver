@@ -184,6 +184,15 @@ later; [D] `aioloxone` `docs/spec/controls/energy.md`):
   — generated only (`scripts/build_strings.py`).
 
 ## 8. Notes for dependent packages
+* **Owner (spec ruling needed, kept as is here)**: §2's `[O]` note says the four
+  hub blocks advertise none of the meter registers, while §2.6 calls the legacy
+  ids "state uuids of streams those controls do not push" — and the parity
+  fixture (`tests/fixtures/controls/parity.json`) makes `EnergyManager`,
+  `EnergyManager2`, `PowerUnit` and `Wallbox` advertise them anyway. The
+  phantom set therefore follows the fixture, not the spec, and PowerUnit carries
+  2 of the 4 registers. Do the hubs really advertise meter registers? The ruling
+  changes §2 or §2.6 first, and the fixture, the 12 declared ids and C.7's
+  "not continued" list follow it (`LC-A.12-3`, `LC-I.F7-2`).
 
 * **C.3 / C.7 (takeover)**: the "not continued" energy list is
   `declared_exceptions/sensor_energy.yaml` (12 ids) plus `sensor.yaml`; each entry

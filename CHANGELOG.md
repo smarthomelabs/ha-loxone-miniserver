@@ -379,13 +379,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `EnergyManager`, `EnergyManager2`, `PowerUnit` or `Wallbox` device could carry
   `Actual`, `Total`, `Total Neg` or `Level` sensors whose state uuid belongs to a
   stream that block does not report: permanently unknown cards, with no value to
-  replace them. Twelve such identities exist in the parity house — `…f153`,
-  `…f154`, `…f155`, `…f156` (EnergyManager), `…f128`, `…f129`, `…f12a`, `…f12b`
-  (EnergyManager2), `…f139`, `…f13a` (PowerUnit) and `…f148`, `…f149` (Wallbox),
-  all synthetic — and each is recorded with its evidence in
-  `tests/parity/declared_exceptions/sensor_energy.yaml`; the real ids of an
-  installed home are the owner's registry question `LC-I.F7-2`, and C.7's "not
-  continued" list is built from that file. A meter's own registers keep their
+  replace them. Every such identity of the test house is recorded with its
+  evidence in `tests/parity/declared_exceptions/sensor_energy.yaml`; the real ids
+  of an installed home are the owner's registry question `LC-I.F7-2`, and C.7's
+  "not continued" list is built from that file. A meter's own registers keep their
   ids, units and classes unchanged; the one deliberate identity change is a
   storage meter's `Level`, which becomes a battery percentage (`energy` +
   `measurement` is a combination Home Assistant refuses) and needs the owner's
