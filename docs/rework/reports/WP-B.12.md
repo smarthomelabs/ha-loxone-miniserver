@@ -27,7 +27,7 @@ Unix-seconds conversion and the `0`-is-unknown rule are not re-implemented here.
 | `tests/fixtures/controls/B.12.json` | synthetic overlay (uuid family `…f0xx`): bidirectional Meter, storage Meter (`storageMax` 12000), free-form-type Meter, a Meter with no format detail at all, two `EnergyManager2` (one with `MaxSpwrLocked`), `EnergyManager` v1, `PowerUnit`, `Wallbox` (alias spelling, rate price) and `Wallbox2` (bare currency), a format-less `Wallbox2`, a `PowerUnit` without bitmasks, an `EnergyFlowMonitor` with a node tree |
 | `tests/fixtures/controls/parity.json` | seven energy controls for the parity house: a bidirectional `Meter` with period totals, a storage `Meter`, an `EnergyManager2`, `EnergyManager`, `PowerUnit`, `Wallbox` and `Wallbox2` — each block that the legacy loop ran over also advertises the registers that block never reports, which is what makes the phantom ids real records |
 | `scripts/gen_entity_names.py` | energy rules (§2.1–§2.5); `ENERGY_FAMILIES` writes the `Wallbox2`/`Wallbox` group once; `_advertises` mints no id for a state the control does not advertise (a one-way meter has no `Total Neg`) |
-| `tests/snapshots/entity_names.json` | 34 new records (134 total): 47 energy records, 35 produced and 12 declared |
+| `tests/snapshots/entity_names.json` | 45 new records (134 total, from 89): 47 energy records, 35 produced and 12 declared. Round 1 wrote "34 new records" here; the count was wrong, the 47/35/12 split was not |
 | `tests/parity/checks.py` | `list_file` returns the stem `sensor_energy` for the energy split (the name `sensor.md` §2.6 gives the file) and `ENERGY_MODELS` gains the `Wallbox2` spelling |
 | `tests/parity/declared_exceptions/sensor_energy.yaml` | the twelve phantom ids, four each on `EnergyManager` and `EnergyManager2`, two on `PowerUnit`, two on `Wallbox`, each with its per-type v17 section as evidence |
 | `tests/parity/pending/energy.txt` | **deleted** (both records delivered); `tests/parity/README.md` and `declared_exceptions/README.md` updated |
@@ -170,9 +170,10 @@ later; [D] `aioloxone` `docs/spec/controls/energy.md`):
 * `scripts/gen_entity_names.py` — energy rules, `ENERGY_FAMILIES`,
   `_advertises`/`_state_name`, and `_applicable(control)` (the family filter moved
   out of `build`, which also drops the complexity warning).
-* `tests/snapshots/entity_names.json` — 34 records added, none changed or removed.
-* `tests/parity/checks.py` — two lines: the `sensor_energy` stem and `Wallbox2` in
-  `ENERGY_MODELS`.
+* `tests/snapshots/entity_names.json` — 45 records added in round 1; round 2
+  changed only the `source` column of the five wallbox price/limit records.
+* `tests/parity/checks.py` — the `sensor_energy` stem and `Wallbox2` in
+  `ENERGY_MODELS`; round 2 dropped the invented `EnergyMeter` from that set.
 * `tests/parity/README.md` — the covered list names §2.1–§2.5; the B.12 row of
   "Pending for addition" is gone.
 * `tests/parity/declared_exceptions/README.md` — the file-name rule as implemented
@@ -182,6 +183,18 @@ later; [D] `aioloxone` `docs/spec/controls/energy.md`):
   other parity files moved not at all.
 * `custom_components/loxone_miniserver/{strings.json,translations/en.json,icons.json}`
   — generated only (`scripts/build_strings.py`).
+
+Round 2 adds to that list:
+
+* `custom_components/loxone_miniserver/devices.py` — **B.5's file**: the meter
+  half of `control_device_info` now goes through `meter_model` (§2.1).
+* `docs/spec/entities/sensor.md` — §2.1 (model composition, spelled out), §2.2
+  (`legacy`/free-form are non-storage too), §2.5 (the wallbox names table, and
+  "whole unit text" for a bare currency). Spec text, owner review before merge.
+* `LIVE-CHECKS.md` — `LC-B.12-1`'s chain, corrected to the per-register one.
+* `tests/fixtures/controls/B.12.json` + `tests/platforms/snapshots/test_sensor_energy.ambr`
+  — three synthetic meters added (`Yard`, `Broken Store`, `Loft`) and the six
+  registry/state rows that come of them.
 
 ## 8. Notes for dependent packages
 * **Owner (spec ruling needed, kept as is here)**: §2's `[O]` note says the four
@@ -230,3 +243,41 @@ later; [D] `aioloxone` `docs/spec/controls/energy.md`):
 Nothing in this package **writes** to a Miniserver: every energy entity is
 read-only, and the two writable values of these blocks (`setMinSoc`, wallbox
 limit) are out of scope (post-1.0, S8).
+
+## 10. Review round 2 (2026-11-14)
+
+The review of `77629f0` said CHANGES. `main` (`2c7d297`) merged in clean
+(`06d7ff6`), `scripts/check-aioloxone-ref.sh` says OK against aioloxone
+`6c0b771`, and each finding below got its own commit on top.
+
+| # | Finding | What was done | Commit |
+|---|---|---|---|
+| 1 | `EnergyMeter` is an invented type this package ships, and B12-F2 blamed it on B.5 | Removed from `ENERGY_MODELS`, `CHANGELOG.md` and `docs/integration.md`; §6 B12-F2 now says the entry came from `df68525`, a commit of this package (the base `83bf1bc` has none) | `4fb83cf` |
+| 2 | `Charge Power Limit` and `Price per Hour` had no spec row | `sensor.md` §2.5 gains a names table for the wallbox device: those two are `[S]` "named in WP-B.12 review; legacy had no name", next to `Price per kWh`; the oracle now cites the row it applies. Ids and entity names unchanged | `ca884de` |
+| 3 | §2.2's storage rule only looked at `storageMax` | `storage_is_a_level` also requires `MeterType.STORAGE` (legacy and free-form included, §2.2); `Yard Meter` (bidirectional with a capacity) and `Broken Store Meter` (capacity −1) carry the two cases and report the raw value with no device class | `736d2ec` |
+| 4 | The bare-currency test read only the first unit token | `_bare_currency` compares the **whole** stripped unit text with the token set, spelled exactly; `%.2f € / kWh`, `%.2f EUR pro h` and `%.2f eur` are no longer monetary (§2.5 and the changelog updated) | `1d69824` |
+| 5 | (round 1's §1 count) | 45 records were added, not 34 — corrected in §1 above | this commit |
+| 6 | Three stale `energy.yaml` / `energy.txt` references after the rename | `declared_exceptions/sensor.yaml`, `gen_entity_names.py` and `checks.py` all say `sensor_energy` | `75ec055` |
+| 7 | The oracle skipped a rule whose state no control advertises | `Rule.optional` states the skip **per row** (the meter registers, and the two wallbox rows §2.5 denies); anything else raises again. A misspelt state now breaks the build. The generated list is byte-identical | `e4bcd03` |
+| 8 | Twelve synthetic fixture ids in the user-facing changelog | Dropped from `CHANGELOG.md`; the yaml keeps them with their evidence. §8 now records the ruling the phantom set waits on: §2 says the hubs advertise no meter register, §2.6 calls those ids streams they do not push, and the fixture advertises them anyway (PowerUnit 2 of 4) | `8b9e071` |
+| 9 | §2.1's device-model rule was neither built nor reported | Built: `devices.meter_model` — `legacy` or free-form `details.type` becomes that text plus the word `Meter` (`legacy` → `Legacy Meter`), the documented spellings and a missing detail stay the control type; §2.1 records the reading, `Loft Meter` tests it. **`devices.py` is B.5's file**: shared-file edit | `db8f27d` |
+| 10 | The contract test's legacy half was JSON against constants | The recorded triple goes into a real `SensorEntity` on Home Assistant's own platform and the test asserts the platform refuses it (`state class … impossible considering device class`); §1's count row above is the only remaining prose change | `ee046ca` |
+| 11 | Spec question, not blocking: `monetary` + `total` on a **rate** that happens to be spelled as a bare currency (`pricePerHour`, `pricePerkWh`) | Not changed — §2.5 is the owner's call and this package follows it. Summed price deltas in long-term statistics is the argument against; it sits with `LC-I.F9-6`, which is where the price spellings get settled | — |
+| 12 | `LC-B.12-1` described one global format chain | The entry now describes the per-register chain the library implements: `actual` → `actualFormat`, every total → `totalFormat`, `storage` → `storageFormat`, only `totalNeg*` trying `totalFormatNeg` first, each ending at `"%.1f"` on its own | `ed7815a` |
+
+Non-vacuity of the new tests (`scripts/prove_nonvacuous.sh`, each defect
+reintroduced and reverted):
+
+| Defect | Test | Result |
+|---|---|---|
+| drop the `meter_type` check | `test_a_storage_register_on_a_plain_meter_is_no_level`, `test_only_a_storage_meter_with_a_usable_maximum_is_a_level` | fails with it, passes without |
+| `storageMax > 0` → `!= 0` (round 1's surviving M1) | `test_a_negative_storage_maximum_is_no_level`, `test_only_a_storage_meter_with_a_usable_maximum_is_a_level` | **killed** |
+| first token, case-insensitive, as the currency | `test_only_a_whole_currency_unit_makes_a_price_monetary` | 4 of 7 parameters fail with it |
+| silent skip in `_advertises` | `test_a_rule_that_names_a_state_the_house_lacks_raises` | fails with it |
+| `model=meter_model(control)` → `model=control.type` | `test_the_meter_device_model_follows_its_type_text` | fails with it |
+| legacy triple in `energy_contract.json` set to a legal one | `test_the_storage_level_change_is_the_documented_one` | fails (`Home Assistant accepted the legacy triple`), passes when reverted — checked by hand: the script refuses to patch a test fixture |
+
+The suite is 821 passed, 11 skipped (was 806 / 11); 314 snapshots, all
+reviewed: `test_sensor_energy.ambr` gained the three new synthetic meters'
+rows and nothing else, and `entity_names.json` changed only in its `source`
+column.
