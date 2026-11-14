@@ -272,7 +272,7 @@ reintroduced and reverted):
 |---|---|---|
 | drop the `meter_type` check | `test_a_storage_register_on_a_plain_meter_is_no_level`, `test_only_a_storage_meter_with_a_usable_maximum_is_a_level` | fails with it, passes without |
 | `storageMax > 0` → `!= 0` (round 1's surviving M1) | `test_a_negative_storage_maximum_is_no_level`, `test_only_a_storage_meter_with_a_usable_maximum_is_a_level` | **killed** |
-| first token, case-insensitive, as the currency | `test_only_a_whole_currency_unit_makes_a_price_monetary` | 4 of 7 parameters fail with it |
+| first token, case-insensitive, as the currency | `test_only_a_whole_currency_unit_makes_a_price_monetary` | the three cases the review named (`€ / kWh`, `EUR pro h`, `eur`) fail with it |
 | silent skip in `_advertises` | `test_a_rule_that_names_a_state_the_house_lacks_raises` | fails with it |
 | `model=meter_model(control)` → `model=control.type` | `test_the_meter_device_model_follows_its_type_text` | fails with it |
 | legacy triple in `energy_contract.json` set to a legal one | `test_the_storage_level_change_is_the_documented_one` | fails (`Home Assistant accepted the legacy triple`), passes when reverted — checked by hand: the script refuses to patch a test fixture |
