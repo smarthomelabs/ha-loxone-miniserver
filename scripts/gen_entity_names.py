@@ -294,7 +294,7 @@ RULES: tuple[Rule, ...] = (
     # wallbox, and the whole four-register set the legacy loop ran over
     # ``EnergyManager2`` and ``PowerUnit``, are records too: the states exist in a
     # structure, no entity ever came of them (``sensor.md`` §2.6-§2.7), so they are
-    # declared exceptions in ``tests/parity/declared_exceptions/energy.yaml``.
+    # declared exceptions in ``tests/parity/declared_exceptions/sensor_energy.yaml``.
     Rule(
         "EnergyManager2",
         "sensor",

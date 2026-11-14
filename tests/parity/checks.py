@@ -30,7 +30,7 @@ SNAPSHOT: Final = ROOT.parent / "snapshots" / "entity_names.json"
 PENDING: Final = ROOT / "pending"
 DECLARED: Final = ROOT / "declared_exceptions"
 
-#: The energy blocks whose sensors live in ``energy.txt`` (README §2, WP-B.12).
+#: The energy blocks whose records use the ``sensor_energy`` stem (``sensor.md`` §2, README §2, WP-B.12).
 ENERGY_MODELS: Final = frozenset({"Meter", "EnergyManager", "EnergyManager2", "PowerUnit", "Wallbox", "Wallbox2"})
 #: What every declared exception must state (WP-B.5 prompt).
 DECLARED_FIELDS: Final = frozenset({"reason", "evidence", "owner", "decision"})
