@@ -52,6 +52,7 @@ from aioloxone.controls.energy import (
     EnergyManager2,
     EnergyRole,
     Meter,
+    MeterType,
     PowerUnit,
     Wallbox,
     Wallbox2,
@@ -189,7 +190,8 @@ def register_format(role: EnergyRole, lox_format: str) -> SensorFormat:
 def storage_format(details: Mapping[str, JsonValue], *, as_percent: bool) -> SensorFormat:
     """``sensor.md`` §2.2: a storage register is a **level**, never an amount of energy.
 
-    With a usable ``details.storageMax`` the reading is a percentage of it, and
+    With a usable ``details.storageMax`` **on a storage meter** the reading is a
+    percentage of it, and
     ``battery`` is the only Home Assistant percentage class whose state class is
     ``measurement``, so the pair is legal. Without one it is the raw value in
     its own format unit with **no device class**: a number, not a fake percent.
@@ -214,8 +216,24 @@ def storage_level_value(control: Control, values: Mapping[str, RawValue]) -> flo
 
 
 def storage_is_a_level(control: Control) -> bool:
-    """Whether the storage register is a state of charge: a positive ``storageMax`` (§2.2) [D]."""
-    return isinstance(control, Meter) and (maximum := control.storage_max) is not None and maximum > 0
+    """Whether the storage register is a state of charge: a **storage** meter with a positive ``storageMax`` (§2.2).
+
+    Both halves are needed. ``storageMax`` is the library's divisor and a
+    missing, zero or negative one leaves the raw value (§2.2). And the register
+    is a state of charge only on a block that says it *is* storage:
+    ``details.type`` unidirectional, bidirectional, the document's ``legacy``
+    label for old meter objects or a free-form string is a meter that merely
+    carries a storage register, and §2.2 exposes that one "the same plain way"
+    — a battery card on it would claim a state of charge the block never
+    reported. [I] which ``details.type`` spellings real storage meters carry →
+    ``LC-G.14-2`` (the library's meter-type census).
+    """
+    return (
+        isinstance(control, Meter)
+        and control.meter_type is MeterType.STORAGE
+        and (maximum := control.storage_max) is not None
+        and maximum > 0
+    )
 
 
 def price_format(lox_format: str | None) -> SensorFormat:

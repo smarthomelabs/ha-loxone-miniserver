@@ -320,5 +320,41 @@
       "outputPower": "00000000-0000-0000-000000000000f0c2",
       "batteryStateOfCharge": "00000000-0000-0000-000000000000f0c3"
     }
+  },
+  "00000000-0000-0000-000000000000f0e1": {
+    "name": "Yard Meter",
+    "type": "Meter",
+    "uuidAction": "00000000-0000-0000-000000000000f0e1",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "type": "bidirectional",
+      "storageMax": 8000.0,
+      "totalFormat": "%.1f kWh",
+      "storageFormat": "%.1f kWh"
+    },
+    "states": {
+      "total": "00000000-0000-0000-000000000000f0e2",
+      "storage": "00000000-0000-0000-000000000000f0e3"
+    }
+  },
+  "00000000-0000-0000-000000000000f0f1": {
+    "name": "Broken Store Meter",
+    "type": "Meter",
+    "uuidAction": "00000000-0000-0000-000000000000f0f1",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "type": "storage",
+      "storageMax": -1.0,
+      "storageFormat": "%.1f %%"
+    },
+    "states": {
+      "storage": "00000000-0000-0000-000000000000f0f2"
+    }
   }
 }

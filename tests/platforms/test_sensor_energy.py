@@ -12,6 +12,9 @@ family ``…f0xx``:
   ``totalFormatNeg``, and a ``storage`` register with no ``storageMax``;
 * **Attic Meter** (``Meter``): no format detail at all — the ``%.1f`` tail of the
   documented chain, which carries no unit;
+* **Yard Meter** (``Meter``, bidirectional) and **Broken Store Meter** (``Meter``,
+  storage, ``storageMax`` of -1): each carries a ``storage`` register with a
+  ``storageMax`` that makes it **no** state of charge (§2.2);
 * **Energy Manager** / **Attic Manager** (``EnergyManager2``): the first also
   advertises the four Meter registers the legacy loop used to run here (§2.6 -
   those cards must not come back), the second carries ``MaxSpwrLocked``;
@@ -52,7 +55,9 @@ P: Final = "00000000-0000-0000-000000000000"
 GRID, GRID_ACTUAL, GRID_TOTAL, GRID_NEG = P + "f001", P + "f002", P + "f003", P + "f004"
 GRID_DAY, GRID_NEG_WEEK = P + "f005", P + "f00a"
 STORE, STORE_STORAGE = P + "f011", P + "f014"
-CELLAR_TOTAL, CELLAR_NEG, CELLAR_STORAGE = P + "f022", P + "f024", P + "f023"
+CELLAR_METER, CELLAR_TOTAL, CELLAR_NEG, CELLAR_STORAGE = P + "f021", P + "f022", P + "f024", P + "f023"
+YARD_METER, YARD_TOTAL, YARD_STORAGE = P + "f0e1", P + "f0e2", P + "f0e3"
+BROKEN_STORE, BROKEN_STORAGE = P + "f0f1", P + "f0f2"
 ATTIC_METER, ATTIC_ACTUAL, ATTIC_TOTAL = P + "f0a1", P + "f0a2", P + "f0a3"
 
 EM2, EM2_GPWR, EM2_SSOC, EM2_MINSOC, EM2_MAXSPWR = P + "f031", P + "f032", P + "f035", P + "f036", P + "f037"
@@ -318,6 +323,67 @@ async def test_a_storage_without_a_maximum_is_a_plain_number(
         None,
         SensorStateClass.MEASUREMENT,
     )
+
+
+async def test_a_storage_register_on_a_plain_meter_is_no_level(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """§2.2: ``storage`` with a ``storageMax`` on a **bidirectional** meter stays a plain number.
+
+    A battery card here would claim a state of charge the block never reported,
+    so the type check is the whole point of this test: the same ``storageMax``
+    on the storage meter above is a percentage.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    state = await _push(hass, loxone_harness, YARD_STORAGE, YARD_STORAGE, 2000.0)
+
+    entity = _entity(hass, YARD_STORAGE)
+    assert state.state == "2000.0"
+    assert (entity.native_unit_of_measurement, entity.device_class, entity.state_class) == (
+        "kWh",
+        None,
+        SensorStateClass.MEASUREMENT,
+    )
+    assert _registered(hass, YARD_STORAGE).original_name == "Level"
+
+
+async def test_a_negative_storage_maximum_is_no_level(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A negative ``storageMax`` divides nothing: the raw value, no percentage, no class (§2.2)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    state = await _push(hass, loxone_harness, BROKEN_STORAGE, BROKEN_STORAGE, 42.0)
+
+    entity = _entity(hass, BROKEN_STORAGE)
+    assert state.state == "42.0"
+    assert (entity.native_unit_of_measurement, entity.device_class, entity.state_class) == (
+        "%",
+        None,
+        SensorStateClass.MEASUREMENT,
+    )
+
+
+async def test_only_a_storage_meter_with_a_usable_maximum_is_a_level(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """The helper that decides §2.2 needs the block type **and** a positive maximum."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    controls = mock_config_entry.runtime_data.structure.all_controls
+
+    assert energy.storage_is_a_level(controls[STORE]) is True
+    assert energy.storage_is_a_level(controls[YARD_METER]) is False  # bidirectional
+    assert energy.storage_is_a_level(controls[BROKEN_STORE]) is False  # storageMax -1
+    assert energy.storage_is_a_level(controls[CELLAR_METER]) is False  # free-form type, no maximum
+    assert energy.storage_is_a_level(controls[ATTIC_METER]) is False
 
 
 # --------------------------------------------------------------------- §2.3 EnergyManager and its v2

@@ -183,7 +183,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   a percentage of its configured capacity — `battery`, never an energy counter,
   and reported unclamped when the storage is over full. The day, week, month and
   year totals appear disabled by default, because they restate energy the
-  running total already carries. An energy manager (`EnergyManager2`) shows grid,
+  running total already carries. A storage register becomes that percentage
+  only on a block that says it is storage (`details.type` storage) and carries a
+  positive capacity: the same register on a one- or two-direction meter, on a
+  meter with any other type text, or on one whose capacity is zero or negative,
+  is the plain number it reports. An energy manager (`EnergyManager2`) shows grid,
   provided and consumed power and its state of charge, with its minimum charge
   level and maximum power as disabled configuration readings, and no maximum
   power card at all when the block says it will not accept one. A backup power

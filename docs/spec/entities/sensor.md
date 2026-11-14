@@ -235,7 +235,12 @@ the library's `storage_percent(raw, storageMax)` divides the raw value by
   sensor reports the **raw** value with its own format unit and **no device
   class** — a number, not a fake percent. A storage register on a
   *non-storage* meter (`details.type` unidirectional/bidirectional) is not a
-  state of charge either; it is exposed the same plain way.
+  state of charge either; it is exposed the same plain way. The document's
+  `legacy` label for old meter objects and any free-form type text are
+  non-storage too — a battery card would claim a state of charge the block
+  never reported [S]. [I] which `details.type` spellings real storage meters
+  carry → `LC-G.14-2` (the library's meter-type census); a real storage meter
+  that turns out to carry another spelling moves this rule, with the census.
 * The sensor is never `energy` and never a `total_increasing`: a level that
   goes down is not a counter, and an energy-class level corrupts the energy
   dashboard.
