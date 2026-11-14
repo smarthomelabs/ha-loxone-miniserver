@@ -30,14 +30,47 @@
       }
     },
     "sensor": {
+      "actual": {
+        "default": "mdi:flash"
+      },
       "airflow_mode": {
         "default": "mdi:fan"
+      },
+      "battery": {
+        "default": "mdi:battery"
+      },
+      "charge_power_1": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_2": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_3": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_4": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_5": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_6": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_7": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_limit": {
+        "default": "mdi:speedometer"
       },
       "closed_count": {
         "default": "mdi:window-closed-variant"
       },
       "code_date": {
         "default": "mdi:calendar-edit"
+      },
+      "consumed_power": {
+        "default": "mdi:lightning-bolt-circle"
       },
       "device_state": {
         "default": "mdi:nfc-variant",
@@ -48,20 +81,32 @@
       "firmware_version": {
         "default": "mdi:chip"
       },
+      "grid_power": {
+        "default": "mdi:transmission-tower"
+      },
       "history_date": {
         "default": "mdi:account-clock"
       },
       "last_state_message": {
         "default": "mdi:heart-pulse"
       },
+      "level": {
+        "default": "mdi:battery-heart-variant"
+      },
       "locked_count": {
         "default": "mdi:lock"
+      },
+      "maximum_power": {
+        "default": "mdi:speedometer-medium"
       },
       "messages_in": {
         "default": "mdi:download"
       },
       "messages_out": {
         "default": "mdi:upload"
+      },
+      "minimum_state_of_charge": {
+        "default": "mdi:battery-alert"
       },
       "notification": {
         "default": "mdi:message-text"
@@ -72,8 +117,20 @@
       "open_count": {
         "default": "mdi:window-open-variant"
       },
+      "output_power": {
+        "default": "mdi:flash"
+      },
       "override_reason": {
         "default": "mdi:thermostat"
+      },
+      "price_per_hour": {
+        "default": "mdi:cash-clock"
+      },
+      "price_per_kwh": {
+        "default": "mdi:cash"
+      },
+      "provided_power": {
+        "default": "mdi:solar-power"
       },
       "service_message": {
         "default": "mdi:information",
@@ -81,6 +138,12 @@
           "error": "mdi:alert-circle",
           "warning": "mdi:alert"
         }
+      },
+      "state_of_charge": {
+        "default": "mdi:battery-medium"
+      },
+      "supply_time_remaining": {
+        "default": "mdi:clock-fast"
       },
       "system_status": {
         "default": "mdi:information",
@@ -92,6 +155,36 @@
       },
       "tilted_count": {
         "default": "mdi:window-open"
+      },
+      "total": {
+        "default": "mdi:meter-electric"
+      },
+      "total_day": {
+        "default": "mdi:calendar-today"
+      },
+      "total_month": {
+        "default": "mdi:calendar-month"
+      },
+      "total_neg": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "total_neg_day": {
+        "default": "mdi:calendar-today"
+      },
+      "total_neg_month": {
+        "default": "mdi:calendar-month"
+      },
+      "total_neg_week": {
+        "default": "mdi:calendar-week"
+      },
+      "total_neg_year": {
+        "default": "mdi:calendar-range"
+      },
+      "total_week": {
+        "default": "mdi:calendar-week"
+      },
+      "total_year": {
+        "default": "mdi:calendar-range"
       },
       "unlocked_count": {
         "default": "mdi:lock-open-variant"

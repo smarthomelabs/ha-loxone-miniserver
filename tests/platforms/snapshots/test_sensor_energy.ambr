@@ -1,0 +1,3501 @@
+# serializer version: 1
+# name: test_the_energy_snapshot[sensor.hallway_attic_manager_grid_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f041')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_attic_manager_grid_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Grid Power',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Grid Power',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'grid_power',
+    'unique_id': '00000000-0000-0000-000000000000f042',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_attic_manager_grid_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'EnergyManager2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Manager Grid Power',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f042',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f041',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_attic_manager_grid_power',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_attic_meter_actual-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0a1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_attic_meter_actual',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Actual',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Actual',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'actual',
+    'unique_id': '00000000-0000-0000-000000000000f0a2',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_attic_meter_actual-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Meter Actual',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0a2',
+      'uuid': '00000000-0000-0000-000000000000f0a1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_attic_meter_actual',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_attic_meter_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0a1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_attic_meter_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f0a3',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_attic_meter_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Meter Total',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0a3',
+      'uuid': '00000000-0000-0000-000000000000f0a1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_attic_meter_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_battery-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f061')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_backup_unit_battery',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Battery',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.BATTERY: 'battery'>,
+    'original_icon': None,
+    'original_name': 'Battery',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'battery',
+    'unique_id': '00000000-0000-0000-000000000000f066',
+    'unit_of_measurement': '%',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_battery-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Battery',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f066',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      'uuid': '00000000-0000-0000-000000000000f061',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_backup_unit_battery',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_1-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f061')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_backup_unit_charge_power_1',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Charge Power 1',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Charge Power 1',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'charge_power_1',
+    'unique_id': '00000000-0000-0000-000000000000f063',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_1-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Charge Power 1',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f063',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f061',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_backup_unit_charge_power_1',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_2-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f061')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_backup_unit_charge_power_2',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Charge Power 2',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Charge Power 2',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'charge_power_2',
+    'unique_id': '00000000-0000-0000-000000000000f064',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_2-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Charge Power 2',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f064',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f061',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_backup_unit_charge_power_2',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_3-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f061')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_backup_unit_charge_power_3',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Charge Power 3',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Charge Power 3',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'charge_power_3',
+    'unique_id': '00000000-0000-0000-000000000000f065',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_3-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Charge Power 3',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f065',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f061',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_backup_unit_charge_power_3',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_output_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f061')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_backup_unit_output_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Output Power',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Output Power',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'output_power',
+    'unique_id': '00000000-0000-0000-000000000000f062',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_output_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Output Power',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f062',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f061',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_backup_unit_output_power',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '4.0',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_supply_time_remaining-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f061')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_backup_unit_supply_time_remaining',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Supply Time Remaining',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.TIMESTAMP: 'timestamp'>,
+    'original_icon': None,
+    'original_name': 'Supply Time Remaining',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'supply_time_remaining',
+    'unique_id': '00000000-0000-0000-000000000000f067',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_backup_unit_supply_time_remaining-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Supply Time Remaining',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000f067',
+      'uuid': '00000000-0000-0000-000000000000f061',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_backup_unit_supply_time_remaining',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_bike_wallbox_actual-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0b1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_bike_wallbox_actual',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Actual',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Actual',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'actual',
+    'unique_id': '00000000-0000-0000-000000000000f0b2',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_bike_wallbox_actual-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bike Wallbox Actual',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0b2',
+      'uuid': '00000000-0000-0000-000000000000f0b1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_bike_wallbox_actual',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_bike_wallbox_price_per_kwh-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0b1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_bike_wallbox_price_per_kwh',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Price per kWh',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Price per kWh',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'price_per_kwh',
+    'unique_id': '00000000-0000-0000-000000000000f0b3',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_bike_wallbox_price_per_kwh-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Wallbox2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bike Wallbox Price per kWh',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0b3',
+      'uuid': '00000000-0000-0000-000000000000f0b1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_bike_wallbox_price_per_kwh',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_broken_store_meter_level-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0f1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_broken_store_meter_level',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Level',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Level',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'level',
+    'unique_id': '00000000-0000-0000-000000000000f0f2',
+    'unit_of_measurement': '%',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_broken_store_meter_level-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Broken Store Meter Level',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0f2',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      'uuid': '00000000-0000-0000-000000000000f0f1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_broken_store_meter_level',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_actual-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f071')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_car_wallbox_actual',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Actual',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Actual',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'actual',
+    'unique_id': '00000000-0000-0000-000000000000f072',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_actual-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Actual',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f072',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f071',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_car_wallbox_actual',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_charge_power_limit-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f071')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_car_wallbox_charge_power_limit',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Charge Power Limit',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Charge Power Limit',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'charge_power_limit',
+    'unique_id': '00000000-0000-0000-000000000000f074',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_charge_power_limit-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'Wallbox',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Charge Power Limit',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f074',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f071',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_car_wallbox_charge_power_limit',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_price_per_hour-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f071')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_car_wallbox_price_per_hour',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Price per Hour',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 3,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Price per Hour',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'price_per_hour',
+    'unique_id': '00000000-0000-0000-000000000000f075',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_price_per_hour-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Wallbox',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Price per Hour',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f075',
+      'uuid': '00000000-0000-0000-000000000000f071',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_car_wallbox_price_per_hour',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_price_per_kwh-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f071')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_car_wallbox_price_per_kwh',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Price per kWh',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 3,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Price per kWh',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'price_per_kwh',
+    'unique_id': '00000000-0000-0000-000000000000f076',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_price_per_kwh-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Wallbox',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Price per kWh',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f076',
+      'uuid': '00000000-0000-0000-000000000000f071',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_car_wallbox_price_per_kwh',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f071')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_car_wallbox_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f073',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_car_wallbox_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Total',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f073',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f071',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_car_wallbox_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_counter_level-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f021')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_cellar_counter_level',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Level',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Level',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'level',
+    'unique_id': '00000000-0000-0000-000000000000f023',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_counter_level-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Counter Level',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f023',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f021',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_cellar_counter_level',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_counter_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f021')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_cellar_counter_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f022',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_counter_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Counter Total',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f022',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f021',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_cellar_counter_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_counter_total_neg-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f021')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_cellar_counter_total_neg',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Neg',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Neg',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_neg',
+    'unique_id': '00000000-0000-0000-000000000000f024',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_counter_total_neg-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Counter Total Neg',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f024',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f021',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_cellar_counter_total_neg',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_unit_battery-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0c1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_cellar_unit_battery',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Battery',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.BATTERY: 'battery'>,
+    'original_icon': None,
+    'original_name': 'Battery',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'battery',
+    'unique_id': '00000000-0000-0000-000000000000f0c3',
+    'unit_of_measurement': '%',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_unit_battery-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Unit Battery',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0c3',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      'uuid': '00000000-0000-0000-000000000000f0c1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_cellar_unit_battery',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_unit_output_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0c1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_cellar_unit_output_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Output Power',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Output Power',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'output_power',
+    'unique_id': '00000000-0000-0000-000000000000f0c2',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_cellar_unit_output_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'PowerUnit',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Unit Output Power',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0c2',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f0c1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_cellar_unit_output_power',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_actual-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f081')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_garage_wallbox_actual',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Actual',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Actual',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'actual',
+    'unique_id': '00000000-0000-0000-000000000000f082',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_actual-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Actual',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f082',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f081',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_garage_wallbox_actual',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_charge_power_limit-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f081')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_garage_wallbox_charge_power_limit',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Charge Power Limit',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Charge Power Limit',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'charge_power_limit',
+    'unique_id': '00000000-0000-0000-000000000000f084',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_charge_power_limit-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'Wallbox2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Charge Power Limit',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f084',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f081',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_garage_wallbox_charge_power_limit',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_price_per_kwh-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL: 'total'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f081')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_garage_wallbox_price_per_kwh',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Price per kWh',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.MONETARY: 'monetary'>,
+    'original_icon': None,
+    'original_name': 'Price per kWh',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'price_per_kwh',
+    'unique_id': '00000000-0000-0000-000000000000f085',
+    'unit_of_measurement': '€',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_price_per_kwh-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'monetary',
+      'device_type': 'Wallbox2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Price per kWh',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL: 'total'>,
+      'state_uuid': '00000000-0000-0000-000000000000f085',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '€',
+      'uuid': '00000000-0000-0000-000000000000f081',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_garage_wallbox_price_per_kwh',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '0.31',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f081')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_garage_wallbox_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f083',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Total',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f083',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f081',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_garage_wallbox_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_loft_meter_actual-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0f4')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_loft_meter_actual',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Actual',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Actual',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'actual',
+    'unique_id': '00000000-0000-0000-000000000000f0f5',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_loft_meter_actual-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Loft Meter Actual',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0f5',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f0f4',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_loft_meter_actual',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_loft_meter_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0f4')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_loft_meter_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f0f6',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_loft_meter_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Loft Meter Total',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0f6',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f0f4',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_loft_meter_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_yard_meter_level-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0e1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_yard_meter_level',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Level',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Level',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'level',
+    'unique_id': '00000000-0000-0000-000000000000f0e3',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_yard_meter_level-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Yard Meter Level',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0e3',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f0e1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_yard_meter_level',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_yard_meter_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f0e1')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.hallway_yard_meter_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f0e2',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.hallway_yard_meter_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Yard Meter Total',
+      'locked': False,
+      'room': 'Hallway',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f0e2',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f0e1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.hallway_yard_meter_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_actual-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f011')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_battery_store_meter_actual',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Actual',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Actual',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'actual',
+    'unique_id': '00000000-0000-0000-000000000000f012',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_actual-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Battery Store Meter Actual',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f012',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f011',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_battery_store_meter_actual',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_level-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f011')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_battery_store_meter_level',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Level',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.BATTERY: 'battery'>,
+    'original_icon': None,
+    'original_name': 'Level',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'level',
+    'unique_id': '00000000-0000-0000-000000000000f014',
+    'unit_of_measurement': '%',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_level-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Battery Store Meter Level',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f014',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      'uuid': '00000000-0000-0000-000000000000f011',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_battery_store_meter_level',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '25.0',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f011')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_battery_store_meter_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f013',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Battery Store Meter Total',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f013',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f011',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_battery_store_meter_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_consumed_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f031')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_energy_manager_consumed_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Consumed Power',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Consumed Power',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'consumed_power',
+    'unique_id': '00000000-0000-0000-000000000000f034',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_consumed_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'EnergyManager2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Consumed Power',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f034',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f031',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_energy_manager_consumed_power',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_grid_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f031')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_energy_manager_grid_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Grid Power',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Grid Power',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'grid_power',
+    'unique_id': '00000000-0000-0000-000000000000f032',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_grid_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'EnergyManager2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Grid Power',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f032',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f031',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_energy_manager_grid_power',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '-2.4',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_maximum_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f031')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.living_room_energy_manager_maximum_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Maximum Power',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Maximum Power',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'maximum_power',
+    'unique_id': '00000000-0000-0000-000000000000f037',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_maximum_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'EnergyManager2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Maximum Power',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f037',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f031',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_energy_manager_maximum_power',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_minimum_state_of_charge-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f031')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.living_room_energy_manager_minimum_state_of_charge',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Minimum State of Charge',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.BATTERY: 'battery'>,
+    'original_icon': None,
+    'original_name': 'Minimum State of Charge',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'minimum_state_of_charge',
+    'unique_id': '00000000-0000-0000-000000000000f036',
+    'unit_of_measurement': '%',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_minimum_state_of_charge-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
+      'device_type': 'EnergyManager2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Minimum State of Charge',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f036',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      'uuid': '00000000-0000-0000-000000000000f031',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_energy_manager_minimum_state_of_charge',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_provided_power-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f031')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_energy_manager_provided_power',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Provided Power',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Provided Power',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'provided_power',
+    'unique_id': '00000000-0000-0000-000000000000f033',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_provided_power-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'EnergyManager2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Provided Power',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f033',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f031',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_energy_manager_provided_power',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_state_of_charge-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f031')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_energy_manager_state_of_charge',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'State of Charge',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.BATTERY: 'battery'>,
+    'original_icon': None,
+    'original_name': 'State of Charge',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'state_of_charge',
+    'unique_id': '00000000-0000-0000-000000000000f035',
+    'unit_of_measurement': '%',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_energy_manager_state_of_charge-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
+      'device_type': 'EnergyManager2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager State of Charge',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f035',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
+      'uuid': '00000000-0000-0000-000000000000f031',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_energy_manager_state_of_charge',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_actual-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_actual',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Actual',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.POWER: 'power'>,
+    'original_icon': None,
+    'original_name': 'Actual',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'actual',
+    'unique_id': '00000000-0000-0000-000000000000f002',
+    'unit_of_measurement': <UnitOfPower.KILO_WATT: 'kW'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_actual-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Actual',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-000000000000f002',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_actual',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total',
+    'unique_id': '00000000-0000-0000-000000000000f003',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f003',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '12.0',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_day-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_day',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Day',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Day',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_day',
+    'unique_id': '00000000-0000-0000-000000000000f005',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_day-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Day',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f005',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_day',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_month-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_month',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Month',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Month',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_month',
+    'unique_id': '00000000-0000-0000-000000000000f007',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_month-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Month',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f007',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_month',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Neg',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 3,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Neg',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_neg',
+    'unique_id': '00000000-0000-0000-000000000000f004',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f004',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_day-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_day',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Neg Day',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 3,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Neg Day',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_neg_day',
+    'unique_id': '00000000-0000-0000-000000000000f009',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_day-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Day',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f009',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_day',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_month-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_month',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Neg Month',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 3,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Neg Month',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_neg_month',
+    'unique_id': '00000000-0000-0000-000000000000f00b',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_month-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Month',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f00b',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_month',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_week-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_week',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Neg Week',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 3,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Neg Week',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_neg_week',
+    'unique_id': '00000000-0000-0000-000000000000f00a',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_week-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Week',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f00a',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_week',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_year-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_year',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Neg Year',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 3,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Neg Year',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_neg_year',
+    'unique_id': '00000000-0000-0000-000000000000f00c',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_year-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Year',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f00c',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_neg_year',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_week-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_week',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Week',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Week',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_week',
+    'unique_id': '00000000-0000-0000-000000000000f006',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_week-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Week',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f006',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_week',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_year-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000f001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_grid_meter_total_year',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Total Year',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.ENERGY: 'energy'>,
+    'original_icon': None,
+    'original_name': 'Total Year',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'total_year',
+    'unique_id': '00000000-0000-0000-000000000000f008',
+    'unit_of_measurement': <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_year-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
+      'device_type': 'analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Year',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
+      'state_uuid': '00000000-0000-0000-000000000000f008',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
+      'uuid': '00000000-0000-0000-000000000000f001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_grid_meter_total_year',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_house_status-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-0000000000006001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_house_status',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-0000000000006002',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_house_status-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'TextState',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'House Status',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-0000000000006002',
+      'uuid': '00000000-0000-0000-0000000000006001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_house_status',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_outdoor_temperature-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-0000000000003001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.living_room_outdoor_temperature',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.TEMPERATURE: 'temperature'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-0000000000003001',
+    'unit_of_measurement': <UnitOfTemperature.CELSIUS: '°C'>,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.living_room_outdoor_temperature-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
+      'device_type': 'Sensor analog',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Outdoor Temperature',
+      'locked': False,
+      'room': 'Living Room',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'state_uuid': '00000000-0000-0000-0000000000003002',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
+      'uuid': '00000000-0000-0000-0000000000003001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.living_room_outdoor_temperature',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '0.0',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_firmware_version-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '504F94000001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.test_miniserver_firmware_version',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Firmware version',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Firmware version',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'firmware_version',
+    'unique_id': '504F94000001-loxone_software_version_uuid',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_firmware_version-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Test Miniserver Firmware version',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.test_miniserver_firmware_version',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '17.0.0.0',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_last_state_message-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '504F94000001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.test_miniserver_last_state_message',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Last state message',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.TIMESTAMP: 'timestamp'>,
+    'original_icon': None,
+    'original_name': 'Last state message',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'last_state_message',
+    'unique_id': '504F94000001-loxone_keep_alive_sensor_uuid',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_last_state_message-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Test Miniserver Last state message',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.test_miniserver_last_state_message',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_messages_in-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '504F94000001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.test_miniserver_messages_in',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Messages in',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Messages in',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'messages_in',
+    'unique_id': '504F94000001-loxone_traffic_inbound',
+    'unit_of_measurement': 'msg/min',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_messages_in-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Test Miniserver Messages in',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'total': 10,
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'msg/min',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.test_miniserver_messages_in',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_messages_out-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '504F94000001')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.test_miniserver_messages_out',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Messages out',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 1,
+      }),
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Messages out',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'messages_out',
+    'unique_id': '504F94000001-loxone_traffic_outbound',
+    'unit_of_measurement': 'msg/min',
+  })
+# ---
+# name: test_the_energy_snapshot[sensor.test_miniserver_messages_out-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Test Miniserver Messages out',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      'total': 5,
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'msg/min',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.test_miniserver_messages_out',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

@@ -132,6 +132,14 @@
       "absence_minimum": {
         "name": "Absence minimum"
       },
+      "actual": {
+        "name": "Actual",
+        "state_attributes": {
+          "session": {
+            "name": "Charging session"
+          }
+        }
+      },
       "air_quality": {
         "name": "Air quality"
       },
@@ -140,6 +148,33 @@
       },
       "airflow_mode": {
         "name": "Airflow mode"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "charge_power_1": {
+        "name": "Charge Power 1"
+      },
+      "charge_power_2": {
+        "name": "Charge Power 2"
+      },
+      "charge_power_3": {
+        "name": "Charge Power 3"
+      },
+      "charge_power_4": {
+        "name": "Charge Power 4"
+      },
+      "charge_power_5": {
+        "name": "Charge Power 5"
+      },
+      "charge_power_6": {
+        "name": "Charge Power 6"
+      },
+      "charge_power_7": {
+        "name": "Charge Power 7"
+      },
+      "charge_power_limit": {
+        "name": "Charge Power Limit"
       },
       "closed_count": {
         "name": "Closed"
@@ -152,6 +187,9 @@
       },
       "comfort_temperature_cool": {
         "name": "Comfort temperature (cool)"
+      },
+      "consumed_power": {
+        "name": "Consumed Power"
       },
       "device_state": {
         "name": "Device state",
@@ -175,6 +213,9 @@
       "frost_protection": {
         "name": "Frost protection"
       },
+      "grid_power": {
+        "name": "Grid Power"
+      },
       "history_date": {
         "name": "Last access"
       },
@@ -193,14 +234,23 @@
       "last_state_message": {
         "name": "Last state message"
       },
+      "level": {
+        "name": "Level"
+      },
       "locked_count": {
         "name": "Locked"
+      },
+      "maximum_power": {
+        "name": "Maximum Power"
       },
       "messages_in": {
         "name": "Messages in"
       },
       "messages_out": {
         "name": "Messages out"
+      },
+      "minimum_state_of_charge": {
+        "name": "Minimum State of Charge"
       },
       "noise": {
         "name": "Noise"
@@ -216,6 +266,17 @@
       },
       "outdoor_temperature": {
         "name": "Outdoor temperature"
+      },
+      "output_power": {
+        "name": "Output Power",
+        "state_attributes": {
+          "device_info_flags": {
+            "name": "Device info flags"
+          },
+          "fuse_outputs": {
+            "name": "Fuse outputs"
+          }
+        }
       },
       "override_end": {
         "name": "Override end"
@@ -252,6 +313,15 @@
       "presence_minimum": {
         "name": "Presence minimum"
       },
+      "price_per_hour": {
+        "name": "Price per Hour"
+      },
+      "price_per_kwh": {
+        "name": "Price per kWh"
+      },
+      "provided_power": {
+        "name": "Provided Power"
+      },
       "service_message": {
         "name": "Service message",
         "state": {
@@ -260,6 +330,12 @@
           "ok": "OK",
           "warning": "Warning"
         }
+      },
+      "state_of_charge": {
+        "name": "State of Charge"
+      },
+      "supply_time_remaining": {
+        "name": "Supply Time Remaining"
       },
       "system_status": {
         "name": "System status",
@@ -289,6 +365,36 @@
       },
       "tilted_count": {
         "name": "Tilted"
+      },
+      "total": {
+        "name": "Total"
+      },
+      "total_day": {
+        "name": "Total Day"
+      },
+      "total_month": {
+        "name": "Total Month"
+      },
+      "total_neg": {
+        "name": "Total Neg"
+      },
+      "total_neg_day": {
+        "name": "Total Neg Day"
+      },
+      "total_neg_month": {
+        "name": "Total Neg Month"
+      },
+      "total_neg_week": {
+        "name": "Total Neg Week"
+      },
+      "total_neg_year": {
+        "name": "Total Neg Year"
+      },
+      "total_week": {
+        "name": "Total Week"
+      },
+      "total_year": {
+        "name": "Total Year"
       },
       "unlocked_count": {
         "name": "Unlocked"

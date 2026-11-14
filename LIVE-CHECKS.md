@@ -323,6 +323,10 @@ everywhere.
   register table, its format keys and its class map (one place each); a control with no
   matching states simply yields no sub-registers today, so the failure mode is missing
   data, never a crash.
+- **Narrowed by WP-B.12:** the four non-meter types have no meter registers
+  ([D] v17 per-type state lists), so the register table does not run over them;
+  what remains is the volunteer capture above and in `LC-A.12-3`, and the
+  registry question `LC-I.F7-2` (`LIVE-CHECKS.md` §WP-B.12).
 - **Result:** open.
 
 ### F#21. event: NfcCodeTouch `codeDate` format and auth-event trigger (WP-6.10, PS-27)
@@ -2032,3 +2036,64 @@ library sends it anyway, `command_preset`); it applies the speed → the library
 the mode the app uses → the library's preset builder changes, not this platform.
 (The library's own `LC-A.11-6` step 5 — one timer per `modeId` — changes the airflow
 mode and should end with the same restore; that row is the library's.)
+
+---
+
+## WP-B.12 — sensor: energy model
+
+**F#19 is carried, not resolved.** What this package settled from documents is
+the half that needed no hardware: the four non-meter energy blocks
+(`EnergyManager`, `EnergyManager2`, `PowerUnit`, `Wallbox`/`Wallbox2`) have no
+meter registers, so the register table no longer runs over them and their
+phantom `Actual` / `Total` / `Total Neg` / `Level` ids are declared exceptions
+(`sensor.md` §2.6, `tests/parity/declared_exceptions/sensor_energy.yaml`).
+What F#19 still asks is the half only a volunteer install can answer: whether a
+live structure file of those four types matches the per-type state lists of v17
+(`EnergyManager` p. 60, `EnergyManager2` p. 61, `PowerUnit` p. 143, `Wallbox2`
+p. 41) **exactly**, including the format keys — library `LC-A.12-3` asks the
+same for the library's typed states, so one capture settles both.
+
+Rows this package builds on, none of which it resolves:
+
+| Row | What it gates here |
+|---|---|
+| `LC-I.F7-2` (registry dump) | whether an install really holds the phantom ids, and what the taken-over `Level` entity really carries (energy + `measurement`, `sensor.md` §2.2) — the owner's decision `sensor.storage_level_model` waits on it |
+| `LC-I.F9-3` | the per-node `actualEfmState` sensor of an `EnergyFlowMonitor`: no EFM sensor at all until it is answered (`sensor.md` §2.7) |
+| `LC-I.F9-6` | whether any price sensor may carry `monetary` and a unit: only a **bare currency** format does, a rate does not |
+| library `LC-A.12-1` | whether the Loxone app renders the same storage percentage — the entity does not wait for it, the division is documented |
+| library `LC-A.12-3` (volunteer) | the real `states`/`details` of `EnergyManager2`, `PowerUnit`, `Wallbox2` and an EFM |
+
+### LC-B.12-1. sensor: does any meter register ship without a format detail?
+
+- **Blocking:** no. Owned by: WP-B.12.
+- **Settles:** whether the documented format fallback ever fires on real
+  hardware, or whether every real meter ships every format key. The chain is
+  per register, not one global chain (library `meter_format`, `sensor.md` §2.1):
+  `actual` reads `actualFormat`, every `total` including the period totals reads
+  `totalFormat`, `storage` reads `storageFormat`, and only `totalNeg*` tries
+  `totalFormatNeg` first and falls back to `totalFormat`; each of those falls
+  back to `"%.1f"` on its own, which carries **no unit**, so no device class
+  either.
+- **The doubt:** the fallback chain is [D] (SF17 p. 101 names the format keys
+  and the default), but whether a real `Meter` control ever omits one is [I].
+  A register that lands on the fallback publishes a unitless number on purpose
+  — a sensor with no unit rather than a wrong one — so the failure mode of the
+  doubt is a bare card, not a wrong unit.
+- **Observe first (read-only):** on a Miniserver with meters, dump the
+  structure file (diagnostics of the existing integration, or the structure
+  file itself) and note **counts and keys only**: for each `Meter` control,
+  which of `actualFormat`, `totalFormat`, `totalFormatNeg`, `storageFormat` are
+  present, and how many of its state uuids are listed at all. No names, no
+  values into any repository.
+- **Pass:** every advertised register carries its format key → the fallback
+  stays dead code that the tests keep honest (it is the documented last resort,
+  not a guess), nothing changes.
+- **Fail:** a real meter omits a format key for a register it pushes → the
+  unitless number is the shipped behaviour and stays; if that card is useless
+  in practice, the *spec* decides whether such a register is published at all
+  (`sensor.md` §2.1 changes first, this platform follows).
+- **Why it matters:** a unit invented here (assuming kW for a unitless `%.1f`)
+  would land on the energy dashboard as a wrong energy figure; the honest
+  reading is a number with no unit and Home Assistant's own derivation
+  offered to the owner.
+- **Result:** open.

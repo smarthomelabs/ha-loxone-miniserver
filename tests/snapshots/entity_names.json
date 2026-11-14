@@ -784,6 +784,456 @@
     },
     {
       "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f102",
+      "entity_id": "sensor.hallway_export_meter_actual",
+      "has_entity_name": true,
+      "original_name": "Actual",
+      "disabled_by_default": false,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 register actual; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f103",
+      "entity_id": "sensor.hallway_export_meter_total",
+      "has_entity_name": true,
+      "original_name": "Total",
+      "disabled_by_default": false,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 register total; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f104",
+      "entity_id": "sensor.hallway_export_meter_total_neg",
+      "has_entity_name": true,
+      "original_name": "Total Neg",
+      "disabled_by_default": false,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 register totalNeg; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f105",
+      "entity_id": "sensor.hallway_export_meter_total_day",
+      "has_entity_name": true,
+      "original_name": "Total Day",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f106",
+      "entity_id": "sensor.hallway_export_meter_total_week",
+      "has_entity_name": true,
+      "original_name": "Total Week",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f107",
+      "entity_id": "sensor.hallway_export_meter_total_month",
+      "has_entity_name": true,
+      "original_name": "Total Month",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f108",
+      "entity_id": "sensor.hallway_export_meter_total_year",
+      "has_entity_name": true,
+      "original_name": "Total Year",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f109",
+      "entity_id": "sensor.hallway_export_meter_total_neg_day",
+      "has_entity_name": true,
+      "original_name": "Total Neg Day",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f10a",
+      "entity_id": "sensor.hallway_export_meter_total_neg_week",
+      "has_entity_name": true,
+      "original_name": "Total Neg Week",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f10b",
+      "entity_id": "sensor.hallway_export_meter_total_neg_month",
+      "has_entity_name": true,
+      "original_name": "Total Neg Month",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f10c",
+      "entity_id": "sensor.hallway_export_meter_total_neg_year",
+      "has_entity_name": true,
+      "original_name": "Total Neg Year",
+      "disabled_by_default": true,
+      "device_model": "Meter",
+      "source": "sensor.md §2.1 period total (LC-R.5a-11); storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f112",
+      "entity_id": "sensor.living_room_store_meter_level",
+      "has_entity_name": true,
+      "original_name": "Level",
+      "disabled_by_default": false,
+      "device_model": "Meter",
+      "source": "sensor.md §2.2 storage register; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f122",
+      "entity_id": "sensor.living_room_house_manager_grid_power",
+      "has_entity_name": true,
+      "original_name": "Grid Power",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.3; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f123",
+      "entity_id": "sensor.living_room_house_manager_provided_power",
+      "has_entity_name": true,
+      "original_name": "Provided Power",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.3; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f124",
+      "entity_id": "sensor.living_room_house_manager_consumed_power",
+      "has_entity_name": true,
+      "original_name": "Consumed Power",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.3; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f125",
+      "entity_id": "sensor.living_room_house_manager_state_of_charge",
+      "has_entity_name": true,
+      "original_name": "State of Charge",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.3 state of charge; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f126",
+      "entity_id": "sensor.living_room_house_manager_minimum_state_of_charge",
+      "has_entity_name": true,
+      "original_name": "Minimum State of Charge",
+      "disabled_by_default": true,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.3 configuration value; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f127",
+      "entity_id": "sensor.living_room_house_manager_maximum_power",
+      "has_entity_name": true,
+      "original_name": "Maximum Power",
+      "disabled_by_default": true,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.3 configuration value; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f128",
+      "entity_id": "sensor.living_room_house_manager_actual",
+      "has_entity_name": true,
+      "original_name": "Actual",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f129",
+      "entity_id": "sensor.living_room_house_manager_total",
+      "has_entity_name": true,
+      "original_name": "Total",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f12a",
+      "entity_id": "sensor.living_room_house_manager_total_neg",
+      "has_entity_name": true,
+      "original_name": "Total Neg",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f12b",
+      "entity_id": "sensor.living_room_house_manager_level",
+      "has_entity_name": true,
+      "original_name": "Level",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager2",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f132",
+      "entity_id": "sensor.hallway_backup_unit_output_power",
+      "has_entity_name": true,
+      "original_name": "Output Power",
+      "disabled_by_default": false,
+      "device_model": "PowerUnit",
+      "source": "sensor.md §2.4; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f133",
+      "entity_id": "sensor.hallway_backup_unit_charge_power_1",
+      "has_entity_name": true,
+      "original_name": "Charge Power 1",
+      "disabled_by_default": false,
+      "device_model": "PowerUnit",
+      "source": "sensor.md §2.4 one card per advertised output; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f134",
+      "entity_id": "sensor.hallway_backup_unit_charge_power_2",
+      "has_entity_name": true,
+      "original_name": "Charge Power 2",
+      "disabled_by_default": false,
+      "device_model": "PowerUnit",
+      "source": "sensor.md §2.4 one card per advertised output; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f135",
+      "entity_id": "sensor.hallway_backup_unit_battery",
+      "has_entity_name": true,
+      "original_name": "Battery",
+      "disabled_by_default": false,
+      "device_model": "PowerUnit",
+      "source": "sensor.md §2.4 state of charge; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f136",
+      "entity_id": "sensor.hallway_backup_unit_supply_time_remaining",
+      "has_entity_name": true,
+      "original_name": "Supply Time Remaining",
+      "disabled_by_default": false,
+      "device_model": "PowerUnit",
+      "source": "sensor.md §2.4 end of the backup supply; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f139",
+      "entity_id": "sensor.hallway_backup_unit_actual",
+      "has_entity_name": true,
+      "original_name": "Actual",
+      "disabled_by_default": false,
+      "device_model": "PowerUnit",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f13a",
+      "entity_id": "sensor.hallway_backup_unit_total",
+      "has_entity_name": true,
+      "original_name": "Total",
+      "disabled_by_default": false,
+      "device_model": "PowerUnit",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f142",
+      "entity_id": "sensor.hallway_drive_wallbox_actual",
+      "has_entity_name": true,
+      "original_name": "Actual",
+      "disabled_by_default": false,
+      "device_model": "Wallbox",
+      "source": "sensor.md §2.5 meter-form power row; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f143",
+      "entity_id": "sensor.hallway_drive_wallbox_total",
+      "has_entity_name": true,
+      "original_name": "Total",
+      "disabled_by_default": false,
+      "device_model": "Wallbox",
+      "source": "sensor.md §2.5 meter-form energy row; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f144",
+      "entity_id": "sensor.hallway_drive_wallbox_charge_power_limit",
+      "has_entity_name": true,
+      "original_name": "Charge Power Limit",
+      "disabled_by_default": false,
+      "device_model": "Wallbox",
+      "source": "sensor.md §2.5 name row `limit`; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f145",
+      "entity_id": "sensor.hallway_drive_wallbox_price_per_hour",
+      "has_entity_name": true,
+      "original_name": "Price per Hour",
+      "disabled_by_default": false,
+      "device_model": "Wallbox",
+      "source": "sensor.md §2.5 name row `pricePerHour`; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f146",
+      "entity_id": "sensor.hallway_drive_wallbox_price_per_kwh",
+      "has_entity_name": true,
+      "original_name": "Price per kWh",
+      "disabled_by_default": false,
+      "device_model": "Wallbox",
+      "source": "sensor.md §2.5 name row `pricePerkWh`; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f148",
+      "entity_id": "sensor.hallway_drive_wallbox_total_neg",
+      "has_entity_name": true,
+      "original_name": "Total Neg",
+      "disabled_by_default": false,
+      "device_model": "Wallbox",
+      "source": "sensor.md §2.5 — only actual and total of the register set exist here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f149",
+      "entity_id": "sensor.hallway_drive_wallbox_level",
+      "has_entity_name": true,
+      "original_name": "Level",
+      "disabled_by_default": false,
+      "device_model": "Wallbox",
+      "source": "sensor.md §2.5 — only actual and total of the register set exist here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f153",
+      "entity_id": "sensor.hallway_old_energy_manager_actual",
+      "has_entity_name": true,
+      "original_name": "Actual",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f154",
+      "entity_id": "sensor.hallway_old_energy_manager_total",
+      "has_entity_name": true,
+      "original_name": "Total",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f155",
+      "entity_id": "sensor.hallway_old_energy_manager_total_neg",
+      "has_entity_name": true,
+      "original_name": "Total Neg",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f156",
+      "entity_id": "sensor.hallway_old_energy_manager_level",
+      "has_entity_name": true,
+      "original_name": "Level",
+      "disabled_by_default": false,
+      "device_model": "EnergyManager",
+      "source": "sensor.md §2.6 — no values behind the loop's ids here"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f162",
+      "entity_id": "sensor.living_room_garage_wallbox_actual",
+      "has_entity_name": true,
+      "original_name": "Actual",
+      "disabled_by_default": false,
+      "device_model": "Wallbox2",
+      "source": "sensor.md §2.5 meter-form power row; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f163",
+      "entity_id": "sensor.living_room_garage_wallbox_total",
+      "has_entity_name": true,
+      "original_name": "Total",
+      "disabled_by_default": false,
+      "device_model": "Wallbox2",
+      "source": "sensor.md §2.5 meter-form energy row; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f164",
+      "entity_id": "sensor.living_room_garage_wallbox_charge_power_limit",
+      "has_entity_name": true,
+      "original_name": "Charge Power Limit",
+      "disabled_by_default": false,
+      "device_model": "Wallbox2",
+      "source": "sensor.md §2.5 name row `limit`; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f165",
+      "entity_id": "sensor.living_room_garage_wallbox_price_per_hour",
+      "has_entity_name": true,
+      "original_name": "Price per Hour",
+      "disabled_by_default": false,
+      "device_model": "Wallbox2",
+      "source": "sensor.md §2.5 name row `pricePerHour`; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f166",
+      "entity_id": "sensor.living_room_garage_wallbox_price_per_kwh",
+      "has_entity_name": true,
+      "original_name": "Price per kWh",
+      "disabled_by_default": false,
+      "device_model": "Wallbox2",
+      "source": "sensor.md §2.5 name row `pricePerkWh`; storage-layout.md §3 <state uuid>"
+    },
+    {
+      "domain": "sensor",
       "unique_id": "504F94000001-loxone_keep_alive_sensor_uuid",
       "entity_id": "sensor.test_miniserver_last_state_message",
       "has_entity_name": true,

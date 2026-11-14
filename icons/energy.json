@@ -1,1 +1,37 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "actual": { "default": "mdi:flash" },
+      "battery": { "default": "mdi:battery" },
+      "charge_power_1": { "default": "mdi:power-plug" },
+      "charge_power_2": { "default": "mdi:power-plug" },
+      "charge_power_3": { "default": "mdi:power-plug" },
+      "charge_power_4": { "default": "mdi:power-plug" },
+      "charge_power_5": { "default": "mdi:power-plug" },
+      "charge_power_6": { "default": "mdi:power-plug" },
+      "charge_power_7": { "default": "mdi:power-plug" },
+      "charge_power_limit": { "default": "mdi:speedometer" },
+      "consumed_power": { "default": "mdi:lightning-bolt-circle" },
+      "grid_power": { "default": "mdi:transmission-tower" },
+      "level": { "default": "mdi:battery-heart-variant" },
+      "maximum_power": { "default": "mdi:speedometer-medium" },
+      "minimum_state_of_charge": { "default": "mdi:battery-alert" },
+      "output_power": { "default": "mdi:flash" },
+      "price_per_hour": { "default": "mdi:cash-clock" },
+      "price_per_kwh": { "default": "mdi:cash" },
+      "provided_power": { "default": "mdi:solar-power" },
+      "state_of_charge": { "default": "mdi:battery-medium" },
+      "supply_time_remaining": { "default": "mdi:clock-fast" },
+      "total": { "default": "mdi:meter-electric" },
+      "total_day": { "default": "mdi:calendar-today" },
+      "total_month": { "default": "mdi:calendar-month" },
+      "total_neg": { "default": "mdi:transmission-tower-export" },
+      "total_neg_day": { "default": "mdi:calendar-today" },
+      "total_neg_month": { "default": "mdi:calendar-month" },
+      "total_neg_week": { "default": "mdi:calendar-week" },
+      "total_neg_year": { "default": "mdi:calendar-range" },
+      "total_week": { "default": "mdi:calendar-week" },
+      "total_year": { "default": "mdi:calendar-range" }
+    }
+  }
+}

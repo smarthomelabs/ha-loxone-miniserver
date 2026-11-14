@@ -6,8 +6,11 @@ artefact the spec calls fiction (the never-pushed energy registers,
 `sensor.md` §2.6), or a deliberate domain change that a registry move cannot
 bridge (`storage-layout.md` §3a "Not continued").
 
-One file per pending list, `<platform>.yaml` (`energy.yaml` for the energy
-blocks), one entry per unique id:
+One file per pending list, named by `checks.list_file` — `<platform>.yaml`, and
+`sensor_energy.yaml` for the energy blocks (`sensor.md` §2.6 names that file;
+its records are `sensor` records whose control type is an energy block, so the
+energy split has the same stem in `pending/` and here). A record of one stem
+may only be listed in the file of that stem. One entry per unique id:
 
 ```yaml
 "00000000-0000-0000-000000000000a703":

@@ -147,7 +147,7 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   caused by presence, a window or load shedding; the presence toggles follow
   both permission bits, and an audio zone gets one only when its permission
   allows presence.
-- Sensors (WP-B.11; the energy blocks follow in WP-B.12). Virtual analog
+- Sensors (WP-B.11; the energy blocks are WP-B.12). Virtual analog
   values get their unit, device class, state class and display precision
   from the format written in Loxone Config, through one table: a whole unit
   token is matched, never a letter inside a label, a bare `°` follows the
@@ -174,6 +174,37 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   detector's illuminance or noise sensor is created only when the block
   actually advertises such a state, which no known block does (`F#23`): the
   path is kept guarded so a taken-over sensor survives, it is not a feature.
+- The energy blocks read their own states (WP-B.12). A meter (`Meter`) now
+  shows what it actually reports, register by register, each
+  with the unit, display precision and format detail written for that register
+  in Loxone Config: current power, total energy, export energy (its own
+  `totalFormatNeg`, falling back to the total's format and then to a bare
+  number with no unit rather than a guessed one), and a storage meter's level as
+  a percentage of its configured capacity — `battery`, never an energy counter,
+  and reported unclamped when the storage is over full. The day, week, month and
+  year totals appear disabled by default, because they restate energy the
+  running total already carries. A storage register becomes that percentage
+  only on a block that says it is storage (`details.type` storage) and carries a
+  positive capacity: the same register on a one- or two-direction meter, on a
+  meter with any other type text, or on one whose capacity is zero or negative,
+  is the plain number it reports. An energy manager (`EnergyManager2`) shows grid,
+  provided and consumed power and its state of charge, with its minimum charge
+  level and maximum power as disabled configuration readings, and no maximum
+  power card at all when the block says it will not accept one. A backup power
+  unit (`PowerUnit`) shows output power, one charge-power sensor per output it
+  reports, its battery level, and the moment the backup supply is expected to
+  end (no reading is a 1970 card); its fuse and device-state bitmasks are
+  attributes, never numbers. A wallbox (`Wallbox2`, and the older spelling
+  `Wallbox`) shows power, energy, the charge-power limit, and the price per hour
+  and per kWh — a price carries no unit and no device class unless the whole
+  unit text of its format is one bare currency (a rate such as `%.2f € / kWh`
+  stays a plain number), the documented "no price" value −1337 shows as unknown, and
+  the current charging session is an attribute on the power sensor, not an
+  entity. No energy sensor starts at zero: they are unknown until the Miniserver
+  reports a value, and a meter that only reports power stays a power sensor for
+  Home Assistant's own Energy-dashboard derivation. A meter whose type text is
+  the label old meter objects carry, or any free-form text, shows that text on
+  its device card (`Legacy Meter`); the other meters show `Meter`.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test
@@ -345,6 +376,19 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- Energy cards that could never show a value are gone (WP-B.12). The old
+  integration ran the meter register table over every energy block, so an
+  `EnergyManager`, `EnergyManager2`, `PowerUnit` or `Wallbox` device could carry
+  `Actual`, `Total`, `Total Neg` or `Level` sensors whose state uuid belongs to a
+  stream that block does not report: permanently unknown cards, with no value to
+  replace them. Every such identity of the test house is recorded with its
+  evidence in `tests/parity/declared_exceptions/sensor_energy.yaml`; the real ids
+  of an installed home are the owner's registry question `LC-I.F7-2`, and C.7's
+  "not continued" list is built from that file. A meter's own registers keep their
+  ids, units and classes unchanged; the one deliberate identity change is a
+  storage meter's `Level`, which becomes a battery percentage (`energy` +
+  `measurement` is a combination Home Assistant refuses) and needs the owner's
+  `sensor.storage_level_model` entry before a takeover applies it.
 - The documentation matches the repository again: the platform table names the
   work packages that build each platform, the install steps describe the release
   zip as it will be, the prek hook list is the real one, and the guard case

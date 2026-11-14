@@ -1,0 +1,293 @@
+{
+  "written_by": "WP-B.12 from the specification, not from a run of the integration and not from another project",
+  "method": "unit of measurement, device class and state class per id: storage-layout.md §3a (the frozen takeover rows) with sensor.md §2.1-§2.5 for the rows §3a does not carry, and foundation.md §6 for the format tokens of the documented format detail of the fixture control",
+  "rows": [
+    {
+      "unique_id": "00000000-0000-0000-000000000000a702",
+      "entity_id": "sensor.hallway_heat_pump_meter_actual",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register actual, fixture actualFormat %.1f kW"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000a703",
+      "entity_id": "sensor.hallway_heat_pump_meter_total",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register total, fixture totalFormat %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f102",
+      "entity_id": "sensor.hallway_export_meter_actual",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register actual, sensor.md §2.1 register table actual format %.1f kW"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f103",
+      "entity_id": "sensor.hallway_export_meter_total",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register total, sensor.md §2.1 register table total format %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f104",
+      "entity_id": "sensor.hallway_export_meter_total_neg",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register totalNeg ([I] LC-I.F7-2), sensor.md §2.1 register table totalFormatNeg %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f105",
+      "entity_id": "sensor.hallway_export_meter_total_day",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period total (owner Q2), totalFormat %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f106",
+      "entity_id": "sensor.hallway_export_meter_total_week",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period total (owner Q2), totalFormat %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f107",
+      "entity_id": "sensor.hallway_export_meter_total_month",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period total (owner Q2), totalFormat %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f108",
+      "entity_id": "sensor.hallway_export_meter_total_year",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period total (owner Q2), totalFormat %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f109",
+      "entity_id": "sensor.hallway_export_meter_total_neg_day",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period export total (owner Q2), totalFormatNeg %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f10a",
+      "entity_id": "sensor.hallway_export_meter_total_neg_week",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period export total (owner Q2), totalFormatNeg %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f10b",
+      "entity_id": "sensor.hallway_export_meter_total_neg_month",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period export total (owner Q2), totalFormatNeg %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f10c",
+      "entity_id": "sensor.hallway_export_meter_total_neg_year",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "sensor.md §2.1 register table period export total (owner Q2), totalFormatNeg %.1f kWh"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f112",
+      "entity_id": "sensor.living_room_store_meter_level",
+      "unit_of_measurement": "%",
+      "device_class": "battery",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.2 storage_percent(raw, storageMax), takeover-visible (see legacy)",
+      "takeover_visible_change": {
+        "unit_of_measurement": "%",
+        "device_class": "energy",
+        "state_class": "measurement",
+        "recorded_as": "storage-layout.md §3a takeover table row storage register model: energy + measurement, which the platform refuses for that device class; the registry record of what an install really holds is LC-I.F7-2",
+        "declared_exceptions_entry": "sensor.storage_level_model"
+      }
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f122",
+      "entity_id": "sensor.living_room_house_manager_grid_power",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.3 Gpwr [D] v17 p. 61"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f123",
+      "entity_id": "sensor.living_room_house_manager_provided_power",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.3 Spwr [D] v17 p. 61"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f124",
+      "entity_id": "sensor.living_room_house_manager_consumed_power",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.3 Ppwr [D] v17 p. 61"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f125",
+      "entity_id": "sensor.living_room_house_manager_state_of_charge",
+      "unit_of_measurement": "%",
+      "device_class": "battery",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.3 Ssoc [D] v17 p. 61"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f126",
+      "entity_id": "sensor.living_room_house_manager_minimum_state_of_charge",
+      "unit_of_measurement": "%",
+      "device_class": "battery",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.3 MinSoc diagnostic [D] v17 p. 61"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f127",
+      "entity_id": "sensor.living_room_house_manager_maximum_power",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.3 MaxSpwr diagnostic [D] v17 p. 61"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f132",
+      "entity_id": "sensor.hallway_backup_unit_output_power",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.4 outputPower [D] v17 p. 143"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f133",
+      "entity_id": "sensor.hallway_backup_unit_charge_power_1",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.4 CP1 [D] v17 p. 143"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f134",
+      "entity_id": "sensor.hallway_backup_unit_charge_power_2",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.4 CP2 [D] v17 p. 143"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f135",
+      "entity_id": "sensor.hallway_backup_unit_battery",
+      "unit_of_measurement": "%",
+      "device_class": "battery",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.4 batteryStateOfCharge [D] v17 p. 143"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f136",
+      "entity_id": "sensor.hallway_backup_unit_supply_time_remaining",
+      "unit_of_measurement": null,
+      "device_class": "timestamp",
+      "state_class": null,
+      "evidence": "sensor.md §2.4 supplyTimeRemaining, end of backup supply [D] v17 p. 143"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f142",
+      "entity_id": "sensor.hallway_drive_wallbox_actual",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register actual, sensor.md §2.5 wallbox actual"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f143",
+      "entity_id": "sensor.hallway_drive_wallbox_total",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register total, sensor.md §2.5 wallbox total"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f144",
+      "entity_id": "sensor.hallway_drive_wallbox_charge_power_limit",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.5 limit [D] v17 p. 41"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f145",
+      "entity_id": "sensor.hallway_drive_wallbox_price_per_hour",
+      "unit_of_measurement": null,
+      "device_class": null,
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.5 price with a rate format: no class, no unit [D]"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f146",
+      "entity_id": "sensor.hallway_drive_wallbox_price_per_kwh",
+      "unit_of_measurement": null,
+      "device_class": null,
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.5 price with a rate format: no class, no unit [D]"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f162",
+      "entity_id": "sensor.living_room_garage_wallbox_actual",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register actual, sensor.md §2.5 wallbox actual"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f163",
+      "entity_id": "sensor.living_room_garage_wallbox_total",
+      "unit_of_measurement": "kWh",
+      "device_class": "energy",
+      "state_class": "total_increasing",
+      "evidence": "storage-layout.md §3a \"<state uuid> meter register\" row ([O] 2026-09-10 baseline sweep); register total, sensor.md §2.5 wallbox total"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f164",
+      "entity_id": "sensor.living_room_garage_wallbox_charge_power_limit",
+      "unit_of_measurement": "kW",
+      "device_class": "power",
+      "state_class": "measurement",
+      "evidence": "sensor.md §2.5 limit [D] v17 p. 41"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f165",
+      "entity_id": "sensor.living_room_garage_wallbox_price_per_hour",
+      "unit_of_measurement": "€",
+      "device_class": "monetary",
+      "state_class": "total",
+      "evidence": "sensor.md §2.5 bare-currency format gets monetary + total [I] LC-I.F9-6"
+    },
+    {
+      "unique_id": "00000000-0000-0000-000000000000f166",
+      "entity_id": "sensor.living_room_garage_wallbox_price_per_kwh",
+      "unit_of_measurement": "€",
+      "device_class": "monetary",
+      "state_class": "total",
+      "evidence": "sensor.md §2.5 bare-currency format gets monetary + total [I] LC-I.F9-6"
+    }
+  ]
+}

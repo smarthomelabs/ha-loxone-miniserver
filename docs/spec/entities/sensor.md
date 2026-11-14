@@ -202,7 +202,10 @@ structure file's state order [D] p. 101 (`LIB energy`, "Meter"):
   with a free-form `details.type` (say `Module Meter`) instead shows that text
   with only its first letter in upper case, followed by a space and the word
   `Meter` — a literal composition rule, because the string sits on the device
-  card. A `Meter` without that detail is `Meter`. [I] the exact spelling is
+  card. The rest of the text is kept exactly as the block spells it, so
+  `legacy` becomes `Legacy Meter` and `Module Meter` becomes
+  `Module Meter Meter` [S]; the composition never trims a repeated word.
+  A `Meter` without that detail is `Meter`. [I] the exact spelling is
   user-visible data → `LC-R.5a-11`.
 * A missing format detail does not abort the platform: it falls back to the
   library's chain and then to the bare default `"%.1f"`, which carries **no
@@ -235,7 +238,12 @@ the library's `storage_percent(raw, storageMax)` divides the raw value by
   sensor reports the **raw** value with its own format unit and **no device
   class** — a number, not a fake percent. A storage register on a
   *non-storage* meter (`details.type` unidirectional/bidirectional) is not a
-  state of charge either; it is exposed the same plain way.
+  state of charge either; it is exposed the same plain way. The document's
+  `legacy` label for old meter objects and any free-form type text are
+  non-storage too — a battery card would claim a state of charge the block
+  never reported [S]. [I] which `details.type` spellings real storage meters
+  carry → `LC-G.14-2` (the library's meter-type census); a real storage meter
+  that turns out to carry another spelling moves this rule, with the census.
 * The sensor is never `energy` and never a `total_increasing`: a level that
   goes down is not a counter, and an energy-class level corrupts the energy
   dashboard.
@@ -285,12 +293,26 @@ Not meters. Sensors only for the states the block advertises; unique id = the
 * Other value states: `limit` (power, measurement, kW) [D] p. 41;
   `pricePerHour` and `pricePerkWh` (§1.1's rate row); `session` is a JSON
   document the library parses (`parse_wallbox_session`), not a sensor (§2.7).
+* **Names on the wallbox device** (each state's entity name; ids stay the
+  state uuid, `storage-layout.md` §3):
+
+  | State | Name | Evidence |
+  |---|---|---|
+  | `actual` | `Actual` | §2.1's first row, applied by "see Meter" above [D] p. 41 |
+  | `total` | `Total` | §2.1's second row, applied by "see Meter" above [D] p. 41 |
+  | `limit` | `Charge Power Limit` | [S] integrator ruling at the WP-B.12 merge (2026-11-14), the name the package first shipped; legacy had no name |
+  | `pricePerHour` | `Price per Hour` | [S] integrator ruling at the WP-B.12 merge (2026-11-14), the name the package first shipped; legacy had no name |
+  | `pricePerkWh` | `Price per kWh` | the prices row below, which names it [S] |
+
 * **Prices**: `monetary` requires `state_class=total` (§1's table), which an
   instantaneous price is not, and the unit must be a plain currency. A Loxone
   price format is a *rate* (`%.3f€/kWh` for a `SpotPriceOptimizer` [D]
   `LIB energy`), so the honest row is: no device class, no unit, `measurement`,
   and a name that says what the number is (`Price per kWh`). Only a format
-  whose token is a **bare currency** gets `monetary` + `total`. [I] which
+  whose **whole** unit text is one bare currency token — the symbol or the
+  upper-case ISO 4217 code, nothing else — gets `monetary` + `total`; a rate,
+  a text that merely starts with a currency (`%.2f € / kWh`, `%.2f EUR pro h`)
+  and a lower-case spelling (`%.2f eur`) do not. [I] which
   spellings real formats carry, and whether `details.format` is present at all
   on a wallbox → `LC-I.F9-6`.
 * The currency is never read from `msInfo.currency` to build a unit: the

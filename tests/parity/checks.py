@@ -30,8 +30,8 @@ SNAPSHOT: Final = ROOT.parent / "snapshots" / "entity_names.json"
 PENDING: Final = ROOT / "pending"
 DECLARED: Final = ROOT / "declared_exceptions"
 
-#: The energy blocks whose sensors live in ``energy.txt`` (README §2, WP-B.12).
-ENERGY_MODELS: Final = frozenset({"Meter", "EnergyManager", "EnergyManager2", "PowerUnit", "Wallbox"})
+#: The energy blocks whose records use the ``sensor_energy`` stem (``sensor.md`` §2, README §2, WP-B.12).
+ENERGY_MODELS: Final = frozenset({"Meter", "EnergyManager", "EnergyManager2", "PowerUnit", "Wallbox", "Wallbox2"})
 #: What every declared exception must state (WP-B.5 prompt).
 DECLARED_FIELDS: Final = frozenset({"reason", "evidence", "owner", "decision"})
 
@@ -45,7 +45,7 @@ def records() -> list[dict[str, Any]]:
 def list_file(record: dict[str, Any]) -> str:
     """The pending/exception file stem a record belongs to (``sensor`` split into ``energy``)."""
     if record["domain"] == "sensor" and record["device_model"] in ENERGY_MODELS:
-        return "energy"
+        return "sensor_energy"  # the name `sensor.md` §2.6 gives this list
     return str(record["domain"])
 
 
