@@ -447,7 +447,7 @@ def test_every_write_reads_back_as_the_mode_written() -> None:
         for auto_mode in (0, 1, 2, 7):
             written = climate.irc_write_mode(mode, auto_mode)
             assert written is not None
-            assert climate.IRC_MODE_TO_HVAC[written] is mode, (mode, auto_mode)
+            assert HVACMode(written.climate_mode.value) is mode, (mode, auto_mode)
     assert climate.irc_write_mode(HVACMode.AUTO, 7) is OperatingMode.AUTO_HEAT_COOL
     assert climate.irc_write_mode(HVACMode.DRY, 0) is None
     for mode in (HVACMode.AUTO, HVACMode.HEAT, HVACMode.COOL, HVACMode.DRY, HVACMode.FAN_ONLY):

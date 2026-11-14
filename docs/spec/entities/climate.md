@@ -53,16 +53,9 @@ an unknown code yields `None`):
   `heat` or `cool` because it happens to be heating right now: what the control
   is *doing* is `hvac_action` (§1.5), what it is *set to* is the mode, and mixing
   the two would make the mode change on its own under an automation. This
-  presentation rule is **this spec's** [S]: the library's
-  `OperatingMode.climate_mode` (docstring "The neutral mode this operating mode
-  presents") states no such rule and, at aioloxone `main@b5c8bbb`, maps 1 / 2
-  to `heat` / `cool`. The owner ruled (2026-11-11) that automatic modes read
-  `auto`; the WP-B.9 library patch
-  (`docs/provenance/proposed-patches/B.9-aioloxone-automatic-modes-read-auto.patch`)
-  lands on aioloxone branch `wp/climate-auto-modes`. Until it is on library
-  `main`, the platform carries this read table itself as a transitional table
-  (`climate.IRC_MODE_TO_HVAC`); once the library agrees, the read is
-  `OperatingMode.climate_mode` again. `currentMode` and the active override are
+  presentation rule is the owner's ruling of 2026-11-11 [S]; the library
+  carries it since aioloxone `main@6fd83c0` (owner patch 45), and the platform
+  reads `OperatingMode.climate_mode`. `currentMode` and the active override are
   never combined into the mode.
 
 * The offered mode list comes from `details.possibleCapabilities`, a bitmask
@@ -323,9 +316,10 @@ above, modes 1/2 reading as `auto`, 3/5 as `heat` and 4/6 as `cool`.
   1/2 are "not manually selectable … use 3 & 4 instead" [D p. 80], so `heat`/
   `cool` write 3/4 (not the manual 5/6, unlike V2's manual 4/5), and reading 3/4
   back as `heat`/`cool` keeps the table symmetric. `F#4`
-  should confirm that 3/4 behave as the app's heating/cooling selection. As in
-  §1.1, the library's `IRoomController.MODE_TO_CLIMATE` currently reads 1/2 as
-  heat/cool; the platform's `LEGACY_MODE_TO_HVAC` is the transitional table.
+  should confirm that 3/4 behave as the app's heating/cooling selection. The
+  read is the library's `IRoomController.climate_mode` (1/2 read `auto` since
+  aioloxone `main@6fd83c0`); the platform keeps only the "`mode` not reported ->
+  unknown" guard, which the library reads as off.
 
 An unknown code reads as `off`
 (a heating system whose state we cannot read should not claim to be heating)
