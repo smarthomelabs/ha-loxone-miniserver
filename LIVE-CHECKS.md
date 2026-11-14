@@ -2066,10 +2066,14 @@ Rows this package builds on, none of which it resolves:
 ### LC-B.12-1. sensor: does any meter register ship without a format detail?
 
 - **Blocking:** no. Owned by: WP-B.12.
-- **Settles:** whether the documented format fallback (`actualFormat` /
-  `totalFormat` / `totalFormatNeg` → `storageFormat` → `"%.1f"`, which carries
-  **no unit**, so no device class either — `sensor.md` §2.1) ever fires on real
-  hardware, or whether every real meter ships every format key.
+- **Settles:** whether the documented format fallback ever fires on real
+  hardware, or whether every real meter ships every format key. The chain is
+  per register, not one global chain (library `meter_format`, `sensor.md` §2.1):
+  `actual` reads `actualFormat`, every `total` including the period totals reads
+  `totalFormat`, `storage` reads `storageFormat`, and only `totalNeg*` tries
+  `totalFormatNeg` first and falls back to `totalFormat`; each of those falls
+  back to `"%.1f"` on its own, which carries **no unit**, so no device class
+  either.
 - **The doubt:** the fallback chain is [D] (SF17 p. 101 names the format keys
   and the default), but whether a real `Meter` control ever omits one is [I].
   A register that lands on the fallback publishes a unitless number on purpose
