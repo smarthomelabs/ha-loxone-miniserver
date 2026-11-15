@@ -7,7 +7,8 @@ fixture house plus ``tests/fixtures/controls/B.13.json`` —
   blocks whose on/off texts name what they sense; "Cellar Status": one whose
   German texts and whose category "Sensors" name nothing;
 * four ``SmokeAlarm`` blocks: "Basement Detector" (smoke only), "Kitchen
-  Detector" (smoke and water), "Study Detector" (arc fault) and "Attic
+  Detector" (smoke and water, plus a ``jLocked`` state, so a lock push can arrive
+  before the first cause mask), "Study Detector" (arc fault) and "Attic
   Detector" (no capability detail, no ``alarmCause`` state at all);
 * "Hall Presence": a ``PresenceDetector``, which also carries ``activeSince`` and
   ``time`` states that build nothing here;
@@ -74,7 +75,12 @@ FRONT_DOOR_ACTIVE: Final = P + "0000000000004002"
 HATCH, HATCH_ACTIVE = P + "000000000000d601", P + "000000000000d602"
 CELLAR, CELLAR_ACTIVE = P + "000000000000d611", P + "000000000000d612"
 BASEMENT, BASEMENT_LEVEL, BASEMENT_CAUSE = P + "000000000000d621", P + "000000000000d622", P + "000000000000d623"
-KITCHEN, KITCHEN_LEVEL, KITCHEN_CAUSE = P + "000000000000d631", P + "000000000000d632", P + "000000000000d633"
+KITCHEN, KITCHEN_LEVEL, KITCHEN_CAUSE, KITCHEN_LOCKED = (
+    P + "000000000000d631",
+    P + "000000000000d632",
+    P + "000000000000d633",
+    P + "000000000000d634",
+)
 STUDY, STUDY_LEVEL, STUDY_CAUSE = P + "000000000000d641", P + "000000000000d642", P + "000000000000d643"
 ATTIC, ATTIC_LEVEL = P + "000000000000d651", P + "000000000000d652"
 DETECTOR, DETECTOR_ACTIVE, DETECTOR_SINCE, DETECTOR_TIME = (
@@ -104,6 +110,7 @@ READ_STATES: Final = frozenset(
         BASEMENT_CAUSE,
         KITCHEN_LEVEL,
         KITCHEN_CAUSE,
+        KITCHEN_LOCKED,
         STUDY_LEVEL,
         STUDY_CAUSE,
         ATTIC_LEVEL,
@@ -586,6 +593,47 @@ async def test_a_cause_sensor_follows_its_bit(
         loxone_harness.push(KITCHEN_CAUSE, mask)
         await _arrived(hass, KITCHEN, "alarmCause", mask)
         assert (_state(hass, smoke).state, _state(hass, water).state) == expected, mask
+
+
+async def test_a_lock_push_before_the_first_mask_leaves_the_cause_unknown(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A value that is not the mask decides nothing: ``jLocked`` first, the mask later (§3).
+
+    Every entity of a control also follows that control's ``jLocked``
+    (``foundation.md`` §5), so a cause sensor is asked to decide before any mask
+    has arrived. It stays unknown, the lock attributes still reach its state, and
+    no subscriber raises.
+    """
+    caplog.set_level(logging.DEBUG)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _enable(hass, mock_config_entry, f"{KITCHEN}-cause_smoke", f"{KITCHEN}-cause_water")
+    smoke, water = f"{KITCHEN}-cause_smoke", f"{KITCHEN}-cause_water"
+    assert (_state(hass, smoke).state, _state(hass, water).state) == (STATE_UNKNOWN, STATE_UNKNOWN)
+
+    def lock_shown() -> bool:
+        return _state(hass, smoke).attributes.get(ATTR_LOCKED) is True
+
+    loxone_harness.push(KITCHEN_LOCKED, '{"locked":1,"reason":"Installer"}')
+    await wait_until(lock_shown)
+    await hass.async_block_till_done()
+
+    # the lock is an attribute of every entity of the control, the cause sensors included
+    assert _state(hass, water).attributes[ATTR_LOCKED] is True
+    assert _state(hass, smoke).attributes[ATTR_LOCKED_BY] == "visualisation"
+    assert _state(hass, smoke).attributes[ATTR_LOCK_REASON] == "Installer"
+    assert (_state(hass, smoke).state, _state(hass, water).state) == (STATE_UNKNOWN, STATE_UNKNOWN)
+    assert not [record for record in caplog.records if "subscriber callback raised" in record.getMessage()], (
+        "a value that is not the mask must not raise in a subscriber"
+    )
+    # the mask still decides once it arrives
+    loxone_harness.push(KITCHEN_CAUSE, 1.0)
+    await _arrived(hass, KITCHEN, "alarmCause", 1.0)
+    assert (_state(hass, smoke).state, _state(hass, water).state) == (STATE_ON, STATE_OFF)
 
 
 # --------------------------------------------------------- §1 the presence detector

@@ -235,11 +235,17 @@ Decisions taken here (each argued in the code docstrings):
   filterable; excluded from the recorder, so history is unchanged.
 - **Naming and enabled-by-default** were free and are decided above (§2), as is
   the absence of an icons file.
-- **Two lines were deleted rather than tested.** The cause row's "no mask yet"
-  guard and the `_seen` short cut in `already_exists` could not be reached by any
-  house (the mask is that row's only state; `monitored_contacts` hands each
-  contact over once). The second commit removes them and covers the rest, so
-  `binary_sensor.py` is 100 % line and branch from its own suite.
+- **One line removed, one guard removed by mistake.** The `_seen` short cut in
+  `already_exists` could not be reached by any house (`monitored_contacts` hands
+  each contact over once), so the second commit deletes it. The cause row's "no
+  mask yet" guard was deleted here on the claim that the mask is that row's only
+  state — **that claim was false**: every entity of a control also follows its
+  `jLocked` (`foundation.md` §5), so the decision runs on pushes that are not a
+  mask, and without the guard the cause sensor raised `KeyError('alarmCause')`
+  (review finding 1). Round 2 restores the guard, drops the claim from the
+  docstring and adds
+  `test_a_lock_push_before_the_first_mask_leaves_the_cause_unknown`; with it
+  `binary_sensor.py` is still 100 % line and branch from its own suite.
 
 Deviations from the prompt: none in scope. Everything the prompt listed is
 delivered, in one platform file, with the fake Miniserver and the real `hass`

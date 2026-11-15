@@ -267,13 +267,17 @@ def _digital_sub_label(sub: str, *merged: AttrsFn) -> AttrsFn:
 
 
 def _cause_is_on(cause: SmokeCause) -> OnFn:
-    """On when that bit is set in the live mask; an unreadable mask claims no cause (§3).
+    """On when that bit is set in the live mask; no mask yet claims no cause (§3).
 
-    The mask is this row's only state, so the sensor is unknown until it arrives
-    (``foundation.md`` §3) and every decision after that is a real mask.
+    A cause sensor is asked to decide after *every* value of its control, and it
+    follows ``jLocked`` like every other entity (``foundation.md`` §5), so the
+    mask can still be absent when the decision runs. Absent or unreadable is no
+    information — the sensor stays unknown, it never raises.
     """
 
-    def value(_control: Control, values: Mapping[str, RawValue]) -> bool:
+    def value(_control: Control, values: Mapping[str, RawValue]) -> bool | None:
+        if _ALARM_CAUSE not in values:
+            return None
         return cause in smoke_causes(values[_ALARM_CAUSE])
 
     return value
