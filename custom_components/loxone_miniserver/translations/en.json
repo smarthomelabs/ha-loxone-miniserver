@@ -102,6 +102,33 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "cause_arc_fault": {
+        "name": "Arc fault cause"
+      },
+      "cause_smoke": {
+        "name": "Smoke cause"
+      },
+      "cause_temperature": {
+        "name": "Temperature cause"
+      },
+      "cause_water": {
+        "name": "Water cause"
+      },
+      "lock": {
+        "name": "Lock"
+      },
+      "presence": {
+        "name": "Presence"
+      },
+      "smoke_alarm": {
+        "state_attributes": {
+          "alarm_cause": {
+            "name": "Alarm cause"
+          }
+        }
+      }
+    },
     "climate": {
       "room_controller": {
         "state_attributes": {

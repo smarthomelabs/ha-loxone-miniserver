@@ -64,6 +64,46 @@
     },
     {
       "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_arc_fault",
+      "entity_id": "binary_sensor.hallway_hall_smoke_arc_fault_cause",
+      "has_entity_name": true,
+      "original_name": "Arc fault cause",
+      "disabled_by_default": true,
+      "device_model": "SmokeAlarm",
+      "source": "binary_sensor.md §1/§3 cause sensor; storage-layout.md §3 -cause_<name>"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_smoke",
+      "entity_id": "binary_sensor.hallway_hall_smoke_smoke_cause",
+      "has_entity_name": true,
+      "original_name": "Smoke cause",
+      "disabled_by_default": true,
+      "device_model": "SmokeAlarm",
+      "source": "binary_sensor.md §1/§3 cause sensor; storage-layout.md §3 -cause_<name>"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_temperature",
+      "entity_id": "binary_sensor.hallway_hall_smoke_temperature_cause",
+      "has_entity_name": true,
+      "original_name": "Temperature cause",
+      "disabled_by_default": true,
+      "device_model": "SmokeAlarm",
+      "source": "binary_sensor.md §1/§3 cause sensor; storage-layout.md §3 -cause_<name>"
+    },
+    {
+      "domain": "binary_sensor",
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_water",
+      "entity_id": "binary_sensor.hallway_hall_smoke_water_cause",
+      "has_entity_name": true,
+      "original_name": "Water cause",
+      "disabled_by_default": true,
+      "device_model": "SmokeAlarm",
+      "source": "binary_sensor.md §1/§3 cause sensor; storage-layout.md §3 -cause_<name>"
+    },
+    {
+      "domain": "binary_sensor",
       "unique_id": "00000000-0000-0000-000000000000ab02",
       "entity_id": "binary_sensor.hallway_ventilation_presence",
       "has_entity_name": true,

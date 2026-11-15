@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Final
 
 import pytest
 from aioloxone.controls import CONTROL_TYPES
-from aioloxone.controls.security import SmokeAlarm
+from aioloxone.controls.security import SmokeAlarm, SmokeCause
 from aioloxone.structure import Control, parse_structure
 from custom_components.loxone_miniserver import unique_ids
 from custom_components.loxone_miniserver.unique_ids import (
@@ -88,6 +88,17 @@ FROZEN_CASES: Final[list[tuple[str, Callable[[], str], str]]] = [
     ("-window", lambda: unique_ids.suffixed(P + "000000000000a611", "-window"), P + "000000000000a611-window"),
     ("-state", lambda: unique_ids.suffixed(P + "000000000000a611", "-state"), P + "000000000000a611-state"),
     ("-lock", lambda: unique_ids.suffixed(P + "000000000000a611", "-lock"), P + "000000000000a611-lock"),
+    # the smoke-alarm cause sensors: <name> is the library's SmokeCause value verbatim
+    *(
+        (
+            f"-cause_{cause.value} (new id)",
+            lambda cause=cause: unique_ids.new_id(
+                P + "000000000000aa01", "-cause_{name}", "SmokeAlarm", name=cause.value
+            ),
+            P + f"000000000000aa01-cause_{cause.value}",
+        )
+        for cause in SmokeCause
+    ),
     ("<uuidAction>-<moodId>", lambda: unique_ids.mood(P + "000000000000ac01", "0"), P + "000000000000ac01-0"),
     ("<uuidAction>-777", lambda: unique_ids.mood(P + "000000000000ac01", "777"), P + "000000000000ac01-777"),
     (

@@ -46,6 +46,11 @@ PARITY_OPTIONS: Final[dict[str, Any]] = {
 
 #: Text states the fake serves on the text table; every other state is a number.
 _TEXT_STATES: Final = {MOOD_LIST_UUID: MOOD_LIST, SCENE_LIST_UUID: SCENE_LIST}
+#: The contact bitmask a parity window monitor reports: bit 16, "unlocked" [D SF17 p. 142].
+#: The lock binary sensor of a contact appears only once the contact has reported a
+#: lock bit (`binary_sensor.md` §4), so the frozen `-lock` record needs one in the
+#: house the fake serves (WP-B.13).
+_LOCK_REPORT: Final = "16"
 
 
 def parity_house() -> dict[str, Any]:
@@ -73,4 +78,7 @@ def parity_states(document: dict[str, Any]) -> dict[str, float | str]:
             for name, uuid in nested.get("states", {}).items():
                 states[uuid] = "" if name in {"textAndIcon", "text"} else 0.0
     states.update(_TEXT_STATES)
+    for control in document["controls"].values():
+        if control.get("type") == "WindowMonitor" and "windowStates" in control.get("states", {}):
+            states[control["states"]["windowStates"]] = _LOCK_REPORT
     return states

@@ -185,6 +185,10 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     DummySwitch.instances.clear()
     monkeypatch.setattr(DummySwitch, "code", None)
     monkeypatch.setattr(switch, "SCHEMAS", (SWITCH_ROW,))
+    # WP-B.14 (switch) and WP-B.6 (light) are delivered too: the dummy row replaces
+    # their rows, so a production row cannot plan into a dummy test either. The
+    # binary_sensor row is replaced, not blanked: this row *is* the dummy suite's
+    # read row, so it stays the row a read-only control must never plan.
     monkeypatch.setattr(binary_sensor, "SCHEMAS", (READING_ROW,))
     monkeypatch.setattr(light, "SCHEMAS", (LIGHT_ROW,))
     monkeypatch.setattr(cover, "SCHEMAS", ())  # a delivered platform's rows stay out of the dummy suites
