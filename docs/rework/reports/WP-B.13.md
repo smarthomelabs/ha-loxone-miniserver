@@ -401,13 +401,13 @@ pytest (fast subset, no network)..........................................Passed
 $ uv run --frozen pytest
 --------------------------- snapshot report summary ----------------------------
 348 snapshots passed.
-=========== 881 passed, 11 skipped, 7 warnings in 121.99s (0:02:01) ===========
+=========== 881 passed, 11 skipped, 7 warnings in 123.78s (0:02:03) ===========
 
 $ scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q
 OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/B.13/aioloxone at
 6c0b7712dc6eec09fcc1ad4f737c9811810260a5 == /Users/alexandergeeraerts/github/aioloxone@main
 348 snapshots passed.
-881 passed, 11 skipped, 8 warnings in 123.30s (0:02:03)
+881 passed, 11 skipped, 8 warnings in 124.11s (0:02:04)
 
 $ git status --porcelain
 (empty)
