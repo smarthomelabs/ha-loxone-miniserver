@@ -2189,3 +2189,36 @@ Rows this package builds on, none of which it resolves:
   move is an automation that silently stops firing after a restart — the exact
   class of defect this rewrite exists to remove.
 - **Result:** open.
+
+### LC-B.13-3. binary_sensor: is the cause attribute better as one translated value?
+
+- **Blocking:** no. Owned by: WP-B.13.
+- **Settles:** the shape of the `alarm_cause` attribute, and with it whether
+  `binary_sensor.md` §3 can call it *translated*. As built it is a **list** of the
+  library's cause names (`smoke`, `water`, `temperature`, `arc_fault`). Home
+  Assistant translates the value of one attribute — the lookup is
+  `component.<platform>.entity.binary_sensor.<translation_key>.state_attributes.<attribute>.state.<value>`,
+  and a value that is neither a string nor an Enum is handed back unchanged
+  (`homeassistant/helpers/template/states.py`) — so a list shows the same words in
+  every language, and this integration ships no per-value translations for it.
+- **The doubt:** whether a real detector ever reports more than one cause at once.
+  If it does, one value cannot carry the fact and the untranslated list is the
+  honest shape. If it never does, one value with translated `state` entries serves
+  the owner better and §3's wording becomes true rather than aspirational.
+  `LC-I.F9-4` already asks whether several bits arrive together; this entry asks
+  what to publish if they never do.
+- **Observe first (read-only):** on an install with a smoke detector, enable the
+  cause entities and read the main sensor's `alarm_cause` attribute over one week
+  of normal life plus one drilled alarm, noting only **how many names it ever holds
+  at once** and which names. No timestamps, rooms, serials or structure file into
+  any repository.
+- **Pass:** every reading holds at most one name → take the shape change to
+  `binary_sensor.md` §3 first (one value, translated `state` entries, cause sensors
+  unchanged), then ship it as its own change with its own snapshot review.
+- **Fail:** two or more names appear together → the list stands as built, the
+  library's spellings stay as written, and the word *translated* in §3 is what
+  should be corrected instead.
+- **Why it matters:** shipping a `state` translation table for a list would read as
+  a translated attribute to the next reviewer and do nothing at all for the owner —
+  the same class of claim this package was reviewed for elsewhere.
+- **Result:** open.

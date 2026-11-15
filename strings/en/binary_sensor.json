@@ -10,13 +10,7 @@
       "smoke_alarm": {
         "state_attributes": {
           "alarm_cause": {
-            "name": "Alarm cause",
-            "state": {
-              "arc_fault": "Arc fault",
-              "smoke": "Smoke",
-              "temperature": "Temperature",
-              "water": "Water"
-            }
+            "name": "Alarm cause"
           }
         }
       },

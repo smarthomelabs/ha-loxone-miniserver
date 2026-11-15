@@ -262,9 +262,17 @@ def _cause_id(control: Control, cause: SmokeCause) -> str:
 
 
 def _alarm_causes(_control: Control, values: Mapping[str, RawValue]) -> Mapping[str, Any]:
-    """Return the translated ``alarm_cause`` list (§3, §5).
+    """Return the ``alarm_cause`` list: the library's cause names, verbatim (§3, §5).
 
-    Absent while the mask has never arrived, empty when it claims no cause.
+    Home Assistant translates the value of **one** attribute — the lookup is
+    ``…state_attributes.<attribute>.state.<value>``, and a value that is neither a
+    string nor an Enum is handed back unchanged — so a list of cause names is
+    shown as written, in any language. These are the library's words
+    (``arc_fault`` included), not English labels, and the strings file carries no
+    per-value translations for them: an entry that can never be reached is how a
+    wrong claim survives a review. Whether this attribute should be one translated
+    value instead of a list is the shape question **LC-B.13-3**. Absent while the
+    mask has never arrived, empty when it claims no cause.
     """
     if _ALARM_CAUSE not in values:
         return {}

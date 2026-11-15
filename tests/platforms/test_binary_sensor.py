@@ -730,6 +730,32 @@ async def test_a_short_contact_report_is_logged_once_per_monitor(
     assert _state(hass, f"{BALCONY}-window").state == STATE_UNAVAILABLE, "the contact left out is unavailable"
 
 
+async def test_the_cause_attribute_carries_the_library_names_not_labels(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The list holds the library's cause names, because Home Assistant cannot translate a list item (§3, §5).
+
+    Attribute values are looked up as one value (`…state_attributes.<attribute>
+    .state.<value>`) and a value that is neither a string nor an Enum comes back
+    unchanged, so what is written here is what any language shows. `arc_fault`
+    keeps its underscore, exactly as the unique id does. LC-B.13-3 asks whether one
+    translated value would be the better shape.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    for mask, expected in (
+        (1.0, ["smoke"]),
+        (8.0, ["arc_fault"]),
+        (15.0, ["smoke", "water", "temperature", "arc_fault"]),
+    ):
+        loxone_harness.push(BASEMENT_CAUSE, mask)
+        await _arrived(hass, BASEMENT, "alarmCause", mask)
+        assert _state(hass, BASEMENT).attributes["alarm_cause"] == expected, mask
+
+
 # --------------------------------------------------------- §1 the presence detector
 
 
