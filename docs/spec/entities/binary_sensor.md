@@ -106,6 +106,18 @@ Which state is read:
   lightning-bolt icon under "Problem" is the honest version of "something is
   wrong with this circuit". Nothing documented says an arc-fault bit means
   "power". (E-88.)
+
+  The cause sensors' display names, one per cause the library can name. The
+  legacy integration had no cause entity at all, so there is no legacy name to
+  keep; `<name>` in the id stays the library's cause name verbatim, as above.
+
+  | Cause (`translation_key`) | Display name | Tag |
+  |---|---|---|
+  | `cause_smoke` | Smoke cause | [S] integrator ruling 2026-11-15 (WP-B.13 merge); legacy had none |
+  | `cause_water` | Water cause | [S] integrator ruling 2026-11-15 (WP-B.13 merge); legacy had none |
+  | `cause_temperature` | Temperature cause | [S] integrator ruling 2026-11-15 (WP-B.13 merge); legacy had none |
+  | `cause_arc_fault` | Arc fault cause | [S] integrator ruling 2026-11-15 (WP-B.13 merge); legacy had none |
+
 * `alarm_cause` (the live bitmask [D] p. 121) is exposed as a translated
   attribute — the decoded cause names, through `smoke_causes` — so an
   automation can tell what went off even on a device that shows only the main
