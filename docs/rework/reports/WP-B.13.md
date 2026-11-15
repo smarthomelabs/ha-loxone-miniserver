@@ -253,7 +253,7 @@ Decisions taken here (each argued in the code docstrings):
 
 Deviations from the prompt: none in scope. Everything the prompt listed is
 delivered, in one platform file, with the fake Miniserver and the real `hass`
-fixture. Five things are worth the owner's eye:
+fixture. Six things are worth the owner's eye:
 
 1. **Parity fixture changes.** `tests/fixtures/controls/parity.json` gained
    `details.availableAlarms: 15` and a live `alarmCause` state, and
@@ -293,6 +293,18 @@ fixture. Five things are worth the owner's eye:
    accept "no class for wording we cannot read" and say so in `docs/integration.md`,
    or push `LC-A.9-6` upstream for a locale-independent signal before the digital rows
    ship classes.
+6. **A taken-over smoke detector can arrive in another class.** `binary_sensor.md` §3
+   classes the main sensor by the causes its block reports, so a detector that reports
+   water only is `moisture`, over-temperature only is `heat`, arc fault only is
+   `problem`. `storage-layout.md` §3a freezes the legacy contract for the same entity
+   as `"<uuidAction>" smoke alarm | binary_sensor | smoke`, and that table is what the
+   takeover parity data is built from (E-22: B.30's `entity_contract`, tested by C.7).
+   So a house whose detector reports exactly one non-smoke cause sees the class of an
+   existing entity change under it — the icon and any automation filtering on
+   `device_class` with it — while a house whose detector reports several causes keeps
+   `smoke` because the ambiguous row now falls back to the family class. Say which
+   rule wins for a taken-over entry: §3's per-cause class (what ships now), or §3a's
+   `smoke` for that one entity, which would need a spec change before code.
 
 ## 8. Review round 2
 
@@ -312,6 +324,14 @@ because they change no behaviour.
 | 7 | `alarm_cause` was not translatable, and said it was (LOW) | `668c17f` | `E assert ['Smoke'] == ['smoke']` in `test_the_cause_attribute_carries_the_library_names_not_labels`, with `cause.value` mutated to a prettified label |
 | 8 | Docs and comments that do not match the code (LOW) | `6609e81` `b1f09ed` `7a87b62` `bf83fef` | no behaviour to prove; see §7 of this report and those commit messages |
 | 9 | Two owner questions (no change invented) | this report | recorded as §7 items 4 and 5 |
+
+Finding 4 also moves the parity house, in the safe direction: its detector
+advertises all four causes (`details.availableAlarms: 15`), so its main sensor now
+reads `smoke`, which is what `storage-layout.md` §3a freezes for `<uuidAction>`.
+No parity test compares binary-sensor classes — only the energy contract compares
+classes today — so this agreement is stated here rather than proven by a test, and
+§7 item 6 asks the owner what should happen to the opposite case: a detector
+reporting exactly one non-smoke cause.
 
 Three of those deserve more than a table cell.
 
