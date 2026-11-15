@@ -2100,10 +2100,21 @@ Rows this package builds on, none of which it resolves:
 
 ## WP-B.13 — binary_sensor
 
-Nothing this package builds is gated on hardware it has not been told about: the
-on/off reading, the window bit table, the smoke cause bits and the ventilation
-`presence` state are all [D] (Structure File v17, `binary_sensor.md` §2-§4), and
-the two places where the platform *infers* rather than reads are kept behind a
+Nothing this package builds is gated on hardware it has not been told about, but
+not everything it builds on carries the same tag (`binary_sensor.md` §2-§4 and its
+§6 table):
+
+* the shared on/off reading and the smoke cause bits are **[D]** (Structure File
+  v17, `binary_sensor.md` §2-§3);
+* the window bit table is **[D]** for the three-way position and the lock bits
+  (p. 142), while the lock-bit-without-closed case rests on a reporter's sequence
+  **[X]** and this repository's check of the whole decoding, **`F#24`, is open**;
+* the ventilation `presence` state is documented **[D]** (p. 96), but whether a
+  Gen-2 block really pushes it is **[I]** — `LC-I.F9-5`;
+* whether a detector pushes cause bits while its level is 0, or several at once,
+  is **[I]** — `LC-I.F9-4`.
+
+The two places where the platform *infers* rather than reads are kept behind a
 named helper and stay open:
 
 * `inferred_device_class` (the on/off wording table) is the integration's side of
@@ -2118,7 +2129,7 @@ Rows this package builds on, none of which it resolves:
 | Row | What it gates here |
 |---|---|
 | `F#16` / library `LC-A.9-6` | the `InfoOnlyDigital` wording table (`infer_digital_kind`); an unmatched phrase publishes a sensor with no class |
-| `F#23` | whether a presence detector ever advertises illuminance or noise sub-states (no sensor today, `sensor.md` §2.9) |
+| `F#23` | whether a presence detector ever advertises illuminance or noise sub-states (no sensor today, `sensor.md` §10) |
 | `F#24` | the window-monitor bit meanings and the lock-bit-without-closed case, including a bare 8/16 that the library reads as closed (library `LC-A.10-3`) |
 | `F#28` | `jLocked` shapes behind the shared `locked`/`locked_by`/`lock_reason` attributes this platform deliberately does not turn into a sensor |
 | `LC-I.F9-4` | whether a real detector pushes `alarmCause` while its level is 0, and whether several bits arrive at once |
@@ -2170,9 +2181,10 @@ Rows this package builds on, none of which it resolves:
   holds (a takeover) is rebuilt up front so a taken-over house never loses it.
 - **The doubt:** whether the Miniserver pushes the current `windowStates` value
   to a freshly connected client, or only the next change. [D] documents the state
-  and the bit table, not the push-on-connect behaviour per state; the library's
-  connect snapshot (`J8-JS`) is what makes this likely but is not evidence per
-  state.
+  and the bit table, not the push-on-connect behaviour per state; the session's
+  connect snapshot (aioloxone `session.snapshot()`: the structure plus the states
+  confirmed since the first `CONNECTED`) is what makes a push on connect likely,
+  and it is not evidence about any one state.
 - **Observe first (read-only):** on an install with a lockable window contact,
   restart Home Assistant (or reload the entry) while nothing in the house moves,
   and note whether the contact's lock sensor exists a minute later and what its
