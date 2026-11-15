@@ -814,6 +814,64 @@
     'state': 'unknown',
   })
 # ---
+# name: test_the_binary_sensor_platform[binary_sensor.roof_light-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d713')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.roof_light',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d713-window',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.roof_light-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
+      'device_type': 'WindowMonitor',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Roof Light',
+      'locked': False,
+      'monitor': 'Central Monitor',
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d722',
+      'uuid': '00000000-0000-0000-000000000000d721',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.roof_light',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
 # name: test_the_binary_sensor_platform[binary_sensor.study_window-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([

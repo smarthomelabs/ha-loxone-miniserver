@@ -15,8 +15,10 @@ fixture house plus ``tests/fixtures/controls/B.13.json`` —
   one without it;
 * "Garden Pump": a lockable ``Switch`` — lock state is an attribute of the
   control's own entities, never a binary sensor;
-* "Windows" and "Central Monitor": two ``WindowMonitor`` blocks reporting the
-  same contact, plus "Garage Monitor": a monitor with no ``windowStates``.
+* "Windows" and "Central Monitor": two ``WindowMonitor`` blocks — the second
+  re-reports the first one's contact and owns a contact of its own, one whose
+  details carry no install place — plus "Garage Monitor": a monitor with no
+  ``windowStates``.
 
 Every state this platform reads starts **unserved**, so each sensor is unknown
 until the Miniserver reports it (``binary_sensor.md`` §2). No command moves a
@@ -85,9 +87,10 @@ AIR, AIR_PRESENCE = P + "000000000000d671", P + "000000000000d672"
 BATH: Final = P + "000000000000d681"
 PUMP, PUMP_ACTIVE, PUMP_LOCK = P + "000000000000d691", P + "000000000000d692", P + "000000000000d699"
 MONITOR, WINDOW_STATES = P + "000000000000d701", P + "000000000000d702"
-#: The contacts of "Windows"; "Central Monitor" re-reports the first one.
+#: The contacts of "Windows"; "Central Monitor" re-reports the first one and owns the third.
 STUDY_WINDOW: Final = P + "000000000000d711"
 BALCONY: Final = P + "000000000000d712"
+ROOFLIGHT: Final = P + "000000000000d713"
 CENTRAL, CENTRAL_STATES = P + "000000000000d721", P + "000000000000d722"
 GARAGE_MONITOR, GARAGE_CONTACT = P + "000000000000d731", P + "000000000000d741"
 
@@ -107,6 +110,7 @@ READ_STATES: Final = frozenset(
         DETECTOR_ACTIVE,
         AIR_PRESENCE,
         WINDOW_STATES,
+        CENTRAL_STATES,
     }
 )
 
@@ -143,6 +147,7 @@ INVENTORY: Final = {
     AIR_PRESENCE: ("binary_sensor.living_room_air_handler_presence", BinarySensorDeviceClass.PRESENCE),
     f"{STUDY_WINDOW}-window": ("binary_sensor.study_window", BinarySensorDeviceClass.WINDOW),
     f"{BALCONY}-window": ("binary_sensor.balcony_door", BinarySensorDeviceClass.WINDOW),
+    f"{ROOFLIGHT}-window": ("binary_sensor.roof_light", BinarySensorDeviceClass.WINDOW),
 }
 
 #: The frozen cause-sensor display names, spelled as the library's cause names (§3).
@@ -250,6 +255,13 @@ async def _push_report(hass: HomeAssistant, harness: MiniserverHarness, *codes: 
     await _arrived(hass, f"{STUDY_WINDOW}-window", "windowStates", report)
 
 
+async def _push_central_report(hass: HomeAssistant, harness: MiniserverHarness, *codes: int) -> None:
+    """The same for the second monitor, which reports one contact of its own."""
+    report = ",".join(str(code) for code in codes)
+    harness.push(CENTRAL_STATES, report)
+    await _arrived(hass, f"{ROOFLIGHT}-window", "windowStates", report)
+
+
 async def _enable(hass: HomeAssistant, entry: MockConfigEntry, *uids: str) -> None:
     """Enable disabled-by-default sensors and reload so they are added."""
     registry = er.async_get(hass)
@@ -296,7 +308,10 @@ async def test_the_inventory_is_exactly_the_planned_binary_sensors(
 
 
 async def test_the_contact_entity_rides_the_contacts_own_device(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
 ) -> None:
     """Keyed on the contact, named after it, modelled as the monitor's type (§4)."""
     await _set_up(hass, mock_config_entry, setup_integration)
@@ -307,6 +322,16 @@ async def test_the_contact_entity_rides_the_contacts_own_device(
     assert device.area_id is None  # the contact's room is a uuid in the monitor's details, not a placed control
     assert _registered(hass, f"{STUDY_WINDOW}-window").device_id == device.id
     # the monitor that reports the contact is an attribute, not part of the identity
+    assert _state(hass, f"{STUDY_WINDOW}-window").attributes["monitor"] == "Windows"
+    # a contact only the second monitor reports rides its own device and its own report
+    await _push_central_report(hass, loxone_harness, CLOSED, TILTED)
+    roof = _state(hass, f"{ROOFLIGHT}-window")
+    assert roof.state == STATE_ON
+    assert roof.attributes["monitor"] == "Central Monitor"
+    assert roof.attributes["raw_state"] == TILTED
+    assert "install_place" not in roof.attributes, "the installer left that contact's place empty"
+    assert _device(hass, mock_config_entry, ROOFLIGHT).name == "Roof Light"
+    # and the contact two monitors report still belongs to the first one
     assert _state(hass, f"{STUDY_WINDOW}-window").attributes["monitor"] == "Windows"
 
 
@@ -719,6 +744,30 @@ async def test_a_lock_sensor_the_registry_already_holds_is_built_again(
 
     assert _entity(hass, f"{STUDY_WINDOW}-lock").device_class is BinarySensorDeviceClass.LOCK
     assert _state(hass, f"{STUDY_WINDOW}-lock").state == STATE_UNKNOWN
+
+
+async def test_the_lock_sensor_a_takeover_left_is_not_built_twice(  # noqa: PLR0913 - the fake, the registry left behind and the log
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The id a takeover left is rebuilt, and the first lock bit adds no second one (§4)."""
+    caplog.set_level(logging.DEBUG)
+    entity_registry.async_get_or_create(
+        "binary_sensor", DOMAIN, f"{STUDY_WINDOW}-lock", suggested_object_id="study_window_lock"
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    await _push_report(hass, loxone_harness, UNLOCKED, CLOSED)
+
+    lock = _lock_id(hass, STUDY_WINDOW)
+    assert lock is not None
+    assert _state_of(hass, lock).state == STATE_ON
+    assert len([item for item in _built(hass, mock_config_entry) if item.endswith("-lock")]) == 1
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
 
 
 # ---------------------------------------------------- §5 the lock of a lockable control

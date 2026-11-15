@@ -267,11 +267,13 @@ def _digital_sub_label(sub: str, *merged: AttrsFn) -> AttrsFn:
 
 
 def _cause_is_on(cause: SmokeCause) -> OnFn:
-    """On when that bit is set in the live mask; an unreadable mask claims no cause (§3)."""
+    """On when that bit is set in the live mask; an unreadable mask claims no cause (§3).
 
-    def value(_control: Control, values: Mapping[str, RawValue]) -> bool | None:
-        if _ALARM_CAUSE not in values:
-            return None
+    The mask is this row's only state, so the sensor is unknown until it arrives
+    (``foundation.md`` §3) and every decision after that is a real mask.
+    """
+
+    def value(_control: Control, values: Mapping[str, RawValue]) -> bool:
         return cause in smoke_causes(values[_ALARM_CAUSE])
 
     return value
@@ -371,9 +373,7 @@ class _ContactLocks:
         self._seen: set[str] = set()
 
     def already_exists(self, contact_uuid: str) -> bool:
-        """Whether the contact already has a lock sensor: built here, or in the registry from a takeover (§4)."""
-        if contact_uuid in self._seen:
-            return True
+        """Whether the contact already has a lock sensor in the registry: a takeover left it (§4)."""
         uid = unique_ids.suffixed(contact_uuid, "-lock")
         return self._registry.async_get_entity_id(Platform.BINARY_SENSOR.value, DOMAIN, uid) is not None
 
@@ -382,7 +382,12 @@ class _ContactLocks:
         self._seen.add(contact_uuid)
 
     def offer(self, item: MonitoredContact) -> None:
-        """Build the contact's lock sensor on the first lock bit it reports — and only then (§4)."""
+        """Build the contact's lock sensor on the first lock bit it reports — and only then (§4).
+
+        One sensor per contact per setup: the contact that already has one, because
+        the registry held its frozen id, must not get a second one when its bits
+        arrive.
+        """
         contact = item.contact
         if contact.uuid in self._seen:
             return
