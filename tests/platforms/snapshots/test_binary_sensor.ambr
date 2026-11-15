@@ -396,6 +396,7 @@
       'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Basement Detector',
+      'level': 2.0,
       'locked': False,
       'room': 'Living Room',
       'state_uuid': '00000000-0000-0000-000000000000d622',

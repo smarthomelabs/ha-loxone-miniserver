@@ -99,7 +99,7 @@ Which state is read:
   | water (0x02) | `moisture` | `moisture` |
   | temperature (0x04) | `heat` | `heat` |
   | arc fault (0x08) | **`problem`** | **`problem`** |
-  | several configured, or none readable | `safety` | — (no cause sensors) |
+  | several configured, or none readable | `smoke` — [S] integrator ruling 2026-11-15 (WP-B.13 merge), keeps the §3a legacy class | — (no cause sensors) |
 
   Arc fault is `problem`, **not** `power`: Home Assistant's `power` device
   class means an electrical *quantity*, and a device class that renders a

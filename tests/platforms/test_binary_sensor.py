@@ -7,8 +7,9 @@ fixture house plus ``tests/fixtures/controls/B.13.json`` —
   blocks whose on/off texts name what they sense; "Cellar Status": one whose
   German texts and whose category "Sensors" name nothing;
 * four ``SmokeAlarm`` blocks: "Basement Detector" (smoke only), "Kitchen
-  Detector" (smoke and water, plus a ``jLocked`` state, so a lock push can arrive
-  before the first cause mask), "Study Detector" (arc fault) and "Attic
+  Detector" (smoke and water, a ``jLocked`` state so a lock push can arrive before
+  the first cause mask, and the four §2 alarm states that stay attributes),
+  "Study Detector" (arc fault) and "Attic
   Detector" (no capability detail, no ``alarmCause`` state at all);
 * "Hall Presence": a ``PresenceDetector``, which also carries ``activeSince`` and
   ``time`` states that build nothing here;
@@ -81,6 +82,13 @@ KITCHEN, KITCHEN_LEVEL, KITCHEN_CAUSE, KITCHEN_LOCKED = (
     P + "000000000000d633",
     P + "000000000000d634",
 )
+#: The alarm states of §2 that stay attributes of the main sensor.
+KITCHEN_ACOUSTIC, KITCHEN_TEST, KITCHEN_SERVICE, KITCHEN_SIGNALS = (
+    P + "000000000000d635",
+    P + "000000000000d636",
+    P + "000000000000d637",
+    P + "000000000000d638",
+)
 STUDY, STUDY_LEVEL, STUDY_CAUSE = P + "000000000000d641", P + "000000000000d642", P + "000000000000d643"
 ATTIC, ATTIC_LEVEL = P + "000000000000d651", P + "000000000000d652"
 DETECTOR, DETECTOR_ACTIVE, DETECTOR_SINCE, DETECTOR_TIME = (
@@ -111,6 +119,10 @@ READ_STATES: Final = frozenset(
         KITCHEN_LEVEL,
         KITCHEN_CAUSE,
         KITCHEN_LOCKED,
+        KITCHEN_ACOUSTIC,
+        KITCHEN_TEST,
+        KITCHEN_SERVICE,
+        KITCHEN_SIGNALS,
         STUDY_LEVEL,
         STUDY_CAUSE,
         ATTIC_LEVEL,
@@ -634,6 +646,55 @@ async def test_a_lock_push_before_the_first_mask_leaves_the_cause_unknown(
     loxone_harness.push(KITCHEN_CAUSE, 1.0)
     await _arrived(hass, KITCHEN, "alarmCause", 1.0)
     assert (_state(hass, smoke).state, _state(hass, water).state) == (STATE_ON, STATE_OFF)
+
+
+async def test_the_detectors_own_alarm_states_stay_attributes(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Pre-alarm and main alarm apart, acoustic, test, service mode and signals off: attributes, never entities (§2).
+
+    ``level`` and ``timeServiceMode`` carry the number as reported — 1 is the
+    pre-alarm, 2 the main alarm, 99999 in ``timeServiceMode`` is "infinite" and
+    not a duration to format — because the library owns those decoders and has
+    none yet. The digital three go through the shared decoder, so ``"0"`` is off.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    assert "level" not in _state(hass, KITCHEN).attributes
+
+    loxone_harness.push(KITCHEN_LEVEL, 1.0)
+    await _arrived(hass, KITCHEN, "level", 1.0)
+    assert (_state(hass, KITCHEN).state, _state(hass, KITCHEN).attributes["level"]) == (STATE_ON, 1.0)
+
+    loxone_harness.push(KITCHEN_LEVEL, 2.0)
+    await _arrived(hass, KITCHEN, "level", 2.0)
+    assert (_state(hass, KITCHEN).state, _state(hass, KITCHEN).attributes["level"]) == (
+        STATE_ON,
+        2.0,
+    ), "the main alarm reads on too, and the attribute says which one it is"
+
+    for name, uuid, value, expected in (
+        ("acousticAlarm", KITCHEN_ACOUSTIC, 1.0, True),
+        ("testAlarm", KITCHEN_TEST, "1", True),
+        ("areAlarmSignalsOff", KITCHEN_SIGNALS, 1.0, True),
+        ("timeServiceMode", KITCHEN_SERVICE, 99999.0, 99999.0),
+    ):
+        loxone_harness.push(uuid, value)
+        await _arrived(hass, KITCHEN, name, value)
+        assert _state(hass, KITCHEN).attributes[name] == expected, name
+
+    loxone_harness.push(KITCHEN_ACOUSTIC, "0")
+    await _arrived(hass, KITCHEN, "acousticAlarm", "0")
+    assert _state(hass, KITCHEN).attributes["acousticAlarm"] is False, '"0" is off, not on'
+
+    loxone_harness.push(KITCHEN_TEST, "not a value")
+    await _arrived(hass, KITCHEN, "testAlarm", "not a value")
+    assert "testAlarm" not in _state(hass, KITCHEN).attributes, "no information is absent, not off"
+
+    # none of these states is an entity of its own (§2)
+    assert sorted(_built(hass, mock_config_entry)) == sorted(INVENTORY)
 
 
 # --------------------------------------------------------- §1 the presence detector

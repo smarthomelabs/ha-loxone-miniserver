@@ -81,6 +81,21 @@ _ALARM_CAUSE: Final = "alarmCause"
 _PRESENCE: Final = "presence"
 _WINDOW_STATES: Final = "windowStates"
 
+#: The detector's own alarm states. They are attributes of the main sensor and
+#: never entities of their own (``binary_sensor.md` §2), so they keep the names
+#: the spec gives them.
+_ACOUSTIC_ALARM: Final = "acousticAlarm"
+_TEST_ALARM: Final = "testAlarm"
+_TIME_SERVICE_MODE: Final = "timeServiceMode"
+_ARE_ALARM_SIGNALS_OFF: Final = "areAlarmSignalsOff"
+
+#: The alarm states of §2 in the order they are published: 1 = pre-alarm and 2 =
+#: main alarm on ``level``, so the two are distinguishable through an attribute.
+_ALARM_STATES: Final = (_LEVEL, _ACOUSTIC_ALARM, _TEST_ALARM, _TIME_SERVICE_MODE, _ARE_ALARM_SIGNALS_OFF)
+
+#: The digital half of them, read through the shared decoder (``foundation.md` §7).
+_DIGITAL_ALARM_STATES: Final = frozenset({_ACOUSTIC_ALARM, _TEST_ALARM, _ARE_ALARM_SIGNALS_OFF})
+
 #: The static capability detail naming the causes a detector block can report
 #: (``binary_sensor.md` §3; the same bitmask as the live ``alarmCause``).
 _AVAILABLE_ALARMS: Final = "availableAlarms"
@@ -246,6 +261,30 @@ def _alarm_causes(_control: Control, values: Mapping[str, RawValue]) -> Mapping[
         return {}
     causes = smoke_causes(values[_ALARM_CAUSE])
     return {ATTR_ALARM_CAUSE: [cause.value for cause in SmokeCause if cause in causes]}
+
+
+def _alarm_attributes(_control: Control, values: Mapping[str, RawValue]) -> Mapping[str, Any]:
+    """Return the detector's own alarm states as attributes of the main sensor (§2).
+
+    The digital three go through the library's shared decoder. ``level`` and
+    ``timeServiceMode`` carry the number as the Miniserver reported it — 1 is the
+    pre-alarm and 2 the main alarm, and 99999 in ``timeServiceMode`` means
+    "infinite", which is why neither is turned into words or a duration here: the
+    library owns those decoders and has none yet. A state that never arrived, or
+    that carries no information, is absent.
+    """
+    attributes: dict[str, Any] = {}
+    for name in _ALARM_STATES:
+        if name not in values:
+            continue
+        if name in _DIGITAL_ALARM_STATES:
+            decision = digital_value_is_on(values[name])
+            if decision is None:
+                continue
+            attributes[name] = decision
+        else:
+            attributes[name] = values[name]
+    return attributes
 
 
 def _digital_sub_label(sub: str, *merged: AttrsFn) -> AttrsFn:
@@ -490,11 +529,11 @@ PRESENCE_DETECTOR: Final = LoxoneBinarySensorDescription(
 SMOKE_ALARM: Final = LoxoneBinarySensorDescription(
     key="smoke_alarm",
     translation_key="smoke_alarm",
-    state_keys=(_LEVEL, _ALARM_CAUSE),
+    state_keys=(_LEVEL, _ALARM_CAUSE, _ACOUSTIC_ALARM, _TEST_ALARM, _TIME_SERVICE_MODE, _ARE_ALARM_SIGNALS_OFF),
     primary=True,
     value_fn=_digital(_LEVEL),
     device_class_fn=smoke_device_class,
-    attrs_fn=_digital_sub_label("smoke", _alarm_causes),
+    attrs_fn=_digital_sub_label("smoke", _alarm_causes, _alarm_attributes),
 )
 
 #: ``binary_sensor.md` §1: the ventilation block's presence **input**, next to the fan entity.
