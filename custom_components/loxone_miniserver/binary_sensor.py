@@ -327,9 +327,19 @@ def _contact_is_open(index: int, _control: Control, values: Mapping[str, RawValu
 
 
 def _contact_is_unlocked(index: int, _control: Control, values: Mapping[str, RawValue]) -> bool | None:
-    """On while unlocked or open: the lock half of the contact's bits, decoded by the library (§4)."""
+    """On while unlocked — and always on once the contact is open or tilted (§4).
+
+    The lock half of the bits comes from the library. §4 then adds the position
+    rule: a contact that is not closed cannot be locked, so a position-only
+    report (`4`, `2`) reads unlocked instead of answering "no information" and
+    leaving an earlier locked report on screen.
+    """
     code = _code(index, values)
-    return None if code is None else window_unlocked(code)
+    if code is None:
+        return None
+    if window_position(code) in {WindowPosition.OPEN, WindowPosition.TILTED}:
+        return True
+    return window_unlocked(code)
 
 
 def _contact_reported(index: int, entity: LoxoneEntity) -> bool:

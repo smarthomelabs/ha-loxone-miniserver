@@ -772,9 +772,59 @@ async def test_several_lock_reports_build_one_lock_sensor(
         await _push_report(hass, loxone_harness, code, CLOSED)
     await hass.async_block_till_done()
 
-    assert _state(hass, f"{STUDY_WINDOW}-lock").state == STATE_OFF
+    assert _state(hass, f"{STUDY_WINDOW}-lock").state == STATE_ON, "the last report is tilted: §4 reads unlocked"
     assert len([item for item in _built(hass, mock_config_entry) if item.endswith("-lock")]) == 1
     assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+
+
+async def test_a_contact_that_opens_reads_unlocked_even_after_a_locked_one(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """An open or tilted contact cannot be locked (§4): the position alone decides the lock sensor.
+
+    The reporter's sequence `8 → 16 → 4 → 16 → 8` (`F#24`, open) is not the only
+    one a house can send: a bare `4` or `2` carries no lock bit at all, and
+    keeping the older locked reading would say a window is shut and locked while
+    the contact beside it reports open.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    lock = f"{STUDY_WINDOW}-lock"
+
+    await _push_report(hass, loxone_harness, LOCKED | CLOSED, CLOSED)
+    assert _state(hass, lock).state == STATE_OFF
+
+    await _push_report(hass, loxone_harness, OPEN, CLOSED)
+    assert _state(hass, lock).state == STATE_ON, "open: it cannot be locked"
+
+    await _push_report(hass, loxone_harness, LOCKED | CLOSED, CLOSED)
+    assert _state(hass, lock).state == STATE_OFF, "shut and locked again"
+
+    await _push_report(hass, loxone_harness, TILTED, CLOSED)
+    assert _state(hass, lock).state == STATE_ON, "tilted: it cannot be locked either"
+
+
+async def test_a_lock_sensor_the_report_leaves_out_is_unavailable(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A report shorter than the contact list says nothing about the contact it dropped (§4).
+
+    Not even the position rule applies to a contact that is not in the report:
+    that sensor is unavailable, it does not fall through to "unlocked".
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _push_report(hass, loxone_harness, CLOSED, LOCKED)
+    lock = _lock_id(hass, BALCONY)
+    assert lock is not None, "the second contact proved its lock input"
+    assert _state_of(hass, lock).state == STATE_OFF
+
+    await _push_report(hass, loxone_harness, OPEN)
+    assert _state_of(hass, lock).state == STATE_UNAVAILABLE
 
 
 async def test_a_lock_sensor_the_registry_already_holds_is_built_again(
