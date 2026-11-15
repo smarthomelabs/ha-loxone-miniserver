@@ -134,8 +134,11 @@ _DEVICE_CLASS_BY_CAUSE: Final = {
     SmokeCause.ARC_FAULT: BinarySensorDeviceClass.PROBLEM,
 }
 
-#: The main sensor's class when the block reports several causes or none can be read.
-_AMBIGUOUS_CAUSE_CLASS: Final = BinarySensorDeviceClass.SAFETY
+#: The main sensor's class when the block reports several causes or none can be
+#: read: the family's own `smoke`, not `safety` (``binary_sensor.md` §3, integrator
+#: ruling 2026-11-15; ``storage-layout.md` §3a carries `smoke` for this entity, so
+#: a taken-over house keeps the class it already has).
+_AMBIGUOUS_CAUSE_CLASS: Final = BinarySensorDeviceClass.SMOKE
 
 #: An entity's on/off decision over the reported values; ``None`` is no information.
 type OnFn = Callable[
@@ -231,7 +234,13 @@ def reported_causes(control: Control) -> frozenset[SmokeCause]:
 
 
 def smoke_device_class(control: Control) -> BinarySensorDeviceClass:
-    """Give the main sensor the one cause the block reports, else ``safety`` (§3)."""
+    """Give the main sensor the one cause the block reports, else the family's ``smoke`` (§3).
+
+    Exactly one reported cause says what the block senses; several, or a detail
+    that cannot be read, only say that something is wrong — and the last row of
+    the §3 table names the family default for that, not a class no Loxone smoke
+    detector ever had.
+    """
     causes = reported_causes(control)
     if len(causes) != _SINGLE_CAUSE:
         return _AMBIGUOUS_CAUSE_CLASS

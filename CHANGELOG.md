@@ -215,7 +215,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   detector (`SmokeAlarm`) follows its level, so a pre-alarm reads as on, and is
   classed by the causes its block can report: `smoke`, `moisture`, `heat` or
   `problem` for a block that reports only smoke, water, over-temperature or an
-  arc fault, and `safety` when it reports several or none; the causes it reports
+  arc fault, and `smoke` — the class a taken-over install already carries for it
+  — when it reports several or none; the causes it reports
   right now are an attribute on the detector, and each cause it *can* report gets
   its own diagnostic sensor, off by default, that answers "what set it off"
   afterwards. A ventilation's presence input is a binary sensor beside its fan.

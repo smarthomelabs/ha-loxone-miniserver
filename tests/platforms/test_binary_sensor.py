@@ -147,7 +147,7 @@ INVENTORY: Final = {
         "binary_sensor.living_room_basement_detector_smoke_cause",
         BinarySensorDeviceClass.SMOKE,
     ),
-    KITCHEN: ("binary_sensor.living_room_kitchen_detector", BinarySensorDeviceClass.SAFETY),
+    KITCHEN: ("binary_sensor.living_room_kitchen_detector", BinarySensorDeviceClass.SMOKE),
     f"{KITCHEN}-cause_smoke": (
         "binary_sensor.living_room_kitchen_detector_smoke_cause",
         BinarySensorDeviceClass.SMOKE,
@@ -161,7 +161,7 @@ INVENTORY: Final = {
         "binary_sensor.living_room_study_detector_arc_fault_cause",
         BinarySensorDeviceClass.PROBLEM,
     ),
-    ATTIC: ("binary_sensor.living_room_attic_detector", BinarySensorDeviceClass.SAFETY),
+    ATTIC: ("binary_sensor.living_room_attic_detector", BinarySensorDeviceClass.SMOKE),
     DETECTOR: ("binary_sensor.hallway_hall_presence", BinarySensorDeviceClass.PRESENCE),
     AIR_PRESENCE: ("binary_sensor.living_room_air_handler_presence", BinarySensorDeviceClass.PRESENCE),
     f"{STUDY_WINDOW}-window": ("binary_sensor.study_window", BinarySensorDeviceClass.WINDOW),
@@ -494,15 +494,21 @@ async def test_an_unclassified_status_is_still_a_working_sensor(
     ("uid", "causes", "expected"),
     [
         (BASEMENT, frozenset({SmokeCause.SMOKE}), BinarySensorDeviceClass.SMOKE),
-        (KITCHEN, frozenset({SmokeCause.SMOKE, SmokeCause.WATER}), BinarySensorDeviceClass.SAFETY),
+        (KITCHEN, frozenset({SmokeCause.SMOKE, SmokeCause.WATER}), BinarySensorDeviceClass.SMOKE),
         (STUDY, frozenset({SmokeCause.ARC_FAULT}), BinarySensorDeviceClass.PROBLEM),
-        (ATTIC, frozenset(), BinarySensorDeviceClass.SAFETY),
+        (ATTIC, frozenset(), BinarySensorDeviceClass.SMOKE),
     ],
 )
 def test_the_causes_a_detector_can_report_name_its_class(
     structure: Structure, uid: str, causes: frozenset[SmokeCause], expected: str
 ) -> None:
-    """One cause classifies the main sensor, several or none say only "something is wrong" (§3)."""
+    """One cause names what the block senses; several or none keep the family's own class (§3).
+
+    The last row of the §3 table is the integrator ruling of 2026-11-15: a block
+    that reports several causes, or whose detail cannot be read, is shown as
+    `smoke`, the class the legacy install already carries for this entity
+    (``storage-layout.md` §3a), not as `safety`.
+    """
     control = structure.all_controls[uid]
     assert binary_sensor.reported_causes(control) == causes
     assert binary_sensor.smoke_device_class(control) is expected

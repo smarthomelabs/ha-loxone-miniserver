@@ -257,7 +257,7 @@
     'object_id_base': None,
     'options': dict({
     }),
-    'original_device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
+    'original_device_class': <BinarySensorDeviceClass.SMOKE: 'smoke'>,
     'original_icon': None,
     'original_name': None,
     'platform': 'loxone_miniserver',
@@ -273,7 +273,7 @@
   StateSnapshot({
     'attributes': ReadOnlyDict({
       'category': 'Sensors',
-      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'safety',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
       'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Detector',
@@ -550,7 +550,7 @@
     'object_id_base': None,
     'options': dict({
     }),
-    'original_device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
+    'original_device_class': <BinarySensorDeviceClass.SMOKE: 'smoke'>,
     'original_icon': None,
     'original_name': None,
     'platform': 'loxone_miniserver',
@@ -566,7 +566,7 @@
   StateSnapshot({
     'attributes': ReadOnlyDict({
       'category': 'Sensors',
-      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'safety',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
       'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Detector',
