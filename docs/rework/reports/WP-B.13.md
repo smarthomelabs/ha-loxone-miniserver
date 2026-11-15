@@ -85,10 +85,12 @@ nothing; a contact the monitor does not report is not invented; and no
 `PresenceDetector` sub-reading becomes a sensor (`F#23`).
 
 `device_type_sub` is new: the frozen legacy `device_type` label stays what it was
-(`Window Monitor`, `Info Only Digital`, …) so takeover filters keep matching, and
-the real kind goes beside it (`InfoOnlyDigital`, `presence`, `smoke`). It is
-naming material, so it is in `_unrecorded_attributes` along with the other shared
-attributes — on the state for filters, never in the recorder.
+(`digital_sensor` for the digital family, `WindowMonitor` for the window-monitor
+entities — `foundation.md` §9, and both spellings are in the platform snapshot) so
+takeover filters keep matching, and the real kind goes beside it
+(`InfoOnlyDigital`, `presence`, `smoke`). It is naming material, so it is in
+`_unrecorded_attributes` along with the other shared attributes — on the state for
+filters, never in the recorder.
 
 ## 3. Parity
 
@@ -184,7 +186,9 @@ fails the moment the oracle grows without a case).
   (`inputs.digital_value_is_on`, `inputs.infer_digital_kind`,
   `security.smoke_causes`, `shading.window_position`/`window_unlocked`/
   `has_lock_info`), not from a copy here.
-- [D] The parity oracle: 10 records frozen by the takeover work, produced with
+- [D] The parity oracle: 10 `binary_sensor` records — 6 frozen by the takeover work
+  and 4 new `<uuidAction>-cause_<name>` records added here (`git diff 58c4c28 --
+  tests/snapshots/entity_names.json`: four added, none rewritten), produced with
   their ids, names and `disabled_by_default` unchanged.
 - [O] The on/off wording table and the window bit reading are the library's, from
   earlier WP-A captures and owner rulings; this package only maps the resulting
