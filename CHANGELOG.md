@@ -219,13 +219,20 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   — when it reports several or none; the causes it reports
   right now are an attribute on the detector, and each cause it *can* report gets
   its own diagnostic sensor, off by default, that answers "what set it off"
-  afterwards. A ventilation's presence input is a binary sensor beside its fan.
+  afterwards. A ventilation's presence input is a binary sensor beside its fan,
+  keyed on the presence state's own uuid: a very old install that carries that
+  reading as a `fan.*` entity keeps it — this integration neither moves nor renames
+  it (the domain difference is a parity exception in the takeover work), it simply
+  publishes the reading where it belongs, next to the fan entity.
   The contacts of a window monitor are sensors on a device of their own — one per
   contact, whichever monitor reports it, on when tilted or open, unavailable when
   the monitor says that sensor is offline — and a contact grows its *lock* sensor
   (on when unlocked) only once its hardware has reported a lock bit. A lockable
   control grows no sensor of its own: `locked`, `locked_by` and `lock_reason`
-  stay attributes of the entities it already has.
+  stay attributes of the entities it already has. An install that still holds an
+  old `-locked` binary sensor keeps it as it is: this integration never builds that
+  id (it is unregistered in `storage-layout.md` §3), renames nothing, and reports
+  the same fact as attributes instead — which houses still hold one is `LC-I.F7-2`.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test
