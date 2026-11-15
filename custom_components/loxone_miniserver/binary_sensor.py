@@ -136,13 +136,12 @@ _DEVICE_CLASS_BY_CAUSE: Final = {
 }
 
 #: The main sensor's class when the block reports several causes or none can be
-#: read: the family's own `smoke`, not `safety` (``binary_sensor.md`` §3, integrator
-#: ruling 2026-11-15; ``storage-layout.md`` §3a carries `smoke` for this entity, so
+#: read: the family's own ``smoke``, not ``safety`` (``binary_sensor.md`` §3, integrator
+#: ruling 2026-11-15; ``storage-layout.md`` §3a carries ``smoke`` for this entity, so
 #: a taken-over house keeps the class it already has).
 _AMBIGUOUS_CAUSE_CLASS: Final = BinarySensorDeviceClass.SMOKE
 
 #: An entity's on/off decision over the reported values; ``None`` is no information.
-#: What one control's whole value says about its state (§2, §4).
 type OnFn = Callable[[Control, Mapping[str, RawValue]], bool | None]
 #: The same decision for one contact, whose value sits at ``index`` in ``windowStates`` (§4).
 type ContactOnFn = Callable[[int, Control, Mapping[str, RawValue]], bool | None]
