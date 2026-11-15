@@ -168,7 +168,8 @@ class LoxoneBinarySensor(LoxoneEntity, BinarySensorEntity):
     """One read-only digital sensor: unknown until reported, then kept (``binary_sensor.md`` §2)."""
 
     entity_description: LoxoneBinarySensorDescription
-    _unrecorded_attributes = SHARED_ATTRIBUTES | {ATTR_DEVICE_TYPE_SUB}
+    #: ``timeServiceMode`` is a countdown: recording it would write a row per tick.
+    _unrecorded_attributes = SHARED_ATTRIBUTES | {ATTR_DEVICE_TYPE_SUB, _TIME_SERVICE_MODE}
     _is_on: bool | None = None
 
     @property
@@ -287,8 +288,9 @@ def _alarm_attributes(_control: Control, values: Mapping[str, RawValue]) -> Mapp
     ``timeServiceMode`` carry the number as the Miniserver reported it — 1 is the
     pre-alarm and 2 the main alarm, and 99999 in ``timeServiceMode`` means
     "infinite", which is why neither is turned into words or a duration here: the
-    library owns those decoders and has none yet. A state that never arrived, or
-    that carries no information, is absent.
+    library owns those decoders and has none yet. A state that never arrived is
+    absent, and so is a digital state that carries no information; ``level`` and
+    ``timeServiceMode`` are passed through as reported.
     """
     attributes: dict[str, Any] = {}
     for name in _ALARM_STATES:

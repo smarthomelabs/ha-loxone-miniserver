@@ -27,7 +27,7 @@ A.11's `aioloxone.controls.security` (`SmokeCause`, `smoke_causes`,
 |---|---|
 | `custom_components/loxone_miniserver/binary_sensor.py` | the delivered platform: `PARALLEL_UPDATES = 0`, `SCHEMAS = (*_OWN, *health.SCHEMAS)`; `LoxoneBinarySensorDescription` and the one `LoxoneBinarySensor`; rows `DIGITAL_STATUS` (`InfoOnlyDigital`), `PRESENCE_DETECTOR`, `SMOKE_ALARM`, four generated cause rows, `VENTILATION_PRESENCE`, `CONTACT`, `LOCK`; named helpers `inferred_device_class`, `reported_causes`, `smoke_device_class`, `_alarm_causes`, `_digital` (the shared decoder), `_contact_is_open`, `_contact_is_unlocked`, `_contact_attributes`; the two classes that do not fit the generic entity (`_LoxoneContactSensor`, `LoxoneContactLockSensor`) and `_ContactLocks`; `extra_entities` for the contact devices and the lock ids a takeover left; `ATTR_DEVICE_TYPE_SUB` on every digital row |
 | `custom_components/loxone_miniserver/const.py` | `ATTR_DEVICE_TYPE_SUB = "device_type_sub"` |
-| `strings/en/binary_sensor.json` (+ generated `strings.json`, `translations/en.json`) | `presence`, `lock`, `cause_smoke`, `cause_water`, `cause_temperature`, `cause_arc_fault`, and `smoke_alarm.state_attributes.alarm_cause` with the attribute's own name and **no** per-value `state` entries — Home Assistant translates the value of one attribute, never an item of a list, so the list carries the library's cause names and `LC-B.13-3` asks whether one translated value would be the better shape |
+| `strings/en/binary_sensor.json` (+ generated `strings.json`, `translations/en.json`) | `presence`, `lock`, `cause_smoke`, `cause_water`, `cause_temperature`, `cause_arc_fault`, and `smoke_alarm.state_attributes.alarm_cause` with the attribute's own name and **no** per-value `state` entries — Home Assistant's backend translates the value of one attribute, not an item of a list (the frontend was not checked), so the list carries the library's cause names and `LC-B.13-3` asks whether one translated value would be the better shape |
 | `tests/platforms/test_binary_sensor.py`, `tests/platforms/snapshots/test_binary_sensor.ambr` | 50 tests (25 functions, seven parametrised) on the fake Miniserver, one whole-picture snapshot of 17 entities × (registry entry + state) = 34 records |
 | `tests/fixtures/controls/B.13.json` | synthetic overlay, `0000…d5xx`/`d6xx`/`d7xx` families, described in the test module's docstring |
 | `scripts/gen_entity_names.py`, `tests/snapshots/entity_names.json` | the generator learned the smoke causes (`CAUSE_SOURCE`, `CAUSE_LABELS`); four frozen cause records added to the oracle |
@@ -67,7 +67,7 @@ Cause names are the library's own words: `smoke`, `water`, `temperature`,
 `unique_ids.py` and the takeover docs inherit it, and
 `tests/test_unique_ids.py` carries one frozen case per cause.
 
-**Free choices the prompt left open**, made here: the cause names read "Smoke
+**Choices the prompt left open**, made here (the cause names are since review round 2 an integrator ruling in `binary_sensor.md` §3, not a free choice): the cause names read "Smoke
 cause", "Water cause", "Temperature cause", "Arc fault cause" (the spec forbids
 inventing `smoke_` or `-cause-ArcFault` but not the wording); "Presence" and
 "Lock" for the two named rows; and enabled-by-default — the four cause sensors are
@@ -237,7 +237,7 @@ Decisions taken here (each argued in the code docstrings):
   is not a statement about the window.
 - **`device_type_sub`** keeps the frozen label stable while the real kind becomes
   filterable; excluded from the recorder, so history is unchanged.
-- **Naming and enabled-by-default** were free and are decided above (§2), as is
+- **Naming and enabled-by-default** are decided above (§2; the cause names by the round-2 integrator ruling in `binary_sensor.md` §3), as is
   the absence of an icons file.
 - **One line removed, one guard removed by mistake.** The `_seen` short cut in
   `already_exists` could not be reached by any house (`monitored_contacts` hands
@@ -269,7 +269,9 @@ fixture. Six things are worth the owner's eye:
    is checked on real blocks, an `InfoOnlyDigital` whose on/off text is unknown
    publishes a card with no icon-class. `LC-B.13-1` and `F#16` stay open; nothing
    here should be treated as hardware-verified behaviour.
-4. **Which `device_type_sub` wording is the rule?** `foundation.md` §9 states the
+4. **Which `device_type_sub` wording is the rule?** (Corrected at merge: the conflict
+   the review raised is that the code writes `InfoOnlyDigital` for a plain digital
+   row while `binary_sensor.md` §1 says `digital`.) Within it, `foundation.md` §9 states the
    digital-family rule twice, in two shapes: the `InfoOnlyDigital` row reads
    "`digital_sensor` (with the real type in `device_type_sub`)", which puts the
    structure-file type there, while the `PresenceDetector` and `SmokeAlarm` rows read
@@ -281,18 +283,15 @@ fixture. Six things are worth the owner's eye:
    shape depends on which row the author meant. If you want one shape, say which: it
    is a spec change and a snapshot change, not a code tweak, and taken-over
    automations filter on it.
-5. **Is a class read off English words acceptable at all?** The kind behind
-   `device_type_sub` and behind an `InfoOnlyDigital` device class comes from the
-   library's `infer_digital_kind` (`aioloxone/controls/inputs.py:196-251`): it matches
-   English phrases in the block's own `text.on`/`text.off` pair, then English phrases
-   in the category name, and the table's own comment says "English phrases only — the
-   table is data, not control flow, and it is the single flip point for **LC-A.9-6**".
-   So a German-worded block (`Rauchmelder`, category `Rauchwarnmelder`) gets no kind,
-   no class and no sub, while its English-worded twin gets `smoke` twice. Nothing here
-   can widen that table without inventing a second one, which rule 3 forbids. Choose:
-   accept "no class for wording we cannot read" and say so in `docs/integration.md`,
-   or push `LC-A.9-6` upstream for a locale-independent signal before the digital rows
-   ship classes.
+5. **Is a class read off English words acceptable at all?** An `InfoOnlyDigital`
+   block's device class comes from the library's `infer_digital_kind`
+   (`aioloxone/controls/inputs.py:196-251`), which matches English phrases as
+   substrings of the block's `text.on`/`text.off` pair and its category name
+   (`LC-A.9-6`). A block worded in another language gets no class; a substring match
+   can also hit inside a longer word. `device_type_sub` is not affected (it is a fixed
+   string per row), and a smoke detector's class comes from its cause bits, not from
+   wording. Choose: accept "no class for wording we cannot read" and say so in
+   `docs/integration.md`, or have the library replace the substring/English table.
 6. **A taken-over smoke detector can arrive in another class.** `binary_sensor.md` §3
    classes the main sensor by the causes its block reports, so a detector that reports
    water only is `moisture`, over-temperature only is `heat`, arc fault only is
@@ -318,11 +317,11 @@ because they change no behaviour.
 | 1 | Cause sensor crashed when a non-mask state arrived first (HIGH) | `f34e229` | `E KeyError: 'alarmCause'` in `test_a_lock_push_before_the_first_mask_leaves_the_cause_unknown`; `prove_nonvacuous.sh` then reported *fails with `defect1-cause-guard.patch` applied … passes without it* |
 | 2 | An open or tilted contact still read locked (MEDIUM) | `9dba81e` | `E AssertionError: the last report is tilted: §4 reads unlocked` / `E assert 'off' == 'on'` in `test_several_lock_reports_build_one_lock_sensor` |
 | 3 | The detector's own alarm states were missing (MEDIUM) | `4011d4f` | `E KeyError: 'timeServiceMode'` in `test_the_detectors_own_alarm_states_stay_attributes` |
-| 4 | An unreadable or shared cause mask read `safety` (MEDIUM) | `1b91b89` | `E AssertionError: assert <BinarySensorDeviceClass.SAFETY: 'safety'> is <BinarySensorDeviceClass.SMOKE: 'smoke'>` for `…d631` (three causes) and `…d651` (none) |
+| 4 | An unreadable or shared cause mask read `safety` (MEDIUM) | `1b91b89` | `E AssertionError: assert <BinarySensorDeviceClass.SAFETY: 'safety'> is <BinarySensorDeviceClass.SMOKE: 'smoke'>` for `…d631` (two causes) and `…d651` (none) |
 | 5 | Cause display names not in the spec (LOW) | `d012dc3` | docs only: the four names go next to the cause table in `binary_sensor.md` §3, tagged as the integrator ruling of 2026-11-15, legacy had none |
 | 6 | A short contact report was silent (LOW) | `8405849` | `E AssertionError: 1 log line per monitor, not per contact` / `E assert 0 == 1` in `test_a_short_contact_report_is_logged_once_per_monitor` (three contacts, two short updates) |
 | 7 | `alarm_cause` was not translatable, and said it was (LOW) | `668c17f` | `E assert ['Smoke'] == ['smoke']` in `test_the_cause_attribute_carries_the_library_names_not_labels`, with `cause.value` mutated to a prettified label |
-| 8 | Docs and comments that do not match the code (LOW) | `6609e81` `b1f09ed` `7a87b62` `bf83fef` | no behaviour to prove; see §7 of this report and those commit messages |
+| 8 | Docs and comments that do not match the code (LOW) | `6609e81` `b1f09ed` `7a87b62` `bf83fef` `b1a481d` and the other docs commits of the round | no behaviour to prove; see §7 of this report and those commit messages |
 | 9 | Two owner questions (no change invented) | this report | recorded as §7 items 4 and 5 |
 
 Finding 4 also moves the parity house, in the safe direction: its detector
@@ -353,8 +352,9 @@ is what the `None` return means.
 
 **Finding 7 ended in a deletion.** Home Assistant translates the value of one
 attribute (`…state_attributes.<attribute>.state.<value>`; `helpers/template/states.py`
-returns anything that is not a string or an Enum unchanged), so a list never gets
-translated and the four `state` entries written in round 1 could never be read. They
+returns anything that is not a string or an Enum unchanged), so the backend never translates a list. Whether the frontend translates list
+items one by one was not checked (the frontend is not in the venv); the four `state`
+entries written in round 1 are removed until `LC-B.13-3` settles the shape. They
 are gone; the list carries the library's names verbatim, the spelling the frozen
 `<uuidAction>-cause_<name>` ids use; `LC-B.13-3` asks on hardware whether the
 attribute ever holds more than one name at once, because if it does not, one
@@ -362,7 +362,7 @@ translated value is the better shape.
 
 Finding 3 kept `level` and `timeServiceMode` as raw numbers: aioloxone has no decoder
 for pre-alarm versus main alarm and no exported name for its infinite service mode,
-and rule 3 says no protocol code here. The four digital attributes do go through
+and rule 3 says no protocol code here. The three digital attributes do go through
 `digital_value_is_on`, so `"0"` is off and an unreadable value is absent rather than
 invented.
 
@@ -380,7 +380,7 @@ $ uv run --frozen python scripts/build_strings.py --check
 generated translations and icons are up to date
 
 $ uv run --frozen python scripts/check_coverage.py
-100.00    219/219  custom_components/loxone_miniserver/binary_sensor.py
+99.29    235/235  custom_components/loxone_miniserver/binary_sensor.py
 Coverage gate passed for 46 modules.
 
 $ uv run --frozen prek run --all-files
@@ -413,6 +413,6 @@ $ git status --porcelain
 (empty)
 ```
 
-`binary_sensor.py` is 219/219 lines with no missing branch (`check_coverage.py`
-above); the platform's own suite is 56 tests. Nothing here was run against real
+`binary_sensor.py` is 235/235 lines with two partial branches, 541->550 and 543->545 (`check_coverage.py`
+above, corrected at merge); the platform's own suite is 56 tests. Nothing here was run against real
 hardware: `LC-B.13-1`, `LC-B.13-2` and the new `LC-B.13-3` are drafted, not executed.
