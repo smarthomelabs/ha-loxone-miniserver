@@ -15,7 +15,7 @@ contacts, §5 the extra attributes. Nothing here decides on its own:
 * **No ``-locked`` entity.** A control's lock state is the shared
   ``locked``/``locked_by``/``lock_reason`` attributes (``foundation.md`` §5);
   the id is unregistered in ``storage-layout.md`` §3 and this platform does not
-  build it (``binary_sensor.md` §3). The only lock *entity* is the window
+  build it (``binary_sensor.md`` §3). The only lock *entity* is the window
   contact's ``-lock``, where the contact itself carries the lock bits.
 * **Contacts are B.11's contacts.** ``window_contacts.monitored_contacts`` is
   the single contact set and ``devices.contact_device_info`` the single device
@@ -74,7 +74,7 @@ _LOGGER = logging.getLogger(__name__)
 #: read-only platform: no per-entity work to serialise (``foundation.md`` §3, owner decision O2).
 PARALLEL_UPDATES = 0
 
-#: The state each entity of the inventory reads (``binary_sensor.md` §2).
+#: The state each entity of the inventory reads (``binary_sensor.md`` §2).
 _ACTIVE: Final = "active"
 _LEVEL: Final = "level"
 _ALARM_CAUSE: Final = "alarmCause"
@@ -82,7 +82,7 @@ _PRESENCE: Final = "presence"
 _WINDOW_STATES: Final = "windowStates"
 
 #: The detector's own alarm states. They are attributes of the main sensor and
-#: never entities of their own (``binary_sensor.md` §2), so they keep the names
+#: never entities of their own (``binary_sensor.md`` §2), so they keep the names
 #: the spec gives them.
 _ACOUSTIC_ALARM: Final = "acousticAlarm"
 _TEST_ALARM: Final = "testAlarm"
@@ -93,25 +93,26 @@ _ARE_ALARM_SIGNALS_OFF: Final = "areAlarmSignalsOff"
 #: main alarm on ``level``, so the two are distinguishable through an attribute.
 _ALARM_STATES: Final = (_LEVEL, _ACOUSTIC_ALARM, _TEST_ALARM, _TIME_SERVICE_MODE, _ARE_ALARM_SIGNALS_OFF)
 
-#: The digital half of them, read through the shared decoder (``foundation.md` §7).
+#: The digital half of them, read through the shared decoder (``foundation.md`` §7).
 _DIGITAL_ALARM_STATES: Final = frozenset({_ACOUSTIC_ALARM, _TEST_ALARM, _ARE_ALARM_SIGNALS_OFF})
 
 #: The static capability detail naming the causes a detector block can report
-#: (``binary_sensor.md` §3; the same bitmask as the live ``alarmCause``).
+#: (``binary_sensor.md`` §3; the same bitmask as the live ``alarmCause``).
 _AVAILABLE_ALARMS: Final = "availableAlarms"
 
-#: The ``alarm_cause`` attribute of ``binary_sensor.md` §5 (the translated cause list).
+#: The ``alarm_cause`` attribute of ``binary_sensor.md`` §5 (the cause list, in the
+#: library's own words: a list cannot be translated per value, see ``_alarm_causes``).
 ATTR_ALARM_CAUSE: Final = "alarm_cause"
 ATTR_MONITOR: Final = "monitor"
 ATTR_INSTALL_PLACE: Final = "install_place"
 ATTR_RAW_STATE: Final = "raw_state"
 
 #: Exactly one reported cause names what a detector senses; several only say that
-#: something is wrong (the last row of ``binary_sensor.md` §3's table).
+#: something is wrong (the last row of ``binary_sensor.md`` §3's table).
 _SINGLE_CAUSE: Final = 1
 
 #: ``DigitalKind`` (the library's inference result) as Home Assistant's own words
-#: (``binary_sensor.md` §3). A kind with no row here gets no device class.
+#: (``binary_sensor.md`` §3). A kind with no row here gets no device class.
 _DEVICE_CLASS_BY_KIND: Final = {
     DigitalKind.OPENING: BinarySensorDeviceClass.OPENING,
     DigitalKind.DOOR: BinarySensorDeviceClass.DOOR,
@@ -125,7 +126,7 @@ _DEVICE_CLASS_BY_KIND: Final = {
     DigitalKind.POWER: BinarySensorDeviceClass.POWER,
 }
 
-#: A cause sensor's device class per reported cause (``binary_sensor.md` §3's table).
+#: A cause sensor's device class per reported cause (``binary_sensor.md`` §3's table).
 #: Arc fault is ``problem``, never ``power`` (E-88: the class would claim a quantity).
 _DEVICE_CLASS_BY_CAUSE: Final = {
     SmokeCause.SMOKE: BinarySensorDeviceClass.SMOKE,
@@ -135,19 +136,19 @@ _DEVICE_CLASS_BY_CAUSE: Final = {
 }
 
 #: The main sensor's class when the block reports several causes or none can be
-#: read: the family's own `smoke`, not `safety` (``binary_sensor.md` §3, integrator
-#: ruling 2026-11-15; ``storage-layout.md` §3a carries `smoke` for this entity, so
+#: read: the family's own `smoke`, not `safety` (``binary_sensor.md`` §3, integrator
+#: ruling 2026-11-15; ``storage-layout.md`` §3a carries `smoke` for this entity, so
 #: a taken-over house keeps the class it already has).
 _AMBIGUOUS_CAUSE_CLASS: Final = BinarySensorDeviceClass.SMOKE
 
 #: An entity's on/off decision over the reported values; ``None`` is no information.
-type OnFn = Callable[
-    [Control, Mapping[str, RawValue]], bool | None
-]  #: The same decision for one contact, whose value sits at ``index`` in ``windowStates`` (§4).
+#: What one control's whole value says about its state (§2, §4).
+type OnFn = Callable[[Control, Mapping[str, RawValue]], bool | None]
+#: The same decision for one contact, whose value sits at ``index`` in ``windowStates`` (§4).
 type ContactOnFn = Callable[[int, Control, Mapping[str, RawValue]], bool | None]
-#: The platform's own extra attributes of ``binary_sensor.md` §5.
+#: The platform's own extra attributes of ``binary_sensor.md`` §5.
 type AttrsFn = Callable[[Control, Mapping[str, RawValue]], Mapping[str, Any]]
-#: The device class a control's own data gives an entity (``binary_sensor.md` §3).
+#: The device class a control's own data gives an entity (``binary_sensor.md`` §3).
 type ClassFn = Callable[[Control], BinarySensorDeviceClass | None]
 
 
@@ -165,7 +166,7 @@ class LoxoneBinarySensorDescription(LoxoneEntityDescription, BinarySensorEntityD
 
 
 class LoxoneBinarySensor(LoxoneEntity, BinarySensorEntity):
-    """One read-only digital sensor: unknown until reported, then kept (``binary_sensor.md` §2)."""
+    """One read-only digital sensor: unknown until reported, then kept (``binary_sensor.md`` §2)."""
 
     entity_description: LoxoneBinarySensorDescription
     _unrecorded_attributes = SHARED_ATTRIBUTES | {ATTR_DEVICE_TYPE_SUB}
@@ -217,7 +218,7 @@ def inferred_device_class(control: Control) -> BinarySensorDeviceClass | None:
     The library owns the wording table (:meth:`InfoOnlyDigital.infer_kind`, the
     single flip point for **LC-A.9-6** / ``F#16``); this only puts its answer
     into Home Assistant's words. No phrase matches → no device class, which is
-    honest; a wrong class is worse (``binary_sensor.md` §3).
+    honest; a wrong class is worse (``binary_sensor.md`` §3).
     """
     kind = cast("InfoOnlyDigital", control).infer_kind()
     return None if kind is None else _DEVICE_CLASS_BY_KIND.get(kind)
@@ -257,7 +258,7 @@ def _reports_cause(cause: SmokeCause) -> Callable[[Control], bool]:
 
 
 def _cause_id(control: Control, cause: SmokeCause) -> str:
-    """``<uuidAction>-cause_<name>`` with the library's cause name verbatim (§3; ``storage-layout.md` §3)."""
+    """``<uuidAction>-cause_<name>`` with the library's cause name verbatim (§3; ``storage-layout.md`` §3)."""
     return unique_ids.new_id(control.uuid_action, "-cause_{name}", SmokeAlarm.loxone_type, name=cause.value)
 
 
@@ -309,7 +310,7 @@ def _digital_sub_label(sub: str, *merged: AttrsFn) -> AttrsFn:
 
     The legacy label stays in ``device_type``; the real kind lives here, so a
     taken-over automation that filtered on the refinement still matches
-    (``foundation.md` §9, ``storage-layout.md` §2). Extra attributes of the row
+    (``foundation.md`` §9, ``storage-layout.md`` §2). Extra attributes of the row
     are kept, merged in order.
     """
 
@@ -345,7 +346,7 @@ def _has_state(name: str) -> Callable[[Control], bool]:
 
 
 def _presence_state_id(control: Control) -> str:
-    """Return the ventilation block's ``presence`` **state uuid** (``storage-layout.md` §3, frozen)."""
+    """Return the ventilation block's ``presence`` **state uuid** (``storage-layout.md`` §3, frozen)."""
     return unique_ids.state(control.states[_PRESENCE])
 
 
@@ -409,7 +410,7 @@ def _contact_reported(index: int, entity: LoxoneEntity) -> bool:
 def _contact_attributes(
     index: int, install_place: str, control: Control, values: Mapping[str, RawValue]
 ) -> Mapping[str, Any]:
-    """``monitor``, ``install_place`` and ``raw_state`` (``binary_sensor.md` §5)."""
+    """``monitor``, ``install_place`` and ``raw_state`` (``binary_sensor.md`` §5)."""
     attributes: dict[str, Any] = {ATTR_MONITOR: control.name}
     if install_place:
         attributes[ATTR_INSTALL_PLACE] = install_place
@@ -560,7 +561,7 @@ class LoxoneContactLockSensor(_LoxoneContactSensor):
 
 # -------------------------------------------------------------------- rows
 
-#: ``binary_sensor.md` §1: a virtual state, classed by its own on/off texts or its category (§3).
+#: ``binary_sensor.md`` §1: a virtual state, classed by its own on/off texts or its category (§3).
 DIGITAL_STATUS: Final = LoxoneBinarySensorDescription(
     key="digital_status",
     state_keys=(_ACTIVE,),
@@ -570,7 +571,7 @@ DIGITAL_STATUS: Final = LoxoneBinarySensorDescription(
     attrs_fn=_digital_sub_label(InfoOnlyDigital.loxone_type),
 )
 
-#: ``binary_sensor.md` §1: the presence detector; class ``presence``, no occupancy move (§2).
+#: ``binary_sensor.md`` §1: the presence detector; class ``presence``, no occupancy move (§2).
 PRESENCE_DETECTOR: Final = LoxoneBinarySensorDescription(
     key="presence_detector",
     state_keys=(_ACTIVE,),
@@ -580,7 +581,7 @@ PRESENCE_DETECTOR: Final = LoxoneBinarySensorDescription(
     attrs_fn=_digital_sub_label("presence"),
 )
 
-#: ``binary_sensor.md` §1: the detector's main sensor — level 1 (pre-alarm) and 2 are both on (§2).
+#: ``binary_sensor.md`` §1: the detector's main sensor — level 1 (pre-alarm) and 2 are both on (§2).
 SMOKE_ALARM: Final = LoxoneBinarySensorDescription(
     key="smoke_alarm",
     translation_key="smoke_alarm",
@@ -591,7 +592,7 @@ SMOKE_ALARM: Final = LoxoneBinarySensorDescription(
     attrs_fn=_digital_sub_label("smoke", _alarm_causes, _alarm_attributes),
 )
 
-#: ``binary_sensor.md` §1: the ventilation block's presence **input**, next to the fan entity.
+#: ``binary_sensor.md`` §1: the ventilation block's presence **input**, next to the fan entity.
 VENTILATION_PRESENCE: Final = LoxoneBinarySensorDescription(
     key="ventilation_presence",
     translation_key="presence",

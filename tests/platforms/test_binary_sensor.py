@@ -133,11 +133,11 @@ READ_STATES: Final = frozenset(
     }
 )
 
-#: The window-contact bits of ``binary_sensor.md` §4 [D SF17 p. 142].
+#: The window-contact bits of ``binary_sensor.md`` §4 [D SF17 p. 142].
 CLOSED, TILTED, OPEN, LOCKED, UNLOCKED, OFFLINE = 1, 2, 4, 8, 16, 0
 
 #: ``<unique id>`` → ``(entity id, device class)`` for the whole overlay house: the
-#: frozen ids of ``storage-layout.md` §3, nothing invented (``binary_sensor.md` §1).
+#: frozen ids of ``storage-layout.md`` §3, nothing invented (``binary_sensor.md`` §1).
 INVENTORY: Final = {
     FRONT_DOOR: ("binary_sensor.hallway_front_door_contact", BinarySensorDeviceClass.OPENING),
     HATCH: ("binary_sensor.living_room_attic_hatch", BinarySensorDeviceClass.DOOR),
@@ -301,7 +301,7 @@ def _lock_id(hass: HomeAssistant, uid: str) -> str | None:
 async def test_the_inventory_is_exactly_the_planned_binary_sensors(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
-    """Every row of ``binary_sensor.md` §1 and nothing else (§4, ``storage-layout.md` §3).
+    """Every row of ``binary_sensor.md`` §1 and nothing else (§4, ``storage-layout.md`` §3).
 
     The ventilation sensor carries the ``presence`` **state** uuid, the two
     contact sensors carry their **contact** uuid while the reporting monitor only
@@ -507,7 +507,7 @@ def test_the_causes_a_detector_can_report_name_its_class(
     The last row of the §3 table is the integrator ruling of 2026-11-15: a block
     that reports several causes, or whose detail cannot be read, is shown as
     `smoke`, the class the legacy install already carries for this entity
-    (``storage-layout.md` §3a), not as `safety`.
+    (``storage-layout.md`` §3a), not as `safety`.
     """
     control = structure.all_controls[uid]
     assert binary_sensor.reported_causes(control) == causes
