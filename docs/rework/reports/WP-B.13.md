@@ -253,7 +253,7 @@ Decisions taken here (each argued in the code docstrings):
 
 Deviations from the prompt: none in scope. Everything the prompt listed is
 delivered, in one platform file, with the fake Miniserver and the real `hass`
-fixture. Three things are worth the owner's eye:
+fixture. Five things are worth the owner's eye:
 
 1. **Parity fixture changes.** `tests/fixtures/controls/parity.json` gained
    `details.availableAlarms: 15` and a live `alarmCause` state, and
@@ -269,3 +269,85 @@ fixture. Three things are worth the owner's eye:
    is checked on real blocks, an `InfoOnlyDigital` whose on/off text is unknown
    publishes a card with no icon-class. `LC-B.13-1` and `F#16` stay open; nothing
    here should be treated as hardware-verified behaviour.
+4. **Which `device_type_sub` wording is the rule?** `foundation.md` §9 states the
+   digital-family rule twice, in two shapes: the `InfoOnlyDigital` row reads
+   "`digital_sensor` (with the real type in `device_type_sub`)", which puts the
+   structure-file type there, while the `PresenceDetector` and `SmokeAlarm` rows read
+   "`digital_sensor` / `presence`" and "`digital_sensor` / `smoke`", which put a
+   refinement word there. The platform ships both shapes, one per row —
+   `InfoOnlyDigital` on a plain digital row (snapshot lines for `…d641`, `…d642`,
+   `…d644`), `presence` and `smoke` on the two rows that name them — because that is
+   what §9 literally says. An automation cannot be written against an attribute whose
+   shape depends on which row the author meant. If you want one shape, say which: it
+   is a spec change and a snapshot change, not a code tweak, and taken-over
+   automations filter on it.
+5. **Is a class read off English words acceptable at all?** The kind behind
+   `device_type_sub` and behind an `InfoOnlyDigital` device class comes from the
+   library's `infer_digital_kind` (`aioloxone/controls/inputs.py:196-251`): it matches
+   English phrases in the block's own `text.on`/`text.off` pair, then English phrases
+   in the category name, and the table's own comment says "English phrases only — the
+   table is data, not control flow, and it is the single flip point for **LC-A.9-6**".
+   So a German-worded block (`Rauchmelder`, category `Rauchwarnmelder`) gets no kind,
+   no class and no sub, while its English-worded twin gets `smoke` twice. Nothing here
+   can widen that table without inventing a second one, which rule 3 forbids. Choose:
+   accept "no class for wording we cannot read" and say so in `docs/integration.md`,
+   or push `LC-A.9-6` upstream for a locale-independent signal before the digital rows
+   ship classes.
+
+## 8. Review round 2
+
+Round 1 (`f394157`) came back with nine findings. Each behaviour fix is its own
+commit with a regression test that was seen to fail with the defect put back; the
+quoted line is that test's own failure output. The docs findings are separate commits
+because they change no behaviour.
+
+| # | Finding (severity) | Commit | Proof: failing line before the fix |
+|---|---|---|---|
+| 1 | Cause sensor crashed when a non-mask state arrived first (HIGH) | `f34e229` | `E KeyError: 'alarmCause'` in `test_a_lock_push_before_the_first_mask_leaves_the_cause_unknown`; `prove_nonvacuous.sh` then reported *fails with `defect1-cause-guard.patch` applied … passes without it* |
+| 2 | An open or tilted contact still read locked (MEDIUM) | `9dba81e` | `E AssertionError: the last report is tilted: §4 reads unlocked` / `E assert 'off' == 'on'` in `test_several_lock_reports_build_one_lock_sensor` |
+| 3 | The detector's own alarm states were missing (MEDIUM) | `4011d4f` | `E KeyError: 'timeServiceMode'` in `test_the_detectors_own_alarm_states_stay_attributes` |
+| 4 | An unreadable or shared cause mask read `safety` (MEDIUM) | `1b91b89` | `E AssertionError: assert <BinarySensorDeviceClass.SAFETY: 'safety'> is <BinarySensorDeviceClass.SMOKE: 'smoke'>` for `…d631` (three causes) and `…d651` (none) |
+| 5 | Cause display names not in the spec (LOW) | `d012dc3` | docs only: the four names go next to the cause table in `binary_sensor.md` §3, tagged as the integrator ruling of 2026-11-15, legacy had none |
+| 6 | A short contact report was silent (LOW) | `8405849` | `E AssertionError: 1 log line per monitor, not per contact` / `E assert 0 == 1` in `test_a_short_contact_report_is_logged_once_per_monitor` (three contacts, two short updates) |
+| 7 | `alarm_cause` was not translatable, and said it was (LOW) | `668c17f` | `E assert ['Smoke'] == ['smoke']` in `test_the_cause_attribute_carries_the_library_names_not_labels`, with `cause.value` mutated to a prettified label |
+| 8 | Docs and comments that do not match the code (LOW) | `6609e81` `b1f09ed` `7a87b62` `bf83fef` | no behaviour to prove; see §7 of this report and those commit messages |
+| 9 | Two owner questions (no change invented) | this report | recorded as §7 items 4 and 5 |
+
+Three of those deserve more than a table cell.
+
+**Finding 1 was a deleted guard, not a missing one.** The round-1 commit had removed
+the "no mask yet" test from `_cause_is_on` on the claim that the mask is that row's
+only state. That claim is false — every entity of a control also follows `jLocked`
+(`foundation.md` §5) — so the first `jLocked` push raised `KeyError`. The guard is
+back, the claim is gone from the docstring, and `jLocked` is now a state of the
+Kitchen detector in `tests/fixtures/controls/B.13.json` so the case stays reachable.
+
+**Finding 2 changed what the sensors say, not only when.** Position wins over the
+lock bits: a contact reporting `OPEN` or `TILTED` cannot be locked, so
+`_contact_is_unlocked` answers *unlocked* before it looks at bit 1 or 2 (§4). One
+shipped expectation moved with it — `binary_sensor.study_window_lock` now reads `on`
+after a tilted report in `tests/platforms/snapshots/test_binary_sensor.ambr`. The
+same commit covers the mirror case the review did not name: a contact the monitor
+stops reporting stays **unavailable** instead of falling through to *unlocked*, which
+is what the `None` return means.
+
+**Finding 7 ended in a deletion.** Home Assistant translates the value of one
+attribute (`…state_attributes.<attribute>.state.<value>`; `helpers/template/states.py`
+returns anything that is not a string or an Enum unchanged), so a list never gets
+translated and the four `state` entries written in round 1 could never be read. They
+are gone; the list carries the library's names verbatim, the spelling the frozen
+`<uuidAction>-cause_<name>` ids use; `LC-B.13-3` asks on hardware whether the
+attribute ever holds more than one name at once, because if it does not, one
+translated value is the better shape.
+
+Finding 3 kept `level` and `timeServiceMode` as raw numbers: aioloxone has no decoder
+for pre-alarm versus main alarm and no exported name for its infinite service mode,
+and rule 3 says no protocol code here. The four digital attributes do go through
+`digital_value_is_on`, so `"0"` is off and an unreadable value is absent rather than
+invented.
+
+## 9. Verification (round 2)
+
+Same commands as §Verification above, re-run on the last commit of this round; the
+three additions the fix prompt asked for are included. The exact last lines follow,
+from the runs, not from memory.
