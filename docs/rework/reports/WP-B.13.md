@@ -351,3 +351,48 @@ invented.
 Same commands as §Verification above, re-run on the last commit of this round; the
 three additions the fix prompt asked for are included. The exact last lines follow,
 from the runs, not from memory.
+
+```
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+
+$ uv run --frozen python scripts/build_strings.py --check
+generated translations and icons are up to date
+
+$ uv run --frozen python scripts/check_coverage.py
+100.00    219/219  custom_components/loxone_miniserver/binary_sensor.py
+Coverage gate passed for 46 modules.
+
+$ uv run --frozen prek run --all-files
+… (every hook Passed) …
+fix end of files........................................................Passed
+trim trailing whitespace.................................................Passed
+ruff check................................................................Passed
+ruff format...............................................................Passed
+Detect hardcoded secrets..................................................Passed
+mypy --strict.............................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG)....Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4)......Passed
+guard parity (scripts/guard/* against PARITY.sha256)......................Passed
+agent files in sync with AGENTS.md........................................Passed
+agent files meta test.....................................................Passed
+pytest (fast subset, no network)..........................................Passed
+
+$ uv run --frozen pytest
+--------------------------- snapshot report summary ----------------------------
+348 snapshots passed.
+=========== 881 passed, 11 skipped, 7 warnings in 121.99s (0:02:01) ===========
+
+$ scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q
+OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/B.13/aioloxone at
+6c0b7712dc6eec09fcc1ad4f737c9811810260a5 == /Users/alexandergeeraerts/github/aioloxone@main
+348 snapshots passed.
+881 passed, 11 skipped, 8 warnings in 123.30s (0:02:03)
+
+$ git status --porcelain
+(empty)
+```
+
+`binary_sensor.py` is 219/219 lines with no missing branch (`check_coverage.py`
+above); the platform's own suite is 56 tests. Nothing here was run against real
+hardware: `LC-B.13-1`, `LC-B.13-2` and the new `LC-B.13-3` are drafted, not executed.
