@@ -703,6 +703,33 @@ async def test_the_detectors_own_alarm_states_stay_attributes(
     assert sorted(_built(hass, mock_config_entry)) == sorted(INVENTORY)
 
 
+async def test_a_short_contact_report_is_logged_once_per_monitor(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A report with fewer values than the monitor has contacts is said once per monitor (§4).
+
+    Three short reports from each of the two monitors: a house with ten windows on
+    one monitor must not write ten lines every time one of them moves.
+    """
+    caplog.set_level(logging.WARNING)
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    for code in (OPEN, CLOSED, OPEN):
+        await _push_report(hass, loxone_harness, code)  # one value for the monitor's two contacts
+        await _push_central_report(hass, loxone_harness, CLOSED)  # the second monitor runs short too
+
+    def lines_for(monitor_uuid: str) -> list[str]:
+        return [record.getMessage() for record in caplog.records if monitor_uuid in record.getMessage()]
+
+    assert len(lines_for(MONITOR)) == 1, "once per monitor, not once per contact per update"
+    assert len(lines_for(CENTRAL)) == 1, "each monitor says it for itself"
+    assert _state(hass, f"{BALCONY}-window").state == STATE_UNAVAILABLE, "the contact left out is unavailable"
+
+
 # --------------------------------------------------------- §1 the presence detector
 
 

@@ -425,6 +425,35 @@ def _bind_contact(
     )
 
 
+class _ShortReports:
+    """Which monitors have already had a short contact report logged (§4).
+
+    One object per setup, handed to every contact sensor of that setup: §4 wants a
+    value list shorter than the monitor's own contact list said **once per
+    monitor**, not once per contact per update — a house with ten windows on one
+    monitor would otherwise write ten lines every time it moves.
+    """
+
+    def __init__(self) -> None:
+        """Hold the monitors whose mismatch has been reported."""
+        self._logged: set[str] = set()
+
+    def note(self, item: MonitoredContact, arrived: int) -> None:
+        """Log the reporting monitor the first time its report carries fewer values than contacts (§4)."""
+        expected = len(item.monitor.contacts)
+        monitor_uuid = item.monitor.uuid
+        if arrived >= expected or monitor_uuid in self._logged:
+            return
+        self._logged.add(monitor_uuid)
+        _LOGGER.warning(
+            "monitor %s lists %d window contacts but reported %d values: every contact without a value "
+            "is unavailable until the monitor reports it",
+            monitor_uuid,
+            expected,
+            arrived,
+        )
+
+
 class _ContactLocks:
     """Which contacts already have a lock sensor, so the one the hardware proves is built once (§4)."""
 
@@ -487,20 +516,29 @@ class LoxoneContactSensor(_LoxoneContactSensor):
         item: MonitoredContact,
         description: LoxoneBinarySensorDescription,
         on_lock_bit: Callable[[MonitoredContact], None],
+        short_reports: _ShortReports,
     ) -> None:
         """Bind the contact, and remember who to tell the first time a lock bit arrives."""
         super().__init__(entry, item, description, "-window", _contact_is_open)
         self._on_lock_bit = on_lock_bit
+        self._short_reports = short_reports
         self._lock_seen = False
 
     def _apply(self, name: str, value: RawValue) -> bool:
-        """Ask for the lock sensor the first time this contact's bits carry lock information (§4)."""
+        """Ask for the lock sensor the first time this contact's bits carry lock information (§4).
+
+        The same report is where a too-short value list is noticed, once per monitor.
+        """
         changed = super()._apply(name, value)
-        if not self._lock_seen and name == _WINDOW_STATES:
-            code = _code(self.item.contact.index, self.values)
-            if code is not None and has_lock_info(code):
-                self._lock_seen = True
-                self._on_lock_bit(self.item)
+        if name == _WINDOW_STATES:
+            codes = _contact_codes(self.values)
+            if codes is not None:
+                self._short_reports.note(self.item, len(codes))
+            if not self._lock_seen:
+                code = _code(self.item.contact.index, self.values)
+                if code is not None and has_lock_info(code):
+                    self._lock_seen = True
+                    self._on_lock_bit(self.item)
         return changed
 
 
@@ -632,6 +670,7 @@ SCHEMAS: tuple[ControlSchema, ...] = (*_OWN, *health.SCHEMAS)
 def extra_entities(hass: HomeAssistant, entry: LoxoneConfigEntry) -> list[Entity]:
     """Build the binary sensors that are not one control's: the window-monitor contacts and their locks (§4)."""
     locks = _ContactLocks(entry, er.async_get(hass))
+    short_reports = _ShortReports()
     entities: list[Entity] = []
     for item in monitored_contacts(entry.runtime_data.structure):
         if _WINDOW_STATES not in item.monitor.states:
@@ -639,7 +678,7 @@ def extra_entities(hass: HomeAssistant, entry: LoxoneConfigEntry) -> list[Entity
         if locks.already_exists(item.contact.uuid):
             entities.append(LoxoneContactLockSensor(entry, item))
             locks.note(item.contact.uuid)
-        entities.append(LoxoneContactSensor(entry, item, CONTACT, locks.offer))
+        entities.append(LoxoneContactSensor(entry, item, CONTACT, locks.offer, short_reports))
     return entities
 
 
