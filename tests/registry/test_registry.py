@@ -22,6 +22,8 @@ from tests.registry.conftest import ATTIC, DIMMER, DOWNLIGHT, GARAGE, HALL, KITC
 #: The fixture house's ``InfoOnlyAnalog`` and ``TextState`` (WP-B.11's rows match them).
 OUTDOOR_TEMPERATURE = "00000000-0000-0000-0000000000003001"
 HOUSE_STATUS = "00000000-0000-0000-0000000000006001"
+#: The fixture house's ``InfoOnlyDigital`` (WP-B.13's row matches it).
+FRONT_DOOR_CONTACT = "00000000-0000-0000-0000000000004001"
 
 if TYPE_CHECKING:
     from tests.conftest import Loxapp3With
@@ -71,15 +73,21 @@ def test_unmatched_controls_lists_types_without_a_row(structure: Structure) -> N
 def test_production_registers_the_delivered_platforms_only(structure: Structure) -> None:
     """WP-B.5 shipped the machinery only; the rows are the delivered platforms'
     (WP-B.6 ``light``, WP-B.8 ``cover``, WP-B.9 ``climate``, WP-B.10 ``fan``, WP-B.11 ``sensor``,
-    WP-B.14 ``switch``).
+    WP-B.13 ``binary_sensor``, WP-B.14 ``switch``).
 
     Each platform package adds its module here as it fills ``SCHEMAS``; a control
     no row matches is still reported as unmatched (B.26's input).
     """
-    from custom_components.loxone_miniserver import climate, cover, fan, light, sensor, switch
+    from custom_components.loxone_miniserver import binary_sensor, climate, cover, fan, light, sensor, switch
 
     assert registry.all_schemas() == (
-        climate.SCHEMAS + cover.SCHEMAS + fan.SCHEMAS + light.SCHEMAS + sensor.SCHEMAS + switch.SCHEMAS
+        binary_sensor.SCHEMAS
+        + climate.SCHEMAS
+        + cover.SCHEMAS
+        + fan.SCHEMAS
+        + light.SCHEMAS
+        + sensor.SCHEMAS
+        + switch.SCHEMAS
     )
     # the house's light-typed controls: the standalone dimmer, the controller and its three dimmer circuits
     lights = {DIMMER, KITCHEN, DOWNLIGHT, KITCHEN_CIRCUIT, SPOT}
@@ -87,13 +95,17 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
     switches = {HALL, GARAGE, VAULT, ATTIC}
     # the house's sensor-typed controls: the virtual analog value and the status block (WP-B.11)
     sensors = {OUTDOOR_TEMPERATURE, HOUSE_STATUS}
+    # the house's virtual digital state (WP-B.13)
+    digital = {FRONT_DOOR_CONTACT}
     matched = {
         control.uuid
         for control in structure.all_controls.values()
         if registry.schemas_for(control, parent=registry.parent_of(control, structure))
     }
-    assert matched == lights | switches | sensors
-    assert not (lights | switches | sensors) & {control.uuid for control in registry.unmatched_controls(structure)}
+    assert matched == lights | switches | sensors | digital
+    assert not (lights | switches | sensors | digital) & {
+        control.uuid for control in registry.unmatched_controls(structure)
+    }
 
 
 @pytest.mark.usefixtures("dummy_registry")

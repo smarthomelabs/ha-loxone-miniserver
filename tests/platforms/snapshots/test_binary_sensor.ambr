@@ -1,0 +1,936 @@
+# serializer version: 1
+# name: test_the_binary_sensor_platform[binary_sensor.balcony_door-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d712')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.balcony_door',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d712-window',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.balcony_door-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
+      'device_type': 'WindowMonitor',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Balcony Door',
+      'install_place': 'Balcony',
+      'locked': False,
+      'monitor': 'Windows',
+      'raw_state': 2,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d702',
+      'uuid': '00000000-0000-0000-000000000000d701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.balcony_door',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.hallway_front_door_contact-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-0000000000004001')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.hallway_front_door_contact',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.OPENING: 'opening'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-0000000000004001',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.hallway_front_door_contact-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'opening',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'InfoOnlyDigital',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Contact',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-0000000000004002',
+      'uuid': '00000000-0000-0000-0000000000004001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.hallway_front_door_contact',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.hallway_hall_presence-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d661')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.hallway_hall_presence',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.PRESENCE: 'presence'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d661',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.hallway_hall_presence-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'presence',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'presence',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Presence',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d662',
+      'uuid': '00000000-0000-0000-000000000000d661',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.hallway_hall_presence',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_air_handler_presence-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d671')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.living_room_air_handler_presence',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Presence',
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.PRESENCE: 'presence'>,
+    'original_icon': None,
+    'original_name': 'Presence',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'presence',
+    'unique_id': '00000000-0000-0000-000000000000d672',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_air_handler_presence-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'presence',
+      'device_type': 'Ventilation',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Presence',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d672',
+      'uuid': '00000000-0000-0000-000000000000d671',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_air_handler_presence',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_attic_detector-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d651')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.living_room_attic_detector',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'smoke_alarm',
+    'unique_id': '00000000-0000-0000-000000000000d651',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_attic_detector-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'safety',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Detector',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d652',
+      'uuid': '00000000-0000-0000-000000000000d651',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_attic_detector',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_attic_hatch-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d601')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.living_room_attic_hatch',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.DOOR: 'door'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d601',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_attic_hatch-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'door',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'InfoOnlyDigital',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Hatch',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d602',
+      'uuid': '00000000-0000-0000-000000000000d601',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_attic_hatch',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_basement_detector-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d621')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.living_room_basement_detector',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.SMOKE: 'smoke'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'smoke_alarm',
+    'unique_id': '00000000-0000-0000-000000000000d621',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_basement_detector-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'alarm_cause': list([
+        'smoke',
+      ]),
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Basement Detector',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d622',
+      'uuid': '00000000-0000-0000-000000000000d621',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_basement_detector',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_basement_detector_smoke_cause-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d621')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.living_room_basement_detector_smoke_cause',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Smoke cause',
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.SMOKE: 'smoke'>,
+    'original_icon': None,
+    'original_name': 'Smoke cause',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'cause_smoke',
+    'unique_id': '00000000-0000-0000-000000000000d621-cause_smoke',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_basement_detector_smoke_cause-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Basement Detector Smoke cause',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d623',
+      'uuid': '00000000-0000-0000-000000000000d621',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_basement_detector_smoke_cause',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_cellar_status-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d611')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.living_room_cellar_status',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d611',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_cellar_status-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'InfoOnlyDigital',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Status',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d612',
+      'uuid': '00000000-0000-0000-000000000000d611',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_cellar_status',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d631')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.living_room_kitchen_detector',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.SAFETY: 'safety'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'smoke_alarm',
+    'unique_id': '00000000-0000-0000-000000000000d631',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'safety',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Detector',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d632',
+      'uuid': '00000000-0000-0000-000000000000d631',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_kitchen_detector',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector_smoke_cause-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d631')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.living_room_kitchen_detector_smoke_cause',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Smoke cause',
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.SMOKE: 'smoke'>,
+    'original_icon': None,
+    'original_name': 'Smoke cause',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'cause_smoke',
+    'unique_id': '00000000-0000-0000-000000000000d631-cause_smoke',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector_smoke_cause-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Detector Smoke cause',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d633',
+      'uuid': '00000000-0000-0000-000000000000d631',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_kitchen_detector_smoke_cause',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector_water_cause-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d631')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.living_room_kitchen_detector_water_cause',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Water cause',
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.MOISTURE: 'moisture'>,
+    'original_icon': None,
+    'original_name': 'Water cause',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'cause_water',
+    'unique_id': '00000000-0000-0000-000000000000d631-cause_water',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector_water_cause-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'moisture',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Detector Water cause',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d633',
+      'uuid': '00000000-0000-0000-000000000000d631',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_kitchen_detector_water_cause',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_study_detector-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d641')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.living_room_study_detector',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.PROBLEM: 'problem'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'smoke_alarm',
+    'unique_id': '00000000-0000-0000-000000000000d641',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_study_detector-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Detector',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d642',
+      'uuid': '00000000-0000-0000-000000000000d641',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_study_detector',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_study_detector_arc_fault_cause-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d641')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.living_room_study_detector_arc_fault_cause',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Arc fault cause',
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.PROBLEM: 'problem'>,
+    'original_icon': None,
+    'original_name': 'Arc fault cause',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'cause_arc_fault',
+    'unique_id': '00000000-0000-0000-000000000000d641-cause_arc_fault',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.living_room_study_detector_arc_fault_cause-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
+      'device_type': 'digital_sensor',
+      'device_type_sub': 'smoke',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Detector Arc fault cause',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000d643',
+      'uuid': '00000000-0000-0000-000000000000d641',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.living_room_study_detector_arc_fault_cause',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.study_window-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d711')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.study_window',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.WINDOW: 'window'>,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d711-window',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.study_window-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
+      'device_type': 'WindowMonitor',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Window',
+      'install_place': 'Study',
+      'locked': False,
+      'monitor': 'Windows',
+      'raw_state': 12,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d702',
+      'uuid': '00000000-0000-0000-000000000000d701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.study_window',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.study_window_lock-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d711')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': None,
+    'entity_id': 'binary_sensor.study_window_lock',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Lock',
+    'options': dict({
+    }),
+    'original_device_class': <BinarySensorDeviceClass.LOCK: 'lock'>,
+    'original_icon': None,
+    'original_name': 'Lock',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'lock',
+    'unique_id': '00000000-0000-0000-000000000000d711-lock',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_the_binary_sensor_platform[binary_sensor.study_window_lock-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'lock',
+      'device_type': 'WindowMonitor',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Window Lock',
+      'install_place': 'Study',
+      'locked': False,
+      'monitor': 'Windows',
+      'raw_state': 12,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-000000000000d702',
+      'uuid': '00000000-0000-0000-000000000000d701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.study_window_lock',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---

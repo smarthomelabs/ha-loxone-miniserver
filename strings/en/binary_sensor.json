@@ -1,1 +1,37 @@
-{}
+{
+  "entity": {
+    "binary_sensor": {
+      "presence": {
+        "name": "Presence"
+      },
+      "lock": {
+        "name": "Lock"
+      },
+      "smoke_alarm": {
+        "state_attributes": {
+          "alarm_cause": {
+            "name": "Alarm cause",
+            "state": {
+              "arc_fault": "Arc fault",
+              "smoke": "Smoke",
+              "temperature": "Temperature",
+              "water": "Water"
+            }
+          }
+        }
+      },
+      "cause_smoke": {
+        "name": "Smoke cause"
+      },
+      "cause_water": {
+        "name": "Water cause"
+      },
+      "cause_temperature": {
+        "name": "Temperature cause"
+      },
+      "cause_arc_fault": {
+        "name": "Arc fault cause"
+      }
+    }
+  }
+}

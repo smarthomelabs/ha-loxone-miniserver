@@ -160,3 +160,9 @@ ATTR_CATEGORY: Final = "category"
 ATTR_LOCKED: Final = "locked"
 ATTR_LOCKED_BY: Final = "locked_by"
 ATTR_LOCK_REASON: Final = "lock_reason"
+
+#: The refinement ``foundation.md`` §9 freezes beside the digital family's legacy
+#: ``digital_sensor`` label: the real control type or sub-kind. A takeover filter
+#: reads it, so it is naming material like ``device_type`` and stays out of the
+#: recorder (§8) while it stays on the state.
+ATTR_DEVICE_TYPE_SUB: Final = "device_type_sub"

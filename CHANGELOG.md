@@ -205,6 +205,26 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   Home Assistant's own Energy-dashboard derivation. A meter whose type text is
   the label old meter objects carry, or any free-form text, shows that text on
   its device card (`Legacy Meter`); the other meters show `Meter`.
+- Binary sensors (WP-B.13). A digital status (`InfoOnlyDigital`) becomes a binary
+  sensor that is *unknown* until the Miniserver reports it, keeps what it last
+  knew when a value carries no information, and takes its device class from the
+  block's own on/off texts or its category — "Open"/"Closed" is an opening, "Door
+  open" a door — while a block whose wording this integration does not know gets
+  no class at all rather than a guessed one (`F#16`). A presence detector
+  (`PresenceDetector`) is a *presence* sensor, never *occupancy*. A smoke
+  detector (`SmokeAlarm`) follows its level, so a pre-alarm reads as on, and is
+  classed by the causes its block can report: `smoke`, `moisture`, `heat` or
+  `problem` for a block that reports only smoke, water, over-temperature or an
+  arc fault, and `safety` when it reports several or none; the causes it reports
+  right now are an attribute on the detector, and each cause it *can* report gets
+  its own diagnostic sensor, off by default, that answers "what set it off"
+  afterwards. A ventilation's presence input is a binary sensor beside its fan.
+  The contacts of a window monitor are sensors on a device of their own — one per
+  contact, whichever monitor reports it, on when tilted or open, unavailable when
+  the monitor says that sensor is offline — and a contact grows its *lock* sensor
+  (on when unlocked) only once its hardware has reported a lock bit. A lockable
+  control grows no sensor of its own: `locked`, `locked_by` and `lock_reason`
+  stay attributes of the entities it already has.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test

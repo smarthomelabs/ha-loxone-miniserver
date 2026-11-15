@@ -42,6 +42,7 @@ from homeassistant.util import slugify
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from aioloxone.controls.security import SmokeCause, smoke_causes  # noqa: E402
 from tests.parity.house import MOOD_LIST, parity_house  # noqa: E402
 
 SNAPSHOT = REPO_ROOT / "tests" / "snapshots" / "entity_names.json"
@@ -640,6 +641,17 @@ RULES: tuple[Rule, ...] = (
 #: controller's device, named after itself with the controller's name stripped.
 CIRCUIT_SOURCE = "light.md §1 circuit (I-D1: the controller's device); storage-layout.md §3 <sub-control uuidAction>"
 MOOD_SOURCE = "scene.md §2; storage-layout.md §3 <uuidAction>-<moodId>"
+#: A smoke-alarm cause sensor (``binary_sensor.md`` §1/§3): one per cause the block's
+#: ``details.availableAlarms`` reports, on the alarm's own device, diagnostic and off
+#: by default. ``<name>`` is the library's ``SmokeCause`` value verbatim, so the
+#: frozen spelling of ``storage-layout.md`` §3 cannot drift from the library's enum.
+CAUSE_SOURCE = "binary_sensor.md §1/§3 cause sensor; storage-layout.md §3 -cause_<name>"
+CAUSE_LABELS: Final = {
+    SmokeCause.SMOKE: "Smoke cause",
+    SmokeCause.WATER: "Water cause",
+    SmokeCause.TEMPERATURE: "Temperature cause",
+    SmokeCause.ARC_FAULT: "Arc fault cause",
+}
 #: A tracker nested under another control (an alarm's sensor list): its own ``uuidAction``,
 #: on the parent's device, named after itself with the parent's name stripped.
 NESTED_TRACKER_SOURCE = "sensor.md §4 nested tracker; storage-layout.md §3 <sub-control uuidAction>"
@@ -759,6 +771,7 @@ def build(document: dict[str, Any]) -> list[dict[str, Any]]:
                     )
                 )
         records += _nested_trackers(control, room)
+        records += _smoke_causes(control, room)
         if control["type"] == "LightControllerV2":
             for circuit in control.get("subControls", {}).values():
                 name = _strip(circuit["name"], control["name"])
@@ -808,6 +821,27 @@ def _nested_trackers(control: dict[str, Any], room: str | None) -> list[dict[str
         )
         for nested in control.get("subControls", {}).values()
         if nested.get("type") == "Tracker"
+    ]
+
+
+def _smoke_causes(control: dict[str, Any], room: str | None) -> list[dict[str, Any]]:
+    """One record per cause the detector's ``details.availableAlarms`` reports (``binary_sensor.md`` §3).
+
+    ``<name>`` is the library's cause name verbatim and the sensor is off by
+    default — both are frozen here, not left to the platform file.
+    """
+    return [
+        _record(
+            "binary_sensor",
+            f"{control['uuidAction']}-cause_{cause.value}",
+            control["name"],
+            CAUSE_LABELS[cause],
+            control["type"],
+            CAUSE_SOURCE,
+            area=room,
+            enabled=False,
+        )
+        for cause in smoke_causes(control.get("details", {}).get("availableAlarms"))
     ]
 
 

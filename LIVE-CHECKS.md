@@ -2097,3 +2097,95 @@ Rows this package builds on, none of which it resolves:
   reading is a number with no unit and Home Assistant's own derivation
   offered to the owner.
 - **Result:** open.
+
+## WP-B.13 — binary_sensor
+
+Nothing this package builds is gated on hardware it has not been told about: the
+on/off reading, the window bit table, the smoke cause bits and the ventilation
+`presence` state are all [D] (Structure File v17, `binary_sensor.md` §2-§4), and
+the two places where the platform *infers* rather than reads are kept behind a
+named helper and stay open:
+
+* `inferred_device_class` (the on/off wording table) is the integration's side of
+  **`F#16`** and library **`LC-A.9-6`** — an unknown phrase gives no device class,
+  so the failure mode of a wrong table is a bare card, never a wrong class;
+* `reported_causes` reads the static `details.availableAlarms` to decide which
+  cause sensors exist at all, which is the [I] half of `F#16` and is asked again
+  below, because here a missing detail silently means *no cause entities*.
+
+Rows this package builds on, none of which it resolves:
+
+| Row | What it gates here |
+|---|---|
+| `F#16` / library `LC-A.9-6` | the `InfoOnlyDigital` wording table (`infer_digital_kind`); an unmatched phrase publishes a sensor with no class |
+| `F#23` | whether a presence detector ever advertises illuminance or noise sub-states (no sensor today, `sensor.md` §2.9) |
+| `F#24` | the window-monitor bit meanings and the lock-bit-without-closed case, including a bare 8/16 that the library reads as closed (library `LC-A.10-3`) |
+| `F#28` | `jLocked` shapes behind the shared `locked`/`locked_by`/`lock_reason` attributes this platform deliberately does not turn into a sensor |
+| `LC-I.F9-4` | whether a real detector pushes `alarmCause` while its level is 0, and whether several bits arrive at once |
+| `LC-I.F9-5` | whether a Gen-2 ventilation really pushes its `presence` state |
+| `LC-I.F7-2` | whether a taken-over house still holds the dropped `<uuidAction>-locked` id or a `fan.*` ventilation presence id |
+
+### LC-B.13-1. binary_sensor: does a detector's live cause mask ever name a cause its detail does not list?
+
+- **Blocking:** no. Owned by: WP-B.13.
+- **Settles:** whether the cause *sensors* (the new `<uuidAction>-cause_<name>`
+  ids) are complete. They are created from the static
+  `details.availableAlarms` bitmask, because a house of detectors does not need
+  four cards each and an entity that appears and disappears with a live value is
+  worse than one that is simply off. The live `alarmCause` mask is decoded with
+  the same library helper and published as the `alarm_cause` attribute, so the
+  attribute can name a cause that has no entity.
+- **The doubt:** [D] gives both halves (v17 p. 120-121 names `availableAlarms`
+  and the live mask with the same bit table) but never says the live mask is a
+  subset of the detail. Whether an older firmware omits `availableAlarms`
+  altogether is [I] too, and `F#16` already asks for one detector block's
+  details for that reason.
+- **Observe first (read-only):** on an install with a smoke detector, enable the
+  detector's cause entities and compare, over one week of normal life plus one
+  real or drilled alarm, the `alarm_cause` attribute of the main sensor with the
+  cause entities that exist for that block. Record cause *names* only
+  (`smoke`, `water`, `temperature`, `arc_fault`) — no timestamps, no rooms, no
+  serial into any repository.
+- **Pass:** every cause the attribute ever names has an entity, and a block with
+  no `availableAlarms` detail names no cause at all → the static creation rule
+  stands as built.
+- **Fail:** a cause appears in the attribute with no entity (or such a block
+  really exists) → the spec (`binary_sensor.md` §3) decides first whether the
+  cause set is created from the union of detail and first live mask, which would
+  make the entity set grow on the first push — a registry-visible change, so it
+  goes through the takeover rules, not through this file.
+- **Why it matters:** "what set it off" is the whole reason the cause entities
+  exist. A cause that can only be read out of an attribute after the fact is a
+  silent hole in the feature, and inventing all four entities on every block to
+  close it would put four diagnostic cards on every detector in every house.
+- **Result:** open.
+
+### LC-B.13-2. binary_sensor: does a window monitor re-report its lock bits on connect?
+
+- **Blocking:** no. Owned by: WP-B.13.
+- **Settles:** whether a contact's `lock` sensor is present after every restart.
+  The sensor appears on the first `windowStates` value whose field for that
+  contact carries bit 8 or bit 16 (`binary_sensor.md` §4), because a contact with
+  no lock information has nothing to show; an id the entity registry already
+  holds (a takeover) is rebuilt up front so a taken-over house never loses it.
+- **The doubt:** whether the Miniserver pushes the current `windowStates` value
+  to a freshly connected client, or only the next change. [D] documents the state
+  and the bit table, not the push-on-connect behaviour per state; the library's
+  connect snapshot (`J8-JS`) is what makes this likely but is not evidence per
+  state.
+- **Observe first (read-only):** on an install with a lockable window contact,
+  restart Home Assistant (or reload the entry) while nothing in the house moves,
+  and note whether the contact's lock sensor exists a minute later and what its
+  state is. Then open and close that window once and note the same. No captures
+  of the structure file, no values beyond "present, on/off, unknown".
+- **Pass:** the lock sensor is there after a quiet restart → the first push
+  carries the bits, the rule is complete as built.
+- **Fail:** the sensor is missing until the window is actually touched → the
+  entity is built from the contact's *device* instead (a lockable contact is
+  known from `details.windows`, so a device-level hint exists), which changes
+  when entities appear and is a takeover-visible decision; until then the id is
+  at least never lost, because the registry fallback keeps a taken-over sensor.
+- **Why it matters:** an entity that exists only after the hardware happens to
+  move is an automation that silently stops firing after a restart — the exact
+  class of defect this rewrite exists to remove.
+- **Result:** open.

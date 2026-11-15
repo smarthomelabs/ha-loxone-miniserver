@@ -18,7 +18,7 @@ open for the owning package to confirm in a reviewed snapshot diff.
 ## Covered
 
 Every frozen shape of `storage-layout.md` §3 at least once, plus the identity
-rows of: `alarm_control_panel.md` §1, `binary_sensor.md` §1/§4, `button.md` §1
+rows of: `alarm_control_panel.md` §1, `binary_sensor.md` §1/§3/§4 (including the new `-cause_<name>` smoke-alarm cause ids of §3), `button.md` §1
 (the frozen rows), `climate.md` §1/§2 main entities, `cover.md` §1, `event.md`
 §1 doorbells (V1 and V2), `fan.md` §1, `light.md` §1 (standalone dimmer,
 controller, `Dimmer`/`EIBDimmer`/`ColorPickerV2`/`Switch` circuits,
@@ -42,7 +42,6 @@ rule row and parity-house control in a reviewed diff before it ships them:
 |---|---|
 | new ids `/access`, `/press`, `/entries`, `/level`, `<serial>-loxone_notifications` (`event.md` §1) | B.16 |
 | new ids `/quit`, `/mute` (smoke alarm), `/confirm`, `/ack-filter-change` (`button.md` §1) | B.15 |
-| new id `-cause_<name>` (`binary_sensor.md` §1/§3) | B.13 |
 | new id `-scene` (type-511 pushbutton, `scene.md` §1-§2) | B.7 |
 | new ids `-camera`, `-last-visitor` (`camera.md`, `image.md` §1) | B.22 |
 | `<serial>-loxone_weather` (`weather.md` §1) | B.23 |
