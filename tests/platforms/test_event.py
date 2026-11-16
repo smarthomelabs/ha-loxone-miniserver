@@ -332,7 +332,13 @@ async def test_start_reconnect_and_structure_reload_baseline_and_fire_nothing(
         loxone_harness.push(BELL, 1.0)
         await _answered(hass, lambda: len(watcher.types) == 1)
 
-        # a structure reload re-baselines: a value the integration has not seen while armed fires nothing
+        # a structure reload establishes the current value as the baseline and fires
+        # nothing (§2): the library re-checks the structure on the same socket without
+        # replaying the state tables, so the bell the entity holds is the current one
+        # and the next real edge must still fire.
+        loxone_harness.push(BELL, 0.0)  # the bell falls idle again before the reload
+        await asyncio.sleep(0.2)
+        assert watcher.types == ["ring"]
         fake = loxone_harness.fake
         document = fake.config.resolved_structure()
         document["lastModified"] = "2026-11-16 10:00:00"
@@ -348,11 +354,9 @@ async def test_start_reconnect_and_structure_reload_baseline_and_fire_nothing(
         finally:
             unsubscribe()
         await hass.async_block_till_done()
+        assert watcher.types == ["ring"]  # the reload itself fires nothing (§2)
 
-        loxone_harness.push(BELL, 0.0)  # the first value after the reload is the baseline again
-        await asyncio.sleep(0.2)
-        assert watcher.types == ["ring"]
-        loxone_harness.push(BELL, 1.0)  # and the next real edge fires
+        loxone_harness.push(BELL, 1.0)  # 0 → 1 after the reload: one ring, not a swallowed edge
         await _answered(hass, lambda: len(watcher.types) == 2)
         assert watcher.types == ["ring", "ring"]
     finally:

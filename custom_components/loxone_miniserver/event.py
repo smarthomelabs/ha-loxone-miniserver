@@ -266,11 +266,12 @@ class LoxoneEventDescription(LoxoneEntityDescription, EventEntityDescription):
 class LoxoneEventEntity(LoxoneEntity, EventEntity):
     """One event entity with the shared baseline and edge machinery (``event.md`` §2).
 
-    The first usable value after a start (snapshot seed), a reconnect or a
-    structure reload is a **baseline**: it fires nothing. From then on every
-    change of the tracked stream runs through the description's edge rule; a
-    change is decided on the *decoded* value, so an unreadable value keeps the
-    baseline and an unchanged one fires nothing.
+    The first usable value after a start (snapshot seed) or a reconnect is a
+    **baseline**: it fires nothing, and a structure reload re-seeds the baseline
+    from the value held at the reload. From then on every change of the tracked
+    stream runs through the description's edge rule; a change is decided on the
+    *decoded* value, so an unreadable value keeps the baseline and an unchanged
+    one fires nothing.
     """
 
     entity_description: LoxoneEventDescription
@@ -342,9 +343,22 @@ class LoxoneEventEntity(LoxoneEntity, EventEntity):
 
     @callback
     def _on_structure_changed(self, event: StructureChanged) -> None:
-        """Re-baseline like on a reconnect: a structure reload fires nothing (§2)."""
-        self._armed = False
-        self._baseline = None
+        """Re-seed the baseline from the current values and fire nothing (§2).
+
+        The library re-checks the structure on the same socket and does *not*
+        replay the state tables, so unlike on a reconnect there is no incoming
+        value to consume as the baseline: the value the entity already holds
+        **is** the current one, and it becomes the new baseline. Unarming here
+        would silently swallow the next real edge. Without a usable current
+        value the entity unarms and the first value seen becomes the baseline.
+        """
+        seeded = self.values.get(self._tracked_state)
+        if seeded is not None and (value := self.entity_description.decode_fn(seeded)) is not None:
+            self._baseline = value
+            self._armed = True
+        else:
+            self._armed = False
+            self._baseline = None
         super()._on_structure_changed(event)
 
     def _fire(self, event_type: LoxoneEventType, attributes: Mapping[str, Any]) -> None:
@@ -416,6 +430,14 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
                 self._async_fetch_history(),
                 name=f"{DOMAIN} nfc history {self.control.uuid_action}",
             )
+
+    @callback
+    def _on_structure_changed(self, event: StructureChanged) -> None:
+        """Reload, then re-cut the history seed at the held ``historyDate`` (§2)."""
+        super()._on_structure_changed(event)
+        if self._armed:  # up to the held stamp is already past when the next reply arrives
+            self._seed_ms = self._baseline
+            self._needs_seed = True
 
     async def _async_fetch_history(self) -> None:
         """Fetch until the reply answers the newest ``historyDate``; a superseded reply is dropped."""
