@@ -31,6 +31,7 @@ record carries no ``description`` field and none is ever invented.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -367,6 +368,25 @@ class LoxoneEventEntity(LoxoneEntity, EventEntity):
         self.async_write_ha_state()
 
 
+def _reply_is_history_list(value: object) -> bool:
+    """Answer whether a ``history`` reply is a JSON list — its *shape* only, no row is read.
+
+    ``nfc_access_events`` answers ``()`` both for a valid empty list and for a
+    reply that is no list at all, while ``event.md`` §3 reserves the neutral
+    degradation for a firmware that answers *anything that is not a history
+    list*: a cleared or empty history (``[]``, ``historyDate`` documented ``0``,
+    §2 [D p. 90]) is a valid answer and fires nothing. This checks the shape
+    only; the one row reader stays the library's ``nfc_access_events``.
+    """
+    payload: object = value
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            return False
+    return isinstance(payload, list)
+
+
 class LoxoneNfcAccessEvent(LoxoneEventEntity):
     """The keypad's access events: one ``history`` request per ``historyDate`` change (``event.md`` §3).
 
@@ -460,6 +480,8 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
                 continue  # superseded: this reply is dropped, the newest value is fetched
             entries = nfc_access_events(result.value)
             if not entries:
+                if _reply_is_history_list(result.value):
+                    return  # a valid, empty history (§2): there is nothing to announce
                 self._fire(LoxoneEventType.ACCESS, {})  # answered, but not with a history list
                 return
             if self._needs_seed:

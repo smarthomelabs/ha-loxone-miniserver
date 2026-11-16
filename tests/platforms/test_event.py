@@ -592,6 +592,39 @@ async def test_a_reply_that_is_no_history_list_fires_one_neutral_event(
         watcher.close()
 
 
+async def test_an_empty_history_reply_fires_nothing(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """An empty but valid history reply (``[]``) is a real answer holding nothing: it fires
+    nothing (§2; ``historyDate`` is ``0`` when there is no history). A reply that is no
+    history list at all still degrades to the one neutral ``access`` (§3)."""
+    replies: list[str] = ["[]", "not a list"]
+    seen: list[str] = []
+
+    async def handler(command: str, _args: tuple[str, ...], _fake: Any) -> str:
+        seen.append(command)
+        return replies[len(seen) - 1]
+
+    loxone_harness.fake.add_handler(HISTORY_ROUTE, handler)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    watcher = _Fires(hass, _entity_id(hass, ACCESS_UID))
+    try:
+        loxone_harness.push(HISTORY_DATE, 100.0)  # a cleared or empty history
+        await _answered(hass, lambda: len(seen) == 1)
+        await asyncio.sleep(0.2)
+        assert watcher.types == []  # a valid empty list is *no access*, not a fake one
+
+        loxone_harness.push(HISTORY_DATE, 200.0)  # the next answer is junk: §3 degradation stands
+        await _answered(hass, lambda: len(watcher.types) == 1)
+        assert watcher.types == ["access"]
+        assert "user" not in watcher.attributes[0]
+    finally:
+        watcher.close()
+
+
 async def test_nfc_credentials_reach_no_channel(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
