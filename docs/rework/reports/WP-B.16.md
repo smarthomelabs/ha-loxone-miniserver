@@ -22,7 +22,7 @@ is the library's `history_command()` sent through `session.command()`.
 |---|---|
 | `custom_components/loxone_miniserver/event.py` | the delivered platform: `PARALLEL_UPDATES = 0`, five `SCHEMAS` rows + `extra_entities()` for the hub notifications event; one `LoxoneEventEntity` whose description carries `edge_fn(previous, current) -> [(type, attrs)]`; baseline machinery (seed on add, unarm on connection loss, first value after a (re)connect baselines and fires nothing); named pure edge rules `ring_edge`, `press_edge`, `tracker_edges`, `alarm_level_edges`, and `nfc_access_event_type`; `LoxoneNfcAccessEvent` (one `history` fetch per `historyDate` change, supersede-and-refetch for a newer change, neutral `access` degradation, `_seen` survives reconnects); `LoxoneNotificationEvent` (uid dedup, first list is a baseline); credential states are never in any `state_keys`, so they are not even subscribed to |
 | `strings/en/event.json`, `icons/event.json` (+ generated `strings.json`, `translations/en.json`, `icons.json`) | names *Doorbell*, *Access*, *Press*, *Entries*, *Alarm*, *Notifications*; `event_type` attribute-state translations for all ten event types plus the alarm `level` attribute states (1 *Silent* … 6 *Remote*, the documented table — unknown values render raw); icons for all six translation keys |
-| `tests/platforms/test_event.py`, `tests/platforms/snapshots/test_event.ambr` | 33 tests on the real `hass` fixture + fake Miniserver (round 2); 16 snapshot records (enabled and disabled-by-default registry entries, states all `unknown`) |
+| `tests/platforms/test_event.py`, `tests/platforms/snapshots/test_event.ambr` | 34 tests on the real `hass` fixture + fake Miniserver (round 2); 16 snapshot records (enabled and disabled-by-default registry entries, states all `unknown`) |
 | `tests/fixtures/controls/B.16.json` | synthetic overlay, `e0xx…e5xx` family: `IntercomV2` and `Intercom` with `bell`, `NfcCodeTouch` with `historyDate`/`codeDate`/`deviceState`/`lastuser`, plain `Pushbutton` plus a type-511 scene `Pushbutton`, one `Tracker`, `Alarm` with `level`; the reader's five credential states and the `notifications` global state are **not** in the fixture — the test code adds them in `_document` / pushes them (`test_event.py`) |
 | `tests/parity/pending/event.txt` | deleted: the frozen `/bell` record is produced |
 | `tests/registry/test_registry.py`, `tests/registry/dummy.py` | `event.SCHEMAS` joins the delivered-rows assertion and the dummy blanking |
@@ -299,3 +299,62 @@ Out-of-scope findings (reported, not built):
 - **LC-R.5a-1** (doorbell re-trigger while `bell` is still 1) is untouched by
   this package and stays open — the edge rule as built is exactly what that
   check exercises.
+
+## 9. Review round 2
+
+Round-1 review findings fixed one commit per item, each with its witness.
+Every "fails" line below was produced on this branch: pre-fix rows by running
+the committed test against `event.py` checked out at the fix's parent commit,
+test-only rows by a temporary mutation of the guard the test pins (restored
+immediately; `git status` clean and `34 passed in 12.06s` after the last
+revert).
+
+| # | Finding → change | Commit | Witness that fails |
+|---|---|---|---|
+| 1 | One tap burst after a start: the whole first `history` reply was announced → seed the seen set from the baseline `historyDate` the reader already covers | `ee8784f` | `test_the_first_reply_after_a_start_fires_only_the_new_entry` vs `event.py@655464c`: `test_event.py:545: AssertionError: assert ['access_deni...cess_granted'] == ['access_granted']` (five events instead of one) |
+| 2 | A structure reload unarmed, so the next real edge was swallowed → re-seed the baseline from the held value; unarm only when it does not decode | `dc1d69f` | `test_start_reconnect_and_structure_reload_baseline_and_fire_nothing` vs `event.py@ee8784f`: `TimeoutError` in `_answered` at `test_event.py:383` (1 failed) — the ring after the reload never arrives |
+| 3 | A valid empty `[]` history answer fired the neutral event → `_reply_is_history_list` separates shape from content (shape check only; `nfc_access_events` stays the one row reader) | `669be51` | `test_an_empty_history_reply_fires_nothing` vs `event.py@dc1d69f`: `test_event.py:683: AssertionError: assert ['access'] == []` |
+| 4 | Credential channels under-pinned: the row `description` (may echo a code), `nfcLearnResult` and the raw key names had no witnesses | `23d2390` | `test_nfc_credentials_reach_no_channel` with a temporary `_LOGGER.debug("NFC history reply: %s", result.value)` at the fetch site: `test_event.py:734: AssertionError: SYNTHETIC-CODE-0000 — assert not ['NFC history reply: [{"user": "Alice", …, "description": "code SYNTHETIC-CODE-0000"}]']` |
+| 5 | The reconnect test was vacuous: its first post-reconnect push was not new | `792a88a` | same test with the notification `_on_connection` unarm removed: `test_event.py:985: AssertionError: assert 2 == 1 where 2 = len(['notification', 'notification'])` |
+| 6 | No per-entity start-up baseline witnesses for press, tracker, alarm | `62023bf` | all three baseline tests with a mutation judging the first value against a default `0`/`""` instead of baselining it: press `test_event.py:786: assert '2026-11-16T2…+00:00' == 'unknown'`, tracker timeout at `:855`, alarm `:912` |
+| 7 | Docs claims not backed by evidence: invented *Alarm* level table, `F#17`/`F#21` wordings, CHANGELOG entity name | `7e71be9` | docs only; the level table moved to `LC-B.16-1` as a question, the tracker row now describes what `tracker_edges` actually does (delivered order, diff vs the previous payload) |
+| — | Round-1 coverage note: the reload leg that unarms had no witness | `96d2081` | `test_a_structure_reload_without_a_usable_held_value_baselines_the_next_value` with a mutation making the reload always arm: `test_event.py:422: assert ['ring'] == []` |
+
+Notes, disclosed:
+
+- **Snapshot channel pinning (item 4).** An in-test `snapshot_platform` run
+  with the synthetic secrets was attempted and **abandoned**: freezegun freezes
+  `time.monotonic`, so the asyncio loop's timers never expire and the
+  real-socket tests hang. The channel is pinned two ways instead:
+  `test_snapshot` compares every entity against the checked-in `.ambr`, and
+  `test_nfc_credentials_reach_no_channel` re-scans that artifact itself, so no
+  run with a leak survives `--snapshot-update`.
+- **Item 1 decided round-1 NIT 8** in the baseline direction: entries that
+  arrived while Home Assistant was offline are seeded as seen, never announced
+  after a restart. **NIT 9** (precedence of an unknown `type` against the
+  output rule) is deliberately left for round 3 — the current
+  "unknown type is a denial" reading is unchanged. **NIT 10** is partly
+  addressed: the item-1 test rows carry Unix-seconds `ts` like a real reader.
+- The seeded-on-add body (`event.py:303-304`) and the NFC reload seed
+  (`:431`) still show as uncovered: in these tests the state table arrives
+  after entity add, so arming goes through the behaviourally identical
+  first-value branch. Removing the seed is killed by the round-1 proof and by
+  the item-1/2/3 runs above; the lines stay as recorded defensive residue.
+
+Verification on the final tree (`ee8784f..96d2081`), each line copied from the
+run:
+
+| Command | Result line |
+|---|---|
+| `uv sync --frozen` | `Checked 135 packages in 3ms` |
+| `uv run --frozen pytest -q` | `941 passed, 11 skipped, 7 warnings in 143.87s (0:02:23)` + `394 snapshots passed` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 46 modules.` (`event.py` 96 %: 293/299 stmts, 72/82 branches; missing 303, 304, 431, 476, 544, 580) |
+| `uv run --frozen ruff check .` / `ruff format --check .` | `All checks passed!` / `107 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 108 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen prek run --all-files` | all hooks `Passed` (last: `pytest (fast subset, no network) … Passed`) |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/wt/B.16/aioloxone at 6c0b7712dc6eec09fcc1ad4f737c9811810260a5 == …/github/aioloxone@main` |
+| floor row `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `941 passed, 11 skipped, 8 warnings in 144.28s (0:02:24)` |
+
+Nothing was pushed; the branch `wp/B.16-event` stays local for the owner.
