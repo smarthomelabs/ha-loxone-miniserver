@@ -278,6 +278,15 @@ everywhere.
   (`<uuidAction>/mute`): `mute/1` / `mute/0` at the intercom's own address, the
   state read back from `muted` through the library's `IntercomV2.muted`; the
   switch never shows a state it was not sent.
+- **WP-B.15 (2026-11-16):** the button half ships. Every `Pushbutton` sub-control
+  of an `Intercom` or `IntercomV2` becomes a button on the intercom's device named
+  after the output itself; the press sends the library's `command_pulse()`
+  (`pulse`) to the **output's own** `uuidAction`, never the parent's, so step (a)
+  is testable as built. Both generations get an `Answer` button
+  (`<uuidAction>/answer`, frozen id) sending the library's `answer_command()`, so
+  step (c) is testable too. The doorbell event half is WP-B.16. Step (e), the legacy
+  output switches, is not this package: those records are the takeover's "not
+  continued" case (`storage-layout.md` §3a, `takeover_review`, WP-C.3).
 - **Result:** open.
 
 ### F#18. button: `UpDownDigital` rocker on-press semantics (WP-6.6, PS-26)
@@ -300,6 +309,13 @@ everywhere.
   time and returns to rest, or the latch can be released from HA.
 - **Fail:** the side stays latched with no HA-visible way to release it → add a state
   to the button (one place) and send the matching `<side>Off` on toggle-off.
+- **WP-B.15 (2026-11-16):** the two buttons ship as `<uuidAction>/up` and
+  `<uuidAction>/down` (frozen ids), each press sending the library's
+  `updown_pulse_command()` (`PulseUp` / `PulseDown`) to the control's own
+  `uuidAction`. They are momentary by design — the entity reads no state and holds
+  no latch — so this entry and `LC-R.5a-9` decide whether that is what the wiring
+  expects, and (if it does not) where the release command goes; the id shape is
+  frozen either way, only the press behaviour would grow a state.
 - **Result:** open.
 
 ### F#19. sensor: Meter-family register set (WP-6.5, PS-26)
@@ -908,6 +924,11 @@ grep for the id, do not assume a missing number means a missing row.
   the observe step (they are pushed by the block) and correct the type string in the
   control table; if only one direction is supported, ship one button.
 - **Why it matters:** the whole entity set for that input depends on the type string.
+- **WP-B.15 (2026-11-16):** both buttons ship through the library's
+  `updown_pulse_command()`, so the command words live in `aioloxone` and a wrong
+  word is a library fix, not a platform change; the type filter matches the
+  library's `UpDownDigital`, whose type string the observe step here (and library
+  `LC-A.9-4`) still has to confirm on hardware.
 - **Result:** open. Bundle with `F#18`.
 
 ### LC-R.5a-17. valve: irrigation — which `select` argument opens which zone
@@ -2233,4 +2254,44 @@ Rows this package builds on, none of which it resolves:
 - **Why it matters:** shipping a `state` translation table for a list would read as
   a translated attribute to the next reviewer and do nothing at all for the owner —
   the same class of claim this package was reviewed for elsewhere.
+- **Result:** open.
+
+## WP-B.15 — button
+
+### LC-B.15-1. button: smoke detector mute and confirm — is `availableAlarms` the right gate?
+
+- **Blocking:** no. Owned by: WP-B.15.
+- **Settles:** whether the *Mute siren* and *Confirm alarm* buttons
+  (`<uuidAction>/mute`, `<uuidAction>/confirm`, new ids) are created for exactly
+  the detectors they work on. As built both exist only when the static
+  `details.availableAlarms` bitmask decodes to at least one cause — the same
+  library decode (`smoke_causes`) that builds `F#16`'s cause sensors in WP-B.13 —
+  and a detector listing no causes gets neither button.
+- **The doubt:** [D] documents the bit table (v17 p. 120-121) but never says what
+  an *empty or absent* mask means: a detector with nothing to report, or a firmware
+  that does not publish capabilities at all. [I] The alternative gate
+  `hasAcousticAlarm` (the bit WP-B.13 reads for the acoustic-alarm binary sensor)
+  was considered for the mute button and rejected: a detector that lists causes
+  but no acoustic alarm would still get a mute button that does nothing, and the
+  library has no per-command capability decode to check `mute` and `confirm`
+  individually.
+- **Observe first (read-only):** for every smoke detector in a real structure
+  file, record only whether `availableAlarms` is present and how many of the four
+  cause names it decodes to (`smoke`, `water`, `temperature`, `arc_fault`) — no
+  serial, rooms or timestamps into any repository. If a block lacks the key, note
+  its firmware generation.
+- **Test (owner runs it):** on a detector that has the buttons, during a drilled
+  alarm, press *Mute siren* — the siren falls silent — and press *Confirm alarm* —
+  the alarm is confirmed. On a detector without the buttons, check from Loxone
+  Config that the block really has no reportable cause.
+- **Pass:** every button that exists works, and every detector without them has
+  nothing to mute or confirm → the predicate stands as built.
+- **Fail:** an old detector without `availableAlarms` does have a working siren →
+  absent must mean *unknown*, not *none*: the buttons are then built whenever the
+  key is missing (gate moves to `hasAcousticAlarm` or to default-allow). That is
+  an entity-set change; the ids are new (no takeover contract yet), but
+  `button.md` §2 decides the rule, not this file.
+- **Why it matters:** a smoke alarm the owner cannot mute from Home Assistant for
+  want of one capability bit nobody confirmed is the worst possible direction for
+  this feature to fail; the reverse error is one dead button.
 - **Result:** open.

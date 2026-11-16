@@ -1,0 +1,826 @@
+# serializer version: 1
+# name: test_every_button_entity[button.hallway_doorbell_button-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d501')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_doorbell_button',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d501',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_doorbell_button-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Doorbell Button',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d501',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_doorbell_button',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_front_door_answer-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d561')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_front_door_answer',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Answer',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Answer',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'answer',
+    'unique_id': '00000000-0000-0000-000000000000d561/answer',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_front_door_answer-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'IntercomV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Answer',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d561',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_front_door_answer',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_front_door_buzzer-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d561')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_front_door_buzzer',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Buzzer',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Buzzer',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d561/S1',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_front_door_buzzer-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Buzzer',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d561/S1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_front_door_buzzer',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_front_door_garage_release-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d561')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_front_door_garage_release',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Garage Release',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Garage Release',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d561/S2',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_front_door_garage_release-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Garage Release',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d561/S2',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_front_door_garage_release',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_hallway_button-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-0000000000005001')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_hallway_button',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-0000000000005001',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_hallway_button-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hallway Button',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-0000000000005001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_hallway_button',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_house_alarm_acknowledge-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d591')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_house_alarm_acknowledge',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Acknowledge',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Acknowledge',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'acknowledge_alarm',
+    'unique_id': '00000000-0000-0000-000000000000d591/quit',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_house_alarm_acknowledge-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Alarm',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'House Alarm Acknowledge',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d591',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_house_alarm_acknowledge',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_locked_button-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d5c1')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_locked_button',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d5c1',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_locked_button-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Locked Button',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d5c1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_locked_button',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_old_entry_answer-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d551')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_old_entry_answer',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Answer',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Answer',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'answer',
+    'unique_id': '00000000-0000-0000-000000000000d551/answer',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_old_entry_answer-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Intercom',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Old Entry Answer',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d551',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_old_entry_answer',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_old_entry_door_strike-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d551')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_old_entry_door_strike',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Door Strike',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Door Strike',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d551/S1',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_old_entry_door_strike-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Old Entry Door Strike',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d551/S1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_old_entry_door_strike',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.hallway_virtual_input-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d521')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.hallway_virtual_input',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000d521',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.hallway_virtual_input-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Virtual Input',
+      'locked': False,
+      'room': 'Hallway',
+      'uuid': '00000000-0000-0000-000000000000d521',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.hallway_virtual_input',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.living_room_bathroom_vent_acknowledge_filter_change-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d5b1')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.living_room_bathroom_vent_acknowledge_filter_change',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Acknowledge filter change',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Acknowledge filter change',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'acknowledge_filter',
+    'unique_id': '00000000-0000-0000-000000000000d5b1/ack-filter-change',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.living_room_bathroom_vent_acknowledge_filter_change-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Ventilation',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bathroom Vent Acknowledge filter change',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000d5b1',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.living_room_bathroom_vent_acknowledge_filter_change',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.living_room_blind_rocker_down-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d541')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.living_room_blind_rocker_down',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Down',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Down',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'down',
+    'unique_id': '00000000-0000-0000-000000000000d541/down',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.living_room_blind_rocker_down-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'UpDownDigital',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Blind Rocker Down',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000d541',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.living_room_blind_rocker_down',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.living_room_blind_rocker_up-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d541')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.living_room_blind_rocker_up',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Up',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Up',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'up',
+    'unique_id': '00000000-0000-0000-000000000000d541/up',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.living_room_blind_rocker_up-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'UpDownDigital',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Blind Rocker Up',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000d541',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.living_room_blind_rocker_up',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.living_room_kitchen_smoke_confirm_alarm-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d571')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.living_room_kitchen_smoke_confirm_alarm',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Confirm alarm',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Confirm alarm',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'confirm_smoke_alarm',
+    'unique_id': '00000000-0000-0000-000000000000d571/confirm',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.living_room_kitchen_smoke_confirm_alarm-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'digital_sensor',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Smoke Confirm alarm',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000d571',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.living_room_kitchen_smoke_confirm_alarm',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_button_entity[button.living_room_kitchen_smoke_mute_siren-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000d571')]>,
+    'disabled_by': None,
+    'domain': 'button',
+    'entity_category': None,
+    'entity_id': 'button.living_room_kitchen_smoke_mute_siren',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Mute siren',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Mute siren',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'mute_smoke_alarm',
+    'unique_id': '00000000-0000-0000-000000000000d571/mute',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_button_entity[button.living_room_kitchen_smoke_mute_siren-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'digital_sensor',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Smoke Mute siren',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000d571',
+    }),
+    'context': <ANY>,
+    'entity_id': 'button.living_room_kitchen_smoke_mute_siren',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

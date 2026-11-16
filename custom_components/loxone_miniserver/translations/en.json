@@ -129,6 +129,29 @@
         }
       }
     },
+    "button": {
+      "acknowledge_alarm": {
+        "name": "Acknowledge"
+      },
+      "acknowledge_filter": {
+        "name": "Acknowledge filter change"
+      },
+      "answer": {
+        "name": "Answer"
+      },
+      "confirm_smoke_alarm": {
+        "name": "Confirm alarm"
+      },
+      "down": {
+        "name": "Down"
+      },
+      "mute_smoke_alarm": {
+        "name": "Mute siren"
+      },
+      "up": {
+        "name": "Up"
+      }
+    },
     "climate": {
       "room_controller": {
         "state_attributes": {

@@ -233,6 +233,22 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   old `-locked` binary sensor keeps it as it is: this integration never builds that
   id (it is unregistered in `storage-layout.md` §3), renames nothing, and reports
   the same fact as attributes instead — which houses still hold one is `LC-I.F7-2`.
+- Buttons (WP-B.15). A plain push button (`Pushbutton`) is a button whose press
+  sends the same impulse the Loxone input itself sends; a push button of type 511
+  is delivered as a scene instead, not as a button. The outputs of an
+  intercom (`Intercom`, `IntercomV2`) — a door lock is the usual one — are buttons
+  on the intercom's device, pressed through the output's own uuid, and both
+  intercom generations get an *Answer* button whose press stops the bell (`F#17`). A rocker input (`UpDownDigital`) gets an *Up* and a
+  *Down* button that send the rocker's up and down pulse (`F#18`, `LC-R.5a-9`).
+  A smoke detector (`SmokeAlarm`) gets a *Mute siren* and a *Confirm alarm* button
+  when its block lists causes it can report, and none when it lists none
+  (`LC-B.15-1`). An
+  alarm block (`Alarm`) gets an *Acknowledge* button only when it does not ask for
+  a code: a press cannot carry one, so a secured alarm stays acknowledged where it
+  is acknowledged today, not here. A ventilation gets an *Acknowledge filter
+  change* button. No button guesses a state: every one of them stays *unknown*,
+  and availability follows the connection alone; a locked control refuses the
+  press with its usual translated error, and a read-only control gets no button.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test
