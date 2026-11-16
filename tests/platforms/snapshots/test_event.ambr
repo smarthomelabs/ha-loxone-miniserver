@@ -1,0 +1,520 @@
+# serializer version: 1
+# name: test_snapshot[event.hallway_hallway_button_press-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.PRESS: 'press'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-0000000000005001')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.hallway_hallway_button_press',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Press',
+    'options': dict({
+    }),
+    'original_device_class': <EventDeviceClass.BUTTON: 'button'>,
+    'original_icon': None,
+    'original_name': 'Press',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'press',
+    'unique_id': '00000000-0000-0000-0000000000005001/press',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.hallway_hallway_button_press-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'button',
+      'device_type': 'Pushbutton',
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.PRESS: 'press'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hallway Button Press',
+      'locked': False,
+      'room': 'Hallway',
+      'state_uuid': '00000000-0000-0000-0000000000005002',
+      'uuid': '00000000-0000-0000-0000000000005001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.hallway_hallway_button_press',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_snapshot[event.living_room_cellar_intercom_doorbell-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <DoorbellEventType.RING: 'ring'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e101')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.living_room_cellar_intercom_doorbell',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Doorbell',
+    'options': dict({
+    }),
+    'original_device_class': <EventDeviceClass.DOORBELL: 'doorbell'>,
+    'original_icon': None,
+    'original_name': 'Doorbell',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'doorbell',
+    'unique_id': '00000000-0000-0000-000000000000e101/bell',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.living_room_cellar_intercom_doorbell-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'doorbell',
+      'device_type': 'Intercom',
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <DoorbellEventType.RING: 'ring'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Intercom Doorbell',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e102',
+      'uuid': '00000000-0000-0000-000000000000e101',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.living_room_cellar_intercom_doorbell',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_snapshot[event.living_room_delivery_log_entries-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.ENTRY: 'entry'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e401')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.living_room_delivery_log_entries',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Entries',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Entries',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'entries',
+    'unique_id': '00000000-0000-0000-000000000000e401/entries',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.living_room_delivery_log_entries-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Tracker',
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.ENTRY: 'entry'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Delivery Log Entries',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e402',
+      'uuid': '00000000-0000-0000-000000000000e401',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.living_room_delivery_log_entries',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_snapshot[event.living_room_garage_keypad_access-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.ACCESS_GRANTED: 'access_granted'>,
+        <LoxoneEventType.ACCESS_DENIED: 'access_denied'>,
+        <LoxoneEventType.ACCESS_FIRST_FACTOR: 'access_first_factor'>,
+        <LoxoneEventType.ACCESS: 'access'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e201')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.living_room_garage_keypad_access',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Access',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Access',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'access',
+    'unique_id': '00000000-0000-0000-000000000000e201/access',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.living_room_garage_keypad_access-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'NfcCodeTouch',
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.ACCESS_GRANTED: 'access_granted'>,
+        <LoxoneEventType.ACCESS_DENIED: 'access_denied'>,
+        <LoxoneEventType.ACCESS_FIRST_FACTOR: 'access_first_factor'>,
+        <LoxoneEventType.ACCESS: 'access'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Keypad Access',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e202',
+      'uuid': '00000000-0000-0000-000000000000e201',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.living_room_garage_keypad_access',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_snapshot[event.living_room_garden_intercom_doorbell-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <DoorbellEventType.RING: 'ring'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e001')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.living_room_garden_intercom_doorbell',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Doorbell',
+    'options': dict({
+    }),
+    'original_device_class': <EventDeviceClass.DOORBELL: 'doorbell'>,
+    'original_icon': None,
+    'original_name': 'Doorbell',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'doorbell',
+    'unique_id': '00000000-0000-0000-000000000000e001/bell',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.living_room_garden_intercom_doorbell-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'doorbell',
+      'device_state': 'unknown',
+      'device_type': 'IntercomV2',
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <DoorbellEventType.RING: 'ring'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garden Intercom Doorbell',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e002',
+      'uuid': '00000000-0000-0000-000000000000e001',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.living_room_garden_intercom_doorbell',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_snapshot[event.living_room_shed_alarm_alarm-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.ALARM: 'alarm'>,
+        <LoxoneEventType.CLEARED: 'cleared'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e501')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.living_room_shed_alarm_alarm',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Alarm',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Alarm',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'alarm',
+    'unique_id': '00000000-0000-0000-000000000000e501/level',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.living_room_shed_alarm_alarm-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Alarm',
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.ALARM: 'alarm'>,
+        <LoxoneEventType.CLEARED: 'cleared'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Shed Alarm Alarm',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e502',
+      'uuid': '00000000-0000-0000-000000000000e501',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.living_room_shed_alarm_alarm',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_snapshot[event.living_room_utility_button_press-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.PRESS: 'press'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e301')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.living_room_utility_button_press',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Press',
+    'options': dict({
+    }),
+    'original_device_class': <EventDeviceClass.BUTTON: 'button'>,
+    'original_icon': None,
+    'original_name': 'Press',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'press',
+    'unique_id': '00000000-0000-0000-000000000000e301/press',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.living_room_utility_button_press-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'button',
+      'device_type': 'Pushbutton',
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.PRESS: 'press'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Utility Button Press',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e302',
+      'uuid': '00000000-0000-0000-000000000000e301',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.living_room_utility_button_press',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_snapshot[event.test_miniserver_notifications-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.NOTIFICATION: 'notification'>,
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '504F94000001')]>,
+    'disabled_by': None,
+    'domain': 'event',
+    'entity_category': None,
+    'entity_id': 'event.test_miniserver_notifications',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Notifications',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Notifications',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'notifications',
+    'unique_id': '504F94000001-loxone_notifications',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[event.test_miniserver_notifications-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
+      <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+        <LoxoneEventType.NOTIFICATION: 'notification'>,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Test Miniserver Notifications',
+    }),
+    'context': <ANY>,
+    'entity_id': 'event.test_miniserver_notifications',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

@@ -36,6 +36,26 @@
         }
       }
     },
+    "event": {
+      "access": {
+        "default": "mdi:nfc-variant"
+      },
+      "alarm": {
+        "default": "mdi:alarm-light"
+      },
+      "doorbell": {
+        "default": "mdi:doorbell"
+      },
+      "entries": {
+        "default": "mdi:format-list-text"
+      },
+      "notifications": {
+        "default": "mdi:bell-alert"
+      },
+      "press": {
+        "default": "mdi:gesture-tap-button"
+      }
+    },
     "fan": {
       "ventilation": {
         "default": "mdi:fan",

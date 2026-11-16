@@ -111,6 +111,32 @@ FROZEN_CASES: Final[list[tuple[str, Callable[[], str], str]]] = [
         lambda: unique_ids.new_id(P + "000000000000ae01", "-client_state", "AudioZoneV2"),
         P + "000000000000ae01-client_state",
     ),
+    # the event new ids of WP-B.16 (``event.md`` §1): the keypad, button, tracker and alarm ids
+    (
+        "/access (new id)",
+        lambda: unique_ids.new_id(P + "000000000000a501", "/access", "NfcCodeTouch"),
+        P + "000000000000a501/access",
+    ),
+    (
+        "/press (new id)",
+        lambda: unique_ids.new_id(P + "0000000000005001", "/press", "Pushbutton"),
+        P + "0000000000005001/press",
+    ),
+    (
+        "/entries (new id)",
+        lambda: unique_ids.new_id(P + "000000000000ba01", "/entries", "Tracker"),
+        P + "000000000000ba01/entries",
+    ),
+    (
+        "/level (new id)",
+        lambda: unique_ids.new_id(P + "000000000000ad01", "/level", "Alarm"),
+        P + "000000000000ad01/level",
+    ),
+    (
+        "notifications event (new id)",
+        lambda: unique_ids.new_id(SERIAL, "-loxone_notifications", HUB),
+        f"{SERIAL}-loxone_notifications",
+    ),
     (
         "keep-alive",
         lambda: unique_ids.miniserver_diag(SERIAL, HubDiagnostic.KEEP_ALIVE),

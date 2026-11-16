@@ -40,7 +40,6 @@ rule row and parity-house control in a reviewed diff before it ships them:
 
 | Rows | Owner |
 |---|---|
-| new ids `/access`, `/press`, `/entries`, `/level`, `<serial>-loxone_notifications` (`event.md` §1) | B.16 |
 | new ids `/quit`, `/mute` (smoke alarm), `/confirm`, `/ack-filter-change` (`button.md` §1) | B.15 |
 | new id `-scene` (type-511 pushbutton, `scene.md` §1-§2) | B.7 |
 | new ids `-camera`, `-last-visitor` (`camera.md`, `image.md` §1) | B.22 |
