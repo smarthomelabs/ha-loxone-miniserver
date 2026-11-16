@@ -234,12 +234,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   id (it is unregistered in `storage-layout.md` §3), renames nothing, and reports
   the same fact as attributes instead — which houses still hold one is `LC-I.F7-2`.
 - Buttons (WP-B.15). A plain push button (`Pushbutton`) is a button whose press
-  sends the same impulse the Loxone input itself sends; a push button set to run
-  a program is delivered as a scene instead, not as a button. The outputs of an
+  sends the same impulse the Loxone input itself sends; a push button of type 511
+  is delivered as a scene instead, not as a button. The outputs of an
   intercom (`Intercom`, `IntercomV2`) — a door lock is the usual one — are buttons
-  on the intercom's device, pressed through the output's own state uuid, and both
-  intercom generations get an *Answer* button whose press answers the call and
-  stops the bell (`F#17`). A rocker input (`UpDownDigital`) gets an *Up* and a
+  on the intercom's device, pressed through the output's own uuid, and both
+  intercom generations get an *Answer* button whose press stops the bell (`F#17`). A rocker input (`UpDownDigital`) gets an *Up* and a
   *Down* button that send the rocker's up and down pulse (`F#18`, `LC-R.5a-9`).
   A smoke detector (`SmokeAlarm`) gets a *Mute siren* and a *Confirm alarm* button
   when its block lists causes it can report, and none when it lists none

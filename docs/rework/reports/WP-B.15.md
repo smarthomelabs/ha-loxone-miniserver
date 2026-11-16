@@ -65,8 +65,8 @@ with their frozen ids and names —
 | Record | Shape |
 |---|---|
 | `…5001` → `button.hallway_hallway_button` | main entity, unnamed (device name) |
-| `…a001/answer` → `button.hallway_old_intercom_answer` | "Answer" (generation 1) |
-| `…b501/answer` → `button.hallway_front_door_intercom_answer` | "Answer" (generation 2) |
+| `…b501/answer` → `button.hallway_old_intercom_answer` | "Answer" (generation 1) |
+| `…a001/answer` → `button.hallway_front_door_intercom_answer` | "Answer" (generation 2) |
 | `…a101/up`, `…a101/down` → `…_rocker_up`, `…_rocker_down` | "Up", "Down" |
 
 The parity intercoms carry no `Pushbutton` sub-controls, so the output row adds
@@ -108,8 +108,8 @@ taught the lesson: the "passes with the defect" result was the wrong tree).
 |---|---|---|---|
 | 1 | `pushbutton_press` returns `on` instead of `pulse` | `test_a_press_sends_the_documented_command_once[pushbutton]` | `assert ['…05001/on'] == ['…05001/pulse']` |
 | 2 | the answer press sends a corrupted word | `…[intercom-answer]`, `…[intercomv2-answer]` | `2 failed, 19 passed` |
-| 3 | the `/answer` suffix dropped (`_suffixed("")`) | `test_the_button_inventory` (+ availability, device and press tests) | id collision, inventory mismatch; `21 passed` after revert |
-| 4 | the press targets `control.parent` instead of the output's own `uuid_action` | `test_press_targets_the_intercom_output_not_the_S1_input` | `assert 'unknown' == '42'` — the echo lands on the parent, not the output |
+| 3 | the `/answer` suffix dropped (`_suffixed("")`) | `test_the_button_inventory` (+ availability, device and press tests) | `UnregisteredIdError` for the empty suffix, inventory mismatch; `21 passed` after revert (corrected at merge) |
+| 4 | the press targets `control.parent` instead of the output's own `uuid_action` | `test_a_press_sends_the_documented_command_once[intercom-output-own-uuid]` | the command goes to the parent's uuid, not the output's (corrected at merge: round 1 named a test that does not exist and quoted a state assertion buttons cannot make) |
 | 5 | `exclude=_is_scene` removed from the top-level row | `test_the_button_inventory`, `test_every_button_entity` | a `…d511` (type-511) button appears in the inventory |
 
 After every revert: `21 passed`. The committed tree was re-verified against the
@@ -154,7 +154,7 @@ Decisions taken here (argued in the code docstrings):
 - **Naming**: push buttons and intercom outputs are `primary=True` (own name,
   device-prefixed ids), everything actionable-generically gets a
   `translation_key`; hence `button.hallway_hallway_button` and
-  `button.office_door_lock` beside `…intercom_answer`.
+  intercom outputs named after the output beside `…intercom_answer`.
 - The light plan tripwire (`test_light.py`) had to move **in this package**:
   the intercom device exists now because the frozen `Answer` id claims it. It
   still asserts the intercom owns no light and its `Switch` sub-control is
@@ -162,10 +162,10 @@ Decisions taken here (argued in the code docstrings):
 
 Out-of-scope findings (reported, not built):
 
-- **`intercom-switches-replaced` repair**: replacing the legacy project's
-  output *switches* needs the repair issue and the WARNING pass of `F#17` step
-  (e). Not in this package; a legacy 0.10.x install therefore gets new buttons
-  beside old switches with no warning until that repair ships.
+- **Legacy intercom output switches** (`F#17` step (e)): not this package. The
+  legacy switch records are the takeover's "not continued" case
+  (`storage-layout.md` §3a, `takeover_review`, WP-C.3); no spec plans a separate
+  repair for the new integration (corrected at merge).
 - **`availableAlarms` edge cases** beyond `LC-B.15-1`: per-command capability
   bits (mute without confirm) are not modelled because the library has no
   decoder for them; adding one is an `aioloxone` change.

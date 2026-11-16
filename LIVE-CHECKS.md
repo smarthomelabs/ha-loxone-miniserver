@@ -284,10 +284,9 @@ everywhere.
   (`pulse`) to the **output's own** `uuidAction`, never the parent's, so step (a)
   is testable as built. Both generations get an `Answer` button
   (`<uuidAction>/answer`, frozen id) sending the library's `answer_command()`, so
-  step (c) is testable too. The doorbell event half is WP-B.16. Step (e)'s legacy
-  output-switch repair is **not** in this package (reported, not built): until it
-  lands, a legacy 0.10.x install gets the new buttons beside its old switches with
-  no warning.
+  step (c) is testable too. The doorbell event half is WP-B.16. Step (e), the legacy
+  output switches, is not this package: those records are the takeover's "not
+  continued" case (`storage-layout.md` §3a, `takeover_review`, WP-C.3).
 - **Result:** open.
 
 ### F#18. button: `UpDownDigital` rocker on-press semantics (WP-6.6, PS-26)

@@ -230,7 +230,7 @@ async def test_devices_entities_and_unmatched_follow_one_plan(
     """Devices, entities and the unmatched list agree with each other and with the option (F1).
 
     Either way: the light devices are exactly the controllers, the lightscene and
-    the writable dimmers, and no device is empty. The "Front Door" intercom gets
+    the writable dimmers, and every light device carries an entity. The "Front Door" intercom gets
     no light — its ``Switch`` sub-control is no light; the intercom's own device
     belongs to its Answer button (WP-B.15), not to the light platform. That
     sub-control is unmatched (B.26's input); the circuits and masters never are,
