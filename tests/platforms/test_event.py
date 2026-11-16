@@ -88,8 +88,12 @@ LEVEL_UID: Final = f"{SHED}/level"
 NOTIFICATIONS_UID: Final = f"{FAKE_SERIAL}-loxone_notifications"
 
 
-def _row(user: str, output: int, type_id: int, stamp: str) -> dict[str, Any]:
-    """One history row in the library's documented shape (users renamed, all synthetic)."""
+def _row(user: str, output: int, type_id: int, stamp: float | str) -> dict[str, Any]:
+    """One history row in the library's documented shape (users renamed, all synthetic).
+
+    *stamp* is the documented Unix seconds (``event.md`` §3 [D p. 91]); the ISO text
+    several tests use is the library's documented fallback shape.
+    """
     return {"user": user, "output": output, "type": type_id, "ts": stamp}
 
 
@@ -100,6 +104,19 @@ NEUTRAL: Final = [_row("Guest", 5, 99, "2026-11-16 14:35:00.000")]
 TWO_NEW: Final = [
     _row("Bob", -1, 0, "2026-11-16 14:36:02.000"),  # payload order: newest first on purpose
     _row("Alice", 1, 0, "2026-11-16 14:36:01.000"),
+]
+
+#: A reader that already holds history when Home Assistant starts: the first reply after
+#: the start answers with its whole list — three entries at or before the seeded
+#: ``historyDate`` and the one tap newer than it. Entry ``ts`` is Unix **seconds**
+#: (``event.md`` §3 [D p. 91]); ``historyDate`` is milliseconds (§2 [D p. 90]).
+START_HISTORY_DATE_MS: Final = 1_763_299_900_000
+TAP_HISTORY_DATE_MS: Final = 1_763_299_925_000
+STARTUP_HISTORY: Final = [
+    _row("Bob", -1, 0, 1_763_299_840),  # older rows the start baseline already covers
+    _row("Alice", 1, 0, 1_763_299_860),
+    _row("Guest", 5, 99, 1_763_299_880),
+    _row("Alice", 1, 0, 1_763_299_925),  # the tap: the only entry newer than the baseline
 ]
 
 #: A ``Tracker`` payload: two entries, one containing the 0x14 newline marker.
@@ -431,6 +448,33 @@ async def test_two_new_entries_fire_oldest_first(
         await _answered(hass, lambda: len(watcher.types) == 2)
         assert watcher.types == ["access_granted", "access_denied"]  # 14:36:01 before 14:36:02
         assert [attrs["user"] for attrs in watcher.attributes] == ["Alice", "Bob"]
+    finally:
+        watcher.close()
+
+
+async def test_the_first_reply_after_a_start_fires_only_the_new_entry(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A real reader answers ``history`` with its whole list: the first reply after a
+    start seeds the seen set with the entries the baseline ``historyDate`` already
+    covers and fires nothing for them — one tap is exactly one event, never a burst
+    of the old history (§2 baseline rule, §3)."""
+    loxone_harness.push(HISTORY_DATE, START_HISTORY_DATE_MS)  # the reader already holds history
+    requests = _history_handler(loxone_harness.fake, STARTUP_HISTORY)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    watcher = _Fires(hass, _entity_id(hass, ACCESS_UID))
+    try:
+        assert requests() == 0  # connect: the seeded historyDate is a baseline, nothing fetched
+
+        loxone_harness.push(HISTORY_DATE, TAP_HISTORY_DATE_MS)  # one tap
+        await _answered(hass, lambda: requests() == 1)
+        await asyncio.sleep(0.2)  # the whole reply has been processed by now
+        assert requests() == 1  # one change: one request
+        assert watcher.types == ["access_granted"]  # the four-row reply: only the new row fires
+        assert watcher.attributes[0]["user"] == "Alice"
     finally:
         watcher.close()
 

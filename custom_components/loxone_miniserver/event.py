@@ -46,6 +46,7 @@ from aioloxone.controls.security import (
     NfcCodeTouch,
     Tracker,
     nfc_access_events,
+    nfc_timestamp,
     tracker_entries,
 )
 from aioloxone.controls.system import parse_notification
@@ -362,10 +363,15 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
     request for the newest value follows, however many changes arrived. An
     entry is new when its ``(ts, output, type, user)`` record was not seen
     before; new entries fire oldest first. At connect nothing is fetched and
-    nothing fires (the value is only a baseline). If the request fails or the
-    firmware answers anything that is not a history list, the entity degrades
-    to one neutral ``access`` event with no user — a signal that someone
-    authenticated, never a guess about who or how.
+    nothing fires (the value is only a baseline). A real reader answers
+    ``history`` with its **whole** list, so the first reply after a start,
+    reload or reconnect seeds the seen set: entries at or before the stamp the
+    baseline was taken at are already past (the §2 baseline rule — one tap must
+    be exactly one event, never a burst of old history), and only entries newer
+    than it fire. If the request fails or the firmware answers anything that is
+    not a history list, the entity degrades to one neutral ``access`` event
+    with no user — a signal that someone authenticated, never a guess about who
+    or how.
     """
 
     def __init__(
@@ -376,11 +382,19 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
         *,
         device_control: Control,
     ) -> None:
-        """Start with an empty seen-set; it survives reconnects so a replayed list fires nothing."""
+        """Start with an empty seen-set; the (re)start baseline becomes the first seed cut-off."""
         super().__init__(entry, control, description, device_control=device_control)
         self._seen: set[NfcAccessEvent] = set()
         self._wanted: RawValue | None = None
         self._task: asyncio.Task[None] | None = None
+        self._seed_ms: RawValue | None = None  # the ``historyDate`` the last baseline was taken at
+        self._needs_seed = True
+
+    async def async_added_to_hass(self) -> None:
+        """Seed through the base, then cut the first reply at the seeded ``historyDate``."""
+        await super().async_added_to_hass()
+        if self._armed:  # a start or an entry reload: everything up to this stamp is already past
+            self._seed_ms = self._baseline
 
     @callback
     def _on_tracked(self, raw: RawValue) -> None:
@@ -388,6 +402,9 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
         if not self._armed:
             self._baseline = raw
             self._armed = True
+            # a reconnect re-baselines: a replayed or offline-arrived entry is not announced (§2)
+            self._seed_ms = raw
+            self._needs_seed = True
             return
         if raw == self._baseline:
             return
@@ -423,6 +440,13 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
             if not entries:
                 self._fire(LoxoneEventType.ACCESS, {})  # answered, but not with a history list
                 return
+            if self._needs_seed:
+                # the reader answered with its whole history: entries the baseline stamp
+                # already covers are seeded as seen, not announced as fresh accesses (§2).
+                self._needs_seed = False
+                cutoff = nfc_timestamp(self._seed_ms)
+                if cutoff is not None:
+                    self._seen.update(entry for entry in entries if entry.ts is not None and entry.ts <= cutoff)
             new = [entry for entry in entries if entry not in self._seen]
             self._seen.update(entries)
             for entry in sorted(new, key=_oldest_first):
