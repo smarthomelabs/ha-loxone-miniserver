@@ -847,7 +847,11 @@ async def test_a_first_notification_after_a_reconnect_is_the_baseline(
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """The reconnect's replay of the notification that was already shown fires nothing (§2)."""
+    """What reaches the entity first after a reconnect is the baseline (§2): a
+    notification that landed while the socket was down is never announced as if
+    it had just arrived — the uid dedup alone would not catch that, so the new
+    uid is pushed while disconnected and its arrival after the reconnect must
+    stay silent."""
     await _set_up(hass, mock_config_entry, setup_integration)
     runtime = mock_config_entry.runtime_data
     watcher = _Fires(hass, _entity_id(hass, NOTIFICATIONS_UID))
@@ -858,13 +862,15 @@ async def test_a_first_notification_after_a_reconnect_is_the_baseline(
 
         loxone_harness.inject(Fault.DROP_TCP)
         await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+        newer = {"uid": "u2", "ts": 1763300000, "type": 10, "title": "Door", "message": "Ring", "data": {"lvl": 1}}
+        loxone_harness.push_text(NOTIFICATIONS, json.dumps(newer))  # lands while the socket is down
         await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
         await wait_until(lambda: loxone_harness.fake.connections_opened == 2)
         await asyncio.sleep(0.2)
-        assert len(watcher.types) == 1  # the replay of u1 is a baseline
+        assert len(watcher.types) == 1  # what arrives first after the reconnect is the baseline
 
-        newer = {"uid": "u2", "ts": 1763300000, "type": 10, "title": "Door", "message": "Ring", "data": {"lvl": 1}}
-        loxone_harness.push_text(NOTIFICATIONS, json.dumps(newer))
+        third = {"uid": "u3", "ts": 1763300050, "type": 10, "title": "Boot", "message": "Back", "data": {"lvl": 1}}
+        loxone_harness.push_text(NOTIFICATIONS, json.dumps(third))  # a genuinely new one does fire
         await _answered(hass, lambda: len(watcher.types) == 2)
     finally:
         watcher.close()
