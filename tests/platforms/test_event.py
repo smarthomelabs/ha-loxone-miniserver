@@ -728,6 +728,31 @@ async def test_press_fires_on_the_rising_edge_only(
         watcher.close()
 
 
+async def test_press_baselines_a_button_held_when_home_assistant_starts(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The baseline rule per entity (§2): the first value after setup fires nothing, a
+    repeated value fires nothing — and the next real edge still fires."""
+    loxone_harness.push(BUTTON_ACTIVE, 1.0)  # the button is already held when the integration starts
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _enable(hass, mock_config_entry, PRESS_UID)
+    watcher = _Fires(hass, _entity_id(hass, PRESS_UID))
+    try:
+        assert _state(hass, PRESS_UID).state == STATE_UNKNOWN  # the held value is the baseline, not a press
+        loxone_harness.push(BUTTON_ACTIVE, 1.0)  # a repeated value: nothing
+        await asyncio.sleep(0.2)
+        assert watcher.types == []
+        loxone_harness.push(BUTTON_ACTIVE, 0.0)
+        loxone_harness.push(BUTTON_ACTIVE, 1.0)  # the next real edge fires
+        await _answered(hass, lambda: len(watcher.types) == 1)
+        assert watcher.types == ["press"]
+    finally:
+        watcher.close()
+
+
 # ------------------------------------------------------------------- §1/§2 tracker
 
 
@@ -767,6 +792,30 @@ async def test_tracker_entries_fire_per_new_line_and_deduplicate(
         watcher.close()
 
 
+async def test_tracker_baselines_the_list_it_already_holds(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The baseline rule per entity (§2): a tracker list the payload already holds at setup
+    fires nothing, a repeated payload fires nothing — the next new line still does."""
+    loxone_harness.push_text(LOG_ENTRIES, TRACKER_ONE)  # the list the tracker already holds at start
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _enable(hass, mock_config_entry, ENTRIES_UID)
+    watcher = _Fires(hass, _entity_id(hass, ENTRIES_UID))
+    try:
+        assert _state(hass, ENTRIES_UID).state == STATE_UNKNOWN  # the held list is the baseline, not an entry
+        loxone_harness.push_text(LOG_ENTRIES, TRACKER_ONE)  # the same list again: nothing
+        await asyncio.sleep(0.2)
+        assert watcher.types == []
+        loxone_harness.push_text(LOG_ENTRIES, f"{TRACKER_ONE}|TNT arrived")  # one genuinely new line
+        await _answered(hass, lambda: len(watcher.types) == 1)
+        assert watcher.attributes[0]["entry"] == "TNT arrived"
+    finally:
+        watcher.close()
+
+
 # ------------------------------------------------------------------- §1/§2 alarm
 
 
@@ -801,6 +850,30 @@ async def test_alarm_level_fires_number_and_cleared_on_transitions(
         loxone_harness.push(LEVEL, 0.0)  # already clear
         await asyncio.sleep(0.2)
         assert len(watcher.types) == 2
+    finally:
+        watcher.close()
+
+
+async def test_alarm_baselines_a_level_already_raised_at_start(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The baseline rule per entity (§2): a level the alarm already holds at setup fires
+    nothing, a repeated level fires nothing — and the witness is the edge *from* the
+    seeded baseline: back down to ``0`` is the ``cleared`` event."""
+    loxone_harness.push(LEVEL, 2.0)  # acoustic (level 2 [D p. 28]) already going off when the integration starts
+    await _set_up(hass, mock_config_entry, setup_integration)
+    watcher = _Fires(hass, _entity_id(hass, LEVEL_UID))
+    try:
+        assert _state(hass, LEVEL_UID).state == STATE_UNKNOWN  # the held level is the baseline, not an alarm
+        loxone_harness.push(LEVEL, 2.0)  # a repeated level: nothing
+        await asyncio.sleep(0.2)
+        assert watcher.types == []
+        loxone_harness.push(LEVEL, 0.0)  # down from the seeded baseline: that is the cleared edge
+        await _answered(hass, lambda: len(watcher.types) == 1)
+        assert watcher.types == ["cleared"]
     finally:
         watcher.close()
 
