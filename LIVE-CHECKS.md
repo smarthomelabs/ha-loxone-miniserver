@@ -419,7 +419,8 @@ everywhere.
   merge: tap a tag or
   enter a code once and check exactly one `access_granted`/`access_denied` event
   appears with at most a `user` attribute, `codeDate` edits in the app fire nothing,
-  and a Home Assistant restart produces no event (`LC-A.10-4` of the event plan).
+  a Home Assistant restart produces no event, and the **first tap after that restart**
+  fires exactly one event, never the reader's older history (`LC-A.10-4` of the event plan).
 - **Result:** open.
 
 ### F#22. light: LightsceneRGB colour authority, write commands and scene shape (WP-6.10, PS-27)

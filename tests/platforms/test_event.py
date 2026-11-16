@@ -548,6 +548,28 @@ async def test_the_first_reply_after_a_start_fires_only_the_new_entry(
         watcher.close()
 
 
+async def test_unreadable_stamps_in_the_first_reply_are_seeded_not_fired(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Old rows whose ``ts`` the library cannot read are seeded with the first reply:
+    an unread stamp format must never turn one tap into a burst of the history (§2)."""
+    loxone_harness.push(HISTORY_DATE, START_HISTORY_DATE_MS)
+    history = [_row("Bob", -1, 0, "not a stamp"), _row("Guest", 5, 99, "not a stamp"), STARTUP_HISTORY[-1]]
+    requests = _history_handler(loxone_harness.fake, history)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    watcher = _Fires(hass, _entity_id(hass, ACCESS_UID))
+    try:
+        loxone_harness.push(HISTORY_DATE, TAP_HISTORY_DATE_MS)
+        await _answered(hass, lambda: requests() == 1)
+        await asyncio.sleep(0.2)
+        assert watcher.types == ["access_granted"]
+    finally:
+        watcher.close()
+
+
 async def test_entries_already_seen_are_silent(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,

@@ -488,9 +488,12 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
                 # the reader answered with its whole history: entries the baseline stamp
                 # already covers are seeded as seen, not announced as fresh accesses (§2).
                 self._needs_seed = False
+                # a row whose stamp cannot be read cannot be proven newer than the
+                # baseline: it is seeded too, so an unread stamp format loses at most
+                # one event instead of replaying the whole history.
                 cutoff = nfc_timestamp(self._seed_ms)
                 if cutoff is not None:
-                    self._seen.update(entry for entry in entries if entry.ts is not None and entry.ts <= cutoff)
+                    self._seen.update(entry for entry in entries if entry.ts is None or entry.ts <= cutoff)
             new = [entry for entry in entries if entry not in self._seen]
             self._seen.update(entries)
             for entry in sorted(new, key=_oldest_first):

@@ -311,7 +311,7 @@ revert).
 
 | # | Finding → change | Commit | Witness that fails |
 |---|---|---|---|
-| 1 | One tap burst after a start: the whole first `history` reply was announced → seed the seen set from the baseline `historyDate` the reader already covers | `ee8784f` | `test_the_first_reply_after_a_start_fires_only_the_new_entry` vs `event.py@655464c`: `test_event.py:545: AssertionError: assert ['access_deni...cess_granted'] == ['access_granted']` (five events instead of one) |
+| 1 | One tap burst after a start: the whole first `history` reply was announced → seed the seen set from the baseline `historyDate` the reader already covers | `ee8784f` | `test_the_first_reply_after_a_start_fires_only_the_new_entry` vs `event.py@655464c`: `test_event.py:545: AssertionError: assert ['access_deni...cess_granted'] == ['access_granted']` (four events instead of one; corrected at merge) |
 | 2 | A structure reload unarmed, so the next real edge was swallowed → re-seed the baseline from the held value; unarm only when it does not decode | `dc1d69f` | `test_start_reconnect_and_structure_reload_baseline_and_fire_nothing` vs `event.py@ee8784f`: `TimeoutError` in `_answered` at `test_event.py:383` (1 failed) — the ring after the reload never arrives |
 | 3 | A valid empty `[]` history answer fired the neutral event → `_reply_is_history_list` separates shape from content (shape check only; `nfc_access_events` stays the one row reader) | `669be51` | `test_an_empty_history_reply_fires_nothing` vs `event.py@dc1d69f`: `test_event.py:683: AssertionError: assert ['access'] == []` |
 | 4 | Credential channels under-pinned: the row `description` (may echo a code), `nfcLearnResult` and the raw key names had no witnesses | `23d2390` | `test_nfc_credentials_reach_no_channel` with a temporary `_LOGGER.debug("NFC history reply: %s", result.value)` at the fetch site: `test_event.py:734: AssertionError: SYNTHETIC-CODE-0000 — assert not ['NFC history reply: [{"user": "Alice", …, "description": "code SYNTHETIC-CODE-0000"}]']` |
@@ -338,8 +338,9 @@ Notes, disclosed:
 - The seeded-on-add body (`event.py:303-304`) and the NFC reload seed
   (`:431`) still show as uncovered: in these tests the state table arrives
   after entity add, so arming goes through the behaviourally identical
-  first-value branch. Removing the seed is killed by the round-1 proof and by
-  the item-1/2/3 runs above; the lines stay as recorded defensive residue.
+  first-value branch. Removing these two seed spots fails no test (review round 2, M3; the earlier
+  sentence here claimed otherwise and was corrected at merge); the lines stay as
+  defensive residue for a start where the state table arrives before the entity.
 
 Verification on the final tree (`ee8784f..96d2081`), each line copied from the
 run:
@@ -358,3 +359,16 @@ run:
 | floor row `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `941 passed, 11 skipped, 8 warnings in 144.28s (0:02:24)` |
 
 Nothing was pushed; the branch `wp/B.16-event` stays local for the owner.
+
+## 10. Integrator changes at merge (review round 2)
+
+- M1: history rows whose `ts` the library cannot read are seeded with the first
+  reply after a start when the baseline `historyDate` is readable, so an unread stamp
+  format loses at most one event instead of replaying the history.
+  Test `test_unreadable_stamps_in_the_first_reply_are_seeded_not_fired`; without the
+  fix it fails with `AssertionError: assert ['access_deni...cess_granted'] == ['access_granted']`.
+- LIVE-CHECKS `F#21`: the owner step now includes "the first tap after a restart
+  fires exactly one event".
+- Left open, as reviewed: M2 (an unreadable value held at a reload forgets the last
+  good baseline: it can lose an event, never invent one), N3 (a non-empty history
+  with no readable row is silent).
