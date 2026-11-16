@@ -239,6 +239,16 @@ everywhere.
   previous list (`sensor.LoxoneTrackerSensor`). No JSON branch of its own. Owner, after
   merge (read-only): push or wait for one tracker entry and compare the sensor's
   `entries` attribute with the app's list, line by line.
+- **WP-B.16 (2026-11-16), event half:** the `<uuidAction>/entries` event entity (new
+  id, disabled by default) fires one `entry` event per line that was not in the
+  previous payload, deduplicated across the whole session, nothing at connect or
+  reconnect (the first payload is a baseline). [I] The *order the lines fire in* is
+  the payload order, oldest line first, because nothing documents how a real
+  firmware orders a multi-line push. Owner, after merge: with the entity enabled,
+  let two entries land in one push (e.g. two sensors of one `Alarm` trigger together)
+  and check the automation trace shows one event per new line, oldest first, and no
+  re-fire of lines the sensor already listed before the connection dropped. This is
+  `LC-A.10-5` of the event plan; see `WP-B.16` below for the alarm-level entry.
 - **Result:** open.
 
 ### F#17. intercom: outputs, doorbell and mute (WP-6.3, #466)
@@ -287,6 +297,12 @@ everywhere.
   step (c) is testable too. The doorbell event half is WP-B.16. Step (e), the legacy
   output switches, is not this package: those records are the takeover's "not
   continued" case (`storage-layout.md` §3a, `takeover_review`, WP-C.3).
+- **WP-B.16 (2026-11-16), doorbell half:** the `Doorbell` event entity ships on every
+  `Intercom`/`IntercomV2` with a `bell` state (`<uuidAction>/bell`, frozen takeover id,
+  `storage-layout.md` §3). It fires `ring` on the `0 → 1` edge of `bell` only — a level
+  replay, a reconnect or a structure redeploy fires nothing — through the library's
+  `bell_active` decode; `doorbell_rang()` does not exist upstream, so the edge lives in
+  the entity. Step (b) above is therefore testable as built. Step (c) is unchanged.
 - **Result:** open.
 
 ### F#18. button: `UpDownDigital` rocker on-press semantics (WP-6.6, PS-26)
@@ -379,6 +395,19 @@ everywhere.
   date text; `lastuser` is the reader's unnamed main sensor. Owner, after merge
   (read-only): authenticate once at a reader and check that "Last access" shows that
   minute in 2026 (not 2065, not 1970) and "Codes last changed" does not move.
+- **WP-B.16 (2026-11-16), event half:** the auth-event trigger as built is **not** a
+  `codeDate` change — the `<uuidAction>/access` event entity (new id) watches
+  `historyDate` and fetches the history once per change through the library's
+  `history_command()`; a `codeDate` change (codes edited) fires nothing, and nothing
+  is fetched or fired at connect (the first value is a baseline). Doubt (2) is
+  therefore answered in the opposite direction: the initial push after (re)connecting
+  fires no event. A refused or non-list reply degrades to one neutral `access` event
+  with no user. Credential enforcement now has a test
+  (`test_nfc_credentials_reach_no_channel`: `lastcode`/`lasttag`/`lastid`/`events`
+  reach no state, attribute, event or snapshot). Owner, after merge: tap a tag or
+  enter a code once and check exactly one `access_granted`/`access_denied` event
+  appears with at most a `user` attribute, `codeDate` edits in the app fire nothing,
+  and a Home Assistant restart produces no event (`LC-A.10-4` of the event plan).
 - **Result:** open.
 
 ### F#22. light: LightsceneRGB colour authority, write commands and scene shape (WP-6.10, PS-27)
@@ -2294,4 +2323,68 @@ Rows this package builds on, none of which it resolves:
 - **Why it matters:** a smoke alarm the owner cannot mute from Home Assistant for
   want of one capability bit nobody confirmed is the worst possible direction for
   this feature to fail; the reverse error is one dead button.
+- **Result:** open.
+
+## WP-B.16 — event
+
+### LC-B.16-1. event: alarm level — does the `level` stream exist, and what values does it take?
+
+- **Blocking:** no (the alarm binary sensors and the arm buttons already carry the
+  usable signal; this entity adds the numeric level events). Owned by: WP-B.16.
+- **Settles:** whether the `<uuidAction>/level` event entity (new id) sees a real
+  stream on the owner's firmware, and which numeric levels a real `Alarm` reports —
+  `docs/spec/entities/event.md` §1 and §6.
+- **The doubt:** [I] the library's typed `Alarm` control exposes no typed level
+  property, so the entity reads the raw state *name* `level` behind the named
+  `alarm_level` decode helper (numbers pass, anything else is no information). The
+  event table fires `alarm` with the level as event attribute on `0 → n` and
+  `cleared` on `n → 0`. Nothing observed proves a real firmware streams a state
+  called `level` on an `Alarm`, nor which values it takes (the spec's table lists
+  0–6: 0 unarmed, 1 arm-home…); if the state is absent the entity simply stays
+  unknown and fires nothing — safe, but the events then do not exist.
+- **Observe first (read-only):** on an `Alarm` block in the debug log, list the state
+  names it actually pushes on arm and alarm transitions; compare with `level`.
+- **Test (owner runs it):** enable the entity, arm the alarm to one level and
+  trigger it: exactly one `alarm` event with that numeric level in its data, and one
+  `cleared` when it is unarmed again — no events while nothing changes and none after
+  a restart or reconnect.
+- **Pass:** one `alarm` per arm/alarm transition with the level the app shows, and
+  one `cleared` on unarmed → the raw-name read stands and the value table in the
+  spec is confirmed.
+- **Fail:** no `level` stream at all (entity forever unknown) → find the real state
+  name or the status-word bit in the library's typed `Alarm` control and read the
+  level through that typed property; another value range → fix the spec table, the
+  entity only forwards numbers.
+- **Why it matters:** level-based automations (only react above level 2) are the
+  documented use; an entity that never fires is worse than none only if the owner
+  trusts it to exist.
+- **Result:** open.
+
+### LC-B.16-2. event: pushbutton — is there ever a real `release`, and does a held press repeat?
+
+- **Blocking:** no (a missing `release` is a missing nicety, never a wrong state).
+  Owned by: WP-B.16.
+- **Settles:** whether the `<uuidAction>/press` event entity (new id, disabled by
+  default) should ever grow a `release` event type — `docs/spec/entities/event.md`
+  §1 and §2.
+- **The doubt:** [I] the entity fires `press` on the `active` `0 → 1` edge only. The
+  spec leaves a `release` type (`1 → 0`) open; without hardware proof a `release`
+  would fire for controls that never end their press visibly (self-reverting inputs),
+  and a *held* pushbutton — one long `1` — must be one event, not a repeat. Related:
+  whether a held or twice-pressed intercom bell re-triggers is `LC-R.5a-1` (still
+  open), and a plain `Pushbutton` behaves the same way for all its consumers.
+- **Observe first (read-only):** with the entity enabled, watch the debug stream of a
+  wired pushbutton input while pressing briefly, holding for ~10 s, and pressing
+  twice quickly.
+- **Test (owner runs it):** count the `press` events in the entity's event history
+  for those three actions.
+- **Pass:** exactly one `press` for the short press, one for the hold, two for the
+  double press → the edge rule stands as built and `release` stays out.
+- **Fail:** a hold repeats events (firmware re-pushes with a changing value) → dedup
+  the level in the edge helper; a hold that should be two actions gives one → the
+  input hardware, not this entity, decides, and the automation must use
+  `binary_sensor` state instead; owners wanting press-and-hold semantics ask for a
+  `release` type here first.
+- **Why it matters:** press events feed gesture automations; a phantom `release` or a
+  firehose on a held input turns the chatty-entity-by-default guard off again.
 - **Result:** open.
