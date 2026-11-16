@@ -239,16 +239,21 @@ everywhere.
   previous list (`sensor.LoxoneTrackerSensor`). No JSON branch of its own. Owner, after
   merge (read-only): push or wait for one tracker entry and compare the sensor's
   `entries` attribute with the app's list, line by line.
-- **WP-B.16 (2026-11-16), event half:** the `<uuidAction>/entries` event entity (new
-  id, disabled by default) fires one `entry` event per line that was not in the
-  previous payload, deduplicated across the whole session, nothing at connect or
-  reconnect (the first payload is a baseline). [I] The *order the lines fire in* is
-  the payload order, oldest line first, because nothing documents how a real
-  firmware orders a multi-line push. Owner, after merge: with the entity enabled,
-  let two entries land in one push (e.g. two sensors of one `Alarm` trigger together)
-  and check the automation trace shows one event per new line, oldest first, and no
-  re-fire of lines the sensor already listed before the connection dropped. This is
-  `LC-A.10-5` of the event plan; see `WP-B.16` below for the alarm-level entry.
+- **WP-B.16 (2026-11-16), event half; corrected 2026-11-16 after review round 1:**
+  the `<uuidAction>/entries` event entity (new id, disabled by default) fires one
+  `entry` event per line that was not in the *previous payload* — the diff is
+  against the previous payload only, so a line that left the list can fire again
+  when it comes back — and nothing at connect or reconnect (the first payload is
+  a baseline). The emission keeps the delivered payload order; the code performs
+  no sort (tracker lines carry no timestamp), so `event.md` §2's "oldest first"
+  is the [I] expectation this check settles, not a rule the code enforces:
+  whether a real firmware orders a multi-line push oldest first. Owner, after
+  merge: with the entity enabled, let two entries land in one push (e.g. two
+  sensors of one `Alarm` trigger together) and check the automation trace shows
+  one event per line that was not in the payload before it, in the order the
+  payload delivered them, and no re-fire of lines the tracker already listed
+  before the connection dropped. This is `LC-A.10-5` of the event plan; see
+  `WP-B.16` below for the alarm-level entry.
 - **Result:** open.
 
 ### F#17. intercom: outputs, doorbell and mute (WP-6.3, #466)
@@ -402,9 +407,16 @@ everywhere.
   is fetched or fired at connect (the first value is a baseline). Doubt (2) is
   therefore answered in the opposite direction: the initial push after (re)connecting
   fires no event. A refused or non-list reply degrades to one neutral `access` event
-  with no user. Credential enforcement now has a test
-  (`test_nfc_credentials_reach_no_channel`: `lastcode`/`lasttag`/`lastid`/`events`
-  reach no state, attribute, event or snapshot). Owner, after merge: tap a tag or
+  with no user (a valid but empty `[]` reply fires nothing). Credential enforcement
+  now has a test (`test_nfc_credentials_reach_no_channel`: it pushes `lastcode`,
+  `lasttag`, `events`, `lastid` and `nfcLearnResult`, and every history reply's rows
+  carry an obviously synthetic code in the `description` field a real reader fills
+  with installer echo; what the test checks is that none of these appears in any
+  entity's state or attributes, any bus event, any captured log record, or this
+  module's checked-in `.ambr` snapshot artifact — `test_snapshot` pins every entity's
+  registry entry, state and attributes against that artifact, so a leak could not
+  survive `--snapshot-update` either. It does not exercise diagnostics.) Owner, after
+  merge: tap a tag or
   enter a code once and check exactly one `access_granted`/`access_denied` event
   appears with at most a `user` attribute, `codeDate` edits in the app fire nothing,
   and a Home Assistant restart produces no event (`LC-A.10-4` of the event plan).
@@ -2329,8 +2341,9 @@ Rows this package builds on, none of which it resolves:
 
 ### LC-B.16-1. event: alarm level — does the `level` stream exist, and what values does it take?
 
-- **Blocking:** no (the alarm binary sensors and the arm buttons already carry the
-  usable signal; this entity adds the numeric level events). Owned by: WP-B.16.
+- **Blocking:** no (nothing else carries the alarm's numeric signal today: B.15 ships
+  only the *Acknowledge* button on an `Alarm` and arming itself is B.20; this entity
+  adds the level events). Owned by: WP-B.16.
 - **Settles:** whether the `<uuidAction>/level` event entity (new id) sees a real
   stream on the owner's firmware, and which numeric levels a real `Alarm` reports —
   `docs/spec/entities/event.md` §1 and §6.
@@ -2339,8 +2352,13 @@ Rows this package builds on, none of which it resolves:
   `alarm_level` decode helper (numbers pass, anything else is no information). The
   event table fires `alarm` with the level as event attribute on `0 → n` and
   `cleared` on `n → 0`. Nothing observed proves a real firmware streams a state
-  called `level` on an `Alarm`, nor which values it takes (the spec's table lists
-  0–6: 0 unarmed, 1 arm-home…); if the state is absent the entity simply stays
+  called `level` on an `Alarm`, nor which values it takes: `event.md` §2 lists the
+  six documented level ids — "1 silent, 2 acoustic, 3 optical, 4 internal, 5
+  external, 6 remote [D] p. 28" — with `0` the resting value that a rise from is
+  the `alarm` edge (§2), and the library's table reads the same: "`level` /
+  `nextLevel` — 1 Silent, 2 Acoustic, 3 Optical, 4 Internal, 5 External, 6 Remote"
+  ([D §Alarm 1055-1062, 1078-1085], `docs/spec/controls/access-security.md`); if
+  the state is absent the entity simply stays
   unknown and fires nothing — safe, but the events then do not exist.
 - **Observe first (read-only):** on an `Alarm` block in the debug log, list the state
   names it actually pushes on arm and alarm transitions; compare with `level`.

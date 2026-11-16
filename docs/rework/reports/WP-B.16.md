@@ -22,8 +22,8 @@ is the library's `history_command()` sent through `session.command()`.
 |---|---|
 | `custom_components/loxone_miniserver/event.py` | the delivered platform: `PARALLEL_UPDATES = 0`, five `SCHEMAS` rows + `extra_entities()` for the hub notifications event; one `LoxoneEventEntity` whose description carries `edge_fn(previous, current) -> [(type, attrs)]`; baseline machinery (seed on add, unarm on connection loss, first value after a (re)connect baselines and fires nothing); named pure edge rules `ring_edge`, `press_edge`, `tracker_edges`, `alarm_level_edges`, and `nfc_access_event_type`; `LoxoneNfcAccessEvent` (one `history` fetch per `historyDate` change, supersede-and-refetch for a newer change, neutral `access` degradation, `_seen` survives reconnects); `LoxoneNotificationEvent` (uid dedup, first list is a baseline); credential states are never in any `state_keys`, so they are not even subscribed to |
 | `strings/en/event.json`, `icons/event.json` (+ generated `strings.json`, `translations/en.json`, `icons.json`) | names *Doorbell*, *Access*, *Press*, *Entries*, *Alarm*, *Notifications*; `event_type` attribute-state translations for all ten event types plus the alarm `level` attribute states (1 *Silent* … 6 *Remote*, the documented table — unknown values render raw); icons for all six translation keys |
-| `tests/platforms/test_event.py`, `tests/platforms/snapshots/test_event.ambr` | 28 tests on the real `hass` fixture + fake Miniserver; 16 snapshot records (enabled and disabled-by-default registry entries, states all `unknown`) |
-| `tests/fixtures/controls/B.16.json` | synthetic overlay, `e0xx…e6xx` family: `Intercom` + `IntercomV2` with `bell`, `NfcCodeTouch` with `historyDate`/`codeDate`/credential states, plain `Pushbutton`, two `Tracker`s, `Alarm` with `level`, notifications global state |
+| `tests/platforms/test_event.py`, `tests/platforms/snapshots/test_event.ambr` | 33 tests on the real `hass` fixture + fake Miniserver (round 2); 16 snapshot records (enabled and disabled-by-default registry entries, states all `unknown`) |
+| `tests/fixtures/controls/B.16.json` | synthetic overlay, `e0xx…e5xx` family: `IntercomV2` and `Intercom` with `bell`, `NfcCodeTouch` with `historyDate`/`codeDate`/`deviceState`/`lastuser`, plain `Pushbutton` plus a type-511 scene `Pushbutton`, one `Tracker`, `Alarm` with `level`; the reader's five credential states and the `notifications` global state are **not** in the fixture — the test code adds them in `_document` / pushes them (`test_event.py`) |
 | `tests/parity/pending/event.txt` | deleted: the frozen `/bell` record is produced |
 | `tests/registry/test_registry.py`, `tests/registry/dummy.py` | `event.SCHEMAS` joins the delivered-rows assertion and the dummy blanking |
 | `scripts/gen_entity_names.py`, `tests/snapshots/entity_names.json` | five new-id generation rules (press and entries marked `enabled=False`, the hub record inside the notifications block) and five new oracle records |
@@ -60,7 +60,10 @@ Events are edges, never levels. `async_added_to_hass` seeds the current value
 as baseline without firing; a lost connection unarms every event entity, so
 the first value after a reconnect is a baseline too (the fake replays full
 state tables on each connect, which is what the reconnect tests exploit); a
-structure reload re-baselines from the new table. `Code 200` and pushes never
+structure reload re-seeds the baseline from the value the entity holds — the
+library re-checks the structure on the same socket without replaying the
+tables, so the held value **is** the current one (round 2; the round 1 unarm
+swallowed the next real edge). `Code 200` and pushes never
 set a state: the entity's state is Home Assistant's own last-fired-event
 timestamp, `unknown` before the first event. Firing calls the core
 `_trigger_event` **and** `async_write_ha_state` (`_fire()`): in 2026.11 the
@@ -78,7 +81,8 @@ produced —
 
 | Record | Shape |
 |---|---|
-| `…b001/bell` → `event.hallway_front_door_intercom_doorbell` | frozen takeover id, "Doorbell" |
+| `…a001/bell` → `event.hallway_front_door_intercom_doorbell` | frozen takeover id, "Doorbell" (`IntercomV2`) |
+| `…b501/bell` → `event.hallway_old_intercom_doorbell` | frozen takeover id, "Doorbell" (`Intercom`) |
 
 The five new ids, each byte-tested in `tests/test_unique_ids.py` and each with
 its `storage-layout.md` §3 New-ids row already registered in `unique_ids.py`
@@ -223,15 +227,19 @@ After every revert the touched test passed and `git status` was clean.
    line.
 3. Let two entries land as close together as possible (e.g. trigger two
    sensors of one alarm at once): check the automation trace — either one
-   push with two events or two pushes with one event each, but every new line
-   exactly once, **in the order the lines arrive oldest first**; re-sent
-   lines never repeat.
+   push with two events or two pushes with one event each, but every line
+   that was not in the payload before it fires exactly once, **in the order
+   the payload delivered it** (`tracker_edges` keeps the delivered order and
+   diffs against the previous payload only — whether that order is
+   oldest-first is what this step answers); re-sent lines never repeat.
 4. Reload the integration entry and repeat step 2: no re-fire of the old
    lines.
-   Pass: one event per new line, order oldest-first, no duplicates across the
-   reload. Fail: order wrong, lines split differently than the app shows them,
-   or a duplicate → record the raw payload in the `F#17` tracker row; the fix
-   is the order rule in `tracker_edges` (one place).
+   Pass: one event per line not in the previous payload, in the delivered
+   order, no duplicates across the reload. Fail: lines split differently than
+   the app shows them, a duplicate within one payload, or an order that is
+   never oldest-first when you know the landing order → record the raw payload
+   in the `F#17` tracker row; the fix is the order rule in `tracker_edges`
+   (one place).
 
 ## 8. Deviations and notes for later packages
 

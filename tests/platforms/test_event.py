@@ -835,7 +835,7 @@ async def test_alarm_level_fires_number_and_cleared_on_transitions(
         assert watcher.types == ["alarm"]
         assert watcher.attributes[0]["level"] == 2
 
-        loxone_harness.push(LEVEL, 5.0)  # outside → inside: still one intrusion
+        loxone_harness.push(LEVEL, 5.0)  # acoustic → external (the documented ids [D p. 28]): still one intrusion
         await asyncio.sleep(0.2)
         assert len(watcher.types) == 1
 

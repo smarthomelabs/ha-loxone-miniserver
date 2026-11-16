@@ -264,7 +264,7 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `loxone_nfc_auth` bus event; the opt-in legacy shim is WP-C.6. A `Tracker` grows
   an *Entries* event with one `entry` event per new line (`F#17`, `LC-A.10-5`) and
   a `Pushbutton` — every one that is not a scene, intercom outputs included — a *Press* event; both are disabled by default because they
-  are chatty. An `Alarm` grows an *Alarm level* event (`alarm` with the level, and
+  are chatty. An `Alarm` grows an *Alarm* event (`alarm` with the level, and
   `cleared`; `LC-B.16-1`), and the connection itself a hub *Notifications* event
   that fires once per new notification with its title, message and level and treats
   the first list after a connect as a baseline. No event entity assumes a state
