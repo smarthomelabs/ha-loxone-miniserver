@@ -24,6 +24,8 @@ OUTDOOR_TEMPERATURE = "00000000-0000-0000-0000000000003001"
 HOUSE_STATUS = "00000000-0000-0000-0000000000006001"
 #: The fixture house's ``InfoOnlyDigital`` (WP-B.13's row matches it).
 FRONT_DOOR_CONTACT = "00000000-0000-0000-0000000000004001"
+#: The fixture house's top-level ``Pushbutton`` (WP-B.15's row matches it).
+PUSH_BUTTON = "00000000-0000-0000-0000000000005001"
 
 if TYPE_CHECKING:
     from tests.conftest import Loxapp3With
@@ -78,10 +80,11 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
     Each platform package adds its module here as it fills ``SCHEMAS``; a control
     no row matches is still reported as unmatched (B.26's input).
     """
-    from custom_components.loxone_miniserver import binary_sensor, climate, cover, fan, light, sensor, switch
+    from custom_components.loxone_miniserver import binary_sensor, button, climate, cover, fan, light, sensor, switch
 
     assert registry.all_schemas() == (
         binary_sensor.SCHEMAS
+        + button.SCHEMAS
         + climate.SCHEMAS
         + cover.SCHEMAS
         + fan.SCHEMAS
@@ -97,13 +100,16 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
     sensors = {OUTDOOR_TEMPERATURE, HOUSE_STATUS}
     # the house's virtual digital state (WP-B.13)
     digital = {FRONT_DOOR_CONTACT}
+    # the house's top-level push button (WP-B.15): the ``InfoOnlyAnalog``/``TextState`` sensors and the
+    # ``InfoOnlyDigital`` binary sensor already cover the other virtual states; the push button is its own
+    button_pushbutton = {PUSH_BUTTON}
     matched = {
         control.uuid
         for control in structure.all_controls.values()
         if registry.schemas_for(control, parent=registry.parent_of(control, structure))
     }
-    assert matched == lights | switches | sensors | digital
-    assert not (lights | switches | sensors | digital) & {
+    assert matched == lights | switches | sensors | digital | button_pushbutton
+    assert not (lights | switches | sensors | digital | button_pushbutton) & {
         control.uuid for control in registry.unmatched_controls(structure)
     }
 

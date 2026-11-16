@@ -230,10 +230,11 @@ async def test_devices_entities_and_unmatched_follow_one_plan(
     """Devices, entities and the unmatched list agree with each other and with the option (F1).
 
     Either way: the light devices are exactly the controllers, the lightscene and
-    the writable dimmers, and no device is empty — the "Front Door" intercom,
-    whose ``Switch`` sub-control is no light, gets none. That sub-control is
-    unmatched (B.26's input); the circuits and masters never are, whatever the
-    option says: they are supported.
+    the writable dimmers, and no device is empty. The "Front Door" intercom gets
+    no light — its ``Switch`` sub-control is no light; the intercom's own device
+    belongs to its Answer button (WP-B.15), not to the light platform. That
+    sub-control is unmatched (B.26's input); the circuits and masters never are,
+    whatever the option says: they are supported.
     """
     await _set_up(hass, mock_config_entry, setup_integration, options)
     runtime = mock_config_entry.runtime_data
@@ -248,7 +249,8 @@ async def test_devices_entities_and_unmatched_follow_one_plan(
     light_owners = {control.uuid_action for control in device_controls(runtime.plan.for_platform(Platform.LIGHT))}
     assert light_owners == LIGHT_DEVICES
     assert light_owners <= set(devices)
-    assert FRONT_DOOR not in devices
+    assert FRONT_DOOR not in light_owners  # the intercom device belongs to its Answer button, not to a light
+    assert FRONT_DOOR in devices
     assert all(er.async_entries_for_device(entities, devices[owner].id) for owner in light_owners)
     assert {control.uuid_action for control in runtime.plan.device_controls()} == set(devices)
     assert FRONT_DOOR_LIGHT in unmatched

@@ -1,5 +1,28 @@
 {
   "entity": {
+    "button": {
+      "acknowledge_alarm": {
+        "default": "mdi:shield-check"
+      },
+      "acknowledge_filter": {
+        "default": "mdi:air-filter"
+      },
+      "answer": {
+        "default": "mdi:phone-in-talk"
+      },
+      "confirm_smoke_alarm": {
+        "default": "mdi:check-circle"
+      },
+      "down": {
+        "default": "mdi:arrow-down"
+      },
+      "mute_smoke_alarm": {
+        "default": "mdi:volume-off"
+      },
+      "up": {
+        "default": "mdi:arrow-up"
+      }
+    },
     "climate": {
       "room_controller": {
         "state_attributes": {
