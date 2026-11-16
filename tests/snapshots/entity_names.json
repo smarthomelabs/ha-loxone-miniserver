@@ -214,6 +214,16 @@
     },
     {
       "domain": "event",
+      "unique_id": "00000000-0000-0000-0000000000005001/press",
+      "entity_id": "event.hallway_hallway_button_press",
+      "has_entity_name": true,
+      "original_name": "Press",
+      "disabled_by_default": true,
+      "device_model": "Pushbutton",
+      "source": "event.md §1, §5; storage-layout.md §3 /press (new id)"
+    },
+    {
+      "domain": "event",
       "unique_id": "00000000-0000-0000-000000000000a001/bell",
       "entity_id": "event.hallway_front_door_intercom_doorbell",
       "has_entity_name": true,
@@ -224,6 +234,26 @@
     },
     {
       "domain": "event",
+      "unique_id": "00000000-0000-0000-000000000000a501/access",
+      "entity_id": "event.hallway_entrance_keypad_access",
+      "has_entity_name": true,
+      "original_name": "Access",
+      "disabled_by_default": false,
+      "device_model": "NfcCodeTouch",
+      "source": "event.md §1, §3; storage-layout.md §3 /access (new id)"
+    },
+    {
+      "domain": "event",
+      "unique_id": "00000000-0000-0000-000000000000ad01/level",
+      "entity_id": "event.hallway_house_alarm_alarm",
+      "has_entity_name": true,
+      "original_name": "Alarm",
+      "disabled_by_default": false,
+      "device_model": "Alarm",
+      "source": "event.md §1, §5 (level stream: event.md §6, LC-B.16-1); storage-layout.md §3 /level (new id)"
+    },
+    {
+      "domain": "event",
       "unique_id": "00000000-0000-0000-000000000000b501/bell",
       "entity_id": "event.hallway_old_intercom_doorbell",
       "has_entity_name": true,
@@ -231,6 +261,26 @@
       "disabled_by_default": false,
       "device_model": "Intercom",
       "source": "event.md §1 Intercom doorbell; storage-layout.md §3 /bell"
+    },
+    {
+      "domain": "event",
+      "unique_id": "00000000-0000-0000-000000000000ba01/entries",
+      "entity_id": "event.hallway_event_log_entries",
+      "has_entity_name": true,
+      "original_name": "Entries",
+      "disabled_by_default": true,
+      "device_model": "Tracker",
+      "source": "event.md §1, §5; storage-layout.md §3 /entries (new id)"
+    },
+    {
+      "domain": "event",
+      "unique_id": "504F94000001-loxone_notifications",
+      "entity_id": "event.test_miniserver_notifications",
+      "has_entity_name": true,
+      "original_name": "Notifications",
+      "disabled_by_default": false,
+      "device_model": "Miniserver",
+      "source": "event.md §1, §5; storage-layout.md §3 <serial>-loxone_notifications (new id)"
     },
     {
       "domain": "fan",

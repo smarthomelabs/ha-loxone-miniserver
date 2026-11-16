@@ -164,6 +164,115 @@
         }
       }
     },
+    "event": {
+      "access": {
+        "name": "Access",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access": "Access",
+              "access_denied": "Access denied",
+              "access_first_factor": "First factor accepted",
+              "access_granted": "Access granted"
+            }
+          },
+          "user": {
+            "name": "User"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "cleared": "Cleared"
+            }
+          },
+          "level": {
+            "name": "Level",
+            "state": {
+              "1": "Silent",
+              "2": "Acoustic",
+              "3": "Optical",
+              "4": "Internal",
+              "5": "External",
+              "6": "Remote"
+            }
+          }
+        }
+      },
+      "doorbell": {
+        "name": "Doorbell",
+        "state_attributes": {
+          "device_state": {
+            "name": "Device state",
+            "state": {
+              "initializing": "Initializing",
+              "ok": "OK",
+              "rebooting": "Rebooting",
+              "unknown": "Unknown"
+            }
+          },
+          "event_type": {
+            "state": {
+              "ring": "Ring"
+            }
+          }
+        }
+      },
+      "entries": {
+        "name": "Entries",
+        "state_attributes": {
+          "entry": {
+            "name": "Entry"
+          },
+          "event_type": {
+            "state": {
+              "entry": "Entry"
+            }
+          }
+        }
+      },
+      "notifications": {
+        "name": "Notifications",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "notification": "Notification"
+            }
+          },
+          "level": {
+            "name": "Level",
+            "state": {
+              "1": "Info",
+              "2": "Error",
+              "3": "System error"
+            }
+          },
+          "message": {
+            "name": "Message"
+          },
+          "title": {
+            "name": "Title"
+          },
+          "uuid": {
+            "name": "Control"
+          }
+        }
+      },
+      "press": {
+        "name": "Press",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Press"
+            }
+          }
+        }
+      }
+    },
     "fan": {
       "ventilation": {
         "state_attributes": {

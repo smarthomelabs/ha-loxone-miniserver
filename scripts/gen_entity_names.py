@@ -106,6 +106,14 @@ RULES: tuple[Rule, ...] = (
         "binary_sensor.md §1 Ventilation; storage-layout.md §3 <state uuid>",
     ),
     Rule("Pushbutton", "button", "{uuidAction}", None, "button.md §1 Pushbutton"),
+    Rule(
+        "Pushbutton",
+        "event",
+        "{uuidAction}/press",
+        "Press",
+        "event.md §1, §5; storage-layout.md §3 /press (new id)",
+        enabled=False,
+    ),
     Rule("UpDownDigital", "button", "{uuidAction}/up", "Up", "button.md §1 rocker; storage-layout.md §3 /up"),
     Rule("UpDownDigital", "button", "{uuidAction}/down", "Down", "button.md §1 rocker; storage-layout.md §3 /down"),
     Rule(
@@ -164,6 +172,13 @@ RULES: tuple[Rule, ...] = (
         enabled=False,
     ),
     Rule(
+        "NfcCodeTouch",
+        "event",
+        "{uuidAction}/access",
+        "Access",
+        "event.md §1, §3; storage-layout.md §3 /access (new id)",
+    ),
+    Rule(
         "WindowMonitor",
         "binary_sensor",
         "{contact}-window",
@@ -185,6 +200,13 @@ RULES: tuple[Rule, ...] = (
         "binary_sensor.md §4 lock, created once a lock bit was pushed (name: B.5 placeholder); storage-layout.md §3 -lock",
     ),
     Rule("Alarm", "alarm_control_panel", "{uuidAction}", None, "alarm_control_panel.md §1 Alarm"),
+    Rule(
+        "Alarm",
+        "event",
+        "{uuidAction}/level",
+        "Alarm",
+        "event.md §1, §5 (level stream: event.md §6, LC-B.16-1); storage-layout.md §3 /level (new id)",
+    ),
     Rule("AudioZoneV2", "media_player", "{uuidAction}", None, "media_player.md §1 AudioZoneV2"),
     Rule(
         "AudioZoneV2",
@@ -634,6 +656,14 @@ RULES: tuple[Rule, ...] = (
         enabled=False,
     ),
     Rule("Tracker", "sensor", "{uuidAction}", None, "sensor.md §4 Tracker"),
+    Rule(
+        "Tracker",
+        "event",
+        "{uuidAction}/entries",
+        "Entries",
+        "event.md §1, §5; storage-layout.md §3 /entries (new id)",
+        enabled=False,
+    ),
 )
 
 #: A lighting-controller circuit (``light.md`` §1: ``Dimmer``, ``EIBDimmer``,
@@ -796,6 +826,17 @@ def build(document: dict[str, Any]) -> list[dict[str, Any]]:
         records.append(
             _record(
                 "sensor", notifications, hub, "Notification", "Miniserver", "sensor.md §8; storage-layout.md §3 note"
+            )
+        )
+        # the hub event on the same stream: id is serial-bearing, only the state uuid says it exists (§3)
+        records.append(
+            _record(
+                "event",
+                f"{SERIAL}-loxone_notifications",
+                hub,
+                "Notifications",
+                "Miniserver",
+                "event.md §1, §5; storage-layout.md §3 <serial>-loxone_notifications (new id)",
             )
         )
     records += [

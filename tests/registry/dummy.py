@@ -20,6 +20,7 @@ from custom_components.loxone_miniserver import (
     button,
     climate,
     cover,
+    event,
     fan,
     light,
     sensor,
@@ -206,3 +207,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fan, "SCHEMAS", ())
     monkeypatch.setattr(climate, "SCHEMAS", ())
     monkeypatch.setattr(button, "SCHEMAS", ())  # WP-B.15's button rows stay out too
+    monkeypatch.setattr(event, "SCHEMAS", ())  # WP-B.16's event rows stay out too

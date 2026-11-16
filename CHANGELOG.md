@@ -249,6 +249,27 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   change* button. No button guesses a state: every one of them stays *unknown*,
   and availability follows the connection alone; a locked control refuses the
   press with its usual translated error, and a read-only control gets no button.
+- Event entities (WP-B.16). Events are edges, never levels: an entity created while
+  the value is already on, a reconnect that replays the state tables, and a
+  structure redeploy all set a baseline and fire nothing. An intercom
+  (`Intercom`, `IntercomV2`) grows a *Doorbell* event that fires `ring` on a new
+  ringing edge of `bell` (`F#17`, re-triggers are `LC-R.5a-1`). An NFC keypad
+  (`NfcCodeTouch`) grows an *Access* event: one history request
+  per `historyDate` change — `codeDate` changes fire nothing — classified into
+  `access_granted`, `access_denied` or `access_first_factor` through the library's
+  history decode, with one neutral `access` event when the reader refuses the
+  request; the user name is the only person-bearing attribute, and `lastcode`,
+  `lasttag`, `lastid` and the raw `events` state reach no state, attribute, event
+  or snapshot (`F#21`, `LC-A.10-4`). This access event replaces the legacy domain's
+  `loxone_nfc_auth` bus event; the opt-in legacy shim is WP-C.6. A `Tracker` grows
+  an *Entries* event with one `entry` event per new line (`F#17`, `LC-A.10-5`) and
+  a `Pushbutton` — every one that is not a scene, intercom outputs included — a *Press* event; both are disabled by default because they
+  are chatty. An `Alarm` grows an *Alarm* event (`alarm` with the level, and
+  `cleared`; `LC-B.16-1`), and the connection itself a hub *Notifications* event
+  that fires once per new notification with its title, message and level and treats
+  the first list after a connect as a baseline. No event entity assumes a state
+  from a command or a push it did not see: the entity state stays the honest last
+  known value.
 - The test harness for every later package: `tests/conftest.py` binds the
   library's Miniserver harness to the synthetic fixture house
   `tests/fixtures/LoxAPP3.json` (documented in `docs/development.md`, "Test
