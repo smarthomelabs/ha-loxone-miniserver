@@ -386,6 +386,48 @@ async def test_start_reconnect_and_structure_reload_baseline_and_fire_nothing(
         watcher.close()
 
 
+async def test_a_structure_reload_without_a_usable_held_value_baselines_the_next_value(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The reload re-seeds only from a value that decodes. With an unusable held value the
+    entity unarms and the first value seen after the reload becomes the baseline (§2): a
+    value it never understood must not become an edge partner."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    runtime = mock_config_entry.runtime_data
+    loxone_harness.push_text(BELL, "not a number")  # no information: the tracked stream holds junk
+    await hass.async_block_till_done()
+
+    fake = loxone_harness.fake
+    document = fake.config.resolved_structure()
+    document["lastModified"] = "2026-11-16 11:00:00"
+    fake.config.structure_text = json.dumps(document)
+    fake.set_last_modified("2026-11-16 11:00:00")
+    reloaded = asyncio.Event()
+    unsubscribe = runtime.session.subscribe_structure_changed(lambda _event: reloaded.set())
+    try:
+        loxone_harness.push(MODIFICATIONS, 1.0)
+        async with asyncio.timeout(10):
+            await reloaded.wait()
+    finally:
+        unsubscribe()
+    await hass.async_block_till_done()
+
+    watcher = _Fires(hass, _entity_id(hass, DOORBELL_UID))
+    try:
+        loxone_harness.push(BELL, 1.0)  # the first usable value after the unarm: a baseline, not a ring
+        await asyncio.sleep(0.2)
+        assert watcher.types == []
+        loxone_harness.push(BELL, 0.0)
+        loxone_harness.push(BELL, 1.0)  # and the entity tracks edges again
+        await _answered(hass, lambda: len(watcher.types) == 1)
+        assert watcher.types == ["ring"]
+    finally:
+        watcher.close()
+
+
 # ------------------------------------------------------------------- §3 NFC access
 
 
