@@ -6,7 +6,7 @@ Real ``hass``, the library's fake: the fixture house plus
 * "Garden Intercom" (``IntercomV2`` with ``bell``/``deviceState``/``muted``) and
   "Cellar Intercom" (a plain ``Intercom``: a bell, no device state);
 * "Garage Keypad": an ``NfcCodeTouch`` whose ``historyDate`` triggers one
-  ``history`` request; its four credential states are added in ``_document`` so
+  ``history`` request; its five credential states are added in ``_document`` so
   no fixture file pairs a credential name with a value;
 * "Utility Button" and "Birthday Scene" (a type-511 pushbutton: no press event),
   "Delivery Log" (``Tracker``) and "Shed Alarm" (``Alarm`` with ``level``);
@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import pathlib
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
@@ -60,6 +61,7 @@ GARDEN, BELL, DEVICE_STATE, MUTED = P + "e001", P + "e002", P + "e003", P + "e00
 CELLAR, CELLAR_BELL = P + "e101", P + "e102"
 KEYPAD, HISTORY_DATE, CODE_DATE = P + "e201", P + "e202", P + "e203"
 LAST_USER, LAST_CODE, LAST_TAG, EVENTS, LAST_ID = P + "e205", P + "e211", P + "e212", P + "e213", P + "e214"
+LEARN_RESULT = P + "e215"
 BUTTON, BUTTON_ACTIVE = P + "e301", P + "e302"
 SCENE, SCENE_ACTIVE = P + "e311", P + "e312"
 LOG, LOG_ENTRIES = P + "e401", P + "e402"
@@ -71,10 +73,17 @@ MODIFICATIONS: Final = P + "0303"
 #: The fake's answer to ``history`` on the keypad (library ``nfc_access_events`` row shape).
 HISTORY_ROUTE: Final = f"jdev/sps/io/{KEYPAD}/history"
 
+#: This module's snapshot artifact, read by the credential test as the snapshot channel.
+_SNAPSHOT_ARTIFACT: Final = pathlib.Path(__file__).parent / "snapshots" / "test_event.ambr"
+
 #: Synthetic credentials: none of these may reach any user-facing channel (``event.md`` §3).
 SECRET_CODE: Final = "735921"  # noqa: S105 - synthetic, the point of the test
 SECRET_TAG: Final = "04A1B2C3D4E5F6"  # noqa: S105 - synthetic
 SECRET_ID: Final = "TAGID98765"  # noqa: S105 - synthetic
+SECRET_LEARN: Final = "SYNTHETIC-LEARN-0000"  # noqa: S105 - synthetic, the code learn mode would carry
+#: A real reader fills a history row's ``description`` with installer text that may echo a
+#: code; the library drops the field on purpose (PS-27), so it appears nowhere but the reply.
+SECRET_DESCRIPTION: Final = "SYNTHETIC-CODE-0000"  # noqa: S105 - synthetic
 
 #: Event uids are the ids of ``storage-layout.md`` §3 (frozen ``/bell``, New-id rows).
 DOORBELL_UID: Final = f"{GARDEN}/bell"
@@ -92,9 +101,17 @@ def _row(user: str, output: int, type_id: int, stamp: float | str) -> dict[str, 
     """One history row in the library's documented shape (users renamed, all synthetic).
 
     *stamp* is the documented Unix seconds (``event.md`` §3 [D p. 91]); the ISO text
-    several tests use is the library's documented fallback shape.
+    several tests use is the library's documented fallback shape. The ``description``
+    carries an obviously synthetic code: a real reader fills it with installer text
+    that may echo a credential, and it must reach no channel (§3).
     """
-    return {"user": user, "output": output, "type": type_id, "ts": stamp}
+    return {
+        "user": user,
+        "output": output,
+        "type": type_id,
+        "ts": stamp,
+        "description": f"code {SECRET_DESCRIPTION}",
+    }
 
 
 GRANTED: Final = [_row("Alice", 1, 0, "2026-11-16 14:32:05.000")]
@@ -129,7 +146,13 @@ def _document(loxapp3_with: Loxapp3With) -> dict[str, Any]:
     document["globalStates"]["notifications"] = NOTIFICATIONS
     # the reader's credential states, added here so no fixture file pairs a credential name with a value
     document["controls"][KEYPAD]["states"].update(
-        {"lastcode": LAST_CODE, "lasttag": LAST_TAG, "events": EVENTS, "lastid": LAST_ID}
+        {
+            "lastcode": LAST_CODE,
+            "lasttag": LAST_TAG,
+            "events": EVENTS,
+            "lastid": LAST_ID,
+            "nfcLearnResult": LEARN_RESULT,
+        }
     )
     return document
 
@@ -632,7 +655,15 @@ async def test_nfc_credentials_reach_no_channel(
     loxone_harness: MiniserverHarness,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The card's hard requirement: codes, tags and ids are in no state, attribute, event or log."""
+    """The card's hard requirement: codes, tags and ids are in no state, attribute, bus
+    event or log line — including the code inside a history row's ``description`` and
+    the one learn mode would carry in ``nfcLearnResult``.
+
+    The snapshot channel is pinned two ways: ``test_snapshot`` compares every entity's
+    registry entry, state and attributes against the checked-in ``.ambr``, so a value
+    reaching a state or attribute breaks it, and the guard below re-checks the
+    artifact itself: no run with a leak can survive ``--snapshot-update``.
+    """
     caplog.set_level(logging.DEBUG)
     bus_events: list[Event] = []
     hass.bus.async_listen(MATCH_ALL, bus_events.append)
@@ -643,6 +674,7 @@ async def test_nfc_credentials_reach_no_channel(
     loxone_harness.push_text(LAST_TAG, SECRET_TAG)
     loxone_harness.push_text(EVENTS, f"Door opened with code {SECRET_CODE}")
     loxone_harness.push_text(LAST_ID, SECRET_ID)
+    loxone_harness.push_text(LEARN_RESULT, SECRET_LEARN)
     loxone_harness.push(HISTORY_DATE, 100.0)
     await _answered(hass, lambda: len(hass.states.async_all("event")) > 0)
     fired = lambda: _state(hass, ACCESS_UID).state != STATE_UNKNOWN  # noqa: E731 - a one-line settle check
@@ -655,9 +687,11 @@ async def test_nfc_credentials_reach_no_channel(
     ]
     seen += [json.dumps(bus_event.data, default=str) for bus_event in bus_events]
     seen += [record.getMessage() for record in caplog.records]
-    for secret in (SECRET_CODE, SECRET_TAG, SECRET_ID, REDACTION):
+    seen += [_SNAPSHOT_ARTIFACT.read_text(encoding="utf-8")]
+    for secret in (SECRET_CODE, SECRET_TAG, SECRET_ID, SECRET_LEARN, SECRET_DESCRIPTION, REDACTION):
         assert not [text for text in seen if secret in text], secret
-    assert not [text for text in seen if '"lastcode"' in text or '"lasttag"' in text]
+    key_names = ('"lastcode"', '"lasttag"', '"lastid"', '"nfcLearnResult"')
+    assert not [text for text in seen if any(name in text for name in key_names)]
 
 
 # ------------------------------------------------------------------- §1 press
