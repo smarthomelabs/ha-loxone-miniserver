@@ -11,6 +11,9 @@ library `main` (`MiniserverSession.secured_command` at
 `src/aioloxone/errors.py`, the `secured_command` row in `docs/contract.md`).
 Not merged; left for review. Nothing pushed.
 
+Review round 1 (`../B.20-review.md`, verdict FIX-FIRST) is answered in
+**§8 Review round 2**; every number in §3–§4 is from the round-2 tree.
+
 ## 1. What changed and the commits
 
 ```
@@ -23,6 +26,18 @@ e9085b3 docs(alarm): the changelog and the platform table
 d5993b7 feat(alarm): one alarm panel per Alarm block, honest before it is sure
 ```
 
+Review round 2 (fixes for the review findings, §8):
+
+```
+3fad778 docs(alarm): the changelog and user docs for the two review-round fixes
+586edc1 docs(alarm): armed_delay is the window between the timestamps, not a countdown
+79ddcff test(alarm): core refuses uncoded arms, and the snapshot shows the §5 attributes
+e834673 test(alarm): a secured disarm travels as a secured command
+ad0f97e fix(alarm): arming ends when armedAt passes, even with no push
+23be4d5 fix(alarm): an unreadable level never clears a real trigger
+934f440 docs(live-checks): LC-B.20-1 safe to run in a lived-in house
+```
+
 | commit | files |
 |---|---|
 | `d5993b7` feat(alarm) | `custom_components/loxone_miniserver/alarm_control_panel.py` (the 33-line WP-B.5 stub becomes the platform: `alarm_panel_state`, `alarm_attributes`, `alarm_code_format`, `LoxoneAlarmPanelDescription`, `LoxoneAlarmPanel`, one `SCHEMAS` row), `custom_components/loxone_miniserver/commands.py` (additive `wrong_code_key` parameter on `async_send`/`translate_error`, default unchanged — see §5), `strings/en/alarm_control_panel.json` (exceptions `invalid_code`, `code_required`) + regenerated `strings.json`/`translations/en.json`, `tests/fixtures/controls/B.20.json` (new overlay), `tests/registry/test_registry.py` + `tests/registry/dummy.py` (the delivered-platform wiring), `tests/parity/pending/alarm_control_panel.txt` (deleted — its single id is now produced and matches the frozen record) |
@@ -32,6 +47,18 @@ d5993b7 feat(alarm): one alarm panel per Alarm block, honest before it is sure
 | `2b9214f` docs(live-checks) | `LIVE-CHECKS.md` (`LC-B.20-1` rewritten: wiring pre-flight, dial-out/external-siren caveat, history-log recording, no-escalation branch, Loxone-app fallback stop; `LC-R.5a-12` gained its missing `armedAt` step) |
 | `137cde6` docs(alarm) | `CHANGELOG.md`, `docs/integration.md` (F#1 wording: an *earlier revision* of the legacy integration had the direction inverted, per what `F#1` actually read back) |
 | `41e887f` test(alarm) | `tests/platforms/test_alarm_control_panel.py` (36 rows), `tests/platforms/snapshots/test_alarm_control_panel.ambr` (4 snapshots) |
+
+Round-2 commits (per-file detail of §8):
+
+| commit | files |
+|---|---|
+| `934f440` docs(live-checks) | `LIVE-CHECKS.md` (`LC-B.20-1` rewritten for a lived-in house: abort path prepared before step 1 and stated at the top, Arm home instead of Arm away, contact trigger in step 2 with a motion-only-zone branch, abort-during-exit-delay instruction and observation, new step 5 final disarm with `disarmed` + `level` 0 confirmation, the `quit` citation corrected — `LC-R.5a-10` removed, the documented sources named — and the F#1 unwired-block note in the pre-flight) |
+| `23be4d5` fix(alarm) | `custom_components/loxone_miniserver/alarm_control_panel.py` (unreadable `level` dropped with one debug line, last decoded level stays — ruling 2026-11-18), `tests/platforms/test_alarm_control_panel.py` (`test_junk_after_a_real_trigger_keeps_the_trigger`) |
+| `ad0f97e` fix(alarm) | `alarm_control_panel.py` (one-shot `async_track_point_in_utc_time` re-evaluation at `armedAt`, replaced when `armedAt` moves, cancelled on removal), `tests/platforms/test_alarm_control_panel.py` (`test_arming_ends_when_armed_at_passes_without_a_new_push`), `LIVE-CHECKS.md` (`LC-R.5a-12` dated note: disarm during the exit delay, does the block push anything?) |
+| `e834673` test(alarm) | `tests/platforms/test_alarm_control_panel.py` (`test_a_secured_disarm_travels_as_a_secured_command`) |
+| `79ddcff` test(alarm) | `tests/platforms/test_alarm_control_panel.py` (`test_a_secured_arm_without_a_code_is_refused_by_core_before_the_wire`, four rows; the snapshot pushes `level`/`armedAt`/`nextLevelAt` on a fixed epoch), `tests/platforms/snapshots/test_alarm_control_panel.ambr` (gains `armed_at`, `next_level_at`, `armed_delay: 600`, `level: 0` on House Alarm) |
+| `586edc1` docs(alarm) | `alarm_control_panel.py` (`alarm_attributes` docstring), `docs/integration.md` — `armed_delay` named exactly (finding 5 wording; no behaviour change) |
+| `3fad778` docs(alarm) | `CHANGELOG.md`, `docs/integration.md` (the junk-level rule and the `armedAt` re-check in the unreleased WP-B.20 entry and the platform row) |
 
 Behaviour implemented (spec citations in the code):
 
@@ -96,24 +123,22 @@ Behaviour implemented (spec citations in the code):
 
 ## 3. Verification
 
-All commands on the final tree (`41e887f`), every line copied from the run
-that produced it.
+All commands on the final code tree (`3fad778`), every line copied from the
+run that produced it. The only commit that follows is this report's, touches
+only this file, so these results stand for the final tree.
 
-* `uv sync --frozen` — `Checked 135 packages in 3ms`.
-* `uv run --frozen prek run --all-files` — exit 0, every hook Passed or
-  Skipped (ruff check, ruff format, mypy --strict, gitleaks, protected
-  files, aioloxone-ref, guard parity, agent files, fast pytest).
+* `uv sync --frozen` — `Checked 135 packages in 2ms`.
 * `uv run --frozen pytest`:
 
   ```
   436 snapshots passed.
-  =========== 1065 passed, 11 skipped, 7 warnings in 160.21s (0:02:40) ===========
+  1072 passed, 11 skipped, 7 warnings in 160.78s (0:02:40)
   ```
 
 * `uv run --frozen python scripts/check_coverage.py`:
 
   ```
-    100.00    112/112  custom_components/loxone_miniserver/alarm_control_panel.py
+    100.00    143/143  custom_components/loxone_miniserver/alarm_control_panel.py
   per-module gate: gated off (quality_scale rule test-coverage is not done; WP-B.30 flips it)
   Coverage gate passed for 46 modules.
   ```
@@ -123,16 +148,21 @@ that produced it.
   `uv run --frozen python scripts/gen_entity_names.py --check` —
   `entity_names.json is up to date`.
 * Module alone: `uv run --frozen pytest tests/platforms/test_alarm_control_panel.py`
-  — `36 passed`, `4 snapshots passed`.
+  — `43 passed`, `4 snapshots passed`.
+* `uv run --frozen prek run --all-files` — exit 0, every hook Passed
+  (check yaml/json/toml, broken symlinks, large files, private keys, end of
+  files, trailing whitespace, ruff check, ruff format, gitleaks,
+  mypy --strict, protected files, aioloxone-ref, guard parity, agent files,
+  agent files meta test, fast pytest).
 * CI matrix, floor row (HA 2026.11.0 = `hacs.json` floor) with the pinned
   library on the path:
   `scripts/check-aioloxone-ref.sh --path ../aioloxone` —
-  `OK: aioloxone resolves to …/wt/B.20/aioloxone at 6c0b7712… == ~/github/aioloxone@main`;
+  `OK: aioloxone resolves to …/wt/B.20/aioloxone at 6c0b7712dc6eec09fcc1ad4f737c9811810260a5 == ~/github/aioloxone@main`;
   `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q`:
 
   ```
   436 snapshots passed.
-  1065 passed, 11 skipped, 8 warnings in 168.27s (0:02:48)
+  1072 passed, 11 skipped, 8 warnings in 161.64s (0:02:41)
   ```
 
 * CI matrix, 2026.9 row — **could not run and says so**, per
@@ -146,12 +176,16 @@ that produced it.
 
 Each defect was injected into the platform, the module run against it, the
 failure captured verbatim, the file restored and verified byte-clean
-(`git status` empty for `custom_components/` after every row). All six
-replays were re-run by the orchestrator on the final tree (`41e887f`).
+(`git status` empty for `custom_components/` after every row). The table
+holds five replays; the sixth defect tried is recorded below the table as
+the archived vacuous one — six defects, five rows. Row 1 was re-run in
+round 2 as the **full four-mode swap** (`arm_home`/`arm_night` → `AWAY`,
+`arm_away`/`arm_vacation` → `HOME`) on the round-2 tree, and fails the five
+rows the reviewer's true four-method swap fails.
 
 | # | defect re-injected | rows that failed (verbatim ids) | module line |
 |---|---|---|---|
-| 1 | arm direction swapped (`HOME`↔`AWAY`) | `test_an_arm_call_sends_the_live_verified_command_once[arm-home]`, `test_a_secured_arm_travels_as_a_secured_command` | `2 failed, 34 passed` |
+| 1 | arm direction swapped — all four arm modes exchanged (`HOME`↔`AWAY`) | `test_an_arm_call_sends_the_live_verified_command_once[arm-home]`, `[…arm-night-is-home]`, `[…arm-away]`, `[…arm-vacation-is-away]`, `test_a_secured_arm_travels_as_a_secured_command` | `5 failed, 38 passed` |
 | 2 | code format ignores the option (hard `NUMBER`) | `test_a_secured_panel_shows_the_option_as_its_code_format[absent-option-is-text]`, `[…the-text-option]`, `[…an-unknown-option-falls-back]`, `test_changing_the_code_format_option_reloads_and_the_panel_follows`, `test_every_alarm_panel_entity` | `5 failed, 31 passed` |
 | 3 | code dropped from the wire (forced unsecured send) | `test_a_secured_arm_travels_as_a_secured_command`, `test_a_wrong_code_is_the_translated_invalid_code`, `test_the_visualisation_code_reaches_neither_logs_nor_attributes` | `3 failed, 33 passed` |
 | 4 | escalation read as entry delay (`nextLevelAt` → `pending`) | `test_a_future_next_level_at_never_shows_pending` | `1 failed, 35 passed` |
@@ -200,20 +234,25 @@ first version of that row proved vacuous in exactly this way.
   `"secured_code_wrong"`); only the alarm panel passes `invalid_code`. No
   existing behaviour or test changed. Flagged for the reviewer as a
   deliberate, minimal deviation.
+* **`armed_delay` is the whole window between the two timestamps**, computed
+  by the library's `alarm_delay` as the card pins: `nextLevelAt - armedAt`,
+  constant while a delay counts down (the integration runs no timer and
+  subtracts nothing from the clock). The §5 wording "remaining" reads loosely
+  against the pinned helper; every description (code docstring,
+  `docs/integration.md`, `CHANGELOG.md`, this report) now says exactly this.
+  **Owner question 1 (review 5):** what should `armed_delay` mean — keep this
+  window, or ask the library for a remaining-time helper (`next_level_at −
+  now`), which is what a card reader likely expects? `LC-B.20-1` step 3
+  records what the values look like on a real escalation either way.
 * **`armed_delay_total` is not built.** §5 lists it, but the card's Goal 5 —
   the operative enumeration — lists exactly the five attributes implemented,
   and the pre-13.0 counter states it would read (`armedDelay`,
   `armedDelayTotal`, `nextLevelDelayTotal`…) are named in the Structure File
   only, not in `docs/spec` or the library, which the run rules forbid naming
-  in code. **Owner question:** if the counter fallback is wanted, name the
-  states in `docs/spec` (or the library) first; until then old-firmware
-  blocks simply show no `armed_delay` attribute unless the timestamps exist.
-* **`armed_delay` is the delay the timestamps describe**, computed by the
-  library's `alarm_delay` as the card pins; the library computes
-  `nextLevelAt − armedAt`, so the attribute is that whole window, not a live
-  countdown (the integration runs no timer). The §5 wording "remaining"
-  reads loosely against the pinned helper; `LC-B.20-1` records what the
-  values look like on a real escalation.
+  in code. **Owner question 2 (review 5):** once `docs/spec` (or the library)
+  names those old counter states, should `armed_delay_total` be built as the
+  counter fallback? Until then old-firmware blocks simply show no
+  `armed_delay` attribute unless the timestamps exist.
 * **Missing code on ARM is blocked by Home Assistant core itself** for a
   secured panel (`code_arm_required=True` → core's own
   `code_arm_required` error in the `alarm_control_panel` domain, before the
@@ -243,7 +282,13 @@ first version of that row proved vacuous in exactly this way.
   exclusion mis-describes its documented commands/states (Structure File
   v17 p. 26 lists `confirm`, `disable/{seconds}`, `startDrill` and an
   `alarmLevel` state); `storage-layout.md` line 104 cites §5 for the option,
-  which lives in §4. Fix with the next spec-touching package.
+  which lives in §4; and §6's `quit` row cites `LC-R.5a-10` for firmware
+  acceptance, but that id's real title is `sensor / binary_sensor:
+  classification — percent vs meter, severities, message centre` — no
+  live-check row owns the `quit` acceptance question (the command itself is
+  [D]: Structure File v17 `Alarm` p. 27-29, `button.md` §2; `LC-B.20-1` was
+  reworded in round 2 not to cite the wrong id). Fix with the next
+  spec-touching package.
 * No missing library builder or decoder was encountered; every read and
   command went through `aioloxone` as required.
 
@@ -259,3 +304,29 @@ first version of that row proved vacuous in exactly this way.
 * **Follow-up wanting a secured write:** reuse
   `async_send(entity, cmd, secured_code=…, wrong_code_key=…)`; do not add a
   second translation site for `LoxoneSecuredCodeError`.
+
+## 8. Review round 2
+
+Answers `../B.20-review.md` (round 1, verdict FIX-FIRST). Each item is one
+small commit; every code or test item carries the real failing line from
+reintroducing the defect (module run against the mutated platform, file
+restored byte-clean after each row).
+
+| item | change | commit | failing line (defect re-injected) |
+|---|---|---|---|
+| 1 (high, owner safety) | `LC-B.20-1` rewritten: abort line at the top, Loxone app + keypad/NFC prepared before step 1, Arm home instead of Arm away (owner moves inside), contact trigger in step 2 with a motion-only-zone branch, abort-during-exit-delay with the `LC-R.5a-12` observation, new step 5 (Disarm, confirm `disarmed` + `level` 0, else Loxone app and record), `LC-R.5a-10` citation removed with the documented `quit` sources named, F#1 unwired-block note in the pre-flight; the wrong §6 pointer filed as a spec-owner finding (§6), spec untouched | `934f440` | docs only |
+| 2 (medium, safety) | unreadable `level` dropped with one debug line, last decoded level stays in force (ruling 2026-11-18); junk before any valid level still means no level; `test_junk_after_a_real_trigger_keeps_the_trigger` (level 2 → `triggered`, `"inf"` → still `triggered`, `level` 2, one debug record) | `23be4d5` | `E AssertionError: assert 'armed_away' == <AlarmControl...: 'triggered'>` |
+| 3 (medium) | one-shot `async_track_point_in_utc_time` re-evaluation at `armedAt` while the countdown runs, replaced whenever `armedAt` moves, cancelled on removal; `test_arming_ends_when_armed_at_passes_without_a_new_push` (frozen clock + `async_fire_time_changed`, no push after arming); `LC-R.5a-12` gained the dated "disarm during the exit delay: does the block push anything?" note | `ad0f97e` | `E TimeoutError` — `wait_until` `arming → disarmed` times out, panel stays `arming` |
+| 4 (medium, test gap) | `test_a_secured_disarm_travels_as_a_secured_command`: exactly one sent command, `secured is True`, route ends `{vault}/off`, no plain io write | `e834673` | `E aioloxone.errors.LoxoneUnsupportedError: a secured control is written through secured_command() reason=secured-control` (mutating the disarm to the plain send) |
+| 5 (owner question) | every description of `armed_delay` (code docstring, `docs/integration.md`; `CHANGELOG.md` never described it) now says exactly: the library's `alarm_delay` = `nextLevelAt - armedAt`, the whole window, not spec §5's remaining time; behaviour unchanged; the two owner questions filed in §5 | `586edc1` | docs only |
+| 6 (nit, tests) | `test_a_secured_arm_without_a_code_is_refused_by_core_before_the_wire` (4 arm rows: core's `code_arm_required`, alarm domain, nothing sent) and the snapshot pushes `level`/`armedAt`/`nextLevelAt` on a fixed epoch so `§5` attributes show | `79ddcff` | `E AssertionError: assert 'loxone_miniserver' == <EntityPlatfo...ontrol_panel'>` (mutating `code_arm_required` to `False`); snapshot row proven forward by the pre-update mismatch — the `.ambr` diff is exactly `armed_at`, `next_level_at`, `armed_delay: 600`, `level: 0` |
+| 7 (nit, report) | §3 now states the final code tree (`3fad778`) and that the report commit after it is docs-only; §4 says five rows plus the archived vacuous sixth; §4 row 1 re-run as the full four-mode swap, failing the five rows with `5 failed, 38 passed` | this commit | docs only |
+| (done) | CHANGELOG and `docs/integration.md` describe the two behaviour additions from items 2 and 3 | `3fad778` | docs only |
+
+Honest note on item 3's first test version: it jumped the frozen clock by
+301 s, and proved **vacuous** — the jump also fires aioloxone's 90 s read
+watchdog, and the resulting disconnect's `_on_connection` state write mimicked
+the fix. The kept version jumps 31 s (under the watchdog), and fails with the
+defect re-injected (see the table). All round-2 proofs were run through
+`.agents/skills/ha-testing/scripts/prove_nonvacuous.sh` or by the same
+inject-run-restore cycle, on this tree.
