@@ -1297,7 +1297,10 @@ grep for the id, do not assume a missing number means a missing row.
 - **Observe first (read-only):** restart HA with debug logging for the integration and
   note how long the alarm entity stays `unknown` before the first status arrives.
 - **Test (owner runs it):** watch the entity through a restart and a network blip; try
-  to arm a non-secured alarm and see whether the prompt is acceptable.
+  to arm a non-secured alarm and see whether the prompt is acceptable. While that arm
+  runs its exit delay, observe whether the panel shows `arming` while `armed_at`
+  points at a moment in the future — the same observation is recorded by
+  `LC-B.20-1` step 1.
 - **Pass:** the window is short enough to be honest, and the code prompt matches the
   installation.
 - **Fail:** the window is long or the prompt is in the way → keep `unknown` (never a
@@ -2521,45 +2524,67 @@ Rows this package builds on, none of which it resolves:
   armed flag and decides `triggered`) and `alarm_control_panel.alarm_attributes`
   (`level`, `next_level`, `armed_at`, `next_level_at`, `armed_delay`),
   `custom_components/loxone_miniserver/alarm_control_panel.py`.
-- **The doubt:** [D] the level table itself (Structure File v17 p. 28: `0` =
-  no active alarm, 1 Silent … 6 Remote, `nextLevel`/`nextLevelAt` schedule the
-  next level). Never read back **through this panel on a real alarm going
-  off**: the panel has only ever been exercised on a synthetic fake. The
-  exit-delay reading behind `arming` is separately [I] and stays
-  `LC-R.5a-12`'s; this row answers the level half. (The card for this package
+- **The doubt:** the level ids (Structure File v17 p. 28 lists 1 Silent … 6
+  Remote and the `nextLevel`/`nextLevelAt` schedule) are [D]; but "**`0` = no
+  active alarm, and any level ≥ 1 is the alarm going off whatever the armed
+  flag says**" is [I] over that enumeration — the file never defines `0` for
+  this block, and whether real firmware streams `level` at all is still the
+  open half of `LC-B.16-1`. And it has never been read back **through this
+  panel on a real alarm going off**: the panel has only ever been exercised on
+  a synthetic fake. The exit-delay reading behind `arming` is separately [I]
+  and stays `LC-R.5a-12`'s; this row answers the level half, and its step 1
+  records the `armedAt` observation `LC-R.5a-12` also asks for. (The card
+  for this package
   spelled the id `LC-I.B20-1`; the README scheme is `LC-<WP>-<n>`, so it is
   filed here as `LC-B.20-1`.)
 - **Where and by whom:** the owner's house alarm, **in person, owner present**
-  — this run makes the siren go off. The house alarm is **unsecured**: no code
+  — this run makes the siren go off. **Pre-flight before anything else:**
+  confirm the block is actually wired in this house — at least one sensor on a
+  zone the panel can arm, and an audible output; an unwired demo block cannot
+  answer this row, and the run then belongs to a volunteer with a real
+  installation instead. And if the installation dials an alarm-receiving
+  centre or drives external sirens (levels 5–6 are documented to escalate to
+  both), pre-notify or disconnect them first — nothing in this house stops a
+  dial-out. The house alarm is **unsecured**: no code
   prompt appears at any step, and the secured path is *not* exercised here —
-  it stays a volunteer check (`F#33`, open). Steps in this exact order:
+  it stays a volunteer check (`F#33`, open).
 - **Observe first (read-only, no command):** note the panel entity in
   Developer Tools → States. If Home Assistant was just restarted or
   reconnected, note how long the state stays `unknown` before the block's
   first report arrives — that timing is `LC-R.5a-12`'s first question, record
   it here too.
-- **Test:**
+- **Test (in this exact order):**
   1. Arm from the panel with **Arm away** (the block is unsecured; no code is
      asked). Watch and record: does the state show `arming` during the
      configured exit delay, and does the `armed_at` attribute show a moment in
      the future? Then wait for `armed_away`. (Skip ahead and record "arming
-     never shown" if it jumps straight to armed.)
+     never shown" if it jumps straight to armed.) The `armed_at` observation
+     is the step `LC-R.5a-12` was missing — record the same answer there.
   2. After the exit delay has expired, set the alarm off the way the house is
      really set off: open or actuate a sensor on an armed zone, once, while
      the owner stands by.
-  3. Record, in order and as shown: the panel state at the moment it fires,
-     and the values of `level`, `next_level`, `next_level_at` and
-     `armed_delay` — including whether `level` climbs through several values
-     and with what delays.
+  3. Do not try to read numbers off the screen while the siren runs: note
+     the panel state and the `level`, `next_level`, `next_level_at` and
+     `armed_delay` attributes in Developer Tools → States as soon as you
+     safely can, then read the full sequence — whether `level` climbed
+     through several values, and with what delays — afterwards from the
+     entity's state history log. If the installation has no escalation
+     configured (all escalation delays zero in the Loxone config), the
+     `next_level` half of this row is **no answer**, not a fail.
   4. Stop the alarm with the alarm device's **Acknowledge** button (the
-     `WP-B.15` button, not a panel action). Record the state and the `level`
-     attribute immediately after: does `level` drop to 0, and what state does
-     the panel end in (still armed, or disarmed)?
+     `WP-B.15` button, not a panel action). If that does not clear it,
+     disarm from the Loxone app instead and record that it did — firmware
+     acceptance of `quit` itself is still open (`LC-R.5a-10`). Record the
+     state and the `level` attribute immediately after: does `level` drop
+     below 1, and what state does the panel end in (still armed, or
+     disarmed)?
 - **Pass:** at the moment the alarm is going off, the panel shows `triggered`
   while `level` ≥ 1 — whatever the armed flag says — and `next_level` /
   `next_level_at` / `armed_delay` show the scheduled escalation while it is
   scheduled. After Acknowledge, `level` returns below 1 and the panel leaves
-  `triggered`.
+  `triggered`. A `level` attribute that never appears at all is not a wrong
+  value but `LC-B.16-1`'s answer — real firmware sends no level stream —
+  record it there too.
 - **Fail:** the siren is off the hook while the panel shows `armed_away` (or
   anything but `triggered` with `level` ≥ 1) → the level reading in
   `alarm_panel_state` is wrong for the values real firmware pushes; record the
