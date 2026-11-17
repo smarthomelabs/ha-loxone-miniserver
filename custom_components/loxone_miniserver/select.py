@@ -247,19 +247,18 @@ def scene_labels(control: Control) -> tuple[str, ...]:
 
 
 def scene_current(control: Control, values: Mapping[str, RawValue]) -> str | None:
-    """Return the name of the reported active scene, as the option that shows it; unknown when it names none.
+    """Return the reported active scene as the option that shows it; unknown when the list names none.
 
-    The name comes from the library (``lightscene_active_scene_option``) and maps
-    to its display text by list position: a list that repeats a name shows the
-    first entry carrying it (``LC-R.5a-11``). An active scene the list does not
-    name invents nothing (§4).
+    The library resolves the reported number to its entry (:func:`lightscene_active_scene_option`
+    picks the label **by position**), and it is handed the unique display labels, so a list
+    that repeats a name shows the repeated entry as ``Evening (2)`` and not as the first
+    entry carrying the name. An active scene the list does not name invents nothing (§4).
     """
     lightscene = cast("LightsceneRGB", control)
     numbers, names = lightscene.scene_options()
-    name = lightscene_active_scene_option(lightscene.decode(_ACTIVE_SCENE, values.get(_ACTIVE_SCENE)), numbers, names)
-    if name is None:
-        return None
-    return dedupe_labels(names)[names.index(name)]
+    return lightscene_active_scene_option(
+        lightscene.decode(_ACTIVE_SCENE, values.get(_ACTIVE_SCENE)), numbers, dedupe_labels(names)
+    )
 
 
 # ------------------------------------------------------------------ entities

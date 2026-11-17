@@ -361,6 +361,9 @@ async def test_the_scene_select_shows_the_reported_scene(
 
     assert (await _push(hass, loxone_harness, SCENE, PATIO_SCENE_STATE, 2.0)).state == "Party"
     assert (await _push(hass, loxone_harness, SCENE, PATIO_SCENE_STATE, 1.0)).state == "Evening"
+    # scene 3 is the list's *second* "Evening": the entry is shown at its position,
+    # never re-found by name, which would always land on the first one (``select.md`` §4)
+    assert (await _push(hass, loxone_harness, SCENE, PATIO_SCENE_STATE, 3.0)).state == "Evening (2)"
     assert (await _push(hass, loxone_harness, SCENE, PATIO_SCENE_STATE, 9.0)).state == STATE_UNKNOWN
 
 
