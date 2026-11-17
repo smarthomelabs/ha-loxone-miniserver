@@ -1,1 +1,25 @@
-{}
+{
+  "entity": {
+    "select": {
+      "sun_automation": {
+        "name": "Sun automation",
+        "state": {
+          "off": "Off",
+          "auto": "Auto",
+          "shade": "Shade"
+        }
+      },
+      "scene": {
+        "name": "Scene"
+      }
+    }
+  },
+  "exceptions": {
+    "option_not_available": {
+      "message": "\"{option}\" is not one of the options this control reports. Nothing was sent."
+    },
+    "scene_selection_read_only": {
+      "message": "The scene list of \"{control}\" is shown for now, but choosing a scene is not supported yet: a live check has to confirm how a scene light takes the command. Nothing was sent."
+    }
+  }
+}

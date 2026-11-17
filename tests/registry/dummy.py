@@ -23,6 +23,7 @@ from custom_components.loxone_miniserver import (
     event,
     fan,
     light,
+    select,
     sensor,
     switch,
     unique_ids,
@@ -208,3 +209,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(climate, "SCHEMAS", ())
     monkeypatch.setattr(button, "SCHEMAS", ())  # WP-B.15's button rows stay out too
     monkeypatch.setattr(event, "SCHEMAS", ())  # WP-B.16's event rows stay out too
+    monkeypatch.setattr(select, "SCHEMAS", ())  # WP-B.17's select rows stay out too

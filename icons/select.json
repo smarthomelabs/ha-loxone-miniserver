@@ -1,1 +1,17 @@
-{}
+{
+  "entity": {
+    "select": {
+      "sun_automation": {
+        "default": "mdi:weather-sunny",
+        "state": {
+          "off": "mdi:weather-sunny-off",
+          "auto": "mdi:auto-fix",
+          "shade": "mdi:blur"
+        }
+      },
+      "scene": {
+        "default": "mdi:movie-open"
+      }
+    }
+  }
+}

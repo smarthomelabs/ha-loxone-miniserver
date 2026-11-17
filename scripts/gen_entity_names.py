@@ -71,6 +71,14 @@ class Rule:
     #: old meter no period totals). Any other rule that names a state its control
     #: lacks is a misspelling and raises — see :func:`_advertises`.
     optional: bool = False
+    #: The rule builds only when the control advertises **one of** these state
+    #: names: the row's marker has more than one spelling in the field, and a
+    #: control with neither gets no entity (``select.md`` §3, ``LC-A.10-1``).
+    any_of_states: tuple[str, ...] = ()
+    #: The rule builds only when the control's ``details`` carry a non-empty value
+    #: under this key: an empty list is not a list the entity can show
+    #: (``select.md`` §1, the scene-light scene select).
+    requires_nonempty_detail: str | None = None
 
 
 #: A row group of ``sensor.md`` §2 written once for a type with two spellings: the
@@ -86,7 +94,14 @@ RULES: tuple[Rule, ...] = (
     Rule("Dimmer", "light", "{uuidAction}", None, "light.md §1 Dimmer (standalone)"),
     Rule("LightControllerV2", "light", "{uuidAction}", None, "light.md §1 LightControllerV2"),
     Rule("LightsceneRGB", "light", "{uuidAction}", None, "light.md §1 LightsceneRGB"),
-    Rule("LightsceneRGB", "select", "{uuidAction}/scene", "Scene", "select.md §1; storage-layout.md §3 /scene"),
+    Rule(
+        "LightsceneRGB",
+        "select",
+        "{uuidAction}/scene",
+        "Scene",
+        "select.md §1; storage-layout.md §3 /scene",
+        requires_nonempty_detail="sceneList",
+    ),
     Rule("InfoOnlyAnalog", "sensor", "{uuidAction}", None, "sensor.md §1"),
     Rule(
         "TextState",
@@ -129,7 +144,12 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule("Jalousie", "cover", "{uuidAction}", None, "cover.md §1 Jalousie"),
     Rule(
-        "Jalousie", "select", "{uuidAction}/sun-auto", "Sun automation", "select.md §1; storage-layout.md §3 /sun-auto"
+        "Jalousie",
+        "select",
+        "{uuidAction}/sun-auto",
+        "Sun automation",
+        "select.md §1; storage-layout.md §3 /sun-auto",
+        any_of_states=("autoActive", "autoState"),
     ),
     Rule("IRoomControllerV2", "climate", "{uuidAction}", None, "climate.md §1 room controller V2"),
     Rule(
@@ -755,7 +775,19 @@ def _advertises(rule: Rule, control: dict[str, Any]) -> bool:
     miss is a misspelt state in the rule table — skipping it silently mints no
     record and says nothing, which is how a frozen id goes missing, so it raises
     (WP-B.12 review, finding 7).
+
+    A marker with more than one spelling names them all through ``any_of_states``
+    (the sun automation's delivery field: ``autoActive`` in the fresh field,
+    ``autoState`` in the old): the rule builds when the control advertises one of
+    them, and misses when it advertises none of them. A row that needs a list its
+    control does not carry (``requires_nonempty_detail``) builds nothing either:
+    an empty scene list is not a scene list the select can show.
     """
+    detail = rule.requires_nonempty_detail
+    if detail is not None and not control.get("details", {}).get(detail):
+        return False
+    if rule.any_of_states and not any(state in control["states"] for state in rule.any_of_states):
+        return False
     state = _state_name(rule.uid)
     if state is None or state in control["states"]:
         return True
@@ -766,7 +798,7 @@ def _advertises(rule: Rule, control: dict[str, Any]) -> bool:
 
 
 def _applicable(control: dict[str, Any]) -> tuple[Rule, ...]:
-    """The rules of one control type whose state that control advertises.
+    """The rules of one control type whose conditions that control satisfies.
 
     A family's rows are written once — see ``ENERGY_FAMILIES``.
     """
