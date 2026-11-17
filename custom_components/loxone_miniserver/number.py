@@ -256,7 +256,7 @@ class LoxoneNumberEntity(LoxoneEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
-        """The last value the Miniserver reported; ``None`` (unknown) before that, and after a command (§3)."""
+        """The last value the Miniserver reported; ``None`` (unknown) until then. A command never changes it (§3)."""
         return self._value
 
     @property
