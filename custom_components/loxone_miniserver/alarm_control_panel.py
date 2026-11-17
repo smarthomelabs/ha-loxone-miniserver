@@ -41,6 +41,7 @@ commands).
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
@@ -63,6 +64,7 @@ from homeassistant.components.alarm_control_panel import (
     CodeFormat,
 )
 from homeassistant.const import Platform
+from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
@@ -81,6 +83,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import datetime
 
+    from aioloxone import StateValue
     from aioloxone.structure import Control
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -90,6 +93,8 @@ if TYPE_CHECKING:
 
 #: commands are serialised per platform; the latency is the accepted cost (``foundation.md`` §3, owner decision O2).
 PARALLEL_UPDATES = 1
+
+_LOGGER = logging.getLogger(__name__)
 
 # The block's state names, verbatim from the Structure File's Alarm section
 # (v17 p. 27-28); the library keeps the same names in ``controls/security.py``.
@@ -287,6 +292,26 @@ class LoxoneAlarmPanel(LoxoneEntity, AlarmControlPanelEntity):
         if not self._asks_for_code:
             return None
         return alarm_code_format(self.entry.options.get(CONF_ALARM_CODE_FORMAT, DEFAULT_ALARM_CODE_FORMAT))
+
+    @callback
+    def _on_value(self, name: str, value: StateValue) -> None:
+        """Store a report, except an unreadable ``level``, which is dropped with one debug line.
+
+        Integrator ruling 2026-11-18: a level reading that cannot be decoded is
+        no information *about the alarm* — never a "quiet". It is ignored, so
+        the last decoded level stays in force: junk arriving after a real
+        trigger cannot drop the panel out of ``triggered``, and junk before any
+        valid level leaves the panel with no level at all (``foundation.md``
+        §7: junk is no information, and here no information must not even
+        overwrite information).
+        """
+        if name == _LEVEL and _number(value.value) is None:
+            _LOGGER.debug(
+                "%s: ignored an unreadable level report; the last decoded level stays in force",
+                self.entity_id,
+            )
+            return
+        super()._on_value(name, value)
 
     # -------------------------------------------------------------- writing
 

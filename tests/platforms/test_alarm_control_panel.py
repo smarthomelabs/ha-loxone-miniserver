@@ -436,6 +436,38 @@ async def test_junk_on_the_level_stream_changes_nothing(
     assert ATTR_LEVEL not in _state(hass, HOUSE).attributes
 
 
+async def test_junk_after_a_real_trigger_keeps_the_trigger(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Junk after a trigger never clears it: the level is ignored, the last decoded one stays (ruling 2026-11-18).
+
+    ``test_junk_on_the_level_stream_changes_nothing`` can only see junk *before*
+    any level; this is the other half — junk arriving behind a real level 2
+    must not drop the panel from ``triggered`` to armed-and-quiet (review 2).
+    """
+    caplog.set_level(logging.DEBUG)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(HOUSE_ARMED, 1.0)
+    loxone_harness.push(HOUSE_DISABLED_MOVE, 0.0)
+    loxone_harness.push(HOUSE_LEVEL, 2.0)
+    await wait_until(_panel_shows(hass, HOUSE, AlarmControlPanelState.TRIGGERED))
+
+    caplog.clear()  # count only the records the junk itself can produce
+    loxone_harness.push(HOUSE_LEVEL, "inf")
+    loxone_harness.push(HOUSE_NEXT_LEVEL, 2.0)  # sentinel on the same socket: its landing proves the junk was delivered
+    await wait_until(_attribute_shows(hass, HOUSE, ATTR_NEXT_LEVEL, 2))
+
+    state = _state(hass, HOUSE)
+    assert state.state == AlarmControlPanelState.TRIGGERED  # a junk value never clears a trigger
+    assert state.attributes[ATTR_LEVEL] == 2  # the last decoded level stays in force
+    ignored = [record for record in caplog.records if "unreadable level" in record.getMessage()]
+    assert [record.levelno for record in ignored] == [logging.DEBUG]  # exactly one debug line
+
+
 # -------------------------------------------------------------------- commands
 
 
