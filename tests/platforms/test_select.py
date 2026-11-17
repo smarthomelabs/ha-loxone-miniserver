@@ -9,7 +9,8 @@ fake: the fixture house plus ``tests/fixtures/controls/B.17.json``:
   details; "Studio Radio": outputs whose names collide with the suffix rule
   itself (``Stand (2)``, ``Stand``, ``Stand``);
 * "Garden Blind A" / "Garden Blind B": a Jalousie with ``autoActive`` / with the
-  field-delivery ``autoState`` (``LC-A.10-1``); "Attic Blind": no automation marker;
+  field-delivery ``autoState`` (``LC-A.10-1``); "Terrace Blind": one advertising
+  both names; "Attic Blind": no automation marker;
 * "Patio Scene Light": a ``LightsceneRGB`` whose scene list is Evening, Party,
   Evening; "Garage Scene Light": no scene list.
 
@@ -25,6 +26,7 @@ import logging
 from typing import TYPE_CHECKING, Final
 
 import pytest
+from aioloxone.controls.shading import AUTO_ACTIVE_STATE, AUTO_STATE_FALLBACK
 from aioloxone.structure import parse_structure
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import select
@@ -51,11 +53,13 @@ CELLAR: Final = P + "e721"
 STUDIO, STUDIO_OUTPUT = P + "e781", P + "e782"
 GARDEN_A, GARDEN_A_MARKER = P + "e731", P + "e735"
 GARDEN_B, GARDEN_B_MARKER = P + "e741", P + "e745"
+TERRACE, TERRACE_ACTIVE, TERRACE_FALLBACK = P + "e791", P + "e795", P + "e796"
 ATTIC: Final = P + "e751"
 PATIO, PATIO_SCENE_STATE = P + "e761", P + "e762"
 GARAGE: Final = P + "e771"
 SUN_A: Final = GARDEN_A + "/sun-auto"
 SUN_B: Final = GARDEN_B + "/sun-auto"
+SUN_C: Final = TERRACE + "/sun-auto"
 SCENE: Final = PATIO + "/scene"
 
 #: The read streams of every dropdown: the fake does not serve them, so each one starts unknown.
@@ -67,6 +71,8 @@ READ_STATES: Final = frozenset(
         STUDIO_OUTPUT,
         GARDEN_A_MARKER,
         GARDEN_B_MARKER,
+        TERRACE_ACTIVE,
+        TERRACE_FALLBACK,
         PATIO_SCENE_STATE,
         P + "e772",
     }
@@ -141,7 +147,7 @@ async def test_the_select_inventory(
         entry.unique_id: entry for entry in er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)
     }
 
-    assert set(built) == {KITCHEN, BEDROOM, STUDIO, SUN_A, SUN_B, SCENE}
+    assert set(built) == {KITCHEN, BEDROOM, STUDIO, SUN_A, SUN_B, SUN_C, SCENE}
     # CELLAR: nothing to select; ATTIC: no automation marker; GARAGE: no scene list.
     assert {CELLAR, ATTIC, f"{GARAGE}/scene"}.isdisjoint(built)
     for uid in (KITCHEN, BEDROOM, STUDIO):
@@ -151,6 +157,7 @@ async def test_the_select_inventory(
     expected = {
         SUN_A: ("sun_automation", "Sun automation", GARDEN_A),
         SUN_B: ("sun_automation", "Sun automation", GARDEN_B),
+        SUN_C: ("sun_automation", "Sun automation", TERRACE),
         SCENE: ("scene", "Scene", PATIO),
     }
     for uid, (key, name, owner) in expected.items():
@@ -343,6 +350,24 @@ async def test_the_sun_automation_reads_the_field_delivery_marker(
     assert (await _push(hass, loxone_harness, SUN_B, GARDEN_B_MARKER, 0.0)).state == "off"
 
 
+async def test_the_blind_with_both_marker_names_follows_the_documented_one(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Advertising both names, the entity follows the one ``Jalousie.auto_state_uuid`` resolves: ``autoActive`` (§3)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    assert _state(hass, SUN_C).state == STATE_UNKNOWN
+
+    assert (await _push(hass, loxone_harness, SUN_C, TERRACE_ACTIVE, 1.0)).state == "auto"
+    # the unchosen name carries no state for this entity: a value on it changes nothing
+    loxone_harness.push(TERRACE_FALLBACK, 0.0)
+    await hass.async_block_till_done()
+    assert _state(hass, SUN_C).state == "auto"
+    assert (await _push(hass, loxone_harness, SUN_C, TERRACE_ACTIVE, 0.0)).state == "off"
+
+
 # ------------------------------------------------------------- the scene list
 
 
@@ -466,6 +491,22 @@ def test_the_command_of_a_label_the_block_lacks_is_refused(loxapp3_with: Loxapp3
     assert refused.value.translation_domain == DOMAIN
     assert refused.value.translation_key == "option_not_available"
     assert refused.value.translation_placeholders == {"option": "Radio Sunshine"}
+
+
+def test_the_marker_name_is_resolved_through_the_library(loxapp3_with: Loxapp3With) -> None:
+    """The platform names the state ``Jalousie.auto_state_uuid`` resolved, and no other (``LC-A.10-1``).
+
+    Choosing by state *name* here would re-derive the library's precedence;
+    matching the resolved uuid keeps one owner. A control advertising no marker
+    names no state either — the name it did not advertise is not a fallback.
+    """
+    structure = parse_structure(json.dumps(loxapp3_with("B.17")).encode())
+
+    assert select.sun_automation_marker(structure.all_controls[GARDEN_A]) == AUTO_ACTIVE_STATE
+    assert select.sun_automation_marker(structure.all_controls[GARDEN_B]) == AUTO_STATE_FALLBACK
+    assert select.sun_automation_marker(structure.all_controls[TERRACE]) == AUTO_ACTIVE_STATE
+    assert select.sun_automation_marker(structure.all_controls[ATTIC]) is None
+    assert select.sun_automation_current(structure.all_controls[ATTIC], {}) is None
 
 
 def test_the_description_defaults_are_never_a_silent_dropdown() -> None:

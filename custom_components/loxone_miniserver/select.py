@@ -198,16 +198,27 @@ def radio_select_command(control: Control, option: str) -> str:
 # ----------------------------------------------------------- sun automation
 
 
-def sun_automation_marker(control: Control) -> str:
-    """Name the automation state this control advertises: ``autoActive``, or the fallback it carries.
+#: The two state names a Jalousie can carry the automation marker under; **which**
+#: of them the control uses is decided by ``Jalousie.auto_state_uuid``, never here.
+_SUN_AUTOMATION_STATES: Final = (AUTO_ACTIVE_STATE, AUTO_STATE_FALLBACK)
 
-    ``autoActive`` is the documented marker [D Structure File v17 p. 87-90];
-    ``autoState`` appears in field deliveries and is the library's own fallback,
-    which is what ``Jalousie.auto_state_uuid`` resolves (``LC-A.10-1``). The
-    control's ``mode`` state is never named here: the library does not decode it
-    and reading it as off/auto is the fiction ``select.md`` §3 rules out.
+
+def sun_automation_marker(control: Control) -> str | None:
+    """Name the state this control's marker arrives through, as the library resolved it; ``None`` when it has none.
+
+    ``Jalousie.auto_state_uuid`` owns the precedence: ``autoActive`` is the only
+    marker with a document line [D Structure File v17 p. 87-90], ``autoState`` a
+    field-delivery spelling (``LC-A.10-1``). The name is found by matching that
+    resolved uuid, so the platform never re-derives the choice and a control
+    advertising no marker names no state. The control's ``mode`` state is never
+    named here: the library does not decode it and reading it as off/auto is
+    the fiction ``select.md`` §3 rules out.
     """
-    return AUTO_ACTIVE_STATE if cast("Jalousie", control).states.get(AUTO_ACTIVE_STATE) else AUTO_STATE_FALLBACK
+    jalousie = cast("Jalousie", control)
+    marker_uuid = jalousie.auto_state_uuid
+    if marker_uuid is None:
+        return None
+    return next(name for name in _SUN_AUTOMATION_STATES if jalousie.states.get(name) == marker_uuid)
 
 
 def sun_automation_has_marker(control: Control) -> bool:
@@ -227,7 +238,8 @@ def sun_automation_current(control: Control, values: Mapping[str, RawValue]) -> 
     has no reported state, so it is never returned here and a dropdown keeps
     showing the real ``off``/``auto`` value after a shade command (§3).
     """
-    raw = values.get(sun_automation_marker(control))
+    marker = sun_automation_marker(control)
+    raw = None if marker is None else values.get(marker)
     if raw is None:
         return None
     return _SUN_AUTOMATION_MODES.get(jalousie_auto_mode(raw))
@@ -379,7 +391,7 @@ SCHEMAS: tuple[ControlSchema, ...] = (
             translation_key="sun_automation",
             entity_category=EntityCategory.CONFIG,
             # The entity base subscribes to whichever of the two names the control advertises.
-            state_keys=(AUTO_ACTIVE_STATE, AUTO_STATE_FALLBACK),
+            state_keys=_SUN_AUTOMATION_STATES,
             unique_id_fn=_sun_automation_id,
             options_fn=sun_automation_options,
             current_fn=sun_automation_current,
