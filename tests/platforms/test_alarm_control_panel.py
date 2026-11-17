@@ -65,7 +65,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceNotSupported, Se
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import snapshot_platform
+from pytest_homeassistant.common import async_fire_time_changed, snapshot_platform
 from tests.config_flow.conftest import submit_options
 from tests.conftest import initial_states
 from tests.helpers import wait_until
@@ -351,6 +351,34 @@ async def test_a_future_armed_at_on_an_unarmed_block_reads_as_arming(
     loxone_harness.push(HOUSE_ARMED_AT, future)
     loxone_harness.push(HOUSE_ARMED, 0.0)
     await wait_until(_panel_shows(hass, HOUSE, AlarmControlPanelState.ARMING))
+
+
+async def test_arming_ends_when_armed_at_passes_without_a_new_push(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The panel re-evaluates at ``armedAt`` itself: no push at the arm instant is required (review 3).
+
+    Whether the block pushes anything when the countdown completes — or when
+    the owner disarms during it — is unknown (``LC-R.5a-12``), so ``arming``
+    may not outlive the timestamp it is keyed on. Clock advanced past
+    ``armedAt`` with ``async_fire_time_changed``; nothing is pushed after the
+    arming was established. The offset stays under the library's 90 s read
+    watchdog on purpose: a longer frozen jump closes the socket, and the
+    connection signal then writes the state instead — which would prove
+    nothing about this timer.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(HOUSE_ARMED_AT, int(dt_util.utcnow().timestamp()) + 30)
+    loxone_harness.push(HOUSE_ARMED, 0.0)
+    await wait_until(_panel_shows(hass, HOUSE, AlarmControlPanelState.ARMING))
+
+    freezer.tick(31)  # past the armed instant; the block pushes nothing
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await wait_until(_panel_shows(hass, HOUSE, AlarmControlPanelState.DISARMED))
 
 
 @pytest.mark.parametrize(

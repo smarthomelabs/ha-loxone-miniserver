@@ -1301,6 +1301,12 @@ grep for the id, do not assume a missing number means a missing row.
   runs its exit delay, observe whether the panel shows `arming` while `armed_at`
   points at a moment in the future — the same observation is recorded by
   `LC-B.20-1` step 1.
+- **Note (2026-11-18, WP-B.20 review round 1):** during that exit delay, also
+  **Disarm** (from the panel or the Loxone app) and observe whether the block
+  pushes anything on that disarm: does the panel leave `arming` on its own, or
+  only after a push? The panel now re-derives its state at the `armedAt`
+  instant on a one-shot timer precisely because this question is open [I] — a
+  push on such a disarm (or its absence) is what this row still owes.
 - **Pass:** the window is short enough to be honest, and the code prompt matches the
   installation.
 - **Fail:** the window is long or the prompt is in the way → keep `unknown` (never a

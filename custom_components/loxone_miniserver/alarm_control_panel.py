@@ -66,6 +66,7 @@ from homeassistant.components.alarm_control_panel import (
 from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.util import dt as dt_util
 
 from . import platform_setup, unique_ids
@@ -85,7 +86,7 @@ if TYPE_CHECKING:
 
     from aioloxone import StateValue
     from aioloxone.structure import Control
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .entity import RawValue
@@ -303,7 +304,8 @@ class LoxoneAlarmPanel(LoxoneEntity, AlarmControlPanelEntity):
         trigger cannot drop the panel out of ``triggered``, and junk before any
         valid level leaves the panel with no level at all (``foundation.md``
         §7: junk is no information, and here no information must not even
-        overwrite information).
+        overwrite information). Every applied report re-arms the exit-delay
+        timer below, because ``armedAt`` may just have moved.
         """
         if name == _LEVEL and _number(value.value) is None:
             _LOGGER.debug(
@@ -312,6 +314,48 @@ class LoxoneAlarmPanel(LoxoneEntity, AlarmControlPanelEntity):
             )
             return
         super()._on_value(name, value)
+        self._async_track_armed_at()
+
+    # ------------------------------------------------------- exit-delay timer
+
+    #: One-shot re-evaluation at ``armedAt`` while the countdown runs; ``None`` when none is pending.
+    _armed_at_timer: CALLBACK_TYPE | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Seed and subscribe, then arm the one-shot re-evaluation if a countdown is already running."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._async_cancel_armed_at_timer)
+        self._async_track_armed_at()
+
+    @callback
+    def _async_cancel_armed_at_timer(self) -> None:
+        """Drop a pending re-evaluation: the countdown it waited for is over or moved."""
+        if self._armed_at_timer is not None:
+            self._armed_at_timer()
+            self._armed_at_timer = None
+
+    @callback
+    def _async_armed_at_elapsed(self, _now: datetime) -> None:
+        """``armedAt`` passed: re-derive the state — the block may push nothing at the arm instant."""
+        self._armed_at_timer = None
+        self.async_write_ha_state()
+
+    @callback
+    def _async_track_armed_at(self) -> None:
+        """Re-schedule the state re-evaluation at ``armedAt`` while the exit delay reads as running [I].
+
+        ``arming`` is otherwise only ever recomputed when a push arrives;
+        whether the block pushes anything when the countdown completes — or
+        when the owner disarms during it — is exactly what is unknown
+        (`LC-R.5a-12`), so the panel must not sit showing ``arming`` forever
+        if nothing comes. One timer, replaced whenever ``armedAt`` moves,
+        cancelled on removal; it only writes state, the deciders derive the
+        value.
+        """
+        self._async_cancel_armed_at_timer()
+        armed_at = unix_timestamp(self.values.get(_ARMED_AT))
+        if armed_at is not None and _exit_delay_running(armed_at, dt_util.utcnow()):
+            self._armed_at_timer = async_track_point_in_utc_time(self.hass, self._async_armed_at_elapsed, armed_at)
 
     # -------------------------------------------------------------- writing
 
