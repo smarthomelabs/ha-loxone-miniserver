@@ -976,8 +976,10 @@ grep for the id, do not assume a missing number means a missing row.
   `Type` string in one structure file — settles the digital and the analog rocker
   together. The failure mode of a wrong spelling is silence: no block matches the row,
   so no number is built and nothing is logged as an error. A volunteer whose project
-  has a slider, an analog rocker or a value selector should run this observe step; the
-  numbers' own range question is `LC-B.18-1`.
+  has a slider, an analog rocker or a value selector should run this observe step (the
+  owner's house has none of these blocks); the numbers' own range question is
+  `LC-B.18-1`. Only an `UpDownAnalog` block settles this spelling - a slider or a value
+  selector in the same project says nothing about it.
 - **Result:** open. Bundle with `F#18`.
 
 ### LC-R.5a-17. valve: irrigation — which `select` argument opens which zone
@@ -2461,8 +2463,9 @@ Rows this package builds on, none of which it resolves:
   the library's client, e.g. `Miniserver.command(Command(uuid=<slider uuid>, action="41"))`
   for a slider whose maximum is 40, never the Home Assistant card, which refuses first —
   send one value just above the maximum and one far above it, and read the reply code and
-  then the block's reported `value` after each. For a value selector, send above the limit
-  its `max` state shows while Home Assistant still carries the 0–100 placeholder.
+  then the block's reported `value` after each. The same on a `ValueSelector`, whose limits
+  are states: send above the limit its `max` state shows while Home Assistant still carries
+  the 0–100 placeholder, and on an `UpDownAnalog`, whose limits are details like the slider's.
 - **Pass:** the Miniserver answers with a code `aioloxone` reports as a failed command, so
   the caller sees an error; or it answers `OK` and then reports the clamped limit as the
   value. Either way nothing outside the limits is ever reported as the block's value.
@@ -2473,5 +2476,6 @@ Rows this package builds on, none of which it resolves:
 - **Why it matters:** a silent clamp is a command that becomes a different command, the one
   thing `number.md` §3 forbids. If Loxone itself clamps, the integration has to say that
   plainly instead of only guarding its own user interface.
-- **Result:** open. Needs a project that has a `Slider` or a `ValueSelector`; the same block
-  answers the type-string part of `LC-R.5a-9`.
+- **Result:** open. The owner's house has none of these blocks: needs a volunteer project
+  with a `Slider`, `ValueSelector` or `UpDownAnalog`; an `UpDownAnalog` block also answers
+  the analog-rocker type string of `LC-R.5a-9`.

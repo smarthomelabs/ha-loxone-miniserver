@@ -171,10 +171,13 @@ limit states, the rocker at `10.0/90.0` step 5 with unit `%`, the pool at
 with an error, clamp quietly, or accept it — asked because a *stale* limit or the
 selector's placeholder can still put such a write on the wire even though Home
 Assistant refuses it. `LC-R.5a-9` carries a dated note: its structure-file
-observe step settles the analog rocker's type string too, and a wrong spelling
-builds nothing, silently. The other question in `number.md` §5 — whether a
-selector's limit states can arrive after its value — needs no hardware: both
-orders are implemented and both are tested.
+observe step is where the analog rocker's type string gets settled, and only an
+`UpDownAnalog` block can settle it — a slider or a value selector in the same
+project says nothing about that spelling. A wrong spelling builds nothing,
+silently. Both entries say so, and both say the owner's house has none of these
+three blocks, so each needs a volunteer project that has one. The other question
+in `number.md` §5 — whether a selector's limit states can arrive after its value
+— needs no hardware: both orders are implemented and both are tested.
 
 ## 5. Decisions, deviations, owner questions
 
