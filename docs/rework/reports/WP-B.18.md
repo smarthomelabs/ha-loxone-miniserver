@@ -315,3 +315,15 @@ instead of `async_send`) survive, and deliberately so: Home Assistant's validati
 before either, and the lock error translates to the same key either way, so no observable
 behaviour differs. Nothing was added for them, no existing assertion was loosened, and no
 guard was removed to reach coverage.
+
+## Integrator fixes at merge (review r2 MERGE-WITH-NITS)
+
+Comments and docs only, no behaviour change:
+
+| r2 finding | change |
+|---|---|
+| 1 | `number.py` module docstring, `PLACEHOLDER_*` comment, `_value_reported` docstring and the row comment no longer say "never actionable": the gate is the value only, and a placeholder limit is settable until the real one arrives (§5.8) |
+| 2 | `docs/integration.md`: a value outside the number's *current* limits is refused |
+| 3 | `CHANGELOG.md`, `docs/integration.md`: the range on offer can *differ from* the block's own (narrower too) |
+| 4 | `LIVE-CHECKS.md`: the LC-R.5a-9 note asks only an `UpDownAnalog` volunteer; LC-B.18-1's test says it needs a volunteer's project |
+| 5 | `tests/platforms/test_number.py` module docstring lists "Level Without Minimum" |

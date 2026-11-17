@@ -976,10 +976,8 @@ grep for the id, do not assume a missing number means a missing row.
   `Type` string in one structure file — settles the digital and the analog rocker
   together. The failure mode of a wrong spelling is silence: no block matches the row,
   so no number is built and nothing is logged as an error. A volunteer whose project
-  has a slider, an analog rocker or a value selector should run this observe step (the
-  owner's house has none of these blocks); the numbers' own range question is
-  `LC-B.18-1`. Only an `UpDownAnalog` block settles this spelling - a slider or a value
-  selector in the same project says nothing about it.
+  has an analog rocker (`UpDownAnalog`) should run this observe step (the owner's house
+  has none); the numbers' own range question is `LC-B.18-1`.
 - **Result:** open. Bundle with `F#18`.
 
 ### LC-R.5a-17. valve: irrigation — which `select` argument opens which zone
@@ -2459,7 +2457,8 @@ Rows this package builds on, none of which it resolves:
 - **Observe first (read-only):** with `aioloxone raw --uuid <control>` running, note the
   block's `min`/`max` (details for a slider, states for a selector) and its current
   `value`, and watch which states change for each step below.
-- **Test (owner runs it):** from a token-authenticated client of the owner's own choosing —
+- **Test (owner runs it):** on a volunteer's project with such a block (the owner's house
+  has none), from a token-authenticated client of the owner's own choosing —
   the library's client, e.g. `Miniserver.command(Command(uuid=<slider uuid>, action="41"))`
   for a slider whose maximum is 40, never the Home Assistant card, which refuses first —
   send one value just above the maximum and one far above it, and read the reply code and

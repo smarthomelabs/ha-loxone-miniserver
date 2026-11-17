@@ -9,9 +9,9 @@ and ``set_cmd`` (the library builder for a write). The rows (``number.md`` §1):
   considers that value invalid [D Structure File v17 p. 120];
 * ``ValueSelector`` — the +/- push button: its bounds and step arrive as
   **states** and can change at runtime; until each state has arrived its own
-  placeholder applies (0-100, step 1) and the entity is unavailable until its
-  value has been seen, so the placeholder is never actionable
-  [D Structure File v17 p. 135-136];
+  placeholder applies (0-100, step 1); the entity is unavailable until its
+  value has been seen, after which a placeholder limit is settable until the
+  real one arrives (report §5.8) [D Structure File v17 p. 135-136];
 * ``UpDownAnalog`` — the virtual analog rocker input: structurally a slider
   (``value`` + ``error``, bounds in the details) that the installer operates as
   a rocker, so the number domain owns it exactly like ``Slider``
@@ -73,7 +73,8 @@ _STEP_STATE: Final = "step"
 
 #: The ``ValueSelector`` placeholder, in force only until the control's own
 #: ``min``/``max``/``step`` states arrive (``number.md`` §2). The entity is
-#: unavailable until its value has been seen, so it is never actionable.
+#: unavailable until its value has been seen; after that a placeholder still in
+#: force is part of the settable range (report §5.8).
 PLACEHOLDER_MIN: Final = 0.0
 PLACEHOLDER_MAX: Final = 100.0
 #: The documented step default of all three controls (``number.md`` §2).
@@ -190,8 +191,8 @@ def increase_only_attribute(control: Control, _values: Mapping[str, RawValue]) -
 def _value_reported(entity: LoxoneEntity) -> bool:
     """Answer the ``ValueSelector`` row's availability gate (``number.md`` §2).
 
-    The entity is unavailable until its value has been seen, so the
-    placeholder range is never actionable.
+    The entity is unavailable until its value has been seen. The limit states
+    are not part of this gate (``number.md`` §2 as written; report §5.8).
     """
     return cast("LoxoneNumberEntity", entity).value_seen
 
@@ -366,7 +367,7 @@ SCHEMAS: tuple[ControlSchema, ...] = (
             range_fn=selector_range,
             value_fn=analog_reading,
             set_cmd=set_value_command,
-            available_fn=_value_reported,  # the placeholder range is never actionable (number.md §2)
+            available_fn=_value_reported,  # unavailable until the value is seen (number.md §2)
             attrs_fn=increase_only_attribute,
             mode=NumberMode.BOX,  # a stepped +/- value, not a slider the UI should drag
             writes=True,

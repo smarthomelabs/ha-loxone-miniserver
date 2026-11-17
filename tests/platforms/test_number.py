@@ -12,6 +12,8 @@ Setpoint" 0-30 step 0.5, a ``ValueSelector`` "Fan Level" whose **details** carry
   format and an ``error`` state;
 * "Nameless Level": a ``Slider`` whose details carry a ``min`` but no ``max`` -
   skipped with one log line (``number.md`` §2);
+* "Level Without Minimum": a ``Slider`` whose details carry a ``max`` but no
+  ``min`` - likewise skipped with one log line;
 * "Light Level Selector": a ``ValueSelector`` advertising ``min``/``max``/``step``
   states and ``increaseOnly``.
 
