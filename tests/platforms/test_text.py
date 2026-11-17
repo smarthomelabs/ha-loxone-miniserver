@@ -5,7 +5,8 @@ fake: the fixture house plus the frozen parity control (the ``TextInput``
 "Display Text" without a length detail) and ``tests/fixtures/controls/B.19.json``:
 
 * "Config Text": a ``TextInput`` whose ``max_length`` detail says 20 - the
-  primary spelling, and the control the write and cut tests use;
+  primary spelling, and the control the write, cut and lock tests use; its
+  address is lockable (``jLocked``);
 * "Alias Limit Text": the same limit spelled ``maxLength`` (30) - the alias is
   accepted (``text.md`` §2);
 * "Zero Limit Text": a ``max_length`` of 0 - no limit, the platform maximum;
@@ -49,7 +50,7 @@ if TYPE_CHECKING:
     from tests.conftest import FakeConfigFactory, Loxapp3With, SetupIntegration
 
 P: Final = "00000000-0000-0000-000000000000"
-CONFIG, CONFIG_TEXT = P + "ea01", P + "ea02"  # max_length 20: the platform's own detail spelling
+CONFIG, CONFIG_TEXT, CONFIG_LOCK = P + "ea01", P + "ea02", P + "ea03"  # max_length 20; the lockable address
 ALIAS, ALIAS_TEXT = P + "ea11", P + "ea12"  # maxLength 30: the accepted alias
 ZERO, ZERO_TEXT = P + "ea21", P + "ea22"  # max_length 0: no limit
 STATELESS = P + "ea31"  # publishes no text state: reads the control address (text.md §2)
@@ -295,6 +296,25 @@ async def test_a_write_longer_than_the_limit_is_refused_and_nothing_is_sent(
 
     assert raised.value.translation_domain == TEXT_DOMAIN
     assert raised.value.translation_key == "value_too_long"
+    assert _writes(loxone_harness) == []
+
+
+async def test_a_locked_text_input_refuses_the_write_and_sends_nothing(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """``jLocked.locked = 1``: the translated refusal names the holder, nothing is sent (``foundation.md`` §5)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _push(hass, loxone_harness, CONFIG, CONFIG_TEXT, "reported")
+    loxone_harness.push(CONFIG_LOCK, '{"locked":1,"reason":"x"}')
+    await wait_until(lambda: _state(hass, CONFIG).attributes["locked"] is True)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, CONFIG, "new text")
+
+    assert raised.value.translation_key == "control_locked_by_visualisation"
     assert _writes(loxone_harness) == []
 
 
