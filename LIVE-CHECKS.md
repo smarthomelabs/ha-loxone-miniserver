@@ -677,7 +677,7 @@ everywhere.
   raw to `TextInput.command_set_text` (the family's `text_input_command`), which is
   the only escaper — its escape set is library `LC-A.9-5`; the entity's value comes
   from the block's own `text` state, never the control address (`text.md` §2).
-- **Result:** open.
+- **Result:** open. The owner's house has no `TextInput`: needs a volunteer.
 
 ### F#32. climate: "Schedule" preset during an override (WP-7.4, PC-20/PC-32)
 
@@ -2506,7 +2506,7 @@ Rows this package builds on, none of which it resolves:
   positive whole or integral-float number, and the number equals the limit
   Config shows → `text.max_length_detail` keeps the reading as it is.
 - **Fail:** another spelling, a string, or a limit that does not match Config →
-  fix the two helpers `text._LENGTH_DETAILS` and `text._positive_whole_number`;
+  fix the spelling tuple `text._LENGTH_DETAILS` or the helper `text._positive_whole_number`;
   no entity code moves.
 - **Why it matters:** the limit is what Home Assistant validates a write
   against; a misread detail means the entity accepts longer text than the

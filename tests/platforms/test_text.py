@@ -30,6 +30,7 @@ import pytest
 from aioloxone.controls.inputs import text_input_command
 from custom_components.loxone_miniserver import text
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.entry import PLATFORMS
 from homeassistant.components.text import ATTR_VALUE
 from homeassistant.components.text import DOMAIN as TEXT_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform
@@ -152,13 +153,24 @@ async def test_the_text_inventory(
 async def test_a_text_input_builds_exactly_one_entity_and_no_sensor(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
-    """The text entity is the TextInput's only entity - no sensor, no second text, on any of its uuids (§1)."""
-    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.TEXT, Platform.SENSOR])
+    """The text entity is the TextInput's only entity - no sensor, no second text, on any platform (§1).
+
+    Every platform is set up, and every entity on a TextInput's device or keyed on
+    any of its uuids (with or without a suffix) is collected: only the text itself
+    may be there.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=list(PLATFORMS))
+    devices = dr.async_get(hass)
+    text_devices = set()
+    for uid in TEXT_INPUT_UUIDS:
+        device = devices.async_get_device_by_identifier((DOMAIN, uid), mock_config_entry.entry_id)
+        assert device is not None, uid
+        text_devices.add(device.id)
 
     keyed = [
         (entry.domain, entry.unique_id)
         for entry in er.async_entries_for_config_entry(er.async_get(hass), mock_config_entry.entry_id)
-        if entry.unique_id in TEXT_STREAM_UUIDS
+        if entry.device_id in text_devices or entry.unique_id.startswith(tuple(TEXT_STREAM_UUIDS))
     ]
     assert sorted(keyed) == sorted([("text", uid) for uid in TEXT_INPUT_UUIDS])
 
@@ -213,9 +225,11 @@ async def test_a_control_without_a_text_state_reads_the_control_address_and_logs
 
     assert _state(hass, STATELESS).state == STATE_UNKNOWN
     assert "state_uuid" not in _state(hass, STATELESS).attributes  # the entity reads the address itself (§8)
-    assert [record.getMessage() for record in caplog.records if STATELESS in record.getMessage()].__len__() == 1
-
     assert (await _push(hass, loxone_harness, STATELESS, STATELESS, "late config text")).state == "late config text"
+    assert (await _push(hass, loxone_harness, STATELESS, STATELESS, "second")).state == "second"
+    # once per entity, not once per value: counted after two values have landed
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and STATELESS in r.getMessage()]
+    assert len(warnings) == 1
 
 
 async def test_a_non_text_value_is_ignored_with_a_debug_line(

@@ -67,7 +67,7 @@ Behaviour implemented (spec citations in the code):
 |---|---|
 | `scripts/check-aioloxone-ref.sh` | `OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/B.19/aioloxone at 6c0b7712dc6eec09fcc1ad4f737c9811810260a5 == /Users/alexandergeeraerts/github/aioloxone@main` |
 | `uv sync --frozen` | exit 0 (quiet) |
-| `uv run --frozen pytest -q` (HA 2026.10.4 from the lock) | `1029 passed, 11 skipped, 7 warnings in 158.76s (0:02:38)` — incl. `432 snapshots passed.` |
+| `uv run --frozen pytest -q` (HA 2026.11.0 from the lock; the floor row below re-runs the same version) | `1029 passed, 11 skipped, 7 warnings in 158.76s (0:02:38)` — incl. `432 snapshots passed.` |
 | `uv run --frozen ruff check .` | `All checks passed!` |
 | `uv run --frozen ruff format --check .` | `111 files already formatted` |
 | `uv run --frozen mypy` | `Success: no issues found in 112 source files` |
@@ -192,3 +192,17 @@ After every defect the revert is hash-checked (the script) or verified
 * Anyone adding a `TextInput` sub-entity: the unique id `…b201` is frozen
   (`storage-layout.md` §3 via the oracle), so sub-entities must use a frozen
   suffix shape, not this one.
+
+## Integrator fixes at merge (review MERGE-WITH-NITS)
+
+| review finding | change |
+|---|---|
+| 1 | `test_a_text_input_builds_exactly_one_entity_and_no_sensor` sets up every platform and collects every entity on a TextInput's device or keyed on any of its uuids, suffixed or not. Witness: a sensor row for `TextInput` with unique id `<uuid>/answer` now fails it (`At index 0 diff: ('sensor', '00000000-0000-0000-000000000000b201/answer') != ('text', '00000000-0000-0000-000000000000b201')`); before, all 31 cases passed. §1/§7's claim holds only from this commit on. |
+| 2 | `test_a_control_without_a_text_state_reads_the_control_address_and_logs_once` counts WARNING records after two values have landed. Witness: a warning logged on every value fails it (`assert 3 == 1`). |
+| 3 | §2: the main suite runs HA 2026.11.0 from `uv.lock` (since `f404387`), not 2026.10.4; the floor row repeats that version. Out of scope: `docs/development.md` "Switch-over pending" (still says the lock resolves 2026.10.4) is stale. |
+| 4 | `LIVE-CHECKS.md` F#31 Result now says the owner's house has no `TextInput` and needs a volunteer (§4's claim was untrue before this). |
+| 5 | Deviation, for the owner: `text.py` reads the length from raw details, not the library's `typed_details`, because `text.md` §2 asks for a `max_length` key and "string → 255", which `typed_details` (`maxLength` only; its number reader accepts `"20"`, 0 and negatives) cannot express. Per the library spec (`aioloxone docs/spec/controls/inputs.md`), `maxLength` is the documented structure-file key and `max_length` only the model field name, so the `max_length` read rests on no evidence. Owner decision: keep it, or switch to `typed_details.max_length` plus a local `> 0` and cap. Follow-ups: library, a positive-only length reader on `TextInputDetails`; spec owner, `text.md` §2/§5 name `maxLength` as the documented key and point the sweep at `LC-B.19-1` instead of `LC-R.5a-11`. |
+| 7 | LC-B.19-1 Fail line: `_LENGTH_DETAILS` is a spelling tuple, not a helper. |
+| 8 | §3 mutation 2 replaced the builder with `quote`; the card's own variant, `command_set_text(quote(value, safe=""))`, is the double escape and fails all three write cases (review §4). |
+
+Finding 6 (changed-only writes not pinned) is left as a nit.
