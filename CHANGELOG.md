@@ -508,8 +508,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   command sent. The four arm modes collapse onto the two commands live
   hardware confirmed on 2026-09-13 (`F#1`): arm home and arm night arm *with
   movement suppressed* — you stay inside — and arm away and arm vacation leave
-  movement armed; the legacy integration had this inverted, and the tests
-  agreed with it. A secured alarm — the block's own `isSecured`, not the
+  movement armed; an earlier revision of the legacy integration had this the
+  other way round, and its tests agreed with it. A secured alarm — the block's
+  own `isSecured`, not the
   unrelated `securedDetails` flag — asks for the visualisation password on arm
   and on disarm; the code's format is the entry option, defaulting to text so
   a password with a letter is never rejected before it reaches the Miniserver
