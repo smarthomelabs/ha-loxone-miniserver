@@ -650,8 +650,8 @@ everywhere.
 
 ### F#31. text: TextInput value state and command encoding (WP-7.3, PS-03; encoding relaxed in WP-7.8)
 
-- **Owned by:** WP-B.29 (no `text` platform in the WP-B plan; whoever implements text
-  entities picks this up)
+- **Owned by:** WP-B.19 (the `text` platform picked this up when text entities
+  were implemented)
 - **Settles:** which characters a text write escapes on the way out —
   `docs/spec/entities/text.md` §3.
 - **The doubt:** [D] the structure file (v16 p. 145) confirms the value comes as the
@@ -673,6 +673,10 @@ everywhere.
   Miniserver does not URL-decode: send a raw `/` and `#` through the raw-command
   service instead; if the block then holds the text whole, drop the encoding entirely;
   if the raw text is cut at the first `/` or `#`, keep the encoding and note it here.
+- **Where (WP-B.19):** `text.LoxoneTextEntity.async_set_value` passes the typed text
+  raw to `TextInput.command_set_text` (the family's `text_input_command`), which is
+  the only escaper — its escape set is library `LC-A.9-5`; the entity's value comes
+  from the block's own `text` state, never the control address (`text.md` §2).
 - **Result:** open.
 
 ### F#32. climate: "Schedule" preset during an override (WP-7.4, PC-20/PC-32)
@@ -2478,3 +2482,33 @@ Rows this package builds on, none of which it resolves:
 - **Result:** open. The owner's house has none of these blocks: needs a volunteer project
   with a `Slider`, `ValueSelector` or `UpDownAnalog`; an `UpDownAnalog` block also answers
   the analog-rocker type string of `LC-R.5a-9`.
+
+### LC-B.19-1. text: which length detail real `TextInput` blocks carry — volunteer wanted
+
+- **Helper:** `text.max_length_detail`, which reads the block's details under
+  `max_length` first and `maxLength` second, and accepts only a positive whole
+  number (`custom_components/loxone_miniserver/text.py`).
+- **The doubt:** [O] the length detail is not listed in the v17 section; it is
+  seen on real blocks and is the library's field (`aioloxone`
+  `controls/inputs.md` §TextInput), but which of the two spellings real
+  structure files carry, and whether the file writes it as a whole number
+  (`20`) or a float (`20.0`), has never been swept. `text.md` §5 cites
+  `LC-R.5a-11` for this sweep; that id in this repository is *"naming, model
+  labels and enabled-by-default: the bundle"*, which does not carry it — the
+  sweep had no row of its own until this one.
+- **Observe first (read-only):** on a project with text inputs, list each
+  `TextInput` block's details with only the length detail's name and value
+  (everything else is user data — redact): the spelling, integer or float, and
+  the limit the Loxone Config dialog shows for that block.
+- **Test:** no command needed; the read-only sweep answers this row. The limits
+  this integration's tests use (20, 30) are synthetic.
+- **Pass:** a block spells the detail `max_length` or `maxLength` with a
+  positive whole or integral-float number, and the number equals the limit
+  Config shows → `text.max_length_detail` keeps the reading as it is.
+- **Fail:** another spelling, a string, or a limit that does not match Config →
+  fix the two helpers `text._LENGTH_DETAILS` and `text._positive_whole_number`;
+  no entity code moves.
+- **Why it matters:** the limit is what Home Assistant validates a write
+  against; a misread detail means the entity accepts longer text than the
+  installer configured, or cuts text that should fit.
+- **Result:** open. The owner's house has no `TextInput`: needs a volunteer.
