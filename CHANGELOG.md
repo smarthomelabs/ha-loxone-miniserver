@@ -461,6 +461,24 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   freezes no id: the scene select exists only for a block whose details carry a
   scene list, and one that carries none gets the light and nothing else
   (`select.md` §1).
+- Numbers you can set, within the limits Loxone itself defines (WP-B.18). A slider
+  (`Slider`) and an analog rocker (`UpDownAnalog`) take their minimum, maximum and step
+  from the block's configuration, where a step the block does not set defaults to 1; a
+  value selector (`ValueSelector`) takes them from the `min`, `max` and `step` *states*,
+  which Loxone can change while the house runs. Until each of those states has arrived
+  such a selector shows 0-100 with step 1 and stays unavailable, so a half-known range is
+  never settable, and a step is never taken from the maximum. The unit comes from the
+  block's `format` detail with the sensors' rules, and the number shows the value as the
+  Miniserver reported it: Home Assistant's number domain has no display precision to
+  round with. Setting a number sends the bare value at the block's address, waits for the
+  Miniserver's reply and changes the shown value only when the Miniserver reports one; a
+  value outside the entity's own limits is refused by Home Assistant's own validation and
+  nothing is sent, never rewritten into a legal number. A block that reports its value as
+  invalid (`error`) makes its number unavailable until it clears, and a value selector
+  that only accepts a `+` carries an `increase_only` attribute. A block whose
+  configuration carries no minimum and maximum pair is skipped with one log line rather
+  than given a range nobody configured. Whether such a block answers an out-of-range
+  command with an error or accepts and clamps it is `LC-B.18-1`.
 
 ### Changed
 
