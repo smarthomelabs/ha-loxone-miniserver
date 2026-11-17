@@ -748,6 +748,40 @@ async def test_disarm_without_a_usable_code_stops_before_the_wire(
     assert len(loxone_harness.sent) == sent_before
 
 
+@pytest.mark.parametrize(
+    "service",
+    [
+        pytest.param(AlarmControlPanelService.ARM_HOME, id="arm-home"),
+        pytest.param(AlarmControlPanelService.ARM_NIGHT, id="arm-night"),
+        pytest.param(AlarmControlPanelService.ARM_AWAY, id="arm-away"),
+        pytest.param(AlarmControlPanelService.ARM_VACATION, id="arm-vacation"),
+    ],
+)
+async def test_a_secured_arm_without_a_code_is_refused_by_core_before_the_wire(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    service: AlarmControlPanelService,
+) -> None:
+    """Core's own ``code_arm_required`` stops every uncoded arm on a secured panel: nothing is sent (review 6).
+
+    The integration's own refusal would answer ``code_required`` from the
+    ``loxone_miniserver`` domain; this row pins that it never gets the chance —
+    core's alarm-domain error fires first — so a future core change cannot
+    silently let an uncoded arm reach a secured Miniserver.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    sent_before = len(loxone_harness.sent)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, VAULT, service)
+
+    assert raised.value.translation_domain == Platform.ALARM_CONTROL_PANEL
+    assert raised.value.translation_key == "code_arm_required"
+    assert len(loxone_harness.sent) == sent_before
+
+
 # ------------------------------------------------------- the option and reload
 
 
@@ -843,10 +877,23 @@ async def test_every_alarm_panel_entity(
     setup_integration: SetupIntegration,
     snapshot: SnapshotAssertion,
 ) -> None:
-    """Registry entry and state of every panel this house builds: House Alarm reporting ``armed_home``, Vault silent."""
+    """Registry entry and state of every panel this house builds.
+
+    House Alarm reports ``armed_home`` with its §5 attributes populated;
+    Vault stays silent.
+    """
     await _set_up(hass, mock_config_entry, setup_integration)
     loxone_harness.push(HOUSE_ARMED, 1.0)
     loxone_harness.push(HOUSE_DISABLED_MOVE, 1.0)
     await wait_until(_panel_shows(hass, HOUSE, AlarmControlPanelState.ARMED_HOME))
+
+    # The §5 attributes populated for the snapshot (review 6). The stamps are a fixed epoch, always in
+    # the past: the state stays ``armed_home`` (no exit delay) and the .ambr never depends on run time.
+    loxone_harness.push(HOUSE_ARMED_AT, 1_760_000_000)
+    await wait_until(lambda: ATTR_ARMED_AT in _state(hass, HOUSE).attributes)
+    loxone_harness.push(HOUSE_NEXT_LEVEL_AT, 1_760_000_600)
+    await wait_until(lambda: ATTR_NEXT_LEVEL_AT in _state(hass, HOUSE).attributes)
+    loxone_harness.push(HOUSE_LEVEL, 0.0)
+    await wait_until(_attribute_shows(hass, HOUSE, ATTR_LEVEL, 0))
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
