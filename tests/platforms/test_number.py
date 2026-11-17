@@ -56,7 +56,8 @@ SELECTOR, SELECTOR_VALUE = P + "b001", P + "b002"  # parity: ValueSelector, deta
 ROCKER, ROCKER_VALUE, ROCKER_ERROR = P + "b101", P + "b102", P + "b103"  # parity: 0-100 step 10, "%%"
 HALL, HALL_VALUE, HALL_ERROR, HALL_LOCK = P + "f001", P + "f002", P + "f003", P + "f004"
 POOL, POOL_VALUE, POOL_ERROR = P + "f011", P + "f012", P + "f013"
-BROKEN, BROKEN_VALUE = P + "f021", P + "f022"  # a min but no max: no entity (number.md §2)
+NO_MAX, NO_MAX_VALUE = P + "f021", P + "f022"  # a min but no max: no entity (number.md §2)
+NO_MIN, NO_MIN_VALUE = P + "f041", P + "f042"  # a max but no min: likewise no entity
 LEVEL = P + "f031"
 LEVEL_VALUE, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP = P + "f032", P + "f033", P + "f034", P + "f035"
 
@@ -149,6 +150,8 @@ async def test_the_number_inventory(
     }
 
     assert set(built) == {SETPOINT, SELECTOR, ROCKER, HALL, POOL, LEVEL}
+    for uid in (NO_MAX, NO_MIN):  # neither half of a min/max pair is a range (number.md §2)
+        assert entities.async_get_entity_id("number", DOMAIN, uid) is None
     for uid, record in built.items():
         assert (record.original_name, record.translation_key, record.entity_category) == (None, None, None)
         assert record.disabled_by is None  # every number is enabled by default (number.md §1)
@@ -157,18 +160,23 @@ async def test_the_number_inventory(
         assert record.device_id == device.id
 
 
-async def test_a_slider_without_a_maximum_is_skipped_with_one_log_line(
+@pytest.mark.parametrize(
+    "uid",
+    [pytest.param(NO_MAX, id="no-maximum"), pytest.param(NO_MIN, id="no-minimum")],
+)
+async def test_a_slider_missing_one_limit_is_skipped_with_one_log_line(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     caplog: pytest.LogCaptureFixture,
+    uid: str,
 ) -> None:
     """A missing limit is no entity plus one log line - never a guessed range (``number.md`` §2, §6)."""
     caplog.set_level(logging.DEBUG)
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert er.async_get(hass).async_get_entity_id("number", DOMAIN, BROKEN) is None
-    assert [record.getMessage() for record in caplog.records if BROKEN in record.getMessage()].__len__() == 1
+    assert er.async_get(hass).async_get_entity_id("number", DOMAIN, uid) is None
+    assert [record.getMessage() for record in caplog.records if uid in record.getMessage()].__len__() == 1
 
 
 # ---------------------------------------------------------------- the slider
@@ -513,7 +521,8 @@ def test_each_row_reads_its_range_where_the_control_publishes_it(loxapp3_with: L
     # no step detail: the documented default, never the maximum (Pool Setpoint is 10-40)
     assert number.details_range(structure.all_controls[POOL], {}) == number.NumberRange(10.0, 40.0, 1.0)
     assert number.has_details_range(structure.all_controls[HALL]) is True
-    assert number.has_details_range(structure.all_controls[BROKEN]) is False  # a min but no max
+    assert number.has_details_range(structure.all_controls[NO_MAX]) is False  # a min but no max
+    assert number.has_details_range(structure.all_controls[NO_MIN]) is False  # a max but no min
     # the selector's details carry no range at all: with no states reported, every component is unknown
     assert number.selector_range(structure.all_controls[LEVEL], {}) == number.NumberRange()
     # reported values arrive per state *name*, the same mapping the entity hands over
