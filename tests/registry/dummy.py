@@ -27,6 +27,7 @@ from custom_components.loxone_miniserver import (
     select,
     sensor,
     switch,
+    text,
     unique_ids,
 )
 from custom_components.loxone_miniserver.commands import async_send, loxone_command
@@ -212,3 +213,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(event, "SCHEMAS", ())  # WP-B.16's event rows stay out too
     monkeypatch.setattr(select, "SCHEMAS", ())  # WP-B.17's select rows stay out too
     monkeypatch.setattr(number, "SCHEMAS", ())  # WP-B.18's number rows stay out too
+    monkeypatch.setattr(text, "SCHEMAS", ())  # WP-B.19's text row stays out too
