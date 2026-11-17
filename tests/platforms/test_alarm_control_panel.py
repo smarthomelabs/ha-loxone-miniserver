@@ -685,6 +685,25 @@ async def test_a_secured_arm_travels_as_a_secured_command(
     assert _state(hass, VAULT).state == STATE_UNKNOWN  # never optimistic (§3)
 
 
+async def test_a_secured_disarm_travels_as_a_secured_command(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Disarm carries the code like arm does: plain, the owner could arm but never disarm (§4, review 4)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    await _call(hass, VAULT, AlarmControlPanelService.DISARM, code=TEST_CODE)
+    await hass.async_block_till_done()
+
+    off = [sent for sent in loxone_harness.sent if f"{VAULT}/off" in sent.command]
+    assert [sent.secured for sent in off] == [True]  # exactly one command, on the secured route
+    assert off[0].command.startswith(SECURED_PREFIX)
+    assert off[0].command.endswith(f"{VAULT}/off")
+    assert _writes(loxone_harness) == []  # no plain io write beside it
+
+
 async def test_a_wrong_code_is_the_translated_invalid_code(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
