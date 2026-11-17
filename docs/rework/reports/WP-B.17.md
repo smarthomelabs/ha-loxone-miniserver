@@ -13,6 +13,8 @@ for review. Nothing pushed.
 | `0e58a41` test(select): the three dropdowns against the fake Miniserver | `tests/platforms/test_select.py` (23 tests), `tests/platforms/snapshots/test_select.ambr`, `tests/fixtures/controls/B.17.json` |
 | `336ffed` docs(select): the dropdowns in the changelog and the platform table | `CHANGELOG.md` (one Added pair, one Changed entry), `docs/integration.md` (the `select` table row) |
 
+Review round 1 produced ten more, one commit per item, listed in §8.
+
 Behaviour implemented (spec citations in the code):
 
 * **Radio** (`select.md` §2): options are the block's own output names by
@@ -59,22 +61,22 @@ Jalousie gained its `autoActive` state (real Jalousies advertise it; the card's
 "no entity for a Jalousie **without** the auto state" is tested in the
 overlay, so the parity block must have the marker).
 
-## 2. Verification (final tree, after the last commit)
+## 2. Verification (final tree, after the last code commit `bdc3f58`; the report commit that follows touches only this file)
 
 | command | last line |
 |---|---|
 | `uv sync --frozen` | `Checked 135 packages in 3ms` |
-| `uv run --frozen pytest -q` | `966 passed, 11 skipped, 7 warnings in 144.68s (0:02:24)` (404 snapshots passed; `select.py` at 98 %) |
+| `uv run --frozen pytest -q` | `974 passed, 11 skipped, 7 warnings in 148.27s (0:02:28)` (408 snapshots passed; `select.py` at 99 %) |
 | `uv run --frozen ruff check .` | `All checks passed!` |
-| `uv run --frozen ruff format --check .` | `108 files already formatted` |
-| `uv run --frozen mypy` | `Success: no issues found in 109 source files` |
+| `uv run --frozen ruff format --check .` | `109 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 110 source files` |
 | `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
 | `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
 | `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 46 modules.` |
-| `uv run --frozen prek run --all-files` | last hook: `pytest (fast subset, no network).............................................................Passed` (18 hooks Passed/Skipped, none failed) |
-| HA matrix `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` (runner prints `HA 2026.11.0` = the `hacs.json` floor) | `966 passed, 11 skipped, 8 warnings in 147.82s (0:02:27)` (404 snapshots passed) |
+| `uv run --frozen prek run --all-files` | 18 hooks Passed/Skipped, 0 Failed (last: `pytest (fast subset, no network).............................................................Passed`) |
+| HA floor row, as `docs/development.md` now spells it: `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` (`OK: aioloxone resolves to …/wt/B.17/aioloxone at 6c0b7712… == …/github/aioloxone@main`; venv is HA 2026.11.0 = the `hacs.json` floor) | `974 passed, 11 skipped, 8 warnings in 146.62s (0:02:26)` (408 snapshots passed) |
 | `pytest-ha2026.9` row | skipped: below floor (`hacs.json` floor is 2026.11.0) |
-| hassfest (`docker run … ghcr.io/home-assistant/hassfest`) | skipped: Docker is not running locally; CI runs hassfest |
+| hassfest (`docker run … ghcr.io/home-assistant/hassfest`) | skipped: `docker info` refuses, Docker is not running locally; CI runs hassfest |
 
 `select.py`'s one uncovered line is the defensive "empty option word" refusal
 in `sun_automation_command`: Home Assistant's own `select_option` validation
@@ -180,7 +182,9 @@ renamed in round 2, review finding 8a.)
 2. **`tests/test_unique_ids.py` edited** (outside the coordinator's shared-file
    list): the frozen-`/scene` literal stays spelled in the suite but is exempted
    from snapshot membership by a named frozenset with two guard tests (the
-   exemption must name a real case; the shape coverage check became one-way).
+   exemption must name a real case; the shape coverage check went one-way in
+   round 1 and is equality again since round 2, with the exemptions on the
+   snapshot side — §8 item 4, `068a5b9`).
    This is the honest way to keep the byte-for-byte witness for an id the
    fixture house cannot produce an entity for. *Owner: review this file.*
 3. **Sun-automation option values are a user-visible change** (flagged per the
@@ -201,18 +205,20 @@ renamed in round 2, review finding 8a.)
 
 ## 6. Out-of-scope findings (no diff)
 
-* `docs/development.md`'s floor row `pytest-ha2026.11b` cannot run the current
-  suite: that venv carries the discontinued phcc and predates the
-  `pytest-homeassistant` switch, so `tests/conftest.py` fails to import. The
-  prebuilt `pytest-ha202611` (HA 2026.11.0 final + plugin, with the shim) is
-  the working floor row; the docs' Setup block still names the stale one.
+* ~~`docs/development.md`'s floor row `pytest-ha2026.11b` cannot run the current
+  suite~~ — fixed in round 2 (`bdc3f58`, §8 item 10): the row now runs the
+  prebuilt `pytest-ha202611` (HA 2026.11.0 final + plugin).
 * The parity house still serves the `sceneList` **state** on `…a201`
   (`house.py` `SCENE_LIST`) while the library and spec read
   `details.sceneList`; nothing consumes the state. Harmless, but a parity
   cleanup candidate (its comment suggests the select was once planned to read
   it — it does not).
-* `dedupe_labels` can in theory collide if a project already contains the
-  literal `"X (2)"`; display-only, pathological, sits with `LC-R.5a-11`.
+* ~~`dedupe_labels` can in theory collide if a project already contains the
+  literal `"X (2)"`~~ — not display-only after all (a label maps back to its
+  output, so a collision made an output unselectable); fixed in round 2
+  (`f80680d`, §8 item 2): the counter climbs to the next unused suffix and the
+  Studio Radio overlay block pins it. `LC-R.5a-11` stays open for whether real
+  scene lists repeat a name.
 
 ## 7. Notes for dependent packages
 
@@ -227,3 +233,27 @@ renamed in round 2, review finding 8a.)
   a radio appears in the unsupported list.
 * **B.21 (media_player)**: Radio and the audio zones are separate controls;
   the select takes the whole `Radio` type, no shared row.
+
+## 8. Review round 2
+
+Round 1 review: `../B.17-review.md` (tree `27f13d4`, ten findings), fix card
+`../pi-B.17-fix-prompt.md`. One commit per item; each code item first failed
+against the unfixed tree (line as printed, `E` lines verbatim). Item numbers
+are the fix card's, review numbers in brackets.
+
+| item | change | commit | failing line before the fix |
+|---|---|---|---|
+| 1 [1] scene shows by position | `scene_current` hands the library helper the unique display labels and takes the label by position; the test grew a `3.0` leg on `Evening, Party, Evening` | `d247f11` | `>       assert (await _push(hass, loxone_harness, SCENE, PATIO_SCENE_STATE, 3.0)).state == "Evening (2)"` — the leg failed: the state stayed `Evening`, so `_push` timed out |
+| 2 [6] labels unique for real | `dedupe_labels` keeps incrementing until the suffix is unused (tracks a `used` set); Studio Radio overlay block carries the collision; new option-list, command (`Stand (3)` → `/5`) and pure cases | `f80680d` | `E       AssertionError: assert ('Stand (2)',..., 'Stand (2)') == ('Stand (2)',..., 'Stand (3)')` — `At index 2 diff: 'Stand (2)' != 'Stand (3)'` |
+| 3 [3, 10] generator rules decided through the library | marker spellings are the library's `AUTO_ACTIVE_STATE`/`AUTO_STATE_FALLBACK`, any other spelling raises at import (`_require_known_conditions`); `requires_nonempty_detail` replaced by `requires_scene_list`, evaluated with `lightscene_scene_lookup(details)[1]`; invented docstring wording dropped; new `tests/test_gen_entity_names.py` | `986623e` | `E           AssertionError: assert not True` (the scene rule matched `{'sceneList': [1, 2]}`) and `E           AttributeError: module 'gen_entity_names' has no attribute '_require_known_conditions'` |
+| 4 [4] snapshot-shape guard tightened | `assert {…SNAPSHOT_IDS} \| exempt == built` again — exemptions are the only shapes allowed absent from the snapshot | `068a5b9` | proven by removing the `…a301/sun-auto` record from `entity_names.json` (then restored): `E   Extra items in the right set:` `E   '<u>/sun-auto'` |
+| 5 [7] marker name through the library | `sun_automation_marker` resolves which name the control uses by matching `Jalousie.auto_state_uuid`; a control without a marker names no state (`str | None`); both-name Terrace Blind added, entity follows `autoActive` and ignores `autoState`; one `_SUN_AUTOMATION_STATES` tuple for the row's `state_keys` | `8e57dea` | `E       AssertionError: assert 'autoState' is None` (the markerless Attic blind got the name it never advertised). Honest note: the **precedence** itself was unchanged by the refactor — no test could fail on it before — so it is pinned instead: mutating the resolution back to a name-based, fallback-first choice fails both new tests (`E       AssertionError: assert 'autoState' == 'autoActive'`, plus a timeout in the integration leg) |
+| 6 [9] `writes` default = base | the subclass no longer flips `writes` to `True`; the base default (False) applies and the command rows set `writes=True` themselves | `b7e3469` | `E       AssertionError: assert True is False` |
+| 7 [2] LC-R.5a-13 correction | dated append-only correction (code never shows `Shade`; owner records the automation state before/during/after a `shade`, present while the blind moves; Fail = stuck-looking UI only, no optimistic fallback) + `F#22`/`LC-R.5a-6` pointer for the read-only scene select; §4 paraphrase rewritten | `c741d8e` | docs only |
+| 8 [5] Radio wording | CHANGELOG + `docs/integration.md`: ordered by output number; "an output without a text name is skipped" (the code keeps `""`-named outputs, so the wording was fixed rather than the code, which matches the spec); all-off choice shown, or *unknown* only when the block names none | `619bc91` | docs only |
+| 9 [8] report and docstring truthfulness | "project's own" → the block's (docstring, test renamed to `…_block_own_names`, §1/§5.1); the coverage quote now cites the run card's real sentence (`pi-B.17-prompt.md` line 113); the shown scene entry tagged [I] `LC-R.5a-6` in §4 and in `scene_current`; §4 autoState row matches item 5; §3 list now the 27 current names | `23295de` | docs/rename only |
+| 10 [10] stale floor runner | `docs/development.md` Setup row is `pytest-ha202611` (HA 2026.11.0 final + plugin), the phcc-workaround paragraph rewritten as history | `bdc3f58` | docs only |
+
+Round-2 verification: §2, run from `bdc3f58` (this file's own commit after it
+changes no code, test or doc input). Suite 966 → 974 passed (+4 select cases,
++4 generator cases), snapshots 404 → 408 (two new overlay entities).
