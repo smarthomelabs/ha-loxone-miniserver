@@ -72,6 +72,19 @@
         }
       }
     },
+    "select": {
+      "scene": {
+        "default": "mdi:movie-open"
+      },
+      "sun_automation": {
+        "default": "mdi:weather-sunny",
+        "state": {
+          "auto": "mdi:auto-fix",
+          "off": "mdi:weather-sunny-off",
+          "shade": "mdi:blur"
+        }
+      }
+    },
     "sensor": {
       "actual": {
         "default": "mdi:flash"

@@ -120,7 +120,7 @@ uv run --frozen ruff check . && uv run --frozen ruff format --check .
 uv run --frozen mypy
 uv run --frozen python scripts/build_strings.py --check
 uv run --frozen python scripts/check_coverage.py
-scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha2026.11b -q   # ../aioloxone is your own library worktree - the branch above; run an additional HA version only at or above the hacs.json floor, else report "skipped: below floor"
+scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q   # ../aioloxone is your own library worktree - the branch above; run an additional HA version only at or above the hacs.json floor, else report "skipped: below floor"
 docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest   # if Docker is up
 ```
 

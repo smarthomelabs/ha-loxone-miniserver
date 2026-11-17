@@ -140,7 +140,7 @@ uv run mypy
 uv run prek run --all-files
 grep -rn -- "uv sync --locked" docs/rework/prompts/WP-[BCF].*.md docs/rework/queue/RUN-*.md   # nothing (library-only lines excepted)
 for p in docs/provenance/owner-patches/G.2-*.patch; do git apply --check "$p" && echo "ok $p"; done
-PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha2026.11b -q
+PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q
 ```
 
 ## Report

@@ -160,18 +160,59 @@ FROZEN_CASES: Final[list[tuple[str, Callable[[], str], str]]] = [
 ]
 
 
-@pytest.mark.parametrize(("build", "expected"), [pytest.param(b, e, id=i) for i, b, e in FROZEN_CASES])
+#: A frozen literal the parity house carries **no** record for, with the sentence
+#: of the spec that removes it. The builder is still frozen — a home whose block
+#: does carry a scene list gets this id and no other — but no entity exists here to
+#: freeze it into the list: the scene select is built only for a block whose details
+#: name a scene list, and the fixture's ``LightsceneRGB`` has none, as the owner's
+#: house has none (``select.md`` §1, WP-B.17 goal 2).
+FROZEN_WITHOUT_PARITY_RECORD: Final[frozenset[str]] = frozenset({P + "000000000000a201/scene"})
+
+_WITH_RECORD: Final = [
+    pytest.param(b, e, id=name) for name, b, e in FROZEN_CASES if e not in FROZEN_WITHOUT_PARITY_RECORD
+]
+
+#: The exemptions, and nothing else: an entry that names no case above, or one whose
+#: record reappeared in the snapshot, fails rather than quietly narrowing the
+#: takeover contract.
+_WITHOUT_RECORD: Final = [
+    pytest.param(b, e, id=name) for name, b, e in FROZEN_CASES if e in FROZEN_WITHOUT_PARITY_RECORD
+]
+
+
+@pytest.mark.parametrize(("build", "expected"), _WITH_RECORD)
 def test_frozen_shape_matches_the_snapshot_literal(build: Callable[[], str], expected: str) -> None:
     """Byte for byte: the builder's string is the literal the frozen identity list holds."""
     assert expected in SNAPSHOT_IDS
     assert build() == expected
 
 
-def test_every_snapshot_id_is_covered_by_a_frozen_case() -> None:
-    """No snapshot record carries a shape this suite does not build (the scaffold is complete)."""
-    built = {_shape(build()) for _name, build, _expected in FROZEN_CASES}
+@pytest.mark.parametrize(("build", "expected"), _WITHOUT_RECORD)
+def test_a_frozen_shape_without_a_record_stays_frozen(build: Callable[[], str], expected: str) -> None:
+    """The id the parity house cannot carry is still spelled the same way, and still absent."""
+    assert build() == expected
+    assert expected not in SNAPSHOT_IDS
 
-    assert {_shape(uid) for uid in SNAPSHOT_IDS} == built
+
+def test_every_frozen_shape_without_a_record_is_a_case_this_suite_builds() -> None:
+    """An exemption names a real case: a stale entry would hide a record that went missing."""
+    assert {expected for _name, _build, expected in FROZEN_CASES} >= FROZEN_WITHOUT_PARITY_RECORD
+    assert _WITHOUT_RECORD
+
+
+def test_every_snapshot_id_is_covered_by_a_frozen_case() -> None:
+    """No snapshot record carries a shape this suite does not build, and none goes missing.
+
+    Equality, with the named exemptions added to the snapshot side: the scaffold
+    also spells a frozen shape the fixture produces no entity for
+    (``FROZEN_WITHOUT_PARITY_RECORD``), and those are the only shapes allowed to
+    be absent from the snapshot — a record that disappears from
+    ``entity_names.json`` fails here as well as in the literal test above.
+    """
+    built = {_shape(build()) for _name, build, _expected in FROZEN_CASES}
+    exempt = {_shape(uid) for uid in FROZEN_WITHOUT_PARITY_RECORD}
+
+    assert {_shape(uid) for uid in SNAPSHOT_IDS} | exempt == built
 
 
 @pytest.mark.parametrize(

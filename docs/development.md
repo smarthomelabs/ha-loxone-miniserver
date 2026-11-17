@@ -369,29 +369,27 @@ where `../aioloxone` is the detached library worktree, and let
 
 ```bash
 D=~/Library/Caches/pyloxone
-scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. $D/pytest-ha2026.11b -q   # HA 2026.11.0b0, phcc 0.13.375 *patched locally* (venv-ha202611b; the runner imports homeassistant before pytest, see its comment); tests the library's main
+scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. $D/pytest-ha202611 -q   # HA 2026.11.0 final with pytest-homeassistant (venv-ha202611; the runner imports homeassistant before pytest — the httpx/httpx2 clash — adds the retired-phcc-name shim from shim-ha202611 and disables respx, see its comment); tests the library's main
 scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. $D/pytest-ha2026.9 -q    # HA 2026.9.1
 ```
 
 The 2026.9 row only matters if the D2 floor is set at or below it; with the
 current floor 2026.11.0 it is reported as "skipped: below floor". Both venvs
 already have `syrupy`, `pytest-cov`, `pytest-asyncio` and `freezegun` —
-nothing was missing at the time of writing. The 2026.11b row is a workaround
-for the phcc gap, not a toolchain: `venv-ha202611b` carries a local patch
-recorded in the sidecar note `venv-ha202611b.PATCHED` (a plain file, not a
-venv) because phcc's `_clear_logger_overwrites` import moved in HA 2026.11,
-and its runner imports `homeassistant` before pytest to dodge the old
-`httpx`/`httpx2` clash. Neither workaround exists in CI. The switch-over in
-"Test toolchain" retires this runner and with it the `README-G.3.md` J-14
-refresh step: `pytest-homeassistant` needs neither workaround (measured on
-Home Assistant 2026.11.0 with the plugin's 2026.11.0b6 - a plain `pytest` run
-and the wrapper both give 13 passed on `tests/test_bootstrap.py`, and the
-plugin's own bootstrap prefers to be loaded by pytest; that run needed
-`--no-deps` only because the b6 plugin was the newest plugin at the time and
-refuses the final - the installable pair now is `homeassistant==2026.11.0` +
-plugin `2026.11.0`, no workaround). Until those patches are applied this venv
-is still the only floor proof that exists, so the row above stays the
-documented way to exercise 2026.11 locally.
+nothing was missing at the time of writing. The `pytest-ha2026.11b` row this
+table carried until WP-B.17 review is **retired**: that runner drove
+`venv-ha202611b`, a phcc-era venv (*patched locally*, sidecar note
+`venv-ha202611b.PATCHED`) which predates the `pytest-homeassistant` switch
+below and cannot import the current `tests/conftest.py`. `pytest-ha202611` is
+the switch made concrete — HA 2026.11.0 final with the plugin, plus two
+runner-level workarounds that belong to the *shared cache*, not to this repo:
+it imports `homeassistant` before pytest (the `httpx`/`httpx2` alias clash)
+and puts `shim-ha202611` on `PYTHONPATH`, a translation from the discontinued
+`pytest_homeassistant_custom_component` module name kept outside any repo so
+nothing here imports it — this suite imports `pytest_homeassistant` directly,
+and installing the discontinued package is forbidden (AGENTS.md "Never").
+Neither workaround exists in CI. With this runner the floor row runs the real
+plugin, so the `README-G.3.md` J-14 refresh step of the phcc age is dead.
 
 ## Test toolchain: `pytest-homeassistant`, one version per Home Assistant release
 

@@ -1,0 +1,472 @@
+# serializer version: 1
+# name: test_every_select_entity[select.living_room_bedroom_radio-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Jazz',
+        'Classical',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e711')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': None,
+    'entity_id': 'select.living_room_bedroom_radio',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e711',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_select_entity[select.living_room_bedroom_radio-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Radio',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Radio',
+      'locked': False,
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Jazz',
+        'Classical',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e712',
+      'uuid': '00000000-0000-0000-000000000000e711',
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.living_room_bedroom_radio',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_select_entity[select.living_room_garden_blind_a_sun_automation-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'auto',
+        'shade',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e731')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'select.living_room_garden_blind_a_sun_automation',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Sun automation',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Sun automation',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'sun_automation',
+    'unique_id': '00000000-0000-0000-000000000000e731/sun-auto',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_select_entity[select.living_room_garden_blind_a_sun_automation-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garden Blind A Sun automation',
+      'locked': False,
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'auto',
+        'shade',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e735',
+      'uuid': '00000000-0000-0000-000000000000e731',
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.living_room_garden_blind_a_sun_automation',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'auto',
+  })
+# ---
+# name: test_every_select_entity[select.living_room_garden_blind_b_sun_automation-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'auto',
+        'shade',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e741')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'select.living_room_garden_blind_b_sun_automation',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Sun automation',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Sun automation',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'sun_automation',
+    'unique_id': '00000000-0000-0000-000000000000e741/sun-auto',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_select_entity[select.living_room_garden_blind_b_sun_automation-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garden Blind B Sun automation',
+      'locked': False,
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'auto',
+        'shade',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e745',
+      'uuid': '00000000-0000-0000-000000000000e741',
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.living_room_garden_blind_b_sun_automation',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_select_entity[select.living_room_kitchen_radio_b17-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Alle aus',
+        'News',
+        'Music',
+        'Stand',
+        'Stand (2)',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e701')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': None,
+    'entity_id': 'select.living_room_kitchen_radio_b17',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e701',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_select_entity[select.living_room_kitchen_radio_b17-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Radio',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Radio B17',
+      'locked': False,
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Alle aus',
+        'News',
+        'Music',
+        'Stand',
+        'Stand (2)',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e702',
+      'uuid': '00000000-0000-0000-000000000000e701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.living_room_kitchen_radio_b17',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'Stand (2)',
+  })
+# ---
+# name: test_every_select_entity[select.living_room_patio_scene_light_scene-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Evening',
+        'Party',
+        'Evening (2)',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e761')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'select.living_room_patio_scene_light_scene',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Scene',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Scene',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'scene',
+    'unique_id': '00000000-0000-0000-000000000000e761/scene',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_select_entity[select.living_room_patio_scene_light_scene-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'LightsceneRGB',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Patio Scene Light Scene',
+      'locked': False,
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Evening',
+        'Party',
+        'Evening (2)',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e762',
+      'uuid': '00000000-0000-0000-000000000000e761',
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.living_room_patio_scene_light_scene',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'Party',
+  })
+# ---
+# name: test_every_select_entity[select.living_room_studio_radio-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Stand (2)',
+        'Stand',
+        'Stand (3)',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e781')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': None,
+    'entity_id': 'select.living_room_studio_radio',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e781',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_select_entity[select.living_room_studio_radio-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Radio',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Studio Radio',
+      'locked': False,
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'Stand (2)',
+        'Stand',
+        'Stand (3)',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e782',
+      'uuid': '00000000-0000-0000-000000000000e781',
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.living_room_studio_radio',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_select_entity[select.living_room_terrace_blind_sun_automation-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'auto',
+        'shade',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e791')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'select.living_room_terrace_blind_sun_automation',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Sun automation',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Sun automation',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'sun_automation',
+    'unique_id': '00000000-0000-0000-000000000000e791/sun-auto',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_select_entity[select.living_room_terrace_blind_sun_automation-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Sensors',
+      'device_type': 'Jalousie',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Terrace Blind Sun automation',
+      'locked': False,
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'auto',
+        'shade',
+      ]),
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e795',
+      'uuid': '00000000-0000-0000-000000000000e791',
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.living_room_terrace_blind_sun_automation',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

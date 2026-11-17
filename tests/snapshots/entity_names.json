@@ -424,16 +424,6 @@
     },
     {
       "domain": "select",
-      "unique_id": "00000000-0000-0000-000000000000a201/scene",
-      "entity_id": "select.hallway_stairs_light_scene",
-      "has_entity_name": true,
-      "original_name": "Scene",
-      "disabled_by_default": false,
-      "device_model": "LightsceneRGB",
-      "source": "select.md §1; storage-layout.md §3 /scene"
-    },
-    {
-      "domain": "select",
       "unique_id": "00000000-0000-0000-000000000000a301/sun-auto",
       "entity_id": "select.living_room_office_blind_sun_automation",
       "has_entity_name": true,

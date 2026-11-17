@@ -439,8 +439,43 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `git -C <worktree> push` — with the 25 command lines that show the patch closes
   those seven misses while leaving `git checkout -b wip push-notes` alone.
 
+- Dropdowns that say what the Miniserver chose (WP-B.17). A radio-button block
+  offers the outputs named in the project, ordered by output number, and the
+  "all off" choice only when the block itself names it; picking one sends the
+  request, and the dropdown then shows only what the Miniserver reports — an
+  output without a text name is skipped, and while no output is active the
+  block's all-off choice is shown, or *unknown* when the block names none.
+  A blind offers Off, Auto and Shade
+  to switch its sun automation:
+  Shade is an action, so the dropdown shows Off or Auto afterwards and updates
+  when the Miniserver reports a change. A scene light's list of scenes is shown
+  read-only: picking one is refused until a live check confirms which scene command
+  the block accepts (`LC-R.5a-6`), and whether a scene is honoured at all is
+  `F#22`. A block that is locked refuses the choice and sends nothing; a refused
+  command says so. Nothing here is optimistic — a select shows only what the
+  Miniserver reports, and stays unknown until it does.
+- The select's frozen ids for a takeover (WP-B.17): a blind's sun automation keeps
+  `<uuidAction>/sun-auto` and a scene light's scene list keeps `<uuidAction>/scene`,
+  byte for byte (`storage-layout.md` §3), so an entity the old integration created
+  keeps its history when that entry is taken over. A block that names no scenes
+  freezes no id: the scene select exists only for a block whose details carry a
+  scene list, and one that carries none gets the light and nothing else
+  (`select.md` §1).
+
 ### Changed
 
+- The sun-automation dropdown says what the blind reports (WP-B.17). Its option
+  values are now the translated keys `off`, `auto` and `shade` where the legacy
+  entity stored `Off`, `Auto` and `Shade`: an automation that sets the option by
+  value must change, and C.5's takeover scanner is to list those automations.
+  `shade` is a one-shot action, so the dropdown shows the reported `off` or `auto`
+  afterwards instead of the action that was just chosen, and the mode comes from
+  the automation marker the field reports (`autoActive`, or the `autoState` a field
+  delivery carries), never from a configuration field the protocol library does not
+  decode (`select.md` §3). A scene light's list, which the legacy entity let you
+  pick from, is now read-only and says so, until a live check confirms which scene
+  command the block accepts (`LC-R.5a-6`; whether a scene is honoured at all is
+  `F#22`).
 - Energy cards that could never show a value are gone (WP-B.12). The old
   integration ran the meter register table over every energy block, so an
   `EnergyManager`, `EnergyManager2`, `PowerUnit` or `Wallbox` device could carry
