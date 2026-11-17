@@ -971,6 +971,13 @@ grep for the id, do not assume a missing number means a missing row.
   word is a library fix, not a platform change; the type filter matches the
   library's `UpDownDigital`, whose type string the observe step here (and library
   `LC-A.9-4`) still has to confirm on hardware.
+- **WP-B.18 (2026-11-17):** the analog rocker's number row matches the library's
+  `UpDownAnalog.loxone_type` as well, so the same observe step here — every distinct
+  `Type` string in one structure file — settles the digital and the analog rocker
+  together. The failure mode of a wrong spelling is silence: no block matches the row,
+  so no number is built and nothing is logged as an error. A volunteer whose project
+  has a slider, an analog rocker or a value selector should run this observe step; the
+  numbers' own range question is `LC-B.18-1`.
 - **Result:** open. Bundle with `F#18`.
 
 ### LC-R.5a-17. valve: irrigation — which `select` argument opens which zone
@@ -2421,3 +2428,50 @@ Rows this package builds on, none of which it resolves:
 - **Why it matters:** press events feed gesture automations; a phantom `release` or a
   firehose on a held input turns the chatty-entity-by-default guard off again.
 - **Result:** open.
+
+
+## WP-B.18 — number
+
+### LC-B.18-1. number: an out-of-range `{value}` — error reply, silent clamp, or accepted?
+
+- **Blocking:** no (Home Assistant refuses an out-of-range write before anything leaves
+  the house, so the ordinary path never reaches the wire). Owned by: WP-B.18.
+- **Settles:** what a `Slider`, `ValueSelector` or `UpDownAnalog` does with a bare
+  `{value}` command that sits outside its own limits — `docs/spec/entities/number.md`
+  §3 and §5.
+- **Naming note:** `number.md` §5 cites `LC-R.5a-10` and `LC-R.5a-11` for the number's two
+  open questions; both ids already belong to other entries here (`LC-R.5a-10` is the
+  sensor/binary-sensor classification check, `LC-R.5a-11` the naming and model-label
+  bundle). The number's live question is therefore filed as this entry, and the spec's
+  citation is the only place that still points at the taken ids. The other §5 question —
+  whether a `ValueSelector`'s `min`/`max`/`step` states can arrive *after* its value —
+  needs no hardware at all: the entity is built for both orders and both are tested
+  (`tests/platforms/test_number.py`: limits first, and value first).
+- **The doubt:** [I] the range Home Assistant validates against is only as fresh as the
+  last report. A `ValueSelector` whose limit states have not arrived carries the 0–100
+  placeholder from its first reported value, and limits changed in Loxone Config reach the
+  entity only when the state is pushed. A number written in that window can be outside the
+  block's real limits. Whether the Miniserver then answers with an error code, clamps
+  silently, or stores the value as given decides what this integration may claim when it
+  says a rejected write "sends nothing".
+- **Observe first (read-only):** with `aioloxone raw --uuid <control>` running, note the
+  block's `min`/`max` (details for a slider, states for a selector) and its current
+  `value`, and watch which states change for each step below.
+- **Test (owner runs it):** from a token-authenticated client of the owner's own choosing —
+  the library's client, e.g. `Miniserver.command(Command(uuid=<slider uuid>, action="41"))`
+  for a slider whose maximum is 40, never the Home Assistant card, which refuses first —
+  send one value just above the maximum and one far above it, and read the reply code and
+  then the block's reported `value` after each. For a value selector, send above the limit
+  its `max` state shows while Home Assistant still carries the 0–100 placeholder.
+- **Pass:** the Miniserver answers with a code `aioloxone` reports as a failed command, so
+  the caller sees an error; or it answers `OK` and then reports the clamped limit as the
+  value. Either way nothing outside the limits is ever reported as the block's value.
+- **Fail:** the block reports a value outside its own limits with an `OK` reply, or it sets
+  its `error` state on such a write → record which, and the number's documentation must stop
+  implying an out-of-range write cannot happen: it cannot happen *through this integration*,
+  which is a narrower claim.
+- **Why it matters:** a silent clamp is a command that becomes a different command, the one
+  thing `number.md` §3 forbids. If Loxone itself clamps, the integration has to say that
+  plainly instead of only guarding its own user interface.
+- **Result:** open. Needs a project that has a `Slider` or a `ValueSelector`; the same block
+  answers the type-string part of `LC-R.5a-9`.
