@@ -7,7 +7,9 @@ block's independent reported states in one place — the library's
 ``alarm_mode_from_states`` decides the armed part, the level check sits in
 front of it, and nothing is assumed before a report arrives: ``unknown`` until
 the Miniserver speaks, **level ≥ 1 → triggered** whatever the armed flag says
-[D Structure File v17 p. 28], **arming = not armed + ``armedAt`` in the
+[the ids are [D Structure File v17 p. 28]; the ``0`` resting value and this
+precedence are [I] → ``LC-B.20-1``, ``LC-B.16-1``], **arming = not armed +
+``armedAt`` in the
 future** [I] the exit-delay reading (``LC-R.5a-12``), and **``pending`` is
 never used** — ``nextLevelAt`` is an alarm escalation timer, not an entry
 delay (§2, final decision).
@@ -39,6 +41,7 @@ commands).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 
@@ -60,7 +63,7 @@ from homeassistant.components.alarm_control_panel import (
     CodeFormat,
 )
 from homeassistant.const import Platform
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from . import platform_setup, unique_ids
@@ -111,7 +114,8 @@ ATTR_NEXT_LEVEL_AT: Final = "next_level_at"
 ATTR_ARMED_DELAY: Final = "armed_delay"
 
 #: The three armed panel states the library's read result maps to; an undecided
-#  reading (armed reported, movement not yet) has no entry and shows ``unknown``.
+#  reading (armed reported, movement not yet) has no entry, and a library member
+#  this build does not know is looked up defaulted, never raised: unknown shows.
 _PANEL_BY_MODE: Final[Mapping[AlarmMode, AlarmControlPanelState]] = {
     AlarmMode.DISARMED: AlarmControlPanelState.DISARMED,
     AlarmMode.ARMED_HOME: AlarmControlPanelState.ARMED_HOME,
@@ -123,18 +127,22 @@ _PANEL_BY_MODE: Final[Mapping[AlarmMode, AlarmControlPanelState]] = {
 
 
 def _number(value: object) -> float | None:
-    """Return ``value`` as a number, or ``None`` for no information (``foundation.md`` §7).
+    """Return ``value`` as a finite number, or ``None`` for no information (``foundation.md`` §7).
 
-    A boolean is never a number; text that reads as a number is one (a level is
-    seen pushed as ``"0"``-style text, ``F#27`` note), everything else is no
-    information — never a defaulted zero.
+    A boolean is never a number; text that reads as a number is one, because
+    states arrive with mixed JSON types [I] → ``LC-R.5a-16`` (the ``F#27``
+    note records a zero delivered as text, on a command *reply*), everything
+    else is no information — never a defaulted zero. Non-finite parses
+    (``inf``, ``nan``, an overflowing literal) are no information too: junk
+    must never reach the loudest panel state.
     """
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
     try:
-        return float(value)
+        parsed = float(value)
     except ValueError:
         return None
+    return parsed if math.isfinite(parsed) else None
 
 
 def _exit_delay_running(armed_at: datetime | None, now: datetime) -> bool:
@@ -176,7 +184,9 @@ def alarm_panel_state(values: Mapping[str, RawValue], now: datetime) -> AlarmCon
         # Armed was reported but the movement flag has not been: home or away
         # is genuinely undecided, and guessing either is what F#1 warns about.
         return None
-    return _PANEL_BY_MODE[mode]
+    # Total lookup: a library AlarmMode this build does not know shows unknown
+    # (rendered from None), never a KeyError on a safety entity.
+    return _PANEL_BY_MODE.get(mode)
 
 
 def _whole_if_whole(value: float) -> float | int:
@@ -320,8 +330,10 @@ class LoxoneAlarmPanel(LoxoneEntity, AlarmControlPanelEntity):
         alarm = cast("Alarm", self.control)
         action = alarm.arm(mode) if mode is not None else alarm.disarm()
         secured = self._asks_for_code
-        if secured and code is None:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="code_required")
+        if secured and (code is None or code == ""):
+            # Explicit None-or-empty (no truthiness, foundation §7): core hands
+            # an empty code in as None today, an empty string must mean the same.
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="code_required")
         await async_send(
             self,
             Command(uuid=self.control.uuid_action, action=action),
