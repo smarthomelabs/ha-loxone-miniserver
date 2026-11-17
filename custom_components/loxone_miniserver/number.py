@@ -246,10 +246,11 @@ class LoxoneNumberEntity(LoxoneEntity, NumberEntity):
         found = _number_format(control, entry.runtime_data.structure)
         self._attr_native_unit_of_measurement = found.native_unit
         # ``found.precision`` is deliberately not applied: Home Assistant 2026.11 gives the
-        # number domain no display precision at all (no such attribute on ``NumberEntity``,
-        # and the registry keeps precision options for the sensor domain only). The digits a
-        # number shows are the reported value itself, so a "%.1f" slider reporting 26.5 reads
-        # 26.5, the same as the sensor with the same format: ``number.md`` §2 holds that way.
+        # number domain no display precision at all (``components/number/entity.py`` has no
+        # such attribute, and the registry keeps precision options for the sensor domain
+        # only). So a number shows the reported value unrounded and can show more digits than
+        # a sensor with the same format; this is a deviation from ``number.md`` §2 (precision)
+        # recorded for the coordinator.
 
     # ----------------------------------------------------------------- reading
 

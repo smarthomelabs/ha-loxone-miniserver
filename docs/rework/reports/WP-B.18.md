@@ -165,7 +165,7 @@ limit states, the rocker at `10.0/90.0` step 5 with unit `%`, the pool at
 | The library clamps a continuous setter when both bounds are known; this platform is refused before that point is reachable | [D] both sides | `controls/README.md` §Arguments out of range; `set_value_command` docstring; the out-of-range test's `_writes() == []` |
 | `error` set means the block calls its own value invalid → unavailable | [D] field, [I] exact trigger | `number.md` §3; `LC-B.18-1` for what a block does with an out-of-range write |
 | Frozen ids `<uuidAction>` for all three types | frozen | `storage-layout.md` §3; `tests/snapshots/entity_names.json` |
-| Home Assistant 2026.11: `number` validates against the entity's own min/max and raises `number/out_of_range`; an unavailable entity drops the call; the domain has no display-precision attribute and the registry keeps precision options for `sensor` only | [D] core | read in the pinned venv: `components/number/__init__.py` (no `precision` in the module, `_attr_*` list on `NumberEntity`), `helpers/entity_registry.py` (`sensor_options` branch) |
+| Home Assistant 2026.11: `number` validates against the entity's own min/max and raises `number/out_of_range` before the entity is called; an unavailable entity drops the call; the domain has no display-precision attribute and the registry emits a precision for `sensor` only | [D] core | read in the pinned venv: `components/number/services.py:20-22` (`ServiceValidationError`, `translation_key="out_of_range"`), `components/number/entity.py` (`NumberEntity`, no precision attribute), `helpers/entity_registry.py:363-367` (`if self.domain == "sensor"`), `helpers/service.py:743` (only `e.available` entities get the call) |
 
 **Live checks.** New `LC-B.18-1`: does a block answer an out-of-range `{value}`
 with an error, clamp quietly, or accept it — asked because a *stale* limit or the
@@ -178,19 +178,24 @@ orders are implemented and both are tested.
 
 ## 5. Decisions, deviations, owner questions
 
-1. **Precision is not applied (deviation from `number.md` §2's "Unit /
-   precision" row and §6's "format-aware unit and precision" bullet).** Home
+1. **Precision is not applied — a real deviation from `number.md` §2's "Unit /
+   precision" row and §6's "format-aware unit and precision" bullet.** Home
    Assistant 2026.11 has no display precision for the number domain:
-   `NumberEntity` exposes no `suggested_display_precision` at all and the entity
-   registry keeps precision options for the `sensor` domain only. The first draft
-   set `self._attr_suggested_display_precision = found.precision` anyway — an
-   assignment with no reader, which is a claim of behaviour that does not exist —
-   so it is gone, with the reason as a comment in `__init__`. The *goal* of §2's
-   line ("a temperature slider and a temperature sensor show the same digits")
-   still holds, through the other half of the rule: the number shows the reported
-   value with no rounding at all (`26.5`, and `26.25` if the block reports that),
-   pinned by the pool test. The spec's wording needs the coordinator's edit; no
-   spec file was touched here.
+   `components/number/entity.py` has no `suggested_display_precision` on
+   `NumberEntity` (its only "precision" is the `ceil_decimal`/`floor_decimal`
+   helpers), and the entity registry emits a precision only inside
+   `if self.domain == "sensor"` (`helpers/entity_registry.py:363-367`). The first
+   draft set `self._attr_suggested_display_precision = found.precision` anyway —
+   an assignment with no reader, i.e. a claim of behaviour that does not exist —
+   so it is gone, with the reason as a comment in `__init__`.
+   **§2's goal does not hold.** The sensor *does* round: `sensor.py:141` sets
+   `_attr_suggested_display_precision = found.precision`. A `%.1f °C` block that
+   reports `26.25` therefore shows `26.3` as a sensor and `26.25` as a number —
+   the value the pool test deliberately pins — so a slider and a sensor with the
+   same format can show different digits. The number cannot match the sensor
+   without an attribute the number domain does not have, so this stays a
+   deviation for the coordinator to settle in the spec (or accept); no spec file
+   was touched here.
 2. **`LC-B.18-1` instead of the ids the spec cites.** `number.md` §5 points at
    `LC-R.5a-10` and `LC-R.5a-11`, both of which already belong to other entries
    in `LIVE-CHECKS.md` (sensor/binary-sensor classification; the naming and
