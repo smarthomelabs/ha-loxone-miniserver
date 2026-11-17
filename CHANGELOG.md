@@ -521,7 +521,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   "raise the alarm now" command exists), silencing stays the *Acknowledge*
   button rather than a panel action that would quietly answer a real
   intrusion, and whether the firing alarm drives a real panel to `triggered`
-  is checked on the owner's hardware after the merge (`LC-B.20-1`).
+  is checked on the owner's hardware after the merge (`LC-B.20-1`). A level
+  report the panel cannot read is ignored with one debug line and the last
+  readable level keeps showing, so a junk value can never clear a real
+  trigger; and the `arming` countdown is re-checked at the arm instant by
+  Home Assistant itself, so the panel does not sit stuck in `arming` if the
+  Miniserver pushes nothing when the delay ends (`LC-R.5a-12`). The
+  `armed_delay` attribute is the whole window between the two timestamps
+  (`nextLevelAt - armedAt`), not a seconds-remaining countdown.
 
 ### Changed
 
