@@ -42,6 +42,8 @@ from tests.conftest import initial_states
 from tests.helpers import wait_until
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
     from homeassistant.core import HomeAssistant, State
     from pytest_homeassistant.common import MockConfigEntry
@@ -104,6 +106,11 @@ def _state(hass: HomeAssistant, uid: str) -> State:
     state = hass.states.get(_entity_id(hass, uid))
     assert state is not None, uid
     return state
+
+
+def _state_shows(hass: HomeAssistant, uid: str, text: str) -> Callable[[], bool]:
+    """A ``wait_until`` predicate: the number shows *text*, so everything pushed before it was delivered."""
+    return lambda: _state(hass, uid).state == text
 
 
 def _writes(harness: MiniserverHarness) -> list[str]:
@@ -297,9 +304,12 @@ async def test_the_value_selector_ignores_a_step_state_that_would_lock_the_entit
     state = await _push(hass, loxone_harness, LEVEL, LEVEL_VALUE, 7.0)
     assert state.attributes["step"] == 2.0
 
-    for bad in (0.0, -3.0, "fast"):
+    bad_steps: tuple[float | str, ...] = (0.0, -3.0, "fast")
+    for n, bad in enumerate(bad_steps):
         loxone_harness.push(LEVEL_STEP, bad)
-        await hass.async_block_till_done()
+        sentinel = str(8.0 + n)  # same socket, in order: when the value moves, the step was processed
+        loxone_harness.push(LEVEL_VALUE, float(sentinel))
+        await wait_until(_state_shows(hass, LEVEL, sentinel))
         assert _state(hass, LEVEL).attributes["step"] == 2.0
 
 
