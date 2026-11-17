@@ -2512,3 +2512,62 @@ Rows this package builds on, none of which it resolves:
   against; a misread detail means the entity accepts longer text than the
   installer configured, or cuts text that should fit.
 - **Result:** open. The owner's house has no `TextInput`: needs a volunteer.
+
+## WP-B.20 — alarm_control_panel
+
+### LC-B.20-1. alarm: does a real alarm drive the panel to `triggered`, and what do the level attributes show?
+
+- **Helper:** `alarm_control_panel.alarm_panel_state` (level ≥ 1 outranks the
+  armed flag and decides `triggered`) and `alarm_control_panel.alarm_attributes`
+  (`level`, `next_level`, `armed_at`, `next_level_at`, `armed_delay`),
+  `custom_components/loxone_miniserver/alarm_control_panel.py`.
+- **The doubt:** [D] the level table itself (Structure File v17 p. 28: `0` =
+  no active alarm, 1 Silent … 6 Remote, `nextLevel`/`nextLevelAt` schedule the
+  next level). Never read back **through this panel on a real alarm going
+  off**: the panel has only ever been exercised on a synthetic fake. The
+  exit-delay reading behind `arming` is separately [I] and stays
+  `LC-R.5a-12`'s; this row answers the level half. (The card for this package
+  spelled the id `LC-I.B20-1`; the README scheme is `LC-<WP>-<n>`, so it is
+  filed here as `LC-B.20-1`.)
+- **Where and by whom:** the owner's house alarm, **in person, owner present**
+  — this run makes the siren go off. The house alarm is **unsecured**: no code
+  prompt appears at any step, and the secured path is *not* exercised here —
+  it stays a volunteer check (`F#33`, open). Steps in this exact order:
+- **Observe first (read-only, no command):** note the panel entity in
+  Developer Tools → States. If Home Assistant was just restarted or
+  reconnected, note how long the state stays `unknown` before the block's
+  first report arrives — that timing is `LC-R.5a-12`'s first question, record
+  it here too.
+- **Test:**
+  1. Arm from the panel with **Arm away** (the block is unsecured; no code is
+     asked). Watch and record: does the state show `arming` during the
+     configured exit delay, and does the `armed_at` attribute show a moment in
+     the future? Then wait for `armed_away`. (Skip ahead and record "arming
+     never shown" if it jumps straight to armed.)
+  2. After the exit delay has expired, set the alarm off the way the house is
+     really set off: open or actuate a sensor on an armed zone, once, while
+     the owner stands by.
+  3. Record, in order and as shown: the panel state at the moment it fires,
+     and the values of `level`, `next_level`, `next_level_at` and
+     `armed_delay` — including whether `level` climbs through several values
+     and with what delays.
+  4. Stop the alarm with the alarm device's **Acknowledge** button (the
+     `WP-B.15` button, not a panel action). Record the state and the `level`
+     attribute immediately after: does `level` drop to 0, and what state does
+     the panel end in (still armed, or disarmed)?
+- **Pass:** at the moment the alarm is going off, the panel shows `triggered`
+  while `level` ≥ 1 — whatever the armed flag says — and `next_level` /
+  `next_level_at` / `armed_delay` show the scheduled escalation while it is
+  scheduled. After Acknowledge, `level` returns below 1 and the panel leaves
+  `triggered`.
+- **Fail:** the siren is off the hook while the panel shows `armed_away` (or
+  anything but `triggered` with `level` ≥ 1) → the level reading in
+  `alarm_panel_state` is wrong for the values real firmware pushes; record the
+  raw `level` attribute values during the event, and the event platform's
+  `LC-B.16-1` row gets the same values. `arming` never shown with
+  `armed_at` never in the future → the exit-delay row of `alarm_panel_state`
+  is the [I] it is tagged as: drop it per `LC-R.5a-12`'s answer.
+- **Why it matters:** the panel state is what the owner and every automation
+  act on during a real intrusion; showing "armed, quiet" while the siren
+  screams is the one answer that must never be wrong.
+- **Result:** open. Owner, after this branch is merged, at the house.
