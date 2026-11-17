@@ -465,9 +465,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   (`Slider`) and an analog rocker (`UpDownAnalog`) take their minimum, maximum and step
   from the block's configuration, where a step the block does not set defaults to 1; a
   value selector (`ValueSelector`) takes them from the `min`, `max` and `step` *states*,
-  which Loxone can change while the house runs. Until each of those states has arrived
-  such a selector shows 0-100 with step 1 and stays unavailable, so a half-known range is
-  never settable, and a step is never taken from the maximum. The unit comes from the
+  which Loxone can change while the house runs. Such a selector is unavailable until its
+  value has been reported; a limit state that has not arrived yet keeps the 0-100 with
+  step 1 placeholder, so until every limit arrives the range on offer can be wider than
+  the block's own, and a step is never taken from the maximum. The unit comes from the
   block's `format` detail with the sensors' rules, and the number shows the value as the
   Miniserver reported it: Home Assistant's number domain has no display precision to
   round with. Setting a number sends the bare value at the block's address, waits for the

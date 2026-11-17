@@ -225,19 +225,19 @@ async def test_a_pool_slider_shows_its_unit_and_defaults_its_step(
 # --------------------------------------------------------- the value selector
 
 
-async def test_the_value_selector_placeholder_is_never_actionable(
+async def test_the_value_selector_is_unavailable_until_its_value_arrives(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """Unavailable until its value arrives, then the 0-100 step-1 placeholder - its details' 0-4 are no range (§2)."""
+    """Unavailable until the value arrives - the gate is the value, not the limits - then 0-100 step 1 (§2)."""
     await _set_up(hass, mock_config_entry, setup_integration)
     assert _state(hass, SELECTOR).state == STATE_UNAVAILABLE
 
     await _call(hass, SELECTOR, 2.0)
     await hass.async_block_till_done()
-    assert _writes(loxone_harness) == []  # the placeholder is never actionable: the call reaches nothing
+    assert _writes(loxone_harness) == []  # an unavailable entity: Home Assistant drops the call, nothing is sent
 
     state = await _push(hass, loxone_harness, SELECTOR, SELECTOR_VALUE, 2.0)
 

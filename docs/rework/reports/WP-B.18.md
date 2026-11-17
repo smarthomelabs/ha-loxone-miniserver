@@ -29,9 +29,13 @@ Behaviour implemented (spec citations in the code):
   can prove they are not read.
 * **Skip, don't half-build** (§2). `predicate=has_details_range`: a control whose
   details carry no min/max pair builds no entity and logs exactly one DEBUG line.
-* **The placeholder is never actionable** (§2). The selector row carries
-  `available_fn=_value_reported`, so the entity stays unavailable until its value
-  has been seen; a write in that window reaches nothing (§5.4).
+* **Unavailable until its value is seen** (§2). The selector row carries
+  `available_fn=_value_reported`, so the entity is unavailable until its value has
+  been seen and a write in that window reaches nothing (§5.4). Once the value is in,
+  a limit state that has not arrived keeps its placeholder, so the range on offer can
+  be wider than the block's own; §2's consequence ("the placeholder is never
+  actionable") therefore holds only while the value is missing, and whether the gate
+  should also wait for the limits a block advertises is the owner question in §5.8.
 * **Reads, never assumed** (§3). The value comes from `analog_reading` (library
   `analog_value`: every number, negatives included, is a reading; a non-number is
   no information, ignored with one DEBUG line). A command never moves a state:
@@ -97,7 +101,7 @@ hash-checked after each restore) with the test that catches it:
 
 | defect put back in | test that fails | failing line |
 |---|---|---|
-| selector range read from the block's `details` (`raw.get("min"/"max"/"step")`) | `test_the_value_selector_placeholder_is_never_actionable` | `assert (0.0, 4.0, 1.0) == (0.0, 100.0, 1.0)` |
+| selector range read from the block's `details` (`raw.get("min"/"max"/"step")`) | `test_the_value_selector_is_unavailable_until_its_value_arrives` | `assert (0.0, 4.0, 1.0) == (0.0, 100.0, 1.0)` |
 | limits widened to ±1e9 **and** the value clamped in the setter — the rewrite §3 forbids | `test_an_out_of_range_value_is_refused_and_nothing_is_sent[above-the-slider-maximum]` | `Failed: DID NOT RAISE <class 'homeassistant.exceptions.ServiceValidationError'>` |
 | skip predicate replaced by `if True` (entity with a guessed range) | `test_a_slider_without_a_maximum_is_skipped_with_one_log_line` | `AssertionError: assert 'number.living_room_nameless_level' is None` |
 | `error` state ignored (`return super().available`) | `test_the_error_flag_makes_the_number_unavailable[analog-rocker]` | `TimeoutError` in the availability wait |
@@ -112,6 +116,10 @@ Non-vacuous: tests/platforms/test_number.py::test_the_value_selector_placeholder
 Non-vacuous: tests/platforms/test_number.py::test_the_value_selector_range_follows_states_arriving_after_the_value fails with d5-step-from-max.patch applied (1 failed, 5 warnings in 0.36s), passes without it (1 passed, 5 warnings in 0.25s).
 ```
 
+That quoted output names the test under its old name: round 1 asked for a name
+that says what it asserts, so it is now `test_the_value_selector_is_unavailable_until_its_value_arrives` (§8), and the run above predates
+the rename. The non-vacuity table above names it as it is now.
+
 One vacuity was caught **before** committing: the first details-read defect read
 `getattr(control.typed_details, "min", None)`, which passed the test —
 `ValueSelectorDetails` exposes only `format` and `increase_only`, so the defect
@@ -124,7 +132,7 @@ block's `0`/`4` live, the same test fails as it should.
 `test_a_slider_is_unknown_until_the_miniserver_reports`,
 `test_a_slider_write_sends_the_bare_value_and_waits_for_the_push`,
 `test_a_pool_slider_shows_its_unit_and_defaults_its_step`,
-`test_the_value_selector_placeholder_is_never_actionable`,
+`test_the_value_selector_is_unavailable_until_its_value_arrives`,
 `test_the_value_selector_range_follows_its_states_arriving_first`,
 `test_the_value_selector_range_follows_states_arriving_after_the_value`,
 `test_the_value_selector_ignores_a_step_state_that_would_lock_the_entity`,
@@ -209,10 +217,19 @@ orders are implemented and both are tested.
    (`name=None`, no `translation_key`), refusals use core's `number/out_of_range`
    and the shared `command_failed`/lock text from the foundation work, and
    `build_strings.py --check` confirms the generated files were already current.
-8. **Owner question.** Nothing in this package needs an owner decision; `LC-B.18-1`
-   is the only open hardware question and it changes documentation, not code —
-   unless it shows a block that reports a value outside its own limits, in which
-   case the platform's docs must narrow the claim (§3 of `number.md`).
+8. **Owner question (round 1, review 1).** Should a `ValueSelector` that advertises
+   `min`/`max` states also wait for those states before it becomes available? As
+   built, and as `number.md` §2 literally reads, the gate is the value alone: with the
+   value reported and the limit states not yet arrived the entity is available over
+   0-100 step 1, so writing 50 to a block whose own maximum is 4 does reach the wire.
+   The alternative gate is one predicate — `value_seen` **and** every limit state the
+   control advertises present in its reported values — plus a test where the value
+   arrives first and the entity stays unavailable until `max` arrives. Nothing was
+   changed for this: it is a product choice about whether a selector is worth showing
+   before its limits are known, and a stricter gate hides a working block longer.
+   `LC-B.18-1` is the other open question and it changes documentation, not code —
+   unless it shows a block that reports a value outside its own limits, in which case
+   the platform's docs must narrow the claim (§3 of `number.md`).
 
 ## 6. Out-of-scope findings (no diff)
 
