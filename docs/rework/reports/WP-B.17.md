@@ -15,11 +15,13 @@ for review. Nothing pushed.
 
 Behaviour implemented (spec citations in the code):
 
-* **Radio** (`select.md` §2): options are the project's own output names by
+* **Radio** (`select.md` §2): options are the block's own output names by
   ascending output id, gaps included; "all off" appears **only** when the
   `allOff` detail carries a non-empty name — no fallback label is invented —
-  and is first; duplicate names get ` (2)`, ` (3)` (display only, the command
-  carries the id); a named output sends its bare id, "all off" sends `reset`
+  and is first; duplicate names get the next free ` (2)`, ` (3)` suffix —
+  labels are unique for real, because a choice maps back to its output by
+  label — and the command carries the id; a named output sends its bare id,
+  "all off" sends `reset`
   (`Radio.command_select`, `0` is not sendable [D Structure File v17 p. 112–113]);
   `activeOutput` is the state (`0` = the all-off option, or *unknown* when that
   option does not exist); a zero-option block gets no entity and one debug log
@@ -49,9 +51,10 @@ is the two delivered select records in `tests/snapshots/entity_names.json`
 by `tests/parity/test_parity.py`. The `…a201/scene` record left the snapshot as
 the card's goal 2 requires ("the fixture's two have none, as on the owner's
 house; so it is not in the parity snapshot"): `gen_entity_names.py` now builds
-that rule only for a block whose details carry a scene list
-(`requires_nonempty_detail`), and the sun-auto rule only for a block that
-advertises one of the two marker spellings (`any_of_states`). The parity
+that rule only for a block whose details carry a scene list the library's parse
+accepts (`requires_scene_list`), and the sun-auto rule only for a block that
+advertises one of the two marker spellings (`any_of_states`, spelled with the
+library's constants — hardened in round 2, §8). The parity
 Jalousie gained its `autoActive` state (real Jalousies advertise it; the card's
 "no entity for a Jalousie **without** the auto state" is tested in the
 overlay, so the parity block must have the marker).
@@ -76,8 +79,8 @@ overlay, so the parity block must have the marker).
 `select.py`'s one uncovered line is the defensive "empty option word" refusal
 in `sun_automation_command`: Home Assistant's own `select_option` validation
 rejects an option outside `entity.options` before the entity sees it, so the
-branch is unreachable through a service call (the card's rule "never remove a
-guard to reach coverage").
+branch is unreachable through a service call (the run card's rule "Never
+remove a guard or error path just to reach coverage").
 
 ## 3. Non-vacuity evidence
 
@@ -109,10 +112,11 @@ not arrived yet). The test now proves the arrival first (push `7.0` →
 `"Classical"`, then `0.0` → unknown, both through `_push`, which waits for the
 written change).
 
-Test names in `tests/platforms/test_select.py` (23 cases, parameterisation
-included): `test_the_select_inventory`,
-`test_a_radio_offers_the_project_own_names[all-off-and-duplicate|empty-all-off]`,
-`test_a_radio_sends_the_documented_command[named-output|the-second-of-two-same-names|all-off-is-reset]`,
+Test names in `tests/platforms/test_select.py` — 27 cases
+(parameterisation included), the final tree after review round 2:
+`test_the_select_inventory`,
+`test_a_radio_offers_the_block_own_names[all-off-and-duplicate|empty-all-off|suffix-collides-with-a-name]`,
+`test_a_radio_sends_the_documented_command[named-output|the-second-of-two-same-names|all-off-is-reset|suffix-increments-past-a-used-name]`,
 `test_a_radio_refuses_an_option_it_does_not_offer`,
 `test_a_radio_shows_only_what_the_miniserver_reports`,
 `test_a_radio_without_the_all_off_choice_reads_unknown`,
@@ -120,12 +124,17 @@ included): `test_the_select_inventory`,
 `test_the_sun_automation_sends_the_library_word[off|auto|shade]`,
 `test_the_sun_automation_shows_only_what_the_blind_reports`,
 `test_the_sun_automation_reads_the_field_delivery_marker`,
+`test_the_blind_with_both_marker_names_follows_the_documented_one`,
 `test_the_scene_list_is_read_only`, `test_the_scene_select_shows_the_reported_scene`,
 `test_a_locked_radio_refuses_and_sends_nothing`,
 `test_a_rejected_command_raises_command_failed`, `test_every_select_entity`,
 `test_a_repeated_option_label_keeps_the_first_text`,
 `test_the_command_of_a_label_the_block_lacks_is_refused`,
+`test_the_marker_name_is_resolved_through_the_library`,
 `test_the_description_defaults_are_never_a_silent_dropdown`.
+(`test_a_radio_offers_the_block_own_names` ran under the name
+`test_a_radio_offers_the_project_own_names` in the round-1 proof lines above;
+renamed in round 2, review finding 8a.)
 
 ## 4. Evidence
 
@@ -133,8 +142,9 @@ included): `test_the_select_inventory`,
 |---|---|---|
 | Radio option order, all-off only when named, `reset` vs bare id, `0` not sendable, `activeOutput` semantics | [D] | Structure File v17 `Radio` p. 112–113, `select.md` §2; library builders/decoders `radio_options`, `Radio.command_select`, `Radio.decode` |
 | `NoAuto`/`auto`/`shade` words; `autoActive` is the state; the one-shot has no reported state; `mode` is fiction | [D] | Structure File v17 `Jalousie` p. 87–90, `select.md` §3; `jalousie_auto_command`, `jalousie_auto_mode` |
-| `autoState` as field-delivery marker spelling | [O] via library | `LC-A.10-1` (pending); used only through `Jalousie.auto_state_uuid` |
-| Scene names come from `details.sceneList`, active scene from `activeScene`, by number never by name | [D] | Structure File v17 `LightsceneRGB` p. 99, `select.md` §4, `light.md` §5 |
+| `autoState` as field-delivery marker spelling | [O] via library | `LC-A.10-1` (pending); the platform never prefers one spelling itself — the state is resolved through `Jalousie.auto_state_uuid` (round 2), the row subscribes to both names |
+| Scene names come from `details.sceneList`, active scene from `activeScene`, by number never by name | [D] for the fields | Structure File v17 `LightsceneRGB` p. 99, `select.md` §4, `light.md` §5 |
+| Which **entry** the reported `activeScene` number names (0- vs 1-based) | [I] | `LC-R.5a-6` (open, re-attempt `F#22`): the shown option is only as certain as the numbering; tagged in `scene_current` too — only the read-only ship keeps this from mattering for writes |
 | Scene **write** path (which command a 14.x server honours) | [I] | not relied on — the entity is read-only until `LC-R.5a-6`/`F#22` runs |
 | What the control pushes around a `shade` move | [I] | `LC-R.5a-13` (open); the entity design is push-independent (never optimistic), so nothing in the diff waits on it |
 | Duplicate names inside a scene list | [I] | `LC-R.5a-11` (open); the dedupe suffix only protects Home Assistant's uniqueness rule, the display choice is polish per §7 |
@@ -164,8 +174,8 @@ included): `test_the_select_inventory`,
 1. **`all_off` string not shipped** (deviation from the card's deliverable
    line). The card still lists `all_off` among `strings/en/select.json` keys,
    but its own goal 3 limits translated keys to `off`/`auto`/`shade`, and
-   `select.md` §2 makes the all-off label the project's own `allOff` text and
-   forbids any fallback. A translation entry for it would be dead code that
+   `select.md` §2 makes the all-off label the block's `allOff` detail
+   (Loxone's own text) and forbids any fallback. A translation entry for it would be dead code that
    contradicts the spec. *Owner: confirm the card line is stale.*
 2. **`tests/test_unique_ids.py` edited** (outside the coordinator's shared-file
    list): the frozen-`/scene` literal stays spelled in the suite but is exempted

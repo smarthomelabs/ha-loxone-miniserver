@@ -121,7 +121,7 @@ class RadioChoice:
 
     Attributes:
         number: The output id; ``0`` is the block's own "all off" choice.
-        label: The display text - the project's name, suffixed only where a name repeats.
+        label: The display text - the block's own name for the output, suffixed only where a name repeats.
     """
 
     number: int
@@ -277,6 +277,8 @@ def scene_current(control: Control, values: Mapping[str, RawValue]) -> str | Non
     picks the label **by position**), and it is handed the unique display labels, so a list
     that repeats a name shows the repeated entry as ``Evening (2)`` and not as the first
     entry carrying the name. An active scene the list does not name invents nothing (§4).
+    Which entry the reported number points at is itself inferred: whether the numbers are
+    0- or 1-based is open (`LC-R.5a-6`), so the shown entry is tagged [I], not [D].
     """
     lightscene = cast("LightsceneRGB", control)
     numbers, names = lightscene.scene_options()

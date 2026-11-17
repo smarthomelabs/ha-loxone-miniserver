@@ -185,7 +185,7 @@ async def test_the_select_inventory(
         pytest.param(STUDIO, ["Stand (2)", "Stand", "Stand (3)"], id="suffix-collides-with-a-name"),
     ],
 )
-async def test_a_radio_offers_the_project_own_names(
+async def test_a_radio_offers_the_block_own_names(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
