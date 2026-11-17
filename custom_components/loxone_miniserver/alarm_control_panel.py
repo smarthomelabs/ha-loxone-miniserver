@@ -206,8 +206,12 @@ def alarm_attributes(_control: Control, values: Mapping[str, RawValue]) -> Mappi
     ``armed_at`` and ``next_level_at`` are rendered as datetimes for cards,
     absent when the block reported the documented ``0`` = never/none —
     ``unix_timestamp`` is the library's reader and says ``None`` for ``0`` and
-    for junk (§2, §5). ``armed_delay`` is the delay the two timestamps describe,
-    computed by the library's ``alarm_delay`` (§5); whole seconds. Nothing here
+    for junk (§2, §5). ``armed_delay`` is the **whole window between those two
+    timestamps**: the library's ``alarm_delay`` = ``nextLevelAt - armedAt``,
+    whole seconds — *not* a remaining-time countdown (§5's wording reads
+    loosely against the pinned helper; this integration runs no timer and
+    subtracts nothing from the clock), so it stays constant while a delay
+    counts down (§5, owner question filed in the WP-B.20 report). Nothing here
     is a secret: the visualisation password is not a state and reaches no
     attribute (``foundation.md`` §10).
     """
