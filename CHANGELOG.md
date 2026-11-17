@@ -440,11 +440,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   those seven misses while leaving `git checkout -b wip push-notes` alone.
 
 - Dropdowns that say what the Miniserver chose (WP-B.17). A radio-button block
-  offers the outputs named in the project, in the order it lists them, and the
+  offers the outputs named in the project, ordered by output number, and the
   "all off" choice only when the block itself names it; picking one sends the
   request, and the dropdown then shows only what the Miniserver reports — an
-  unnamed entry contributes no choice, and a block that cannot select nothing
-  reads *unknown* while nothing is selected. A blind offers Off, Auto and Shade
+  output without a text name is skipped, and while no output is active the
+  block's all-off choice is shown, or *unknown* when the block names none.
+  A blind offers Off, Auto and Shade
   to switch its sun automation:
   Shade is an action, so the dropdown shows Off or Auto afterwards and updates
   when the Miniserver reports a change. A scene light's list of scenes is shown
