@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final
 from aioloxone import Command, CommandResult, LoxoneArgumentError, VerifySpec
 from aioloxone.controls.inputs import digital_value_is_on
 from custom_components.loxone_miniserver import (
+    alarm_control_panel,
     binary_sensor,
     button,
     climate,
@@ -214,3 +215,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(select, "SCHEMAS", ())  # WP-B.17's select rows stay out too
     monkeypatch.setattr(number, "SCHEMAS", ())  # WP-B.18's number rows stay out too
     monkeypatch.setattr(text, "SCHEMAS", ())  # WP-B.19's text row stays out too
+    monkeypatch.setattr(alarm_control_panel, "SCHEMAS", ())  # WP-B.20's alarm panel row stays out too

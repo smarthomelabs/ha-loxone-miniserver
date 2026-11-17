@@ -74,7 +74,8 @@ def test_unmatched_controls_lists_types_without_a_row(structure: Structure) -> N
 
 def test_production_registers_the_delivered_platforms_only(structure: Structure) -> None:
     """WP-B.5 shipped the machinery only; the rows are the delivered platforms'
-    (WP-B.6 ``light``, WP-B.8 ``cover``, WP-B.9 ``climate``, WP-B.10 ``fan``, WP-B.11 ``sensor``,
+    (WP-B.20 ``alarm_control_panel``, WP-B.6 ``light``, WP-B.8 ``cover``,
+    WP-B.9 ``climate``, WP-B.10 ``fan``, WP-B.11 ``sensor``,
     WP-B.13 ``binary_sensor``, WP-B.14 ``switch``, WP-B.15 ``button``, WP-B.16 ``event``,
     WP-B.17 ``select``, WP-B.18 ``number``, WP-B.19 ``text``).
 
@@ -82,6 +83,7 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
     no row matches is still reported as unmatched (B.26's input).
     """
     from custom_components.loxone_miniserver import (
+        alarm_control_panel,
         binary_sensor,
         button,
         climate,
@@ -97,7 +99,8 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
     )
 
     assert registry.all_schemas() == (
-        binary_sensor.SCHEMAS
+        alarm_control_panel.SCHEMAS
+        + binary_sensor.SCHEMAS
         + button.SCHEMAS
         + climate.SCHEMAS
         + cover.SCHEMAS
