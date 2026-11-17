@@ -513,7 +513,7 @@ def test_the_description_defaults_are_never_a_silent_dropdown() -> None:
     """A row without a list offers nothing, one without a read is unknown, one without a command is read-only."""
     description = select.LoxoneSelectDescription(key="bare")
 
-    assert description.writes is True
+    assert description.writes is False  # the base default: a row goes silent unless it says it writes
     assert description.options_fn(None) == ()  # type: ignore[arg-type]
     assert description.current_fn(None, {}) is None  # type: ignore[arg-type]
     assert description.select_cmd is None  # the entity refuses the choice instead of sending nothing

@@ -314,7 +314,6 @@ class LoxoneSelectDescription(LoxoneEntityDescription, SelectEntityDescription):
     options_fn: Callable[[Control], tuple[str, ...]] = _no_options
     current_fn: Callable[[Control, Mapping[str, RawValue]], str | None] = _unknown
     select_cmd: Callable[[Control, str], str] | None = None
-    writes: bool = True
 
 
 class LoxoneSelectEntity(LoxoneEntity, SelectEntity):
