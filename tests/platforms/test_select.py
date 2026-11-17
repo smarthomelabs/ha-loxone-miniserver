@@ -5,7 +5,9 @@ fake: the fixture house plus ``tests/fixtures/controls/B.17.json``:
 
 * "Kitchen Radio B17": a ``Radio`` with ``allOff`` "Alle aus" and the outputs
   1 News, 2 Music, 5 Stand, 8 Stand (gaps included, one name used twice) and a
-  lockable address; "Bedroom Radio": ``allOff`` empty; "Cellar Radio": no details;
+  lockable address; "Bedroom Radio": ``allOff`` empty; "Cellar Radio": no
+  details; "Studio Radio": outputs whose names collide with the suffix rule
+  itself (``Stand (2)``, ``Stand``, ``Stand``);
 * "Garden Blind A" / "Garden Blind B": a Jalousie with ``autoActive`` / with the
   field-delivery ``autoState`` (``LC-A.10-1``); "Attic Blind": no automation marker;
 * "Patio Scene Light": a ``LightsceneRGB`` whose scene list is Evening, Party,
@@ -46,6 +48,7 @@ P: Final = "00000000-0000-0000-000000000000"
 KITCHEN, KITCHEN_OUTPUT, KITCHEN_LOCK = P + "e701", P + "e702", P + "e703"
 BEDROOM, BEDROOM_OUTPUT = P + "e711", P + "e712"
 CELLAR: Final = P + "e721"
+STUDIO, STUDIO_OUTPUT = P + "e781", P + "e782"
 GARDEN_A, GARDEN_A_MARKER = P + "e731", P + "e735"
 GARDEN_B, GARDEN_B_MARKER = P + "e741", P + "e745"
 ATTIC: Final = P + "e751"
@@ -57,7 +60,16 @@ SCENE: Final = PATIO + "/scene"
 
 #: The read streams of every dropdown: the fake does not serve them, so each one starts unknown.
 READ_STATES: Final = frozenset(
-    {KITCHEN_OUTPUT, BEDROOM_OUTPUT, P + "e722", GARDEN_A_MARKER, GARDEN_B_MARKER, PATIO_SCENE_STATE, P + "e772"}
+    {
+        KITCHEN_OUTPUT,
+        BEDROOM_OUTPUT,
+        P + "e722",
+        STUDIO_OUTPUT,
+        GARDEN_A_MARKER,
+        GARDEN_B_MARKER,
+        PATIO_SCENE_STATE,
+        P + "e772",
+    }
 )
 
 
@@ -129,10 +141,10 @@ async def test_the_select_inventory(
         entry.unique_id: entry for entry in er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)
     }
 
-    assert set(built) == {KITCHEN, BEDROOM, SUN_A, SUN_B, SCENE}
+    assert set(built) == {KITCHEN, BEDROOM, STUDIO, SUN_A, SUN_B, SCENE}
     # CELLAR: nothing to select; ATTIC: no automation marker; GARAGE: no scene list.
     assert {CELLAR, ATTIC, f"{GARAGE}/scene"}.isdisjoint(built)
-    for uid in (KITCHEN, BEDROOM):
+    for uid in (KITCHEN, BEDROOM, STUDIO):
         assert built[uid].original_name is None  # the dropdown is the control's main entity
         assert built[uid].translation_key is None
         assert built[uid].entity_category is None
@@ -162,6 +174,8 @@ async def test_the_select_inventory(
     [
         pytest.param(KITCHEN, ["Alle aus", "News", "Music", "Stand", "Stand (2)"], id="all-off-and-duplicate"),
         pytest.param(BEDROOM, ["Jazz", "Classical"], id="empty-all-off"),
+        # the suffix rule's own text is a real output name here; the second "Stand" must not reuse it
+        pytest.param(STUDIO, ["Stand (2)", "Stand", "Stand (3)"], id="suffix-collides-with-a-name"),
     ],
 )
 async def test_a_radio_offers_the_project_own_names(
@@ -178,11 +192,12 @@ async def test_a_radio_offers_the_project_own_names(
 
 
 @pytest.mark.parametrize(
-    ("option", "wire"),
+    ("uid", "option", "wire"),
     [
-        pytest.param("Music", f"{KITCHEN}/2", id="named-output"),
-        pytest.param("Stand (2)", f"{KITCHEN}/8", id="the-second-of-two-same-names"),
-        pytest.param("Alle aus", f"{KITCHEN}/reset", id="all-off-is-reset"),
+        pytest.param(KITCHEN, "Music", f"{KITCHEN}/2", id="named-output"),
+        pytest.param(KITCHEN, "Stand (2)", f"{KITCHEN}/8", id="the-second-of-two-same-names"),
+        pytest.param(KITCHEN, "Alle aus", f"{KITCHEN}/reset", id="all-off-is-reset"),
+        pytest.param(STUDIO, "Stand (3)", f"{STUDIO}/5", id="suffix-increments-past-a-used-name"),
     ],
 )
 async def test_a_radio_sends_the_documented_command(  # noqa: PLR0913 - the fixtures plus the parameter row
@@ -190,13 +205,14 @@ async def test_a_radio_sends_the_documented_command(  # noqa: PLR0913 - the fixt
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
+    uid: str,
     option: str,
     wire: str,
 ) -> None:
     """A named output sends its bare id, "all off" sends ``reset`` - never ``0`` (``select.md`` §2) [D p. 112-113]."""
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    await _call(hass, KITCHEN, option)
+    await _call(hass, uid, option)
 
     assert _writes(loxone_harness) == [wire]
 
@@ -428,10 +444,16 @@ async def test_every_select_entity(
 
 
 def test_a_repeated_option_label_keeps_the_first_text() -> None:
-    """Home Assistant needs unique labels, Loxone does not: ``Stand``, then ``Stand (2)`` (``select.md`` §2)."""
+    """Home Assistant needs unique labels, Loxone does not: ``Stand``, then ``Stand (2)`` (``select.md`` §2).
+
+    A block that already *has* an output named ``Stand (2)`` must not get two of
+    those labels: one of the outputs would then be unselectable, so the counter
+    keeps climbing until the label is unused.
+    """
     assert select.dedupe_labels(()) == ()
     assert select.dedupe_labels(("Stand", "News", "Stand")) == ("Stand", "News", "Stand (2)")
     assert select.dedupe_labels(("Stand", "Stand", "Stand")) == ("Stand", "Stand (2)", "Stand (3)")
+    assert select.dedupe_labels(("Stand (2)", "Stand", "Stand")) == ("Stand (2)", "Stand", "Stand (3)")
 
 
 def test_the_command_of_a_label_the_block_lacks_is_refused(loxapp3_with: Loxapp3With) -> None:

@@ -89,17 +89,29 @@ def dedupe_labels(labels: Iterable[str]) -> tuple[str, ...]:
     """Return ``labels`` with unique entries, the first occurrence kept as it is (``select.md`` §2).
 
     Home Assistant requires option labels to be unique, Loxone does not: a name
-    an installer used twice would stop the entity from being created at all. The
-    first occurrence keeps the project's own text and every later one carries
-    `` (2)``, `` (3)``; the suffix is display only - the command still carries the
-    block's own id or scene number (whether scene lists repeat a name is
+    the block carries twice would stop the entity from being created at all. The
+    first occurrence keeps the block's own text and every later one carries the
+    next free `` (2)``, `` (3)``; the counter keeps climbing while the label is
+    already taken, so even a block whose own output is literally named
+    ``Stand (2)`` ends up with one distinct label per output - labels must be
+    unique for real, because ``select_option`` is addressed by label and maps
+    back to the output by it (whether scene lists repeat a name is
     ``LC-R.5a-11``).
     """
-    seen: dict[str, int] = {}
+    used: set[str] = set()
+    reached: dict[str, int] = {}
     unique: list[str] = []
     for label in labels:
-        seen[label] = times = seen.get(label, 0) + 1
-        unique.append(label if times == 1 else f"{label}{_DUPLICATE_SUFFIX.format(times)}")
+        candidate = label
+        if candidate in used:
+            number = reached.get(label, 1) + 1
+            candidate = f"{label}{_DUPLICATE_SUFFIX.format(number)}"
+            while candidate in used:
+                number += 1
+                candidate = f"{label}{_DUPLICATE_SUFFIX.format(number)}"
+            reached[label] = number
+        used.add(candidate)
+        unique.append(candidate)
     return tuple(unique)
 
 
