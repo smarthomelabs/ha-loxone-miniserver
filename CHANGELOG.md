@@ -480,6 +480,24 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   configuration carries no minimum and maximum pair is skipped with one log line rather
   than given a range nobody configured. Whether such a block answers an out-of-range
   command with an error or accepts and clamps it is `LC-B.18-1`.
+- Text you can read and write, one entity per virtual text input (`TextInput`,
+  WP-B.19). The value is the text the block itself reports, on the block's own
+  `text` state; the block's address is only the write target, and a text entity
+  that listened there would stay empty (`F#31`). The length limit is the block's
+  `max_length` detail — the `maxLength` spelling a configuration file may carry is
+  accepted — where only a positive whole number is a limit and everything else is
+  the text domain's maximum of 255; a value the Miniserver pushes longer than the
+  entity's own limit is shown cut to it rather than left stale. What you type goes
+  out verbatim to the library's command builder, which is the only place anything
+  is escaped (library `LC-A.9-5`): a second escaper here would send `%252F` for a
+  typed slash. The entity starts unknown and shows only the next text the
+  Miniserver reports, never the text just written, and Home Assistant's own
+  validation refuses a write longer than the block allows before anything is
+  sent. A block that publishes no `text` state is unexpected: it reads its control
+  address and says so once in the log. Which length spelling real files carry is
+  `LC-B.19-1`, and whether the escapes the library applies are needed at all is
+  the open half of `F#31` and `LC-A.9-5`: the owner's house has no text input, so
+  both wait for a volunteer.
 
 ### Changed
 
