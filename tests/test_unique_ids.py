@@ -201,14 +201,18 @@ def test_every_frozen_shape_without_a_record_is_a_case_this_suite_builds() -> No
 
 
 def test_every_snapshot_id_is_covered_by_a_frozen_case() -> None:
-    """No snapshot record carries a shape this suite does not build (the scaffold is complete).
+    """No snapshot record carries a shape this suite does not build, and none goes missing.
 
-    One direction, not equality: the scaffold also spells a frozen shape the fixture
-    produces no entity for (``FROZEN_WITHOUT_PARITY_RECORD``).
+    Equality, with the named exemptions added to the snapshot side: the scaffold
+    also spells a frozen shape the fixture produces no entity for
+    (``FROZEN_WITHOUT_PARITY_RECORD``), and those are the only shapes allowed to
+    be absent from the snapshot — a record that disappears from
+    ``entity_names.json`` fails here as well as in the literal test above.
     """
     built = {_shape(build()) for _name, build, _expected in FROZEN_CASES}
+    exempt = {_shape(uid) for uid in FROZEN_WITHOUT_PARITY_RECORD}
 
-    assert {_shape(uid) for uid in SNAPSHOT_IDS} <= built
+    assert {_shape(uid) for uid in SNAPSHOT_IDS} | exempt == built
 
 
 @pytest.mark.parametrize(
