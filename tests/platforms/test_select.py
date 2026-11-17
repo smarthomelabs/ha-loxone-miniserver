@@ -479,6 +479,8 @@ def test_a_repeated_option_label_keeps_the_first_text() -> None:
     assert select.dedupe_labels(("Stand", "News", "Stand")) == ("Stand", "News", "Stand (2)")
     assert select.dedupe_labels(("Stand", "Stand", "Stand")) == ("Stand", "Stand (2)", "Stand (3)")
     assert select.dedupe_labels(("Stand (2)", "Stand", "Stand")) == ("Stand (2)", "Stand", "Stand (3)")
+    # a suffix never takes the text a later entry owns: that entry keeps it
+    assert select.dedupe_labels(("A", "A", "A (2)")) == ("A", "A (3)", "A (2)")
 
 
 def test_the_command_of_a_label_the_block_lacks_is_refused(loxapp3_with: Loxapp3With) -> None:
@@ -517,3 +519,9 @@ def test_the_description_defaults_are_never_a_silent_dropdown() -> None:
     assert description.options_fn(None) == ()  # type: ignore[arg-type]
     assert description.current_fn(None, {}) is None  # type: ignore[arg-type]
     assert description.select_cmd is None  # the entity refuses the choice instead of sending nothing
+    # the rows that send commands say so; the read-only scene select does not
+    assert {row.description.key: row.description.writes for row in select.SCHEMAS} == {
+        "radio": True,
+        "sun_automation": True,
+        "scene": False,
+    }

@@ -61,7 +61,7 @@ Jalousie gained its `autoActive` state (real Jalousies advertise it; the card's
 "no entity for a Jalousie **without** the auto state" is tested in the
 overlay, so the parity block must have the marker).
 
-## 2. Verification (final tree, after the last code commit `bdc3f58`; the report commit that follows touches only this file)
+## 2. Verification (final tree, after the last commit before the report, `bdc3f58`; the report commit that follows touches only this file)
 
 | command | last line |
 |---|---|
@@ -252,8 +252,17 @@ are the fix card's, review numbers in brackets.
 | 7 [2] LC-R.5a-13 correction | dated append-only correction (code never shows `Shade`; owner records the automation state before/during/after a `shade`, present while the blind moves; Fail = stuck-looking UI only, no optimistic fallback) + `F#22`/`LC-R.5a-6` pointer for the read-only scene select; §4 paraphrase rewritten | `c741d8e` | docs only |
 | 8 [5] Radio wording | CHANGELOG + `docs/integration.md`: ordered by output number; "an output without a text name is skipped" (the code keeps `""`-named outputs, so the wording was fixed rather than the code, which matches the spec); all-off choice shown, or *unknown* only when the block names none | `619bc91` | docs only |
 | 9 [8] report and docstring truthfulness | "project's own" → the block's (docstring, test renamed to `…_block_own_names`, §1/§5.1); the coverage quote now cites the run card's real sentence (`pi-B.17-prompt.md` line 113); the shown scene entry tagged [I] `LC-R.5a-6` in §4 and in `scene_current`; §4 autoState row matches item 5; §3 list now the 27 current names | `23295de` | docs/rename only |
-| 10 [10] stale floor runner | `docs/development.md` Setup row is `pytest-ha202611` (HA 2026.11.0 final + plugin), the phcc-workaround paragraph rewritten as history | `bdc3f58` | docs only |
+| 10 [–, fix card only] stale floor runner | `docs/development.md` Setup row is `pytest-ha202611` (HA 2026.11.0 final + plugin), the phcc-workaround paragraph rewritten as history | `bdc3f58` | docs only |
 
 Round-2 verification: §2, run from `bdc3f58` (this file's own commit after it
 changes no code, test or doc input). Suite 966 → 974 passed (+4 select cases,
 +4 generator cases), snapshots 404 → 408 (two new overlay entities).
+
+## Integrator fixes at merge (review r2 MERGE-WITH-NITS)
+
+| r2 finding | change |
+|---|---|
+| 1 | `dedupe_labels` never gives a suffix the text a later entry owns: `("A", "A", "A (2)")` → `("A", "A (3)", "A (2)")` (was `("A", "A (2)", "A (2) (2)")`); case added to `test_a_repeated_option_label_keeps_the_first_text` |
+| 2 | `test_the_description_defaults_are_never_a_silent_dropdown` pins `writes` per row: radio and sun_automation True, scene False |
+| 3 | this report: row 10 is a fix-card-only item; §2 names `bdc3f58` the last commit before the report |
+| 4 | `docs/rework/queue/RUN-B.24.md` and the WP-G.2 card name the working floor runner `pytest-ha202611` |

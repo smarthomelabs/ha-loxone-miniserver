@@ -92,24 +92,25 @@ def dedupe_labels(labels: Iterable[str]) -> tuple[str, ...]:
     the block carries twice would stop the entity from being created at all. The
     first occurrence keeps the block's own text and every later one carries the
     next free `` (2)``, `` (3)``; the counter keeps climbing while the label is
-    already taken, so even a block whose own output is literally named
-    ``Stand (2)`` ends up with one distinct label per output - labels must be
+    already used or is another entry's own text, so even a block whose own
+    output is literally named ``Stand (2)`` keeps that text and ends up with one
+    distinct label per output - labels must be
     unique for real, because ``select_option`` is addressed by label and maps
     back to the output by it (whether scene lists repeat a name is
     ``LC-R.5a-11``).
     """
+    names = tuple(labels)
+    #: every text the block itself carries: a suffix never takes a name a later
+    #: entry already owns, so that entry still shows its own text.
+    taken = set(names)
     used: set[str] = set()
-    reached: dict[str, int] = {}
     unique: list[str] = []
-    for label in labels:
+    for label in names:
         candidate = label
-        if candidate in used:
-            number = reached.get(label, 1) + 1
+        number = 1
+        while candidate in used or (candidate != label and candidate in taken):
+            number += 1
             candidate = f"{label}{_DUPLICATE_SUFFIX.format(number)}"
-            while candidate in used:
-                number += 1
-                candidate = f"{label}{_DUPLICATE_SUFFIX.format(number)}"
-            reached[label] = number
         used.add(candidate)
         unique.append(candidate)
     return tuple(unique)
