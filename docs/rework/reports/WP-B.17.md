@@ -143,13 +143,15 @@ included): `test_the_select_inventory`,
 **Live checks (none added; all rows already exist):**
 
 * `LC-R.5a-13` — the package's **one** live check, owner steps as recorded in
-  `LIVE-CHECKS.md` §LC-R.5a-13: on the house Jalousie, with the owner present
-  (it moves the blind): trigger `shade` from Home Assistant (option `shade` on
-  the blind's *Sun automation* select), read the entity before, during and
-  after the stop. Pass: the option settles on `Off` or `Auto` without a timer.
-  Fail branch (state unchanged or nothing pushed) needs no code change as the
-  option is already read-only-on-report; only the UI look ("stuck dropdown")
-  would call for wording.
+  `LIVE-CHECKS.md` §LC-R.5a-13 including its dated correction of 2026-11-17:
+  the shipped code never shows `Shade`, so the dropdown option follows only the
+  reported off/auto value. The owner, present while the blind actually moves,
+  chooses `shade` from Home Assistant and records the automation state
+  **before, during and after** the move alongside what the dropdown shows.
+  Pass: the option equals the reported off/auto value whenever the control has
+  reported one. Fail (nothing pushed after `shade`): cosmetic only — the
+  dropdown looks stuck until the next push — and no code change follows; an
+  optimistic fallback is exactly what `select.md` §3 rules out.
 * `F#22` / `LC-R.5a-6` — carried: the scene select stays read-only until the
   owner's configured scene-light block answers a documented scene-number
   command. When it passes, the row's `select_cmd=None` flips to

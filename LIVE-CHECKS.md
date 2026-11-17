@@ -1260,6 +1260,20 @@ grep for the id, do not assume a missing number means a missing row.
 - **Why it matters:** cosmetic-only if it snaps back; a stuck dropdown is what users
   report as "the integration lies to me".
 - **Result:** open.
+- **Correction 2026-11-17 (WP-B.17, review round 1):** the shipped code never shows
+  `Shade` at all — the current option follows **only** the reported off/auto value
+  (the state `Jalousie.auto_state_uuid` resolves), so after a `shade` the dropdown
+  keeps showing the last reported value; there is no optimistic option and no timer
+  (`docs/spec/entities/select.md` §3). The "shows `Shade` only until the next push"
+  line above predates that decision. What remains for the owner to observe and
+  record: with the owner present and the blind actually moving, choose `shade` in
+  HA and record the automation state before, during and after the move, alongside
+  what the dropdown shows. **Pass:** the option equals the reported off/auto value
+  whenever the control has reported one. **Fail** (the control pushes nothing after
+  `shade`): the dropdown merely *looks* stuck until the next push — cosmetic only,
+  and no code change follows; an optimistic fallback is exactly what §3 rules out.
+  Related: the scene dropdown of `select.md` §4 ships **read-only** until `F#22` /
+  `LC-R.5a-6` confirm the scene write path and the numbering.
 
 ### LC-R.5a-12. alarm: state before the first report, and the code prompt
 
