@@ -31,7 +31,7 @@ import asyncio
 import base64
 import logging
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
 from aiohttp import web
@@ -649,6 +649,112 @@ async def test_the_details_are_dropped_on_a_disconnect_and_refetched(
     await wait_until(_shows(hass, V1, "idle"))  # only after the fresh read
     reads = [sent for sent in loxone_harness.sent if sent.command.endswith("/securedDetails")]
     assert len(reads) == 2  # the re-fetch is observed on the wire, not assumed
+
+
+async def test_a_dropped_alert_falls_back_to_the_first_frame(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """§4 step 2 refused (any reason) is *no alert*: the documented order just moves to step 3."""
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/mjpg/video.mjpg"),
+        alert_image="/gone",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() == FRAME_ONE
+    assert intercom_video.paths == ["/mjpg/video.mjpg", "/gone"]  # alert tried once, refused, no second guess
+
+
+async def test_a_camera_without_a_source_serves_nothing(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """No source means no image and no stream to proxy — not a request to a guessed address (§1/§3)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    assert _state(hass, V2).state == STATE_UNAVAILABLE  # the seeded 0.0 address: no source
+
+    camera = _camera(hass, V2)
+    assert await camera.async_camera_image() is None
+    assert await camera.handle_async_mjpeg_stream(cast("web.Request", None)) is None
+
+
+async def test_an_unresolved_placeholder_names_the_camera_unavailable(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A stream URL whose remoteConnect placeholder this local session cannot fill is no source (§2/§3)."""
+    caplog.set_level(logging.INFO)
+    _serve_secured_details(loxone_harness, stream_url="http://remoteConnect/mjpg/video.mjpg")
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    await wait_until(lambda: any("cannot resolve" in line for line in _camera_lines(caplog)))
+    assert _state(hass, V1).state == STATE_UNAVAILABLE
+    assert await _camera(hass, V1).async_camera_image() is None
+
+
+async def test_an_unreachable_video_device_is_simply_no_image(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A stream URL that refuses the connection is *no image*, decided without a word (§4)."""
+    _serve_secured_details(loxone_harness, stream_url="http://127.0.0.1:1/mjpg/video.mjpg")
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))  # the URL is a source; whether it answers is another question
+
+    assert await _camera(hass, V1).async_camera_image() is None
+
+
+async def test_a_placeholder_alert_image_is_never_requested(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """§4 step 2 refuses a URL still carrying a placeholder — the order moves on to step 3, offline-safe."""
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/mjpg/video.mjpg"),
+        alert_image="http://cloudDNS/alert.jpg",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() == FRAME_ONE
+    assert intercom_video.paths == ["/mjpg/video.mjpg"]  # no request ever names a placeholder host
+
+
+async def test_an_unreachable_alert_image_falls_back_like_a_refusal(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """An alert host that refuses the connection is *no alert*, silently, and step 3 still serves."""
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/mjpg/video.mjpg"),
+        alert_image="http://127.0.0.1:1/alert.jpg",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() == FRAME_ONE
+    assert intercom_video.paths == ["/mjpg/video.mjpg"]
 
 
 async def test_an_unreachable_still_never_invents_a_path(
