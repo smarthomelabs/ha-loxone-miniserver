@@ -2885,8 +2885,9 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   content type the device actually reports. (c) `alertImage` is a path
   relative to the same host — a relative value is joined onto the resolved
   stream URL [I]. (d) **Which connection kind feeds which placeholder is
-  [I]:** the integration fills `cloudDNS` only from a local connection dialled
-  by IP address and `remoteConnect` only from a cloud connection whose pass
+  [I]:** the integration fills `cloudDNS` only from a local plain-HTTP connection
+  dialled by IP address (an HTTPS dial at an IP is rewritten by the library to
+  the DynDNS host and resolves nothing) and `remoteConnect` only from a cloud connection whose pass
   adopted the DynDNS host; a hostname dial or a Remote Connect target without
   an adopted domain resolves nothing, and the camera stays unavailable with
   the placeholder URL. Whether that mapping matches what real devices put in
@@ -2905,19 +2906,23 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   open `camera.<intercom> camera` in a dashboard card (live view) and watch
   its still image refresh. Then read back what the integration resolved —
   the resolved URL itself is never logged (by design), but the camera writes
-  exactly one English info line naming its state: `the intercom video source
+  an English info line naming its state (info lines need
+  `logger:` → `logs:` → `custom_components.loxone_miniserver: info` in
+  `configuration.yaml`; the newest such line for the camera counts): `the intercom video source
   is resolved` versus `the camera is unavailable: the video address carries a
-  placeholder this connection cannot resolve` (Settings → System → Logs; the
-  aioloxone debug lines show only the outgoing `sent …` commands). Finally
+  placeholder this connection cannot resolve` (Settings → System → Logs; aioloxone's own debug
+  lines are no read-back for this row). Finally
   record **which connection kind Home Assistant used** — a LAN IP address, a
-  hostname (mDNS or DNS), CloudDNS, or Remote Connect — as configured in the
-  integration's settings, next to whether that info line said *resolved* or
+  hostname (mDNS or DNS), CloudDNS, or Remote Connect — and whether it is HTTP
+  or HTTPS, as configured in the integration's settings, next to whether that info line said *resolved* or
   *placeholder*.
 - **Pass:** live view shows moving video; the card's still refreshes; the
   `alertImage` fetch's content type is `image/*`; the header-auth variant is
   the one that returns 200; and the connection kind the volunteer recorded
-  is one of the two kinds the integration resolves today (LAN IP dial, or a
-  cloud pass on the adopted DynDNS host) with the info line saying *resolved*.
+  is one of the two kinds the integration resolves today (plain-HTTP LAN IP
+  dial, or a cloud pass on the adopted DynDNS host) with the info line saying
+  *resolved* — or the device's `streamUrl` carries no placeholder at all, in
+  which case any connection kind must say *resolved*.
 - **Fail:** URL-embedded credentials needed → build the URL with the pair
   instead of the header (and keep it out of state and logs anyway); no auth
   wanted → drop the header for v1 too (record whether a wrong pair 401s or is

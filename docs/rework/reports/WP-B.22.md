@@ -116,10 +116,10 @@ numbers stood on `4e706cc` and are superseded here; §7 maps what changed.
   without a stream URL has no source and returns earlier — defensive), and
   the alert-path 401 branch (589-590: one app, one pair — a device that
   accepts the pair for the stream cannot refuse it on its own alert path).
-  One line is a tracer artifact, not an untested path: `async_added_to_hass`'s
-  final `self._note_availability()` (412) fired four times in a probe run of
-  a single test while coverage kept counting it unexecuted (coroutine-last-
-  line attribution); recorded, not chased.
+  Line 412 is an untested path, not a tracer artifact (corrected at merge,
+  review round 2 N2): it is `self._schedule_fetch()` in `async_added_to_hass`,
+  the details read for a camera added to an entry that is already connected,
+  and no test adds a camera to a connected entry.
 * `uv run --frozen python scripts/build_strings.py --check` —
   `generated translations and icons are up to date`;
   `uv run --frozen python scripts/gen_entity_names.py --check` —
@@ -220,7 +220,7 @@ socket. The round-1 fix (waiting on the session snapshot) was **itself
 vacuous** — the fixture seeds `deviceState`, so "is not None" held before the
 push (review finding 6); round 2 waits for each pushed sentinel value on the
 entity's own stored values, so the count is ordered by delivery
-(`941b80d`), and d6 still fails the test (§7 item 4).
+(`b120847`), and d6 still fails the test (§7 item 4).
 
 ## 4. Evidence and live checks
 
@@ -425,7 +425,21 @@ Non-vacuous: tests/platforms/test_camera.py::test_the_availability_reason_is_nam
 
 The credential scan bites too: a probe that logged the encoded pair made
 `test_nothing_credential_shaped_leaves_the_entity` fail with
-`E AssertionError: Basic Y2FtdXNlcjpjYW1wYXNz`; the probe was reverted.
+`E AssertionError: Basic <the synthetic pair, base64>`; the probe was reverted.
 Round 1's §3(b) "non-defect" note about `read(n)` was scoped honestly in
 §3(c): it holds for the accumulating first-frame reader, not for the
 single `read` of `_read_capped` that finding 1 hit.
+
+## Integrator fixes at merge (review round 2, ~/github/wt/B.22/B.22-review-r2.md)
+
+| Finding | Change | Proof |
+|---|---|---|
+| N1 (trust-precedence test vacuous) | the test waits for the pushed `address` to land on the entity before it reads the still | with the precedence swapped (address before trustAddress): `AssertionError: assert None == b'\xff\xd8synthetic-intercom-frame-one\xff\xd9'` |
+| N2 | §2's "tracer artifact" corrected: line 412 is `_schedule_fetch()` for a camera added to a connected entry, untested | docs only |
+| N3 | CHANGELOG, docs/integration.md and LC-B.22-1 say *plain-HTTP* IP dial (an HTTPS IP dial is rewritten to the DynDNS host by the library); the volunteer records HTTP vs HTTPS; Pass covers a `streamUrl` without placeholders | docs only |
+| N4 | LC-B.22-1: how to enable the info lines; "the newest line" instead of "exactly one"; the aioloxone sentence no longer claims what it logs | docs only |
+| N5 | not changed: B.22.json still shares eight uuids with B.9.json beyond e913/e914; fixtures load per test, so no collision today — a follow-up for whoever merges fixtures | recorded |
+| N6 | CHANGELOG: the library fix is on library main (b7215eb); the pin waits for a release | docs only |
+| N7 | §3(c) cites `b120847` | docs only |
+| N8 | `trust_address` docstring: p. 84-85 quote and camera.md §2's own sentence attributed separately | docs only |
+| N9 | §3 no longer prints the encoded synthetic pair | docs only |

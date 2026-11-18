@@ -724,6 +724,8 @@ async def test_a_trust_member_streams_from_trust_address_even_when_the_address_i
     )
     await _set_up(hass, mock_config_entry, setup_integration)
     loxone_harness.push(TRUST_ADDRESS, "127.0.0.1:1")  # a local address that cannot answer
+    # the camera is idle before the push already: wait for the pushed address itself
+    await wait_until(lambda: _camera(hass, TRUST).values.get(camera_module.ADDRESS_STATE) == "127.0.0.1:1")
     await wait_until(_shows(hass, TRUST, "idle"))
 
     assert await _camera(hass, TRUST).async_camera_image() == FRAME_ONE

@@ -577,8 +577,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   camera entities share the device name per `has_entity_name`). The video
   source is read, not assembled — v1 reads `securedDetails` encrypted at every
   `CONNECTED` and substitutes the `cloudDNS`/`remoteConnect` placeholders with
-  the target *this session* dialled: today only a local connection dialled by
-  IP address (filling the resolved IP) and a cloud connection that adopted the
+  the target *this session* dialled: today only a local plain-HTTP connection
+  dialled by IP address (filling the resolved IP; an HTTPS dial at an IP is
+  rewritten to the DynDNS host by the library and resolves nothing) and a cloud connection that adopted the
   DynDNS host (filling the remote pair) resolve the placeholders; any other
   connection kind — a hostname dial, a Remote Connect target without an
   adopted domain — leaves the URL a placeholder and the camera without a
@@ -610,12 +611,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
-- The intercom camera needs the parser fix in `aioloxone`
-  (branch `fix/secured-details-read-only-mapping`). `parse_secured_details`
-  refused the read-only mapping `secured_details()` returns, so no consumer
-  could ever parse a real reply; the integration calls the pair directly and
-  carries no workaround. The pin stays `aioloxone==0.0.1` until the owner
-  merges and releases the fix (WP-B.22).
+- The intercom camera needs the `aioloxone` parser fix merged on library
+  `main` at b7215eb: `parse_secured_details` refused the read-only mapping
+  `secured_details()` returns, so no consumer could ever parse a real reply;
+  the integration calls the pair directly and carries no workaround. The pin
+  stays `aioloxone==0.0.1` until a library release carries the fix (WP-B.22).
 
 - The audio-zone media player has no buttons the zone cannot press
   (WP-B.21). The legacy entity offered power on/off, mute, source selection,

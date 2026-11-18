@@ -285,10 +285,10 @@ def _advertises_video_source(control: Control) -> bool:
 def trust_address(control: Control) -> str | None:
     """Return a trust-member intercom's own address from its details, or None (§2).
 
-    camera.md §2 [D p. 84-85]: ``trustAddress`` "must be used to connect to
-    the intercom instead of the connected Miniserver" for a device that
-    belongs to a trust member — "connecting to the local Miniserver instead
-    would show the wrong camera or none at all". The library exposes no
+    Structure File p. 84-85 [D]: ``trustAddress`` "must be used to connect to
+    the intercom instead of the connected Miniserver"; camera.md §2 adds that
+    "connecting to the local Miniserver instead would show the wrong camera or
+    none at all". The library exposes no
     accessor for this detail (filed as an out-of-scope finding), so the
     integration reads it here: only a non-empty string is a trust address;
     anything else is absent, never a guess. The value is redaction material
