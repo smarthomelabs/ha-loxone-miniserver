@@ -2640,3 +2640,222 @@ Rows this package builds on, none of which it resolves:
   act on during a real intrusion; showing "armed, quiet" while the siren
   screams is the one answer that must never be wrong.
 - **Result:** open. Owner, after this branch is merged, at the house.
+
+---
+
+## WP-B.21 — media_player
+
+The owner's house has **no Audioserver**, so none of these rows can be run
+there: each is written for Dave's installation (`HW-Dave`) or a volunteer who
+has an Audioserver and one configured Music Server zone. Before any row: in
+Home Assistant, Developer Tools → States, find the zone's entity
+`media_player.<room>_<zone>` and confirm it is not `unavailable`; keep that
+tab open for every read-back, and save it (with the history graph) after the
+run. Turn on debug logging for `aioloxone` once at the start (Settings →
+System → Logs, or `logger:` in `configuration.yaml`) — but know what that log
+holds: it records **outgoing commands only**, one `sent <command> (<form>)`
+line per command (the library's `transport/session.py`); it logs no replies
+and no pushed values, and the integration logs pushed values neither. The log
+therefore proves what was **sent**, never what the zone did, and no step below
+waits for a reply or a pushed value to appear in it. Everything else is read
+back from what really exists: the entity's state and attributes in Developer
+Tools → States and its history graph, the zone's two diagnostic sensors
+(`sensor.<room>_<zone>_server_state` / `_client_state`, readable while the
+player is grey), what the zone audibly does, and what the Loxone app shows.
+Where a row needs a raw number the entity does not expose (the numeric
+`playState`, a raw `volume`), the source is the Loxone Config live view of the
+block's states [I: not yet confirmed to show these AudioZoneV2 states], or the
+reading is explicitly left open. This integration has
+no diagnostics download — no step here asks for a dump.
+
+### LC-B.21-1. media: do the shipped commands do what their words say, and what does `playState` stream for each?
+
+- **Helper:** the entity methods in `custom_components/loxone_miniserver/media_player.py`
+  (`async_media_play`, `async_media_pause`, `async_media_stop`,
+  `async_media_next_track`, `async_media_previous_track`, `async_set_volume_level`,
+  `async_volume_up`/`async_volume_down`), all through the library's builders, and
+  the state reading `media_player.audio_zone_state` (2 playing / 1 paused /
+  0 idle / anything else unknown).
+- **The doubt:** the command words (`play`, `pause`, `next`, `prev`,
+  `volume/{v}`, `volUp`, `volDown`) and the `playState` table are [D] (Structure
+  File v17 `Music Server Zone Gen. 2` p. 39-41 — the same section `F#5`, `F#6`
+  and `F#7` had to read), but the **integration** has never put one of them on a
+  real wire: whether `playState` really streams `2` while playing, `1` after a
+  pause and `0` after the streamer stops, and whether `pause` is all "stop" ever
+  gets (`F#14`, open), is measured nowhere yet. The `tts` half is the
+  firmware-acceptance half of library `LC-A.12-4` and the "wanted at all" half
+  of `LC-R.5a-4` (title: "media_player: audio zone — power stream, the `-1`
+  sentinels, external volume, `tts`"): the library percent-encodes the text once
+  (a space becomes `%20`, a `/` becomes `%2F`) and nobody has heard whether that
+  survives the firmware. (The card for this package spelled the id
+  `LC-I.B21-1`; the README scheme is `LC-<WP>-<n>`, so it is filed here as
+  `LC-B.21-1`.)
+- **Where and by whom:** Dave's installation or a volunteer — one Music Server
+  zone with something playable loaded (a radio stream is enough; no tracks or
+  favourites needed for this row).
+- **Observe first (read-only, no commands):** with playback running, then
+  paused **from the Loxone app**, then stopped in the app, record after each
+  app action the entity's `state` in Developer Tools → States and what the
+  app's own icon shows — the app is the reference, not the entity. The
+  entity's reading *is* the raw value's translation: `playing` is `playState`
+  2, `paused` is 1, `idle` is 0, and *unknown* is the documented `-1` or
+  anything else — `idle` versus *unknown* is exactly the 0 versus `-1`
+  distinction. If the volunteer has Loxone Config open anyway, note the
+  live-view `playState` number at each step too; without that live view the
+  raw numbers are **not** settled by this row and stay open.
+- **Test (Dave or the volunteer runs it):** on the zone's entity, one service
+  call at a time, reading Developer Tools → States after **each** call before
+  the next:
+  1. `media_player.media_play` — does playback start and does the state become
+     `playing` within a few seconds (the state only follows the zone's push, so
+     a state that stays `unknown` here means nothing streamed, not a hang)?
+  2. `media_player.media_pause` — does playback pause and does the state become
+     `paused`?
+  3. `media_player.media_pause` again — does it stay paused (the player does
+     not toggle)?
+  4. `media_player.media_next_track` (and previous after that) — does the
+     streamer change track, if the loaded stream has tracks at all? If the
+     stream has no track list this step is **no answer**, not a fail.
+  5. `media_player.volume_set` to `0.45` — does the zone's volume in the app
+     become about 45 %, and does the entity's `volume_level` become `0.45`
+     **only after** the zone pushes its volume back (it may lag a second; an
+     echo of exactly 45 confirms the pushed value shares the command's 0-100
+     scale, which is also `LC-I.F9-1`'s question — record it there)?
+  6. `media_player.volume_up` three times — does the app's volume climb in
+     steps, and does `volume_level` follow each step? Note the step size and
+     the zone's `volume_step` attribute — if the step attribute is missing,
+     say so.
+  7. `media_player.media_stop` — what does the zone actually do (pause? stop?),
+     and what does the entity show afterwards? The entity must show exactly
+     what the zone pushed (`paused` if the zone only paused). Record whether a
+     *distinct* stopped behaviour exists in the app at all — that answer
+     belongs to `F#14` (title: "media_player: stop uses `pause`"), which this
+     step feeds but does not close.
+  8. TTS (after WP-B.28 ships the speak action; otherwise skip and note it):
+     speak the exact text `Dinner: 50% / 60%`. Pass = the zone announces it
+     with the percent sign and the slash intact. `%20` or `%2F` read out loud,
+     or no announcement at all, is the encoding half of library `LC-A.12-4`
+     failing — the `sent …` line is the record of what went out, copy it.
+  9. Speak the same text **with a volume** (this step waits with step 8):
+     set the zone to about 30 % in the app and note how loud that is, then
+     speak at volume `0.3`. The speak seam takes Home Assistant's 0-1 scale
+     and maps 0.3 to the wire's 30 through the same rule as `volume_set`;
+     that the `tts/{text}/{volume}` argument shares that 0-100 scale is [I],
+     unverified anywhere. Pass = the announcement is heard at about the
+     loudness the zone just showed at 30 %; clearly louder or quieter is the
+     `tts` volume-scale question failing — record the `sent …` line and what
+     was heard, and file the answer beside `LC-I.F9-1`.
+- **Pass:** every command moves the zone the way its word says (heard at the
+  zone, confirmed in the app), each command's `sent …` line is findable in the
+  debug log, and the entity only ever shows the pushed `playState`/`volume`
+  reading — never a guess. Where the Config live view was read, its numbers
+  match 2/1/0 at the steps above; without it the HA states settle which table
+  row each step hit and the raw numbers stay open.
+- **Fail:** any command the zone does not move although its `sent …` line is
+  in the log (the log proves only that it went out — every command is
+  answered, and the answer proves nothing), or an entity state contradicting
+  what the zone audibly does and the app shows, or a `volume_level` that lands
+  somewhere other than what was set → record the `sent …` line and the
+  readings taken; a wrong word or table row goes in `aioloxone`, not a
+  workaround here.
+- **Why it matters:** this is the whole media player — if the words or the
+  words' meanings are wrong, every card button and automation is theatre.
+- **Result:** open. Dave or a volunteer, once an Audioserver zone is wired into
+  Home Assistant.
+
+### LC-B.21-2. media: does an external-pulse volume zone really refuse an absolute `volume/{v}`?
+
+- **Helper:** the feature gate in `media_player.py` —
+  `accepts_absolute_volume(self.control.volume_modes)` decides whether
+  `VOLUME_SET` is advertised and whether `async_set_volume_level` sends at all;
+  the zone then only gets `volume_up`/`volume_down` (`volUp`/`volDown`).
+- **The doubt:** the document is normative that for the *External up/down
+  pulses* mode "volup/voldown commands are to be sent instead of absolute values
+  or volume step changes" [D p. 38], but the bitmask → mode mapping (bit 0
+  Audioserver, bit 1 external absolute, bit 2 pulses) is the library's [I]
+  reading (`LC-A.12-4`), and nobody has watched a pulse-wired zone *refuse* (or
+  accept) `volume/{v}` on a real wire. The integration currently trusts the
+  document enough to hide absolute volume on such a zone — hiding it from a zone
+  that would have accepted it is a lost feature, offering it to one that silently
+  ignores it is the exact defect the document's sentence warns about. Also open:
+  a mask that mixes bits, or `volumeModes` 0 (no bit seen), which the library
+  treats as "absolute allowed". (Card spelling `LC-I.B21-2`; README scheme.)
+- **Where and by whom:** a volunteer whose zone is wired to an external amp via
+  pulse up/down (volume mode shows "External up/down pulses" in Loxone Config),
+  ideally plus a second zone configured for a different volume mode for
+  contrast.
+- **Observe first (read-only):** in Loxone Config open the zone, read its
+  volume-mode setting, and read the raw `details.volumeModes` number from the
+  Miniserver's structure file `/data/LoxAPP3.json` of *that* installation
+  (find the zone by its uuid; the saved Config project does not carry this key,
+  this integration has no diagnostics download, and never read it from a log
+  with credentials). Write both down: this row is also the concrete
+  instance library `LC-A.12-4`'s bit reading needs. In HA the pulse zone must
+  show `supported_features` **without** the 4 bit (`volume_set`) while a
+  normal zone shows it; Developer Tools → States settles this in ten seconds.
+- **Test (the volunteer runs it):** on the pulse zone's entity:
+  1. `media_player.volume_up` and `media_player.volume_down` — does the amp's
+     volume audibly move, and does `volume_level` follow the pushes? Note how
+     much one step moves.
+  2. From the Loxone app, set the zone's volume to a specific value — does the
+     `volume_level` attribute land near the same number (this is the
+     pushed-scale question, shared with `LC-I.F9-1`)?
+  3. Only if the zone's feature list *does* include volume_set (a mixed mask):
+     set `volume_level` 0.45 via `media_player.volume_set` and watch the amp —
+     absolute accepted or ignored?
+- **Pass:** the pulse zone steps but never moves to an absolute value, the
+  normal zone does both, and the recorded `volumeModes` numbers line up with
+  the bit reading above.
+- **Fail:** a pulse-zone `volumeModes` whose bits map differently → record the
+  number and the Config setting — `accepts_absolute_volume`'s bit table is a
+  library fix (`LC-A.12-4`), not a workaround here; a pulse zone that *does*
+  obey `volume/{v}` → the document's rule is too strict, advertise `volume_set`
+  there too and say so here.
+- **Why it matters:** it decides whether HA shows a volume slider or two step
+  buttons — and a silent absolute command on a pulse amp is a dead control that
+  always "succeeds".
+- **Result:** open. Volunteer with a pulse-wired Audioserver zone.
+
+### LC-B.21-3. media: what favourite ids does a real project actually carry?
+
+- **Helper:** `LoxoneAudioZone.async_play_media` in `media_player.py` — it
+  accepts content type `favorite` with a plain numeric id only and sends the
+  library's `playZoneFav/{id}`; everything else is refused with the translated
+  `favorite_unknown`.
+- **The doubt:** `playZoneFav/{id}` is [D] (p. 39, the page
+  `media_player.md` §3 cites), but the id space is not: the
+  structure file documents no favourite list state and no `details` list (that
+  absence is `F#7`'s finding, title: "media_player: audio zone source selection
+  and stream shapes"), so the integration bets that automations address
+  favourites by **number** (the favourite id the zone uses, 0 included); how those
+  ids line up with the favourites row the Loxone app shows is what this row measures. Whether ids are 0-based or 1-based, how many
+  exist per zone, and whether a name ever works where a number is expected, is
+  measured nowhere. (Card spelling `LC-I.B21-3`; README scheme.)
+- **Where and by whom:** Dave or a volunteer — an Audioserver with at least a
+  few favourites configured for one zone (that is the whole hardware ask).
+- **Observe first (read-only):** in the Loxone app, open the zone and count its
+  favourites; note their order and any numbers the app itself shows. That order
+  is what step 1 walks.
+- **Test (Dave or the volunteer runs it):** with the zone reachable:
+  1. `media_player.play_media` with `media_content_type: favorite`, trying
+     `media_content_id` `"0"`, then `"1"`, then each following number up to the
+     count from the observation. After each call, check the entity's state
+     reaches `playing` and — the real read-back — that what starts playing is
+     the favourite at that position in the app's list. Write down the mapping
+     (id → title).
+  2. With a favourite playing, `media_player.media_stop` (pause) then replay
+     the same id — does replay resume or restart? Record which.
+  3. One refusal check: call `play_media` with `media_content_id` set to the
+     favourite's **name** — the call must be refused before anything is sent
+     (no `playZoneFav` `sent …` line appears in the debug log) and the shown
+     error must name passing the number. Record what the call does.
+- **Pass:** numeric ids play the expected favourites, id 0 is valid or
+  demonstrably absent (record which), names are refused before the wire.
+- **Fail:** the numbering is 1-based (or names work, or a zone has an id
+  namespace of its own) → the helper's contract is right but the docs and
+  `docs/integration.md` must say which base, and an id that maps to nothing
+  needs the refusal message to say so; record the exact id → title mapping here.
+- **Why it matters:** `play_media` is the only way into playback from
+  automation; an off-by-one favourite list silently plays the wrong radio
+  station in the morning.
+- **Result:** open. Dave or a volunteer with favourites configured.

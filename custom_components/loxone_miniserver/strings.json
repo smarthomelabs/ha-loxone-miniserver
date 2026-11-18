@@ -348,6 +348,17 @@
       "charge_power_limit": {
         "name": "Charge Power Limit"
       },
+      "client_state": {
+        "name": "Client state",
+        "state": {
+          "initialising": "Initialising",
+          "not_reachable": "Not reachable",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Rebooting",
+          "updating": "Updating"
+        }
+      },
       "closed_count": {
         "name": "Closed"
       },
@@ -493,6 +504,16 @@
       },
       "provided_power": {
         "name": "Provided Power"
+      },
+      "server_state": {
+        "name": "Server state",
+        "state": {
+          "initialising": "Initialising",
+          "not_reachable": "Not reachable",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Rebooting"
+        }
       },
       "service_message": {
         "name": "Service message",
@@ -649,6 +670,9 @@
     "effect_unknown": {
       "message": "The lighting controller has no mood named \"{effect}\". Pick one of the effects the light lists."
     },
+    "favorite_unknown": {
+      "message": "A Loxone audio zone plays its favourites by number only: pass the favourite's number as the media content id with media content type \"favorite\". Favourite names are project data this integration cannot look up."
+    },
     "firmware_unsupported": {
       "message": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
     },
@@ -717,6 +741,9 @@
     },
     "ventilation_profile_incomplete": {
       "message": "The ventilation profile \"{profile}\" has no usable \"{detail}\" in its Loxone Config settings, so it cannot be started from Home Assistant. Nothing was sent."
+    },
+    "volume_absolute_unsupported": {
+      "message": "This zone's volume is driven by external up and down pulses, so an absolute volume would silently do nothing. Raise or lower the volume one step instead."
     }
   },
   "options": {

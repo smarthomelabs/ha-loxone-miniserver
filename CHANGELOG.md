@@ -529,9 +529,63 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   Miniserver pushes nothing when the delay ends (`LC-R.5a-12`). The
   `armed_delay` attribute is the whole window between the two timestamps
   (`nextLevelAt - armedAt`), not a seconds-remaining countdown.
+- A music-server zone, with only the buttons a zone can actually press
+  (WP-B.21). An `AudioZoneV2` block becomes one media player, the device's
+  main entity. Its state is only ever what the zone reported: *unknown* until
+  the zone first speaks, *playing*, *paused* or *idle* from its play-state
+  word, *off* only when the zone's own `power` state says so (that state is
+  the only power claim the zone has), and a report the player cannot read on
+  that stream is ignored with one debug line, the last readable power keeps
+  showing. The zone is reachable only while its music server **and** its client
+  both report online, and the *reason* it is grey rides on two diagnostic
+  sensors beside it — *server state* and *client state*, words straight from
+  the documented code table, readable exactly when the player itself is not;
+  each time a zone becomes reachable or unreachable is logged once at info.
+  Volume follows one mapping (0-100 on the wire, Home Assistant's 0-1 in the
+  UI, the outgoing value rounded, the pushed one divided back) and a negative
+  pushed volume is *no volume*, not
+  zero — that is what an externally driven zone pushes. A zone whose volume is
+  wired to external up/down pulses gets a volume slider nowhere: the
+  documented rule says such a zone takes steps instead of values, so it offers
+  *volume up* and *volume down* only, and a direct absolute request is refused
+  with a translated error rather than put silently on the wire (whether the
+  zone would have taken one anyway is `LC-B.21-2`). *Stop* sends *pause* —
+  no stop word exists — and afterwards the player shows what the zone pushed,
+  never a painted *stopped* (`F#14` stays open until a live zone answers).
+  Favourites are playable by the favourite id the zone uses but not
+  enumerable (no documented list state exists; which numbers real projects
+  carry is `LC-B.21-3`): `play_media` accepts content
+  type `favorite` with a plain number — 0 included — and refuses a name with a
+  translated error that says what to pass instead (`LC-B.21-3`). Text to
+  speech rides the library's command with the text passed raw (the library
+  owns the escaping); the Home Assistant action around it comes with WP-B.28.
+  The power button, mute, source selection, the favourites and source lists
+  and now-playing metadata the legacy integration showed are **not** offered:
+  Loxone documents none of these, and the open checks `F#5`-`F#7` have not
+  shown them working; presence is a switch on the zone's device where the
+  zone allows presence, a Bluetooth
+  switch is a B.14 follow-up this integration does not offer yet, and neither
+  is a media control.
+  Whether the play-state words and the commands mean what the document says
+  on real hardware is `LC-B.21-1`, and it needs an Audioserver — Dave's or a
+  volunteer's, not the owner's house, which has none.
 
 ### Changed
 
+- The audio-zone media player has no buttons the zone cannot press
+  (WP-B.21). The legacy entity offered power on/off, mute, source selection,
+  favourites and now-playing on an audio zone; Loxone documents none of those
+  states or commands and the open checks `F#5`-`F#7` have not shown them
+  working, so this integration does not advertise
+  `turn_on`/`turn_off`, `volume_mute` or `select_source` on a Loxone zone and
+  shows no source list or now-playing (metadata needs the Audioserver API,
+  post-1.0, with Dave). An automation calling one of those
+  services gets Home Assistant's own "does not support this action", and
+  which automations used them is a hand-off note to C.5's takeover scan, not
+  a promise this platform ships. Power is still
+  *shown* (the zone reports it) and `play` turns the zone on as a side
+  effect, so the common case — "start the music" — keeps working as
+  `media_player.media_play`.
 - The sun-automation dropdown says what the blind reports (WP-B.17). Its option
   values are now the translated keys `off`, `auto` and `shade` where the legacy
   entity stored `Off`, `Auto` and `Shade`: an automation that sets the option by
