@@ -32,6 +32,7 @@ from custom_components.loxone_miniserver import (
     switch,
     text,
     unique_ids,
+    weather,
 )
 from custom_components.loxone_miniserver.commands import async_send, loxone_command
 from custom_components.loxone_miniserver.entity import LoxoneEntity, LoxoneEntityDescription
@@ -220,3 +221,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(alarm_control_panel, "SCHEMAS", ())  # WP-B.20's alarm panel row stays out too
     monkeypatch.setattr(media_player, "SCHEMAS", ())  # WP-B.21's audio-zone row stays out too
     monkeypatch.setattr(camera, "SCHEMAS", ())  # WP-B.22's intercom-camera rows stay out too
+    monkeypatch.setattr(weather, "SCHEMAS", ())  # WP-B.23's weather row is hub-level, never a registry row

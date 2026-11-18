@@ -1,0 +1,161 @@
+{
+  "_comment": "Synthetic weatherServer section for WP-B.23 (tests/platforms/test_weather.py). Not a capture: the shapes (states.actual/forecast, the documented format keys, weatherFieldTypes ids 1-11 and 26-36, weatherTypeTexts keyed per id) follow docs/spec/entities/weather.md SS1-SS3 and Structure File v17 p. 12-13; every name, uuid and value here is invented. weatherTypeTexts is deliberately GERMAN: a platform that mapped conditions by localised text (weather.md SS3) would report the German words wrongly and this fixture's tests fail. Field names are deliberately neutral (not quantities): the platform must not read them.",
+  "name": "Weather service",
+  "states": {
+    "actual": "00000000-0000-0000-000000000000b230",
+    "forecast": "00000000-0000-0000-000000000000b231"
+  },
+  "format": {
+    "barometricPressure": "%.0fhPa",
+    "cloudcover": "%d%%",
+    "dewpoint": "%.1f°",
+    "precipitation": "%.1fl/m²/h",
+    "precipitationAmount": "%.1fl/m²",
+    "precipitationProbability": "%.0f%%",
+    "relativeHumidity": "%.0f%%",
+    "temperature": "%.1f°C",
+    "windSpeed": "%.0fkm/h"
+  },
+  "weatherFieldTypes": {
+    "1": {
+      "id": 1,
+      "name": "Field A",
+      "unit": "%.1f°C"
+    },
+    "2": {
+      "id": 2,
+      "name": "Field B",
+      "unit": "%.1f°"
+    },
+    "3": {
+      "id": 3,
+      "name": "Field C",
+      "unit": "%.0f%%"
+    },
+    "4": {
+      "id": 4,
+      "name": "Field D",
+      "unit": "%.0f"
+    },
+    "5": {
+      "id": 5,
+      "name": "Field E",
+      "unit": "%.0f"
+    },
+    "6": {
+      "id": 6,
+      "name": "Field F",
+      "unit": "%.0f"
+    },
+    "7": {
+      "id": 7,
+      "name": "Field G",
+      "unit": "%.0f"
+    },
+    "8": {
+      "id": 8,
+      "name": "Field H",
+      "unit": "%.0f°"
+    },
+    "9": {
+      "id": 9,
+      "name": "Field I",
+      "unit": "%.1f"
+    },
+    "10": {
+      "id": 10,
+      "name": "Field J",
+      "unit": ""
+    },
+    "11": {
+      "id": 11,
+      "name": "Field K",
+      "unit": "%.0f"
+    },
+    "26": {
+      "id": 26,
+      "name": "Field Z",
+      "unit": "%.1f°C"
+    },
+    "27": {
+      "id": 27,
+      "name": "Field AA",
+      "unit": "%.1f"
+    },
+    "28": {
+      "id": 28,
+      "name": "Field AB",
+      "unit": "%.0f"
+    },
+    "29": {
+      "id": 29,
+      "name": "Field AC",
+      "unit": "%.0f"
+    },
+    "30": {
+      "id": 30,
+      "name": "Field AD",
+      "unit": "%.1f°"
+    },
+    "31": {
+      "id": 31,
+      "name": "Field AE",
+      "unit": "%.0f"
+    },
+    "32": {
+      "id": 32,
+      "name": "Field AF",
+      "unit": "%.0f°"
+    },
+    "33": {
+      "id": 33,
+      "name": "Field AG",
+      "unit": "%.0f°"
+    },
+    "34": {
+      "id": 34,
+      "name": "Field AH",
+      "unit": "%.0f km/h"
+    },
+    "35": {
+      "id": 35,
+      "name": "Field AI",
+      "unit": "%.0f°"
+    },
+    "36": {
+      "id": 36,
+      "name": "Field AJ",
+      "unit": "%.0f"
+    }
+  },
+  "weatherTypeTexts": {
+    "0": "Keine Information verfügbar",
+    "1": "Zumeist klar",
+    "2": "Teilweise bewölkt",
+    "3": "Dritter Wert",
+    "4": "Überwiegend bewölkt",
+    "5": "Bedeckt",
+    "6": "Sehr bedeckt",
+    "7": "Möglicherweise Nieselregen",
+    "10": "Zehnter Wert",
+    "11": "Landregen",
+    "12": "Starker Landregen",
+    "13": "Möglicher Nieselregen",
+    "14": "Nieselregen oder Landregen",
+    "15": "Möglicher Schneeregen",
+    "16": "Schneeregen",
+    "17": "Möglicher leichter Schneefall",
+    "18": "Leichter Schneefall",
+    "19": "Starke Schneeböen",
+    "20": "Vierzehnter Text",
+    "21": "Schneefall",
+    "22": "Starker Schneefall",
+    "23": "Schneeböen",
+    "24": "Möglicher Hagel",
+    "25": "Hagel",
+    "26": "Sechsundzwanzigster Text",
+    "27": "Regen",
+    "28": "Starker Regen",
+    "29": "Möglicher gefrierender Regen"
+  }
+}
