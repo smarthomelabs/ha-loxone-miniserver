@@ -142,8 +142,11 @@ after them.
 * Snapshot: `--snapshot-update` run twice (initial generation, then the
   `device_class` addition); the `.ambr` diff was reviewed line by line —
   Study shows `playing` / `volume_level: 0.45` / features 22069 /
-  `original_device_class: speaker`, Loft and Cellar `unavailable` with their
-  two sensors readable.
+  `original_device_class: speaker` and Loft and Cellar `unavailable`; the
+  `.ambr` holds the six `media_player` entity snapshots (three zones, registry
+  entry plus state) and **no sensor** — the snapshot test sets up the media
+  platform only, the sensors are pinned by the platform's own sensor tests in
+  the same file.
 * CI matrix, floor row (HA 2026.11.0 — the exact pin in `uv.lock`, confirmed
   `from homeassistant.const import __version__` → `2026.11.0`): the suite
   above *is* the floor run; `scripts/check-aioloxone-ref.sh --path
@@ -177,11 +180,11 @@ is the record.
 | 5 | `stop` paints `stopped` after sending | `test_stop_never_paints_stopped_or_idle` | fails |
 | 6 | negative pushed volume clamped to 0 instead of *no volume* | `test_a_negative_volume_is_no_volume_not_zero` | fails |
 | 7 | favourite-id check loosened (accepts names) | 4 of the 5 rows of `test_anything_but_a_favourite_number_is_refused_before_the_wire` | `4 failed` |
-| 8 | junk on `power` decoded as *paused* | 3 param rows of `test_the_play_state_word_decides_the_state` | `3 failed` |
+| 8 | junk and the documented `-1` on `playState` decoded as *paused* (`.get(…, PAUSED)` default) | the three unknown-expecting param rows of `test_the_play_state_word_decides_the_state` (`minus-one-is-unknown`, `an-unmapped-code-is-unknown`, `text-is-unknown`) | `3 failed, 3 passed` — each row a `TimeoutError` at `wait_until(_zone_shows(hass, STUDY, STATE_UNKNOWN))` (re-run on the review-round-2 tree) |
 | 9 | the `power` claim ignored entirely (`if False`) | `test_power_off_wins_over_the_play_state` + both `test_junk_on_the_power_stream_changes_nothing` rows | `3 failed, 5 warnings in 16.49s` |
 | 10 | `wire_volume` truncates instead of rounds | `test_the_wire_volume_is_rounded_and_clamped` (0.995 → 99 ≠ 100) | `1 failed, 6 passed, 53 deselected` |
 | 11 | word table gained a `-1: "unknown"` fallback | the sensor-option rows (exact option-set assertion) + state rows | `6 failed` |
-| 12 | fractional connection code read as a code | `test_a_fractional_connection_code_is_no_code` | fails |
+| 12 | the sensors decoded the connection codes with their own `_code` helper, disagreeing with the library (2.5 read as no-code while the player read it as `online`) | `test_a_fractional_connection_code_is_read_as_the_library_reads_it` and `test_a_junk_client_value_is_read_as_the_library_reads_it` (run against the pre-ruling tree) | `AssertionError: assert 'unknown' == 'online'`; `TimeoutError` at `wait_until(_sensor_shows(hass, client, "not_reachable"))` |
 | 13 | the unreachable reason logged on *every* report | `test_a_reachability_flip_is_logged_once_per_zone` (needs the second `-2` push) | fails |
 | 14 | `stop` sends `play` instead of `pause` | the stop param row of `test_a_transport_call_sends_the_documented_word_once` | fails |
 | 15 | `async_speak` drops the volume argument | `test_speak_with_a_volume_sends_it_on_the_wire_scale` | fails |
@@ -197,8 +200,9 @@ is not resolvable for these rows in this environment).
   `LC-I.B21-n`; the README scheme (`LC-<WP>-<n>`, as B.19/B.20 did) wins, and
   each entry records the card's spelling. All three are written for **Dave's
   installation or a volunteer** — the owner's house has no Audioserver —
-  with exact, read-back-based steps and the debug-log save named as the
-  evidence artefact. `F#5`, `F#6`, `F#7`, `F#14` are **not closed** (a live
+  with exact, read-back-based steps; review round 2 rewrote the read-backs to
+  what really exists — the debug log records outgoing `sent …` lines only, and
+  raw values come from the Loxone Config live view or stay open. `F#5`, `F#6`, `F#7`, `F#14` are **not closed** (a live
   zone is exactly what they wait for); `LC-R.5a-4` and `LC-I.F9-1` are
   cross-referenced, not duplicated.
 * **Assumptions the shipped code makes, all tagged and all owned by an open
@@ -218,8 +222,9 @@ is not resolvable for these rows in this environment).
   (`paused` in practice), never a painted `stopped`. If a live check shows the
   difference matters to users, dropping the bit is a one-line change.
 * **No TTS feature flag exists in Home Assistant 2026.11** (checked:
-  `MediaPlayerEntityFeature` has `MEDIA_ANNOUNCE` only for grouping-era
-  entities, no TTS flag; the user surface is an action). The platform
+  `MediaPlayerEntityFeature` has no speech flag — `MEDIA_ANNOUNCE` is core's
+  announce flag for `play_media(announce=True)`, unrelated to speech; the user
+  surface is an action). The platform
   therefore ships `async_speak(text, volume=None)` as an entity method and
   **nothing else**; see §7 for B.28.
 * **Device class `speaker` arrived late in the run**: §1 names it, the first
@@ -247,21 +252,26 @@ is not resolvable for these rows in this environment).
   player is.
 * **`ATTR_IS_VOLUME_MUTED` does not exist**; the field is
   `ATTR_MEDIA_VOLUME_MUTED` (`"is_volume_muted"`). Old third-party docs
-  naming the former are wrong for current core. (Nothing here uses either —
-  mute is fiction — recorded because the card's evidence list cites those
-  docs.)
+  naming the former are wrong for current core. (Nothing here uses either for
+  a mute — mute is fiction; the tests pass the real `ATTR_MEDIA_VOLUME_MUTED`
+  to the refused `volume_mute` call.)
 * `AudioZone` (first generation) still has no row anywhere, per §1; it lands
   in B.26's unmatched input as designed.
-* No missing library builder or decoder was encountered: every command
+* No missing library builder was encountered: every command
   (`play`, `pause`, `next`, `prev`, `volume/{v}`, `volUp`/`volDown`,
-  `playZoneFav/{id}`, `tts/{text}[/{v}]`) and every read went through
-  `aioloxone`'s typed `AudioZoneV2` as required.
+  `playZoneFav/{id}`, `tts/{text}[/{v}]`) goes through
+  `aioloxone`'s typed `AudioZoneV2` as required. The *read* claim first needed
+  a review round: the two diagnostic sensors originally decoded the
+  connection codes with a local `_code` helper that could disagree with the
+  library; per the integrator ruling of 2026-11-18 that helper is gone and
+  every read now goes through the library too (see "Review round 2").
 
 ## 7. Notes for dependent packages
 
 * **WP-B.28 (services):** the speak seam is
   `LoxoneAudioZone.async_speak(text: str, volume: float | None)` — `volume`
-  is **Home Assistant's 0-1 scale** (the method maps it to the wire's 0-100),
+  is **Home Assistant's 0-1 scale** (the method maps it to the wire's 0-100 —
+  that the `tts` volume argument shares that scale is [I], `LC-B.21-1` step 9),
   `None` sends the bare `tts/<text>`. It is already `@loxone_command`-wrapped
   (translated errors, no optimistic state). Do not advertise a media feature
   for it and do not escape the text in the service handler — the library
@@ -270,10 +280,67 @@ is not resolvable for these rows in this environment).
   (frozen) and matches the deleted pending record; the two sensor ids are the
   *new* pair from `storage-layout.md` §3. Automations calling
   `media_player.turn_on`/`turn_off`/`volume_mute`/`select_source` on taken-over
-  zones will now get `ServiceNotSupported` — the scanner is to list them (the
-  CHANGELOG Changed bullet says so).
-* **WP-B.14 (switches):** `bluetooth` and presence on the zone's device stay
-  B.14's switches gated on the zone's own bits; the media player only shows
-  the `bluetooth` *state* as an attribute. Nothing here reserves those ids.
+  zones will now get `ServiceNotSupported` — which automations used them is a
+  hand-off note to C.5's takeover scan, not a promise this platform ships (the
+  CHANGELOG Changed bullet says so since round 2).
+* **WP-B.14 (switches):** presence on the zone's device stays B.14's switch
+  gated on the zone's own permission bits, and the Bluetooth switch is B.14's
+  follow-up (not offered yet); the media player only shows the `bluetooth`
+  *state* as an attribute. Nothing here reserves those ids.
 * **B.26:** `AudioZoneV2` is matched now; the media player plus its two
   sensors are the only entities this package adds on it.
+
+## Review round 2 (review `B.21-review.md`, 2026-11-18)
+
+FIX-FIRST verdict; every finding fixed on top of `dc37c0d` in the commits
+below. Item numbers follow the fix prompt; the review-finding number is in
+brackets.
+
+| Item | Change | Commit | Real failing line |
+|---|---|---|---|
+| 1 [finding 1] | LC-B.21-1…3 rewritten to runnable read-backs: entity state/attributes and history graph, the two `-server_state`/`-client_state` sensors, what the zone audibly does and what the Loxone app shows; the `aioloxone` debug log kept only as proof of what was **sent** (`sent <command> (<form>)`, `transport/session.py`); raw `playState`/`volume` numbers read in the Loxone Config live view or the row says they stay open; "diagnostics dump" gone; F#5-F#7 and F#14 untouched | `844ff65` | docs only |
+| 2 [finding 2] | decision doc: "`is_on` is the decoded `power` state alone"; whole doc re-read against the code — the `-1`/grey sentence re-ruled around the play state, the pulse rule quoted verbatim from `media_player.md` §4, `playZoneFav` cited p. 39, the tts scale tagged [I], attribute provenance split, the real-zone `Code 200` sentence dropped (no F# entry records it) | `99e8700` | docs only |
+| 3 [finding 3] | `test_the_connection_states_are_diagnostic_sensors` asserts `entity_category is EntityCategory.DIAGNOSTIC` and `disabled_by is None` for both ids | `bb41cd3` | `AssertionError: assert None is <EntityCategory.DIAGNOSTIC: 'diagnostic'>` with both `entity_category=` lines removed (`prove_nonvacuous.sh`: "Non-vacuous … fails with diagcat.patch applied … passes without it") |
+| 4 [finding 8, ruling] | `_code` dropped; sensor values, §6 attributes and the flip log line all read through `AudioZoneV2.availability(...)`'s `server_state`/`client_state` and map to the option word; a missing value keeps the sensor `None`, a code with no word is `None`; `test_a_fractional_connection_code_is_no_code` re-ruled and renamed to `test_a_fractional_connection_code_is_read_as_the_library_reads_it` (2.5 → `online` on sensor, attribute and player alike); `test_a_junk_client_value_is_read_as_the_library_reads_it` added; the junk/unseen-code rows kept unchanged | `a551463` | pre-fix: `AssertionError: assert 'unknown' == 'online'` and `TimeoutError` at `wait_until(_sensor_shows(hass, client, "not_reachable"))` |
+| 5 [finding 9] | `async_speak` docstring, §7 note and the decision doc tag the 0-1 → 0-100 speak scale [I]; LC-B.21-1 step 9 compares a TTS at volume `0.3` with the zone at 30 %; behaviour unchanged | `844ff65`, `99e8700`, `588b155` | docs only |
+| 6 [findings 4-6] | CHANGELOG and `docs/integration.md`: rounding named on the outgoing side only; unreadable play state shows *unknown*; group name and valid outputs from the structure from the start; favourite = the id the zone uses, `LC-B.21-3` open on real numbers; F#5-F#7 quoted as the open checks; the "answered `Code 200`" sentences dropped; Bluetooth stated as a B.14 follow-up not offered (presence is the zone's only switch — verified in `switch.py`, AudioZoneV2 rows only build presence); the C.5 scanner promise turned into a hand-off note; code docstrings in `588b155` | `15c6de3` (+ `99e8700`, `588b155`) | docs only |
+| 7 [finding 7] | this report: §3 says the `.ambr` holds the six media_player snapshots and no sensor; §4 row 8 re-described (the injected defect decoded junk/`-1` **playState** as paused) and re-run on the round-2 tree; §4 row 12 re-described for the ruling with its pre-fix failures; `MEDIA_ANNOUNCE` described as core's announce flag for `play_media(announce=True)`; the claim that the card cites `ATTR_IS_VOLUME_MUTED` removed; "every read went through `aioloxone`" corrected — it holds since item 4 | this commit | docs only |
+| 8 [finding 10] | duplicated docstring removed and the client-online-alone branch really tested (`bb41cd3`); garbled `F#14` sentence rewritten (`588b155`); decision-doc log example prints the key the log really prints, `not_reachable` (`99e8700`); the card's "metadata needs the Audioserver API (post-1.0, with Dave)" added to the CHANGELOG Changed bullet (`15c6de3`) | see cells | docs only |
+
+Round-2 verification (final tree, after the last commit; the only
+unconsumed additions are this report's markdown):
+
+```
+uv sync --frozen
+    Checked 135 packages in 3ms
+uv run --frozen pytest -q
+    442 snapshots passed.
+    1133 passed, 11 skipped, 7 warnings in 172.74s (0:02:52)
+uv run --frozen ruff check .
+    All checks passed!
+uv run --frozen ruff format --check .
+    113 files already formatted
+uv run --frozen mypy
+    Success: no issues found in 114 source files
+uv run --frozen python scripts/build_strings.py --check
+    generated translations and icons are up to date
+uv run --frozen python scripts/gen_entity_names.py --check
+    entity_names.json is up to date
+uv run --frozen python scripts/check_coverage.py
+    Coverage gate passed for 46 modules.
+uv run --frozen prek run --all-files
+    exit 0 — 18 hooks Passed, none Failed
+scripts/check-aioloxone-ref.sh --path ../aioloxone
+    OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/B.21/aioloxone at 6c0b7712dc6eec09fcc1ad4f737c9811810260a5 == /Users/alexandergeeraerts/github/aioloxone@main
+PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q   (floor row, HA 2026.11.0)
+    442 snapshots passed.
+    1133 passed, 11 skipped, 8 warnings in 171.91s (0:02:51)
+```
+
+The 2026.9 matrix row says so rather than pretending: no runner venv exists
+at `~/Library/Caches/pyloxone/pytest-ha2026.9` and the version is below the
+pinned 2026.11.0 floor — unchanged from the first round. The round-2 commits
+touch `media_player.py`, `media_diagnostics.py`, the platform test file,
+`LIVE-CHECKS.md`, `CHANGELOG.md`, `docs/integration.md`, the decision doc and
+this report; `sensor.py`, `unique_ids.py`, the spec and the parity oracle stay
+untouched.
