@@ -1,1 +1,10 @@
-{}
+{
+  "exceptions": {
+    "code_required": {
+      "message": "This alarm is secured with a visualisation password. Enter the code to arm or disarm it."
+    },
+    "invalid_code": {
+      "message": "The Miniserver rejected the visualisation password for this alarm. Check the code and try again."
+    }
+  }
+}

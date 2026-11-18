@@ -1297,7 +1297,16 @@ grep for the id, do not assume a missing number means a missing row.
 - **Observe first (read-only):** restart HA with debug logging for the integration and
   note how long the alarm entity stays `unknown` before the first status arrives.
 - **Test (owner runs it):** watch the entity through a restart and a network blip; try
-  to arm a non-secured alarm and see whether the prompt is acceptable.
+  to arm a non-secured alarm and see whether the prompt is acceptable. While that arm
+  runs its exit delay, observe whether the panel shows `arming` while `armed_at`
+  points at a moment in the future — the same observation is recorded by
+  `LC-B.20-1` step 1.
+- **Note (2026-11-18, WP-B.20 review round 1):** during that exit delay, also
+  **Disarm** (from the panel or the Loxone app) and observe whether the block
+  pushes anything on that disarm: does the panel leave `arming` on its own, or
+  only after a push? The panel now re-derives its state at the `armedAt`
+  instant on a one-shot timer precisely because this question is open [I] — a
+  push on such a disarm (or its absence) is what this row still owes.
 - **Pass:** the window is short enough to be honest, and the code prompt matches the
   installation.
 - **Fail:** the window is long or the prompt is in the way → keep `unknown` (never a
@@ -2512,3 +2521,122 @@ Rows this package builds on, none of which it resolves:
   against; a misread detail means the entity accepts longer text than the
   installer configured, or cuts text that should fit.
 - **Result:** open. The owner's house has no `TextInput`: needs a volunteer.
+
+## WP-B.20 — alarm_control_panel
+
+### LC-B.20-1. alarm: does a real alarm drive the panel to `triggered`, and what do the level attributes show?
+
+- **Helper:** `alarm_control_panel.alarm_panel_state` (level ≥ 1 outranks the
+  armed flag and decides `triggered`) and `alarm_control_panel.alarm_attributes`
+  (`level`, `next_level`, `armed_at`, `next_level_at`, `armed_delay`),
+  `custom_components/loxone_miniserver/alarm_control_panel.py`.
+- **The doubt:** the level ids (Structure File v17 p. 28 lists 1 Silent … 6
+  Remote and the `nextLevel`/`nextLevelAt` schedule) are [D]; but "**`0` = no
+  active alarm, and any level ≥ 1 is the alarm going off whatever the armed
+  flag says**" is [I] over that enumeration — the file never defines `0` for
+  this block, and whether real firmware streams `level` at all is still the
+  open half of `LC-B.16-1`. And it has never been read back **through this
+  panel on a real alarm going off**: the panel has only ever been exercised on
+  a synthetic fake. The exit-delay reading behind `arming` is separately [I]
+  and stays `LC-R.5a-12`'s; this row answers the level half, and its step 1
+  records the `armedAt` observation `LC-R.5a-12` also asks for. (The card
+  for this package
+  spelled the id `LC-I.B20-1`; the README scheme is `LC-<WP>-<n>`, so it is
+  filed here as `LC-B.20-1`.)
+- **Where and by whom:** the owner's house alarm, **in person, owner present**
+  — this run makes the siren go off. **Abort at any point: Disarm from the
+  panel or the Loxone app.**
+  **Before step 1:** have the Loxone app open and logged in on a phone in
+  hand, plus any keypad or NFC reader the house has — that is the abort path
+  at every step, prepared *before* anything is armed. Tell everyone in the
+  house (and the neighbours) before starting.
+  **Pre-flight before anything else:**
+  confirm the block is actually wired in this house — at least one sensor on
+  one of its alarm inputs, and an audible output. In Loxone Config, open this
+  `Alarm` block and choose one door or window contact wired to one of its alarm
+  inputs that is **not** the movement input: that is the step-2 contact. Arm
+  home ignores the movement input, so if there is no such contact, end the run
+  here (volunteer). Nothing in this repository shows which inputs Arm home
+  leaves armed beyond "movement off" (`disabledMove` = 1, `F#1`), so this
+  choice is the owner's, from the block's own wiring; an unwired demo block cannot
+  answer this row, and the run then belongs to a volunteer with a real
+  installation instead. Expect that outcome: `F#1`, the live arm-direction read
+  this panel is built on, was itself taken on "a real, unwired `Alarm` block
+  (unsecured)", so this very block is likely the demo one and the pre-flight
+  may well end the run here — that is a clean end, not a fail. And if the
+  installation dials an alarm-receiving
+  centre or drives external sirens (levels 5–6 are documented to escalate to
+  both), pre-notify or disconnect them first — nothing in this house stops a
+  dial-out. The house alarm is **unsecured**: no code
+  prompt appears at any step, and the secured path is *not* exercised here —
+  it stays a volunteer check (`F#33`, open).
+- **Observe first (read-only, no command):** note the panel entity in
+  Developer Tools → States. If Home Assistant was just restarted or
+  reconnected, note how long the state stays `unknown` before the block's
+  first report arrives — that timing is `LC-R.5a-12`'s first question, record
+  it here too.
+- **Test (in this exact order):**
+  1. Arm from the panel with **Arm home** (the block is unsecured; no code is
+     asked). Arm home suppresses interior movement, so the owner stays inside
+     and can move freely for the whole run. **Never use Arm away for this run:
+     away leaves interior motion armed, and the owner's own movement would set
+     the alarm off at an uncontrolled moment, before step 2.** Watch and
+     record: does the state show `arming` during the configured exit delay,
+     and does the `armed_at` attribute show a moment in the future? Then wait
+     for `armed_home`. (Skip ahead and record "arming
+     never shown" if it jumps straight to armed.) The `armed_at` observation
+     is the step `LC-R.5a-12` was missing — record the same answer there.
+     To abort during the exit delay: press **Disarm** on the panel (or disarm
+     in the Loxone app) — and while you are there, record whether the panel
+     leaves `arming` on its own after that disarm or waits for a push:
+     `LC-R.5a-12` asks for that observation too. If you disarmed here, either
+     stop, or **Arm home** again and wait for `armed_home` before step 2.
+  2. After the exit delay has expired, set the alarm off the way the house is
+     really set off: open **the contact chosen in the pre-flight**, once, on
+     purpose, while the owner stands by. (Arm home ignores the block's movement
+     input. If no door or window contact of this block sits on an input other
+     than the movement one, stop here and record "no contact armed under Arm
+     home": the row then goes to a volunteer. **Never arm away for this run.**)
+  3. Do not try to read numbers off the screen while the siren runs: note
+     the panel state and the `level`, `next_level`, `next_level_at` and
+     `armed_delay` attributes in Developer Tools → States as soon as you
+     safely can, then read the full sequence — whether `level` climbed
+     through several values, and with what delays — afterwards from the
+     entity's state history log. If the installation has no escalation
+     configured (all escalation delays zero in the Loxone config), the
+     `next_level` half of this row is **no answer**, not a fail.
+  4. Stop the alarm with the alarm device's **Acknowledge** button (the
+     `WP-B.15` button, not a panel action). If that does not clear it,
+     disarm from the Loxone app instead and record that it did — firmware
+     acceptance of `quit` is not confirmed on every generation; the command
+     itself is documented (Structure File v17 `Alarm` p. 27-29, `button.md`
+     §2) and no live-check row owns the acceptance question yet — report it
+     as an owner item. Record the
+     state and the `level` attribute immediately after: does `level` drop
+     below 1, and what state does the panel end in (still armed, or
+     disarmed)?
+  5. Final step, before leaving the panel alone: **Disarm** from the panel.
+     Confirm the state reads `disarmed` and the `level` attribute is 0, or
+     absent if it never appeared (record which). If it
+     does not, disarm from the Loxone app and record that it did. Never end
+     the run with the block still armed while the owner is moving inside the
+     house.
+- **Pass:** at the moment the alarm is going off, the panel shows `triggered`
+  while `level` ≥ 1 — whatever the armed flag says — and `next_level` /
+  `next_level_at` / `armed_delay` show the scheduled escalation while it is
+  scheduled. After Acknowledge, `level` returns below 1 and the panel leaves
+  `triggered`. After the final Disarm the panel reads `disarmed` with `level`
+  0, or no `level` attribute if it never appeared. A `level` attribute that never appears at all is not a wrong
+  value but `LC-B.16-1`'s answer — real firmware sends no level stream —
+  record it there too.
+- **Fail:** the siren is off the hook while the panel shows anything but
+  `triggered` with `level` ≥ 1 → the level reading in
+  `alarm_panel_state` is wrong for the values real firmware pushes; record the
+  raw `level` attribute values during the event, and the event platform's
+  `LC-B.16-1` row gets the same values. `arming` never shown with
+  `armed_at` never in the future → the exit-delay row of `alarm_panel_state`
+  is the [I] it is tagged as: drop it per `LC-R.5a-12`'s answer.
+- **Why it matters:** the panel state is what the owner and every automation
+  act on during a real intrusion; showing "armed, quiet" while the siren
+  screams is the one answer that must never be wrong.
+- **Result:** open. Owner, after this branch is merged, at the house.

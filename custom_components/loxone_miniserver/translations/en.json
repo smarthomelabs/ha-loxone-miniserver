@@ -616,6 +616,9 @@
     "cannot_connect": {
       "message": "Could not connect to the Miniserver. Home Assistant keeps retrying in the background."
     },
+    "code_required": {
+      "message": "This alarm is secured with a visualisation password. Enter the code to arm or disarm it."
+    },
     "command_argument_invalid": {
       "message": "The Miniserver cannot accept this value for the control. Check the value and try again."
     },
@@ -657,6 +660,9 @@
     },
     "invalid_auth": {
       "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
+    },
+    "invalid_code": {
+      "message": "The Miniserver rejected the visualisation password for this alarm. Check the code and try again."
     },
     "legacy_room_controller_unverified": {
       "message": "This room controller (first generation) is read-only in Home Assistant: its commands are not confirmed on a Miniserver yet. Nothing was sent."

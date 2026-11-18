@@ -498,6 +498,37 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `LC-B.19-1`, and whether the escapes the library applies are needed at all is
   the open half of `F#31` and `LC-A.9-5`: the owner's house has no text input, so
   both wait for a volunteer.
+- The alarm panel, honest before it is ever sure (WP-B.20). A burglar alarm
+  block becomes one alarm panel, the device's main entity, and it shows only
+  what the Miniserver has reported: `unknown` after every restart until the
+  block speaks — never an assumed `disarmed` — `triggered` while the alarm
+  level is 1 or above whatever the armed flag says, `arming` while the exit
+  delay runs (not armed yet, arm instant in the future), and `armed_home` or
+  `armed_away` from the block's own movement-disabled state, not from the last
+  command sent. The four arm modes collapse onto the two commands live
+  hardware confirmed on 2026-09-13 (`F#1`): arm home and arm night arm *with
+  movement suppressed* — you stay inside — and arm away and arm vacation leave
+  movement armed; an earlier revision of the legacy integration had this the
+  other way round, and its tests agreed with it. A secured alarm — the block's
+  own `isSecured`, not the
+  unrelated `securedDetails` flag — asks for the visualisation password on arm
+  and on disarm; the code's format is the entry option, defaulting to text so
+  a password with a letter is never rejected before it reaches the Miniserver
+  (the check that settles it, `F#33`, stays open and needs a volunteer with a
+  secured block), and an unsecured alarm asks for nothing whatever the option
+  says. The code rides only the secured request: it appears in no log,
+  attribute or error. There is no trigger the panel can offer (no documented
+  "raise the alarm now" command exists), silencing stays the *Acknowledge*
+  button rather than a panel action that would quietly answer a real
+  intrusion, and whether the firing alarm drives a real panel to `triggered`
+  is checked on the owner's hardware after the merge (`LC-B.20-1`). A level
+  report the panel cannot read is ignored with one debug line and the last
+  readable level keeps showing, so a junk value can never clear a real
+  trigger; and the `arming` countdown is re-checked at the arm instant by
+  Home Assistant itself, so the panel does not sit stuck in `arming` if the
+  Miniserver pushes nothing when the delay ends (`LC-R.5a-12`). The
+  `armed_delay` attribute is the whole window between the two timestamps
+  (`nextLevelAt - armedAt`), not a seconds-remaining countdown.
 
 ### Changed
 

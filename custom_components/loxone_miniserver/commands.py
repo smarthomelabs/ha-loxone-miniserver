@@ -25,6 +25,11 @@ library error                   Home Assistant error        translation key
                                                             ``control_read_only``
 ``LoxoneArgumentError``         ``ServiceValidationError``  ``command_argument_invalid``
 ``LoxoneSecuredCodeError``      ``HomeAssistantError``      ``secured_code_wrong``
+                                                             (a platform whose own
+                                                             error text names the
+                                                             code may pass another
+                                                             key: the alarm panel
+                                                             passes ``invalid_code``)
 ``LoxoneCommandError`` (rest)   ``HomeAssistantError``      ``command_failed``
 ``LoxoneTimeoutError``          ``HomeAssistantError``      ``command_timeout``
 ``LoxoneConnectionError``       ``HomeAssistantError``      ``not_connected``
@@ -74,7 +79,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-#: Every translation key a command can fail with (B.5's fragment ``strings/en/entry.json``).
+#: Every translation key a command can fail with (B.5's fragment ``strings/en/entry.json``;
+#: ``invalid_code`` is the alarm platform's own key in its fragment ``strings/en/alarm_control_panel.json``,
+#: WP-B.20 ``alarm_control_panel.md`` §4).
 type CommandErrorKey = Literal[
     "command_argument_invalid",
     "command_failed",
@@ -83,6 +90,7 @@ type CommandErrorKey = Literal[
     "control_locked_by_logic",
     "control_locked_by_visualisation",
     "control_read_only",
+    "invalid_code",
     "not_connected",
     "secured_code_required",
     "secured_code_wrong",
@@ -139,8 +147,15 @@ def _locked_error(entity: LoxoneEntity) -> HomeAssistantError:
     return _error(key, validation=True, reason=lock.reason or NO_REASON)
 
 
-def translate_error(entity: LoxoneEntity, err: LoxoneError) -> HomeAssistantError:  # noqa: PLR0911 - one branch per contract error class
-    """Map one library error to its translated Home Assistant error, most specific class first."""
+def translate_error(  # noqa: PLR0911 - one branch per contract error class
+    entity: LoxoneEntity, err: LoxoneError, *, wrong_code_key: CommandErrorKey = "secured_code_wrong"
+) -> HomeAssistantError:
+    """Map one library error to its translated Home Assistant error, most specific class first.
+
+    ``wrong_code_key`` is the translation a refused visualisation password
+    carries; every caller keeps B.5's ``secured_code_wrong`` unless it names
+    the code in its own error text (the alarm panel: ``invalid_code``).
+    """
     if isinstance(err, LoxoneLockedError):
         if entity.lock_state.is_locked or err.reason == "jLocked":
             return _locked_error(entity)
@@ -148,7 +163,7 @@ def translate_error(entity: LoxoneEntity, err: LoxoneError) -> HomeAssistantErro
     if isinstance(err, LoxoneArgumentError):
         return _error("command_argument_invalid", validation=True)
     if isinstance(err, LoxoneSecuredCodeError):
-        return _error("secured_code_wrong")
+        return _error(wrong_code_key)
     if isinstance(err, LoxoneCommandError):
         return _error("command_failed")
     if isinstance(err, LoxoneTimeoutError):
@@ -161,7 +176,12 @@ def translate_error(entity: LoxoneEntity, err: LoxoneError) -> HomeAssistantErro
 
 
 async def async_send(
-    entity: LoxoneEntity, command: Command, *, secured_code: str | None = None, verify: bool = True
+    entity: LoxoneEntity,
+    command: Command,
+    *,
+    secured_code: str | None = None,
+    verify: bool = True,
+    wrong_code_key: CommandErrorKey = "secured_code_wrong",
 ) -> CommandResult:
     """Send one command for ``entity``'s control and await its result.
 
@@ -172,6 +192,8 @@ async def async_send(
             never logged.
         verify: Keep the command's read-back (``VerifySpec``); ``False`` sends
             it without one, and the result is honestly ``verified=None``.
+        wrong_code_key: The translation key a refused ``secured_code`` raises
+            with; only a platform whose error text names the code changes it.
 
     Raises:
         ServiceValidationError: locked or read-only control, argument refused,
@@ -190,7 +212,7 @@ async def async_send(
         else:
             result = await session.command(command)
     except LoxoneError as err:
-        raise translate_error(entity, err) from err
+        raise translate_error(entity, err, wrong_code_key=wrong_code_key) from err
     if result.verified is False:
         on_unverified(entity, command, result)
     return result
