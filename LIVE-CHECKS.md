@@ -2874,33 +2874,62 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 
 - Owned by: WP-B.22 (camera/image)
 - **Spec:** `docs/spec/entities/camera.md` §1–§4 [D] p. 82, [I] where marked
-- **The doubt:** three beliefs feed the v1 camera. (a) `streamUrl` from
+- **The doubt:** four beliefs feed the v1 camera. (a) `streamUrl` from
   `videoInfo` — with its `cloudDNS`/`remoteConnect` placeholders substituted
   from the *resolved* dial — is fetchable with the `videoInfo.user`/`pass` pair
   sent as an outbound `Authorization: Basic` header; the alternative is that a
   real viewer wants them embedded in the URL or wants no auth at all. (b) The
-  URL answering `GET` as `image/jpeg` really is the snapshot [D p. 82 says the
-  stream URL answers as jpg in v1]. (c) `alertImage` is a path relative to the
-  same host — a relative value is joined onto the resolved stream URL [I].
+  URL answers `GET` as a jpg right now: document p. 82 says only that the v1
+  URL is "either a mjpg stream or jpg images" (quoted verbatim from
+  `camera.md` §2) and names no per-device answer; this check records the
+  content type the device actually reports. (c) `alertImage` is a path
+  relative to the same host — a relative value is joined onto the resolved
+  stream URL [I]. (d) **Which connection kind feeds which placeholder is
+  [I]:** the integration fills `cloudDNS` only from a local connection dialled
+  by IP address and `remoteConnect` only from a cloud connection whose pass
+  adopted the DynDNS host; a hostname dial or a Remote Connect target without
+  an adopted domain resolves nothing, and the camera stays unavailable with
+  the placeholder URL. Whether that mapping matches what real devices put in
+  these URLs is the assumption recorded here for the owner.
 - **Observe first (read-only, one volunteer session):** in the Loxone config
   software, open the intercom's detail page and note the `streamUrl` and
   `alertImage` spellings (redact any public hostname when pasting here). Then
   on the LAN: `curl -s -o /dev/null -w "%{http_code} %{content_type}"
-  "<resolved streamUrl>"` and again with `-u <videoInfo user:pass>`; and fetch
-  `http://<miniserver-ip><alertImage as-is>` once in a browser.
-- **Test (volunteer runs it):** after setup with a v1 `Intercom` present, open
-  `camera.<intercom> camera` in a dashboard card (live view) and watch its
-  still image refresh.
+  "<resolved streamUrl>"` and again with `-u <videoInfo user:pass>`; and
+  fetch the `alertImage` **the way the integration resolves it** — a
+  relative `alertImage` is joined onto the *stream URL's* scheme, host and
+  port (not the Miniserver's address):
+  `curl -s -o /dev/null -w "%{http_code} %{content_type}"
+  "<stream-url-scheme>://<stream-url-host>[:<stream-url-port>]<alertImage path as configured>"`.
+- **Test (volunteer runs it):** after setup with a v1 `Intercom` present,
+  open `camera.<intercom> camera` in a dashboard card (live view) and watch
+  its still image refresh. Then read back what the integration resolved —
+  the resolved URL itself is never logged (by design), but the camera writes
+  exactly one English info line naming its state: `the intercom video source
+  is resolved` versus `the camera is unavailable: the video address carries a
+  placeholder this connection cannot resolve` (Settings → System → Logs; the
+  aioloxone debug lines show only the outgoing `sent …` commands). Finally
+  record **which connection kind Home Assistant used** — a LAN IP address, a
+  hostname (mDNS or DNS), CloudDNS, or Remote Connect — as configured in the
+  integration's settings, next to whether that info line said *resolved* or
+  *placeholder*.
 - **Pass:** live view shows moving video; the card's still refreshes; the
   `alertImage` fetch's content type is `image/*`; the header-auth variant is
-  the one that returns 200.
+  the one that returns 200; and the connection kind the volunteer recorded
+  is one of the two kinds the integration resolves today (LAN IP dial, or a
+  cloud pass on the adopted DynDNS host) with the info line saying *resolved*.
 - **Fail:** URL-embedded credentials needed → build the URL with the pair
   instead of the header (and keep it out of state and logs anyway); no auth
   wanted → drop the header for v1 too (record whether a wrong pair 401s or is
   ignored); `alertImage` absolute or under a different path → fix the join in
-  `camera.py` per the captured value and re-file this entry settled.
+  `camera.py` per the captured value and re-file this entry settled;
+  connection kind is a hostname dial or Remote Connect and the info line says
+  *placeholder* while a working stream URL exists on that device → the
+  session-target → parts mapping is wrong for that kind, record the kind and
+  the observed `streamUrl` spelling so the mapping (or a library-side parts
+  builder) can be fixed.
 - **Why it matters:** the whole v1 camera — availability, stills and live
-  view — rides on these three guesses; a wrong one makes every intercom camera
+  view — rides on these guesses; a wrong one makes every intercom camera
   an error card.
 - **Result:** open. Volunteer needed (owner has no intercom).
 
@@ -2917,8 +2946,9 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   [I] — the same question `LC-R.5a-7` asks from the image side.
 - **Observe first (read-only):** on the LAN, `curl -s -o /dev/null -w
   "%{http_code}" "http://<address-state-value>/mjpg/video.mjpg"` while the HA
-  integration is not connected (restart HA first so nothing else holds the
-  stream).
+  integration is not connected (disable the config entry first so nothing
+  else holds the stream — a restart reconnects it — and re-enable it
+  afterwards).
 - **Test (volunteer runs it):** open the v2 intercom camera's live view in the
   dashboard.
 - **Pass:** curl answers 200 with the MJPEG content type, and live view shows
@@ -2936,22 +2966,37 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 ### LC-B.22-3. image: doorbell alert image — deferred with the library gate, not testable yet
 
 - Owned by: WP-B.22 (camera/image) — **blocked, do not run yet**
-- **Spec:** `docs/spec/entities/image.md` §doorbell image
-- **The doubt:** the doorbell push carries an image; serving it as an `image`
-  entity needs the file bytes fetched back (or the push's own bytes kept). The
-  library has no public fetch-with-cap API for this (CG-F12-3, carried as
-  CG-G10-11), and the library's own `LC-F.12-5` (what the alert push and its
-  URL actually carry) is still open, so there is nothing on this side to check
-  against hardware yet.
-- **Observe first (read-only):** none until CG-F12-3 lands: a volunteer would
-  be testing a URL the integration cannot yet request.
-- **Test (volunteer runs it):** — after the library ships the fetch: press the
-  doorbell, confirm the `image` entity's `image_last_updated` advances and the
-  picture shows the press.
-- **Pass:** the image entity shows the doorbell snapshot within one press.
-- **Fail:** the push carries no usable URL or the fetch 401s/expired → the
-  fallback recorded in `image.md` (bytes from the push itself, capped) is the
-  implementation; record which.
+- **Spec:** `docs/spec/entities/image.md` §2 (the newest `lastBellEvents`
+  stamp is the last visitor; its picture is the documented path
+  `camimage/<uuidAction>/<timestamp>` [D] p. 82) and §3 (the bytes come from
+  the library's capped file fetch, with the content type the server reports;
+  a 404 silently keeps the previous image). There is no push-bytes fallback:
+  `image.md` knows only the fetch by stamp.
+- **The doubt:** two beliefs feed the image half. (a) The documented
+  `camimage/…` route answers the authenticated fetch on real firmware in the
+  form the library dials — that is exactly the library's own, still-open
+  `LC-F.12-5` ("Do device file routes answer an authenticated HTTP GET with
+  the token form?"). (b) A press whose intercom stores pictures
+  (`lastBellEventImages` detail) really leaves a stored image at that stamp,
+  and the stored picture shows the visitor: the entity's
+  `image_last_updated` is when the integration *saw* the stamp
+  (`image.md` §2), so only the picture content itself proves the press was
+  captured. The library gate (CG-F12-3, carried as CG-G10-11, and
+  `LC-F.12-5`) is open, so there is nothing on this side to check against
+  hardware yet.
+- **Observe first (read-only):** none until CG-F12-3 lands: a volunteer
+  would be testing a URL the integration cannot yet request.
+- **Test (volunteer runs it):** — after the library ships the fetch: press
+  the doorbell, confirm the `image` entity's `image_last_updated` advances
+  and the picture shows the press.
+- **Pass:** the image entity shows the doorbell snapshot within one press,
+  with the content type the server reports.
+- **Fail:** the fetch 401s → the token form is not what this firmware
+  expects; record the exact reply (this answers `LC-F.12-5`). A 404 where an
+  image should be exists *and* the bell event carries its stamp → recording
+  is off for that intercom or the path shape differs; a 404 with nothing
+  stored is normal and not a failure (`image.md` §3: keep the previous image,
+  say nothing). Record which.
 - **Why it matters:** "who rang?" history is the whole point of the image
   half; it ships the moment its library gate opens.
 - **Result:** open — blocked on CG-F12-3 and `LC-F.12-5`.
