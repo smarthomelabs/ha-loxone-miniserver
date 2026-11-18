@@ -9,9 +9,12 @@ has no Audioserver, so those rows wait for Dave's installation or a volunteer.
 
 ## Context
 
-The legacy media player was fiction both ways: it read states no Miniserver
-sends and sent words a zone does not know, and every one of those answered
-`Code 200` while doing nothing (`F#5`-`F#7`, `F#14`). `media_player.md` is the
+The legacy media player was fiction both ways: it read states and sent words
+that Loxone documents nowhere for this block (the fiction list,
+`media_player.md` §3), and the open checks `F#5`-`F#7` and `F#14` have not
+shown any of them working. An unknown command is answered `Code 200` with `"0"`
+either way [O, contract], so a dead button looks like a live one.
+`media_player.md` is the
 rewrite from the Structure File alone; this record fixes the choices it leaves
 open — how the two reported power/play states compose, where the volume mapping
 lives, how the pulse-zone rule is enforced twice, what `play_media` accepts
@@ -28,20 +31,24 @@ with no list to check against, and how text-to-speech waits for WP-B.28.
    never `idle` for a zone whose server was simply never reached. Junk on the
    `power` stream is **dropped, not stored** — the last readable power keeps
    show, with one debug line (`foundation.md` §7, the same ruling the alarm
-   panel applies to its `level`). `is_on` is derived (`power` reported on, or
-   a play state other than none) — it is never assumed from a sent command.
+   panel applies to its `level`). `is_on` is the decoded `power` state alone —
+   unknown until reported, never derived from the play state and never assumed
+   from a sent command.
 2. **Reachability is the library's decision, delegated.** `_zone_reachable`
    calls `AudioZoneV2.availability(client, server)` — available only when
    **both** connection states report `online` [D p. 39; whether one alone
-   suffices is library `LC-A.12-4`]. Missing values read unknown there, so a
-   zone is unavailable until both have arrived; the `-1` sentinel therefore
-   never renders as grey (it is *reachable and unknown*), which is the
-   confusion §8 names. Each flip is logged **once** at info — going grey names
-   the two words ("server not reachable, client unknown"), the return says so
+   suffices is library `LC-A.12-4`]. Missing values read not-online there, so
+   a zone is unavailable until both have arrived. What `-1` never renders is
+   *off* or *idle*: the `-1` **play state** shows unknown while the zone is
+   reachable, the `-1` volume shows no volume — §8's "Sentinels are rendered
+   as unknown". Each flip is logged **once** at info — going grey names
+   the two words (the line prints `server not_reachable, client unknown` —
+   the state keys, the same words the sensors carry), the return says so
    too; the entity seeds its reachability silently at add, so a reload is not
    an event. The *durable* reason lives in the two diagnostic sensors
    (`<uuidAction>-server_state` / `-client_state`, media_diagnostics word
-   tables, fed by the same subscription, readable exactly when the player is
+   tables over the codes of `AudioZoneV2.availability`, fed by the same
+   subscription, readable exactly when the player is
    not) — Home Assistant hides attributes of an unavailable entity, so
    attributes alone would hide the fact the owner needs at that moment (§2,
    E-84).
@@ -59,9 +66,11 @@ with no list to check against, and how text-to-speech waits for WP-B.28.
    the same predicate again and raises the translated
    `volume_absolute_unsupported` **before** anything is sent: reaching that
    second guard (core calling the method directly, a future core) must still
-   not put a `volume/{v}` on a pulse zone's wire, which the document says is
-   to be ignored [D p. 38]. Whether the zone would have taken one anyway is
-   `LC-B.21-2`; if it would, this gate loosens in one place.
+   not put a `volume/{v}` on a pulse zone's wire: §4 quotes the document's rule
+   — such a zone "is commanded with `volUp`/`volDown` *instead of* absolute
+   values [D] p. 38", up/down sent in place of a value. Whether the zone would
+   have taken one anyway is `LC-B.21-2`; if it would, this gate loosens in one
+   place.
 5. **Stop is `pause`, and the player never paints a result.** No stop word is
    documented, so `STOP` is advertised only under §3's condition: after the
    command the entity shows *whatever the zone pushes* — in practice
@@ -71,7 +80,8 @@ with no list to check against, and how text-to-speech waits for WP-B.28.
    here.
 6. **`play_media` accepts a number and nothing else** (§5). Content type is
    the literal `favorite`; the id must be all digits (`[0-9]+` fullmatch, **0
-   is a valid id**), sent as the library's `playZoneFav/{id}` [D p. 40]. There
+   is a valid id**), sent as the library's `playZoneFav/{id}` [D p. 39, as
+   `media_player.md` §3 cites it]. There
    is no favourite *list* state to resolve names against — the list is project
    data — so a name or anything else is refused before the wire with the
    translated `favorite_unknown`, which says what to pass. Whether real ids
@@ -84,7 +94,9 @@ with no list to check against, and how text-to-speech waits for WP-B.28.
    library **raw** — `tts_command` percent-encodes outside the RFC 3986
    unreserved set itself, and escaping on top would double-encode (library
    `LC-A.12-4` asks whether that encoding survives firmware); a given volume
-   is Home Assistant's 0.0-1.0 and rides the same §4 mapping. No
+   is Home Assistant's 0.0-1.0 and rides the same §4 mapping — that the `tts`
+   volume argument shares the `volume/{v}` 0-100 scale is [I], and `LC-B.21-1`
+   step 9 listens for it. No
    `MEDIA_ANNOUNCE` or any other new feature bit is advertised on the strength
    of this method.
 8. **Device class `speaker` for every zone** (§1), including one whose details
@@ -94,18 +106,21 @@ with no list to check against, and how text-to-speech waits for WP-B.28.
    `groupName` rides as an attribute and **no group entity** is created —
    Home Assistant grouping is the owner's choice and a synthetic player would
    double the commands (§1).
-9. **Attributes are §6's eight extras, each absent until its source
-   reported**: `server_state`/`client_state` (the human words, not the codes),
+9. **Attributes are §6's eight extras.** `group_name` and `valid_outputs` are
+   block *details*, not states: they ride from the moment the entity exists.
+   The rest appear once their source has
+   reported: `server_state`/`client_state` (the human words, not the codes),
    `volume_step`, `max_volume` (whole numbers rendered without `.0`),
-   `group_name`, `valid_outputs`, `bluetooth`, `is_locked` — the zone's own
+   `bluetooth`, `is_locked` — the zone's own
    `isLocked` state [D p. 40], not the `jLocked` trio the shared eight already
    carry. No legacy `platform` attribute.
 10. **The features a zone cannot press stay unadvertised, and nothing else
     arrives.** No `TURN_ON`/`TURN_OFF` (`play` powers the client as a side
     effect [D p. 40]), no `VOLUME_MUTE`, no `SELECT_SOURCE` — Home Assistant
     itself then refuses those services with `ServiceNotSupported`, which is
-    the honest answer. Bluetooth and presence on this device are WP-B.14's
-    switches (gated on the zone's own support bits), never media controls, and
+    the honest answer. Presence on this device is WP-B.14's switch (gated on
+    the zone's own permission bits); a Bluetooth switch is a B.14 follow-up,
+    not offered by this integration yet. Neither is ever a media control, and
     this platform does not shadow them.
 
 ## Consequences
@@ -113,11 +128,13 @@ with no list to check against, and how text-to-speech waits for WP-B.28.
 * Removing the fiction (plain words): the legacy entity showed a power button,
   a mute control, a source picker with source and favourite lists, and
   now-playing art on every audio zone. All of it was built on states and
-  commands that do not exist on a real `AudioZoneV2`: the commands `on`,
-  `off`, `mute`, `source/…`, and the states `active`, `mute`, `source`,
-  `sourceList`, `favouriteList`, `metadata`. A real Miniserver accepted each
-  one, answered `Code 200`, and did nothing. This integration ships none of
-  them; C.5's takeover scanner lists the automations that used them.
+  commands Loxone documents nowhere for a real `AudioZoneV2`: the commands
+  `on`, `off`, `mute`, `source/…`, and the states `active`, `mute`, `source`,
+  `sourceList`, `favouriteList`, `metadata` — Loxone documents none of these,
+  and the open checks `F#5`-`F#7` have not shown them working. This
+  integration ships none of them; which automations used the removed services
+  is a hand-off note to C.5's takeover scan, not behaviour this platform
+  ships.
 * Every command here is a documented word [D SF17 p. 39-41]; nothing sends an
   invented segment. `Code 200` still proves nothing, so no command paints a
   state — all shown state is pushed state.
