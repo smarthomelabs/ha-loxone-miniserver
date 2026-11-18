@@ -2820,7 +2820,8 @@ no diagnostics download — no step here asks for a dump.
   accepts content type `favorite` with a plain numeric id only and sends the
   library's `playZoneFav/{id}`; everything else is refused with the translated
   `favorite_unknown`.
-- **The doubt:** `playZoneFav/{id}` is [D] (p. 40), but the id space is not: the
+- **The doubt:** `playZoneFav/{id}` is [D] (p. 39, the page
+  `media_player.md` §3 cites), but the id space is not: the
   structure file documents no favourite list state and no `details` list (that
   absence is `F#7`'s finding, title: "media_player: audio zone source selection
   and stream shapes"), so the integration bets that automations address

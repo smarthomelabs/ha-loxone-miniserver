@@ -2,11 +2,13 @@
 
 One ``media_player`` per ``AudioZoneV2``, the control's main entity with unique id
 ``<uuidAction>`` (§1, frozen takeover id). The legacy player was "fiction both
-ways": it read states no Miniserver sends (``active``, ``mute``, ``source``,
-``sourceList``, ``favouriteList``, ``metadata``) and sent words it does not know
-(``on``, ``off``, ``mute``, ``source/…``) — every one of which answered
-``Code 200`` and did nothing [D absence, Structure File v17 p. 37-41; ``F#5``,
-``F#6``, ``F#7`` stay **open**]. This platform ships only the documented surface:
+ways": it read states (``active``, ``mute``, ``source``, ``sourceList``,
+``favouriteList``, ``metadata``) and sent words (``on``, ``off``, ``mute``,
+``source/…``) that Loxone documents nowhere for this block — and the open checks
+``F#5``, ``F#6``, ``F#7`` have not shown any of them working [D absence,
+Structure File v17 p. 37-41]. An unknown command is answered ``Code 200`` with
+``"0"`` either way [O, contract], so a dead button looks like a live one.
+This platform ships only the documented surface:
 states ``playState``, ``power``, ``volume``, ``volumeStep``, ``maxVolume``,
 ``serverState``, ``clientState``, ``bluetooth``, ``isLocked`` and the library's
 builders for ``play``, ``pause``, ``prev``, ``next``, ``volume/{v}``, ``volUp`` /
@@ -17,7 +19,8 @@ builders for ``play``, ``pause``, ``prev``, ``next``, ``volume/{v}``, ``volUp`` 
   "stopped", and ``off`` there would be a power claim), ``-1`` or junk →
   ``unknown``. ``is_on`` is the ``power`` state — the only power claim — and a
   zone whose ``power`` reads off shows ``off`` whatever the play state says.
-  ``STOP`` is advertised while ``F#14`` (**open**) is about: it sends ``pause``
+  ``STOP`` is advertised although ``F#14`` (**open**) has not settled what stop
+  is: it sends ``pause``
   and the shown state stays whatever the zone reports — ``paused``, never painted
   ``stopped`` or ``idle`` (§3).
 * **Reachable only while both connection states read** ``online`` [D p. 39]; the
@@ -214,8 +217,9 @@ def _whole_if_whole(value: float) -> float | int:
 def audio_zone_attributes(control: Control, values: Mapping[str, RawValue]) -> Mapping[str, Any]:
     """Return the §6 extras: the connection words, the volume details, the group facts.
 
-    Each appears only once its source has been reported; ``group_name`` and
-    ``valid_outputs`` are installation *details* [D] p. 38, not states — the
+    ``group_name`` and ``valid_outputs`` are installation *details* [D] p. 38, not
+    states, and ride from the start; the rest appear only once their source has
+    been reported. The
     wiring of a zone (``valid_outputs: false`` = no audio output wired) is a fact
     the entity states, never an unknown (§1). ``is_locked`` is the zone's own
     ``isLocked`` state — the Reset input [D] p. 40 — not the ``jLocked`` trio the
@@ -410,7 +414,9 @@ class LoxoneAudioZone(LoxoneEntity, MediaPlayerEntity):
         ``tts_command`` percent-encodes every character outside the RFC 3986
         unreserved set — that is its own live question (library ``LC-A.12-4``);
         escaping here on top would double-encode. ``volume`` is Home Assistant's
-        0.0-1.0 and rides the command on the same §4 scale, ``None`` sends the
+        0.0-1.0 and rides the command on the same §4 scale — [I] that the ``tts``
+        volume argument shares the ``volume/{v}`` 0-100 scale, heard against the
+        zone in ``LC-B.21-1`` step 9; ``None`` sends the
         bare ``tts/<text>``. WP-B.28's action calls this method.
         """
         await async_send(self, self.control.speak(text, None if volume is None else wire_volume(volume)))
