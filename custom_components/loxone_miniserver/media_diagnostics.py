@@ -15,10 +15,15 @@ edit here, and none of ``sensor.py`` either — B.5 pre-wires the
 
 The option list is **static and carries no option named** ``unknown``
 (``media_player.md`` §2): ``-1`` is the documented *unknown* code and gets Home
-Assistant's own unknown state (``None``), and a code outside the table, a missing
-value or a non-numeric payload leaves the sensor ``None`` too — never a fallback
-label the code table does not name. ``-1`` is deliberately absent from the tables
-below; that absence, not a filter, is the rule.
+Assistant's own unknown state (``None``), and a code outside the table leaves
+the sensor ``None`` too — never a fallback label the code table does not name.
+``-1`` is deliberately absent from the tables below; that absence, not a
+filter, is the rule. The codes themselves are the **library's** reading
+(integrator ruling 2026-11-18, sensor and player must agree): a missing value
+keeps the sensor ``None``, while a value that is present goes through
+``AudioZoneV2.availability`` — an unreadable client value therefore carries the
+library's offline-most ``-2`` (*not reachable*, the very code the player greys
+on) and a fractional code is truncated exactly as the player truncates it.
 
 Why ``SCHEMAS`` is built on first access: ``sensor.py`` imports this module at
 module level (the WP-B.5 pre-wire) while the description and entity classes the
@@ -31,7 +36,7 @@ rows need are B.11's, defined further down that same file — a module-level
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, cast
 
 from aioloxone.controls.media import AudioZoneV2
 from homeassistant.components.sensor import SensorDeviceClass
@@ -67,43 +72,41 @@ SERVER_STATE_OPTIONS: Final[tuple[str, ...]] = tuple(_SERVER_STATE_WORDS.values(
 CLIENT_STATE_OPTIONS: Final[tuple[str, ...]] = tuple(_CLIENT_STATE_WORDS.values())
 
 
-def _code(raw: RawValue | None) -> int | None:
-    """Read a pushed connection value as a whole-number code; anything else is no code.
+def server_state_word(control: AudioZoneV2, client: RawValue | None, server: RawValue | None) -> str | None:
+    """Return the human word for a reported ``serverState``, or ``None`` (HA *unknown*).
 
-    A boolean is not a number, text that reads as a whole number is [D — library
-    ``controls/README.md`` value-reading rules], and a missing, fractional or
-    unreadable value decodes as *no information*, never as a crash and never as a
-    code of its own [D ``media_player.md`` §2].
+    The code is the **library's**: a missing value is no information and keeps the
+    reading unknown, while a value that is present goes through
+    :meth:`AudioZoneV2.availability` — so the word on the sensor is the word of
+    the very code the player's availability is built from, and the two can never
+    disagree (integrator ruling 2026-11-18; the platform's own ``_code`` decoder,
+    which rejected what the library truncates, is dropped with it). A code with
+    no option word — the documented ``-1``, or one outside the table — is
+    ``None``.
     """
-    if raw is None or isinstance(raw, bool):
+    if server is None:
         return None
-    try:
-        number = float(raw)
-    except TypeError, ValueError:
+    return _SERVER_STATE_WORDS.get(control.availability(client, server).server_state)
+
+
+def client_state_word(control: AudioZoneV2, client: RawValue | None, server: RawValue | None) -> str | None:
+    """Return the human word for a reported ``clientState``, or ``None`` (HA *unknown*).
+
+    The library's reading again: a present value that carries no number is its
+    offline-most ``-2`` — *not reachable*, the same code the player greys on; a
+    missing value keeps the sensor ``None`` (module docstring).
+    """
+    if client is None:
         return None
-    if not number.is_integer():
-        return None
-    return int(number)
+    return _CLIENT_STATE_WORDS.get(control.availability(client, server).client_state)
 
 
-def server_state_word(raw: RawValue | None) -> str | None:
-    """Return the human word for a pushed ``serverState``, or ``None`` (HA *unknown*)."""
-    code = _code(raw)
-    return None if code is None else _SERVER_STATE_WORDS.get(code)
+def _server_state_value(control: Control, values: Mapping[str, RawValue]) -> str | None:
+    return server_state_word(cast("AudioZoneV2", control), values.get("clientState"), values.get("serverState"))
 
 
-def client_state_word(raw: RawValue | None) -> str | None:
-    """Return the human word for a pushed ``clientState``, or ``None`` (HA *unknown*)."""
-    code = _code(raw)
-    return None if code is None else _CLIENT_STATE_WORDS.get(code)
-
-
-def _server_state_value(_control: Control, values: Mapping[str, RawValue]) -> str | None:
-    return server_state_word(values.get("serverState"))
-
-
-def _client_state_value(_control: Control, values: Mapping[str, RawValue]) -> str | None:
-    return client_state_word(values.get("clientState"))
+def _client_state_value(control: Control, values: Mapping[str, RawValue]) -> str | None:
+    return client_state_word(cast("AudioZoneV2", control), values.get("clientState"), values.get("serverState"))
 
 
 def _server_unique_id(control: Control) -> str:

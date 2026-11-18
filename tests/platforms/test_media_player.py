@@ -973,20 +973,55 @@ async def test_the_server_state_sensor_offers_no_fallback_label(  # noqa: PLR091
     }
 
 
-async def test_a_fractional_connection_code_is_no_code(
+async def test_a_fractional_connection_code_is_read_as_the_library_reads_it(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """A whole-number table read fractionally names no row: the sensor stays unknown (§2)."""
+    """One rule for sensor and player: a present value is read through the library (§2).
+
+    Integrator ruling 2026-11-18: the sensor and the player must agree. The
+    library truncates a whole-number table read fractionally — 2.5 is its row
+    ``2``, online — so the sensor shows exactly the word the player's
+    availability is built from, and the zone is not grey on a value the
+    library can still place.
+    """
     await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.MEDIA_PLAYER, Platform.SENSOR])
     server = "sensor.living_room_study_speaker_server_state"
-    loxone_harness.push(STUDY_SERVER, 2.0)
-    await wait_until(_sensor_shows(hass, server, "online"))
+    await _online(hass, loxone_harness, STUDY, STUDY_SERVER, STUDY_CLIENT)
 
     loxone_harness.push(STUDY_SERVER, 2.5)
-    await wait_until(_sensor_shows(hass, server, STATE_UNKNOWN))
+    loxone_harness.push(STUDY_PLAY, 1.0)  # sentinel on the same socket: its landing proves 2.5 landed
+    await wait_until(_zone_shows(hass, STUDY, MediaPlayerState.PAUSED))
+
+    shown = hass.states.get(server)
+    assert shown is not None
+    assert shown.state == "online"  # the library's reading of 2.5, not a second rule
+    playing = _state(hass, STUDY)
+    assert playing.state == MediaPlayerState.PAUSED  # availability agrees: no grey for 2.5
+    assert playing.attributes[ATTR_SERVER_STATE] == shown.state  # one decoder feeds both
+
+
+async def test_a_junk_client_value_is_read_as_the_library_reads_it(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """An unreadable clientState carries no number: the library reads its offline-most -2.
+
+    So the sensor shows the word that code has and the player goes grey — one
+    reading, one word, both entities (§2, ruling 2026-11-18).
+    """
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.MEDIA_PLAYER, Platform.SENSOR])
+    client = "sensor.living_room_study_speaker_client_state"
+    loxone_harness.push(STUDY_CLIENT, 2.0)
+    await wait_until(_sensor_shows(hass, client, "online"))
+
+    loxone_harness.push(STUDY_CLIENT, "hello")
+    await wait_until(_sensor_shows(hass, client, "not_reachable"))
+    assert _state(hass, STUDY).state == STATE_UNAVAILABLE
 
 
 def test_the_deferred_schemas_attribute_rejects_other_names() -> None:

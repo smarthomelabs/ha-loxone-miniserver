@@ -222,9 +222,11 @@ def audio_zone_attributes(control: Control, values: Mapping[str, RawValue]) -> M
     shared eight already carry.
     """
     attributes: dict[str, Any] = {}
-    if (server := media_diagnostics.server_state_word(values.get(_SERVER_STATE))) is not None:
+    zone = cast("AudioZoneV2", control)
+    client_raw = values.get(_CLIENT_STATE)
+    if (server := media_diagnostics.server_state_word(zone, client_raw, values.get(_SERVER_STATE))) is not None:
         attributes[ATTR_SERVER_STATE] = server
-    if (client := media_diagnostics.client_state_word(values.get(_CLIENT_STATE))) is not None:
+    if (client := media_diagnostics.client_state_word(zone, client_raw, values.get(_SERVER_STATE))) is not None:
         attributes[ATTR_CLIENT_STATE] = client
     if (step := analog_value(values.get(_VOLUME_STEP))) is not None:
         attributes[ATTR_VOLUME_STEP] = _whole_if_whole(step)
@@ -320,9 +322,15 @@ class LoxoneAudioZone(LoxoneEntity, MediaPlayerEntity):
         if now_reachable:
             _LOGGER.info("%s: the music server and its client are online again", self.entity_id)
         else:
-            server = media_diagnostics.server_state_word(self.values.get(_SERVER_STATE)) or "unknown"
-            client = media_diagnostics.client_state_word(self.values.get(_CLIENT_STATE)) or "unknown"
-            _LOGGER.info("%s: the zone went unreachable: server %s, client %s", self.entity_id, server, client)
+            client_raw = self.values.get(_CLIENT_STATE)
+            server = media_diagnostics.server_state_word(self.control, client_raw, self.values.get(_SERVER_STATE))
+            client = media_diagnostics.client_state_word(self.control, client_raw, self.values.get(_SERVER_STATE))
+            _LOGGER.info(
+                "%s: the zone went unreachable: server %s, client %s",
+                self.entity_id,
+                server or "unknown",
+                client or "unknown",
+            )
 
     # ----------------------------------------------------------------- writing
 
