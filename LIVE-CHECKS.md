@@ -2650,10 +2650,22 @@ there: each is written for Dave's installation (`HW-Dave`) or a volunteer who
 has an Audioserver and one configured Music Server zone. Before any row: in
 Home Assistant, Developer Tools → States, find the zone's entity
 `media_player.<room>_<zone>` and confirm it is not `unavailable`; keep that
-tab open for every read-back. Turn on debug logging for `aioloxone` once at
-the start (Settings → System → Logs, or `logger:` in `configuration.yaml`) so
-every outgoing command and its reply land in the log; that log is the read-back
-for the command steps and must be saved after the run.
+tab open for every read-back, and save it (with the history graph) after the
+run. Turn on debug logging for `aioloxone` once at the start (Settings →
+System → Logs, or `logger:` in `configuration.yaml`) — but know what that log
+holds: it records **outgoing commands only**, one `sent <command> (<form>)`
+line per command (the library's `transport/session.py`); it logs no replies
+and no pushed values, and the integration logs pushed values neither. The log
+therefore proves what was **sent**, never what the zone did, and no step below
+waits for a reply or a pushed value to appear in it. Everything else is read
+back from what really exists: the entity's state and attributes in Developer
+Tools → States and its history graph, the zone's two diagnostic sensors
+(`sensor.<room>_<zone>_server_state` / `_client_state`, readable while the
+player is grey), what the zone audibly does, and what the Loxone app shows.
+Where a row needs a raw number the entity does not expose (the numeric
+`playState`, a raw `volume`), the source is the Loxone Config live view of the
+block's states, or the reading is explicitly left open. This integration has
+no diagnostics download — no step here asks for a dump.
 
 ### LC-B.21-1. media: do the shipped commands do what their words say, and what does `playState` stream for each?
 
@@ -2681,11 +2693,15 @@ for the command steps and must be saved after the run.
   zone with something playable loaded (a radio stream is enough; no tracks or
   favourites needed for this row).
 - **Observe first (read-only, no commands):** with playback running, then
-  paused **from the Loxone app**, then stopped in the app, record the entity's
-  `state` and note the raw `playState` value from the debug log after each app
-  action. Expected reads: `playing` (raw 2), `paused` (raw 1), `idle` or
-  `unknown` (raw 0 or `-1`). Write down what the app's own icon shows each time
-  too — the app is the reference, not the entity.
+  paused **from the Loxone app**, then stopped in the app, record after each
+  app action the entity's `state` in Developer Tools → States and what the
+  app's own icon shows — the app is the reference, not the entity. The
+  entity's reading *is* the raw value's translation: `playing` is `playState`
+  2, `paused` is 1, `idle` is 0, and *unknown* is the documented `-1` or
+  anything else — `idle` versus *unknown* is exactly the 0 versus `-1`
+  distinction. If the volunteer has Loxone Config open anyway, note the
+  live-view `playState` number at each step too; without that live view the
+  raw numbers are **not** settled by this row and stay open.
 - **Test (Dave or the volunteer runs it):** on the zone's entity, one service
   call at a time, reading Developer Tools → States after **each** call before
   the next:
@@ -2718,15 +2734,29 @@ for the command steps and must be saved after the run.
      speak the exact text `Dinner: 50% / 60%`. Pass = the zone announces it
      with the percent sign and the slash intact. `%20` or `%2F` read out loud,
      or no announcement at all, is the encoding half of library `LC-A.12-4`
-     failing — copy the outgoing command from the debug log.
-- **Pass:** every command moves the zone the way its word says, the app agrees,
-  and the entity only ever shows the pushed `playState`/`volume` — never a
-  guess. Raw values recorded at each step match 2/1/0.
-- **Fail:** any command the app ignores (the log shows it was sent and accepted
-  with `Code 200` — `Code 200` proves nothing), or a `playState` the table does
-  not name, or a volume that lands somewhere other than what was set → record
-  the exact command line and raw stream value from the debug log; the table or
-  the word goes in `aioloxone`, not a workaround here.
+     failing — the `sent …` line is the record of what went out, copy it.
+  9. Speak the same text **with a volume** (this step waits with step 8):
+     set the zone to about 30 % in the app and note how loud that is, then
+     speak at volume `0.3`. The speak seam takes Home Assistant's 0-1 scale
+     and maps 0.3 to the wire's 30 through the same rule as `volume_set`;
+     that the `tts/{text}/{volume}` argument shares that 0-100 scale is [I],
+     unverified anywhere. Pass = the announcement is heard at about the
+     loudness the zone just showed at 30 %; clearly louder or quieter is the
+     `tts` volume-scale question failing — record the `sent …` line and what
+     was heard, and file the answer beside `LC-I.F9-1`.
+- **Pass:** every command moves the zone the way its word says (heard at the
+  zone, confirmed in the app), each command's `sent …` line is findable in the
+  debug log, and the entity only ever shows the pushed `playState`/`volume`
+  reading — never a guess. Where the Config live view was read, its numbers
+  match 2/1/0 at the steps above; without it the HA states settle which table
+  row each step hit and the raw numbers stay open.
+- **Fail:** any command the zone does not move although its `sent …` line is
+  in the log (the log proves only that it went out — every command is
+  answered, and the answer proves nothing), or an entity state contradicting
+  what the zone audibly does and the app shows, or a `volume_level` that lands
+  somewhere other than what was set → record the `sent …` line and the
+  readings taken; a wrong word or table row goes in `aioloxone`, not a
+  workaround here.
 - **Why it matters:** this is the whole media player — if the words or the
   words' meanings are wrong, every card button and automation is theatre.
 - **Result:** open. Dave or a volunteer, once an Audioserver zone is wired into
@@ -2755,11 +2785,12 @@ for the command steps and must be saved after the run.
   contrast.
 - **Observe first (read-only):** in Loxone Config open the zone, read its
   volume-mode setting, and read the raw `details.volumeModes` number from the
-  saved structure (or from the entity's diagnostics dump — never from a log
-  with credentials). Write both down: this row is also the concrete instance
-  library `LC-A.12-4`'s bit reading needs. In HA the pulse zone must show
-  `supported_features` **without** the 4 bit (`volume_set`) while a normal zone
-  shows it; Developer Tools → States settles this in ten seconds.
+  volunteer's own saved Config project (the structure file of *that*
+  installation — this integration has no diagnostics download, and never from
+  a log with credentials). Write both down: this row is also the concrete
+  instance library `LC-A.12-4`'s bit reading needs. In HA the pulse zone must
+  show `supported_features` **without** the 4 bit (`volume_set`) while a
+  normal zone shows it; Developer Tools → States settles this in ten seconds.
 - **Test (the volunteer runs it):** on the pulse zone's entity:
   1. `media_player.volume_up` and `media_player.volume_down` — does the amp's
      volume audibly move, and does `volume_level` follow the pushes? Note how
@@ -2813,9 +2844,9 @@ for the command steps and must be saved after the run.
      the same id — does replay resume or restart? Record which.
   3. One refusal check: call `play_media` with `media_content_id` set to the
      favourite's **name** — the call must be refused before anything is sent
-     (no wire entry in the debug log) and the shown error must name passing the
-     number. A real Miniserver that *accepts* the name would be news; record it
-     either way.
+     (no `playZoneFav` `sent …` line appears in the debug log) and the shown
+     error must name passing the number. A real Miniserver that *accepts* the
+     name would be news; record it either way.
 - **Pass:** numeric ids play the expected favourites, id 0 is valid or
   demonstrably absent (record which), names are refused before the wire.
 - **Fail:** the numbering is 1-based (or names work, or a zone has an id
