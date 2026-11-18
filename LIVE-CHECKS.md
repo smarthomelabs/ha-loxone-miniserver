@@ -2664,7 +2664,8 @@ Tools → States and its history graph, the zone's two diagnostic sensors
 player is grey), what the zone audibly does, and what the Loxone app shows.
 Where a row needs a raw number the entity does not expose (the numeric
 `playState`, a raw `volume`), the source is the Loxone Config live view of the
-block's states, or the reading is explicitly left open. This integration has
+block's states [I: not yet confirmed to show these AudioZoneV2 states], or the
+reading is explicitly left open. This integration has
 no diagnostics download — no step here asks for a dump.
 
 ### LC-B.21-1. media: do the shipped commands do what their words say, and what does `playState` stream for each?
@@ -2785,9 +2786,10 @@ no diagnostics download — no step here asks for a dump.
   contrast.
 - **Observe first (read-only):** in Loxone Config open the zone, read its
   volume-mode setting, and read the raw `details.volumeModes` number from the
-  volunteer's own saved Config project (the structure file of *that*
-  installation — this integration has no diagnostics download, and never from
-  a log with credentials). Write both down: this row is also the concrete
+  Miniserver's structure file `/data/LoxAPP3.json` of *that* installation
+  (find the zone by its uuid; the saved Config project does not carry this key,
+  this integration has no diagnostics download, and never read it from a log
+  with credentials). Write both down: this row is also the concrete
   instance library `LC-A.12-4`'s bit reading needs. In HA the pulse zone must
   show `supported_features` **without** the 4 bit (`volume_set`) while a
   normal zone shows it; Developer Tools → States settles this in ten seconds.
@@ -2825,8 +2827,8 @@ no diagnostics download — no step here asks for a dump.
   structure file documents no favourite list state and no `details` list (that
   absence is `F#7`'s finding, title: "media_player: audio zone source selection
   and stream shapes"), so the integration bets that automations address
-  favourites by **number** and that the numbers are what the Loxone app shows in
-  its favourites row, 0 included. Whether ids are 0-based or 1-based, how many
+  favourites by **number** (the favourite id the zone uses, 0 included); how those
+  ids line up with the favourites row the Loxone app shows is what this row measures. Whether ids are 0-based or 1-based, how many
   exist per zone, and whether a name ever works where a number is expected, is
   measured nowhere. (Card spelling `LC-I.B21-3`; README scheme.)
 - **Where and by whom:** Dave or a volunteer — an Audioserver with at least a
@@ -2846,8 +2848,7 @@ no diagnostics download — no step here asks for a dump.
   3. One refusal check: call `play_media` with `media_content_id` set to the
      favourite's **name** — the call must be refused before anything is sent
      (no `playZoneFav` `sent …` line appears in the debug log) and the shown
-     error must name passing the number. A real Miniserver that *accepts* the
-     name would be news; record it either way.
+     error must name passing the number. Record what the call does.
 - **Pass:** numeric ids play the expected favourites, id 0 is valid or
   demonstrably absent (record which), names are refused before the wire.
 - **Fail:** the numbering is 1-based (or names work, or a zone has an id

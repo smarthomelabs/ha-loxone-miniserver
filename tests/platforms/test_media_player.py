@@ -1024,6 +1024,29 @@ async def test_a_junk_client_value_is_read_as_the_library_reads_it(
     assert _state(hass, STUDY).state == STATE_UNAVAILABLE
 
 
+async def test_a_never_reported_client_reads_unknown_not_its_offline_code(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A clientState that never arrived is no information: the sensor stays unknown.
+
+    The library reads a missing value as its offline-most -2; the sensor must not
+    show that word before the Miniserver has said anything (ruling 2026-11-18).
+    """
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.MEDIA_PLAYER, Platform.SENSOR])
+    server = "sensor.living_room_study_speaker_server_state"
+    client = "sensor.living_room_study_speaker_client_state"
+    loxone_harness.push(STUDY_SERVER, 2.0)
+    await wait_until(_sensor_shows(hass, server, "online"))  # the delivery witness
+
+    client_state = hass.states.get(client)
+    assert client_state is not None
+    assert client_state.state == STATE_UNKNOWN
+    assert _state(hass, STUDY).state == STATE_UNAVAILABLE
+
+
 def test_the_deferred_schemas_attribute_rejects_other_names() -> None:
     """``__getattr__`` serves exactly the one deferred name (the PEP 562 pattern's contract)."""
     with pytest.raises(AttributeError, match="no attribute 'not_a_schema_row'"):

@@ -78,8 +78,8 @@ def server_state_word(control: AudioZoneV2, client: RawValue | None, server: Raw
     The code is the **library's**: a missing value is no information and keeps the
     reading unknown, while a value that is present goes through
     :meth:`AudioZoneV2.availability` — so the word on the sensor is the word of
-    the very code the player's availability is built from, and the two can never
-    disagree (integrator ruling 2026-11-18; the platform's own ``_code`` decoder,
+    the very code the player's availability is built from, so a reported value
+    gives both the same reading (integrator ruling 2026-11-18; the platform's own ``_code`` decoder,
     which rejected what the library truncates, is dropped with it). A code with
     no option word — the documented ``-1``, or one outside the table — is
     ``None``.

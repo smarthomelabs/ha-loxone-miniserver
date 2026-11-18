@@ -344,3 +344,14 @@ touch `media_player.py`, `media_diagnostics.py`, the platform test file,
 `LIVE-CHECKS.md`, `CHANGELOG.md`, `docs/integration.md`, the decision doc and
 this report; `sensor.py`, `unique_ids.py`, the spec and the parity oracle stay
 untouched.
+
+## Integrator fixes at merge (review round 2, ~/github/wt/B.21/B.21-review-r2.md)
+
+| Finding | Change | Proof |
+|---|---|---|
+| N2 (missing → None untested) | `test_a_never_reported_client_reads_unknown_not_its_offline_code`: only `serverState` pushed (delivery witness: the server sensor reads `online`), the client sensor must read `unknown` | with `if client is None: return None` removed: `AssertionError: assert 'not_reachable' == 'unknown'` |
+| N1 (wrong file in LC-B.21-2) | `details.volumeModes` is read from the installation's `/data/LoxAPP3.json`, zone found by uuid; the saved Config project does not carry the key | docs only |
+| N3 | docstrings: "can never disagree" → a reported value gives both the same reading; `_zone_reachable` says the library reads a missing value as a not-online code | docs only |
+| N4 | LC-B.21-3: favourites by id, how ids line up with the app's row is what the row measures; "would be news" dropped | docs only |
+| N5 | the Config live view as a raw-state source is tagged [I] | docs only |
+| N6 | CHANGELOG: presence switch only where the zone allows presence; dash asides split; "keeping show" typo | docs only |

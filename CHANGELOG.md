@@ -535,8 +535,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   the zone first speaks, *playing*, *paused* or *idle* from its play-state
   word, *off* only when the zone's own `power` state says so (that state is
   the only power claim the zone has), and a report the player cannot read on
-  that stream is ignored with one debug line, the last readable power keeping
-  show. The zone is reachable only while its music server **and** its client
+  that stream is ignored with one debug line, the last readable power keeps
+  showing. The zone is reachable only while its music server **and** its client
   both report online, and the *reason* it is grey rides on two diagnostic
   sensors beside it — *server state* and *client state*, words straight from
   the documented code table, readable exactly when the player itself is not;
@@ -562,7 +562,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   The power button, mute, source selection, the favourites and source lists
   and now-playing metadata the legacy integration showed are **not** offered:
   Loxone documents none of these, and the open checks `F#5`-`F#7` have not
-  shown them working; presence is a switch on the zone's device, a Bluetooth
+  shown them working; presence is a switch on the zone's device where the
+  zone allows presence, a Bluetooth
   switch is a B.14 follow-up this integration does not offer yet, and neither
   is a media control.
   Whether the play-state words and the commands mean what the document says
@@ -577,8 +578,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   states or commands and the open checks `F#5`-`F#7` have not shown them
   working, so this integration does not advertise
   `turn_on`/`turn_off`, `volume_mute` or `select_source` on a Loxone zone and
-  shows no source list or now-playing — metadata needs the Audioserver API
-  (post-1.0, with Dave) — an automation calling one of those
+  shows no source list or now-playing (metadata needs the Audioserver API,
+  post-1.0, with Dave). An automation calling one of those
   services gets Home Assistant's own "does not support this action", and
   which automations used them is a hand-off note to C.5's takeover scan, not
   a promise this platform ships. Power is still

@@ -202,8 +202,9 @@ def _zone_reachable(entity: LoxoneEntity) -> bool:
     """Return whether the zone is reachable: **both** connection states report ``online``.
 
     ``ZoneAvailability.available`` is the library's single decision (whether one
-    state alone suffices is undocumented — library ``LC-A.12-4``); missing values
-    read unknown there, so the zone is unavailable until both have arrived.
+    state alone suffices is undocumented — library ``LC-A.12-4``); the library
+    reads a missing value as a not-online code (-1 server, -2 client), so the zone
+    is unavailable until both have arrived.
     """
     control = cast("AudioZoneV2", entity.control)
     return control.availability(entity.values.get(_CLIENT_STATE), entity.values.get(_SERVER_STATE)).available
