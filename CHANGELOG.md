@@ -570,7 +570,52 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   on real hardware is `LC-B.21-1`, and it needs an Audioserver — Dave's or a
   volunteer's, not the owner's house, which has none.
 
+- Intercom cameras (WP-B.22). Every `Intercom` (v1) and every `IntercomV2`
+  that reports an `address` or belongs to a trust member through
+  `details.trustAddress` (v2) gets one camera, the intercom device's video
+  view: `unique_id` `<uuidAction>-camera`, the name *Camera* (the device's
+  camera entities share the device name per `has_entity_name`). The video
+  source is read, not assembled — v1 reads `securedDetails` encrypted at every
+  `CONNECTED` and substitutes the `cloudDNS`/`remoteConnect` placeholders with
+  the target *this session* dialled: today only a local plain-HTTP connection
+  dialled by IP address (filling the resolved IP; an HTTPS dial at an IP is
+  rewritten to the DynDNS host by the library and resolves nothing) and a cloud connection that adopted the
+  DynDNS host (filling the remote pair) resolve the placeholders; any other
+  connection kind — a hostname dial, a Remote Connect target without an
+  adopted domain — leaves the URL a placeholder and the camera without a
+  source rather than a guessed one, and which kind feeds which part is an
+  assumption [I] that `LC-B.22-1` asks a volunteer to record. v2 builds
+  the library's stream path from the `address` state the intercom itself
+  pushed, or — for a device that belongs to a trust member — from its
+  `details.trustAddress`, which the local address would misroute (§2); `0`
+  or empty is *no source*. The live view is proxied MJPEG
+  through Home Assistant: the camera advertises no stream feature and no
+  `stream_source`, so no URL and no credential ever leaves to the frontend;
+  the v1 `videoInfo` pair rides the outbound request as an authorisation
+  header only, the details are dropped on every disconnect and re-read when
+  the connection returns, and a 401 is surfaced once, never as a stack trace
+  per retry. The still follows the documented order and no further: the
+  stream URL read once when it answers as `image/*`, then the `alertImage`
+  from the secured details (a relative path joined onto the resolved stream
+  URL — [I], settled by `LC-B.22-1`), then the first complete JPEG frame of
+  the stream, waited for under a size cap and a time bound; a failure is *no
+  image*, and there is **no** `/jpg/image.jpg` fallback because no document
+  names that path. Availability names its reason in one info line, re-named
+  only when the reason changes, and the only attribute is the v2 `device_state`
+  through the library's code table. The image half of the package does not
+  ship: the doorbell snapshot needs the library's capped file fetch
+  (`CG-F12-3`, open) and its live behaviour (`LC-F.12-5`, open); `LC-B.22-3`
+  is filed blocked with them. Which credential transport and stream
+  permissions real intercoms want is `LC-B.22-1` and `LC-B.22-2` — the
+  owner's house has no intercom, so both wait for a volunteer.
+
 ### Changed
+
+- The intercom camera needs the `aioloxone` parser fix merged on library
+  `main` at b7215eb: `parse_secured_details` refused the read-only mapping
+  `secured_details()` returns, so no consumer could ever parse a real reply;
+  the integration calls the pair directly and carries no workaround. The pin
+  stays `aioloxone==0.0.1` until a library release carries the fix (WP-B.22).
 
 - The audio-zone media player has no buttons the zone cannot press
   (WP-B.21). The legacy entity offered power on/off, mute, source selection,

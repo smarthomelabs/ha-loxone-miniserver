@@ -1,0 +1,236 @@
+# serializer version: 1
+# name: test_every_camera_entity[camera.living_room_annex_intercom_camera-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e938')]>,
+    'disabled_by': None,
+    'domain': 'camera',
+    'entity_category': None,
+    'entity_id': 'camera.living_room_annex_intercom_camera',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Camera',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Camera',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'camera',
+    'unique_id': '00000000-0000-0000-000000000000e938-camera',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_camera_entity[camera.living_room_annex_intercom_camera-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <CameraEntityStateAttribute.ACCESS_TOKEN: 'access_token'>: '0',
+      'category': 'Sensors',
+      'device_type': 'IntercomV2',
+      <EntityStateAttribute.ENTITY_PICTURE: 'entity_picture'>: '/api/camera_proxy/camera.living_room_annex_intercom_camera?token=0',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Annex Intercom Camera',
+      'locked': False,
+      'room': 'Living Room',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CameraEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000e938',
+    }),
+    'context': <ANY>,
+    'entity_id': 'camera.living_room_annex_intercom_camera',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'idle',
+  })
+# ---
+# name: test_every_camera_entity[camera.living_room_entrance_intercom_camera-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e901')]>,
+    'disabled_by': None,
+    'domain': 'camera',
+    'entity_category': None,
+    'entity_id': 'camera.living_room_entrance_intercom_camera',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Camera',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Camera',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'camera',
+    'unique_id': '00000000-0000-0000-000000000000e901-camera',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_camera_entity[camera.living_room_entrance_intercom_camera-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <CameraEntityStateAttribute.ACCESS_TOKEN: 'access_token'>: '0',
+      'category': 'Sensors',
+      'device_type': 'Intercom',
+      <EntityStateAttribute.ENTITY_PICTURE: 'entity_picture'>: '/api/camera_proxy/camera.living_room_entrance_intercom_camera?token=0',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Entrance Intercom Camera',
+      'locked': False,
+      'room': 'Living Room',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CameraEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000e901',
+    }),
+    'context': <ANY>,
+    'entity_id': 'camera.living_room_entrance_intercom_camera',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'idle',
+  })
+# ---
+# name: test_every_camera_entity[camera.living_room_gate_intercom_camera-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e911')]>,
+    'disabled_by': None,
+    'domain': 'camera',
+    'entity_category': None,
+    'entity_id': 'camera.living_room_gate_intercom_camera',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Camera',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Camera',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'camera',
+    'unique_id': '00000000-0000-0000-000000000000e911-camera',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_camera_entity[camera.living_room_gate_intercom_camera-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <CameraEntityStateAttribute.ACCESS_TOKEN: 'access_token'>: '0',
+      'category': 'Sensors',
+      'device_state': 'ok',
+      'device_type': 'IntercomV2',
+      <EntityStateAttribute.ENTITY_PICTURE: 'entity_picture'>: '/api/camera_proxy/camera.living_room_gate_intercom_camera?token=0',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Gate Intercom Camera',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e916',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CameraEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000e911',
+    }),
+    'context': <ANY>,
+    'entity_id': 'camera.living_room_gate_intercom_camera',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'idle',
+  })
+# ---
+# name: test_every_camera_entity[camera.living_room_trust_intercom_camera-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e927')]>,
+    'disabled_by': None,
+    'domain': 'camera',
+    'entity_category': None,
+    'entity_id': 'camera.living_room_trust_intercom_camera',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Camera',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Camera',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'camera',
+    'unique_id': '00000000-0000-0000-000000000000e927-camera',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_camera_entity[camera.living_room_trust_intercom_camera-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <CameraEntityStateAttribute.ACCESS_TOKEN: 'access_token'>: '0',
+      'category': 'Sensors',
+      'device_type': 'IntercomV2',
+      <EntityStateAttribute.ENTITY_PICTURE: 'entity_picture'>: '/api/camera_proxy/camera.living_room_trust_intercom_camera?token=0',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Trust Intercom Camera',
+      'locked': False,
+      'room': 'Living Room',
+      'state_uuid': '00000000-0000-0000-000000000000e929',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CameraEntityFeature: 0>,
+      'uuid': '00000000-0000-0000-000000000000e927',
+    }),
+    'context': <ANY>,
+    'entity_id': 'camera.living_room_trust_intercom_camera',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'idle',
+  })
+# ---

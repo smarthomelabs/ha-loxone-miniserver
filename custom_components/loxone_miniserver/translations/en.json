@@ -152,6 +152,11 @@
         "name": "Up"
       }
     },
+    "camera": {
+      "camera": {
+        "name": "Camera"
+      }
+    },
     "climate": {
       "room_controller": {
         "state_attributes": {

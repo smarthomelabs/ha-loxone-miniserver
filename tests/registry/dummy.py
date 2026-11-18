@@ -19,6 +19,7 @@ from custom_components.loxone_miniserver import (
     alarm_control_panel,
     binary_sensor,
     button,
+    camera,
     climate,
     cover,
     event,
@@ -218,3 +219,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(text, "SCHEMAS", ())  # WP-B.19's text row stays out too
     monkeypatch.setattr(alarm_control_panel, "SCHEMAS", ())  # WP-B.20's alarm panel row stays out too
     monkeypatch.setattr(media_player, "SCHEMAS", ())  # WP-B.21's audio-zone row stays out too
+    monkeypatch.setattr(camera, "SCHEMAS", ())  # WP-B.22's intercom-camera rows stay out too
