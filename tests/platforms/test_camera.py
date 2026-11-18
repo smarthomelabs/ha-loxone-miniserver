@@ -15,8 +15,13 @@ reply itself does come through ``add_handler``.
   ``cloudDNS`` placeholder is resolved against the fake's own dialled target.
 * "Gate Intercom" (``IntercomV2`` with the ``address`` state): its camera
   appears with the address and streams straight from the app.
-* "Attic Intercom" (``IntercomV2`` **without** the ``address`` state): no
-  camera at all (§1 — an unresolvable source builds no entity).
+* "Trust Intercom" and "Annex Intercom" (``IntercomV2`` whose details carry
+  ``trustAddress``): §2 — a trust member is reached over its trust address,
+  which outranks the address state; the Annex has no address state at all
+  and still gets a camera.
+* "Attic Intercom" (``IntercomV2`` **without** the ``address`` state, whose
+  only ``trustAddress`` is empty): no camera at all (§1 — an unresolvable
+  source builds no entity).
 
 Every assertion after a push runs behind an observable flip or a sentinel on
 the same socket, never ``async_block_till_done`` alone. The stream path, the
@@ -36,7 +41,12 @@ from typing import TYPE_CHECKING, Any, Final, cast
 import pytest
 from aiohttp import web
 from aioloxone import ConnectionState, Target
-from aioloxone.controls.intercom import SecuredDetails, StreamAddressParts
+from aioloxone.controls.intercom import (
+    IntercomV2,
+    SecuredDetails,
+    StreamAddressParts,
+)
+from aioloxone.structure import Control
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import camera as camera_module
 from custom_components.loxone_miniserver.camera import (
@@ -72,8 +82,16 @@ V1 = P + "e901"
 #: Gate Intercom (v2): the camera follows the ``address`` state; ``deviceState`` is the attribute.
 V2 = P + "e911"
 V2_ADDRESS, V2_DEVICE_STATE = P + "e916", P + "e917"
-#: Attic Intercom (v2 without an ``address`` state): §1 — no camera is built for it.
+#: Attic Intercom (v2 without an ``address`` stream; its only trustAddress is
+#: empty): no camera at all (§1 — an unresolvable source builds no entity).
 ATTIC = P + "e921"
+#: Trust Intercom (v2 whose details carry ``trustAddress``, plus an address
+#: stream): §2 — the trust member is reached over the trust address.
+TRUST, TRUST_ADDRESS = P + "e927", P + "e929"
+#: Annex Intercom (v2 with a ``trustAddress`` and no address stream): the §2 predicate case.
+ANNEX = P + "e938"
+#: The synthetic trust address the fixture details carry (TEST-NET, never dialled).
+TRUST_HOST: Final = "192.0.2.50"
 
 #: Synthetic credentials of the video device (never a real pair, AGENTS.md rule 2).
 CAM_USER: Final = "camuser"
@@ -384,6 +402,17 @@ def test_a_surviving_placeholder_is_no_source() -> None:
     assert resolved_stream_url(whole, StreamAddressParts()) == "http://192.0.2.9:9000/mjpg/video.mjpg"
 
 
+def test_the_trust_address_is_a_non_empty_string_or_nothing() -> None:
+    """§2: only a non-empty string in ``details.trustAddress`` is a trust address; junk is absent, never a guess."""
+    assert camera_module.trust_address(Control(uuid="u", details={"trustAddress": f" {TRUST_HOST} "})) == TRUST_HOST
+    assert camera_module.trust_address(Control(uuid="u", details={"trustAddress": TRUST_HOST})) == TRUST_HOST
+    assert camera_module.trust_address(Control(uuid="u", details={"trustAddress": ""})) is None
+    assert camera_module.trust_address(Control(uuid="u", details={"trustAddress": "   "})) is None
+    assert camera_module.trust_address(Control(uuid="u", details={"trustAddress": 0.0})) is None
+    assert camera_module.trust_address(Control(uuid="u", details={"trustAddress": None})) is None
+    assert camera_module.trust_address(Control(uuid="u", details={})) is None
+
+
 # -------------------------------------------------------------------- §1 inventory
 
 
@@ -395,10 +424,12 @@ async def test_the_camera_inventory_follows_the_source(
 ) -> None:
     """One camera per intercom with a resolvable source (§1), on the intercom's own device.
 
-    The Attic v2 has no ``address`` state, so its source is unresolvable from
-    the structure alone and it gets **no** camera; the v1 camera is built and
-    sits unavailable while its secured details are no answer (the kit's default
-    encrypted reply carries no videoInfo — §3).
+    The Attic v2 has no ``address`` state and only an empty ``trustAddress``,
+    so its source is unresolvable from the structure alone and it gets **no**
+    camera; the v1 camera is built and sits unavailable while its secured
+    details are no answer (the kit's default encrypted reply carries no
+    videoInfo — §3). The trust-member v2s get cameras from their details
+    alone (§2): the Annex has no address state at all.
     """
     await _set_up(hass, mock_config_entry, setup_integration)
 
@@ -406,8 +437,12 @@ async def test_the_camera_inventory_follows_the_source(
     assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{V1}-camera") is not None
     assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{V2}-camera") is not None
     assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{ATTIC}-camera") is None
+    assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{TRUST}-camera") is not None
+    assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{ANNEX}-camera") is not None
     assert _state(hass, V1).state == STATE_UNAVAILABLE  # no video details in the reply
     assert _state(hass, V2).state == STATE_UNAVAILABLE  # the seeded 0.0 address is no source
+    assert _state(hass, TRUST).state == "idle"  # the trust address is a source on its own (§2)
+    assert _state(hass, ANNEX).state == "idle"
 
     registered = registry.async_get(_entity_id(hass, V1))
     assert registered is not None
@@ -666,6 +701,49 @@ async def test_the_v2_camera_follows_the_address_state(
     await wait_until(_shows(hass, V2, "idle"))
 
 
+async def test_a_trust_member_streams_from_trust_address_even_when_the_address_is_pushed(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """§2: the stream goes to the device's ``trustAddress``, never to the pushed local address.
+
+    The video app's port is ephemeral, so only this control's trust address
+    is aimed at it — the real details-reading helper still decides for every
+    other control. The pushed address is a refused port: if it drove the URL
+    the camera would never answer (the pre-fix behaviour the review names).
+    """
+    real = camera_module.trust_address
+    monkeypatch.setattr(
+        camera_module,
+        "trust_address",
+        lambda control: intercom_video.host if control.uuid_action == TRUST else real(control),
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(TRUST_ADDRESS, "127.0.0.1:1")  # a local address that cannot answer
+    await wait_until(_shows(hass, TRUST, "idle"))
+
+    assert await _camera(hass, TRUST).async_camera_image() == FRAME_ONE
+    assert intercom_video.paths == ["/mjpg/video.mjpg"]  # reached over the trust host, not the pushed address
+
+
+async def test_a_trust_member_without_an_address_state_still_gets_a_camera(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """§1/§2: a trustAddress in the details is a source of its own — no address state needed."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    assert er.async_get(hass).async_get_entity_id(Platform.CAMERA, DOMAIN, f"{ANNEX}-camera") is not None
+    # the source is the library's stream path on the trust address from the details (§2)
+    assert _camera(hass, ANNEX)._video_source() == IntercomV2.stream_url_from_address(TRUST_HOST)  # noqa: SLF001
+
+
 async def test_the_camera_shows_the_intercom_device_state(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
@@ -698,7 +776,10 @@ async def test_the_availability_reason_is_named_once(  # noqa: PLR0913 - the fix
     await _set_up(hass, mock_config_entry, setup_integration)
     await wait_until(_shows(hass, V1, "idle"))
 
-    lines = _camera_lines(caplog)
+    # Count per entity: the house holds several cameras and each names its own state.
+    entrance = _entity_id(hass, V1)
+    gate = _entity_id(hass, V2)
+    lines = [line for line in _camera_lines(caplog) if line.startswith(f"{entrance}:")]
     pending = [line for line in lines if "the intercom video details have not arrived yet" in line]
     resolved = [line for line in lines if "the intercom video source is resolved" in line]
     assert len(pending) == 1
@@ -712,8 +793,19 @@ async def test_the_availability_reason_is_named_once(  # noqa: PLR0913 - the fix
     await wait_until(lambda: runtime.session.snapshot().states.get(V2_DEVICE_STATE) is not None)
     await asyncio.sleep(0.05)  # let any entity callback that delivery fires settle
     lines = _camera_lines(caplog)
-    assert len([line for line in lines if "the intercom has not reported its address yet" in line]) == 1
-    assert len([line for line in lines if "the intercom video source is resolved" in line]) == 1
+    assert (
+        len([line for line in lines if line.startswith(f"{gate}:") and "has not reported its address yet" in line]) == 1
+    )
+    assert (
+        len(
+            [
+                line
+                for line in lines
+                if line.startswith(f"{entrance}:") and "the intercom video source is resolved" in line
+            ]
+        )
+        == 1
+    )
 
 
 async def test_the_details_are_dropped_on_a_disconnect_and_refetched(

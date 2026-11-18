@@ -12,10 +12,13 @@ per generation and **never assembled here**:
   No host template, no data-centre domain literal, no second place to get the
   cloud host wrong; a URL whose placeholders cannot be resolved on this
   connection stays unresolved and the camera is unavailable (``LC-B.22-1``).
-* v2: ``IntercomV2.stream_url_from_address`` over the ``address`` state — the
-  path behind it is another client's knowledge [X] (library ``LC-A.10-6``),
-  which is why it lives in that one library builder and why a control without
-  the ``address`` state gets **no** camera at all (``camera.md`` §1).
+* v2: the device's own address — the trust member's ``details.trustAddress``
+  (:func:`trust_address`, which outranks the state, ``camera.md`` §2), else
+  the pushed ``address`` state — through ``IntercomV2.stream_url_from_address``.
+  The path behind it is another client's knowledge [X] (library ``LC-A.10-6``),
+  which is why it lives in that one library builder and why a control with
+  neither the ``address`` state nor a trust address gets **no** camera at all
+  (``camera.md`` §1).
 
 **No ``CameraEntityFeature.STREAM`` and no ``stream_source``, ever** (§1, E-86):
 a Loxone stream needs credentials and ``stream_source`` hands its URL to the
@@ -259,9 +262,27 @@ def intercom_camera_attributes(_control: Control, values: Mapping[str, RawValue]
 # ------------------------------------------------------------------------- predicates
 
 
-def _advertises_address(control: Control) -> bool:
-    """Match a v2 intercom that carries the ``address`` stream (``camera.md`` §1/§2) [D p. 84]."""
-    return ADDRESS_STATE in control.states
+def _advertises_video_source(control: Control) -> bool:
+    """Match a v2 intercom with a source of its own: the ``address`` stream or a trust address (§1/§2)."""
+    return ADDRESS_STATE in control.states or trust_address(control) is not None
+
+
+def trust_address(control: Control) -> str | None:
+    """Return a trust-member intercom's own address from its details, or None (§2).
+
+    camera.md §2 [D p. 84-85]: ``trustAddress`` "must be used to connect to
+    the intercom instead of the connected Miniserver" for a device that
+    belongs to a trust member — "connecting to the local Miniserver instead
+    would show the wrong camera or none at all". The library exposes no
+    accessor for this detail (filed as an out-of-scope finding), so the
+    integration reads it here: only a non-empty string is a trust address;
+    anything else is absent, never a guess. The value is redaction material
+    like ``address`` (§2): never an attribute, never a log line.
+    """
+    raw = control.details.get("trustAddress")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    return raw.strip()
 
 
 def _camera_id(control: Control) -> str:
@@ -321,6 +342,9 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         """Return the URL this camera can open right now (never published, §2/§3)."""
         if not self._is_v2:
             return self._stream_url
+        trust = trust_address(self.control)
+        if trust is not None:
+            return IntercomV2.stream_url_from_address(trust)  # §2: the trust address outranks the address state
         raw = self.values.get(ADDRESS_STATE)
         if not isinstance(raw, str) or not raw.strip():
             return None  # 0.0 or "": no address is no source (v2 streams start as numbers)
@@ -585,7 +609,7 @@ SCHEMAS: tuple[ControlSchema, ...] = (
             unique_id_fn=_camera_id,
             attrs_fn=intercom_camera_attributes,
         ),
-        predicate=_advertises_address,
+        predicate=_advertises_video_source,
     ),
 )
 

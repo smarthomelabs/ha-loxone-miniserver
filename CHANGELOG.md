@@ -571,7 +571,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   volunteer's, not the owner's house, which has none.
 
 - Intercom cameras (WP-B.22). Every `Intercom` (v1) and every `IntercomV2`
-  that reports an `address` (v2) gets one camera, the intercom device's video
+  that reports an `address` or belongs to a trust member through
+  `details.trustAddress` (v2) gets one camera, the intercom device's video
   view: `unique_id` `<uuidAction>-camera`, the name *Camera* (the device's
   camera entities share the device name per `has_entity_name`). The video
   source is never guessed — v1 reads `securedDetails` encrypted at every
@@ -580,7 +581,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   local IP-literal dial the resolved IP; anything else stays unresolved and the
   camera is *unavailable* rather than pointed at an invented host), v2 builds
   the library's stream path from the `address` state the intercom itself
-  pushed, where `0` or empty is *no source*. The live view is proxied MJPEG
+  pushed, or — for a device that belongs to a trust member — from its
+  `details.trustAddress`, which the local address would misroute (§2); `0`
+  or empty is *no source*. The live view is proxied MJPEG
   through Home Assistant: the camera advertises no stream feature and no
   `stream_source`, so no URL and no credential ever leaves to the frontend;
   the v1 `videoInfo` pair rides the outbound request as an authorisation
