@@ -609,6 +609,36 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   permissions real intercoms want is `LC-B.22-1` and `LC-B.22-2` — the
   owner's house has no intercom, so both wait for a volunteer.
 
+- The Miniserver's weather (WP-B.23). When the Miniserver's configuration
+  carries a (cloud) weather service, its hub device gets one weather entity:
+  the current conditions are the first entry of the pushed `actual` table
+  (`weather.md` §2), and the hourly forecast is the pushed `forecast` table,
+  the documented 96 hours [D Structure File v17 p. 13]. The library decodes
+  the table and converts every timestamp — the platform decodes nothing and
+  converts nothing a second time (the open per-entry epoch is library
+  `LC-A.12-5`) — and a replaced forecast is pushed to Home Assistant's
+  forecast listeners, because nothing polls this platform. The condition
+  comes from the numeric weather-type id through the library's table, never
+  from the localized `weatherTypeTexts`, which are in the *project's*
+  language and would mislabel the entity on any non-English Loxone project;
+  an id the library does not know publishes no condition and keeps the raw
+  id as the `weather_type` attribute, so the wording table can be completed
+  from a real capture (`LC-R.5a-14`, with library `LC-A.12-8` for the texts
+  of ids 4-7). Units are read off the section's own formats through the
+  shared unit rules (a bare `°` follows the Miniserver's temperature unit);
+  a quantity whose format carries no unit token the integration can name is
+  left unpublished rather than shown in the dashboard's default unit. The
+  forecast reads its l/m²·h intensity as millimetres for the entry's hour
+  (E-85), and the current conditions deliberately carry no precipitation —
+  precipitation on a weather entity is an amount of water in mm, not a rate,
+  and Home Assistant 2026.11 spells it only on the forecast entries.
+  `last_update`, `weather_type` and `solar_radiation` ride as attributes,
+  the entity is *unknown* until the first table arrives and *unavailable*
+  while the connection is down, and no command is offered: the weather
+  service is configured in Loxone Config and the Miniserver pushes. The
+  previously installed integration received the weather table and threw it
+  away, so there is nothing to port and no legacy entity to take over.
+
 ### Changed
 
 - The intercom camera needs the `aioloxone` parser fix merged on library
