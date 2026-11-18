@@ -2551,8 +2551,14 @@ Rows this package builds on, none of which it resolves:
   at every step, prepared *before* anything is armed. Tell everyone in the
   house (and the neighbours) before starting.
   **Pre-flight before anything else:**
-  confirm the block is actually wired in this house — at least one sensor on a
-  zone the panel can arm, and an audible output; an unwired demo block cannot
+  confirm the block is actually wired in this house — at least one sensor on
+  one of its alarm inputs, and an audible output. In Loxone Config, open this
+  `Alarm` block and choose one door or window contact wired to one of its alarm
+  inputs that is **not** the movement input: that is the step-2 contact. Arm
+  home ignores the movement input, so if there is no such contact, end the run
+  here (volunteer). Nothing in this repository shows which inputs Arm home
+  leaves armed beyond "movement off" (`disabledMove` = 1, `F#1`), so this
+  choice is the owner's, from the block's own wiring; an unwired demo block cannot
   answer this row, and the run then belongs to a volunteer with a real
   installation instead. Expect that outcome: `F#1`, the live arm-direction read
   this panel is built on, was itself taken on "a real, unwired `Alarm` block
@@ -2583,14 +2589,14 @@ Rows this package builds on, none of which it resolves:
      To abort during the exit delay: press **Disarm** on the panel (or disarm
      in the Loxone app) — and while you are there, record whether the panel
      leaves `arming` on its own after that disarm or waits for a push:
-     `LC-R.5a-12` asks for that observation too.
+     `LC-R.5a-12` asks for that observation too. If you disarmed here, either
+     stop, or **Arm home** again and wait for `armed_home` before step 2.
   2. After the exit delay has expired, set the alarm off the way the house is
-     really set off: open a door or window **contact** on an armed zone, once,
-     on purpose, while
-     the owner stands by. (Arm home ignores motion sensors — if the zones the
-     panel arms carry *only* motion, do not run this step on them: arm
-     **away** instead, leave the motion zone during the exit delay, and walk
-     into it once.)
+     really set off: open **the contact chosen in the pre-flight**, once, on
+     purpose, while the owner stands by. (Arm home ignores the block's movement
+     input. If no door or window contact of this block sits on an input other
+     than the movement one, stop here and record "no contact armed under Arm
+     home": the row then goes to a volunteer. **Never arm away for this run.**)
   3. Do not try to read numbers off the screen while the siren runs: note
      the panel state and the `level`, `next_level`, `next_level_at` and
      `armed_delay` attributes in Developer Tools → States as soon as you
@@ -2610,7 +2616,8 @@ Rows this package builds on, none of which it resolves:
      below 1, and what state does the panel end in (still armed, or
      disarmed)?
   5. Final step, before leaving the panel alone: **Disarm** from the panel.
-     Confirm the state reads `disarmed` and the `level` attribute is 0. If it
+     Confirm the state reads `disarmed` and the `level` attribute is 0, or
+     absent if it never appeared (record which). If it
      does not, disarm from the Loxone app and record that it did. Never end
      the run with the block still armed while the owner is moving inside the
      house.
@@ -2619,7 +2626,7 @@ Rows this package builds on, none of which it resolves:
   `next_level_at` / `armed_delay` show the scheduled escalation while it is
   scheduled. After Acknowledge, `level` returns below 1 and the panel leaves
   `triggered`. After the final Disarm the panel reads `disarmed` with `level`
-  0. A `level` attribute that never appears at all is not a wrong
+  0, or no `level` attribute if it never appeared. A `level` attribute that never appears at all is not a wrong
   value but `LC-B.16-1`'s answer — real firmware sends no level stream —
   record it there too.
 - **Fail:** the siren is off the hook while the panel shows anything but

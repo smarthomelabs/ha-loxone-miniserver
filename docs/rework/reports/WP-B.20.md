@@ -12,7 +12,7 @@ library `main` (`MiniserverSession.secured_command` at
 Not merged; left for review. Nothing pushed.
 
 Review round 1 (`../B.20-review.md`, verdict FIX-FIRST) is answered in
-**§8 Review round 2**; every number in §3–§4 is from the round-2 tree.
+**§8 Review round 2**; §3 and §4 row 1 are from the round-2 tree; §4 rows 2–5 are the round-1 replays on the 36-row module.
 
 ## 1. What changed and the commits
 
@@ -330,3 +330,15 @@ the fix. The kept version jumps 31 s (under the watchdog), and fails with the
 defect re-injected (see the table). All round-2 proofs were run through
 `.agents/skills/ha-testing/scripts/prove_nonvacuous.sh` or by the same
 inject-run-restore cycle, on this tree.
+
+## Integrator fixes at merge (review r2: code ready, LC-B.20-1 docs first)
+
+| r2 finding | change |
+|---|---|
+| 1 | LC-B.20-1 step 2 no longer offers Arm away for motion-only zones: with no contact off the movement input, the run stops and goes to a volunteer. "Never arm away for this run." |
+| 2 | The pre-flight picks the step-2 contact in Loxone Config: a door or window contact on an alarm input of this block that is not the movement input; step 2 opens that contact. The entry says that nothing in the repository shows which inputs Arm home leaves armed beyond movement off. |
+| 3 | Step 1: after an abort during the exit delay, either stop or Arm home again and wait for `armed_home`. |
+| 4 | This report: §4 rows 2–5 are named as round-1 replays. |
+| 6 | Step 5 and Pass allow a `level` attribute that never appeared (record which). |
+
+Finding 5 (no test pins that a past `armedAt` schedules nothing) is left as a nit: such a timer fires at once and rewrites the same state.
