@@ -77,7 +77,7 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
     (WP-B.20 ``alarm_control_panel``, WP-B.6 ``light``, WP-B.8 ``cover``,
     WP-B.9 ``climate``, WP-B.10 ``fan``, WP-B.11 ``sensor``,
     WP-B.13 ``binary_sensor``, WP-B.14 ``switch``, WP-B.15 ``button``, WP-B.16 ``event``,
-    WP-B.17 ``select``, WP-B.18 ``number``, WP-B.19 ``text``).
+    WP-B.17 ``select``, WP-B.18 ``number``, WP-B.19 ``text``, WP-B.21 ``media_player``).
 
     Each platform package adds its module here as it fills ``SCHEMAS``; a control
     no row matches is still reported as unmatched (B.26's input).
@@ -91,6 +91,7 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
         event,
         fan,
         light,
+        media_player,
         number,
         select,
         sensor,
@@ -107,6 +108,7 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
         + event.SCHEMAS
         + fan.SCHEMAS
         + light.SCHEMAS
+        + media_player.SCHEMAS
         + number.SCHEMAS
         + select.SCHEMAS
         + sensor.SCHEMAS

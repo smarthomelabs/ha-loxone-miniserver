@@ -1,1 +1,35 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "server_state": {
+        "name": "Server state",
+        "state": {
+          "online": "Online",
+          "offline": "Offline",
+          "not_reachable": "Not reachable",
+          "rebooting": "Rebooting",
+          "initialising": "Initialising"
+        }
+      },
+      "client_state": {
+        "name": "Client state",
+        "state": {
+          "online": "Online",
+          "offline": "Offline",
+          "not_reachable": "Not reachable",
+          "rebooting": "Rebooting",
+          "initialising": "Initialising",
+          "updating": "Updating"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "favorite_unknown": {
+      "message": "A Loxone audio zone plays its favourites by number only: pass the favourite's number as the media content id with media content type \"favorite\". Favourite names are project data this integration cannot look up."
+    },
+    "volume_absolute_unsupported": {
+      "message": "This zone's volume is driven by external up and down pulses, so an absolute volume would silently do nothing. Raise or lower the volume one step instead."
+    }
+  }
+}
