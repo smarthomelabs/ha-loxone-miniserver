@@ -2859,3 +2859,99 @@ no diagnostics download — no step here asks for a dump.
   automation; an off-by-one favourite list silently plays the wrong radio
   station in the morning.
 - **Result:** open. Dave or a volunteer with favourites configured.
+
+## WP-B.22 — camera and image
+
+The owner's house has no intercom: all three entries below are for a volunteer
+with a Miniserver and an intercom (v1 `Intercom`, v2 `IntercomV2`, ideally both,
+plus a doorbell push). The card for this package spells these `LC-I.B22-<n>`;
+the README §4.5 rule (`LC-<WP>-<n>`) wins, so they are filed as `LC-B.22-<n>`.
+`LC-R.5a-7` ("camera: intercom — the snapshot URL and the doorbell alert
+image", this file) stays open and is answered jointly by `LC-B.22-1` and
+`LC-B.22-3`.
+
+### LC-B.22-1. camera: v1 intercom — the `securedDetails` stream, the pair's transport, and `alertImage` resolution
+
+- Owned by: WP-B.22 (camera/image)
+- **Spec:** `docs/spec/entities/camera.md` §1–§4 [D] p. 82, [I] where marked
+- **The doubt:** three beliefs feed the v1 camera. (a) `streamUrl` from
+  `videoInfo` — with its `cloudDNS`/`remoteConnect` placeholders substituted
+  from the *resolved* dial — is fetchable with the `videoInfo.user`/`pass` pair
+  sent as an outbound `Authorization: Basic` header; the alternative is that a
+  real viewer wants them embedded in the URL or wants no auth at all. (b) The
+  URL answering `GET` as `image/jpeg` really is the snapshot [D p. 82 says the
+  stream URL answers as jpg in v1]. (c) `alertImage` is a path relative to the
+  same host — a relative value is joined onto the resolved stream URL [I].
+- **Observe first (read-only, one volunteer session):** in the Loxone config
+  software, open the intercom's detail page and note the `streamUrl` and
+  `alertImage` spellings (redact any public hostname when pasting here). Then
+  on the LAN: `curl -s -o /dev/null -w "%{http_code} %{content_type}"
+  "<resolved streamUrl>"` and again with `-u <videoInfo user:pass>`; and fetch
+  `http://<miniserver-ip><alertImage as-is>` once in a browser.
+- **Test (volunteer runs it):** after setup with a v1 `Intercom` present, open
+  `camera.<intercom> camera` in a dashboard card (live view) and watch its
+  still image refresh.
+- **Pass:** live view shows moving video; the card's still refreshes; the
+  `alertImage` fetch's content type is `image/*`; the header-auth variant is
+  the one that returns 200.
+- **Fail:** URL-embedded credentials needed → build the URL with the pair
+  instead of the header (and keep it out of state and logs anyway); no auth
+  wanted → drop the header for v1 too (record whether a wrong pair 401s or is
+  ignored); `alertImage` absolute or under a different path → fix the join in
+  `camera.py` per the captured value and re-file this entry settled.
+- **Why it matters:** the whole v1 camera — availability, stills and live
+  view — rides on these three guesses; a wrong one makes every intercom camera
+  an error card.
+- **Result:** open. Volunteer needed (owner has no intercom).
+
+### LC-B.22-2. camera: v2 intercom — is the address-derived stream readable unsigned?
+
+- Owned by: WP-B.22 (camera/image)
+- **Spec:** `docs/spec/entities/camera.md` §2 [D] p. 84 (only `IntercomV2`
+  carries the `address` stream); the reading of the stream is [I]
+- **The doubt:** for v2 the integration builds
+  `http://<address>/mjpg/video.mjpg` from the pushed `address` state and fetches
+  it *without* credentials (a v2 `securedDetails` carries no `videoInfo` pair).
+  Whether the intercom serves that path anonymously (permission 0) or wants a
+  short-lived JWT query parameter (as the visualisation camera paths do) is
+  [I] — the same question `LC-R.5a-7` asks from the image side.
+- **Observe first (read-only):** on the LAN, `curl -s -o /dev/null -w
+  "%{http_code}" "http://<address-state-value>/mjpg/video.mjpg"` while the HA
+  integration is not connected (restart HA first so nothing else holds the
+  stream).
+- **Test (volunteer runs it):** open the v2 intercom camera's live view in the
+  dashboard.
+- **Pass:** curl answers 200 with the MJPEG content type, and live view shows
+  video.
+- **Fail:** 401/403 → the stream needs the JWT: resolve the signed path through
+  the library's JWT lane (aioloxone owns it), never by embedding credentials;
+  record the exact reply. An empty or `0`-valued `address` state is already
+  treated as "no source" by the integration — confirm the value a *working*
+  intercom reports (host, or host:port, with or without a path prefix) and
+  record the spelling.
+- **Why it matters:** this decides whether every v2 intercom camera works on
+  day one or every one of them 401s once the stream actually matters.
+- **Result:** open. Volunteer needed.
+
+### LC-B.22-3. image: doorbell alert image — deferred with the library gate, not testable yet
+
+- Owned by: WP-B.22 (camera/image) — **blocked, do not run yet**
+- **Spec:** `docs/spec/entities/image.md` §doorbell image
+- **The doubt:** the doorbell push carries an image; serving it as an `image`
+  entity needs the file bytes fetched back (or the push's own bytes kept). The
+  library has no public fetch-with-cap API for this (CG-F12-3, carried as
+  CG-G10-11), and the library's own `LC-F.12-5` (what the alert push and its
+  URL actually carry) is still open, so there is nothing on this side to check
+  against hardware yet.
+- **Observe first (read-only):** none until CG-F12-3 lands: a volunteer would
+  be testing a URL the integration cannot yet request.
+- **Test (volunteer runs it):** — after the library ships the fetch: press the
+  doorbell, confirm the `image` entity's `image_last_updated` advances and the
+  picture shows the press.
+- **Pass:** the image entity shows the doorbell snapshot within one press.
+- **Fail:** the push carries no usable URL or the fetch 401s/expired → the
+  fallback recorded in `image.md` (bytes from the push itself, capped) is the
+  implementation; record which.
+- **Why it matters:** "who rang?" history is the whole point of the image
+  half; it ships the moment its library gate opens.
+- **Result:** open — blocked on CG-F12-3 and `LC-F.12-5`.
