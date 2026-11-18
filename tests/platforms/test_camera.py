@@ -1,0 +1,755 @@
+"""The camera platform on the fake Miniserver (WP-B.22, ``docs/spec/entities/camera.md``).
+
+Real ``hass``, real HTTP through ``hass_client``, the library's fake for the
+Miniserver side, and one tiny local ``aiohttp`` app standing in for the
+intercom's own video server (never a real camera, never a second fake
+Miniserver): the kit's ``add_handler`` answers HTTP routes with an LL-wrapped
+``Code 200`` text body only (library ``testing.md`` §5.4), so it cannot carry
+MJPEG frames, image content types or the 401 this suite drives — the card's
+"pending gate" on §8.4, reported with the package. The ``securedDetails``
+reply itself does come through ``add_handler``.
+
+* "Entrance Intercom" (``Intercom``): its ``securedDetails`` reply is served by
+  the fake (encrypted path only, the kit invents no content), its
+  ``streamUrl``/``alertImage`` point at the local video app, and the
+  ``cloudDNS`` placeholder is resolved against the fake's own dialled target.
+* "Gate Intercom" (``IntercomV2`` with the ``address`` state): its camera
+  appears with the address and streams straight from the app.
+* "Attic Intercom" (``IntercomV2`` **without** the ``address`` state): no
+  camera at all (§1 — an unresolvable source builds no entity).
+
+Every assertion after a push runs behind an observable flip or a sentinel on
+the same socket, never ``async_block_till_done`` alone. The stream path, the
+v1 auth variant and the placeholder shapes are the open live checks
+``LC-B.22-1``/``LC-B.22-2``; these tests pin the contract that holds whichever
+way they land. All credentials, ports and uuids here are synthetic.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import logging
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any, Final
+
+import pytest
+from aiohttp import web
+from aioloxone import ConnectionState, Target
+from aioloxone.controls.intercom import SecuredDetails, StreamAddressParts
+from aioloxone.testing import Fault
+from custom_components.loxone_miniserver import camera as camera_module
+from custom_components.loxone_miniserver.camera import (
+    ATTR_DEVICE_STATE,
+    LoxoneIntercomCamera,
+    resolved_stream_url,
+    stream_address_parts,
+)
+from custom_components.loxone_miniserver.const import DOMAIN
+from homeassistant.components.camera import CameraEntityFeature
+from homeassistant.components.camera import entity as camera_entity
+from homeassistant.const import STATE_UNAVAILABLE, Platform
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import snapshot_platform
+from tests.helpers import wait_for_connection, wait_until
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Callable
+
+    from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
+    from aioloxone.testing.server import JSONValue
+    from homeassistant.core import HomeAssistant, State
+    from pytest_homeassistant.common import MockConfigEntry
+    from pytest_homeassistant.typing import ClientSessionGenerator
+    from syrupy.assertion import SnapshotAssertion
+    from tests.conftest import FakeConfigFactory, Loxapp3With, SetupIntegration
+
+P: Final = "00000000-0000-0000-000000000000"
+
+#: Entrance Intercom (v1): the secured details drive the whole camera.
+V1 = P + "e901"
+#: Gate Intercom (v2): the camera follows the ``address`` state; ``deviceState`` is the attribute.
+V2 = P + "e911"
+V2_ADDRESS, V2_DEVICE_STATE = P + "e913", P + "e914"
+#: Attic Intercom (v2 without an ``address`` state): §1 — no camera is built for it.
+ATTIC = P + "e921"
+
+#: Synthetic credentials of the video device (never a real pair, AGENTS.md rule 2).
+CAM_USER: Final = "camuser"
+CAM_PASS: Final = "campass"  # noqa: S105 - synthetic fixture credential
+
+#: Synthetic JPEG-shaped payloads: SOI and EOI markers with filler between.
+FRAME_ONE: Final = b"\xff\xd8synthetic-intercom-frame-one\xff\xd9"
+FRAME_TWO: Final = b"\xff\xd8synthetic-intercom-frame-two\xff\xd9"
+STILL_JPG: Final = b"\xff\xd8synthetic-still-image\xff\xd9"
+ALERT_JPG: Final = b"\xff\xd8synthetic-alert-image\xff\xd9"
+
+_BASIC_PAIR: Final = "Basic " + base64.b64encode(f"{CAM_USER}:{CAM_PASS}".encode()).decode()
+
+
+def _multipart_part(frame: bytes) -> bytes:
+    """One ``multipart/x-mixed-replace`` part carrying a JPEG frame."""
+    header = b"--frameboundary\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(frame)).encode() + b"\r\n\r\n"
+    return header + frame + b"\r\n"
+
+
+class _IntercomVideo:
+    """The intercom's own video server: one local app, every documented answer shape.
+
+    Records every request path and ``Authorization`` header it saw, so the
+    tests can say what was requested with what — the negative assertions
+    ("``/jpg/image.jpg`` is never requested", "the pair rides as a header")
+    read from this ledger. Every route demands the synthetic pair as a header.
+    """
+
+    def __init__(self) -> None:
+        self.port: int = 0
+        self.paths: list[str] = []
+        self.auth_headers: list[str | None] = []
+
+    @property
+    def host(self) -> str:
+        """The host:port the tests push as the v2 ``address`` and splice into v1 URLs."""
+        return f"127.0.0.1:{self.port}"
+
+    def url(self, path: str) -> str:
+        """The absolute URL of one of the app's routes."""
+        return f"http://{self.host}{path}"
+
+    def _record(self, request: web.Request) -> None:
+        """Refuse a *wrong* pair; aiohttp wants the refusal raised, not returned.
+
+        The ledger itself lives in the ``_ledger`` middleware. A v2 intercom
+        has no credentials to send; whether its stream is readable unsigned is
+        LC-B.22-2.
+        """
+        del request
+        header = self.auth_headers[-1]  # the middleware appended this request's header first
+        if header is not None and header != _BASIC_PAIR:
+            raise web.HTTPUnauthorized
+
+    async def mjpeg(self, request: web.Request) -> web.StreamResponse:
+        """A finite MJPEG stream: two whole frames, then the end boundary."""
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frameboundary"})
+        await response.prepare(request)
+        for frame in (FRAME_ONE, FRAME_TWO):
+            await response.write(_multipart_part(frame))
+        await response.write(b"--frameboundary--\r\n")
+        await response.write_eof()
+        return response
+
+    async def mjpeg_split(self, request: web.Request) -> web.StreamResponse:
+        """One frame delivered in two pieces on a stream that then stays open, like a
+        live MJPEG feed: a fixed-size read would sit waiting past the frame for bytes
+        that never come; only a read-what-arrived loop reassembles in time."""
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frameboundary"})
+        await response.prepare(request)
+        part = _multipart_part(FRAME_ONE)
+        cut = part.index(b"\xff\xd8") + 4  # the split lands inside the JPEG, between SOI and EOI
+        await response.write(part[:cut])
+        await asyncio.sleep(0.05)
+        await response.write(part[cut:])
+        for _ in range(100):  # the viewer holds the connection briefly; no EOF to lean on
+            if request.transport is None or request.transport.is_closing():
+                break
+            await asyncio.sleep(0.05)
+        return response
+
+    async def mjpeg_slow_first_frame(self, request: web.Request) -> web.StreamResponse:
+        """A stream whose first frame arrives only after the bounded wait is over."""
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frameboundary"})
+        await response.prepare(request)
+        await asyncio.sleep(0.5)
+        await response.write(_multipart_part(FRAME_ONE))
+        await response.write_eof()
+        return response
+
+    async def still(self, request: web.Request) -> web.Response:
+        """The v1 stream URL answering as a jpg image [D Structure File v17 p. 82]."""
+        self._record(request)
+        return web.Response(body=STILL_JPG, content_type="image/jpeg")
+
+    async def alert(self, request: web.Request) -> web.Response:
+        """The ``alertImage`` still (§4 step 2)."""
+        self._record(request)
+        return web.Response(body=ALERT_JPG, content_type="image/jpeg")
+
+    async def gone(self, request: web.Request) -> web.Response:
+        """A stream path the device does not have: an answer, not a silence."""
+        self._record(request)
+        raise web.HTTPNotFound
+
+    def app(self) -> web.Application:
+        """Wire every route. The ``/split/…`` twin exists because the v2 builder appends
+        its fixed ``/mjpg/video.mjpg`` to the address — the test aims it by pushing a
+        prefixed address. A middleware keeps the ledger, so a request that matches no
+        route (a guessed ``/jpg/image.jpg``, say) is recorded too before it 404s."""
+        app = web.Application(middlewares=[self._ledger])
+        app.add_routes(
+            [
+                web.get("/mjpg/video.mjpg", self.mjpeg),
+                web.get("/split/mjpg/video.mjpg", self.mjpeg_split),
+                web.get("/mjpg/slow.mjpg", self.mjpeg_slow_first_frame),
+                web.get("/jpg/still.jpg", self.still),
+                web.get("/alert.jpg", self.alert),
+                web.get("/gone", self.gone),
+            ]
+        )
+        return app
+
+    @web.middleware
+    async def _ledger(self, request: web.Request, handler: Any) -> web.StreamResponse:
+        """Record path and authorisation header for every request, routed or not."""
+        self.paths.append(request.path)
+        self.auth_headers.append(request.headers.get("Authorization"))
+        result = await handler(request)
+        assert isinstance(result, web.StreamResponse)  # aiohttp's contract
+        return result
+
+
+@pytest.fixture
+async def intercom_video(socket_enabled: None) -> AsyncIterator[_IntercomVideo]:
+    """The local video device on an ephemeral 127.0.0.1 port (the socket guard stays closed elsewhere)."""
+    served = _IntercomVideo()
+    runner = web.AppRunner(served.app())
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    served.port = runner.addresses[0][1]
+    yield served
+    await runner.cleanup()
+
+
+@pytest.fixture
+def loxone_fake_config(
+    loxone_fake_config_factory: FakeConfigFactory, loxapp3_with: Loxapp3With
+) -> FakeMiniserverConfig:
+    """The fixture house plus the WP-B.22 overlay: three intercoms, plain seeded states."""
+    return loxone_fake_config_factory(loxapp3_with("B.22"))
+
+
+def _serve_secured_details(
+    harness: MiniserverHarness,
+    *,
+    stream_url: str = "",
+    alert_image: str = "",
+    user: str = CAM_USER,
+    credential: str = CAM_PASS,
+) -> None:
+    """Answer the v1 intercom's encrypted ``securedDetails`` read with this videoInfo.
+
+    The kit's secured-details route invents no content (library
+    ``testing.md`` §2), so the reply is the test's through ``add_handler``.
+    """
+    video: dict[str, JSONValue] = {"streamUrl": stream_url, "user": user, "pass": credential}
+    if alert_image:
+        video["alertImage"] = alert_image
+    payload: dict[str, JSONValue] = {"videoInfo": video}
+    harness.fake.add_handler(
+        f"jdev/sps/io/{V1}/securedDetails".lower(),
+        lambda command, args, _fake: payload,
+    )
+
+
+async def _set_up(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Set the entry up with the camera platform."""
+    entry.add_to_hass(hass)
+    await setup_integration(hass, entry, platforms=[Platform.CAMERA])
+
+
+def _entity_id(hass: HomeAssistant, uid: str) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(Platform.CAMERA, DOMAIN, f"{uid}-camera")
+    assert entity_id is not None, uid
+    return entity_id
+
+
+def _state(hass: HomeAssistant, uid: str) -> State:
+    state = hass.states.get(_entity_id(hass, uid))
+    assert state is not None, uid
+    return state
+
+
+def _camera(hass: HomeAssistant, uid: str) -> LoxoneIntercomCamera:
+    """The live entity object, for the methods core does not expose as services."""
+    entity = hass.data[str(Platform.CAMERA)].get_entity(_entity_id(hass, uid))
+    assert isinstance(entity, LoxoneIntercomCamera)
+    return entity
+
+
+def _shows(hass: HomeAssistant, uid: str, state: str) -> Callable[[], bool]:
+    """A ``wait_until`` predicate on the entity's own state — a flip is ordered on the socket."""
+    return lambda: _state(hass, uid).state == state
+
+
+def _attribute_shows(hass: HomeAssistant, uid: str, name: str, value: object) -> Callable[[], bool]:
+    """A ``wait_until`` predicate on an attribute (visible only while available — itself a witness)."""
+    return lambda: _state(hass, uid).attributes.get(name) == value
+
+
+def _camera_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The camera platform's own log records only: the library's and aiohttp's stay out."""
+    return [record.getMessage() for record in caplog.records if record.name == camera_module.__name__]
+
+
+# --------------------------------------------------------------- §2 address parts
+
+
+def test_the_local_target_resolves_the_resolved_ip_only() -> None:
+    """A local pass dialled the Miniserver's IP: that is ``cloudDNS``; nothing feeds ``remoteConnect`` (§2)."""
+    assert stream_address_parts(Target(host="203.0.113.7", port=19000)) == StreamAddressParts(resolved_ip="203.0.113.7")
+
+
+def test_the_cloud_target_carries_the_adopted_host_and_port() -> None:
+    """A cloud pass adopted the transport's DynDNS host: that host *is* the ``remoteConnect`` address (§2).
+
+    The data-centre domain is inside the adopted host — the integration builds
+    no hostname and carries no domain literal (``camera.md`` §2; the library's
+    ``ctl-ic-007`` pins the same rule for its side).
+    """
+    parts = stream_address_parts(
+        Target(host="203-0-113-7.504f94000001.dyndns.loxone.example", port=8443, cloud_domain="loxone.example")
+    )
+    assert parts == StreamAddressParts(remote_host="203-0-113-7.504f94000001.dyndns.loxone.example", remote_port=8443)
+
+
+def test_a_hostname_dial_resolves_nothing() -> None:
+    """A dialled hostname is neither a resolved IP nor an adopted DynDNS host: no parts, no guessing (§2)."""
+    assert stream_address_parts(Target(host="miniserver.local", port=80)) == StreamAddressParts()
+
+
+def test_placeholders_are_replaced_by_the_library_rule() -> None:
+    """The substitution itself is the library's; these pin the shape §2 documents [D Structure File v17 p. 82]."""
+    remote = SecuredDetails(stream_url="https://remoteConnect/J/x/mjpg/video.mjpg")
+    parts = StreamAddressParts(remote_host="203-0-113-7.504f94000001.dyndns.loxone.example", remote_port=8443)
+    assert remote.resolve_stream_url(parts) == (
+        "https://203-0-113-7.504f94000001.dyndns.loxone.example:8443/J/x/mjpg/video.mjpg"
+    )
+    local = SecuredDetails(stream_url="http://cloudDNS/J/x/image.jpg")
+    assert local.resolve_stream_url(StreamAddressParts(resolved_ip="192.0.2.9")) == ("http://192.0.2.9/J/x/image.jpg")
+
+
+def test_a_surviving_placeholder_is_no_source() -> None:
+    """``resolved_stream_url`` refuses what the parts could not fill — the placeholder word never gets a request."""
+    assert resolved_stream_url(SecuredDetails(stream_url="http://cloudDNS/J/x"), StreamAddressParts()) is None
+    assert (
+        resolved_stream_url(
+            SecuredDetails(stream_url="https://remoteConnect/J/x"),
+            StreamAddressParts(resolved_ip="192.0.2.9"),
+        )
+        is None
+    )
+    assert resolved_stream_url(SecuredDetails(stream_url=""), StreamAddressParts(resolved_ip="192.0.2.9")) is None
+    whole = SecuredDetails(stream_url="http://192.0.2.9:9000/mjpg/video.mjpg")
+    assert resolved_stream_url(whole, StreamAddressParts()) == "http://192.0.2.9:9000/mjpg/video.mjpg"
+
+
+# -------------------------------------------------------------------- §1 inventory
+
+
+async def test_the_camera_inventory_follows_the_source(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """One camera per intercom with a resolvable source (§1), on the intercom's own device.
+
+    The Attic v2 has no ``address`` state, so its source is unresolvable from
+    the structure alone and it gets **no** camera; the v1 camera is built and
+    sits unavailable while its secured details are no answer (the kit's default
+    encrypted reply carries no videoInfo — §3).
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{V1}-camera") is not None
+    assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{V2}-camera") is not None
+    assert registry.async_get_entity_id(Platform.CAMERA, DOMAIN, f"{ATTIC}-camera") is None
+    assert _state(hass, V1).state == STATE_UNAVAILABLE  # no video details in the reply
+    assert _state(hass, V2).state == STATE_UNAVAILABLE  # the seeded 0.0 address is no source
+
+    registered = registry.async_get(_entity_id(hass, V1))
+    assert registered is not None
+    assert registered.device_id is not None
+    device = dr.async_get(hass).async_get(registered.device_id)
+    assert device is not None
+    assert (DOMAIN, V1) in device.identifiers  # the camera rides the intercom's device, not a new one
+
+
+# ----------------------------------------------------------------- §4 live view
+
+
+async def test_the_v1_camera_streams_over_the_secured_url(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """The proxied view carries the device's frames; the pair rides as a header, never in a URL (§3/§4).
+
+    The reply carries a ``cloudDNS`` placeholder: the fake is dialled at
+    127.0.0.1, so the resolved URL must reach the video app — the §2
+    substitution proven end to end on the local parts.
+    """
+    _serve_secured_details(
+        loxone_harness, stream_url=intercom_video.url("/mjpg/video.mjpg").replace("127.0.0.1", "cloudDNS")
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))  # the details-landed sentinel: availability is source-driven
+
+    client = await hass_client()
+    response = await client.get(f"/api/camera_proxy_stream/{_entity_id(hass, V1)}")
+    assert response.status == 200
+    assert response.headers["content-type"].startswith("multipart/")
+    body = await response.read()
+    assert FRAME_ONE in body
+    assert FRAME_TWO in body
+    assert intercom_video.paths == ["/mjpg/video.mjpg"]
+    assert intercom_video.auth_headers == [_BASIC_PAIR]  # the authorisation header, not user:pass@host
+
+
+async def test_no_stream_feature_and_no_stream_source_ever(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """E-86: neither feature nor source — a credential-bearing URL never leaves to be handed on (§1)."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    entity = _camera(hass, V1)
+    assert CameraEntityFeature.STREAM not in entity.supported_features
+    assert entity.supported_features == CameraEntityFeature(0)
+    assert await entity.stream_source() is None
+
+
+# ------------------------------------------------------------------- §4 stills
+
+
+async def test_the_v1_still_is_the_stream_read_once_when_it_answers_as_jpg(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """§4 step 1 [D p. 82]: the stream URL is "either a mjpg stream or jpg images" — a jpg answer is the still."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    client = await hass_client()
+    response = await client.get(f"/api/camera_proxy/{_entity_id(hass, V1)}")
+    assert response.status == 200
+    assert await response.read() == STILL_JPG
+    assert intercom_video.paths == ["/jpg/still.jpg"]  # read once, by content, no second request
+
+
+async def test_the_alert_image_comes_before_a_first_stream_frame(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """§4 keeps the documented order: stream, then ``alertImage``, and only then a first frame."""
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/mjpg/video.mjpg"),
+        alert_image="/alert.jpg",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    client = await hass_client()
+    response = await client.get(f"/api/camera_proxy/{_entity_id(hass, V1)}")
+    assert await response.read() == ALERT_JPG
+    # the stream answered as a stream, so the documented alertImage came next — a relative
+    # path resolved against the resolved stream URL ([I], LC-B.22-1 records a capture).
+    assert intercom_video.paths == ["/mjpg/video.mjpg", "/alert.jpg"]
+
+
+async def test_the_v2_still_is_the_first_frame_of_its_stream(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """§4 step 3 for v2 [I]: one whole frame, waited for and taken from the stream the entity can open."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(V2_ADDRESS, intercom_video.host)
+    await wait_until(_shows(hass, V2, "idle"))
+
+    client = await hass_client()
+    response = await client.get(f"/api/camera_proxy/{_entity_id(hass, V2)}")
+    assert await response.read() == FRAME_ONE  # exactly one frame, not the whole stream
+
+
+async def test_the_first_frame_is_reassembled_across_reads(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame split across two socket reads is still one image: the reader buffers to the EOI marker.
+
+    The v2 builder appends its fixed path to the address, so a prefixed
+    address aims this camera at the app's split-delivery twin of that path.
+    The twin then holds the connection open without an EOF, so only a reader
+    that takes what arrives — not one waiting on a fixed size — sees the frame
+    inside the bound (shortened here as in the bounded-wait test).
+    """
+    monkeypatch.setattr(camera_module, "_FIRST_FRAME_TIMEOUT_SECONDS", 0.5)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(V2_ADDRESS, f"{intercom_video.host}/split")
+    await wait_until(_shows(hass, V2, "idle"))
+
+    assert await _camera(hass, V2).async_camera_image() == FRAME_ONE
+
+
+async def test_the_first_frame_wait_is_bounded(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No whole frame inside the bound is "no image" (§4) — never a hang, never a retry behind the card.
+
+    (The whole test package runs with real clocks; the bound itself is the
+    module constant, shortened here the way ``test_entry.py`` shortens its
+    revoke timeout.)
+    """
+    monkeypatch.setattr(camera_module, "_FIRST_FRAME_TIMEOUT_SECONDS", 0.05)
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/mjpg/slow.mjpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() is None
+
+
+# ---------------------------------------------------------- §3 availability rules
+
+
+async def test_the_v2_camera_follows_the_address_state(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """Unavailable until a *usable* address arrives; empty and whitespace are as good as none (§2/§3).
+
+    Every flip is waited for as an observable state change — no assertion
+    rides on ``async_block_till_done``.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    assert _state(hass, V2).state == STATE_UNAVAILABLE  # the seeded 0.0 is no address (a number, not a host)
+
+    loxone_harness.push(V2_ADDRESS, "")
+    loxone_harness.push(V2_ADDRESS, intercom_video.host)  # same socket, ordered: "" applies first
+    await wait_until(_shows(hass, V2, "idle"))
+
+    loxone_harness.push(V2_ADDRESS, "   ")
+    await wait_until(_shows(hass, V2, STATE_UNAVAILABLE))  # whitespace strips to nothing
+
+    loxone_harness.push(V2_ADDRESS, intercom_video.host)
+    await wait_until(_shows(hass, V2, "idle"))
+
+
+async def test_the_camera_shows_the_intercom_device_state(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """``device_state`` through the library's code table (§5 [D p. 84]): a junk code is unknown, never a guess."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(V2_ADDRESS, intercom_video.host)
+    await wait_until(_shows(hass, V2, "idle"))
+
+    loxone_harness.push(V2_DEVICE_STATE, 2.0)
+    await wait_until(_attribute_shows(hass, V2, ATTR_DEVICE_STATE, "rebooting"))
+    loxone_harness.push(V2_DEVICE_STATE, 7.0)  # a code the table does not name
+    await wait_until(_attribute_shows(hass, V2, ATTR_DEVICE_STATE, "unknown"))
+
+
+async def test_the_availability_reason_is_named_once(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """§3: one info line naming which condition holds, re-named only when the reason changes."""
+    caplog.set_level(logging.INFO)
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    lines = _camera_lines(caplog)
+    pending = [line for line in lines if "the intercom video details have not arrived yet" in line]
+    resolved = [line for line in lines if "the intercom video source is resolved" in line]
+    assert len(pending) == 1
+    assert len(resolved) == 1
+
+    # A state change that changes no reason may not re-name anything: the v2 camera
+    # reports its device state while it still waits for an address.
+    runtime = mock_config_entry.runtime_data
+    loxone_harness.push(V2_DEVICE_STATE, 1.0)
+    loxone_harness.push(V2_DEVICE_STATE, 2.0)
+    await wait_until(lambda: runtime.session.snapshot().states.get(V2_DEVICE_STATE) is not None)
+    await asyncio.sleep(0.05)  # let any entity callback that delivery fires settle
+    lines = _camera_lines(caplog)
+    assert len([line for line in lines if "the intercom has not reported its address yet" in line]) == 1
+    assert len([line for line in lines if "the intercom video source is resolved" in line]) == 1
+
+
+async def test_the_details_are_dropped_on_a_disconnect_and_refetched(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """E-86: the details live and die with the session — dropped on the loss, re-read on the return (§3)."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+    runtime = mock_config_entry.runtime_data
+
+    loxone_harness.inject(Fault.DROP_TCP)
+    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+    await wait_until(_shows(hass, V1, STATE_UNAVAILABLE))  # stale credentials are no source
+    assert _camera(hass, V1)._details is None  # noqa: SLF001 - the drop itself is the defect's witness
+
+    await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
+    await wait_until(_shows(hass, V1, "idle"))  # only after the fresh read
+    reads = [sent for sent in loxone_harness.sent if sent.command.endswith("/securedDetails")]
+    assert len(reads) == 2  # the re-fetch is observed on the wire, not assumed
+
+
+async def test_an_unreachable_still_never_invents_a_path(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """E-86: a 404 stream path without an alertImage is ``None`` — ``/jpg/image.jpg`` is never requested (§4)."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/gone"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() is None
+    assert intercom_video.paths == ["/gone"]  # one request, the documented one; no second try at a guess
+
+
+async def test_a_rejected_credential_is_surfaced_once(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    hass_client: ClientSessionGenerator,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """§3: the 401 becomes one line — "the intercom rejected the stored credentials" — not a stack trace per retry."""
+    caplog.set_level(logging.WARNING)
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/jpg/still.jpg"),
+        credential="wrong-pair",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    entity = _camera(hass, V1)
+    assert await entity.async_camera_image() is None
+    assert await entity.async_camera_image() is None
+    client = await hass_client()
+    stream = await client.get(f"/api/camera_proxy_stream/{_entity_id(hass, V1)}")
+    assert stream.status == 502  # the proxy reports a bad gateway, the credentials stay out of it
+
+    rejections = [line for line in _camera_lines(caplog) if "rejected the stored credentials" in line]
+    assert len(rejections) == 1
+    assert "wrong-pair" not in "\n".join(_camera_lines(caplog))
+
+
+async def test_nothing_credential_shaped_leaves_the_entity(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    hass_client: ClientSessionGenerator,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """§3 / ``foundation.md`` §10: no pair, no URL, no host in state, attributes or the platform's own logs (DEBUG)."""
+    caplog.set_level(logging.DEBUG)
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/mjpg/video.mjpg").replace("127.0.0.1", "cloudDNS"),
+        alert_image="/alert.jpg",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+    client = await hass_client()
+    await client.get(f"/api/camera_proxy/{_entity_id(hass, V1)}")  # drives the alertImage path too
+
+    state = _state(hass, V1)
+    haystack = state.state + repr(state.attributes)
+    logged = "\n".join(_camera_lines(caplog))
+    for secret in (CAM_USER, CAM_PASS, "cloudDNS", "mjpg", "alert.jpg", str(intercom_video.port), "http"):
+        assert secret not in haystack, secret
+        assert secret not in logged, secret
+
+
+# ----------------------------------------------------------------------- snapshot
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_every_camera_entity(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    snapshot: SnapshotAssertion,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Registry entry and state of every camera this house builds, both generations live."""
+    # HA core stamps every camera state with a SystemRandom token; pin the
+    # generator to one constant so the snapshot is byte-stable and no
+    # high-entropy hex lands in a fixture (the token is HA's, not ours).
+    monkeypatch.setattr(camera_entity, "_RND", SimpleNamespace(getrandbits=lambda _bits: 0))
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push(V2_ADDRESS, intercom_video.host)
+    loxone_harness.push(V2_DEVICE_STATE, 1.0)
+    await wait_until(_shows(hass, V1, "idle"))
+    await wait_until(_attribute_shows(hass, V2, ATTR_DEVICE_STATE, "ok"))
+
+    await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
