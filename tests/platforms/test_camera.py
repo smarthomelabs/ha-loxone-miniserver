@@ -786,12 +786,15 @@ async def test_the_availability_reason_is_named_once(  # noqa: PLR0913 - the fix
     assert len(resolved) == 1
 
     # A state change that changes no reason may not re-name anything: the v2 camera
-    # reports its device state while it still waits for an address.
-    runtime = mock_config_entry.runtime_data
+    # reports its device state while it still waits for an address. Each push is
+    # waited for as a sentinel on the entity's own stored value: the fixture seeds
+    # deviceState with 0.0, so an "is not None" wait would pass before the push,
+    # and only the delivered value orders the count after the callbacks it fires.
+    gate_entity = _camera(hass, V2)
     loxone_harness.push(V2_DEVICE_STATE, 1.0)
+    await wait_until(lambda: gate_entity.values.get(camera_module.DEVICE_STATE_STATE) == 1.0)
     loxone_harness.push(V2_DEVICE_STATE, 2.0)
-    await wait_until(lambda: runtime.session.snapshot().states.get(V2_DEVICE_STATE) is not None)
-    await asyncio.sleep(0.05)  # let any entity callback that delivery fires settle
+    await wait_until(lambda: gate_entity.values.get(camera_module.DEVICE_STATE_STATE) == 2.0)
     lines = _camera_lines(caplog)
     assert (
         len([line for line in lines if line.startswith(f"{gate}:") and "has not reported its address yet" in line]) == 1
@@ -806,6 +809,38 @@ async def test_the_availability_reason_is_named_once(  # noqa: PLR0913 - the fix
         )
         == 1
     )
+
+
+async def test_a_refused_details_read_names_the_fetch_failure(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """§3: a secured-details read the device refuses is its own reason, named once.
+
+    The fake answers the encrypted read with a value that is no object, so the
+    session raises before any parser is involved; the camera must say
+    "could not be fetched" - not the pending reason, and not a line per retry.
+    """
+    caplog.set_level(logging.INFO)
+    loxone_harness.fake.add_handler(
+        f"jdev/sps/io/{V1}/securedDetails".lower(),
+        lambda command, args, _fake: "no-details-here",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    entrance = _entity_id(hass, V1)
+    await wait_until(
+        lambda: any(
+            line.startswith(f"{entrance}:") and "could not be fetched" in line for line in _camera_lines(caplog)
+        )
+    )
+    assert _state(hass, V1).state == STATE_UNAVAILABLE
+    assert len([line for line in _camera_lines(caplog) if "could not be fetched" in line]) == 1
+    assert await _camera(hass, V1).async_camera_image() is None  # an un-fetched source serves nothing
 
 
 async def test_the_details_are_dropped_on_a_disconnect_and_refetched(
@@ -982,6 +1017,45 @@ async def test_a_rejected_credential_is_surfaced_once(  # noqa: PLR0913 - the fi
 
     rejections = [line for line in _camera_lines(caplog) if "rejected the stored credentials" in line]
     assert len(rejections) == 1
+    assert "wrong-pair" not in "\n".join(_camera_lines(caplog))
+
+
+async def test_the_rejected_credential_is_surfaced_again_after_a_reconnect(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """§3: the surfacing is per connection - a fresh session may report a fresh 401, once.
+
+    Details and the surfaced flag die with the session; the re-armed flag is
+    the guard that a 401 after a reconnect is not silently swallowed.
+    """
+    caplog.set_level(logging.WARNING)
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/jpg/still.jpg"),
+        credential="wrong-pair",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+    entity = _camera(hass, V1)
+    assert await entity.async_camera_image() is None
+    entrance = _entity_id(hass, V1)
+    rejections = [line for line in _camera_lines(caplog) if line.startswith(f"{entrance}:")]
+    assert len([line for line in rejections if "rejected the stored credentials" in line]) == 1
+
+    runtime = mock_config_entry.runtime_data
+    loxone_harness.inject(Fault.DROP_TCP)
+    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+    await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
+    await wait_until(_shows(hass, V1, "idle"))  # the fresh session re-read the details
+
+    assert await entity.async_camera_image() is None  # still the wrong pair
+    rejections = [line for line in _camera_lines(caplog) if line.startswith(f"{entrance}:")]
+    assert len([line for line in rejections if "rejected the stored credentials" in line]) == 2
     assert "wrong-pair" not in "\n".join(_camera_lines(caplog))
 
 
