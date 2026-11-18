@@ -575,11 +575,15 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `details.trustAddress` (v2) gets one camera, the intercom device's video
   view: `unique_id` `<uuidAction>-camera`, the name *Camera* (the device's
   camera entities share the device name per `has_entity_name`). The video
-  source is never guessed — v1 reads `securedDetails` encrypted at every
+  source is read, not assembled — v1 reads `securedDetails` encrypted at every
   `CONNECTED` and substitutes the `cloudDNS`/`remoteConnect` placeholders with
-  the target *this session* dialled (a cloud pass fills the remote pair, a
-  local IP-literal dial the resolved IP; anything else stays unresolved and the
-  camera is *unavailable* rather than pointed at an invented host), v2 builds
+  the target *this session* dialled: today only a local connection dialled by
+  IP address (filling the resolved IP) and a cloud connection that adopted the
+  DynDNS host (filling the remote pair) resolve the placeholders; any other
+  connection kind — a hostname dial, a Remote Connect target without an
+  adopted domain — leaves the URL a placeholder and the camera without a
+  source rather than a guessed one, and which kind feeds which part is an
+  assumption [I] that `LC-B.22-1` asks a volunteer to record. v2 builds
   the library's stream path from the `address` state the intercom itself
   pushed, or — for a device that belongs to a trust member — from its
   `details.trustAddress`, which the local address would misroute (§2); `0`

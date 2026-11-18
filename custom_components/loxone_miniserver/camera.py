@@ -12,6 +12,10 @@ per generation and **never assembled here**:
   No host template, no data-centre domain literal, no second place to get the
   cloud host wrong; a URL whose placeholders cannot be resolved on this
   connection stays unresolved and the camera is unavailable (``LC-B.22-1``).
+  The resolved URL is the intercom's own video endpoint, not a Miniserver
+  route (on a ``remoteConnect`` URL the host is the Miniserver's cloud entry
+  point by document); the connection-kind → parts mapping is [I], settled by
+  the same check.
 * v2: the device's own address — the trust member's ``details.trustAddress``
   (:func:`trust_address`, which outranks the state, ``camera.md`` §2), else
   the pushed ``address`` state — through ``IntercomV2.stream_url_from_address``.
@@ -145,19 +149,30 @@ _REASON_NO_ADDRESS: Final = "the intercom has not reported its address yet"
 def stream_address_parts(target: Target) -> StreamAddressParts:
     """Build the placeholder-resolution parts from the session's resolved target, and nothing else.
 
-    ``camera.md`` §2 keeps the host assembly in the library's transport: the
-    data-centre domain of a CloudDNS host belongs to ``dyndns_hostname``, and
-    a cloud pass has already adopted that host into :attr:`Target`. So:
+    The substitution this feeds is the library's and follows the document
+    [D p. 82]: ``cloudDNS`` takes the resolved IP, ``remoteConnect`` the
+    remote host **and** port. Which part one of *this* session's dials
+    feeds is **[I]** — the mapping below is an assumption, not a documented
+    rule, and ``LC-B.22-1`` asks a volunteer to record the connection kind
+    Home Assistant used (local IP, hostname, CloudDNS, Remote Connect)
+    against whether the stream resolved:
 
-    * a cloud pass (``cloud_domain`` set) dialed the transport's own DynDNS
-      host — that host and port *are* the ``remoteConnect`` address;
-    * a local pass dialed the Miniserver's IP — that is the resolved IP the
-      ``cloudDNS`` placeholder wants [D p. 82];
-    * anything else (a hostname dial, or a cloud pass whose dial is not the
-      DynDNS host) resolves nothing: guessing a host from it is what
+    * a cloud pass (``cloud_domain`` set) dialled the transport's own DynDNS
+      host — taken to be the ``remoteConnect`` host and port;
+    * a local pass dialled an IP — taken to be the resolved IP;
+    * anything else (a hostname dial, or a Remote Connect target without an
+      adopted domain) resolves nothing: guessing a host from it is what
       ``camera.md`` §2 forbids, and the camera stays unavailable behind the
-      unresolvable placeholder instead (``LC-B.22-1`` covers the shapes a
-      volunteer's device actually carries).
+      unresolvable placeholder instead.
+
+    A resolved stream URL is the intercom's own video endpoint, never a
+    Miniserver route — on a ``remoteConnect`` URL the host is the
+    Miniserver's cloud entry point by document, and the request still names
+    the video path the details carry. The library cannot build these parts
+    for the integration today: ``Target.serial`` is always ``None``
+    (session.py:777), so ``dyndns_hostname`` is uncallable from outside —
+    filed as an out-of-scope finding (the parts builder belongs to the
+    library).
     """
     if target.cloud_domain is not None:
         return StreamAddressParts(remote_host=target.host, remote_port=target.port)
