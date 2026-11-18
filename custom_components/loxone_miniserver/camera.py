@@ -195,11 +195,25 @@ def resolved_stream_url(details: SecuredDetails, parts: StreamAddressParts) -> s
 
 
 async def _read_capped(response: aiohttp.ClientResponse) -> bytes | None:
-    """Read a whole still body, refusing anything past the cap; empty is no image."""
-    body = await response.content.read(_MAX_STILL_BYTES + 1)
-    if not body or len(body) > _MAX_STILL_BYTES:
-        return None
-    return bytes(body)
+    """Read a whole still body, refusing anything past the cap; empty is no image.
+
+    Accumulate with ``readany``, not ``read(n)``: a fixed-size read hands back
+    only what is already buffered, which for a real-size JPEG is its first
+    network chunk — a truncated still served as if complete (review finding 1,
+    reproduced at 2 MB). The cap is checked on every arrival, so an oversized
+    body is refused at the moment it is crossed, never buffered whole.
+    """
+    buffer = bytearray()
+    while True:
+        chunk = await response.content.readany()
+        if not chunk:
+            break  # EOF: the body is complete
+        buffer += chunk
+        if len(buffer) > _MAX_STILL_BYTES:
+            return None  # past the cap: no image, decided without reading the rest
+    if not buffer:
+        return None  # an empty answer is no image
+    return bytes(buffer)
 
 
 async def _async_first_frame(response: aiohttp.ClientResponse) -> bytes | None:

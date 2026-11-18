@@ -84,6 +84,11 @@ FRAME_ONE: Final = b"\xff\xd8synthetic-intercom-frame-one\xff\xd9"
 FRAME_TWO: Final = b"\xff\xd8synthetic-intercom-frame-two\xff\xd9"
 STILL_JPG: Final = b"\xff\xd8synthetic-still-image\xff\xd9"
 ALERT_JPG: Final = b"\xff\xd8synthetic-alert-image\xff\xd9"
+#: A real-size (2 MB) synthetic JPEG: deliberately bigger than one network chunk —
+#: a reader that returns only what is buffered truncates it (review finding 1).
+BIG_STILL: Final = b"\xff\xd8" + b"x" * (2 * 1024 * 1024) + b"\xff\xd9"
+#: A synthetic JPEG larger than the cap the cap test installs (1 KiB).
+OVER_CAP_STILL: Final = b"\xff\xd8" + b"x" * 2048 + b"\xff\xd9"
 
 _BASIC_PAIR: Final = "Basic " + base64.b64encode(f"{CAM_USER}:{CAM_PASS}".encode()).decode()
 
@@ -173,6 +178,31 @@ class _IntercomVideo:
         self._record(request)
         return web.Response(body=STILL_JPG, content_type="image/jpeg")
 
+    async def big_still(self, request: web.Request) -> web.StreamResponse:
+        """A real-size still (~2 MB) delivered chunk by chunk, like a JPEG over a LAN.
+
+        Every chunk becomes its own arrival; only a reader that accumulates
+        to EOF returns the whole body, not the first buffered read.
+        """
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "image/jpeg"})
+        await response.prepare(request)
+        for offset in range(0, len(BIG_STILL), 128 * 1024):
+            await response.write(BIG_STILL[offset : offset + 128 * 1024])
+            await asyncio.sleep(0)  # hand the loop over: the client sees the bytes in pieces
+        await response.write_eof()
+        return response
+
+    async def over_cap_still(self, request: web.Request) -> web.Response:
+        """A jpg answer larger than the (test-shortened) size cap: refused, not served."""
+        self._record(request)
+        return web.Response(body=OVER_CAP_STILL, content_type="image/jpeg")
+
+    async def empty_still(self, request: web.Request) -> web.Response:
+        """A 200 that answers as an image with no bytes: an empty answer is no image."""
+        self._record(request)
+        return web.Response(body=b"", content_type="image/jpeg")
+
     async def alert(self, request: web.Request) -> web.Response:
         """The ``alertImage`` still (§4 step 2)."""
         self._record(request)
@@ -195,6 +225,9 @@ class _IntercomVideo:
                 web.get("/split/mjpg/video.mjpg", self.mjpeg_split),
                 web.get("/mjpg/slow.mjpg", self.mjpeg_slow_first_frame),
                 web.get("/jpg/still.jpg", self.still),
+                web.get("/jpg/big.jpg", self.big_still),
+                web.get("/jpg/over.jpg", self.over_cap_still),
+                web.get("/jpg/empty.jpg", self.empty_still),
                 web.get("/alert.jpg", self.alert),
                 web.get("/gone", self.gone),
             ]
@@ -457,6 +490,62 @@ async def test_the_v1_still_is_the_stream_read_once_when_it_answers_as_jpg(  # n
     assert response.status == 200
     assert await response.read() == STILL_JPG
     assert intercom_video.paths == ["/jpg/still.jpg"]  # read once, by content, no second request
+
+
+async def test_a_multi_chunk_still_is_returned_whole(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """§4 step 1: a JPEG bigger than one network chunk arrives whole (review finding 1).
+
+    ``StreamReader.read(n)`` hands back only what is already buffered — on a
+    real still that is the first network chunk, a truncated image. The reader
+    must accumulate to EOF.
+    """
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/big.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    client = await hass_client()
+    response = await client.get(f"/api/camera_proxy/{_entity_id(hass, V1)}")
+    assert response.status == 200
+    assert await response.read() == BIG_STILL
+
+
+async def test_a_still_past_the_cap_gives_no_image(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The size cap refuses a body past it — the bytes come from a third-party device."""
+    monkeypatch.setattr(camera_module, "_MAX_STILL_BYTES", 1024)
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/over.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() is None
+
+
+async def test_an_empty_still_is_no_image(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """A 200 answering as an image with no bytes is *no image*, not a zero-byte JPEG."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/empty.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() is None
 
 
 async def test_the_alert_image_comes_before_a_first_stream_frame(  # noqa: PLR0913 - the fixture set of one camera test
