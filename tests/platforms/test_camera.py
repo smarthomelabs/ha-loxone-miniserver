@@ -1086,6 +1086,13 @@ async def test_nothing_credential_shaped_leaves_the_entity(  # noqa: PLR0913 - t
     for secret in (CAM_USER, CAM_PASS, "cloudDNS", "mjpg", "alert.jpg", str(intercom_video.port), "http"):
         assert secret not in haystack, secret
         assert secret not in logged, secret
+    # The wider net: every logger that fired at DEBUG - the library, aiohttp,
+    # Home Assistant core - minus the test app's own access log. Socket-debug
+    # lines legitimately name ephemeral ports, so this scan's secrets are the
+    # credentials themselves: a pair or a Basic token anywhere is the leak.
+    others = "\n".join(record.getMessage() for record in caplog.records if record.name != "aiohttp.access")
+    for secret in (CAM_USER, CAM_PASS, _BASIC_PAIR):
+        assert secret not in others, secret
 
 
 # ----------------------------------------------------------------------- snapshot
