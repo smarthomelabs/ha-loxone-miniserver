@@ -105,7 +105,7 @@
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Gate Intercom Camera',
       'locked': False,
       'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e913',
+      'state_uuid': '00000000-0000-0000-000000000000e916',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CameraEntityFeature: 0>,
       'uuid': '00000000-0000-0000-000000000000e911',
     }),

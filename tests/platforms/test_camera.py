@@ -71,7 +71,7 @@ P: Final = "00000000-0000-0000-000000000000"
 V1 = P + "e901"
 #: Gate Intercom (v2): the camera follows the ``address`` state; ``deviceState`` is the attribute.
 V2 = P + "e911"
-V2_ADDRESS, V2_DEVICE_STATE = P + "e913", P + "e914"
+V2_ADDRESS, V2_DEVICE_STATE = P + "e916", P + "e917"
 #: Attic Intercom (v2 without an ``address`` state): §1 — no camera is built for it.
 ATTIC = P + "e921"
 
