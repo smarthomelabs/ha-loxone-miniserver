@@ -65,6 +65,7 @@ from homeassistant.const import (
     ATTR_SUPPORTED_FEATURES,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    EntityCategory,
     Platform,
 )
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
@@ -830,9 +831,9 @@ async def test_both_connection_states_must_be_online(
     setup_integration: SetupIntegration,
 ) -> None:
     """Server online alone or client online alone is not reachable: the zone stays unavailable (§2)."""
-    """Server online alone or client online alone is not reachable: the zone stays unavailable (§2)."""
     await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.MEDIA_PLAYER, Platform.SENSOR])
     server_sensor = "sensor.living_room_study_speaker_server_state"
+    client_sensor = "sensor.living_room_study_speaker_client_state"
 
     loxone_harness.push(STUDY_SERVER, 2.0)
     # the player shows no attributes while grey, so its own §2 sensor is the delivery
@@ -840,8 +841,15 @@ async def test_both_connection_states_must_be_online(
     await wait_until(_sensor_shows(hass, server_sensor, "online"))
     assert _state(hass, STUDY).state == STATE_UNAVAILABLE
 
-    loxone_harness.push(STUDY_PLAY, 2.0)
+    # the mirror row, spelled out: the client online alone, server back offline.
+    loxone_harness.push(STUDY_SERVER, 0.0)
+    await wait_until(_sensor_shows(hass, server_sensor, "offline"))
     loxone_harness.push(STUDY_CLIENT, 2.0)
+    await wait_until(_sensor_shows(hass, client_sensor, "online"))
+    assert _state(hass, STUDY).state == STATE_UNAVAILABLE
+
+    loxone_harness.push(STUDY_PLAY, 2.0)
+    loxone_harness.push(STUDY_SERVER, 2.0)
     await wait_until(_zone_shows(hass, STUDY, MediaPlayerState.PLAYING))
 
 
@@ -901,6 +909,16 @@ async def test_the_connection_states_are_diagnostic_sensors(
     )
     assert server is not None
     assert client is not None
+
+    # Goal 1 and §2's table: both rows are diagnostic-category and enabled by default.
+    server_entry = registry.async_get(server)
+    client_entry = registry.async_get(client)
+    assert server_entry is not None
+    assert client_entry is not None
+    assert server_entry.entity_category is EntityCategory.DIAGNOSTIC
+    assert client_entry.entity_category is EntityCategory.DIAGNOSTIC
+    assert server_entry.disabled_by is None
+    assert client_entry.disabled_by is None
 
     loxone_harness.push(STUDY_SERVER, 0.0)  # offline: the player goes grey at the same moment
     await wait_until(lambda: (state := hass.states.get(server)) is not None and state.state == "offline")
