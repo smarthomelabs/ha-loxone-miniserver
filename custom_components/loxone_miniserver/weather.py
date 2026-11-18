@@ -1,20 +1,137 @@
-"""The ``weather`` platform: stub from WP-B.5, filled by WP-B.23.
+"""The ``weather`` platform: the Miniserver's cloud weather service (WP-B.23, ``docs/spec/entities/weather.md``).
 
-Entities come from the registry (``registry.py``) through the generic platform
-setup; this module owns only its ``SCHEMAS`` rows and its entity class
-(``docs/development.md`` "Adding a control type").
+One entity for the whole Miniserver, on the hub device, unique id
+``<serial>-loxone_weather`` (``weather.md`` §1; the new id is registered in
+``storage-layout.md`` §3 and pre-registered by B.5 — no ``unique_ids.py`` edit).
+It exists only when the structure carries a ``weatherServer`` section: the
+section "is added" only when a (cloud) weather service is configured
+[D Structure File v17 p. 12], so its absence is a normal configuration and
+builds nothing (§1). The row is hub-level and therefore built by
+:func:`extra_entities` after the registry rows, not through ``SCHEMAS``: the
+registry plans one row per control (``platform_setup.plan_entry``), and the
+weather service is a Miniserver setting with no control and no ``uuidAction``
+(§1) — the same shape the delivered notifications event uses (WP-B.16).
+
+**The values arrive as tables, never as states** (§2): the Miniserver pushes
+an identifier-7 weather table on the ``actual`` and ``forecast`` stream uuids;
+the library delivers it as the contract's ``WeatherEvent`` and decodes it
+(:class:`~aioloxone.controls.weather.WeatherServer.snapshot`), so this platform
+decodes nothing itself. Current conditions are **the first entry of the
+``actual`` table** [O — ``LIB weather``: "the first entry of the ``actual``
+table is the current situation"], never "the newest of whichever table arrived
+last": a forecast delivery must not overwrite the reading for right now (§2).
+Each new table replaces the previous one wholesale, and a new forecast is
+pushed to Home Assistant's forecast listeners through
+:meth:`~homeassistant.components.weather.WeatherEntity.async_update_listeners`
+so a forecast card refreshes without a poll (§2, platform contract). The entity
+subscribes to the session's event stream, keeps only the two uuids the section
+names (`actual_uuid`/`forecast_uuid`, resolved back through
+:meth:`~aioloxone.controls.weather.WeatherServer.stream_of`), and a table on
+any other uuid changes nothing (§2).
+
+**Values are unknown until the first table and unavailable while the
+connection is down** (§2, ``foundation.md`` §3) — an entity that kept showing
+yesterday's temperature through a reconnect would lie about freshness. There is
+**no command** (§2): the weather service is configured in Loxone Config and the
+Miniserver pushes; nothing here polls and nothing sends.
+
+**Units are read, never assumed** (§3): each quantity's format comes from the
+section's documented ``format`` keys (``temperature``, ``windSpeed``,
+``precipitation``, ``barometricPressure``, ``relativeHumidity`` [D Structure
+File v17 p. 12-13, ``LIB structure`` SR-3.6]) through the shared unit rules of
+:mod:`~custom_components.loxone_miniserver.units` — a bare ``°`` resolves to
+the Miniserver's own temperature unit (``foundation.md`` §6). Home Assistant
+converts: the entity reports native values, so an imperial dashboard reads
+sensible numbers on a European installation [O] (§3). A quantity whose format
+carries no unit token an entity property needs is left unset rather than shown
+with a guessed unit: Home Assistant would assume its dashboard default for a
+bare number, and a default is a claim nobody made. The apparent temperature and
+the dew point share the temperature's unit — §3 lists the three on one row of
+the same unit source, and the section documents no format key of its own for
+either. The per-field ``weatherFieldTypes`` entries ride in the library's
+snapshot as labelling material; the id→quantity table that would let an
+explicit field unit outrank the format string is specified nowhere [O capture
+2026-10-18 records 22 typed fields, not their meaning] and is filed as an
+out-of-scope finding, so no name here reads a field id as a quantity.
+
+**Precipitation is a forecast field only** (§3, E-85): the entry value is an
+intensity in l/m²·h [D CW16 p. 23] and an entry covers one hour [D p. 13], so
+the hourly forecast's ``native_precipitation`` is that number read as
+**millimetres for the entry's hour** with ``precipitation_unit = mm``
+(1 l/m² = 1 mm of depth). There is **no current precipitation**: the entry
+value is a rate and precipitation on a weather entity is an amount of water —
+this Home Assistant spells it only on forecast entries — and the platform
+publishes no current value and no relabelled intensity (§3).
+
+**Condition comes from the numeric weather-type id, never the localised
+text** (§3): ``weatherTypeTexts`` are in the *project's* language, so matching
+them breaks on any non-English Loxone project [D p. 13]. The ids decode through
+the library (:meth:`~aioloxone.controls.weather.WeatherCondition.from_type_id`,
+ids 8/9 and everything outside the table → unknown); :data:`CONDITIONS` is the
+single integration-side table mapping a decoded condition onto Home Assistant's
+condition word — its HA-wording column is [I] and ``LC-R.5a-14`` settles it.
+An unknown id publishes ``None`` (``clear-night`` is never invented) while the
+raw id stays the ``weather_type`` attribute, so the table can be completed from
+a real capture (§3/§4). ``windDirection`` is published as the entity's bearing
+in degrees — [I] that current firmware sends degrees and not a cardinal string
+is ``LC-R.5a-14``'s row; a conversion would happen in one helper, not at the
+call site (§3).
+
+**Forecast: hourly only** — the documented horizon is 96 hours [D p. 13], so
+``WeatherEntityFeature.FORECAST_HOURLY`` and nothing else; no hourly entry is
+aggregated into a fake day/night pair (§3). Every forecast ``datetime`` is the
+library's (:class:`~aioloxone.controls.weather.ForecastEntry`, whose
+``weather_entry_time`` is the one open epoch flip, library ``LC-A.12-5``): this
+platform never converts a timestamp, and ``last_update`` is published as the
+library delivered it (§2).
+
+Attributes beyond the shared ones are the three §4 names — ``last_update``,
+``weather_type``, ``solar_radiation`` (the weather entity has no irradiance
+field; [D] the field carries W/m² when its field type says so; no follow-up
+sensor, ``sensor.md`` has no weather section) — and the legacy
+``platform``/``state_uuid`` pair is not reproduced. ``PARALLEL_UPDATES`` is 0
+— read-only platform (``foundation.md`` §3, owner decision O2).
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
-from homeassistant.const import Platform
+from aioloxone import SessionEvent, WeatherEvent
+from aioloxone.controls.weather import ForecastEntry, WeatherCondition, WeatherServer, WeatherSnapshot
+from aioloxone.protocol.tables import WeatherTableEntry
+from aioloxone.structure import clean_unit, temperature_unit
+from homeassistant.components.weather import (
+    ATTR_CONDITION_CLOUDY,
+    ATTR_CONDITION_FOG,
+    ATTR_CONDITION_LIGHTNING_RAINY,
+    ATTR_CONDITION_PARTLYCLOUDY,
+    ATTR_CONDITION_POURING,
+    ATTR_CONDITION_RAINY,
+    ATTR_CONDITION_SNOWY,
+    ATTR_CONDITION_SNOWY_RAINY,
+    ATTR_CONDITION_SUNNY,
+    Forecast,
+    WeatherEntity,
+    WeatherEntityFeature,
+)
+from homeassistant.const import Platform, UnitOfPrecipitationDepth, UnitOfPressure
+from homeassistant.core import callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from . import platform_setup
+from . import platform_setup, unique_ids
+from .const import DOMAIN
+from .runtime import signal_connection
+from .units import classify_format, temperature
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from typing import Any
+
+    from aioloxone.structure import MsInfo
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.entity import Entity
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .registry import ControlSchema
@@ -23,11 +140,279 @@ if TYPE_CHECKING:
 #: read-only platform: no per-entity work to serialise (``foundation.md`` §3, owner decision O2).
 PARALLEL_UPDATES = 0
 
+#: The hub-level row is keyed on the presence of the ``weatherServer`` section
+#: and built by :func:`extra_entities`: the registry plans per control, and
+#: ``weatherServer`` is no control (``weather.md`` §1).
 SCHEMAS: tuple[ControlSchema, ...] = ()
+
+#: The two documented weather stream names (``weather.md`` §2 [D Structure File
+#: v17 p. 12-13]; the library's ``STREAM_NAMES``).
+STREAM_ACTUAL: Final = "actual"
+STREAM_FORECAST: Final = "forecast"
+
+#: The section's ``format`` keys Home Assistant needs a unit for, as documented
+#: [D Structure File v17 p. 12-13, ``LIB structure`` SR-3.6].
+FORMAT_TEMPERATURE: Final = "temperature"
+FORMAT_WIND_SPEED: Final = "windSpeed"
+FORMAT_BAROMETRIC_PRESSURE: Final = "barometricPressure"
+
+#: Home Assistant's forecast-type word for ``async_update_listeners``.
+FORECAST_HOURLY: Final = "hourly"
+
+#: The §4 attributes: what the weather entity cannot express and an automation
+#: plausibly wants. Nothing else is added to the shared set.
+ATTR_LAST_UPDATE: Final = "last_update"
+ATTR_WEATHER_TYPE: Final = "weather_type"
+ATTR_SOLAR_RADIATION: Final = "solar_radiation"
+
+#: The pressure tokens the platform can name in Home Assistant's own spelling.
+#: ``hPa`` is the unit the observed weather service reports [O capture
+#: 2026-10-18, R4 §2.11]; any other token is *no unit*, and a bare number would
+#: silently take the dashboard's default — a unit nobody read off the section.
+PRESSURE_UNITS: Final[Mapping[str, str]] = {"hpa": UnitOfPressure.HPA}
+
+#: The one integration-side condition table (``weather.md`` §3): the library's
+#: decoded condition → Home Assistant's condition word (this Home Assistant
+#: spells conditions as the ``ATTR_CONDITION_*`` strings). The Loxone ids
+#: behind it are the library's wire fact [D + O ``LC-A.12-8``]; this HA-wording column
+#: is [I] — which word the owner would choose for each id is ``LC-R.5a-14``.
+#: ``UNKNOWN`` is deliberately absent: an unknown id publishes no condition
+#: rather than an invented one (§3). ``clear-night`` is never emitted — the
+#: Miniserver says *clear*, not whether it is night.
+CONDITIONS: Final[Mapping[WeatherCondition, str]] = {
+    WeatherCondition.CLEAR_SKY: ATTR_CONDITION_SUNNY,
+    WeatherCondition.CLEAR: ATTR_CONDITION_SUNNY,
+    WeatherCondition.PARTLY_CLOUDY: ATTR_CONDITION_PARTLYCLOUDY,
+    WeatherCondition.HEAVY_CLOUD_COVER: ATTR_CONDITION_CLOUDY,
+    WeatherCondition.CLOUDY: ATTR_CONDITION_CLOUDY,
+    WeatherCondition.FOG: ATTR_CONDITION_FOG,
+    WeatherCondition.OVERCAST: ATTR_CONDITION_CLOUDY,
+    WeatherCondition.LIGHT_RAIN: ATTR_CONDITION_RAINY,
+    WeatherCondition.RAIN: ATTR_CONDITION_RAINY,
+    WeatherCondition.DRIZZLE: ATTR_CONDITION_RAINY,
+    WeatherCondition.LIGHT_SHOWER: ATTR_CONDITION_RAINY,
+    WeatherCondition.HEAVY_RAIN: ATTR_CONDITION_POURING,
+    WeatherCondition.HEAVY_RAIN_SHOWERS: ATTR_CONDITION_POURING,
+    WeatherCondition.HEAVY_FREEZING_RAIN: ATTR_CONDITION_POURING,
+    WeatherCondition.THUNDERSTORMS: ATTR_CONDITION_LIGHTNING_RAINY,
+    WeatherCondition.STRONG_THUNDERSTORMS: ATTR_CONDITION_LIGHTNING_RAINY,
+    WeatherCondition.SLEET: ATTR_CONDITION_SNOWY_RAINY,
+    WeatherCondition.LIGHT_SLEET: ATTR_CONDITION_SNOWY_RAINY,
+    WeatherCondition.SLEET_WET: ATTR_CONDITION_SNOWY_RAINY,
+    WeatherCondition.HEAVY_SLEET: ATTR_CONDITION_SNOWY_RAINY,
+    WeatherCondition.LIGHT_SLEET_SHOWERS: ATTR_CONDITION_SNOWY_RAINY,
+    WeatherCondition.HEAVY_SLEET_SHOWERS: ATTR_CONDITION_SNOWY_RAINY,
+    WeatherCondition.LIGHT_SNOW: ATTR_CONDITION_SNOWY,
+    WeatherCondition.SNOW: ATTR_CONDITION_SNOWY,
+    WeatherCondition.HEAVY_SNOW: ATTR_CONDITION_SNOWY,
+    WeatherCondition.LIGHT_SNOW_SHOWERS: ATTR_CONDITION_SNOWY,
+    WeatherCondition.HEAVY_SNOW_SHOWERS: ATTR_CONDITION_SNOWY,
+}
+
+
+def weather_condition(condition: WeatherCondition) -> str | None:
+    """Return Home Assistant's word for a decoded condition (``weather.md`` §3).
+
+    One table, no branches (:data:`CONDITIONS`). The library answers *unknown*
+    for ids 8/9, for ids a future firmware may invent and for values it cannot
+    read as an id at all; :func:`~aioloxone.controls.weather.WeatherCondition.from_type_id`
+    never guesses, and neither does this lookup — an unmapped condition
+    publishes ``None`` and the raw id stays the ``weather_type`` attribute (§3).
+    """
+    return CONDITIONS.get(condition)
+
+
+def _pressure_unit(lox_format: str | None, ms_info: MsInfo) -> str | None:
+    """Home Assistant's pressure unit for the section's ``barometricPressure`` format.
+
+    The shared whole-token rule of :mod:`.units` (``sensor.md`` §1: the unit is
+    the first token after the number, matched case-insensitively going in);
+    a format that is absent or carries a token outside :data:`PRESSURE_UNITS`
+    answers *no unit*, and the platform then publishes no pressure rather than
+    a bare number Home Assistant would read in the dashboard's own unit (§3).
+    """
+    if not lox_format:
+        return None
+    tokens = clean_unit(lox_format, temperature_unit(ms_info, lox_format)).split()
+    return PRESSURE_UNITS.get(tokens[0].lower()) if tokens else None
+
+
+class LoxoneWeather(WeatherEntity):
+    """The Miniserver's weather: current conditions and the 96-hour hourly forecast.
+
+    Subclass note: the card names ``LoxoneEntity`` as a base, but that base
+    binds an entity to one control (its ``__init__`` takes the ``Control``, the
+    registry plans per control, and the weather service has neither —
+    ``weather.md`` §1). Every delivered hub-level entity of this integration
+    (notifications sensor and event, hub diagnostics) is built the same way:
+    the hub device, the entry's one connection signal, subscriptions released
+    through ``async_on_remove``. This class follows that delivered shape.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "weather"
+    _attr_supported_features = WeatherEntityFeature.FORECAST_HOURLY
+    # §3 (E-85): the forecast's hourly intensity in l/m² reads as mm for the
+    # entry's hour; "mm/h" is a rate, not a depth, and Home Assistant refuses it.
+    _attr_native_precipitation_unit = UnitOfPrecipitationDepth.MILLIMETERS
+
+    def __init__(self, entry: LoxoneConfigEntry, unique_id: str, weather: WeatherServer) -> None:
+        """Bind the entity to the hub device and the typed ``weatherServer`` section."""
+        self._entry = entry
+        self._runtime = entry.runtime_data
+        self._weather = weather
+        self._attr_unique_id = unique_id
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, self._runtime.serial)})
+        formats = weather.formats
+        ms_info = self._runtime.structure.ms_info
+        # Units are decided once: they come from the section's own formats, and
+        # the section does not change while the entry is loaded (§3).
+        self._attr_native_temperature_unit = temperature(ms_info, formats.get(FORMAT_TEMPERATURE)).native_unit
+        self._lox_wind_unit = classify_format(formats.get(FORMAT_WIND_SPEED), ms_info).native_unit
+        if self._lox_wind_unit is not None:
+            self._attr_native_wind_speed_unit = self._lox_wind_unit
+        self._lox_pressure_unit = _pressure_unit(formats.get(FORMAT_BAROMETRIC_PRESSURE), ms_info)
+        if self._lox_pressure_unit is not None:
+            self._attr_native_pressure_unit = self._lox_pressure_unit
+        self._actual: WeatherSnapshot | None = None
+        self._forecast: WeatherSnapshot | None = None
+
+    @property
+    def available(self) -> bool:
+        """The entry's one connection signal (``foundation.md`` §3)."""
+        return super().available and self._runtime.connected
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any] | None:
+        """The three §4 attributes once an ``actual`` entry has arrived; nothing before."""
+        actual = self._actual
+        if actual is None or (first := actual.first) is None:
+            return None
+        return {
+            ATTR_LAST_UPDATE: actual.last_update,  # set whenever ``first`` is set
+            ATTR_WEATHER_TYPE: first.raw.weather_type,  # the raw id, so an automation can key on it
+            ATTR_SOLAR_RADIATION: first.raw.solar_radiation,
+        }
+
+    # --------------------------------------------------------------- lifecycle
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to the event stream; every handle is released by ``async_on_remove``.
+
+        There is nothing to seed from the snapshot: weather values never ride
+        the state tables (``weather.md`` §2), so the entity is unknown until
+        the first table arrives, and unknown is the honest state.
+        """
+        await super().async_added_to_hass()
+        self.async_on_remove(self._runtime.session.subscribe_events(self._on_event))
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, signal_connection(self._entry.entry_id), self._on_connection)
+        )
+
+    @callback
+    def _on_connection(self, _connected: bool) -> None:  # noqa: FBT001 - the dispatcher's positional payload
+        """Write the new availability: the entry's connection flipped (logged once by ``entry.py``)."""
+        self.async_write_ha_state()
+
+    @callback
+    def _on_event(self, event: SessionEvent) -> None:
+        """Take the two weather streams this section names; ignore everything else (§2)."""
+        if not isinstance(event, WeatherEvent):
+            return
+        snapshot = self._weather.snapshot(
+            WeatherTableEntry(uuid=event.uuid, last_update=event.last_update, forecasts=event.entries)
+        )
+        if snapshot.kind == STREAM_ACTUAL:
+            self._apply_actual(snapshot)
+        elif snapshot.kind == STREAM_FORECAST:
+            self._apply_forecast(snapshot)
+
+    @callback
+    def _apply_actual(self, snapshot: WeatherSnapshot) -> None:
+        """Replace the current conditions wholesale; write only when something changed (§2)."""
+        if snapshot == self._actual:
+            return
+        self._actual = snapshot
+        first = snapshot.first
+        raw = None if first is None else first.raw
+        self._attr_native_temperature = None if raw is None else raw.temperature
+        self._attr_native_apparent_temperature = None if raw is None else raw.perceived_temperature
+        self._attr_native_dew_point = None if raw is None else raw.dew_point
+        self._attr_humidity = None if raw is None else float(raw.relative_humidity)
+        # §3: no current precipitation — the entry value is a rate and
+        # precipitation on the entity is an amount, spelled only on forecast
+        # entries; the intensity belongs to those.
+        self._attr_native_pressure = None if raw is None or self._lox_pressure_unit is None else raw.barometric_pressure
+        self._attr_native_wind_speed = None if raw is None or self._lox_wind_unit is None else raw.wind_speed
+        # [I] degrees, not a cardinal string — ``LC-R.5a-14``; a conversion
+        # would happen in one helper, and the decoder already types the field.
+        self._attr_wind_bearing = None if raw is None else raw.wind_direction
+        self._attr_condition = None if first is None else weather_condition(first.condition)
+        self.async_write_ha_state()
+
+    @callback
+    def _apply_forecast(self, snapshot: WeatherSnapshot) -> None:
+        """Replace the forecast wholesale and push it to the forecast listeners (§2)."""
+        if snapshot == self._forecast:
+            return
+        self._forecast = snapshot
+        self.async_write_ha_state()
+        # §2: the forecast rides ``async_update_listeners`` so a forecast card
+        # refreshes without a poll; the call is a no-op while nothing listens.
+        self._entry.async_create_background_task(
+            self.hass,
+            self.async_update_listeners((FORECAST_HOURLY,)),
+            name=f"{DOMAIN} weather forecast push {self._attr_unique_id}",
+        )
+
+    # ---------------------------------------------------------------- reading
+
+    async def async_forecast_hourly(self) -> list[Forecast] | None:
+        """Return the 96-hour hourly forecast (§3); ``None`` until the first forecast table."""
+        if self._forecast is None:
+            return None
+        return [self._forecast_entry(entry) for entry in self._forecast.entries]
+
+    def _forecast_entry(self, entry: ForecastEntry) -> Forecast:
+        """One decoded table entry as one hourly forecast entry (``weather.md`` §2/§3)."""
+        raw = entry.raw
+        # The datetime is the library's, isoformat() only — this platform never
+        # converts a timestamp; the open epoch question is library ``LC-A.12-5``
+        # and the flip is the library's helper alone (§2).
+        forecast = Forecast(
+            datetime=entry.time.isoformat(),
+            condition=weather_condition(entry.condition),
+            native_temperature=raw.temperature,
+            native_apparent_temperature=raw.perceived_temperature,
+            native_dew_point=raw.dew_point,
+            humidity=float(raw.relative_humidity),
+            wind_bearing=raw.wind_direction,
+            # §3 (E-85): l/m²·h read as millimetres for the entry's hour.
+            native_precipitation=raw.precipitation,
+        )
+        # Same rule as the current conditions: a quantity without a unit the
+        # section names is left out rather than shown in a default unit (§3).
+        if self._lox_pressure_unit is not None:
+            forecast["native_pressure"] = raw.barometric_pressure
+        if self._lox_wind_unit is not None:
+            forecast["native_wind_speed"] = raw.wind_speed
+        return forecast
+
+
+def extra_entities(entry: LoxoneConfigEntry) -> list[Entity]:
+    """Build the weather entity when the structure carries a ``weatherServer`` section (``weather.md`` §1)."""
+    runtime = entry.runtime_data
+    weather = WeatherServer.from_info(runtime.structure.weather_server)
+    serial = runtime.serial
+    if weather is None or not serial:  # no section is no subscription (§1); the id is serial-bearing (§3)
+        return []
+    return [LoxoneWeather(entry, unique_ids.new_id(serial, "-loxone_weather", unique_ids.HUB), weather)]
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: LoxoneConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    """Build this platform's entities from the registry."""
+    """Build this platform's entities from the registry, then the hub weather entity."""
     await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.WEATHER)
+    async_add_entities(extra_entities(entry))
