@@ -184,7 +184,10 @@ def test_built_shapes_round_trip_through_the_reader(legacy_storage: dict[str, An
     devices = legacy_storage["core.device_registry"]["data"]["devices"]
     hub = next(device for device in devices if device["model"] == "Miniserver")
     assert shapes["options"] <= set(entry["options"])
-    assert shapes["data"] == set(entry["data"]) or shapes["data"] <= set(entry["data"])
+    # exact, not a subset check: the v4 and smartmacherei rows state data == {}
+    # (storage-layout.md SS1), and the v5 row names its full key set; a subset
+    # comparison passes for any superset and is vacuous against the empty cases.
+    assert set(entry["data"]) == shapes["data"]
     assert ("unique_id" in entry) is shapes["has_unique_id_key"]
     assert hub["identifiers"] == [["loxone", "504F94000001"]]
 
