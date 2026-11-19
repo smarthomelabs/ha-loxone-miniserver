@@ -112,8 +112,11 @@ table accepted; d7 unmapped units guessed metric; d8 new forecast not pushed
 to listeners; d9 availability blind to the connection; d10 entity built even
 without the section; d11 wrong unique id; d12 the code requires the `actual`
 table before the forecast. Two proofs were initially vacuous and were fixed,
-not waved through: d4 first relabelled a value HA does not read (HA 2026.11
-removed the current-conditions precipitation attribute entirely), and d6 first
+not waved through: d4 first relabelled a value HA does not read (Home
+Assistant's `WeatherEntity` has no current-conditions precipitation field at
+all — in the pinned 2026.11.0 precipitation is spelled only on the forecast
+entries, `homeassistant/components/weather/entity.py`; nothing was "removed in
+2026.11"), and d6 first
 used `async_block_till_done` where delivery order is not controllable — it was
 rewritten onto an ordered-socket barrier. `test_snapshot` is proven through
 d4/d11, which change what it renders.
@@ -172,12 +175,15 @@ answer would change. No diagnostics involvement, per the card.
    precedent, including blanking `weather.SCHEMAS` in `dummy.install()` and
    adding it to the `test_registry.py` sum.
 3. **No current-conditions precipitation anywhere.** The spec rule "leave the
-   current value unset" materialised stronger than expected: HA 2026.11
-   removed the current-conditions precipitation attribute entirely, so the
-   code could not set it even if it wanted to. The docstring, CHANGELOG and
-   `docs/integration.md` say precipitation "is spelled only on forecast
-   entries", and the no-carry-over rule is pinned by an assertion that the
-   attribute is absent from the state.
+   current value unset" is enforced by the platform and pinned by an assertion
+   that the attribute is absent from the state. It is also *unavoidable*: Home
+   Assistant's `WeatherEntity` has no current-conditions precipitation field at
+   all — in the pinned 2026.11.0 precipitation appears only as `Forecast` keys
+   and `precipitation_unit` (`homeassistant/components/weather/entity.py`), in
+   every version present locally. Nothing was "removed in 2026.11"; the entity
+   publishes none because the field does not exist. The docstring, CHANGELOG
+   and `docs/integration.md` say precipitation is spelled only on forecast
+   entries.
 4. **`PRESSURE_UNITS` lives in `weather.py`.** `units.py` is off-limits for
    this package; hPa needed a home, so the weather platform owns its one-unit
    map. If a later package needs the same, it should move to `units.py` there.

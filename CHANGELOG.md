@@ -631,7 +631,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   forecast reads its l/m²·h intensity as millimetres for the entry's hour
   (E-85), and the current conditions deliberately carry no precipitation —
   precipitation on a weather entity is an amount of water in mm, not a rate,
-  and Home Assistant 2026.11 spells it only on the forecast entries.
+  and the Home Assistant weather entity has no current-conditions precipitation
+  field: it spells precipitation only on the forecast entries.
   `last_update`, `weather_type` and `solar_radiation` ride as attributes,
   the entity is *unknown* until the first table arrives and *unavailable*
   while the connection is down, and no command is offered: the weather

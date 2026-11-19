@@ -69,10 +69,15 @@ out-of-scope finding, so no name here reads a field id as a quantity.
 intensity in l/m²·h [D CW16 p. 23] and an entry covers one hour [D p. 13], so
 the hourly forecast's ``native_precipitation`` is that number read as
 **millimetres for the entry's hour** with ``precipitation_unit = mm``
-(1 l/m² = 1 mm of depth). There is **no current precipitation**: the entry
-value is a rate and precipitation on a weather entity is an amount of water —
-this Home Assistant spells it only on forecast entries — and the platform
-publishes no current value and no relabelled intensity (§3).
+(1 l/m² = 1 mm of depth — the unit follows from the documented quantity and the
+documented hourly period, not from an assumed-metric reading of the
+``precipitation`` format token). There is **no current precipitation**: the
+entry value is a rate, precipitation on a weather entity is an amount of water
+in mm, and Home Assistant's weather entity has no current-conditions
+precipitation field at all — in the pinned 2026.11.0 precipitation is spelled
+only on the forecast entries (``Forecast`` keys,
+``homeassistant/components/weather/entity.py``) — so the platform publishes no
+current value and no relabelled intensity (§3).
 
 **Condition comes from the numeric weather-type id, never the localised
 text** (§3): ``weatherTypeTexts`` are in the *project's* language, so matching
