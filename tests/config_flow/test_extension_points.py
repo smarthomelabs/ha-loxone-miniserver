@@ -60,12 +60,15 @@ async def test_user_step_is_a_menu_with_a_takeover(hass: HomeAssistant, loxone_h
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
-async def test_takeover_select_is_left_to_wp_c2(hass: HomeAssistant) -> None:
-    """The mixin's ``takeover_select`` step is a stub that WP-C.2 fills."""
+async def test_takeover_select_without_stored_entries_aborts(hass: HomeAssistant) -> None:
+    """The C.2 select step: the menu offers it, and with nothing stored it aborts instead of an empty pick."""
     with patch.object(LoxoneConfigFlow, "_takeover_available", return_value=True):
         result = await start_user(hass)
-        with pytest.raises(NotImplementedError):
-            await submit(hass, result["flow_id"], {"next_step_id": "takeover_select"})
+        assert result["type"] is FlowResultType.MENU
+        result = await submit(hass, result["flow_id"], {"next_step_id": "takeover_select"})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "legacy_entry_missing"
 
 
 async def test_an_entry_that_is_not_loaded_offers_no_subentry_type(hass: HomeAssistant) -> None:

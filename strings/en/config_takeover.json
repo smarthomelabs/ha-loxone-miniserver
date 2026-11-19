@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "takeover_select": {
+        "title": "Take over an existing Loxone configuration",
+        "description": "Choose the existing Loxone configuration to take over. Home Assistant reads the address, user name and password stored by the old integration; it never copies the old session token.",
+        "data": {
+          "legacy_entry": "Existing configuration"
+        },
+        "data_description": {
+          "legacy_entry": "Each choice shows the stored title, the address and the distribution that wrote the configuration. A configuration that was already taken over is greyed out."
+        }
+      },
+      "takeover_confirm": {
+        "title": "Take over {title}",
+        "description": "Home Assistant has logged in to {host} with the stored credentials to confirm them and will now create a new Loxone Miniserver entry. The old configuration ({variant}) is disabled, not removed, so the takeover can be undone while it exists; its {entities} entities on {devices} devices stay registered in the meantime. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}."
+      },
+      "takeover_credentials": {
+        "title": "Enter the credentials again",
+        "description": "The Miniserver at {host} refused the credentials stored by the old configuration ({title}). Enter the Miniserver user and password the new entry should use.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "password": "The password of that Miniserver user."
+        }
+      },
+      "takeover_merge": {
+        "title": "Merge into the existing entry",
+        "description": "A Loxone Miniserver entry for this Miniserver already exists: {entry_title}. Continuing does not create a second entry: it records this takeover on that entry, disables the old configuration ({variant} at {host}, {entities} entities on {devices} devices) without removing it, and reloads the entry. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}."
+      }
+    },
+    "abort": {
+      "legacy_entry_missing": "The old Loxone configuration is no longer stored - it was removed while this flow was open. Nothing was changed.",
+      "legacy_entry_loaded_elsewhere": "This old Loxone configuration is already recorded as taken over by another Loxone Miniserver entry. Nothing was changed."
+    }
+  }
+}
