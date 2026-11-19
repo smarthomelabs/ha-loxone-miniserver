@@ -712,11 +712,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   schema for is no longer dropped in silence: each one gets one **diagnostic
   sensor, disabled by default**, on its own device, whose state is the Loxone
   type and whose attributes list the control's state *names* and never its
-  values, under the frozen unique id `<uuidAction>-unsupported`. An unknown
-  type raises no repair issue — it goes to the entry's diagnostics (a count and
-  a copyable, redacted, shape-only structure snippet per type, redacted through
-  the library's one redaction hook) plus one debug log line, so a precise "new
-  control type" request can be filed. A control of a *known* type whose own
+  values, under the frozen unique id `<uuidAction>-unsupported`. An unknown type
+  raises no repair issue: for now it leaves **one debug log line per type**
+  naming the type and its state names, so it surfaces in the log and a precise
+  "new control type" request can be filed. (The entry's *diagnostics download*
+  will list these types when WP-B.29 adds it; that export does not exist yet.)
+  A control of a *known* type whose own
   instance builds nothing — an empty `Radio`, a `WindowMonitor` whose entity is
   its contact list — is a supported control and grows no such sensor: the
   listing is by type, not by instance. A new **Controls to import** step in the

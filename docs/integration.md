@@ -26,10 +26,11 @@ a single diagnostic sensor, **disabled by default**, on its own device: its
 state is the Loxone type name, its attributes list the control's state names,
 and its entity name reads "Unsupported `<Type>`". Nothing is enabled or
 subscribed until you turn the sensor on, and an unknown type never raises a
-repair issue. The integration's **diagnostics download** lists each unsupported
-type with a count and a copyable, redacted structure snippet (type, state names
-and the shape of its settings — never your names, rooms or values), so you can
-paste it into a "new control type" request.
+repair issue; for now the only trace is one debug log line per type in the Home
+Assistant log. A copyable, redacted structure snippet per type (type, state
+names and the shape of its settings — never your names, rooms or values) is
+ready for the entry's **diagnostics download**, which WP-B.29 will add; that
+download does not exist yet.
 
 A control that is *not shown in Loxone Config* (an empty type, the "do not
 visualise" flag) is ignored entirely: no sensor, no device.

@@ -11,9 +11,9 @@ entities and **9** are unsupported.
 A control whose type string the library does not register at all — a block
 newer than this integration — is treated exactly like an unsupported type
 (R4 §3.8: stay tolerant of unknown types): it never breaks setup and it
-joins the same diagnostic sensor and diagnostics listing. A control with an
-empty type is *do not visualise* [D Structure File v17 p. 15] and is ignored
-silently.
+joins the same diagnostic sensor and the same per-type debug line. A control
+with an empty type is *do not visualise* [D Structure File v17 p. 15] and is
+ignored silently.
 
 ## Supported
 
@@ -73,10 +73,10 @@ No entity row applies to these types. Importing one adds nothing until you
 ask: each such control appears on its own device as **one diagnostic sensor,
 disabled by default**, whose state is the Loxone type and whose attributes
 list its state names (unique id `<uuidAction>-unsupported`,
-`sensor.md` §8.1); the entry's diagnostics carry a count and a copyable,
-redacted shape snippet per type so you can file a precise "new control
-type" request. Selective import (Configuration → this integration →
-*Controls to import*) can exclude them entirely.
+`sensor.md` §8.1); the Home Assistant log carries one debug line per type,
+and the entry's diagnostics download (WP-B.29, not yet shipped) will carry a
+count and a snippet per type. Selective import (Configuration → this
+integration → *Controls to import*) can exclude them entirely.
 
 | Loxone type | Home Assistant platforms | Entities | Since | Open live checks | Notes |
 |---|---|---|---|---|---|

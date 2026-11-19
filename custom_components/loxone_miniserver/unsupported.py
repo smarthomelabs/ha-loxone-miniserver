@@ -17,15 +17,15 @@ never lists one either.
 
 **No repair issue** (WP-B.26 card goal 2, ``services-and-events.md`` §4: repairs are
 for user-fixable problems, and an unknown block is the vendor's, not the owner's).
-Unknown types go to **diagnostics plus one debug log line per type**:
-:func:`async_update_unsupported_debug` logs one debug line per unsupported type and
-returns the diagnostics section — per type the control count, its state names and a
-copyable **redacted structure snippet** (:func:`structure_snippet`) a user can paste
-into a "new control type" request. WP-B.29 owns the diagnostics export; it calls this
-function. The snippet carries **shape only** — type, state names and, per details key,
-the JSON value type — and passes through the library's one redaction rule set
-(``aioloxone.redaction``, CG-G10-9/CG-F12-9) on the way out; this module keeps no
-redaction list of its own.
+The only user-facing trace **today** is **one debug log line per type**:
+:func:`async_update_unsupported_debug` logs that line and returns the **diagnostics
+section** — per type the control count, its state names and a copyable **redacted
+structure snippet** (:func:`structure_snippet`). WP-B.29 owns the diagnostics export
+and will call this function and embed the section; until it ships the section is
+consumed by the tests only. The snippet carries **shape only** — type, state names
+and, per details key, the JSON value type — and passes through the library's one
+redaction rule set (``aioloxone.redaction``, CG-G10-9/CG-F12-9) on the way out;
+this module keeps no redaction list of its own.
 
 Like ``value_links.py`` (its ``SCHEMAS`` note), **no registry row is added**: a row is
 chosen by control type, and "unsupported" is exactly *no* row for the type — a row
@@ -171,9 +171,10 @@ def structure_snippet(control: Control) -> str:
     """Return a copyable, redacted **shape-only** description of one control.
 
     JSON with the type string, the sorted state names and the details tree reduced to
-    value types — no names, rooms, uuids, serials or values (card goal 2: a user pastes
-    this into a "new control type" issue). The payload passes through the library's one
-    redaction rule set (``aioloxone.redaction``, the CG-F12-9 gate), which is the only
+    value types — no names, rooms, uuids, serials or values (card goal 2: this is what
+    the user will paste out of the diagnostics export into a "new control type" issue).
+    The payload passes through the library's one redaction rule set
+    (``aioloxone.redaction``, the CG-F12-9 gate), which is the only
     redactor this module knows; ``redacted_payload`` drops any field the library marks
     and refuses raw blocks by name, so the shape keys avoid the reserved ``details``
     name and carry the same content under ``detail_shape``.
@@ -195,13 +196,14 @@ def _group_by_type(controls: list[Control]) -> dict[str, list[Control]]:
 
 
 def async_update_unsupported_debug(structure: Structure) -> dict[str, Any]:
-    """Log one debug line per unsupported type and return the diagnostics section.
+    """Log one debug line per unsupported type and return the section the diagnostics export will embed.
 
     "Unsupported types go to diagnostics plus one debug log line per type" (card goal
     2); the debug-only level keeps an old firmware with exotic blocks out of the
-    warning channel (R4 §3.8: tolerate unknown types, never crash). WP-B.29's
-    diagnostics export calls this function and embeds the returned section; ``entry.py``
-    calls it once per setup. The grouping is recomputed from ``structure`` so the
+    warning channel (R4 §3.8: tolerate unknown types, never crash). ``entry.py`` calls
+    this once per setup for the log lines. WP-B.29's diagnostics export embeds the
+    returned section; until it ships, the tests (``tests/unsupported``) are what
+    consume the return value. The grouping is recomputed from ``structure`` so the
     export works without the entry's plan.
     """
     from .registry import type_unsupported_controls  # noqa: PLC0415 - the registry <-> sensor ring
@@ -216,7 +218,7 @@ def async_update_unsupported_debug(structure: Structure) -> dict[str, Any]:
         }
         _LOGGER.debug(
             "Unsupported control type %r: %d visualised control(s) build no entities; "
-            "the entry diagnostics carry a copyable snippet",
+            "the WP-B.29 diagnostics export will carry a copyable snippet per type",
             control_type,
             len(controls),
         )

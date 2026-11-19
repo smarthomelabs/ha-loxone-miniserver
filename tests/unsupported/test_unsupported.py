@@ -13,8 +13,8 @@ fixture house plus ``tests/fixtures/controls/B.26.json`` —
 Rules under test (WP-B.26 card goals 1 and 2, ``sensor.md`` §8.1): one **disabled**
 diagnostic sensor per unsupported control **on the control's own device**, unique
 id ``<uuidAction>-unsupported``, state = the Loxone type, attributes listing the
-state **names**; one debug line per type; the diagnostics section carrying counts
-and copyable redacted snippets; **no repair issue**.
+state **names**; one debug line per type; the section the WP-B.29 diagnostics export
+will embed carrying counts and copyable redacted snippets; **no repair issue**.
 """
 
 from __future__ import annotations
@@ -168,8 +168,8 @@ async def test_one_debug_line_per_type_and_no_repair_issue(
     assert [issue for (issue_domain, _), issue in ir.async_get(hass).issues.items() if issue_domain == DOMAIN] == []
 
 
-async def test_the_diagnostics_section_lists_types_with_counts_and_snippets(structure: Structure) -> None:
-    """The section WP-B.29's diagnostics export embeds: per type a count, the states, a snippet."""
+async def test_the_debug_section_lists_types_with_counts_and_snippets(structure: Structure) -> None:
+    """The section the WP-B.29 diagnostics export will embed: per type a count, the states, a snippet."""
     section = unsupported.async_update_unsupported_debug(structure)
 
     assert section["total"] == 2
