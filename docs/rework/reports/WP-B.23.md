@@ -187,20 +187,34 @@ answer would change. No diagnostics involvement, per the card.
 4. **`PRESSURE_UNITS` lives in `weather.py`.** `units.py` is off-limits for
    this package; hPa needed a home, so the weather platform owns its one-unit
    map. If a later package needs the same, it should move to `units.py` there.
-5. **`weatherFieldTypes` field ids are never read — finding, not deviation.**
-   The spec's "explicit field `unit` outranks its format string" assumes a
-   field id → quantity table, and **no document specifies one** (the section
-   lists 22 typed fields without binding ids to quantities). The code
-   therefore maps *unit tokens*, not field ids, and never guesses a quantity
-   from an id. Recorded here as an out-of-scope finding for `LC-B.23-1` /
-   `LC-R.5a-14` to settle from a real capture.
+5. **`weatherFieldTypes` field ids are never read — an owner question, not a silent
+   choice.** `weather.md` §3's unit table says the source is "the service's `format`
+   list and `weatherFieldTypes`, where an explicit field `unit` outranks its format
+   string [D] p. 13 (`LIB structure` SR-3.6)". **That rule cannot be implemented
+   as written**: no document maps a `weatherFieldTypes` field id to a table column
+   (the section lists 22 typed fields without binding ids to quantities; the
+   library itself calls the field types "labelling material, never a decoding
+   input"), so the code maps *unit tokens from the five documented format keys*
+   and never guesses a quantity from an id. The same missing map is why
+   `solar_radiation` is published as a bare number: `weather.md` §4 wants "the
+   unit its field carries, W/m² when the field says so", but which field that is
+   cannot be bound to the table's value. **Owner question (needs an answer, spec
+   owner):** should `weather.md` drop the field-unit precedence rule and the
+   field-carried-unit claim, or name the id→column table? `LC-B.23-1` step 4 asks
+   the owner to record, read-only, which `weatherFieldTypes` entries carry a
+   `unit` and what the text says (including the solar-radiation field), so the
+   decision can be taken from the real project.
 6. **The library commit subject was rewrapped** (`testing:` → `test(testing):`)
    to keep the `type(scope):` rule; the amend changed only the subject.
 
-Nothing needs an owner decision before merge. After merge the owner runs
-`LC-B.23-1` (§4). The coordinator's part: merge `test/fake-push-weather`
-(`16e39d4`) into library `main`, re-detach this package's library worktree,
-re-run `scripts/check-aioloxone-ref.sh` — it should then pass.
+**Two items need an owner or spec-owner decision** (deviation 5's field-unit
+precedence question above, and the hub-entity shared-attribute conflict,
+deviation 7): neither blocks merge — the code does the only implementable thing
+and records the question — but both need an answer before `weather.md` can be
+called settled. After merge the owner runs `LC-B.23-1` (§4), whose step 4 now
+collects the field-unit list deviation 5 needs. The coordinator's part is done:
+`test/fake-push-weather` (`16e39d4`) is merged on library `main` (`b9b5ac2`) and
+the ref gate passes on the re-detached worktree.
 
 ## 6. Notes for dependents
 

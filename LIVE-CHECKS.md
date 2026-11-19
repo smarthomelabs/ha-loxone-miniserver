@@ -3047,6 +3047,17 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
       integration's own outgoing `sent …` commands — weather tables arrive
       pushed and their values are never logged — so it proves nothing polls
       the weather service, and nothing else.
+  4. Weather-service field units (read-only, answered from the Loxone project
+      — nothing in Home Assistant shows this): in the project's weather
+      service configuration, record for each `weatherFieldTypes` entry its id,
+      whether it carries a `unit` and what that unit text says; include
+      whether the field behind solar radiation declares `W/m²` (`weather.md`
+      §4 spells the attribute's unit "when the field says so"). `WP-B.23`
+      report §5 files the owner question this answers: `weather.md` §3 says an
+      explicit field `unit` outranks the format string, but no document maps a
+      field id to a table column, so the code reads only format tokens.
+      Record the list (id → unit text) in this entry's Result; no structure
+      file or capture leaves the house.
 - **Pass:** every id seen maps to a word the owner would have chosen, the
   bearing is degrees, the rows are hourly and land on the right clock.
 - **Fail:** a wrong condition word → correct the one `CONDITIONS` table entry

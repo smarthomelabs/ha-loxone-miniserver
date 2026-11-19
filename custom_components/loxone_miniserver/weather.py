@@ -62,8 +62,10 @@ on one row of the same unit source, and the section documents no format key of
 its own for either. The per-field ``weatherFieldTypes`` entries ride in the
 library's snapshot as labelling material; the id→quantity table that would let
 an explicit field unit outrank the format string is specified nowhere [O capture
-2026-10-18 records 22 typed fields, not their meaning] and is filed as an
-out-of-scope finding, so no name here reads a field id as a quantity.
+2026-10-18 records 22 typed fields, not their meaning], so it is filed as an
+owner question (``WP-B.23`` report §5) and asked of the owner as the
+field-units step of ``LC-B.23-1`` — no name here reads a field id as a
+quantity.
 
 **Precipitation is a forecast field only** (§3, E-85): the entry value is an
 intensity in l/m²·h [D CW16 p. 23] and an entry covers one hour [D p. 13], so
@@ -102,10 +104,14 @@ platform never converts a timestamp, and ``last_update`` is published as the
 library delivered it (§2).
 
 Attributes beyond the shared ones are the three §4 names — ``last_update``,
-``weather_type``, ``solar_radiation`` (the weather entity has no irradiance
-field; [D] the field carries W/m² when its field type says so; no follow-up
-sensor, ``sensor.md`` has no weather section) — and the legacy
-``platform``/``state_uuid`` pair is not reproduced. ``PARALLEL_UPDATES`` is 0
+``weather_type``, ``solar_radiation`` — published as the table's own numbers.
+``solar_radiation`` is a bare number: the weather entity has no irradiance
+field, and with no field id→column table (§3) the unit the field type may
+carry cannot be bound to the table's value — "[D] the field carries W/m² when
+its field type says so" is exactly the question ``LC-B.23-1`` step 4 asks the
+owner to record, and until then no unit is attached (§4). No follow-up sensor:
+``sensor.md`` has no weather section. The legacy ``platform``/``state_uuid``
+pair is not reproduced. ``PARALLEL_UPDATES`` is 0
 — read-only platform (``foundation.md`` §3, owner decision O2).
 """
 
