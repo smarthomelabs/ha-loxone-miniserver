@@ -681,8 +681,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    one validated command to one control and returns the reply's LL `Code` as an
    optional response, and `send_secured_command` (was
    `loxone.event_secured_websocket_command`) rides the library's secured path
-   so a visualisation password reaches only the socket and never a log line, a
-   `repr` or an error message. Both are admin-only, take exactly one target
+   and this integration never logs, echoes or stores the visualisation
+   password — Home Assistant's own debug log and `call_service` event still
+   carry call data, so the docs point the password into `secrets.yaml`. Both
+   are admin-only, take exactly one target
    (a uuid, a device, an entity, or the legacy `device` field, whose old
    spelling now raises a rename repair), and refuse — without sending anything
    the Miniserver might silently ignore — an unknown uuid, a control that is

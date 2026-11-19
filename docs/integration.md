@@ -224,9 +224,15 @@ actions:
 
 The same, for a control the project marks *secured*: it additionally takes the
 visualisation password as `code` and sends the command over the secured path.
-Admin-only. The password is used for that one command only — it appears in no
-log line and nowhere else, and a wrong password fails with its own readable
-error. A secured control *refuses* the plain `send_command`; it has to be
+Admin-only. This integration never logs, echoes or stores the password — it is
+used for that one command and appears in nothing this integration writes; a
+wrong password fails with its own readable error. Home Assistant itself is
+less quiet: a call that fails validation is debug-logged with its data, and
+every accepted call is fired on the event bus with its data (traces and
+`event_log`-style recorders keep what the bus sees). Put the password in
+`secrets.yaml` and reference it with `!secret`, and exclude the action from
+your recorder and automation traces if you want it kept out of stored data.
+A secured control *refuses* the plain `send_command`; it has to be
 driven through this action.
 
 ```yaml
