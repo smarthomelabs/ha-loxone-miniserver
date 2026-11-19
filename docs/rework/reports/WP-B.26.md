@@ -72,8 +72,12 @@ block:
 | `~/Library/Caches/pyloxone/pytest-ha2026.9` | skipped: below floor (hacs.json floor is 2026.11.0) |
 | `~/Library/Caches/pyloxone/pytest-ha2026.11b` | not run — the 0.1.3-beta plugin wrapper exits with no output on HA 2026.11 (known gap, `docs/development.md`); CI's beta row installs for real |
 
-The `selective.py` 91.85 % is 3 uncovered branch lines (defensive `None`
-room/type paths); every flow file stays at the enforced 100 %.
+`selective.py` stands at 94.70 % (98/98 statements): round 1's two uncovered
+lines were the `planned_rows` helper — dead code with no caller (grep across
+`custom_components`, `tests` and `scripts` found only its definition),
+removed in round 2 (`20f2da2`); what remains are seven partial branches, the
+defensive `room is not None` / `control.type` guards inside `preview`. Every
+flow file stays at the enforced 100 %.
 
 ## 3. Non-vacuity
 
@@ -244,3 +248,32 @@ and what became of each type):
 Daytimer arithmetic on the page: unsupported 13 → **9**, supported 43 → **47**
 (41 building + 6 building none: `EnergyManager`, `EnergyFlowMonitor` and the
 four daytimers).
+
+Round-2 cleanup beyond the items: `selective.planned_rows` (added by `82d2c77`,
+never called by anything — `20f2da2`).
+
+### Final verification (every command foreground, final code tree `20f2da2`)
+
+The commit below changes only this report text; all commands ran on the tree
+of `20f2da2` afterwards. Last line of each, as printed:
+
+| Command | Last line |
+| --- | --- |
+| `uv sync --frozen` | `Checked 135 packages in 3ms` |
+| `uv run --frozen pytest -q` | `1458 passed, 10 skipped, 7 warnings in 233.78s (0:03:53)` (`452 snapshots passed`) |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `132 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 133 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 48 modules.` (`options_flow.py 100.00 79/79`, `registry.py 100.00 55/55`, `unsupported.py 97.28 113/115`, `selective.py 94.70 98/98`) |
+| `uv run --frozen prek run --all-files` | 18 hooks `Passed`, none failed |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/wt/B.26/aioloxone at b9b5ac2a… == …/github/aioloxone@main` |
+| `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `1458 passed, 10 skipped, 8 warnings in 231.07s (0:03:51)` (`452 snapshots passed`, HA 2026.11.0 floor, aioloxone from source) |
+| `~/Library/Caches/pyloxone/pytest-ha2026.9` | not run — below the hacs.json floor (2026.11.0) |
+| `PYTHONPATH=… ~/Library/Caches/pyloxone/pytest-ha2026.11b` | not run — that owner venv cannot collect this suite: `ModuleNotFoundError: No module named 'turbojpeg'` (env gap, unchanged known item; CI's beta row installs for real) |
+
+Round 1 gained 11 tests (1447 → 1458): 3 spec-consumed-type, 3 stored-decision
+flow, 1 snippet key-filter, 1 real sub-control, 1 preview-options, 3 docs-page
+(net of the replaced tautology).
