@@ -1,0 +1,109 @@
+"""The entry-scoped structure cache behind the library's ``structure_store`` seam (WP-B.25).
+
+``data/LoxAPP3.json`` is fetched once per marker, not once per boot [D R04 §2.4
+step 5; library contract §StructureStore, CG-F12-7]: a restart whose
+``LoxAPPversion3`` answer has not moved is answered from the cache; a moved
+marker, an unreadable cache and a removed entry each do the documented
+opposite. Every test drives ``harness.sent`` — what actually left Home Assistant
+on the wire — not an internal call count.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+from custom_components.loxone_miniserver import structure_cache
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from tests.dynamic.conftest import downloads
+
+if TYPE_CHECKING:
+    from aioloxone.testing import MiniserverHarness
+    from pytest_homeassistant.common import MockConfigEntry
+
+pytestmark = pytest.mark.usefixtures("dummy_registry")
+
+
+async def _reload(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Unload and set the entry up again — the restart path without losing the fake."""
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_a_restart_with_an_unchanged_marker_skips_the_download(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """CG-F12-7: the second connect compares the marker and never asks for the file again."""
+    assert downloads(loxone_harness) == 1  # the first connect downloaded and cached it
+
+    await _reload(hass, loaded)
+
+    assert downloads(loxone_harness) == 1
+    assert loaded.runtime_data.structure.last_modified == "2026-01-01 00:00:00"
+
+
+async def test_a_moved_marker_downloads_and_re_reads(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The marker moved: the file is fetched, applied and stored under the new marker."""
+    loxone_harness.fake.set_last_modified("2026-07-07 07:07:07")
+
+    await _reload(hass, loaded)
+
+    assert downloads(loxone_harness) == 2
+    assert loaded.runtime_data.structure.last_modified == "2026-07-07 07:07:07"
+    record = await _cache_record(hass, loaded)
+    assert record["last_modified"] == "2026-07-07 07:07:07"
+
+
+async def _cache_record(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, object]:
+    """The entry's structure-cache record; the premise is that a well-shaped one exists."""
+    store: Store[dict[str, object]] = Store(
+        hass, structure_cache.STRUCTURE_STORE_VERSION, structure_cache.structure_store_key(entry.entry_id)
+    )
+    record = await store.async_load()
+    assert record is not None
+    return record
+
+
+async def test_an_unreadable_cache_falls_back_to_the_download(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A store that does not hold the documented shape reads as empty: the pass re-downloads."""
+    store: Store[dict[str, object]] = Store(
+        hass, structure_cache.STRUCTURE_STORE_VERSION, structure_cache.structure_store_key(loaded.entry_id)
+    )
+    await store.async_save({"junk": True})  # an interrupted write, a foreign file
+
+    await _reload(hass, loaded)
+
+    assert downloads(loxone_harness) == 2
+    record = await _cache_record(hass, loaded)
+    assert record["last_modified"] == "2026-01-01 00:00:00"  # rewritten well again
+
+
+async def test_removing_the_entry_drops_the_cache_for_good(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """``async_remove_entry`` deletes the store and the kill-token pass may not write it back."""
+    store: Store[dict[str, object]] = Store(
+        hass, structure_cache.STRUCTURE_STORE_VERSION, structure_cache.structure_store_key(loaded.entry_id)
+    )
+    assert await store.async_load() is not None  # the premise: there is a cache to lose
+
+    await hass.config_entries.async_remove(loaded.entry_id)
+    await hass.async_block_till_done()
+
+    assert await store.async_load() is None

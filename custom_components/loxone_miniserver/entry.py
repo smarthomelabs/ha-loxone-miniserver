@@ -91,6 +91,7 @@ from .runtime import (
     drop_auth_failure_ledger,
     signal_connection,
 )
+from .structure_cache import StructureFileStore, async_remove_structure_store
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -202,13 +203,16 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     a failure is recorded at debug level and the removal proceeds. Repair issues
     need no cleanup here: every issue is created with ``config_entry_id`` and
     Home Assistant deletes it with the entry (``services-and-events.md`` §4).
-    The entry's area record (``foundation.md`` §1.4) is deleted first.
+    The entry's area record (``foundation.md`` §1.4) and its structure cache
+    (WP-B.25, :mod:`.structure_cache`) are deleted first; the kill-token session
+    runs with the cache off so it cannot write the file back after the delete.
     """
     await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
+    await async_remove_structure_store(hass, entry.entry_id)
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)
         return
-    session = _build_session(hass, entry)
+    session = _build_session(hass, entry, structure_cache=False)
     try:
         async with asyncio.timeout(KILL_TOKEN_TIMEOUT):
             await session.connect()
@@ -220,7 +224,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
         drop_auth_failure_ledger(hass, entry.entry_id)
 
 
-def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry) -> MiniserverClient:
+def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_cache: bool = True) -> MiniserverClient:
     """Build the library session for an entry on Home Assistant's own aiohttp session.
 
     Every session of the entry shares the entry's 401 ledger
@@ -232,6 +236,12 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry) -> MiniserverC
     passes ``ssl=None`` and lets the shared session's connector decide
     verification, which ``async_get_clientsession(verify_ssl=…)`` already set up
     — so no SSL context is built here, in or out of the loop.
+
+    ``structure_cache`` attaches the entry-scoped structure cache
+    (:mod:`.structure_cache`, library contract §StructureStore, CG-F12-7): the
+    entry's sessions read and write it, so a restart whose ``LoxAPPversion3``
+    is unchanged skips the download. :func:`async_remove_entry` passes False —
+    its kill-token pass must not write back the cache file it just deleted.
     """
     data = entry.data
     use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
@@ -244,6 +254,7 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry) -> MiniserverC
         ssl=None if use_tls else False,
         token=_stored_token(data),
         auth_failures=auth_failure_ledger(hass, entry.entry_id),
+        structure_store=StructureFileStore(hass, entry.entry_id) if structure_cache else None,
     )
 
 

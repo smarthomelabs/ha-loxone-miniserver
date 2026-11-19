@@ -706,6 +706,28 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    option, and a token refreshes itself — so C.6's aliases map them elsewhere;
    that mapping is recorded in `services.py` for C.6 to register, with no logic
    of its own there.
+- Structure edits follow the running integration (WP-B.25). Editing the Loxone
+  program in Loxone Config and deploying it now reaches Home Assistant without a
+  restart: a few seconds after the deploy settles, a new block gets its device
+  and the entities this integration builds for it, a removed block loses both,
+  a renamed block renames its device — unless the owner renamed the device,
+  which always wins — and a block whose room changed moves with it when the
+  integration placed that area, never when the owner placed another. Entities
+  keep working through a block whose state uuids were replaced, and stay
+  unknown until the Miniserver reports a value again; nothing is assumed from
+  the command that changed it. Registry objects whose Loxone uuid appears
+  nowhere in the current structure file — leftovers of blocks long deleted —
+  are removed at startup and after each change, compared case-insensitively
+  and counting a uuid that appears only as data (a window monitor's contact)
+  as present; an entry whose takeover review is still open is left alone until
+  the review is resolved, and when such objects would be more than half of
+  everything judged, nothing is removed at all: one warning line is logged and
+  the registry waits for the next change, because a structure caught
+  mid-upload says nothing about the house. A device can be deleted by hand only
+  when the Miniserver no longer reports it, and the Miniserver's own device
+  never. The structure file itself is downloaded only when the Miniserver
+  answers a new version: a restart of an unchanged program — and the removal
+  of an entry, which deletes the cached file with it — costs no download.
 
 ### Changed
 

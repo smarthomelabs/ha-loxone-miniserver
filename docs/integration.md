@@ -292,6 +292,8 @@ How state reaches Home Assistant: the Miniserver pushes changes over the WebSock
 
 TODO (WP-B.3): data-update section (push via websocket, connection state).
 
+A deployed change to the Loxone program is followed within seconds, without a restart: new blocks appear as devices with their entities, removed blocks and their entities go away, and renamed or re-roomed blocks are followed — your own device name and your own area placement always win over the structure. An entity stays unknown until the Miniserver reports a value; the integration never assumes one from a command. Registry leftovers of blocks that the structure file no longer mentions anywhere are cleaned up automatically; if such leftovers would be more than half of everything the check judged, nothing is removed and a single warning is logged instead — a structure caught mid-upload is not a reason to empty the registry. The structure file is downloaded only when the Miniserver answers a new version token, so restarting Home Assistant with an unchanged program does not fetch it again.
+
 ## Known limitations
 
 Current limitations of the integration and anything a user should not expect from it yet.

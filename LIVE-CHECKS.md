@@ -3138,3 +3138,74 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   the raw value, the program gets a number the owner never set in Home Assistant and no
   screen says so.
 - **Result:** open.
+
+---
+
+## WP-B.25 — dynamic devices, the stale sweep and the structure cache
+
+### LC-B.25-1. deploy: does a real Config deploy announce itself, and does the 5 s window cover the burst?
+
+- **Helper:** none of this is decided by our code — the library notices (the
+  `modifications` global state moves, the `LoxAPPversion3` answer differs, the
+  file is re-read; library `transport.md` §7.7). The suite fakes the whole
+  chain; on hardware only the owner can close the loop. The Loxone Config
+  deploy itself is the owner's normal workflow; Home Assistant only watches.
+  Watch with `logger: custom_components.loxone_miniserver: debug` plus
+  `aioloxone: debug`: the pass logs one info line per settled change
+  ("The structure of entry … changed: N added, N removed, N changed"), and
+  `LoxAPPversion3`/`data/LoxAPP3.json` requests are named in the debug log.
+- **The doubt:** [D→O] that a deploy moves `modifications` and the version
+  token at all is documented (Structure File v17 `globalStates`, Communicating
+  v16) and library-observed against the fake [O], never against a Miniserver.
+  And [I] the 5 s quiet period is our judgement: if a real deploy announces
+  itself several times over more than 5 s, the pass runs mid-burst — worst
+  case an entity is built and removed again once, best case nothing; if a
+  deploy never announces itself until a reconnect, the change only lands on
+  the next restart and every promise in `docs/integration.md` is wrong.
+- **Test (owner runs it, after merge):** with the entry loaded, make a small
+  edit in Loxone Config that adds one visualised switch, deploy, and start
+  watching. (1) Does the debug log show a `LoxAPPversion3` answer and a file
+  request within seconds, and how many announce bursts pass before the info
+  line? (2) Does the new block's device and its entities appear without a
+  restart? (3) Remove the switch, deploy again, watch them go.
+- **Pass:** the change lands within well under a minute of the deploy, one
+  settled pass per deploy (or several harmless ones), no reload needed.
+- **Fail:** no `modifications` move without a websocket reconnect → the whole
+  dynamic path only works after reconnects and `docs/integration.md` must say
+  so; or the announce storm outlives 5 s and devices visibly flicker → raise
+  `DEBOUNCE_SECONDS` (one constant, one test).
+- **Settles:** `DEBOUNCE_SECONDS` in `dynamic.py`, the seconds promised in
+  `docs/integration.md` "Data updates", and whether `LC-B.25-2`'s marker check
+  can be run in the same session.
+- **Result:** open.
+
+### LC-B.25-2. cache: is the version token stable across restarts while the program is unchanged?
+
+- **Helper:** none — the entry's connect is the test. Debug logging as in
+  `LC-B.25-1`; what matters is whether `data/LoxAPP3.json` is requested at all.
+- **The doubt:** [D→O] the cache (library `contract.md` §StructureStore,
+  CG-F12-7) skips the download exactly when `jdev/sps/LoxAPPversion3` answers
+  the token we stored — R04 §2.4 (Structure File v17 p. 9, Communicating v16
+  p. 25) says the token is the file's `lastModified`, i.e. it moves on every
+  program change and never otherwise. [I] whether real firmware also moves it
+  for things that are not program edits (a visualization re-render, a reboot,
+  a firmware update) has never been observed: a token that moves on every boot
+  makes the cache dead weight (harmless, one download per boot as before), and
+  a token that does *not* move after a real deploy would strand Home Assistant
+  on a stale structure until something else re-reads — the dangerous half.
+- **Test (owner runs it, after merge):** (1) restart Home Assistant twice
+  without touching the Miniserver: the debug log must show `LoxAPPversion3`
+  but no `data/LoxAPP3.json` request. (2) Deploy any program change
+  (`LC-B.25-1`'s switch works), then restart Home Assistant: the file is
+  fetched once again, and a further restart fetches nothing. (3) Leave the
+  house alone overnight, restart once next day: no fetch expected; note any
+  fetch you see.
+- **Pass:** (1)–(2) exactly as stated; (3) no fetch.
+- **Fail:** a fetch in (2) never comes → the token ignores program changes and
+  the cache must go (the re-read on `modifications` still catches live deploys
+  — `LC-B.25-1` decides that half); a fetch in (3) is informational only — a
+  needless download is cheap, the wrong-token direction is the one that hurts.
+- **Settles:** whether `structure_cache.py` keeps its `structure_store=` in
+  `_build_session` (entry.py) or is removed as dead weight, and the sentence
+  about restarts in `docs/integration.md` "Data updates".
+- **Result:** open.

@@ -61,8 +61,9 @@ from .runtime import signal_connection
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from aioloxone import StateValue, StructureChanged
+    from aioloxone import Snapshot, StateValue, StructureChanged
     from aioloxone.structure import Control, Structure
+    from homeassistant.core import CALLBACK_TYPE
 
     from .runtime import LoxoneConfigEntry, LoxoneRuntime
 
@@ -209,18 +210,25 @@ class LoxoneEntity(Entity):
         self.control = control
         self._entry = entry
         self._runtime: LoxoneRuntime = entry.runtime_data
+        self._device_control = device_control
         self._values: dict[str, RawValue] = {}
         self._lock_state: LockState = UNLOCKED
         self._present = True
+        self._stream_uuids: dict[str, str] = {}
+        self._stream_unsubs: dict[str, CALLBACK_TYPE] = {}
         self._attr_unique_id = description.unique_id_fn(control)
         # The device is created by the platform setup before the entity is added
         # (``foundation.md`` §1.2 / §3 order); the entity only names it, so it can
         # never rename or re-model the device it rides.
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_control.uuid_action)})
         if description.primary:
-            self._attr_name = (
-                None if device_control is control else strip_device_prefix(control.name, device_control.name)
-            )
+            self._attr_name = self._primary_name(control)
+
+    def _primary_name(self, control: Control) -> str | None:
+        """Return the primary entity's name: none for the device's own, prefix-stripped for a riding one (§2)."""
+        if self._device_control is control or self._device_control.uuid_action == control.uuid_action:
+            return None
+        return strip_device_prefix(control.name, self._device_control.name)
 
     # ----------------------------------------------------------------- reading
 
@@ -314,20 +322,32 @@ class LoxoneEntity(Entity):
     async def async_added_to_hass(self) -> None:
         """Seed from the snapshot, then subscribe; every handle is released by ``async_on_remove``."""
         await super().async_added_to_hass()
-        session = self._runtime.session
-        streams = self._streams()
-        snapshot = session.snapshot()
-        if snapshot is not None:
-            for name, uuid in streams.items():
-                if (seeded := snapshot.states.get(uuid)) is not None:
-                    self._apply(name, seeded.value)
-        for name, uuid in streams.items():
-            self.async_on_remove(session.subscribe(uuid, functools.partial(self._on_value, name)))
+        snapshot = self._runtime.session.snapshot()
+        for name, uuid in self._streams().items():
+            self._subscribe(name, uuid, snapshot)
+        self.async_on_remove(self._unsubscribe_streams)
         self.async_on_remove(
             async_dispatcher_connect(self.hass, signal_connection(self._entry.entry_id), self._on_connection)
         )
-        self.async_on_remove(session.subscribe_structure_changed(self._on_structure_changed))
+        self.async_on_remove(self._runtime.session.subscribe_structure_changed(self._on_structure_changed))
         self._present = self._in_structure()
+
+    def _subscribe(self, name: str, uuid: str, snapshot: Snapshot | None) -> bool:
+        """Subscribe one state name to one stream, seeded from the snapshot (§3); say whether a seed changed."""
+        session = self._runtime.session
+        self._stream_unsubs[name] = session.subscribe(uuid, functools.partial(self._on_value, name))
+        self._stream_uuids[name] = uuid
+        if snapshot is not None and (seeded := snapshot.states.get(uuid)) is not None:
+            return self._apply(name, seeded.value)
+        return False
+
+    @callback
+    def _unsubscribe_streams(self) -> None:
+        """Release every stream subscription; add and remove stay symmetric (§3), reload cannot leak."""
+        for unsub in self._stream_unsubs.values():
+            unsub()
+        self._stream_unsubs.clear()
+        self._stream_uuids.clear()
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
@@ -368,10 +388,61 @@ class LoxoneEntity(Entity):
 
     @callback
     def _on_structure_changed(self, _event: StructureChanged) -> None:
-        """Re-check presence after a structure change: a control that left it is unavailable (B.25 removes it)."""
+        """Follow the structure the session applied: re-point at the new control, re-check presence.
+
+        Every entity of the entry sees the same event; only those whose control
+        actually changed do any work (:meth:`async_structure_updated` returns
+        for the identical control). A control that left the structure becomes
+        unavailable here and is removed by WP-B.25's diff pass.
+        """
+        control = self._structure().all_controls.get(self.control.uuid_action)
+        if control is not None:
+            self.async_structure_updated(control)
         present = self._in_structure()
         if present != self._present:
             self._present = present
+            self.async_write_ha_state()
+
+    @callback
+    def async_structure_updated(self, control: Control) -> None:
+        """Re-point this entity at the updated version of its control and follow its streams (WP-B.25).
+
+        Default implementation, enough for every platform built on this class:
+        a control whose states map moved (a state uuid replaced) is
+        re-subscribed — stale stream out, new stream in, seeded from the
+        snapshot like a first subscribe (``foundation.md`` §3) — a riding
+        entity re-derives its stripped name (``foundation.md`` §2), and values
+        of streams the control no longer has are forgotten rather than kept
+        lying about (§3: state comes from the Miniserver).
+
+        The early return compares **values**, not identity: the session re-parses
+        the whole file, so every control is a new object after any change, yet
+        only entities whose control or naming device actually moved may do work.
+        """
+        owner = self._structure().all_controls.get(self._device_control.uuid_action)
+        if control == self.control and (owner is None or owner == self._device_control):
+            return
+        self.control = control
+        if owner is not None:
+            self._device_control = owner
+        streams = self._streams()
+        changed = False
+        for name in [name for name, uuid in self._stream_uuids.items() if streams.get(name) != uuid]:
+            self._stream_unsubs.pop(name)()
+            self._stream_uuids.pop(name)
+            self._values.pop(name, None)
+            changed = True
+        snapshot = self._runtime.session.snapshot()
+        for name, uuid in streams.items():
+            if name not in self._stream_unsubs:
+                changed |= self._subscribe(name, uuid, snapshot)
+        if self.entity_description.primary:
+            primary = self._primary_name(control)
+            if primary != self._attr_name:
+                self._attr_name = primary
+                changed = True
+        self._present = True
+        if changed:
             self.async_write_ha_state()
 
     def _in_structure(self) -> bool:
