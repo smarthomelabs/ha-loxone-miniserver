@@ -3,7 +3,9 @@
 Branch `wp/B.23-weather`, based on `origin/main` at `6f86587` (the camera
 merge, which landed as this branch's base mid-work). Three commits carried the
 work, a fourth was the first run report, and a further set addresses review
-round 1 (see "Review round 2" at the end). Worktrees
+round 1 (see "Review round 2" at the end — eleven commits `f82eb55..48d3506`,
+one commit per item plus one follow-up test commit, each code/test item with
+its own non-vacuity proof). Worktrees
 `~/github/wt/B.23/ha-loxone-miniserver` and `~/github/wt/B.23/aioloxone`.
 Nothing was pushed, merged, tagged or
 published; no issue or PR was opened or commented on; the owner's Miniserver
@@ -25,7 +27,7 @@ b3413d4 feat(weather): the Miniserver's weather service as one hub entity
 | File | What |
 |---|---|
 | `custom_components/loxone_miniserver/weather.py` | the platform: `LoxoneWeather`, one hub-level entity built in `extra_entities` (the registry plans per control, and the weather service is not a control, so `SCHEMAS = ()`); subscribes to the two stream uuids via `WeatherServer.actual_uuid`/`forecast_uuid`, routes tables by the stream the section's stream map resolves the table's uuid to (`WeatherServer.stream_of`, delivered as `WeatherSnapshot.kind`; `None` for any other uuid); current conditions from the **first** `actual` entry; `CONDITIONS` maps the library's `WeatherCondition` to HA condition words — ids outside the library table publish `None` and keep the raw `weather_type` attribute; hourly forecast only, pushed with `async_update_listeners`; native values with units taken only from the service's `format` strings (hPa through a weather-owned `PRESSURE_UNITS`, because `sensor.md` §1.1 — the table behind `units.UNITS` — has no pressure row; a value with an unmapped unit token is not published at all); precipitation spelled only on forecast entries, mm per entry; attributes `last_update`, `weather_type`, `solar_radiation`; unavailable while the connection is down, values `None` before the first table |
-| `tests/platforms/test_weather.py` | 13 tests on real `hass` + the fake, pushing real identifier-7 tables through `FakeMiniserver.push_weather`; forecast reads go through the `weather.get_forecasts` service; a socket-order barrier proves delivery order independence |
+| `tests/platforms/test_weather.py` | 23 tests on real `hass` + the fake, pushing real identifier-7 tables through `FakeMiniserver.push_weather`; forecast reads go through the `weather.get_forecasts` service; a socket-order barrier proves delivery order independence |
 | `tests/fixtures/weather/B.23.json` | synthetic `weatherServer` section, German `weatherTypeTexts` (id 2 = "Teilweise bewölkt" vs the id→sunny mapping proves text is never matched) |
 | `tests/platforms/snapshots/test_weather.ambr` | snapshot artifact, reviewed: `friendly_name: 'Test Miniserver Weather'`, entity on the hub device, `unique_id: 504F94000001-loxone_weather` |
 | `tests/registry/test_registry.py`, `tests/registry/dummy.py` | `weather.SCHEMAS` added to the schema-sum and blanked in `dummy.install()` — two lines each, following the camera lines |
@@ -50,41 +52,50 @@ Confined to `src/aioloxone/testing/`, its tests and CHANGELOG. Proved
 non-vacuous inside its own commit message (the harness test times out when
 `push_weather` broadcasts an empty table). Re-verified on the final tree:
 `uv run --frozen pytest -q tests/testing/test_kit_scenarios.py::test_harness_push_weather_arrives_as_a_weather_event`
-→ `1 passed in 2.10s`; tree clean.
+→ `1 passed in 2.32s`; tree clean.
 
 ## 2. Verification (final tree, commands and last lines as run)
 
-All against HA 2026.11.0 from `uv.lock`. The venv imports `aioloxone` editable
-from `~/github/wt/B.23/aioloxone/src`, i.e. from the library branch — the
-integration tests need `push_weather`, so the branch stays checked out for the
-reviewer.
+All against HA 2026.11.0 from `uv.lock`, re-run on the final tree (tip
+`48d3506`, after review round 1). The venv imports `aioloxone` editable from
+`../aioloxone/src` (the worktree, detached at `b9b5ac2`); the tests need
+`push_weather`, which landed there with the merge.
 
-| Command | Result |
+| Command | Last line, as run |
 |---|---|
-| `uv sync --frozen` | `Checked 135 packages in 16ms` |
-| `uv run --frozen pytest -q` | **1182 passed, 11 skipped, 7 warnings in 185.30s**; `452 snapshots passed` |
+| `uv sync --frozen` | `Checked 135 packages in 3ms` |
+| `uv run --frozen pytest -q` | **`1192 passed, 11 skipped, 7 warnings in 199.04s (0:03:19)`**; `452 snapshots passed` |
 | `uv run --frozen ruff check .` | `All checks passed!` |
 | `uv run --frozen ruff format --check .` | `115 files already formatted` |
 | `uv run --frozen mypy` | `Success: no issues found in 116 source files` |
 | `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
-| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 46 modules.` `weather.py` at **94.81 % (125/128)** — the per-module gate is `gated off` repo-wide until WP-B.30 flips it (quality_scale `test-coverage`) |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 46 modules.` `weather.py` at **100.00 % (161/161)** — the repo-wide per-module gate is `gated off` until WP-B.30 flips it (quality_scale `test-coverage`) |
 | `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
-| `uv run --frozen prek run --all-files` | every hook Passed (yaml/json/toml, ruff check+format, mypy --strict, gitleaks, protected files, guard parity, agent files, fast pytest subset) |
-| `scripts/check-aioloxone-ref.sh` | **FAIL — by design**, see below |
+| `uv run --frozen prek run --all-files` | every hook Passed (yaml/json/toml, symlinks, large files, private keys, EOF, whitespace, ruff check+format, gitleaks, mypy --strict, protected files, aioloxone source, guard parity, agent files + meta test, fast pytest subset) |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/wt/B.23/aioloxone at b9b5ac2… == …/github/aioloxone@main` |
+| floor row: `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | **`1192 passed, 11 skipped, 8 warnings in 197.80s (0:03:17)`** |
 
-The ref gate fails because the library worktree has the unmerged
-`test/fake-push-weather` branch checked out, which is what the tests import:
+The ref gate now **passes**: the library worktree is detached at `b9b5ac2`,
+the merged `main`, and that is what `main` is. It failed on the first run of
+this work because the branch `test/fake-push-weather` was still checked out;
+nothing was overridden (`AIOLOXONE_EXPECTED_REF` was never set).
 
-```
-FAIL: aioloxone in use is /Users/alexandergeeraerts/github/wt/B.23/aioloxone at 16e39d4a35905a70dae9722859be31f2b6d757de, but /Users/alexandergeeraerts/github/aioloxone@main is b7215eb26b13ee6566b1c65de639295e13c607db.
-```
+The floor row is the HA 2026.11 venv kept outside the repo
+(`~/Library/Caches/pyloxone/venv-ha202611`, wrapped by a `pytest-ha202611`
+script that imports `homeassistant` before pytest's plugins and carries a shim
+for the discontinued `pytest_homeassistant_custom_component` module name). It
+pins HA **2026.11.0**, the same version `uv.lock` pins, so it resolves to the
+identical result — `PYTHONPATH=../aioloxone/src` first so the tests import the
+merged `push_weather` from the library worktree, `.` next as the fix prompt
+prescribes. The floor venv is outside the session sandbox, so `prek` (whose
+fast-tests hook runs plain `uv run` against the repo venv) cannot wrap it; it
+was run directly.
 
-The prompt forbids overriding it with `AIOLOXONE_EXPECTED_REF`; once the
-coordinator merges `16e39d4` and the worktree is re-detached at `main`, the
-gate passes unchanged. Every other check above was run with the same tree.
-
-Weather-only runs on the final tree: `tests/platforms/test_weather.py` → 13
-passed; `tests/platforms/test_weather.py tests/registry` → 119 passed.
+Weather-only runs on the final tree: `tests/platforms/test_weather.py` → 23
+passed; `tests/registry tests/platforms/test_sensor.py` → 153 passed (weather
+untouched by the temperature-rule change); library
+`tests/testing/test_kit_scenarios.py::test_harness_push_weather_arrives_as_a_weather_event`
+→ `1 passed in 2.32s`.
 
 ## 3. Non-vacuity evidence (re-run fresh on the final tree, 12 defect patches)
 
@@ -117,7 +128,9 @@ d4 current intensity published by relabelling it into
 table accepted; d7 unmapped units guessed metric; d8 new forecast not pushed
 to listeners; d9 availability blind to the connection; d10 entity built even
 without the section; d11 wrong unique id; d12 the code requires the `actual`
-table before the forecast. Two proofs were initially vacuous and were fixed,
+table before the forecast. Review round 1 added thirteen further defect patches,
+listed with their exact last lines in "Review round 2" below; all were run
+through `prove_nonvacuous.sh` with `UV_FROZEN=1`. Two proofs were initially vacuous and were fixed,
 not waved through: d4 first relabelled a value HA does not read (Home
 Assistant's `WeatherEntity` has no current-conditions precipitation field at
 all — in the pinned 2026.11.0 precipitation is spelled only on the forecast
@@ -227,7 +240,10 @@ card.
    `unit` and what the text says (including the solar-radiation field), so the
    decision can be taken from the real project.
 6. **The library commit subject was rewrapped** (`testing:` → `test(testing):`)
-   to keep the `type(scope):` rule; the amend changed only the subject.
+   to keep the `type(scope):` rule; the amend changed only the subject. The
+   reconnect behaviour (review item 9) is not a deviation: it is `foundation.md`
+   §3 — entities "become available again as their values are re-pushed" — now
+   implemented literally; see "Review round 2" for the test change it required.
 7. **The `foundation.md` §8 shared attributes are not on the weather entity — spec
    conflict, spec-owner question, no code change.** `weather.md` §4: *"The eight
    shared attributes of `foundation.md` §8 apply as everywhere, and the legacy
@@ -255,11 +271,56 @@ collects the field-unit list deviation 5 needs. The coordinator's part is done:
 `test/fake-push-weather` (`16e39d4`) is merged on library `main` (`b9b5ac2`) and
 the ref gate passes on the re-detached worktree.
 
+## Review round 2 — review round 1, item by item
+
+Nine review items, eleven commits `f82eb55..48d3506` (one per item plus one
+follow-up test commit closing the last two uncovered `weather.py` lines); this
+report update is the twelfth. Each code/test item was proven non-vacuous: the
+defect patch was applied on top of the **committed** fix (`git diff --output`,
+`git apply`), the named test run, the patch reverted. Where
+`prove_nonvacuous.sh` was used it carried `UV_FROZEN=1` (it runs plain `uv run`
+internally); the two follow-up proofs were done the same way by hand. The
+failing line is the real one from the failing run.
+
+| Item | Change | Commit | Real failing line (before the fix) |
+|---|---|---|---|
+| 6 temperature rule | Stricter §6 rule applied: only a whole `°C`/`C`/`℃` or `°F`/`F` token **in the entry's own format** names a unit; `K` and no token publish nothing; a bare `°` defers to `msInfo.tempUnit`. New `_temperature_unit()` in `weather.py`; `units.py` untouched | `f82eb55` | `AssertionError: no recognised token: no value, no fallback °C (§3)` / `assert 'temperature' not in {... 'temperature': 32.0 ...}` — 2 failed, 1 passed (both "no unit named" sub-cases) |
+| 1 guard coverage | Six guard tests: unmapped forecast units publish no value; both dedup early returns (actual-table dedup observed through an `EVENT_STATE_REPORTED` listener behind the ordered-socket barrier); absent pressure format; empty actual table returns to `unknown` | `80c2334` | `1 failed` each: `test_unmapped_units_publish_no_value` 0.26s, `test_the_same_actual_table_twice_writes_the_state_once` 0.38s, `test_the_same_forecast_table_twice_pushes_the_listeners_once` 0.32s, `test_absent_pressure_format_publishes_no_pressure` 0.27s, `test_an_empty_actual_table_returns_the_reading_to_unknown` 5.37s and …`unknown` (attrs variant) 5.31s — each passes again once the patch is reverted |
+| 2 forecast fields | Full-row test: every published forecast field must come from its own column (swap each column's value, expect exactly that field to move) | `576e90a` | `test_every_published_forecast_field_comes_from_its_own_column` fails 0.29s with `d-forecast-condition`, 0.34s with `d-forecast-swap` |
+| 9 reconnect | Entity forgets both tables on connection drop, so after a reconnect it is available and `unknown` until the next table — `foundation.md` §3 "become available again as their values are re-pushed". `_forget_tables()` from `_on_connection(False)`. **The reconnect test was changed** (explicitly allowed): it previously asserted the stale pre-outage reading survived, the opposite of the spec sentence | `a045e96` | `test_unavailable_while_down_and_reading_again_after_the_reconnect` fails 16.05s with `d-keep-tables` (the old keep-tables behaviour re-applied), passes 1.17s without |
+| 1b unit branches (follow-up) | Two more tests closing the last two uncovered `weather.py` lines: an empty `temperature` format string publishes nothing; a bare `°` defers to `msInfo.tempUnit` (1 = °F). Line-coverage now 100 % (161/161) | `48d3506` | with the empty branch returning °C: `AssertionError: an empty format names no unit: no value, no fallback` / `assert 'temperature' not in {... 'temperature': 32.0 ...}` (1 failed); with the bare-° branch ignoring `msInfo`: `assert 50.0 == 10.0` (1 failed); each passes again once reverted |
+| 9b fixture | Fixture carries only the five documented format keys, each with unit text **and** a separate `format`; `weatherFieldTypes` unit text kept as labelling only. Grep: `cloudcover`, `dewpoint`, `precipitationAmount`, `precipitationProbability` appear **only** in the fixture — the documented five keys are per `LIB structure` SR-3.6 and the capture (SF L405-411) | `6d75c8f` | docs/fixtures only (test file unchanged behaviour, all weather tests still pass) |
+| 5 precipitation truth | Docstring, CHANGELOG and this report say precipitation is spelled only on the forecast entries and name `homeassistant/components/weather/entity.py` as the source; no current-conditions field exists there | `b8bb1ae` | docs only |
+| 3 field-unit owner question | LC-B.23-1 gained step 4 (record which `weatherFieldTypes` entries carry a `unit`, read-only, including solar radiation); deviation 5 above is the owner question; "Nothing needs an owner decision" removed wherever it stood | `6538e02` | docs only |
+| 7 epoch tell + bearing doubt | LC-B.23-1's wrong-answer tell corrected (see the epoch arithmetic below); `windDirection` stays [I] with its doubt recorded as doubt (b) — the table types it int32, so a sector index cannot be excluded from documents | `258af10` | docs only |
+| 4 shared attributes | Deviation 7 above: the `foundation.md` §8 eight are a spec conflict for hub-level entities, filed as a spec-owner question; no code change | `2ddf28c` | docs only |
+| 8 report corrections | Routing described as it actually is (`WeatherServer.stream_of` / `WeatherSnapshot.kind`, not `state_name(uuid)`); d3 re-proved as the **forecast `datetime` re-conversion**; `units.py`/`sensor.md` §1.1 reason kept with the correction that `units.py` is not protected for this package; the notifications precedent named; `docs/integration.md` quote added | `88fdbc4` | docs only; d3 re-proof: `test_forecast_is_the_whole_table_with_one_conversion` fails 0.32s with `d3-double-datetime`, passes 0.29s without |
+
+Epoch arithmetic behind the corrected LC-B.23-1 tell, checked on the record:
+the 2009-base offset is 1,230,768,000 s. A Unix stamp of 1,795,000,000
+(2026-11-18T11:06:40Z) read on the 2009 base lands on **2065-11-18**; the same
+clock as 2009-based seconds (564,232,000) read as Unix lands on **1987-11-18**
+— exactly 39 years (14,245 days) off either way, never at 2009 or 1970. That
+is what the live check now tells the owner to look for.
+
+Two recording decisions, stated as the review asked: the `not serial` arm of
+`extra_entities` is **not tested** — a fake with `serial=""` never reaches
+platform setup (the entry stays `SETUP_RETRY`, "Could not connect to the
+Miniserver"), so probing it would mean calling private internals; a comment in
+`tests/platforms/test_weather.py` records why instead. And the reconnect test
+change is the one existing test this round changed, deliberately, because it
+pinned the pre-fix behaviour the review rejected.
+
 ## 6. Notes for dependents
 
-- `weather.py` coverage is 94.81 % (125/128); the repo-wide per-module gate is
-  gated off until WP-B.30 flips it. If B.30 enforces 95 %, the three uncovered
-  defensive lines are the target.
+- `weather.py` coverage is 100.00 % (161/161); the repo-wide per-module gate is
+  gated off until WP-B.30 flips it, so this module passes whatever B.30 decides.
+  One arm stays line-coverage-invisible by nature: the `not serial` guard of
+  `extra_entities` shares its return line with the no-section path, and it is
+  untestable from outside anyway — a fake with an empty serial never reaches
+  platform setup (the entry stops at `SETUP_RETRY`, "Could not connect to the
+  Miniserver"), recorded in a comment in `tests/platforms/test_weather.py`
+  rather than probed through private attributes.
 - WP-B.30/gate work: the check-aioloxone-ref gate in CI must run against
   library `main`, so it only goes green after `16e39d4` merges.
 - `entity_names.json` is unchanged (the entity is not in the takeover oracle's
