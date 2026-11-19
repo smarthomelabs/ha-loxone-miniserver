@@ -16,9 +16,23 @@ TODO (WP-C.9): supported Miniserver generations and tested firmware matrix.
 
 ## Unsupported devices
 
-Known-unsupported devices and controls will be listed here; the per-control unsupported list lands with the compatibility work.
+The full list of control types this integration knows is generated straight from
+the code, so it never drifts: see **[Supported controls](supported-controls.md)**
+for every Loxone control type, the platforms and entities it builds, and which
+types are still unsupported.
 
-TODO (WP-B.26): unsupported-controls page content.
+A control whose type is not yet modelled is not dropped silently. Each one gets
+a single diagnostic sensor, **disabled by default**, on its own device: its
+state is the Loxone type name, its attributes list the control's state names,
+and its entity name reads "Unsupported `<Type>`". Nothing is enabled or
+subscribed until you turn the sensor on, and an unknown type never raises a
+repair issue. The integration's **diagnostics download** lists each unsupported
+type with a count and a copyable, redacted structure snippet (type, state names
+and the shape of its settings — never your names, rooms or values), so you can
+paste it into a "new control type" request.
+
+A control that is *not shown in Loxone Config* (an empty type, the "do not
+visualise" flag) is ignored entirely: no sensor, no device.
 
 ## Prerequisites
 
@@ -57,7 +71,7 @@ The Miniserver's serial number identifies the entry, so the same Miniserver cann
 
 The options flow (gear icon) and every option it exposes, with defaults and when to change them.
 
-Open the entry's **Configure** button. The options are split into two pages; saving one page never changes the other, and a change reloads the integration.
+Open the entry's **Configure** button. The options are split into three pages; saving one page never changes the other, and a change reloads the integration.
 
 **Entities**
 
@@ -75,6 +89,22 @@ Open the entry's **Configure** button. The options are split into two pages; sav
 |---|---|---|
 | Create missing areas | on | Create a Home Assistant area for a Loxone room that has none. Devices follow their room until you move them yourself. |
 
+**Controls to import**
+
+Selective import. Nothing is excluded by default: every control the integration
+can model is imported. This page lets you narrow that.
+
+| Field | Meaning |
+|---|---|
+| Rooms | Whole rooms to leave out. |
+| Control types | Whole Loxone control types to leave out. |
+| Controls | Single controls to leave out — only those the rooms and types above still leave in. |
+
+Every line shows how many controls it covers and how many entities it is worth,
+so you can see what you are switching off before you switch it off. A control you
+exclude builds no entities, and a device left without any entity is removed when
+the integration reloads. Clear all the lists to import everything again.
+
 The legacy options "generate groups" and "scene delay" no longer exist.
 
 ## Supported functionality
@@ -88,7 +118,7 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 | cover | Blinds, shutters and curtains (`Jalousie`: position, slats on blinds only, open/close/stop), gates and garage doors (`Gate`: open/close/stop; the position is shown but cannot be set until a live check confirms the gate's position command), and motorised windows (`Window`: position, open/close/stop). |
 | climate | Room controllers (`IRoomControllerV2`: the modes its configuration allows, *heat* and *cool* shown but not yet settable, the controller's timer modes and *Schedule* as presets, target temperature and the comfort range; the economy and building-protection temperatures are shown but not yet settable), the legacy room controller (`IRoomController`: shown read-only until a live check confirms its commands) and air-conditioning units (`AcControl`: power, the modes it publishes, target temperature, fan speed and airflow when the unit publishes those lists). *Auto* switches to the automatic mode chosen in the options. |
 | fan | Ventilation (`Ventilation`): the reported speed; setting a speed starts a timed override in the current airflow mode that returns to automatic after the ventilation override duration (options); presets "Automatic" plus the ventilation's own timer profiles from Loxone Config. No on/off until a live check confirms a durable stop (`LC-R.5a-3`); the presence input is a binary sensor and the readings are sensors. |
-| sensor | Virtual analog and text values (`InfoOnlyAnalog`, `InfoOnlyText`) with unit and class from the Loxone format, status blocks (`TextState`), room-controller comfort temperatures and override reason (`IRoomControllerV2`), the climate controller's demand (`ClimateController`), window positions and window-monitor counters (`WindowMonitor`), tracker entries (`Tracker`), ventilation readings (`Ventilation`), the NFC reader's last user, code date, last access and device state (`NfcCodeTouch`), and the Miniserver's notification text, message-centre status, firmware and traffic. Energy blocks: meters (`Meter`: current power, total and export energy, a storage meter's level as a percentage of its configured capacity, plus the day, week, month and year totals, which start disabled), energy managers (`EnergyManager2`: grid, provided and consumed power, state of charge, and its minimum charge level and maximum power as disabled configuration readings), backup power units (`PowerUnit`: output power, one charge-power sensor per output the unit reports, battery level, and the moment the backup supply ends, with the fuse and device-state bits as attributes), and wallboxes (`Wallbox2` and its older spelling `Wallbox`: power, energy, the charge-power limit, the price per hour and per kWh, and the current charging session as an attribute). Where Loxone reports only power the sensor stays a power sensor and Home Assistant derives the energy figure itself — since 2026.11, adding such a device to the Energy dashboard offers to derive an energy sensor from it — because a total this integration computed would be a claim about metered energy that only the Miniserver may make. The first-generation energy manager (`EnergyManager`) and the energy flow monitor (`EnergyFlowMonitor`) add no sensors in 1.0: the flow monitor's per-node readings wait for `LC-I.F9-3`. |
+| sensor | Virtual analog and text values (`InfoOnlyAnalog`, `InfoOnlyText`) with unit and class from the Loxone format, status blocks (`TextState`), room-controller comfort temperatures and override reason (`IRoomControllerV2`), the climate controller's demand (`ClimateController`), window positions and window-monitor counters (`WindowMonitor`), tracker entries (`Tracker`), ventilation readings (`Ventilation`), the NFC reader's last user, code date, last access and device state (`NfcCodeTouch`), and the Miniserver's notification text, message-centre status, firmware and traffic. Energy blocks: meters (`Meter`: current power, total and export energy, a storage meter's level as a percentage of its configured capacity, plus the day, week, month and year totals, which start disabled), energy managers (`EnergyManager2`: grid, provided and consumed power, state of charge, and its minimum charge level and maximum power as disabled configuration readings), backup power units (`PowerUnit`: output power, one charge-power sensor per output the unit reports, battery level, and the moment the backup supply ends, with the fuse and device-state bits as attributes), and wallboxes (`Wallbox2` and its older spelling `Wallbox`: power, energy, the charge-power limit, the price per hour and per kWh, and the current charging session as an attribute). Where Loxone reports only power the sensor stays a power sensor and Home Assistant derives the energy figure itself — since 2026.11, adding such a device to the Energy dashboard offers to derive an energy sensor from it — because a total this integration computed would be a claim about metered energy that only the Miniserver may make. The first-generation energy manager (`EnergyManager`) and the energy flow monitor (`EnergyFlowMonitor`) add no sensors in 1.0: the flow monitor's per-node readings wait for `LC-I.F9-3`. Finally, every control whose *type* this integration does not model yet adds one diagnostic sensor, disabled by default (its Loxone type as the state, its state names as an attribute) — see *Unsupported devices* above and the generated [Supported controls](supported-controls.md) page. |
 | binary_sensor | Digital status values (`InfoOnlyDigital`: on/off through the shared decoder, so `"0"` is off, its device class taken from the block's own on/off texts or its category and no class at all when the wording is unknown), presence detectors (`PresenceDetector`: class *presence*), smoke detectors (`SmokeAlarm`: the level, a pre-alarm included as on, classed by the causes the block can report — *smoke*, *moisture*, *heat* or *problem* for one cause, *smoke* again for several or none — with the causes it reports now as an attribute, its own alarm states beside it (pre-alarm or main alarm as the raw level, plus acoustic alarm, test alarm, service mode and whether its alarm signals are off, each absent until the detector reports it), and one diagnostic sensor per cause it can report, off by default), a ventilation's presence input (`Ventilation`, only when the block advertises that state), and the contacts of a window monitor (`WindowMonitor`: on when tilted or open, unavailable when the monitor reports that contact offline, plus a *lock* sensor per contact once that contact has reported a lock bit). Every one of them is *unknown* until the Miniserver reports a value, and a lockable control's lock state stays an attribute of its own entities instead of becoming a sensor. |
 | switch | Switches (`Switch`), timed switches (`TimedSwitch`: a stairwell timer turns on with its impulse, a comfort timer permanently, the remaining and configured time as attributes), an intercom's mute (`IntercomV2`), and three configuration toggles: a room controller's comfort override (`IRoomControllerV2`), a lighting controller's presence detection (`LightControllerV2`) and an audio zone's presence simulation (`AudioZoneV2`, only when the zone allows presence). |
 | button | Plain push buttons (`Pushbutton`: a press sends the input's impulse; one of type 511 is delivered as a scene instead), a push button sitting under an intercom (`Intercom`, `IntercomV2`) — a door lock or similar output, pressed through its own uuid — beside an *Answer* button on the intercom that stops the bell, rocker inputs (`UpDownDigital`: *Up* and *Down*), a smoke detector's *Mute siren* and *Confirm alarm* buttons (`SmokeAlarm`, only when the block lists causes it can report), an alarm block's *Acknowledge* button (`Alarm`, only when the block asks for no code — a press cannot carry one), and a ventilation's *Acknowledge filter change* button. Buttons carry no state (always *unknown*), and a locked control refuses a press with a translated error. |
