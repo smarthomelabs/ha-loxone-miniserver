@@ -12,7 +12,7 @@ metadata:
 
 ## File locations
 
-- Integration: `custom_components/loxone_miniserver/` (domain `loxone_miniserver`, `LEGACY_DOMAIN = "loxone"` in `const.py`).
+- Integration: `custom_components/loxone_miniserver/` (domain `loxone_miniserver`; the legacy domain `LEGACY_DOMAIN = "loxone"` lives in `takeover/legacy.py`).
 - Tests: `tests/` (see the `ha-testing` skill). Quality-scale proof: `tests/test_quality_scale.py` (see `ha-quality-scale`).
 - Protocol code lives in the `aioloxone` library, never here.
 

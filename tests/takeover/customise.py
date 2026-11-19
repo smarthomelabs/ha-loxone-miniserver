@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
+
 #: Customised entity ids and values, exported so tests assert exactly these.
 RENAMED_ENTITY_ID = "light.living_room_main_dimmer"
 RENAMED_ENTITY_NAME = "Living Room Main Dimmer"
@@ -79,7 +81,7 @@ def customise(storage: dict[str, Any]) -> dict[str, Any]:
     _add_yaml_sensor(entity_document, entities)
 
     for device in storage["core.device_registry"]["data"]["devices"]:
-        if ["loxone", UUID_CONTACT] in device["identifiers"]:
+        if [LEGACY_DOMAIN, UUID_CONTACT] in device["identifiers"]:
             device.update({"area_id": DEVICE_AREA_ID, "name_by_user": DEVICE_NAME_BY_USER})
 
     return entity_document

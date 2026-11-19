@@ -206,7 +206,7 @@ def test_built_shapes_round_trip_through_the_reader(legacy_storage: dict[str, An
     # comparison passes for any superset and is vacuous against the empty cases.
     assert set(entry["data"]) == shapes["data"]
     assert ("unique_id" in entry) is shapes["has_unique_id_key"]
-    assert hub["identifiers"] == [["loxone", "504F94000001"]]
+    assert hub["identifiers"] == [[LEGACY_DOMAIN, "504F94000001"]]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5", "upstream_v4"], indirect=True)
@@ -304,7 +304,7 @@ async def test_every_customised_field_survives_the_boot(
     device = next(
         candidate
         for candidate in dr.async_entries_for_config_entry(dev_reg, "legacy-v5")
-        if ("loxone", customise.UUID_CONTACT) in candidate.identifiers
+        if (LEGACY_DOMAIN, customise.UUID_CONTACT) in candidate.identifiers
     )
     assert (device.area_id, device.name_by_user) == (customise.DEVICE_AREA_ID, customise.DEVICE_NAME_BY_USER)
 
