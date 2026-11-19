@@ -565,6 +565,56 @@ async def test_temperature_publishes_only_when_its_format_names_the_unit(  # noq
         assert "dew_point" not in rows[0]
 
 
+async def test_an_empty_temperature_format_publishes_no_temperature(  # noqa: PLR0913 - a second fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The rule of §3 holds all the way down: a `format` entry present but empty
+    names no unit, so no temperature is published — an empty string is not silently
+    °C (``weather.md`` §3; the same no-assumption rule as the parametrised test)."""
+    document = _document(loxapp3_with)
+    document["weatherServer"]["format"]["temperature"] = ""
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    await setup_integration(hass, loxone_entry_factory(harness), platforms=[Platform.WEATHER])
+
+    harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=32.0, dew_point=68.0, relative_humidity=40)))
+    await wait_until(lambda: _state(hass).attributes.get("weather_type") == 1)
+
+    state = _state(hass)
+    assert state.attributes["humidity"] == 40, "the unitless fields are unaffected"
+    assert "temperature" not in state.attributes, "an empty format names no unit: no value, no fallback"
+    assert "dew_point" not in state.attributes
+
+
+async def test_a_bare_degree_defers_to_the_miniserver_temperature_unit(  # noqa: PLR0913 - a second fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The one documented deferral: a bare ``°`` (no letter) means the Miniserver's
+    own unit (``foundation.md`` §6, ``msInfo.tempUnit``) — here 1 = Fahrenheit, so
+    the entry is native °F, not the house default °C."""
+    document = _document(loxapp3_with)
+    document["msInfo"]["tempUnit"] = 1  # 0 Celsius, 1 Fahrenheit (foundation.md §6)
+    document["weatherServer"]["format"]["temperature"] = "°"
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    await setup_integration(hass, loxone_entry_factory(harness), platforms=[Platform.WEATHER])
+
+    harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=50.0, dew_point=77.0)))
+    await wait_until(lambda: _state(hass).attributes.get("weather_type") == 1)
+
+    state = _state(hass)
+    assert state.attributes["temperature"] == 10.0, "50 read as °F is 10 °C; a default °C would show 50.0"
+    assert state.attributes["dew_point"] == 25.0, "the deferral covers every temperature field"
+
+
 # ---------------------------------------------------------------------- §2/§3 forecast
 
 
