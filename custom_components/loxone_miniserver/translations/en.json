@@ -705,6 +705,9 @@
     }
   },
   "exceptions": {
+    "ambiguous_target": {
+      "message": "The uuid {uuid} belongs to more than one connected Miniserver, so it is not clear which one to command. Pick one with the Miniserver field."
+    },
     "building_protection_target_unverified": {
       "message": "The building protection temperatures cannot be changed from Home Assistant yet: their commands are not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
     },
@@ -723,6 +726,9 @@
     "command_timeout": {
       "message": "The Miniserver did not answer the command in time. Check the connection to the Miniserver, then try again."
     },
+    "command_value_invalid": {
+      "message": "The command is not a well-formed command path: use the command words and arguments as the Loxone documents spell them, without spaces or web addresses. Nothing was sent."
+    },
     "control_locked": {
       "message": "The control is locked and does not accept commands. Unlock it in the Loxone app or in the Loxone Config program, then try again."
     },
@@ -738,11 +744,17 @@
     "custom_preset_read_only": {
       "message": "\"Custom\" is a temperature the Loxone schedule or app set; it cannot be selected. Choose a timer mode or \"Schedule\" instead."
     },
+    "device_not_loxone": {
+      "message": "{device_id} does not address a device of the selected Loxone Miniserver. Pick a device or entity of this integration."
+    },
     "economy_offset_unverified": {
       "message": "The economy temperatures cannot be changed from Home Assistant yet: the sign of the economy offsets is not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
     },
     "effect_unknown": {
       "message": "The lighting controller has no mood named \"{effect}\". Pick one of the effects the light lists."
+    },
+    "entry_not_loaded": {
+      "message": "The selected Miniserver is not set up right now, so it cannot be commanded. Check that its entry is enabled and loaded, then try again."
     },
     "favorite_unknown": {
       "message": "A Loxone audio zone plays its favourites by number only: pass the favourite's number as the media content id with media content type \"favorite\". Favourite names are project data this integration cannot look up."
@@ -774,6 +786,9 @@
     "not_connected": {
       "message": "Home Assistant is not connected to the Miniserver. Wait for the connection to return, then try again."
     },
+    "one_target_only": {
+      "message": "This action commands one control, but several were given. Name a single entity or device. Nothing was sent."
+    },
     "option_not_available": {
       "message": "\"{option}\" is not one of the options this control reports. Nothing was sent."
     },
@@ -788,6 +803,9 @@
     },
     "secured_code_wrong": {
       "message": "The Miniserver refused the visualisation password. Enter the correct code and try again."
+    },
+    "secured_command_invalid_code": {
+      "message": "The Miniserver rejected the visualisation password. Check the code and try again."
     },
     "sun_automation_unsupported": {
       "message": "This cover has no sun automation: it is not configured as an automatic shading block in Loxone Config."
@@ -807,6 +825,9 @@
     "user_disabled": {
       "message": "The Miniserver user is disabled or has expired. Enable it in Loxone Config, then enter the credentials again."
     },
+    "uuid_not_in_structure": {
+      "message": "{uuid} is not a control of the selected Miniserver, so it is not clear where the command would go. Nothing was sent."
+    },
     "ventilation_mode_not_listed": {
       "message": "The ventilation reports airflow mode {mode}, which is not one of its configured modes. Nothing was sent: a speed override must keep the current airflow mode."
     },
@@ -818,6 +839,12 @@
     },
     "volume_absolute_unsupported": {
       "message": "This zone's volume is driven by external up and down pulses, so an absolute volume would silently do nothing. Raise or lower the volume one step instead."
+    }
+  },
+  "issues": {
+    "legacy_field_device": {
+      "description": "An automation or script called a Loxone Miniserver action with the deprecated field `device`. Rename it to `{new_field}`; the old name works during the compatibility window and is removed with it. The call itself still went through.",
+      "title": "A Loxone Miniserver action used a deprecated field name"
     }
   },
   "options": {
@@ -872,6 +899,87 @@
         "1": "Automatic, heating only",
         "2": "Automatic, cooling only"
       }
+    }
+  },
+  "services": {
+    "disable_sun_automation": {
+      "description": "Switches the Jalousie's sun automation off. The shown state follows what the Miniserver reports back. A named cover without the automatic is refused; covers the action cannot do are skipped silently when they only came with an area, a device or 'all'.",
+      "fields": {},
+      "name": "Disable sun automation"
+    },
+    "enable_sun_automation": {
+      "description": "Switches the Jalousie's sun automation on. The shown state follows what the Miniserver reports back. A named cover without the automatic is refused; covers the action cannot do are skipped silently when they only came with an area, a device or 'all'.",
+      "fields": {},
+      "name": "Enable sun automation"
+    },
+    "quick_shade": {
+      "description": "Moves the blind once to its shade position, blinds with slats only. A named cover that cannot do it is refused with an error that says why; covers that only came with an area, a device or 'all' are skipped silently.",
+      "fields": {},
+      "name": "Quick shade"
+    },
+    "send_command": {
+      "description": "Sends a raw command path to one control of the Miniserver and waits for the answer. The escape hatch for a control this integration does not model: the target must be a control of the selected Miniserver and the command is validated before it goes out. The returned code is the Miniserver's receipt for the request, not proof the command exists or had an effect — states follow only what the Miniserver reports. Administrator only.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Which Miniserver to command. Optional when the target is a device or entity of this integration; names the entry when a uuid exists on more than one Miniserver.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at entity_id.",
+          "name": "Device (deprecated field)"
+        },
+        "device_id": {
+          "description": "A Loxone Miniserver device; the command goes to the control behind it.",
+          "name": "Device"
+        },
+        "entity_id": {
+          "description": "An entity of this integration; the command goes to the control behind it.",
+          "name": "Entity"
+        },
+        "uuid": {
+          "description": "The control's uuid (or its command uuid) exactly as the structure file spells it. It must belong to the selected Miniserver; an unknown uuid is refused and nothing is sent.",
+          "name": "Control uuid"
+        },
+        "value": {
+          "description": "The command path to send, for example manualPosition/50. Path segments must be well-formed, spaces and credential material are refused, and a numeric argument must parse.",
+          "name": "Command"
+        }
+      },
+      "name": "Send command"
+    },
+    "send_secured_command": {
+      "description": "Sends a raw command path to a control the project secures with the visualisation password, and waits for the answer. This integration never logs, echoes or stores the password: it rides only the secured request and appears in no attribute or error text this integration writes. A refused password is reported as a wrong code. The returned code is a receipt, not proof of an effect. Administrator only.",
+      "fields": {
+        "code": {
+          "description": "The Miniserver's visualisation password for this control. This integration never logs, echoes or stores it. Home Assistant itself is less quiet: a call that fails validation is debug-logged with its data, and every accepted call is fired on the event bus with its data — use a !secret reference. The recorder can only leave out all action calls at once (exclude the call_service event type); automation traces keep the call either way.",
+          "name": "Visualisation password"
+        },
+        "config_entry_id": {
+          "description": "Which Miniserver to command. Optional when the target is a device or entity of this integration; names the entry when a uuid exists on more than one Miniserver.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at entity_id.",
+          "name": "Device (deprecated field)"
+        },
+        "device_id": {
+          "description": "A Loxone Miniserver device; the command goes to the control behind it.",
+          "name": "Device"
+        },
+        "entity_id": {
+          "description": "An entity of this integration; the command goes to the control behind it.",
+          "name": "Entity"
+        },
+        "uuid": {
+          "description": "The control's uuid (or its command uuid) exactly as the structure file spells it. It must belong to the selected Miniserver; an unknown uuid is refused and nothing is sent.",
+          "name": "Control uuid"
+        },
+        "value": {
+          "description": "The command path to send. Path segments must be well-formed, spaces and credential material are refused, and a numeric argument must parse.",
+          "name": "Command"
+        }
+      },
+      "name": "Send secured command"
     }
   }
 }

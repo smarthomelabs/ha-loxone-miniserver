@@ -20,7 +20,7 @@
   "test-before-configure": {"flipped_by": "WP-B.4", "notes": "", "evidence": ["tests/config_flow/test_user.py::test_each_error_shows_and_then_recovers", "tests/config_flow/test_user.py::test_user_step_creates_the_entry_after_a_login"]},
   "test-before-setup": {"flipped_by": "WP-B.3", "notes": ""},
   "unique-config-entry": {"flipped_by": "WP-B.4", "notes": "abort without a serial"},
-  "action-exceptions": {"flipped_by": "WP-B.28", "notes": "command decorator from WP-B.5 plus service handlers", "evidence": []},
+  "action-exceptions": {"flipped_by": "WP-B.28", "notes": "command decorator from WP-B.5 plus service handlers", "evidence": ["tests/services/test_send_command.py::test_every_library_failure_reaches_the_caller_translated", "tests/services/test_send_command.py::test_a_wrong_code_is_the_translated_secured_code_error_and_never_appears_in_the_log", "tests/services/test_send_command.py::test_a_read_only_control_is_refused", "tests/services/test_send_command.py::test_a_secured_control_refuses_the_plain_action"]},
   "config-entry-unloading": {"flipped_by": "WP-B.3", "notes": ""},
   "docs-configuration-parameters": {"flipped_by": "WP-C.9", "notes": ""},
   "docs-installation-parameters": {"flipped_by": "WP-C.9", "notes": ""},

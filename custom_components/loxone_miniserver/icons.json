@@ -285,5 +285,22 @@
         }
       }
     }
+  },
+  "services": {
+    "disable_sun_automation": {
+      "service": "mdi:weather-sunny-off"
+    },
+    "enable_sun_automation": {
+      "service": "mdi:weather-sunny"
+    },
+    "quick_shade": {
+      "service": "mdi:blinds"
+    },
+    "send_command": {
+      "service": "mdi:console"
+    },
+    "send_secured_command": {
+      "service": "mdi:lock-check"
+    }
   }
 }

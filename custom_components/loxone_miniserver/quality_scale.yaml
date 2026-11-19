@@ -14,7 +14,7 @@
 # says who flips what. Do not lower a status without the owner's agreement.
 rules:
   # Bronze
-  action-setup: todo
+  action-setup: done
   appropriate-polling: todo
   brands: done
   common-modules: done
@@ -42,7 +42,7 @@ rules:
   unique-config-entry: done
 
   # Silver
-  action-exceptions: todo
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters: todo
   docs-installation-parameters: todo

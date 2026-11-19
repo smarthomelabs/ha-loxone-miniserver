@@ -558,7 +558,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   type `favorite` with a plain number — 0 included — and refuses a name with a
   translated error that says what to pass instead (`LC-B.21-3`). Text to
   speech rides the library's command with the text passed raw (the library
-  owns the escaping); the Home Assistant action around it comes with WP-B.28.
+  owns the escaping); the Home Assistant action around it waits for the
+  owner's `LC-R.5a-4` check and returns in a later package.
   The power button, mute, source selection, the favourites and source lists
   and now-playing metadata the legacy integration showed are **not** offered:
   Loxone documents none of these, and the open checks `F#5`-`F#7` have not
@@ -670,6 +671,41 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   once), disabled by default, on the target control's device,
   rather than as a repair issue, because a program that consumes a value
   without echoing it produces the same picture and has nothing to fix.
+
+ - The domain's own actions, for what no entity models (WP-B.28). Five actions
+   are registered once when the integration loads and stay registered even
+   after the last Miniserver is unloaded, so an automation is never left
+   calling an action that has vanished — it answers that the entry is not
+   loaded instead. Two are the raw escape hatch for a control this integration
+   does not model: `send_command` (was `loxone.event_websocket_command`) sends
+   one validated command to one control and returns the reply's LL `Code` as an
+   optional response, and `send_secured_command` (was
+   `loxone.event_secured_websocket_command`) rides the library's secured path
+   and this integration never logs, echoes or stores the visualisation
+   password — Home Assistant's own debug log and `call_service` event still
+   carry call data, so the docs point the password into `secrets.yaml`. Both
+   are admin-only, take exactly one target
+   (a uuid, a device, an entity, or the legacy `device` field, whose old
+   spelling now raises a rename repair), and refuse — without sending anything
+   the Miniserver might silently ignore — an unknown uuid, a control that is
+   read-only or currently locked, a device of another integration, a uuid two
+   Miniservers both claim, and a malformed command value. A `Code 200` is a
+   receipt, not proof the command existed: the state is still whatever the
+   Miniserver pushes. Three keep the Jalousie sun-automation actions that
+   existing automations call — the stateful dropdown stays the primary control,
+   and these ride the same command path under the legacy names:
+   `enable_sun_automation`, `disable_sun_automation` and `quick_shade` (names
+   and targets kept from the legacy domain); a named gate or window gets Home
+   Assistant's own "does not support this action", a named blind without the
+   automation or without slats gets the cover platform's translated refusal,
+   and covers that only came along with an area, a device or `all` are skipped
+   silently, as Home Assistant's own feature-gated cover actions do.
+   The legacy `loxone.reload`, `loxone.sync_areas`
+   and `loxone.refresh_token` are deliberately **not** new actions — reload is
+   Home Assistant's own entry reload, area creation is a setup pass and an
+   option, and a token refreshes itself — so C.6's aliases map them elsewhere;
+   that mapping is recorded in `services.py` for C.6 to register, with no logic
+   of its own there.
 
 ### Changed
 

@@ -45,7 +45,7 @@ builders for ``play``, ``pause``, ``prev``, ``next``, ``volume/{v}``, ``volUp`` 
   ``favorite``) accepts the numeric id an automation already knows (§5,
   ``LC-B.21-3``).
 * **TTS** rides the entity method :meth:`LoxoneAudioZone.async_speak` (the
-  action WP-B.28 registers); the text goes to the library's ``tts_command``
+  action is not registered until the live check ``LC-R.5a-4`` passes); the text goes to the library's ``tts_command``
   **raw** — the library owns the percent-encoding (``LC-A.9-5``'s sibling
   ``LC-A.12-4``), and a second escape here would be a double-encode.
 

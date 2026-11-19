@@ -1,0 +1,78 @@
+send_command:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: loxone_miniserver
+    uuid:
+      required: false
+      selector:
+        text:
+    device_id:
+      required: false
+      selector:
+        device:
+          integration: loxone_miniserver
+    entity_id:
+      required: false
+      selector:
+        entity:
+          integration: loxone_miniserver
+    device:
+      required: false
+      selector:
+        text:
+    value:
+      required: true
+      selector:
+        text:
+send_secured_command:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: loxone_miniserver
+    uuid:
+      required: false
+      selector:
+        text:
+    device_id:
+      required: false
+      selector:
+        device:
+          integration: loxone_miniserver
+    entity_id:
+      required: false
+      selector:
+        entity:
+          integration: loxone_miniserver
+    device:
+      required: false
+      selector:
+        text:
+    value:
+      required: true
+      selector:
+        text:
+    code:
+      required: true
+      selector:
+        text:
+          type: password
+enable_sun_automation:
+  target:
+    entity:
+      integration: loxone_miniserver
+      domain: cover
+disable_sun_automation:
+  target:
+    entity:
+      integration: loxone_miniserver
+      domain: cover
+quick_shade:
+  target:
+    entity:
+      integration: loxone_miniserver
+      domain: cover
