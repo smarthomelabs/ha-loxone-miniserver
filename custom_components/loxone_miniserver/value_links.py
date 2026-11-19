@@ -19,12 +19,12 @@ What a link is made of
   read-only (``restrictions`` bit 1/5) and one the program has locked
   (``foundation.md`` §5: the Miniserver ignores a command to a locked control, so
   offering one would be a trap).
-* **Transform**: numeric (scale, offset, rounding to the control's ``step``,
-  clamping to its ``min``/``max``), boolean (``on``/``off``, or the impulse
-  ``pulse`` for a pushbutton) or text (cut to the block's own length limit,
-  read exactly as the text platform reads it, ``text.md`` §2). Rounding and
-  clamping copy what the Loxone visualisation does with a value outside the
-  block's range [I] R4 §3.7 — open ``LC-B.27-1``.
+* **Transform**: numeric (scale, offset, rounding to the control's ``step`` —
+  the library's ``command_set_value`` clamps to its ``min``/``max``), boolean
+  (``on``/``off``, or the impulse ``pulse`` for a pushbutton) or text (cut to
+  the block's own length limit, read exactly as the text platform reads it,
+  ``text.md`` §2). The rounding copies what the Loxone visualisation does with a
+  between-steps value [I] R4 §3.7 — open ``LC-B.27-1``.
 * **Transport**: :func:`.commands.async_send` and nothing else, with a read-back
   (``foundation.md`` §4: a reply of ``Code 200`` proves nothing [O] R4 §2.8).
 
@@ -347,13 +347,16 @@ def transform_value(link: ValueLink, state: State | None) -> str | None:
 
 
 def _transform_numeric(link: ValueLink, text: str) -> str | None:
-    """Scale, add the offset, round to the control's step, clamp to its bounds [I].
+    """Scale, offset, round to the control's step; the library's ``command_set_value`` clamps.
 
-    The rounding and the clamping are what the Loxone visualisation does with a
-    value outside the block's range [I] R4 §3.7 — open live check ``LC-B.27-1``.
-    A missing bound or step stays unused rather than invented (``number.md`` §2),
-    and the answer is the library's own ``command_set_value`` text, whose clamp
-    this one cannot contradict.
+    The rounding is what the Loxone visualisation does with a between-steps value
+    [I] R4 §3.7 — open live check ``LC-B.27-1``. A missing bound or step stays
+    unused rather than invented (``number.md`` §2). Clamping is **not** repeated
+    here: ``command_set_value`` bounds the number at every bound the control
+    names, so the local clamp the first version carried was dead code — removing
+    it changed no test, no wire text and no sensor reading (review round 1,
+    finding 8). The clamped text is what the sensor shows, what the equal-value
+    rule compares and what the read-back expects, all from that one library call.
     """
     try:
         number = float(text)
@@ -361,13 +364,11 @@ def _transform_numeric(link: ValueLink, text: str) -> str | None:
         return None
     if not math.isfinite(number):
         return None
-    minimum, maximum, step = _range_of(link.control)
+    minimum, _maximum, step = _range_of(link.control)  # the library reads the max itself
     scaled = number * link.scale + link.offset
     if step is not None and step > 0:
         base = minimum if minimum is not None else 0.0
         scaled = base + round((scaled - base) / step) * step
-    if minimum is not None and maximum is not None:
-        scaled = min(max(scaled, minimum), maximum)
     return _number_control(link.control).command_set_value(scaled)
 
 
