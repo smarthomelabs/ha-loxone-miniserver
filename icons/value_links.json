@@ -1,1 +1,7 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "value_link": { "default": "mdi:transmission-tower-import" }
+    }
+  }
+}

@@ -245,6 +245,9 @@
       "unlocked_count": {
         "default": "mdi:lock-open-variant"
       },
+      "value_link": {
+        "default": "mdi:transmission-tower-import"
+      },
       "ventilation_reason": {
         "default": "mdi:fan-clock"
       },
