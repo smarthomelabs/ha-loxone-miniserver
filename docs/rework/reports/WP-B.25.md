@@ -4,7 +4,7 @@
 |---|---|
 | Branch | `wp/B.25-dynamic-stale-devices` |
 | Base | `cc5a118` (`main` moved under the run with the WP-B.28 merge; all work was re-anchored and verified against it — the base already wired `dynamic.async_watch_structure` in `entry.py` and `devices.async_setup_control_devices`) |
-| Commits (`git log --oneline main..`) | `3e6c756 feat(dynamic): live structure updates, stale sweep and structure cache` (the branch is one commit ahead of the merge-base; `main` itself has since moved to `2d77f24`, WP-C.1) |
+| Commits (`git log --oneline main..`) | round 1: `3e6c756 feat(dynamic): …`, `0eed682 docs(rework): …`; review round 2: `9a77369`, `3979dc9`, `a702691`, `a2cacd5`, `3ec4091`, `f85516c`, `d843417` and this report — see the round-2 section (the branch sits on merge-base `cc5a118`; `main` itself has moved to `2d77f24`, WP-C.1) |
 | Status | done; gates green on the final tree, incl. the HA 2026.11.0 floor row |
 
 ## 1. What changed (one line per file)
@@ -147,11 +147,58 @@ bursts of any width ≤ 5 s, wider bursts simply settle as a second pass).
 6. **Test-side clock fix** (`loaded` depends on `freezer`) — §2's flake note.
 7. **Out of scope, found here:** `platform_setup.py:249` still calls
    `dr.async_update_device(..., remove_config_entry_id=…)`, deprecated on
-   the 2026.11 floor (its replacement is `async_remove_config_entry_device`
-   semantics per the deprecation calendar). WP-B.29 is **not** on `main`
+   the 2026.11 floor. Home Assistant's own message
+   (`.venv/.../helpers/device_registry.py:4061-4076`) says the replacement
+   is removal: *"a device now belongs to a single config entry and
+   subentry. Move a device with `new_config_entry_id` and/or
+   `new_config_subentry_id`, or remove it with `async_remove_device`"*
+   (`breaks_in_ha_version="2027.8.0"`) — corrected in review round 1, my
+   §5.7 first named the wrong replacement. WP-B.29 is **not** on `main`
    yet; whoever lands it should convert this call. Not touched by this WP.
 8. **Owner items:** run `LC-B.25-1` and `LC-B.25-2` on the real
    Miniserver; decide the schedule for the `platform_setup.py:249` finding;
    C.3 consumes `devices.async_seed_room_areas` as its seeding API, and
    B.26 reads the `excluded` option through the same plan rows this WP
    already filters (`excluded` is read, never created, per the card).
+
+## Review round 2 (review of `0eed682`, FIX-FIRST → all 7 findings fixed)
+
+One commit per item, each fix preceded by a failing test proved with
+`prove_nonvacuous.sh` (or the same apply/fail/revert cycle by hand), one at a
+time on the clean tree:
+
+| # | Change | Commit | Real failing line with the defect reintroduced |
+|---|---|---|---|
+| 1 HIGH | `_remove` deleted: live removals (diff members and leftovers alike) now go through the one gated judge `stale.async_remove_stale` — share guard + warning, takeover gate, hub never judged. Tests: empty live control list, >half removal and open-review removal each remove nothing; the one-of-many removal still removes exactly its own device and entities (`test_a_removed_control_loses_its_entities_and_device` gained a third control so its premise is 3/7, not 3/5 — assertions unchanged). Proof: revert of the diff (ungated `_remove` restored) | `9a77369` | `E AssertionError: assert None is not None` + `where None = async_get_entity_id(Platform.SWITCH, 'loxone_miniserver', '00000000-0000-0000-0000000000001001')` — in all three of `test_a_live_structure_without_any_control_removes_nothing`, `test_a_live_removal_of_more_than_half_the_judged_objects_removes_nothing`, `test_an_open_takeover_review_blocks_live_removal` |
+| 2 HIGH | Adds and moved plan-row sets end in one debounced `async_schedule_reload` after the gated removal and rename pass (restart semantics as oracle, no reload loop — the reload's fresh watch baseline prevents a second schedule); `_async_add` gone; removals/renames/moved states keep the cheap live path. New real-platform tests: `test_a_deployed_overlay_lands_exactly_what_a_reload_builds` [B.11/B.13/parity] with the no-duplicates check, `test_a_kept_control_whose_type_changed_is_reconciled` (Switch → Pushbutton, read from the fixture), `test_a_pure_removal_never_reloads_the_entry`. Proof: revert of the diff (plan-rows-only add) | `3979dc9` | `E AssertionError: assert ({'00000000-0000-0000-0000000000001001'} - {'00000000-0000-0000-0000000000001001'})` (type change) and `E AssertionError: assert _Watch(...) is not _Watch(...)` (no reload scheduled) — all four tests failed with the defect |
+| 3 MEDIUM | `StructureFileStore.load` catches `(HomeAssistantError, ValueError)` (covers `UnsupportedStorageVersionError`) and returns `None` for a non-dict body, naming it in one log line without content; the download rewrites the store | `a702691` | `E AssertionError: assert <ConfigEntryState.SETUP_ERROR: 'setup_error'> is <ConfigEntryState.LOADED: 'loaded'>` — in all three parametrisations of `test_a_malformed_cache_store_never_blocks_setup` (`[list]`, `[string]`, `[version-2]`) |
+| 4 MEDIUM | `structure_cache` logs `structure cache hit for marker <token>` / `structure cache miss …` per load and `structure cache saved for marker <token>` per save — a `saved` line is exactly a file fetch; `LC-B.25-1` and `LC-B.25-2` rewritten to observe these lines; `dynamic.py`'s debounce comment now cites `LC-B.25-1` (grepped `LIVE-CHECKS.md`) | `a2cacd5` | `E assert False` + `where False = any(<generator object test_the_cache_names_hit_miss_and_save_without_naming_the_document…>)` (reverting the debug lines; the test also pins that no line carries document content) |
+| 5 LOW | `async_remove_config_entry_device` returns `False` when `entry.state is not ConfigEntryState.LOADED` | `3ec4091` | `E AttributeError: 'MockConfigEntry' object has no attribute 'runtime_data'` (`test_the_removal_gate_refuses_without_complaining_on_an_unloaded_entry`) |
+| 6 LOW | The document rides the store as its UTF-8 text: `save` stores `body.decode()`, `load` returns `document.encode()` — no parse, no re-encode of the multi-MB file on the loop; `json` import gone | `f85516c` | `E At index 0 diff: b'{"Controls": {"a": 1}}' != b'{\n  "Controls": {\n    "a": 1\n  }\n}'` (`test_the_round_trip_returns_the_very_bytes_that_went_in`) |
+| 7 LOW | CHANGELOG and `docs/integration.md` describe the review-1/2 behaviour (quiet self-reload for arrivals, gated removals on both paths); the sweep's always-true `device.config_entry_id == entry.entry_id` check dropped with a comment (no behaviour change — devices were listed through this entry, one entry per device on 2026.11); report §5.7 and the header commit count corrected in this commit | `d843417` + this report | docs only (the check drop is behaviour-preserving; existing sweep tests cover the removal) |
+
+### Deviation notes from round 2
+
+- Review 1 offered (a) drop `_remove` and let the sweep judge, or (b) gate
+  `_remove`. Taken (a): one shared function, no copy, and the takeover gate and
+  share warning cover diff removals and leftovers alike.
+- Review 2's "simplest correct route" (reload) taken over the reconcile
+  alternative, as directed.
+- Round 1's §2 "cache behaviour observed" sentence (parsed dict stored) is
+  superseded by round 2 item 6: the text rides the store.
+
+### Verification after the last round 2 commit (final tree, each run in the foreground)
+
+| Command | Last line |
+|---|---|
+| `uv run --frozen pytest -q` | `1464 passed, 10 skipped, 7 warnings in 230.16s (0:03:50)` |
+| `uv run --frozen python scripts/check_coverage.py --report` | gate exit 0; `dynamic.py 100.00 (85/85)`, `stale.py 99.03 (73/73)`, `structure_cache.py 100.00 (38/38)`, `entity.py 99.62 (203/203)`, `devices.py 98.44 (95/96)`, `entry.py 99.47 (150/150)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `134 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 135 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen prek run --all-files` | all 18 hooks `Passed` |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK: aioloxone resolves to …/wt/B.25/aioloxone at b9b5ac2… == …@main` / `1464 passed, 10 skipped, 8 warnings in 232.54s (0:03:52)` |
+| HA 2026.9 row | skipped: below floor |
+| `docker run … ghcr.io/home-assistant/hassfest` | skipped: Docker not running — CI covers |
