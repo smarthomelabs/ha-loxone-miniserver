@@ -77,6 +77,7 @@ class StructureFileStore:
             )
             return None
         if data is None:
+            _LOGGER.debug("structure cache miss: no record stored for entry %s yet", self._entry_id)
             return None
         if not isinstance(data, dict):
             _LOGGER.warning(
@@ -89,8 +90,10 @@ class StructureFileStore:
         marker = data.get("last_modified")
         document = data.get("structure")
         if not isinstance(marker, str) or not isinstance(document, dict):
+            _LOGGER.debug("structure cache miss: the record of entry %s has an unexpected shape", self._entry_id)
             return None
         body = json.dumps(document).encode()
+        _LOGGER.debug("structure cache hit for marker %s", marker)
         return body, marker
 
     async def save(self, body: bytes, last_modified: str) -> None:
@@ -98,9 +101,13 @@ class StructureFileStore:
 
         ``body`` is what the library has just parsed as a structure, so it is
         JSON by construction; the parse result is stored, never the bytes.
+        The log line names the marker, never the document (review 4): a
+        ``saved`` line is exactly a file fetch, which is what the live checks
+        count — the library itself does not log the file fetch.
         """
         document = cast("dict[str, Any]", json.loads(body))
         await self._store.async_save({"last_modified": last_modified, "structure": document})
+        _LOGGER.debug("structure cache saved for marker %s", last_modified)
 
 
 async def async_remove_structure_store(hass: HomeAssistant, entry_id: str) -> None:

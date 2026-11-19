@@ -68,7 +68,7 @@ _LOGGER = logging.getLogger(__name__)
 #: Quiet period after the last ``StructureChanged`` before the diff runs: a
 #: Config deploy announces itself several times in quick succession, and one
 #: settled pass is enough. [I] the duration is the package's choice; whether
-#: a deploy announces itself at all within seconds is ``LC-B.25-2``.
+#: a deploy announces itself at all within seconds is ``LC-B.25-1``.
 DEBOUNCE_SECONDS: Final = 5.0
 
 #: The per-load structure watch, one entry per config entry id. Transient

@@ -10,6 +10,7 @@ on the wire — not an internal call count.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -119,6 +120,27 @@ async def test_a_malformed_cache_store_never_blocks_setup(
     assert downloads(loxone_harness) == 2  # no usable cache: the file was fetched again
     record = await _cache_record(hass, loaded)
     assert record["last_modified"] == "2026-01-01 00:00:00"  # the store healed to a well-shaped record
+
+
+async def test_the_cache_names_hit_miss_and_save_without_naming_the_document(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Review 4: the live checks observe the cache through these lines — ``saved`` is exactly a fetch."""
+    with caplog.at_level(logging.DEBUG, logger="custom_components.loxone_miniserver.structure_cache"):
+        await _reload(hass, loaded)  # unchanged marker: served from the cache
+        assert any("structure cache hit for marker 2026-01-01 00:00:00" in m for m in caplog.messages)
+        assert not any("structure cache saved" in m for m in caplog.messages)
+
+        caplog.clear()
+        loxone_harness.fake.set_last_modified("2026-08-08 08:08:08")
+        await _reload(hass, loaded)  # marker moved: the fetch announces itself
+        assert any("structure cache saved for marker 2026-08-08 08:08:08" in m for m in caplog.messages)
+
+    # The document is project data: no line carries its content, only markers.
+    assert all("controls" not in m.lower() and "Hall Light" not in m for m in caplog.messages)
 
 
 async def test_removing_the_entry_drops_the_cache_for_good(

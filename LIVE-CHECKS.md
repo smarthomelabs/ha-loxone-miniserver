@@ -3152,8 +3152,12 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   deploy itself is the owner's normal workflow; Home Assistant only watches.
   Watch with `logger: custom_components.loxone_miniserver: debug` plus
   `aioloxone: debug`: the pass logs one info line per settled change
-  ("The structure of entry … changed: N added, N removed, N changed"), and
-  `LoxAPPversion3`/`data/LoxAPP3.json` requests are named in the debug log.
+  ("The structure of entry … changed: N added, N removed, N changed");
+  `aioloxone` names sent requests such as `LoxAPPversion3` in its debug log,
+  and the file fetch itself is our debug line `structure cache saved for
+  marker <token>` (the library does not log `data/LoxAPP3.json` fetches —
+  review 4; `structure cache hit for marker <token>` marks a connect that
+  did not fetch).
 - **The doubt:** [D→O] that a deploy moves `modifications` and the version
   token at all is documented (Structure File v17 `globalStates`, Communicating
   v16) and library-observed against the fake [O], never against a Miniserver.
@@ -3164,10 +3168,12 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   the next restart and every promise in `docs/integration.md` is wrong.
 - **Test (owner runs it, after merge):** with the entry loaded, make a small
   edit in Loxone Config that adds one visualised switch, deploy, and start
-  watching. (1) Does the debug log show a `LoxAPPversion3` answer and a file
-  request within seconds, and how many announce bursts pass before the info
-  line? (2) Does the new block's device and its entities appear without a
-  restart? (3) Remove the switch, deploy again, watch them go.
+  watching. (1) Does the debug log show a `LoxAPPversion3` answer within
+  seconds and one `structure cache saved for marker …` line, and how many
+  announce bursts pass before the info line? (2) Does the new block's device
+  and its entities appear without a restart (the pass ends in one entry
+  reload, so the log also shows the platforms being set up again)? (3) Remove
+  the switch, deploy again, watch them go.
 - **Pass:** the change lands within well under a minute of the deploy, one
   settled pass per deploy (or several harmless ones), no reload needed.
 - **Fail:** no `modifications` move without a websocket reconnect → the whole
@@ -3182,7 +3188,9 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 ### LC-B.25-2. cache: is the version token stable across restarts while the program is unchanged?
 
 - **Helper:** none — the entry's connect is the test. Debug logging as in
-  `LC-B.25-1`; what matters is whether `data/LoxAPP3.json` is requested at all.
+  `LC-B.25-1`; what matters is which cache line each connect writes:
+  `structure cache hit for marker <token>` (no fetch) versus
+  `structure cache saved for marker <token>` (the file was fetched).
 - **The doubt:** [D→O] the cache (library `contract.md` §StructureStore,
   CG-F12-7) skips the download exactly when `jdev/sps/LoxAPPversion3` answers
   the token we stored — R04 §2.4 (Structure File v17 p. 9, Communicating v16
@@ -3194,17 +3202,19 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   a token that does *not* move after a real deploy would strand Home Assistant
   on a stale structure until something else re-reads — the dangerous half.
 - **Test (owner runs it, after merge):** (1) restart Home Assistant twice
-  without touching the Miniserver: the debug log must show `LoxAPPversion3`
-  but no `data/LoxAPP3.json` request. (2) Deploy any program change
-  (`LC-B.25-1`'s switch works), then restart Home Assistant: the file is
-  fetched once again, and a further restart fetches nothing. (3) Leave the
-  house alone overnight, restart once next day: no fetch expected; note any
-  fetch you see.
-- **Pass:** (1)–(2) exactly as stated; (3) no fetch.
-- **Fail:** a fetch in (2) never comes → the token ignores program changes and
+  without touching the Miniserver: each connect logs `LoxAPPversion3` and a
+  `structure cache hit for marker …` line, and no `structure cache saved`
+  line appears. (2) Deploy any program change (`LC-B.25-1`'s switch works),
+  then restart Home Assistant: exactly one `structure cache saved for
+  marker …` line, and a further restart hits again without saving. (3) Leave
+  the house alone overnight, restart once next day: hit, no saved line; note
+  any saved line you see.
+- **Pass:** (1)–(2) exactly as stated; (3) no saved line.
+- **Fail:** no saved line in (2) → the token ignores program changes and
   the cache must go (the re-read on `modifications` still catches live deploys
-  — `LC-B.25-1` decides that half); a fetch in (3) is informational only — a
-  needless download is cheap, the wrong-token direction is the one that hurts.
+  — `LC-B.25-1` decides that half); a saved line in (3) is informational only
+  — a needless download is cheap, the wrong-token direction is the one that
+  hurts.
 - **Settles:** whether `structure_cache.py` keeps its `structure_store=` in
   `_build_session` (entry.py) or is removed as dead weight, and the sentence
   about restarts in `docs/integration.md` "Data updates".
