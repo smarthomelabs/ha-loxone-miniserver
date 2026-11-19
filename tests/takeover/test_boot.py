@@ -24,7 +24,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from tests.takeover import customise
-from tests.takeover.conftest import VARIANTS
+from tests.takeover.conftest import EXPECTED, VARIANTS
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -57,6 +57,39 @@ async def test_fixture_boots_and_the_reader_classifies_it(
     # a boot always logs DEBUG chatter (store, restore-state); a *warning* means
     # core skipped or rewrote a record the fixture did not ask it to.
     assert [record.message for record in caplog.get_records("call") if record.levelno >= logging.WARNING] == []
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5_dr2026_10"], indirect=True)
+async def test_the_migration_variant_is_migrated_by_core(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    caplog: pytest.LogCaptureFixture,
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+) -> None:
+    """Core migrated the 1.12 file to one config entry per device - proven, not assumed.
+
+    The WP card requires asserting the migration ran, not just that the
+    variant boots (review 4). Both witnesses belong to the version-3 migration
+    alone: its log line (``core:homeassistant/helpers/storage.py``, ``"Migrating
+    %s storage from %s.%s to %s.%s"``) and the singular ownership it writes -
+    every device ends with ``config_entry_id`` set (1.12 stored only the plural
+    ``config_entries`` list), including the deleted device the file carries.
+    """
+    await boot(legacy_storage)
+    assert "Migrating core.device_registry storage from 1.12 to 3.4" in [
+        record.message for record in caplog.get_records("call")
+    ]
+    entry_id = read_legacy_entries(hass)[0].entry_id
+    dev_reg = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(dev_reg, entry_id)
+    assert len(devices) == int(EXPECTED["legacy_v5_dr2026_10"]["devices"])
+    assert {device.config_entry_id for device in devices} == {entry_id}
+    deleted = [
+        device
+        for device in dev_reg._deleted_devices.values()  # noqa: SLF001 - the public property is deprecated (report_usage raises in tests, removal 2027.9); the container is the current view
+        if device.id == "deleted-legacy"
+    ]
+    assert [device.config_entry_id for device in deleted] == [entry_id]
 
 
 @pytest.mark.parametrize("variant_case", VARIANTS, indirect=True)
