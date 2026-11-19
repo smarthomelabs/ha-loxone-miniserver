@@ -1,0 +1,153 @@
+"""Live pass vs. reload on the real platform packages (WP-B.25 review 2).
+
+The reviewer's oracle: deploy an overlay through the running entry and
+compare the registries with what a reload builds — the same entity ids,
+unique ids and devices, including the extras the platform packages add
+besides the plan rows (window contacts, per-platform sensors). Every test
+here loads the integration's own ``PLATFORMS`` (no dummy rows), because
+the gap review 2 found is exactly outside the dummy population.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import TYPE_CHECKING
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from tests.dynamic.conftest import HALL, Deployer, settle, watch
+from tests.helpers import wait_until
+
+if TYPE_CHECKING:
+    from pytest_homeassistant.common import MockConfigEntry
+    from tests.conftest import Loxapp3With, SetupIntegration
+
+#: Overlays the review lists as diverging between the live path and a reload.
+DIVERGING_OVERLAYS = ("B.11", "B.13", "parity")
+
+
+@pytest.fixture
+async def loaded_all(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> MockConfigEntry:
+    """The entry loaded with the integration's real platform list — the full build a restart performs."""
+    await setup_integration(hass, mock_config_entry)
+    return mock_config_entry
+
+
+#: One entity row of the comparison: ``(entity id, unique id, platform, owning device's loxone uuids)``.
+type _EntityRow = tuple[str, str, str, tuple[str, ...] | None]
+
+
+def _registry_state(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> tuple[tuple[_EntityRow, ...], tuple[tuple[str, ...], ...]]:
+    """Return ``(entities, devices)`` as the registries present them: ids, unique ids, platforms, owning devices.
+
+    Device ids are random per write, so an entity's owner is named by its
+    ``loxone_miniserver`` identifiers instead; foreign identifiers are not
+    this integration's account.
+    """
+    devices = dr.async_get(hass)
+    owned = {
+        device.id: tuple(sorted(value for domain, value in device.identifiers if domain == "loxone_miniserver"))
+        for device in dr.async_entries_for_config_entry(devices, entry.entry_id)
+    }
+    entities = er.async_get(hass)
+    rows: list[_EntityRow] = [
+        (
+            registered.entity_id,
+            registered.unique_id or "",
+            str(registered.platform),
+            owned.get(registered.device_id) if registered.device_id is not None else None,
+        )
+        for registered in er.async_entries_for_config_entry(entities, entry.entry_id)
+    ]
+    return (tuple(sorted(rows)), tuple(sorted(owned.values())))
+
+
+@pytest.mark.parametrize("overlay", DIVERGING_OVERLAYS)
+async def test_a_deployed_overlay_lands_exactly_what_a_reload_builds(  # noqa: PLR0913 - overlay joins the standard set
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+    loxapp3_with: Loxapp3With,
+    overlay: str,
+) -> None:
+    """Review 2: after the settled pass the registries equal the reload's, with no duplicates.
+
+    Entity ids, unique ids and devices alike.
+    """
+    before = _registry_state(hass, loaded_all)
+    watch_before = watch(loaded_all, hass)
+
+    full = loxapp3_with(overlay)
+    deploy.deploy(lambda doc: doc.update(deepcopy(full)))
+    await settle(hass, loaded_all)
+    await wait_until(lambda: loaded_all.state is ConfigEntryState.LOADED)  # the settled pass reloaded the entry
+    await hass.async_block_till_done()
+    assert watch(loaded_all, hass) is not watch_before  # the pass ended in a reload, seen on the fresh watch
+    live = _registry_state(hass, loaded_all)
+
+    await hass.config_entries.async_reload(loaded_all.entry_id)
+    await hass.async_block_till_done()
+    assert live == _registry_state(hass, loaded_all)
+
+    # The overlay really arrived (the comparison above is not two equal nothings) and every
+    # (platform, unique id) is unique across all platforms, not just within one.
+    assert len(live[0]) > len(before[0])
+    assert len({(unique_id, platform) for _, unique_id, platform, _ in live[0]}) == len(live[0])
+
+
+async def test_a_kept_control_whose_type_changed_is_reconciled(
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Review 2: a kept control whose type changed is in ``changed``, not ``added`` — its rows still reconcile.
+
+    The expected shape is read from the fixture's own ``Pushbutton`` control
+    (no invented type), and the old switch rows stay in the registry the way
+    a restart leaves them — the promise tested is live equality with reload.
+    """
+    before = _registry_state(hass, loaded_all)
+
+    deploy.deploy(lambda doc: doc["controls"][HALL].__setitem__("type", "Pushbutton"))
+    await settle(hass, loaded_all)
+    await wait_until(lambda: loaded_all.state is ConfigEntryState.LOADED)
+    await hass.async_block_till_done()
+    live = _registry_state(hass, loaded_all)
+
+    # ``changed`` alone built rows the old plan never had for this control.
+    hall_uids_before = {unique_id for _, unique_id, _, _ in before[0] if unique_id.startswith(HALL)}
+    hall_uids_live = {unique_id for _, unique_id, _, _ in live[0] if unique_id.startswith(HALL)}
+    assert hall_uids_live - hall_uids_before
+
+    await hass.config_entries.async_reload(loaded_all.entry_id)
+    await hass.async_block_till_done()
+    assert live == _registry_state(hass, loaded_all)
+
+
+async def test_a_pure_removal_never_reloads_the_entry(
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The cheap live path stays for removals: the gate permits one, the entry is never reloaded for it."""
+    watch_before = watch(loaded_all, hass)
+    deploy.deploy(lambda doc: doc["controls"].pop(HALL))
+    await settle(hass, loaded_all)
+    await hass.async_block_till_done()
+    assert loaded_all.state is ConfigEntryState.LOADED
+    # A reload rebuilds the watch on entry setup: the same object means no reload ran.
+    assert watch(loaded_all, hass) is watch_before

@@ -6,12 +6,15 @@ while Home Assistant runs. The library notices (a text event moves the
 re-read and applied) and emits ``StructureChanged`` [D Structure File v17
 §globalStates; library ``transport.md`` §7.7, contract §StructureChanged];
 ``entry.py`` adopts the applied structure into the runtime and hands the
-event here. This module turns the library diff into registry work — new
-controls get devices and entities, changed controls follow their new name
-and room — and every removal, of diff members and leftovers alike, goes
-through the one gated judgement of :func:`.stale.async_remove_stale`
-(share guard, takeover-review gate, hub never judged), so a structure
-caught mid-upload cannot empty the registry on the live path either.
+event here. This module turns the library diff into registry work —
+changed controls follow their new name and room; every removal, of diff
+members and leftovers alike, goes through the one gated judgement of
+:func:`.stale.async_remove_stale` (share guard, takeover-review gate, hub
+never judged), so a structure caught mid-upload cannot empty the registry
+on the live path either; and when controls arrive or a kept control's
+planned rows move, the pass ends in one debounced entry reload (review 2)
+— the same build a restart performs, extras of the platform packages
+included, at most once per settled burst.
 
 Structure pushes arrive in bursts around a Config deploy, so one change is
 not acted on immediately: a 5 s debounce lets the burst settle, and the pass
@@ -46,7 +49,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from . import stale
 from .const import DOMAIN
-from .devices import async_apply_room_areas, async_setup_control_devices, device_control
+from .devices import async_apply_room_areas, device_control
 from .platform_setup import plan_entry
 
 if TYPE_CHECKING:
@@ -55,11 +58,10 @@ if TYPE_CHECKING:
 
     from aioloxone.contract import StructureChanged
     from aioloxone.structure import Control, Structure
-    from homeassistant.const import Platform
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
-    from .platform_setup import EntryPlan, PlannedEntity
-    from .runtime import LoxoneConfigEntry, LoxoneRuntime
+    from .platform_setup import EntryPlan
+    from .runtime import LoxoneConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -169,6 +171,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     changes = diff(old, new)
     watch.baseline = new
     new_plan = plan_entry(hass, entry, new)
+    kept_rows_moved = _kept_rows(runtime.plan, new) != _rows(new_plan)
     if changes.added or changes.removed or changes.changed:
         _LOGGER.info(
             "The structure of entry %s changed: %d control(s) added, %d removed, %d changed",
@@ -177,7 +180,6 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
             len(changes.removed),
             len(changes.changed),
         )
-    await _async_add(hass, entry, runtime, new_plan, changes.added)
     await _async_update_changed_names(hass, entry, new, changes.changed)
     runtime.plan = new_plan
     await async_apply_room_areas(hass, entry, new_plan.device_controls())
@@ -186,45 +188,29 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     # a structure caught mid-upload must not empty the registry on the live
     # path either, and while a takeover review is open nothing may go.
     stale.async_remove_stale(hass, entry, new)
+    if changes.added or kept_rows_moved:
+        # Review 2: a control arrives with everything this integration builds
+        # for it — plan rows plus each platform's own extras (window contacts,
+        # per-platform sensors) — and a kept control whose planned rows moved
+        # (a type change) must reconcile too. Building a subset live left the
+        # registry behind a restart; one debounced entry reload *is* the
+        # restart semantics, run at most once per settled burst. The reload
+        # rebuilds the watch with the applied structure as baseline, so it
+        # cannot schedule itself again: no reload loop.
+        hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
-async def _async_add(
-    hass: HomeAssistant, entry: LoxoneConfigEntry, runtime: LoxoneRuntime, new_plan: EntryPlan, added: tuple[str, ...]
-) -> None:
-    """Devices first, then entities, for the controls that appeared (``foundation.md`` §1.2 order).
+def _rows(plan: EntryPlan) -> frozenset[tuple[str, str]]:
+    """Return the planned rows of one plan as ``(platform, unique_id)`` — the identity a reload reconciles against."""
+    return frozenset((str(item.schema.platform), item.unique_id) for item in plan.entities)
 
-    Only planned rows of added controls build — an excluded or unwanted new
-    control adds nothing (B.26's selective-import rule reads the same plan),
-    and a new circuit of an existing controller rides the controller's device
-    instead of getting one (I-D1).
-    """
-    added_keys = set(added)
-    new_items: list[PlannedEntity] = [item for item in new_plan.entities if item.control.uuid_action in added_keys]
-    registry = dr.async_get(hass)
-    missing: list[Control] = []
-    seen: set[str] = set()
-    for item in new_items:
-        owner = item.device_control
-        if owner.uuid_action in seen:
-            continue
-        seen.add(owner.uuid_action)
-        if registry.async_get_device_by_identifier((DOMAIN, owner.uuid_action), entry.entry_id) is None:
-            missing.append(owner)
-    if missing:
-        await async_setup_control_devices(hass, entry, missing)
-    by_platform: dict[Platform, list[PlannedEntity]] = {}
-    for item in new_items:
-        by_platform.setdefault(item.schema.platform, []).append(item)
-    for platform, items in by_platform.items():
-        add_entities = runtime.add_entities.get(platform)
-        if add_entities is None:
-            continue  # a platform this entry did not forward builds nothing
-        add_entities(
-            [
-                item.schema.entity_cls(entry, item.control, item.schema.description, device_control=item.device_control)
-                for item in items
-            ]
-        )
+
+def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
+    """Return the rows of ``plan`` whose controls the new structure still has (removals must not trigger it)."""
+    kept = new.all_controls
+    return frozenset(
+        (str(item.schema.platform), item.unique_id) for item in plan.entities if item.control.uuid_action in kept
+    )
 
 
 async def _async_update_changed_names(
