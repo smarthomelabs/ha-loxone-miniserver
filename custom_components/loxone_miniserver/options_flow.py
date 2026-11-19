@@ -167,27 +167,40 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
         """Show page 1 of selective import (WP-B.26, D18): rooms and control types to exclude.
 
         The rows come from the live structure and carry their preview counts in the
-        label; while the entry is not loaded the lists are empty and the stored
-        exclusion stays shown as it is, so saving this page cannot lose a decision
-        made earlier. The exclusion is stored only on the second page's submit —
-        one step, one save, as B.4 froze it.
+        label. Defaults tick only stored values the selector also **offers** — a
+        multi-select rejects a default it does not offer, and while the entry is not
+        loaded (or after a structure change) the stored value may name a room or type
+        nothing is offered for. Such stored decisions are not shown and not touched:
+        this submit re-merges them verbatim into page two's answer, so saving this
+        page cannot lose a decision made earlier (review round 2; proven by the
+        ``test_stored_rooms_are_kept_when_the_entry_is_not_loaded`` and
+        ``test_stored_choices_that_left_the_structure_survive_submitting_as_shown``
+        cases). The exclusion is stored only on the second page's submit — one step,
+        one save, as B.4 froze it.
         """
-        if user_input is not None:
-            self._import_pending = {
-                "rooms": list(user_input[CONF_ROOMS]),
-                "types": list(user_input[CONF_TYPES]),
-            }
-            return await self.async_step_import_controls()
         structure = self._structure()
         rows = preview(structure, options=self.config_entry.options) if structure is not None else []
+        offered_rooms = {row.key for row in rows if row.kind == "room"}
+        offered_types = {row.key for row in rows if row.kind == "type"}
+        if user_input is not None:
+            stored = self._current_import()
+            self._import_pending = {
+                "rooms": sorted(set(user_input[CONF_ROOMS]) | (set(stored["rooms"]) - offered_rooms)),
+                "types": sorted(set(user_input[CONF_TYPES]) | (set(stored["types"]) - offered_types)),
+            }
+            return await self.async_step_import_controls()
         shown = self._current_import()
         total = (
             sum(1 for control in structure.all_controls.values() if control.visualised) if structure is not None else 0
         )
         schema = probatio.Schema(
             {
-                probatio.Required(CONF_ROOMS, default=shown["rooms"]): _multi(select_options(rows, "room")),
-                probatio.Required(CONF_TYPES, default=shown["types"]): _multi(select_options(rows, "type")),
+                probatio.Required(CONF_ROOMS, default=sorted(set(shown["rooms"]) & offered_rooms)): _multi(
+                    select_options(rows, "room")
+                ),
+                probatio.Required(CONF_TYPES, default=sorted(set(shown["types"]) & offered_types)): _multi(
+                    select_options(rows, "type")
+                ),
             }
         )
         return self.async_show_form(
@@ -204,18 +217,31 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
     async def async_step_import_controls(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show page 2 of selective import (WP-B.26): the single controls inside what page 1 kept.
 
+        The default ticks only stored controls this page offers: a control page 1
+        newly excluded with its room, or one that left the structure, is not offered
+        and would fail validation as a default — it is instead merged back verbatim
+        on save, so excluding a room keeps the single-control exclusions inside it
+        (re-including the room finds them still ticking) and submitting the page as
+        shown never loses a stored decision (review round 2; proven by
+        ``test_a_stored_control_survives_its_room_being_excluded_above_it``).
+
         Saving stores exactly the ``excluded`` key (B.4: a step saves only the keys
         it shows); when the owner excludes nothing the key disappears again, which
         is ``storage-layout.md`` §1's default "nothing excluded". The entry reloads
         through :class:`OptionsFlowWithReload`; the planning gate removes the
         excluded controls' entities and their emptied devices.
         """
+        structure = self._structure()
+        rows = preview(structure, options=self.config_entry.options) if structure is not None else []
+        pending = self._pending_import()
+        options = control_options(rows, pending)
+        offered = {item["value"] for item in options}
+        stored_controls = set(self._current_import()["controls"])
         if user_input is not None:
-            pending = self._pending_import()
             excluded = {
                 "rooms": sorted(pending["rooms"]),
                 "types": sorted(pending["types"]),
-                "controls": sorted(user_input[CONF_CONTROLS]),
+                "controls": sorted(set(user_input[CONF_CONTROLS]) | (stored_controls - offered)),
             }
             merged = dict(self.config_entry.options)
             if any(excluded[part] for part in ("rooms", "types", "controls")):
@@ -223,15 +249,10 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
             else:
                 merged.pop(CONF_EXCLUDED, None)
             return self.async_create_entry(data=merged)
-        structure = self._structure()
-        rows = preview(structure, options=self.config_entry.options) if structure is not None else []
-        pending = self._pending_import()
-        options = control_options(rows, pending)
         schema = probatio.Schema(
-            {probatio.Required(CONF_CONTROLS, default=self._current_import()["controls"]): _multi(options)}
+            {probatio.Required(CONF_CONTROLS, default=sorted(stored_controls & offered)): _multi(options)}
         )
-        offered = {item["value"] for item in options}
-        left = len(offered - set(self._current_import()["controls"]))
+        left = len(offered - stored_controls)
         return self.async_show_form(
             step_id="import_controls",
             data_schema=schema,

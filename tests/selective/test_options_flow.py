@@ -29,6 +29,7 @@ P: Final = "00000000-0000-0000-"
 SAUNA: Final = P + "000000000000d801"
 MACHINE: Final = P + "000000000000d811"
 HALL_LIGHT: Final = P + "0000000000001001"
+LIVING_ROOM: Final = P + "0000000000000101"
 HALLWAY: Final = P + "0000000000000102"
 DIMMER: Final = P + "0000000000002001"
 
@@ -127,3 +128,74 @@ async def test_the_step_survives_an_entry_that_is_not_loaded(hass: HomeAssistant
     result = dict(await submit_options(hass, page_two["flow_id"], {"controls": []}))
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_EXCLUDED not in entry.options
+
+
+async def test_a_stored_control_survives_its_room_being_excluded_above_it(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """Review 2(a): a stored control the new page-1 room exclusion hides is neither rejected nor lost."""
+    await setup_integration(hass, mock_config_entry, platforms=[Platform.LIGHT, Platform.SWITCH, Platform.SENSOR])
+    hass.config_entries.async_update_entry(
+        mock_config_entry, options={CONF_EXCLUDED: {"rooms": [], "types": [], "controls": [SAUNA]}}
+    )
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    page_one = await _open_import(hass, mock_config_entry)
+    page_two = dict(await submit_options(hass, page_one["flow_id"], {"rooms": [LIVING_ROOM], "types": []}))
+    offered = {
+        option["value"] for option in page_two["data_schema"].schema[marker(page_two, "controls")].config["options"]
+    }
+    assert SAUNA not in offered  # its room is now excluded, so page two cannot offer it
+    # page two as shown (default empty, nothing checked) submits cleanly and keeps the stored control
+    assert marker(page_two, "controls").default() == []
+    result = dict(await submit_options(hass, page_two["flow_id"], {"controls": []}))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options[CONF_EXCLUDED]["controls"] == [SAUNA]
+    assert mock_config_entry.options[CONF_EXCLUDED]["rooms"] == [LIVING_ROOM]
+
+
+async def test_stored_rooms_are_kept_when_the_entry_is_not_loaded(hass: HomeAssistant) -> None:
+    """Review 2(b): not loaded — the step opens, offers nothing, and a stored room is neither rejected nor lost."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="504F94000001",
+        data={},
+        options={CONF_EXCLUDED: {"rooms": [HALLWAY], "types": ["Sauna"], "controls": [SAUNA]}},
+    )
+    entry.add_to_hass(hass)
+    assert entry.state is not ConfigEntryState.LOADED
+
+    page_one = await _open_import(hass, entry)
+    assert marker(page_one, "rooms").default() == []  # nothing is offered, so nothing is pre-ticked
+    assert marker(page_one, "types").default() == []
+    page_two = dict(await submit_options(hass, page_one["flow_id"], {"rooms": [], "types": []}))
+    result = dict(await submit_options(hass, page_two["flow_id"], {"controls": []}))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_EXCLUDED] == {"rooms": [HALLWAY], "types": ["Sauna"], "controls": [SAUNA]}
+
+
+async def test_stored_choices_that_left_the_structure_survive_submitting_as_shown(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """Review 2(c): a stored room/type/control no longer in the structure stays stored and never rejects."""
+    gone_room = P + "0000000000000199"
+    gone_control = P + "000000000000d999"
+    await setup_integration(hass, mock_config_entry, platforms=[Platform.SENSOR])
+    hass.config_entries.async_update_entry(
+        mock_config_entry,
+        options={CONF_EXCLUDED: {"rooms": [gone_room], "types": ["GoneType"], "controls": [gone_control]}},
+    )
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    page_one = await _open_import(hass, mock_config_entry)
+    assert marker(page_one, "rooms").default() == []  # the gone room is not offered, so not defaulted
+    page_two = dict(await submit_options(hass, page_one["flow_id"], {"rooms": [], "types": []}))
+    result = dict(await submit_options(hass, page_two["flow_id"], {"controls": []}))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options[CONF_EXCLUDED] == {
+        "rooms": [gone_room],
+        "types": ["GoneType"],
+        "controls": [gone_control],
+    }
