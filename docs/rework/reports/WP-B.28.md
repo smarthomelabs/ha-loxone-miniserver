@@ -1,10 +1,17 @@
 # WP-B.28 — Services
 
-Branch `wp/B.28-services`, four commits on `1946144` (WP-B.27 merge).
-Library `../aioloxone` untouched, detached at `b9b5ac2` (= main, ref-checked).
+Branch `wp/B.28-services` on `1946144` (WP-B.27 merge); final state = 16
+commits — 5 round 1 (§1), 10 round 2 and this report commit (both listed
+below). Library
+`../aioloxone` untouched, detached at `b9b5ac2` (= main, ref-checked).
 Nothing pushed; merge and PR are the owner's.
 
-## 1. What changed
+> **Review round 2 amended this package.** `say` no longer ships — owner
+> decision, see *Review round 2 → F2*. Where §1–§6 below describe `say`
+> or six actions, the round 2 section is the truth; §5's deviation 1 is
+> withdrawn.
+
+## 1. What changed (round 1; round 2 changes are in the section below)
 
 | File | Change |
 | --- | --- |
@@ -82,7 +89,7 @@ warning, placeholder `new_field: device_id`); a modern call raises nothing.
 | --- | --- |
 | `uv sync --frozen` | pass — `Checked 135 packages in 3ms` |
 | `uv run --frozen pytest -q` | pass — `1402 passed, 10 skipped, 13 warnings in 219.83s (0:03:39)`, `452 snapshots passed` |
-| `uv run --frozen ruff check .` / `ruff format --check .` | pass — `All checks passed!`, `116 files already formatted` |
+| `uv run --frozen ruff check .` / `ruff format --check .` | pass — `All checks passed!`, `116 files already formatted` — note: the round 1 run actually passed the paths `custom_components/loxone_miniserver tests/` to both commands, so 116 is the scoped count, not the whole repo (round 2 runs `.` and gets 125) |
 | `uv run --frozen mypy` | pass — `Success: no issues found in 126 source files` |
 | `uv run --frozen python scripts/build_strings.py --check` | pass — `generated translations and icons are up to date` |
 | `uv run --frozen python scripts/check_coverage.py --report` | gate exit 0 — `services.py 98.75 % (169/170)`, `config_flow.py 100 %`, every module above the gate |
@@ -168,3 +175,109 @@ afterwards and was green).
    fed by `LEGACY_SERVICE_MAP` above); `docs-actions` left `todo` for C.9
    (ownership table `flipped_by: WP-C.9`) although the Actions reference it
    will polish is written.
+
+## Review round 2 (review of `42c823f`, FIX-FIRST → all 10 findings fixed)
+
+One commit per finding; every code or test finding carries a test written
+first, with the real failing line of that pre-fix run.
+
+| Item | Change | Commit | Real failing line (pre-fix, or "docs only") |
+| --- | --- | --- | --- |
+| F1 selectors | `code` → `text: {type: password}`, `volume` → `number:` selector; new test runs every field and target selector of `services.yaml` through `homeassistant.helpers.selector.validate_selector` | `8052a2d` | `probatio.error.Invalid: Unknown selector type float found` (the `password:` type fails the same way — the review's own probe printed `Unknown selector type password found`) |
+| F2 drop `say` | **`say` dropped by owner decision (`LC-R.5a-4` open); it returns in a later package.** Registration, schema, `_say`, `services.yaml` entry, strings/icon subtrees, docs subsection, CHANGELOG lines and the four tests gone; removed from `ACTIONS`; `async_speak` stays on the entity, unexposed. `LEGACY_SERVICE_MAP` is kept exactly as the card states it and has **no `say` row**, so C.6 has nothing to retarget — no legacy service ever mapped to `say`. `LC-B.21-1` steps 8-9: call `async_speak` from a dev branch meanwhile. The B.21 overlay leaves the services conftest; `set_up` now loads `cover` only | `6d43526` | tests removed with the feature; the rest of the suite green (see verification) |
+| F3 value grammar | `(`, `)`, `,`, `;`, `:` join the character set; the number rule applies to fully number-shaped arguments only and demands a **finite** parse; digit-starting non-numbers must be hex (ids); `nan`/`inf`/`1e400` refused; percent escapes must be well-formed and may not rebuild `. ? # @ \` or a control byte; `%2F` stays allowed. Docstring claim fixed: query/fragment/userinfo cannot be expressed raw **or encoded** | `ad56d70` | 10 rows failed before the fix: the four rows `test_a_documented_command_shape_passes_the_validator[hsv/temp/node-uuid-list/uuid-shaped-argument]` raised `homeassistant.exceptions.ServiceValidationError: The command is not a well-formed command path: … Nothing was sent` (the escaped-text and `changeTo/ID12` rows already passed), and the six rows `test_a_malformed_value_is_refused_before_the_wire[nan-argument/inf-argument/overflowing-number/malformed-escape/encoded-dot-dot/encoded-query-char]` refused nothing — the call reached the fake |
+| F4 secured wording | strings/docs/CHANGELOG now claim only "this integration never logs, echoes or stores" the code, and say plainly that core debug-logs `service_data` on a schema failure and fires `call_service` with `service_data.code`; the docs tell the owner to use `!secret` and mind recorder/traces | `e0600a3` | docs only |
+| F5 implicit targets | `required_features` semantics: raise only for entities in the call's explicit set (`helpers/target.async_extract_referenced_entity_ids`, `all` never explicit); implicitly reached non-Jalousies and incapable Jalousies are skipped. New test covers `entity_id: all` and an area target over blind+shutter+gate+window: only the blind is sent, nothing raises | `115298f` | `homeassistant.exceptions.ServiceValidationError: This cover has no sun automation: it is not configured as an automatic shading block in Loxone Config` (`cover.py:343`) and `Quick shade needs a blind with slats; this cover has none` (`cover.py:337`) |
+| F6 list targets | `entity_id`/`device_id`/`device` accept a one-element list and unwrap it; two ids are refused ("one id is required; several ids address several controls"), never first-one-wins | `b1b102c` | `probatio.error.MultipleInvalid: value should be a string at 'entity_id'` |
+| F7 repair field | `_LEGACY_FIELD_RENAMES = {device: entity_id}` (the legacy field held an entity id); strings and comments follow; test asserts `translation_placeholders == {"new_field": "entity_id"}` | `869f070` | `AssertionError: assert {'new_field': 'device_id'} == {'new_field': 'entity_id'}` |
+| F8 false claims | Docs: the select entity is named the **primary** control and the actions "stay for the automations written against the old integration"; the alias sentence now says the aliases are **not shipped yet** and an old name today reports the action does not exist. CHANGELOG matches | `e96b752` | docs only |
+| F9 own error key | New B.28 key `secured_command_invalid_code` in `strings/en/services.json`, mapped from `LoxoneSecuredCodeError` in `_translate_service_error`; B.20's alarm-worded `invalid_code` untouched for the alarm entity's own path; the wrong-code test renamed and the `action-exceptions` evidence follows it | `e182069` | `AssertionError: assert 'invalid_code' == 'secured_command_invalid_code'` |
+| F10 nits | `inspect.iscoroutinefunction` (the deprecated asyncio alias gone); `test_the_fixture_serial_stays_synthetic` removed — the constant is defined once in `tests/conftest.py` and the behaviour is asserted by `tests/test_runtime.py` (hub identifier `504F94000001`) and by this suite's two-Miniserver row (`tests/test_entry.py` drives the same pattern); the report count slips fixed in the intro and the §3 ruff row | `af074f7` | guard re-proved after the `inspect` switch: sync-handler defect → `AssertionError: enable_sun_automation` / `assert False` in `test_every_registered_handler_is_a_coroutine` |
+
+### F3 — where the grammar comes from (quoted)
+
+* Spec (§1, K-48/O7): "validation is (a) the uuid exists on this entry and
+  (b) the value is validated: **path segments well-formed, no credential
+  material, and the arguments of the named command parse**" — plus the
+  escape-hatch rule "they **must stay usable**". The grammar therefore
+  accepts the syntax the documents themselves spell commands in and nothing
+  more:
+* `docs/spec/entities/light.md` §Commands: "Commands [D] p. 55–56:
+  `setBrightness/{value}`, `hsv({hue},{saturation},{value})`,
+  `temp({brightness},{temperature})`" → `(`, `)`, `,` belong to documented
+  commands (library `lighting.py`: "Build ``hsv({hue},{saturation},{value})``
+  … ``hsv(200,100,100)`` [D §ColorPickerV2 2208, 2261-2262]", "state example
+  ``temp(100,4483)`` [D §ColorPickerV2 2203]").
+* Library `energy.py`: "Return the ``getNodeValue/{view}/{uuid;uuid;…}``
+  action segment" → `;` is a documented separator.
+* Library `climate.py`: "`setTimer/{interval}/{speed}/{modeId}/{timerProfileIdx}`",
+  and the `{modeId}` argument takes "the *project's own* ids" — ids start with
+  digits freely, hence hex-shaped segments pass and the number rule applies
+  only to fully number-shaped ones. `:` joins the set on the reviewer's
+  instruction; no documented command needs it and it carries no structure.
+* Non-finite refusal: library `_shared.py` — "refuses a value that is not a
+  finite number at all", written once in `_refuse_non_finite` and enforced on
+  the way out too, "so no builder can spell ``nan`` into a command".
+* `%2F` stays legal on the same "stay usable" rule: it is the library's own
+  escape of a `/` inside a text argument (contract `LC-A.12-4`, escapes once),
+  and the LL transport routes on the **literal** `/` alone, so refusing the
+  escape would only make documented text commands impossible.
+* Still refused, per the spec's "no credential material": whitespace, `?`,
+  `#`, `@`, `\` — raw **and** percent-encoded (the review's `.`-rebuilding
+  escapes are refused too, extended to the whole refused set so the
+  docstring's claim is true).
+
+### Verification after the last round 2 commit
+
+All commands from the original prompt plus `gen_entity_names --check`,
+`prek run --all-files` and the floor row, on the final tree; Home Assistant
+2026.11.0 (uv.lock), library `b9b5ac2`. Last lines as printed:
+
+| Command | Last line |
+| --- | --- |
+| `uv sync --frozen` | `Checked 135 packages in 3ms` |
+| `uv run --frozen pytest -q` | `452 snapshots passed.` / `1413 passed, 10 skipped, 7 warnings in 224.63s (0:03:44)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `125 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 126 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/check_coverage.py --report` | gate exit 0 — `99.30  197/198  custom_components/loxone_miniserver/services.py` (the one uncovered line is still the unreachable `_registry_target` fallback) |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen prek run --all-files` | exit 0, every hook `Passed` (last: `pytest (fast subset, no network).............................................................Passed`) |
+| floor row `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK: aioloxone resolves to … b9b5ac2… == …@main` / `452 snapshots passed.` / `1413 passed, 10 skipped, 8 warnings in 224.25s (0:03:44)` |
+| `docker run … hassfest` | not run: Docker down (`docker-down`) — F1's selector test is the local stand-in |
+
+Test counts in `tests/services/`: 59 (`test_send_command.py`) + 13
+(`test_entity_services.py`) + 9 (`test_registration.py`) = 81; full suite
+1413 passed / 10 skipped (round 1: 1402/10 — F5, F6 and the selector test
+added, the four `say` tests and the constant test removed).
+
+Round 1 §4's proofs still hold; two names moved: the wrong-code proof
+(`d2`) now names `test_a_wrong_code_is_the_translated_secured_code_error_and_never_appears_in_the_log`
+(F9 rename, same assertion), and the sync-handler proof (`d5`) was re-run
+after the `inspect` switch with the result quoted in the table.
+
+### Left for the owner (round 2)
+
+1. **`LC-R.5a-4`** — run it on the real house; when it passes, `say`
+   returns in its own package (the entity method is already there).
+2. **`never stored` vs the event bus** — spec §1 promises the secured
+   code "never … never stored". A service field cannot guarantee that on
+   Home Assistant: every accepted call is on the bus as `call_service`
+   with its data, traces and recorders keep what they see, and a
+   schema-failing call is debug-logged with `service_data`. The wording
+   now claims only what the integration controls. Owner question: does
+   spec §1 get a footnote ("stored by Home Assistant's own event
+   machinery, not by the integration"), or does the owner require more
+   (an event exclusion is not available for `call_service`)?
+3. **`LEGACY_SERVICE_MAP` rename direction** — the map keeps the card's
+   `{device: device_id}` for the C.6 aliases (kept verbatim as
+   instructed), while the new-domain repair now points at `entity_id`
+   (F7). Both address the control — the resolver takes an entity id in
+   either field — but C.6 should know which one it is telling users:
+   owner call, or a card amendment for C.6.
+4. **cover.py's own guards on implicit targets** (review F5's note) —
+   `sun_automation_unsupported` / `quick_shade_unsupported` raise
+   whatever the caller; the entity services no longer reach them for
+   implicit targets, but e.g. the select entity's own path is unchanged.
+   Noted for B.8; no cover.py edit was in this package's scope.
