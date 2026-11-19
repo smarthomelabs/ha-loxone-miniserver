@@ -1,7 +1,7 @@
 """Config subentry flows of a Miniserver entry (extension point WP-B.4; value link WP-B.27).
 
 A Miniserver is one config entry; subentries are for things that hang off it.
-:class:`ValueLinkSubentryFlow` adds the ``value_link`` type (owner decision D17:
+:class:`ValueLinkSubentryFlow` adds the ``value_link`` type (D17 default:
 **one config subentry per link**, not one options entry holding a list: a subentry
 has its own identity, its own reconfigure button on the integration page, and Home
 Assistant removes the entities tagged with it when it is removed — see

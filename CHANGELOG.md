@@ -650,7 +650,7 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   or a single `pulse` for a switch or push button, truncated to the block's own
   limit for a text input. Each link is a config subentry of its own, so it can
   be edited or removed on its own and its removal stops it dead
-  (`docs/decisions/B.27-value-links.md`, owner decision D17). Only the five
+  (`docs/decisions/B.27-value-links.md`, D17 default — D17 is open). Only the five
   block types a virtual input is visualised as are offered as a target
   [D Structure File v17], and a control the project marks read-only or that
   logic has locked is never offered, because the Miniserver ignores a command to

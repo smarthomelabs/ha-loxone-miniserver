@@ -118,9 +118,10 @@ opposite answers:
 
 Because the second cause cannot be told apart from the first from the integration's side,
 no one sentence is honest, so the state lives in **diagnostics**: the link's own sensor
-(`sensor.value_link`, disabled by default, attributes `sent_at`, `result`,
-`unconfirmed_sends`) after three consecutive accepted-but-never-seen sends, plus one
-warning line in the log. It is deliberately **not** a repair issue and there is no
+(`sensor.<device>_value_link` — the
+translation key `value_link` on the target control's device — disabled by default,
+attributes `sent_at`, `result`, `unconfirmed_sends`) from the first accepted send whose
+value the control never reports, with one warning line in the log from three in a row. It is deliberately **not** a repair issue and there is no
 `repairs.py` entry for it. Note that this tree has no `diagnostics.py` yet (WP-B.29 owns
 it), so the sensor is the only surface today; when diagnostics lands, the unconfirmed
 counter belongs in it, and that is the seam to use.

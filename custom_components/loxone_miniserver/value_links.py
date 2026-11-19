@@ -1,4 +1,4 @@
-"""Send Home Assistant values to Loxone virtual inputs (WP-B.27, owner decision D17).
+"""Send Home Assistant values to Loxone virtual inputs (WP-B.27, D17 default).
 
 A **value link** is one config subentry of type ``value_link`` under a Miniserver
 entry: it copies one Home Assistant entity's value into one Loxone **virtual

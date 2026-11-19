@@ -10,7 +10,7 @@
       "value_link": {
         "abort": {
           "value_link_no_targets": "This Miniserver has no virtual input a link could write to. Add one in Loxone Config — a virtual input shown as a slider, switch, pushbutton, text input or rocker — and start again.",
-          "value_link_target_unavailable": "That input is no longer in the structure the Miniserver reported. Choose an input again."
+          "value_link_target_unavailable": "That input can no longer be linked into: it left the reported structure, or logic or the project has it locked or read-only. Choose an input again."
         },
         "entry_type": "Value link",
         "initiate_flow": {
