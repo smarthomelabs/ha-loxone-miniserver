@@ -3138,3 +3138,38 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   the raw value, the program gets a number the owner never set in Home Assistant and no
   screen says so.
 - **Result:** open.
+
+---
+
+## WP-C.1 — takeover fixtures and legacy-entry reader
+
+### LC-C.1-1. takeover: smartmacherei markers on a real install
+
+- **Owned by:** WP-C.1 (classifier), consumed by C.2 (refusal flow)
+- **The doubt:** [X] the classifier recognises a smartmacherei 1.8.x entry from the
+  options keys `udp_port` / `auto_configure_udp` **or** entities whose unique id ends
+  in `-udp_status` / `-ha_connected` (R8 SS2.3, read off that project's published
+  description and marker names, never its code - clean room, WP-R SS3). The
+  `tests/fixtures/takeover/smartmacherei/` fixture is hand-built from those markers;
+  no recording of a real smartmacherei install exists in this repository. If the real
+  stored shape differs (different option spelling, markers only in a subdictionary,
+  version not 4), the classifier misses the variant and the takeover offers a flow
+  that would garble the install instead of refusing it.
+- **Observe first (read-only):** not the owner's own installation - this needs a
+  volunteer who runs the smartmacherei distribution. They copy
+  `.storage/core.config_entries` and the two registry files, replace every host, IP,
+  serial, MAC, user name and password with placeholders (keeping the option **keys**
+  and the unique-id **suffixes** - those are the question), and attach the redaction
+  to the issue. No `.storage` of the owner's house is involved.
+- **Test (volunteer runs it):** read the files; no command is sent to any Miniserver.
+- **Pass:** every real smartmacherei entry carries at least one marker the classifier
+  recognises (option key or entity suffix), so `classify` returns `SMARTMACHEREI` and
+  the flow aborts `smartmacherei_not_supported`.
+- **Fail:** a real entry carries none of them or spells them differently - extend the
+  marker lists in `takeover/legacy.py`, the fixture and this entry with the recorded
+  spelling, and re-prove the classifier tests.
+- **Why it matters:** the refusal is the whole 1.0 story for this population (R8
+  SS7.2 R6); a missed detection means a best-effort takeover nobody approved.
+- **Result:** open. Non-blocking (the refusal default is safe: an unrecognised entry
+  is classified by its version and follows the ordinary v4 path, which C.2/C.3 must
+  still refuse to garble).
