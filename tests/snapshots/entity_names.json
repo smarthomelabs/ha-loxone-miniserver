@@ -1320,7 +1320,7 @@
       "original_name": "Unsupported MyFutureType",
       "disabled_by_default": true,
       "device_model": "MyFutureType",
-      "source": "sensor.md §8.1 unsupported control; storage-layout.md §3 -unsupported (new id)"
+      "source": "sensor.md §8.1 unsupported control; storage-layout.md §3 -unsupported (new id); name: B.26 choice, owner to confirm"
     },
     {
       "domain": "sensor",

@@ -13,7 +13,12 @@ to reproduce. `test_parity.py` checks delivered records field by field.
 Assistant 2026.11 composes a new id from area + device + entity name, and the
 owner accepted that (WP-B.5 round 2). A taken-over entity keeps its legacy
 registry id (C.7, `LC-I.F7-2`). Names marked "B.5 placeholder" in `source` are
-open for the owning package to confirm in a reviewed snapshot diff.
+open for the owning package to confirm in a reviewed snapshot diff. The
+`-unsupported` sensor's display words "Unsupported {type}" are likewise **not
+from a spec row** (marked "name: B.26 choice, owner to confirm" in `source`):
+`sensor.md` §8.1 and `storage-layout.md` §3 freeze the id and the sensor, not
+the wording — an owner question, filed in the WP-B.26 report; the unique id
+itself is frozen and stays.
 
 ## Covered
 

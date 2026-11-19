@@ -702,7 +702,7 @@ RULES: tuple[Rule, ...] = (
         "sensor",
         "{uuidAction}-unsupported",
         "Unsupported MyFutureType",
-        "sensor.md §8.1 unsupported control; storage-layout.md §3 -unsupported (new id)",
+        "sensor.md §8.1 unsupported control; storage-layout.md §3 -unsupported (new id); name: B.26 choice, owner to confirm",
         enabled=False,
     ),
 )
