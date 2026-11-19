@@ -653,6 +653,67 @@ async def test_the_same_forecast_table_twice_pushes_the_listeners_once(
         unsubscribe()
 
 
+async def test_every_published_forecast_field_comes_from_its_own_column(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """One hourly row is the whole decoded table entry, field by field (§2/§3): each
+    row's own ``weatherType`` id decides its condition — row 1 is id 2, which the
+    library decodes *sunny* while the fixture's German text calls it "Teilweise
+    bewölkt", row 2 is id 20 (*light snow*) whose German text "Vierzehnter Text" is
+    a meaningless word — and a hard-coded or text-mapped forecast condition, or
+    swapped columns, fail here. Every value of the two rows is distinct."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push_weather(
+        _table(
+            FORECAST_UUID,
+            _entry(
+                STAMP,
+                weather_type=2,  # library CLEAR → sunny; German text says "partly cloudy"
+                wind_direction=310,
+                relative_humidity=88,
+                temperature=-3.5,
+                perceived_temperature=-8.0,
+                dew_point=-6.5,
+                precipitation=1.5,
+                wind_speed=18.0,
+                barometric_pressure=1004.5,
+            ),
+            _entry(
+                STAMP + HOUR,
+                weather_type=20,  # library LIGHT_SNOW → snowy; the German text is a filler word
+                wind_direction=120,
+                relative_humidity=64,
+                temperature=7.5,
+                perceived_temperature=4.0,
+                dew_point=2.5,
+                precipitation=12.5,
+                wind_speed=41.5,
+                barometric_pressure=998.0,
+            ),
+        )
+    )
+    rows = await _rows_until(hass, lambda rows: len(rows) == 2)
+
+    assert [row["condition"] for row in rows] == [ATTR_CONDITION_SUNNY, ATTR_CONDITION_SNOWY], (
+        "each row's condition from its own numeric id, never from the German texts (§3)"
+    )
+    assert [row["temperature"] for row in rows] == [-3.5, 7.5]
+    assert [row["apparent_temperature"] for row in rows] == [-8.0, 4.0], "not the dew point's column (§2)"
+    assert [row["dew_point"] for row in rows] == [-6.5, 2.5], "not the apparent temperature's column (§2)"
+    assert [row["humidity"] for row in rows] == [88, 64], "percent, per §3"
+    assert [row["pressure"] for row in rows] == [1004.5, 998.0]
+    assert [row["wind_speed"] for row in rows] == [18.0, 41.5]
+    assert [row["wind_bearing"] for row in rows] == [310.0, 120.0], "the compass degrees of each row (§3)"
+    assert [row["precipitation"] for row in rows] == [1.5, 12.5], "l/m²·h read as mm for each row's hour (§3)"
+    assert [datetime.fromisoformat(row["datetime"]) for row in rows] == [
+        weather_entry_time(STAMP),
+        weather_entry_time(STAMP + HOUR),
+    ]
+
+
 # ------------------------------------------------------------------ §2 availability
 
 
