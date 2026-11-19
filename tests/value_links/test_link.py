@@ -1,0 +1,504 @@
+"""The link's runtime half: what goes out, when, and how it ends (WP-B.27).
+
+Sources are driven through their own services and the Miniserver is steered with
+the library's kit (``ha-testing`` rules 2 and 3); the assertions read the wire,
+``harness.sent``, because on this side of the feature a send only exists there.
+The numbers are the fixture's own — "Hall Slider" is 0-40 step 0.5, so a 21.37
+helper is a 21.5 send — and that rounding and clamping are what the block does
+with an outside value is the assumption ``LC-B.27-1`` keeps open.
+
+Timing tests use ``freezer`` (``tick=True``, the reasoning is in
+``tests/platforms/test_alarm_control_panel.py``) and stay under the library's
+90 s read watchdog. The interval tests pass ``min_interval=0`` unless the
+interval is the point, because the stored default of 5 s would throttle the
+second change of a test that only wants to see one send.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+import pytest
+from aioloxone import ConnectionState
+from aioloxone.testing import Fault
+from custom_components.loxone_miniserver import value_links
+from custom_components.loxone_miniserver.const import DOMAIN
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
+from tests.helpers import wait_for_connection, wait_until
+from tests.value_links.conftest import (
+    BOOLEAN_SOURCE,
+    IO_ROUTE,
+    LOCKED_REPORT,
+    LOCKED_SLIDER,
+    LOCKED_SLIDER_LOCK,
+    PUSHBUTTON,
+    SLIDER,
+    SLIDER_VALUE,
+    SOURCE,
+    SWITCH,
+    SWITCH_ACTIVE,
+    TEXT,
+    TEXT_SOURCE,
+    TEXT_STATE,
+    add_boolean_helper,
+    add_helper,
+    add_number_helper,
+    add_text_helper,
+    create_link,
+    fire_time,
+    load_link,
+    set_boolean,
+    set_value,
+    wait_for_lock,
+    write_actions,
+    writes,
+)
+
+if TYPE_CHECKING:
+    from aioloxone.testing import MiniserverHarness
+    from freezegun.api import FrozenDateTimeFactory
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant.common import MockConfigEntry
+    from tests.conftest import EntryFactory, SetupIntegration
+
+#: A uuid no control of the fixture house has: the target of a link whose structure changed.
+GONE = "00000000-0000-0000-0000000000009999"
+
+#: The module whose debug and warning lines these tests read.
+MODULE_LOGGER = value_links.__name__
+
+
+def logged(caplog: pytest.LogCaptureFixture, needle: str) -> list[str]:
+    """The messages this module logged containing ``needle``."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == MODULE_LOGGER and needle in record.getMessage()
+    ]
+
+
+async def test_the_current_value_goes_out_when_the_link_is_set_up(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A link starts from what its source holds now — a Miniserver reboot must not leave a virtual input on a value
+    nobody holds any more.
+    """
+
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+
+async def test_a_change_goes_out_and_a_value_the_target_already_has_does_not(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Send-on-change: the second answer is sent, a third that rounds onto the value already sent is not (docs: "a
+    value that has not changed is not sent again").
+    """
+
+    loxone_harness.echo(
+        SLIDER, None, SLIDER_VALUE, None
+    )  # a fast read-back: without one, each send holds the link 10 s
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+    await set_value(hass, SOURCE, 10)
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "10"])
+    await set_value(hass, SOURCE, 10.24)  # rounds onto the 10 the control already holds
+
+    # An absence can only be shown with a window: on this socket a send that is
+    # going out lands within milliseconds, so nothing within half a second means nothing.
+    with pytest.raises(TimeoutError):
+        await wait_until(lambda: len(write_actions(loxone_harness, SLIDER)) == 3, within=0.5)
+    assert write_actions(loxone_harness, SLIDER) == ["21.5", "10"]
+
+
+async def test_a_value_outside_the_targets_range_goes_out_clamped(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """What reaches the wire is the block's own answer, not the source's: 99 onto a 0-40 slider is a 40 — the
+    assumption ``LC-B.27-1`` keeps open.
+    """
+
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 99)
+
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["40"])
+
+
+async def test_unknown_and_unavailable_never_go_out(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Goal 4: neither of the two "no value" states is sent, and there is no fallback value sent instead of it; the
+    next real number goes out.
+    """
+
+    loxone_harness.echo(SLIDER, None, SLIDER_VALUE, None)  # fast read-backs (see ``test_a_change...``)
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+    for nothing in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        hass.states.async_set(SOURCE, nothing)
+        await hass.async_block_till_done()
+    assert write_actions(loxone_harness, SLIDER) == ["21.5"]
+
+    hass.states.async_set(SOURCE, "12")
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "12"])
+
+
+async def test_unknown_and_unavailable_never_open_a_text_send(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The state rule seen where raw text is the command: a text target turns a source state straight into the action
+    segment, so a "no value" state must be stopped by the rule and not by a transform that cannot read it.
+    """
+    loxone_harness.echo(TEXT, "hello", TEXT_STATE, "hello")  # fast read-backs for the two real words
+    await add_text_helper(hass)
+    await load_link(hass, mock_config_entry, setup_integration, source=TEXT_SOURCE, target=TEXT, min_interval=0)
+
+    await set_value(hass, TEXT_SOURCE, "hello")
+    await wait_until(lambda: write_actions(loxone_harness, TEXT) == ["hello"])
+    for nothing in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        hass.states.async_set(TEXT_SOURCE, nothing)
+        await hass.async_block_till_done()
+    assert write_actions(loxone_harness, TEXT) == ["hello"]
+
+    await set_value(hass, TEXT_SOURCE, "again")
+
+    await wait_until(lambda: write_actions(loxone_harness, TEXT) == ["hello", "again"])
+
+
+async def test_a_link_to_a_control_the_logic_locks_refuses_the_next_send(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """``foundation.md`` §5: the link's write handle follows the control's own
+    ``jLocked``, so a value for a control the logic took over does not go out any
+    more — refused at the gate, not silently swallowed.
+
+    A link whose control gets locked after it was stored is exactly the
+    reconfigure-later situation the picker refuses in advance: the subentry stays,
+    the sends stop.
+    """
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 3)
+    await load_link(hass, mock_config_entry, setup_integration, target=LOCKED_SLIDER, min_interval=0)
+    await wait_until(lambda: write_actions(loxone_harness, LOCKED_SLIDER) == ["3"])
+
+    loxone_harness.push(LOCKED_SLIDER_LOCK, LOCKED_REPORT)
+    await wait_for_lock(mock_config_entry, LOCKED_SLIDER_LOCK, LOCKED_REPORT)
+    await set_value(hass, SOURCE, 5)
+    with pytest.raises(TimeoutError):  # the lock gate refuses before the socket: nothing goes out
+        await wait_until(lambda: len(write_actions(loxone_harness, LOCKED_SLIDER)) == 2, within=0.5)
+
+
+async def test_a_link_waits_for_a_source_that_does_not_exist_yet(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A link set up before its helper exists sends nothing until the helper appears; the helper's own first value is
+    then the first send.
+    """
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+    await hass.async_block_till_done()
+    assert write_actions(loxone_harness, SLIDER) == []
+
+    await add_helper(hass, "input_number", {"min": -100, "max": 100, "step": 0.01})  # starts at -100, which clamps to 0
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["0"])
+
+
+async def test_an_attribute_of_the_source_is_what_goes_out(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The weather case of the docs: the state is ignored and the named attribute is the value — read as the number it
+    spells.
+    """
+
+    loxone_harness.echo(SLIDER, None, SLIDER_VALUE, None)  # fast read-backs (see ``test_a_change...``)
+    await add_number_helper(hass)
+    await load_link(hass, mock_config_entry, setup_integration, attribute="temperature", min_interval=0)
+
+    hass.states.async_set(
+        SOURCE, "3", {"temperature": 21.37}
+    )  # the weather shape: the state is ignored, the attribute is the value
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+
+async def test_a_burst_goes_out_as_its_newest_value_once_the_interval_is_spent(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Within the interval a change is only wanted, never sent, and the newest wanted value is the one that survives
+    the wait.
+    """
+
+    loxone_harness.echo(SLIDER, None, SLIDER_VALUE, None)  # fast read-backs (see ``test_a_change...``)
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=10)
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+    await set_value(hass, SOURCE, 10)
+    await set_value(hass, SOURCE, 12)
+    await hass.async_block_till_done()
+    assert write_actions(loxone_harness, SLIDER) == ["21.5"]  # inside the 10 s: nothing went out
+
+    freezer.tick(11)
+    fire_time(hass, 0)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "12"])
+
+
+async def test_a_switch_link_sends_on_and_off(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """[D §Switch] The boolean transform's words are the block's own, and the helper starts off, so that is the first
+    send.
+    """
+
+    loxone_harness.echo(SWITCH, "on", SWITCH_ACTIVE, 1.0)
+    loxone_harness.echo(SWITCH, "off", SWITCH_ACTIVE, 0.0)  # fast read-backs of both words
+    await add_boolean_helper(hass)
+    await load_link(hass, mock_config_entry, setup_integration, source=BOOLEAN_SOURCE, target=SWITCH, min_interval=0)
+    await wait_until(lambda: write_actions(loxone_harness, SWITCH) == ["off"])
+
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+    await wait_until(lambda: write_actions(loxone_harness, SWITCH) == ["off", "on"])
+    await set_boolean(hass, BOOLEAN_SOURCE, on=False)
+
+    await wait_until(lambda: write_actions(loxone_harness, SWITCH) == ["off", "on", "off"])
+
+
+async def test_a_pushbutton_link_sends_one_impulse_per_rising_edge(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The impulse has no *off*, and it is an edge and not a level: a second press sends a second impulse although the
+    sent text is the same.
+    """
+
+    await add_boolean_helper(hass)
+    await load_link(
+        hass, mock_config_entry, setup_integration, source=BOOLEAN_SOURCE, target=PUSHBUTTON, min_interval=0
+    )
+    await hass.async_block_till_done()
+    assert write_actions(loxone_harness, PUSHBUTTON) == []  # off: nothing to send
+
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+    await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"])
+    await set_boolean(hass, BOOLEAN_SOURCE, on=False)
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+
+    await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse", "pulse"])
+
+
+async def test_a_text_link_sends_the_text_cut_to_the_blocks_limit(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """``text.md`` §2: "Hall Text" carries ``maxLength`` 12; and the helper starts empty, which is no command at all."""
+    await add_text_helper(hass)
+    await load_link(hass, mock_config_entry, setup_integration, source=TEXT_SOURCE, target=TEXT, min_interval=0)
+    await hass.async_block_till_done()
+    assert write_actions(loxone_harness, TEXT) == []
+
+    await set_value(hass, TEXT_SOURCE, "abcdefghijklmn")
+
+    await wait_until(lambda: write_actions(loxone_harness, TEXT) == ["abcdefghijkl"])
+
+
+async def test_the_current_value_goes_out_again_after_a_reconnect(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The one case that repeats a value on purpose: the socket came back, so the block may have lost the value (docs:
+    "cannot leave a virtual input holding a value Home Assistant no longer has").
+    """
+
+    loxone_harness.echo(SLIDER, None, SLIDER_VALUE, None)  # fast read-backs (see ``test_a_change...``)
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+    loxone_harness.inject(Fault.DROP_TCP)
+    runtime = mock_config_entry.runtime_data
+    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+    await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "21.5"])
+
+
+async def test_three_accepted_sends_without_a_read_back_warn_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The echo here answers a different value than the link sent: after three accepted sends in a row the log says so
+    — once, not every send after it.
+    """
+
+    await add_number_helper(hass)
+    loxone_harness.echo(SLIDER, None, SLIDER_VALUE, 0.0)  # every write is answered with 0.0, never what was sent
+    caplog.set_level(logging.WARNING, logger=MODULE_LOGGER)
+    await set_value(hass, SOURCE, 1)
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+    await wait_until(lambda: len(write_actions(loxone_harness, SLIDER)) == 1)
+
+    for value in (2, 3):
+        await set_value(hass, SOURCE, value)
+        await wait_until(lambda: len(write_actions(loxone_harness, SLIDER)) == value)  # noqa: B023 - the row's own count
+    await wait_until(lambda: len(logged(caplog, "in a row")) == 1)
+
+    await set_value(hass, SOURCE, 4)  # a fourth send: warned already, so the log stays quiet
+    await wait_until(lambda: len(write_actions(loxone_harness, SLIDER)) == 4)
+    await hass.async_block_till_done()
+
+    assert len(logged(caplog, "in a row")) == 1
+    assert SLIDER in logged(caplog, "in a row")[0]
+
+
+async def test_a_refused_send_is_not_counted_as_unconfirmed(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A refusal has its own story: the value stays unsent so a later send still reaches the control, and the
+    unconfirmed reading is not touched.
+    """
+
+    await add_number_helper(hass)
+    loxone_harness.inject(Fault.LL_CODE_477, route=f"{IO_ROUTE}/{SLIDER}")
+    caplog.set_level(logging.DEBUG, logger=MODULE_LOGGER)
+    await set_value(hass, SOURCE, 21.37)
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])  # on the wire
+    await wait_until(lambda: bool(logged(caplog, "did not go through")))  # the refusal lands with the reply
+    assert not logged(caplog, "in a row")
+
+    loxone_harness.clear_faults()
+    await set_value(hass, SOURCE, 22)  # a later change still reaches the control
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "22"])
+
+
+async def test_a_link_whose_target_left_the_structure_sends_nothing(  # noqa: PLR0913 - fixtures only
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """One dead link does not sink the entry: the subentry stays visible for a reconfigure, the link sends nothing, and
+    there is no sensor to show a reading for.
+    """
+
+    await add_number_helper(hass)
+    caplog.set_level(logging.DEBUG, logger=MODULE_LOGGER)
+    await set_value(hass, SOURCE, 21.37)
+
+    entry = loxone_entry_factory(loxone_harness)
+    link = await load_link(hass, entry, setup_integration, target=GONE, min_interval=0)
+
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert writes(loxone_harness, GONE) == []
+    assert logged(caplog, "sends nothing")
+    assert entity_registry.async_get_entity_id(Platform.SENSOR, DOMAIN, f"{GONE}-link_{link.subentry_id}") is None
+
+
+async def test_a_link_runs_without_its_sensor_platform(  # noqa: PLR0913 - fixtures only
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Sending never depended on the diagnostic reading: an entry loaded without the sensor platform runs its links and
+    says once why there is no sensor.
+    """
+
+    await add_number_helper(hass)
+    caplog.set_level(logging.DEBUG, logger=MODULE_LOGGER)
+    await set_value(hass, SOURCE, 21.37)
+
+    link = await load_link(hass, mock_config_entry, setup_integration, platforms=[Platform.SWITCH], min_interval=0)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+    assert logged(caplog, "without its diagnostic sensor")
+    assert entity_registry.async_get_entity_id(Platform.SENSOR, DOMAIN, f"{SLIDER}-link_{link.subentry_id}") is None
+
+
+async def test_a_link_added_to_a_loaded_entry_starts_without_a_manual_reload(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The watcher is for correctness, not comfort: the owner adds the link on the integration page and it starts
+    sending without touching anything else.
+    """
+
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    await setup_integration(hass, mock_config_entry)
+    assert write_actions(loxone_harness, SLIDER) == []
+
+    await create_link(hass, mock_config_entry.entry_id, min_interval=0)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
