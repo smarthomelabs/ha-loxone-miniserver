@@ -126,7 +126,11 @@ async def test_the_sensor_counts_accepted_sends_the_control_never_reports(
     entity_registry: EntityRegistry,
 ) -> None:
     """Three accepted sends whose read-back never matches read as ``unconfirmed`` — a reading, not a repair issue
-    (``docs/decisions/B.27-value-links.md``).
+    (``docs/decisions/B.27-value-links.md``) — and the next send the control *does* answer clears the record.
+
+    The clearing is per confirmed send, not per wall clock: nothing watches the
+    value stream between sends, so a late echo of an old value changes nothing
+    here (review LOW), and that is the documented behaviour this test pins.
     """
 
     await add_number_helper(hass)
@@ -140,6 +144,11 @@ async def test_the_sensor_counts_accepted_sends_the_control_never_reports(
         await wait_until(lambda: counted(hass, entity_id) == value)  # noqa: B023 - the row's own count
     assert link_attributes(hass, entity_id)["result"] == RESULT_UNCONFIRMED
     assert link_issues(hass) == []  # deliberately no repair issue: a consuming program looks exactly like this
+
+    await set_value(hass, SOURCE, 0)  # the echo's standing answer is 0.0: this send it matches
+
+    await wait_until(lambda: link_attributes(hass, entity_id)["result"] == RESULT_CONFIRMED)
+    assert link_attributes(hass, entity_id)["unconfirmed_sends"] == 0  # the confirmed send starts the record over
 
 
 async def test_a_pulse_shows_no_read_back_and_no_counter(
