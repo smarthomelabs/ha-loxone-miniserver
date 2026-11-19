@@ -10,7 +10,7 @@ on the wire — not an internal call count.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from custom_components.loxone_miniserver import structure_cache
@@ -90,6 +90,35 @@ async def test_an_unreadable_cache_falls_back_to_the_download(
     assert downloads(loxone_harness) == 2
     record = await _cache_record(hass, loaded)
     assert record["last_modified"] == "2026-01-01 00:00:00"  # rewritten well again
+
+
+@pytest.mark.parametrize(
+    ("payload", "store_version"),
+    [
+        ([1, 2, 3], 1),  # a foreign file: a list where a record belongs
+        ("not a record", 1),  # a string body
+        ({"last_modified": "x", "structure": {}}, 2),  # a downgrade after a future version bump
+    ],
+    ids=["list", "string", "version-2"],
+)
+async def test_a_malformed_cache_store_never_blocks_setup(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    payload: object,
+    store_version: int,
+) -> None:
+    """Review 3: a store the entry cannot read never blocks setup — it loads, downloads and heals it."""
+    await Store[dict[str, int]](hass, store_version, structure_cache.structure_store_key(loaded.entry_id)).async_save(
+        cast("dict[str, int]", payload)
+    )
+
+    await _reload(hass, loaded)
+
+    assert loaded.state is ConfigEntryState.LOADED
+    assert downloads(loxone_harness) == 2  # no usable cache: the file was fetched again
+    record = await _cache_record(hass, loaded)
+    assert record["last_modified"] == "2026-01-01 00:00:00"  # the store healed to a well-shaped record
 
 
 async def test_removing_the_entry_drops_the_cache_for_good(

@@ -21,14 +21,18 @@ in :func:`.entry.async_remove_entry`.
 from __future__ import annotations
 
 import json
+import logging
 from typing import TYPE_CHECKING, Any, Final, cast
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
 
 #: The store version of the structure cache.
 STRUCTURE_STORE_VERSION: Final = 1
@@ -51,17 +55,36 @@ class StructureFileStore:
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         """Bind the store to one config entry."""
+        self._entry_id = entry_id
         self._store: Store[dict[str, Any]] = Store(hass, STRUCTURE_STORE_VERSION, structure_store_key(entry_id))
 
     async def load(self) -> tuple[bytes, str] | None:
         """Return ``(body, last_modified marker)``, or ``None`` when nothing usable is stored.
 
-        A store that does not hold the documented shape (an interrupted write,
-        a foreign file) reads as "nothing stored", so the session re-downloads
-        instead of failing the pass.
+        A store the entry cannot read — a wrong type such as a list or a
+        string, an unsupported store version (a downgrade after a future
+        bump), an interrupted write, a foreign file (review 3) — reads as
+        "nothing stored" and is named in one log line without content: the
+        session re-downloads and :meth:`save` heals the store. Setup must
+        never hinge on the cache.
         """
-        data = await self._store.async_load()
+        try:
+            data = await self._store.async_load()
+        except HomeAssistantError, ValueError:
+            _LOGGER.warning(
+                "The structure cache of entry %s is unreadable and will be rewritten after the next download",
+                self._entry_id,
+            )
+            return None
         if data is None:
+            return None
+        if not isinstance(data, dict):
+            _LOGGER.warning(
+                "The structure cache of entry %s holds a %s instead of a record and will be rewritten"
+                " after the next download",
+                self._entry_id,
+                type(data).__name__,
+            )
             return None
         marker = data.get("last_modified")
         document = data.get("structure")
