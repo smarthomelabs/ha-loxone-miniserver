@@ -11,8 +11,8 @@ loads the last document through it and saves the raw bytes back after each
 download (``StructureStore`` protocol, aioloxone ``contract.py``).
 
 One entry-scoped ``Store`` holds ``{"last_modified": marker, "structure":
-<raw document>}`` under ``.storage/loxone_miniserver.structure.<entry id>``.
-The document is project data: it carries no credential, but it *is* the
+<raw document as text>}`` under ``.storage/loxone_miniserver.structure.<entry
+id>``. The document is project data: it carries no credential, but it *is* the
 project — never log it and never hand it to a shareable payload. A removed
 entry has no use for it, so :func:`async_remove_structure_store` deletes it
 in :func:`.entry.async_remove_entry`.
@@ -20,9 +20,8 @@ in :func:`.entry.async_remove_entry`.
 
 from __future__ import annotations
 
-import json
 import logging
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
@@ -46,11 +45,10 @@ def structure_store_key(entry_id: str) -> str:
 class StructureFileStore:
     """One entry's structure cache, shaped as the library's ``StructureStore`` protocol.
 
-    The protocol round-trips raw file bytes plus the ``lastModified`` marker;
-    Home Assistant's ``Store`` persists JSON, so the document is kept as the
-    parsed dict and re-serialised on load. A document the session has just
-    parsed is what the library hands to :meth:`save`, so the round trip stays
-    inside one JSON dialect.
+    The protocol round-trips raw file bytes plus the ``lastModified`` marker.
+    Home Assistant's ``Store`` persists JSON, so the document rides as its
+    UTF-8 text: no parse, no re-encode of a multi-megabyte file on the event
+    loop, and the bytes that come back are the bytes that went in (review 6).
     """
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
@@ -89,24 +87,26 @@ class StructureFileStore:
             return None
         marker = data.get("last_modified")
         document = data.get("structure")
-        if not isinstance(marker, str) or not isinstance(document, dict):
+        if not isinstance(marker, str) or not isinstance(document, str):
             _LOGGER.debug("structure cache miss: the record of entry %s has an unexpected shape", self._entry_id)
             return None
-        body = json.dumps(document).encode()
         _LOGGER.debug("structure cache hit for marker %s", marker)
-        return body, marker
+        return document.encode(), marker
 
     async def save(self, body: bytes, last_modified: str) -> None:
         """Persist one downloaded document with the marker it answers.
 
-        ``body`` is what the library has just parsed as a structure, so it is
-        JSON by construction; the parse result is stored, never the bytes.
-        The log line names the marker, never the document (review 4): a
-        ``saved`` line is exactly a file fetch, which is what the live checks
-        count — the library itself does not log the file fetch.
+        ``body`` is the raw file the library just fetched — a document of
+        megabytes that must not be re-encoded on the event loop (review 6,
+        library transport spec: the bytes are never re-encoded). It is stored
+        as its UTF-8 text, so Home Assistant's JSON store writes it as one
+        string and :meth:`load` returns the very same bytes; only the marker
+        is examined in between. The log line names the marker, never the
+        document (review 4): a ``saved`` line is exactly a file fetch, which
+        is what the live checks count — the library itself does not log the
+        file fetch.
         """
-        document = cast("dict[str, Any]", json.loads(body))
-        await self._store.async_save({"last_modified": last_modified, "structure": document})
+        await self._store.async_save({"last_modified": last_modified, "structure": body.decode()})
         _LOGGER.debug("structure cache saved for marker %s", last_modified)
 
 

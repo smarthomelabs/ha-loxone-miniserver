@@ -143,6 +143,18 @@ async def test_the_cache_names_hit_miss_and_save_without_naming_the_document(
     assert all("controls" not in m.lower() and "Hall Light" not in m for m in caplog.messages)
 
 
+async def test_the_round_trip_returns_the_very_bytes_that_went_in(
+    hass: HomeAssistant,
+) -> None:
+    """Review 6: the document rides as text — no parse, no re-encode — so the bytes survive byte for byte."""
+    store = structure_cache.StructureFileStore(hass, "round-trip-entry")
+    body = b'{\n  "Controls": {\n    "a": 1\n  }\n}'  # whitespace a dumps/loads round trip would eat
+
+    await store.save(body, "marker-1")
+
+    assert await store.load() == (body, "marker-1")
+
+
 async def test_removing_the_entry_drops_the_cache_for_good(
     hass: HomeAssistant,
     loaded: MockConfigEntry,
