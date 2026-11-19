@@ -25,7 +25,7 @@ from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import value_links
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from tests.helpers import wait_for_connection, wait_until
 from tests.value_links.conftest import (
     BOOLEAN_SOURCE,
@@ -334,6 +334,122 @@ async def test_a_pushbutton_link_sends_one_impulse_per_rising_edge(
     await set_boolean(hass, BOOLEAN_SOURCE, on=True)
 
     await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse", "pulse"])
+
+
+async def test_a_pushbutton_link_sends_nothing_when_the_source_is_already_on(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A level is not an edge: a link set up while the source is on must not press the button — the entry reloads on
+    every restart and on every other link's change, so a level send here would be an impulse nobody asked for.
+
+    The delivery proof closes the test: the next real *off → on* pulses, so the
+    silence above was the rule working and not a link that never sends.
+    """
+    await add_boolean_helper(hass)
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+
+    await load_link(
+        hass, mock_config_entry, setup_integration, source=BOOLEAN_SOURCE, target=PUSHBUTTON, min_interval=0
+    )
+
+    with pytest.raises(TimeoutError):  # the setup send is a level: no impulse at all
+        await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"], within=0.5)
+
+    await set_boolean(hass, BOOLEAN_SOURCE, on=False)
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+
+    await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"])
+
+
+async def test_a_pushbutton_link_sends_nothing_on_a_reload(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The reload's setup send is the same level send as the first setup's: an on source across a reload sends no
+    second impulse.
+    """
+    await add_boolean_helper(hass)
+    await load_link(
+        hass, mock_config_entry, setup_integration, source=BOOLEAN_SOURCE, target=PUSHBUTTON, min_interval=0
+    )
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+    await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"])
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+
+    with pytest.raises(TimeoutError):
+        await wait_until(lambda: len(write_actions(loxone_harness, PUSHBUTTON)) == 2, within=0.5)
+
+    await set_boolean(hass, BOOLEAN_SOURCE, on=False)
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+
+    await wait_until(lambda: len(write_actions(loxone_harness, PUSHBUTTON)) == 2)
+
+
+async def test_a_pushbutton_link_sends_nothing_on_a_reconnect(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The reconnect resend repeats a level the block may have lost; an impulse has no level to lose, so replaying an
+    on source would press the button on every socket drop.
+    """
+    await add_boolean_helper(hass)
+    await load_link(
+        hass, mock_config_entry, setup_integration, source=BOOLEAN_SOURCE, target=PUSHBUTTON, min_interval=0
+    )
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+    await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"])
+
+    loxone_harness.inject(Fault.DROP_TCP)
+    runtime = mock_config_entry.runtime_data
+    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+    await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
+
+    with pytest.raises(TimeoutError):
+        await wait_until(lambda: len(write_actions(loxone_harness, PUSHBUTTON)) == 2, within=0.5)
+
+    await set_boolean(hass, BOOLEAN_SOURCE, on=False)
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+
+    await wait_until(lambda: len(write_actions(loxone_harness, PUSHBUTTON)) == 2)
+
+
+async def test_a_pushbutton_link_ignores_an_attribute_only_update(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The source listener fires on attribute changes too, and a source tracker's RSSI update while on is not a new
+    press: the pair of transformed states, not the new one alone, decides.
+
+    Every press of a push button that toggles a light acts on the house, so this
+    is the case where a false edge is loudest.
+    """
+    await add_boolean_helper(hass)
+    await load_link(
+        hass, mock_config_entry, setup_integration, source=BOOLEAN_SOURCE, target=PUSHBUTTON, min_interval=0
+    )
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+    await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"])
+
+    hass.states.async_set(BOOLEAN_SOURCE, STATE_ON, {"rssi": -50})  # same state, new attributes
+    await hass.async_block_till_done()
+
+    with pytest.raises(TimeoutError):
+        await wait_until(lambda: len(write_actions(loxone_harness, PUSHBUTTON)) == 2, within=0.5)
+
+    await set_boolean(hass, BOOLEAN_SOURCE, on=False)
+    await set_boolean(hass, BOOLEAN_SOURCE, on=True)
+
+    await wait_until(lambda: len(write_actions(loxone_harness, PUSHBUTTON)) == 2)
 
 
 async def test_a_text_link_sends_the_text_cut_to_the_blocks_limit(

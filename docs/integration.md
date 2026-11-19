@@ -139,8 +139,10 @@ questions and can be edited or removed again on its own afterwards.
 A value that has not changed is not sent again, and a burst of changes is held to the
 interval with only its newest value kept — a price sensor that updates ten times a
 minute sends once every interval, not ten times. An impulse to a push button is the
-exception: an impulse is an edge, not a level, so every new *on* sends one, still held
-to the interval. Nothing is sent while the Miniserver
+exception: an impulse is an edge, not a level, so a real *off → on* transition of the
+source sends one, still held to the interval — while a source that is merely *already
+on* never presses: not when the link is set up, not after a restart or reconnect, and
+not when only the source's attributes update. Nothing is sent while the Miniserver
 is unreachable, and when the connection comes back the current value is sent once
 more, so a dropped socket or a Miniserver reboot cannot leave a virtual input holding
 a value Home Assistant no longer has.

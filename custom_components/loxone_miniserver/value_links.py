@@ -34,11 +34,14 @@ Sending rules
   transform cannot read (text in a numeric link's source, a missing attribute).
 * an equal value is not re-sent; a burst is held to ``min_interval`` (default
   5 s) and only the newest value of a burst goes out. A push button's impulse is
-  the exception: it is an edge, not a level, so every new *on* sends one;
+  the exception, in both directions: it is an edge, not a level, so a real
+  *off → on* transition sends one even though the command word repeats, and no
+  *on* that is merely still-on sends one at all;
 * nothing is sent while the entry is disconnected — the reconnect covers it;
 * the current value goes out once when the link is set up and once again after
   every reconnect, so a dropped socket or a Miniserver reboot cannot leave the
-  virtual input on a value Home Assistant no longer holds.
+  virtual input on a value Home Assistant no longer holds. Edge targets take
+  neither send: their one impulse waits for a real transition.
 
 Confirmation
 ------------
@@ -491,10 +494,12 @@ class _ActiveLink:
         self._entry = entry
         self._runtime = entry.runtime_data
         self._handle = _LinkTarget(entry, link.control)
-        # A push button is an edge target: its impulse is an event, not a level,
-        # so the equal-value rule below has no meaning for it — every new *on*
-        # sends one impulse (``docs/integration.md``: "one impulse on *on*"),
-        # held to the interval like everything else.
+        # A push button is an edge target: its impulse is an event, not a level.
+        # Only a real *off → on* transition of the transformed value presses it
+        # (:meth:`_on_source`) — the setup send, the reconnect resend and an
+        # attribute-only update of an on source are levels, not edges — and the
+        # equal-value rule below must not swallow the second press of
+        # *off → on → off → on*, because both presses send the same word.
         self._edge_target = isinstance(link.control, Pushbutton)
         self._wanted: str | None = None
         self._sent: str | None = None
@@ -526,7 +531,14 @@ class _ActiveLink:
     # ---------------------------------------------------------------- lifecycle
 
     def start(self) -> None:
-        """Subscribe to the source, the connection and the lock, then send the current value once."""
+        """Subscribe to the source, the connection and the lock, then send the current value once.
+
+        An edge target is the exception: a source that is already *on* when the
+        link starts is a level, not a press. The entry reloads on every Home
+        Assistant restart and on every other link's change, so a setup impulse
+        here would press the button unasked — its first impulse waits for a real
+        transition through :meth:`_on_source`.
+        """
         for unsub in self._handle.start(self._hass):
             self._entry.async_on_unload(unsub)
         self._entry.async_on_unload(
@@ -536,7 +548,8 @@ class _ActiveLink:
             async_dispatcher_connect(self._hass, signal_connection(self._entry.entry_id), self._on_connection)
         )
         self._entry.async_on_unload(self._stop)
-        self._offer(transform_value(self.link, self._source_state()))
+        if not self._edge_target:
+            self._offer(transform_value(self.link, self._source_state()))
 
     @callback
     def _stop(self) -> None:
@@ -553,13 +566,30 @@ class _ActiveLink:
 
     @callback
     def _on_source(self, event: Event[EventStateChangedData]) -> None:
-        """Send what the transform makes of a source change, if it makes anything at all."""
-        self._offer(transform_value(self.link, event.data["new_state"]))
+        """Send what the transform makes of a source change, if it makes anything at all.
+
+        For an edge target the question is asked of the *pair* of states: the old
+        one goes through the same transform, and only a change of the transformed
+        value is an edge. ``async_track_state_change_event`` fires on attribute
+        changes too, so the on source whose attributes update (RSSI, ``last_seen``,
+        a presence detector's distance) keeps the same transformed value on both
+        sides and sends no impulse.
+        """
+        value = transform_value(self.link, event.data["new_state"])
+        if self._edge_target and (value is None or value == transform_value(self.link, event.data["old_state"])):
+            return
+        self._offer(value)
 
     @callback
     def _on_connection(self, connected: bool) -> None:  # noqa: FBT001 - the dispatcher's positional payload
-        """Reconnected: the source's current value goes out again once, whatever was sent before."""
-        if not connected:
+        """Reconnected: the source's current value goes out again once, whatever was sent before.
+
+        Edge targets are skipped: the resend repeats a level the block may have
+        lost across the drop, and an impulse is no level to lose — replaying the
+        source's current *on* would press the button on every socket drop and
+        every Miniserver reboot.
+        """
+        if not connected or self._edge_target:
             return
         self._force_next = True
         self._sent_at = None  # the new session is allowed to send at once
