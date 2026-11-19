@@ -180,7 +180,115 @@ Home Assistant — a template sensor is a fine source — and link *that*.
 
 The automation triggers, conditions and service actions the integration provides, with their fields and examples of each.
 
-TODO (WP-B.28): triggers/conditions/actions reference.
+TODO (integration triggers WP): triggers and conditions reference.
+
+### Actions
+
+Six actions. They belong to the integration as a whole, not to one Miniserver:
+they stay registered after the last Miniserver is unloaded and then answer that
+the entry is not loaded, so an automation never calls an action that vanished.
+
+Every raw command **awaits the Miniserver's reply** and fails with a readable
+error when the Miniserver refuses. A reply of `Code 200` is a receipt, not
+proof: an unknown command answers `Code 200` too, so the entity's *state* stays
+whatever the Miniserver pushes and the raw actions make no claim about it.
+
+#### `loxone_miniserver.send_command`
+
+Sends one command to one control — the escape hatch for a control the
+integration does not model. Admin-only. Give it **exactly one target** and a
+value:
+
+| Field | Meaning |
+| --- | --- |
+| `uuid` | The uuid of a control of one of this integration's entries. Given alone, it must be found on exactly one connected Miniserver; on two, it is ambiguous and refused. |
+| `device_id` | A device of this integration (a control device names its control). |
+| `entity_id` | An entity of this integration; its device names the control. |
+| `config_entry_id` | Optional with `uuid`: names *which* Miniserver to address. |
+| `value` | The command, as Loxone documents it: `On`, `off`, `12.5`, `Stop`. A value that is not a well-formed command is refused before anything is sent. |
+
+The call returns the reply's LL `Code` as a response (`code: 200`) — a receipt,
+not proof, as above. Refused without a request being sent: a uuid that is on no
+connected Miniserver, a control the project marks read-only, a control logic has
+locked, a device of another integration, a uuid two Miniservers both claim.
+
+```yaml
+actions:
+  - action: loxone_miniserver.send_command
+    data:
+      device_id: 4b2f4a24e5a24f06a88f8e1e12b443c1
+      value: Pulse
+```
+
+#### `loxone_miniserver.send_secured_command`
+
+The same, for a control the project marks *secured*: it additionally takes the
+visualisation password as `code` and sends the command over the secured path.
+Admin-only. The password is used for that one command only — it appears in no
+log line and nowhere else, and a wrong password fails with its own readable
+error. A secured control *refuses* the plain `send_command`; it has to be
+driven through this action.
+
+```yaml
+actions:
+  - action: loxone_miniserver.send_secured_command
+    data:
+      uuid: 00000000-00000000-000000000000d5a1
+      value: Arm
+      code: !secret loxone_visualisation_code
+```
+
+#### `loxone_miniserver.enable_sun_automation`, `disable_sun_automation`, `quick_shade`
+
+Switch the Jalousie sun automation back on or off, or start a one-shot shade
+move, on **cover** entities of this integration. No fields beyond the target.
+
+These are actions, not entity options, because *shade* is a one-shot: a
+dropdown would show something the blind immediately stops reporting. A `Gate`
+or motorised `Window` is not a Jalousie and answers Home Assistant's own *"does
+not support this action"*; a Jalousie whose sun automation is not configured in
+Loxone Config, or without slats for a shade, answers with its own refusal —
+never a silent success.
+
+```yaml
+actions:
+  - action: loxone_miniserver.quick_shade
+    target:
+      entity_id: cover.living_blind
+```
+
+#### `loxone_miniserver.say`
+
+Reads a text aloud on an **audio zone** (media player entities of this
+integration).
+
+| Field | Meaning |
+| --- | --- |
+| `message` | The text to speak. Required. |
+| `volume` | Optional, 0-1 on Home Assistant's scale — the volume the announcement rides, not the zone's own. |
+
+Special characters go to the Miniserver as-is; the integration escapes the
+command exactly once, so a text like `Pause / play now` arrives whole.
+
+```yaml
+actions:
+  - action: loxone_miniserver.say
+    target:
+      entity_id: media_player.study_speaker
+    data:
+      message: The washing machine is done.
+      volume: 0.6
+```
+
+Speaking depends on an open live check of the audio zone's text-to-speech
+route (`LC-R.5a-4`); if the owner's check finds the route unwanted or
+inaudible, this action goes away again.
+
+The legacy `loxone.reload`, `loxone.sync_areas` and `loxone.refresh_token`
+services have **no** new-domain equivalent: reload is Home Assistant's own
+*Reload* on the integration page, area creation happens at setup and is an
+option, and the access token refreshes itself. Until the legacy names are
+retired, calling one answers through a compatibility alias, not a new action.
 
 ## Examples
 

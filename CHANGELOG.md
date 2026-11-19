@@ -671,6 +671,38 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   rather than as a repair issue, because a program that consumes a value
   without echoing it produces the same picture and has nothing to fix.
 
+ - The domain's own actions, for what no entity models (WP-B.28). Six actions
+   are registered once when the integration loads and stay registered even
+   after the last Miniserver is unloaded, so an automation is never left
+   calling an action that has vanished — it answers that the entry is not
+   loaded instead. Two are the raw escape hatch for a control this integration
+   does not model: `send_command` (was `loxone.event_websocket_command`) sends
+   one validated command to one control and returns the reply's LL `Code` as an
+   optional response, and `send_secured_command` (was
+   `loxone.event_secured_websocket_command`) rides the library's secured path
+   so a visualisation password reaches only the socket and never a log line, a
+   `repr` or an error message. Both are admin-only, take exactly one target
+   (a uuid, a device, an entity, or the legacy `device` field, whose old
+   spelling now raises a rename repair), and refuse — without sending anything
+   the Miniserver might silently ignore — an unknown uuid, a control that is
+   read-only or currently locked, a device of another integration, a uuid two
+   Miniservers both claim, and a malformed command value. A `Code 200` is a
+   receipt, not proof the command existed: the state is still whatever the
+   Miniserver pushes. Three drive a Jalousie's sun automation as actions rather
+   than as the dropdown a select entity cannot be when the move is one-shot:
+   `enable_sun_automation`, `disable_sun_automation` and `quick_shade` (names
+   and targets kept from the legacy domain); a gate or a window gets Home
+   Assistant's own "does not support this action", and a blind without the
+   automation or without slats gets the cover platform's translated refusal.
+   `say` reads a message aloud on one audio zone through the zone's own method,
+   with the text escaped exactly once by the library and an optional volume on
+   Home Assistant's 0-1 scale. The legacy `loxone.reload`, `loxone.sync_areas`
+   and `loxone.refresh_token` are deliberately **not** new actions — reload is
+   Home Assistant's own entry reload, area creation is a setup pass and an
+   option, and a token refreshes itself — so C.6's aliases map them elsewhere;
+   that mapping is recorded in `services.py` for C.6 to register, with no logic
+   of its own there.
+
 ### Changed
 
 - The intercom camera needs the `aioloxone` parser fix merged on library
