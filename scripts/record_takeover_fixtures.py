@@ -629,6 +629,15 @@ def _v5_entities(entry_id: str, hub_id: str, devices: dict[str, str]) -> list[di
             unit_of_measurement="msg/min",
             entity_category="diagnostic",
         ),
+        entity(
+            entity_id="sensor.miniserver_messages_out",
+            unique_id=f"{SERIAL_ONE}-loxone_traffic_outbound",
+            entry_id=entry_id,
+            device_id=hub_id,
+            original_name="Messages out",
+            unit_of_measurement="msg/min",
+            entity_category="diagnostic",
+        ),
     ]
 
 
@@ -716,17 +725,6 @@ def legacy_v5() -> dict[str, Any]:
         entry_id, serial=SERIAL_ONE, dimmer_uuid=UUID_DIMMER, intercom_uuid=UUID_INTERCOM, contact_uuid=UUID_CONTACT
     )
     entities = _v5_entities(entry_id, ids["hub"], ids)
-    entities.append(
-        entity(
-            entity_id="sensor.miniserver_messages_out",
-            unique_id=f"{SERIAL_ONE}-loxone_traffic_outbound",
-            entry_id=entry_id,
-            device_id=ids["hub"],
-            original_name="Messages out",
-            unit_of_measurement="msg/min",
-            entity_category="diagnostic",
-        )
-    )
     devices.append(foreign_device(device_id="foreign-v5", entry_id=entry_id, key="foreign-hub"))
     return {
         "entries": [
@@ -782,10 +780,12 @@ def legacy_v5_dr2026_10() -> dict[str, Any]:
 
 
 def two_miniservers() -> dict[str, Any]:
-    """`two_miniservers`: two stamped entries, uuid-shifted, plus one deliberate shared uuid (R8 §6).
+    """`two_miniservers`: two stamped entries; the second is a uuid-shifted copy of the house (R8 §6).
 
-    The second entry is built from the same house with its uuids on the
-    ``00000001-`` prefix and its own serial; one sensor carries
+    The second entry holds the whole fixture house rebuilt with its uuids on
+    the ``00000001-`` prefix, its own serial on the hub identifier and on the
+    serial-derived diagnostics, prefixed device ids and ``_2``-suffixed entity
+    ids (both id spaces are registry-global); one sensor carries
     :data:`UUID_SHARED` on **both** entries - the copied-project collision C.2
     and the duplicate-uuid guard (C.4) must cope with.
     """
@@ -819,52 +819,53 @@ def two_miniservers() -> dict[str, Any]:
             has_entity_name=False,
         ),
     ]
-    shifted_devices = [
-        device(
-            device_id="hub-two",
-            entry_id=entry_id,
-            identifiers=[["loxone", SERIAL_TWO]],
-            name="PyLoxone Second",
-            model="Miniserver",
-            sw_version="17.2.8.28",
-        ),
-        device(
-            device_id="dev-dimmer-two",
-            entry_id=entry_id,
-            identifiers=[["loxone", uuid2(UUID_DIMMER)]],
-            name="Dimmer 1",
-            model="Dimmer",
-            via_device_id="hub-two",
-        ),
-        device(
-            device_id="dev-dimmer-two-b",
-            entry_id=entry_id,
-            identifiers=[["loxone", uuid2("00000000-0000-0000-0000000000004002")]],
-            name="Dimmer 2",
-            model="Dimmer",
-            via_device_id="hub-two",
-        ),
-    ]
-    shifted_entities = [
-        entity(
-            entity_id="light.dimmer_1_second",
-            unique_id=uuid2(UUID_DIMMER),
-            entry_id=entry_id,
-            device_id="dev-dimmer-two",
-            original_name="Dimmer 1",
-        ),
-        entity(
-            entity_id="light.dimmer_2_second",
-            unique_id=uuid2("00000000-0000-0000-0000000000004002"),
-            entry_id=entry_id,
-            device_id="dev-dimmer-two-b",
-            original_name="Dimmer 2",
-        ),
-    ]
+    # The second house is the whole fixture house again, uuid-shifted (card:
+    # "the second built from a uuid-shifted copy of the fixture"; R8 SS6's
+    # two_miniservers row): hub, dimmers, intercom, contact, temperature
+    # sensor, notifications and the serial-derived diagnostics, every uuid on
+    # the 00000001- family and the keep-alive/traffic unique_ids on the second
+    # serial. Registry-global ids move with it: device ids get a "two-" prefix,
+    # entity ids the _2 suffix core's own scheme gives a repeated name.
+    second_devices, second_ids = _v5_devices(
+        entry_id,
+        serial=SERIAL_TWO,
+        dimmer_uuid=UUID_DIMMER,
+        intercom_uuid=UUID_INTERCOM,
+        contact_uuid=UUID_CONTACT,
+    )
+    second_entities = _v5_entities(entry_id, second_ids["hub"], second_ids)
+    uuid_shift = {
+        SERIAL_ONE: SERIAL_TWO,
+        UUID_DIMMER: uuid2(UUID_DIMMER),
+        "00000000-0000-0000-0000000000004002": uuid2("00000000-0000-0000-0000000000004002"),
+        UUID_INTERCOM: uuid2(UUID_INTERCOM),
+        UUID_CONTACT: uuid2(UUID_CONTACT),
+        UUID_TEMP: uuid2(UUID_TEMP),
+        UUID_NOTIFICATIONS: uuid2(UUID_NOTIFICATIONS),
+    }
+
+    def shift(value: str) -> str:
+        """Swap a first-house serial/uuid (or a unique id built on one) for its second-house twin."""
+        for old_id, new_id in uuid_shift.items():
+            if value.startswith(old_id):
+                return new_id + value[len(old_id) :]
+        return value
+
+    id_map = {record["id"]: f"two-{record['id']}" for record in second_devices}
+    for record in second_devices:
+        record["id"] = id_map[record["id"]]
+        if record["via_device_id"] is not None:
+            record["via_device_id"] = id_map[record["via_device_id"]]
+        record["identifiers"] = [["loxone", shift(value)] for _, value in record["identifiers"]]
+    for record in second_entities:
+        record["entity_id"] = f"{record['entity_id']}_2"
+        record["unique_id"] = shift(record["unique_id"])
+        if record["device_id"] is not None:
+            record["device_id"] = id_map[record["device_id"]]
     return {
         "entries": [*build["entries"], second_entry],
-        "devices": [*build["devices"], *shifted_devices, foreign_two],
-        "entities": [*build["entities"], *shifted_entities, *extra_entities],
+        "devices": [*build["devices"], *second_devices, foreign_two],
+        "entities": [*build["entities"], *second_entities, *extra_entities],
     }
 
 

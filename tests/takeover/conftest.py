@@ -39,7 +39,7 @@ EXPECTED: dict[str, dict[str, int | str]] = {
     "upstream_v4": {"entries": 1, "entities": 8, "devices": 5, "variant": "upstream_v4"},
     "upstream_v4_oldwrite": {"entries": 1, "entities": 8, "devices": 5, "variant": "upstream_v4"},
     "legacy_v5": {"entries": 1, "entities": 11, "devices": 7, "variant": "legacy_v5"},
-    "two_miniservers": {"entries": 2, "entities": 15, "devices": 11, "variant": "legacy_v5"},
+    "two_miniservers": {"entries": 2, "entities": 24, "devices": 14, "variant": "legacy_v5"},
     "smartmacherei": {"entries": 1, "entities": 3, "devices": 3, "variant": "smartmacherei"},
     "legacy_v5_dr2026_10": {"entries": 1, "entities": 11, "devices": 7, "variant": "legacy_v5"},
 }
