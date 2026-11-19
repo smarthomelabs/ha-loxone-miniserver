@@ -633,6 +633,22 @@
       "presence_simulation": {
         "name": "Presence"
       }
+    },
+    "weather": {
+      "weather": {
+        "name": "Weather",
+        "state_attributes": {
+          "last_update": {
+            "name": "Last update"
+          },
+          "solar_radiation": {
+            "name": "Solar radiation"
+          },
+          "weather_type": {
+            "name": "Weather type"
+          }
+        }
+      }
     }
   },
   "exceptions": {

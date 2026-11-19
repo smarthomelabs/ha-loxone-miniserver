@@ -99,6 +99,7 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
         sensor,
         switch,
         text,
+        weather,
     )
 
     assert registry.all_schemas() == (
@@ -117,6 +118,7 @@ def test_production_registers_the_delivered_platforms_only(structure: Structure)
         + sensor.SCHEMAS
         + switch.SCHEMAS
         + text.SCHEMAS
+        + weather.SCHEMAS
     )
     # the house's light-typed controls: the standalone dimmer, the controller and its three dimmer circuits
     lights = {DIMMER, KITCHEN, DOWNLIGHT, KITCHEN_CIRCUIT, SPOT}

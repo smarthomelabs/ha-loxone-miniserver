@@ -1,0 +1,67 @@
+# serializer version: 1
+# name: test_snapshot[weather.test_miniserver_weather-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '504F94000001')]>,
+    'disabled_by': None,
+    'domain': 'weather',
+    'entity_category': None,
+    'entity_id': 'weather.test_miniserver_weather',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Weather',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Weather',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <WeatherEntityFeature: 2>,
+    'translation_key': 'weather',
+    'unique_id': '504F94000001-loxone_weather',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_snapshot[weather.test_miniserver_weather-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <WeatherEntityStateAttribute.APPARENT_TEMPERATURE: 'apparent_temperature'>: 9.5,
+      <WeatherEntityStateAttribute.DEW_POINT: 'dew_point'>: 12.1,
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Test Miniserver Weather',
+      <WeatherEntityStateAttribute.HUMIDITY: 'humidity'>: 55,
+      'last_update': datetime.datetime(2026, 9, 30, 11, 33, 20, tzinfo=datetime.timezone.utc),
+      <WeatherEntityStateAttribute.PRECIPITATION_UNIT: 'precipitation_unit'>: <UnitOfPrecipitationDepth.MILLIMETERS: 'mm'>,
+      <WeatherEntityStateAttribute.PRESSURE: 'pressure'>: 1013.0,
+      <WeatherEntityStateAttribute.PRESSURE_UNIT: 'pressure_unit'>: <UnitOfPressure.HPA: 'hPa'>,
+      'solar_radiation': 400,
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <WeatherEntityFeature: 2>,
+      <WeatherEntityStateAttribute.TEMPERATURE: 'temperature'>: 21.3,
+      <WeatherEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
+      <WeatherEntityStateAttribute.VISIBILITY_UNIT: 'visibility_unit'>: <UnitOfLength.KILOMETERS: 'km'>,
+      'weather_type': 1,
+      <WeatherEntityStateAttribute.WIND_BEARING: 'wind_bearing'>: 245,
+      <WeatherEntityStateAttribute.WIND_SPEED: 'wind_speed'>: 12.0,
+      <WeatherEntityStateAttribute.WIND_SPEED_UNIT: 'wind_speed_unit'>: <UnitOfSpeed.KILOMETERS_PER_HOUR: 'km/h'>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'weather.test_miniserver_weather',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'sunny',
+  })
+# ---

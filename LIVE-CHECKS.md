@@ -3005,3 +3005,79 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **Why it matters:** "who rang?" history is the whole point of the image
   half; it ships the moment its library gate opens.
 - **Result:** open — blocked on CG-F12-3 and `LC-F.12-5`.
+
+### LC-B.23-1. weather: what the owner's weather service really delivers — condition words, bearing, forecast cadence and epoch, read through the entity
+
+- Owned by: WP-B.23 (weather) — owner, read-only, **after merge**
+- **Spec:** `docs/spec/entities/weather.md` §2/§3. The integration-side view of
+  `LC-R.5a-14` ("weather: condition mapping, wind direction and the forecast
+  cadence"), whose condition-id wording question the library asks as
+  `LC-A.12-8` ("Weather condition ids 4-7: device texts vs the knowledge
+  base") and whose per-entry epoch it asks as `LC-A.12-5` ("Weather forecast
+  entry epoch — consumer side of LC-A.3-3"). The owner's Miniserver carries a
+  `weatherServer` section with 22 typed fields [O capture 2026-10-18], so the
+  owner can answer these without any volunteer.
+- **The doubt:** three [I] beliefs feed the entity. (a) Each numeric
+  `weatherType` id means the condition `CONDITIONS` in `weather.py` picks —
+  the ids are the library's wire fact, the Home Assistant word is ours.
+  (b) `windDirection` arrives as whole compass degrees 0-359 — the binary
+  table types the field as an int32 [D CW16 p. 23], so the open doubt is only
+  whether the number is degrees and not a 0-15 / 0-7 sector index (a sector
+  index would show as a bearing stuck in the far north). (c) The forecast entries
+  are one hour apart across the documented 96 hours [D Structure File v17
+  p. 13], which is what lets an l/m²·h intensity be read as millimetres per
+  entry, and the library's 2009-epoch conversion of the entry stamps puts the
+  rows at the right wall clock.
+- **Observe first (read-only):** nothing to start — with the integration
+  loaded and a weather service configured, the weather entity appears and
+  updates on its own; there is no weather command to send and the entity
+  polls nothing.
+- **Test (owner runs it, after merge):**
+  1. Home Assistant → Developer Tools → States → the weather entity of the
+     Miniserver device: over a day, does each reported condition match the sky
+     and the Loxone app's weather page, and does `weather_type` sit next to it
+     so the id can be recorded; is `wind_bearing` a compass value the weather
+     card's compass points the right way; do temperature, wind speed and
+     pressure match the app's numbers and units?
+  2. Developer Tools → Actions → `weather.get_forecasts` with `type: hourly`
+     on that entity: are the rows hourly (compare consecutive `datetime`
+     values), roughly 96 of them, and is the first row close to *now*? That
+     is the epoch answer, and the wrong answers are **about 39 years off in
+     either direction, never 2009 or 1970**: the library counts the entry
+     stamps from 2009-01-01T00:00:00Z, so Unix wire seconds read on that base
+     land the rows about 39 years late (the stamp 1795000000, *now* on the
+     Unix family, decodes to 2065-11-18), while 2009-based stamps read as
+     Unix land them about 39 years early (the same wall clock, 564232000
+     since 2009, decodes to 1987-11-18). A first row close to *now* settles
+     it in the library's favour; a first row showing 2009 or 1970 cannot come
+     from these two mistakes and would be a different fault. And do the
+     next hours' temperatures and `precipitation` amounts match the app's
+     hourly list?
+  3. Optional, with debug logging for `aioloxone` on: the log shows only the
+      integration's own outgoing `sent …` commands — weather tables arrive
+      pushed and their values are never logged — so it proves nothing polls
+      the weather service, and nothing else.
+  4. Weather-service field units (read-only, answered from the Loxone project
+      — nothing in Home Assistant shows this): in the project's weather
+      service configuration, record for each `weatherFieldTypes` entry its id,
+      whether it carries a `unit` and what that unit text says; include
+      whether the field behind solar radiation declares `W/m²` (`weather.md`
+      §4 spells the attribute's unit "when the field says so"). `WP-B.23`
+      report §5 files the owner question this answers: `weather.md` §3 says an
+      explicit field `unit` outranks the format string, but no document maps a
+      field id to a table column, so the code reads only format tokens.
+      Record the list (id → unit text) in this entry's Result; no structure
+      file or capture leaves the house.
+- **Pass:** every id seen maps to a word the owner would have chosen, the
+  bearing is degrees, the rows are hourly and land on the right clock.
+- **Fail:** a wrong condition word → correct the one `CONDITIONS` table entry
+  (record the id); a bearing that never appears or appears nonsensical → the
+  firmware sends something other than degrees, convert it in the one mapping
+  helper; rows at the wrong clock → flip the library's
+  `weather_entry_time` base (library `LC-A.12-5`) and nothing else here;
+  gaps in the cadence → keep the hourly forecast publishing the entries it
+  got and revisit the per-entry millimetre reading.
+- **Why it matters:** shading, ventilation and watering automations read this
+  entity; a wrong condition word or a wrong clock is a wrong automation much
+  later.
+- **Result:** open.

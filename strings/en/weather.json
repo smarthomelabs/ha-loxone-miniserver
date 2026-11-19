@@ -1,1 +1,20 @@
-{}
+{
+  "entity": {
+    "weather": {
+      "weather": {
+        "name": "Weather",
+        "state_attributes": {
+          "last_update": {
+            "name": "Last update"
+          },
+          "weather_type": {
+            "name": "Weather type"
+          },
+          "solar_radiation": {
+            "name": "Solar radiation"
+          }
+        }
+      }
+    }
+  }
+}
