@@ -33,6 +33,7 @@ P: Final = "00000000-0000-0000-"
 SAUNA: Final = P + "000000000000d801"
 MACHINE: Final = P + "000000000000d811"
 HALL_LIGHT: Final = P + "0000000000001001"
+CONTROLLER: Final = P + "000000000000c101"
 LIVING_ROOM: Final = P + "0000000000000101"
 HALLWAY: Final = P + "0000000000000102"
 
@@ -149,16 +150,27 @@ async def test_a_junk_option_is_ignored_and_never_crashes_the_plan(
     assert not _has_entity(hass, "sensor", f"{MACHINE}-unsupported")  # the valid member of controls still counts
 
 
-def test_a_sub_control_is_excluded_with_its_parents_room(structure: Structure) -> None:
-    """A circuit carries no room: its parent's room excludes it (module docstring)."""
-    parent = structure.all_controls[SAUNA]
-    child = structure.all_controls[MACHINE]
-    excluded = {"excluded": {"rooms": [LIVING_ROOM], "types": [], "controls": []}}
+def test_a_sub_control_is_excluded_with_its_parents_room(loxapp3_with: Loxapp3With) -> None:
+    """Review 6: a **real** sub-control — no room of its own — rides its parent's room.
 
-    assert selective.control_excluded(excluded, parent, None) is True  # own room
-    assert selective.control_excluded(excluded, child, parent) is False  # Hallway, not the parent's room
-    assert selective.control_excluded(excluded, child, None) is False  # no parent: own room only
-    assert selective.control_excluded({}, parent, None) is False
+    The WP-B.6 overlay hangs "Hall Spots" under the "Hall Lights" controller in
+    the Hallway; sub-controls carry neither room nor category (library
+    ``structure.md``), so the parent-room fallback in :func:`.selective.control_excluded`
+    is the only thing that excludes the circuits hung in a room. (The first
+    version of this test passed two top-level controls and never reached the
+    fallback — review round 2.)
+    """
+    parsed = parse_structure(json.dumps(loxapp3_with("B.6")).encode())
+    controller = parsed.all_controls[CONTROLLER]
+    circuit = next(c for c in parsed.all_controls.values() if c.parent == CONTROLLER and c.name == "Hall Spots")
+    assert circuit.room is None, "the fixture must model a sub-control without a room of its own"
+    assert controller.room is not None
+    assert controller.room.uuid == HALLWAY
+
+    excluded = {"excluded": {"rooms": [HALLWAY], "types": [], "controls": []}}
+    assert selective.control_excluded(excluded, circuit, controller) is True  # the parent's room
+    assert selective.control_excluded(excluded, circuit, None) is False  # no parent in hand: own room only
+    assert selective.control_excluded({}, circuit, controller) is False
 
 
 async def test_is_excluded_is_the_public_gate_for_the_loaded_entry(
