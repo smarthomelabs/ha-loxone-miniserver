@@ -250,8 +250,11 @@ actions:
 Switch the Jalousie sun automation back on or off, or start a one-shot shade
 move, on **cover** entities of this integration. No fields beyond the target.
 
-These are actions, not entity options, because *shade* is a one-shot: a
-dropdown would show something the blind immediately stops reporting. A `Gate`
+The sun-automation **select entity** (the *Auto* dropdown: Off, Auto, Shade)
+is the primary control, because it shows what the blind reports; these actions
+stay for the automations that were written against the old integration and ride
+the same command path. `shade` there is a one-shot too: after the move the
+dropdown shows the mode the blind reports back, not a stuck `shade`. A `Gate`
 or motorised `Window` is not a Jalousie and answers Home Assistant's own *"does
 not support this action"*; a Jalousie whose sun automation is not configured in
 Loxone Config, or without slats for a shade, answers with its own refusal —
@@ -270,8 +273,10 @@ actions:
 The legacy `loxone.reload`, `loxone.sync_areas` and `loxone.refresh_token`
 services have **no** new-domain equivalent: reload is Home Assistant's own
 *Reload* on the integration page, area creation happens at setup and is an
-option, and the access token refreshes itself. Until the legacy names are
-retired, calling one answers through a compatibility alias, not a new action.
+option, and the access token refreshes itself. The compatibility aliases that
+keep those old names answering are not shipped yet either — they arrive with
+the takeover's compatibility work; until then a call to an old name reports
+that the action does not exist.
 
 ## Examples
 

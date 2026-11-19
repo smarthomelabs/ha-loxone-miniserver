@@ -691,8 +691,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    read-only or currently locked, a device of another integration, a uuid two
    Miniservers both claim, and a malformed command value. A `Code 200` is a
    receipt, not proof the command existed: the state is still whatever the
-   Miniserver pushes. Three drive a Jalousie's sun automation as actions rather
-   than as the dropdown a select entity cannot be when the move is one-shot:
+   Miniserver pushes. Three keep the Jalousie sun-automation actions that
+   existing automations call — the stateful dropdown stays the primary control,
+   and these ride the same command path under the legacy names:
    `enable_sun_automation`, `disable_sun_automation` and `quick_shade` (names
    and targets kept from the legacy domain); a named gate or window gets Home
    Assistant's own "does not support this action", a named blind without the
