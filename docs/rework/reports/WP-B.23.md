@@ -1,15 +1,18 @@
 # WP-B.23 run report — weather: one hub entity from the pushed weather tables
 
 Branch `wp/B.23-weather`, based on `origin/main` at `6f86587` (the camera
-merge, which landed as this branch's base mid-work). Three commits carry the
-work; the fourth is this report. Worktrees `~/github/wt/B.23/ha-loxone-miniserver`
-and `~/github/wt/B.23/aioloxone`. Nothing was pushed, merged, tagged or
+merge, which landed as this branch's base mid-work). Three commits carried the
+work, a fourth was the first run report, and a further set addresses review
+round 1 (see "Review round 2" at the end). Worktrees
+`~/github/wt/B.23/ha-loxone-miniserver` and `~/github/wt/B.23/aioloxone`.
+Nothing was pushed, merged, tagged or
 published; no issue or PR was opened or commented on; the owner's Miniserver
 and Home Assistant were never contacted — everything runs against the fake
 Miniserver from `aioloxone.testing`. The legacy projects and the library's
 `legacy/` directory were never opened; fixture values are synthetic. The one
-library change is a test-kit gap fix on its own branch (§1), left unmerged for
-the coordinator. Home Assistant is the pinned **2026.11.0** (`uv.lock`).
+library change (test-kit `push_weather`, §1) was merged by the coordinator into
+library `main` at `b9b5ac2`; the library worktree is detached at that commit.
+Home Assistant is the pinned **2026.11.0** (`uv.lock`).
 
 ## 1. What changed, and the commits
 
@@ -21,7 +24,7 @@ b3413d4 feat(weather): the Miniserver's weather service as one hub entity
 
 | File | What |
 |---|---|
-| `custom_components/loxone_miniserver/weather.py` | the platform: `LoxoneWeather`, one hub-level entity built in `extra_entities` (the registry plans per control, and the weather service is not a control, so `SCHEMAS = ()`); subscribes to the two stream uuids via `WeatherServer.actual_uuid`/`forecast_uuid`, routes tables with `state_name(uuid)`; current conditions from the **first** `actual` entry; `CONDITIONS` maps the library's `WeatherCondition` to HA condition words — ids outside the library table publish `None` and keep the raw `weather_type` attribute; hourly forecast only, pushed with `async_update_listeners`; native values with units taken only from the service's `format` strings (hPa through a weather-owned `PRESSURE_UNITS`, since `units.py` is off-limits here; a value with an unmapped unit token is not published at all); precipitation spelled only on forecast entries, mm per entry; attributes `last_update`, `weather_type`, `solar_radiation`; unavailable while the connection is down, values `None` before the first table |
+| `custom_components/loxone_miniserver/weather.py` | the platform: `LoxoneWeather`, one hub-level entity built in `extra_entities` (the registry plans per control, and the weather service is not a control, so `SCHEMAS = ()`); subscribes to the two stream uuids via `WeatherServer.actual_uuid`/`forecast_uuid`, routes tables by the stream the section's stream map resolves the table's uuid to (`WeatherServer.stream_of`, delivered as `WeatherSnapshot.kind`; `None` for any other uuid); current conditions from the **first** `actual` entry; `CONDITIONS` maps the library's `WeatherCondition` to HA condition words — ids outside the library table publish `None` and keep the raw `weather_type` attribute; hourly forecast only, pushed with `async_update_listeners`; native values with units taken only from the service's `format` strings (hPa through a weather-owned `PRESSURE_UNITS`, because `sensor.md` §1.1 — the table behind `units.UNITS` — has no pressure row; a value with an unmapped unit token is not published at all); precipitation spelled only on forecast entries, mm per entry; attributes `last_update`, `weather_type`, `solar_radiation`; unavailable while the connection is down, values `None` before the first table |
 | `tests/platforms/test_weather.py` | 13 tests on real `hass` + the fake, pushing real identifier-7 tables through `FakeMiniserver.push_weather`; forecast reads go through the `weather.get_forecasts` service; a socket-order barrier proves delivery order independence |
 | `tests/fixtures/weather/B.23.json` | synthetic `weatherServer` section, German `weatherTypeTexts` (id 2 = "Teilweise bewölkt" vs the id→sunny mapping proves text is never matched) |
 | `tests/platforms/snapshots/test_weather.ambr` | snapshot artifact, reviewed: `friendly_name: 'Test Miniserver Weather'`, entity on the hub device, `unique_id: 504F94000001-loxone_weather` |
@@ -105,7 +108,10 @@ reverted → it passes. Verbatim last lines:
 - Non-vacuous: `test_forecast_may_arrive_before_the_actual_table` fails with d12-order-dependence applied (1 failed, 5 warnings in 6.11s), passes without it (1 passed, 5 warnings in 1.00s)
 
 Defects: d1 condition mapped from the localised text; d2 current conditions
-taken from whichever table arrived last; d3 `last_update` re-converted;
+taken from whichever table arrived last; d3 the forecast entry `datetime`
+re-converted on top of the library's conversion (re-converting
+`last_update` instead fails `test_first_actual_table_fills_current_conditions`
+and `test_snapshot`, not the forecast test);
 d4 current intensity published by relabelling it into
 `extra_state_attributes`; d5 an unknown id invents a condition; d6 any uuid's
 table accepted; d7 unmapped units guessed metric; d8 new forecast not pushed
@@ -149,7 +155,7 @@ side) with `LC-R.5a-14`, library `LC-A.12-8` (wording of ids 4–7) and library
 | id → HA condition words (`CONDITIONS` in `weather.py`, built on the library enum) | [I] | one table entry to correct per wrong id |
 | per-entry epoch (Unix vs Loxone-2009) | [I] | library `weather_entry_time` only — this platform never converts a timestamp, and `last_update` is published exactly as the library delivered it |
 | hourly cadence, no gaps (backs the mm-per-entry reading) | [D]+confirm | the multiplier sentence in the docstring |
-| `windDirection` in degrees vs cardinal string | [I] | the one mapping helper |
+| `windDirection` degrees vs a sector index (the binary table types it int32 [D CW16 p. 23], so a cardinal string cannot arrive) | [I] | the one mapping helper |
 | units actually delivered on the owner's subscription | [O] capture | unmapped tokens publish no value, so a surprise is a gap, not a wrong number |
 
 **Added live check:** `LC-B.23-1` — owner, read-only, after merge. Observe:
@@ -157,10 +163,15 @@ nothing to start, the entity appears and updates by itself (no weather
 command, no polling). Test through Developer Tools → States (condition vs the
 sky and the Loxone app, `weather_type` beside it, `wind_bearing`, temperature/
 wind/pressure numbers) and Actions → `weather.get_forecasts` with `type:
-hourly` (rows hourly, ~96, first row near *now* — 2009 or 1970 answers the
-epoch question). Optional `aioloxone` debug logging shows only outgoing
+hourly` (rows hourly, ~96, first row near *now* — wrong is about 39 years off
+either way: Unix seconds read on the library's 2009 base land the rows near
+2065, 2009-based seconds read as Unix near 1987; never 2009 or 1970). Optional
+`aioloxone` debug logging shows only outgoing
 `sent …` commands, proving nothing polls. Fail paths name the one place each
-answer would change. No diagnostics involvement, per the card.
+answer would change. Step 4 records, read-only from the Loxone project, which
+`weatherFieldTypes` entries carry a `unit` and what it says (§5 deviation 5's
+owner question, solar radiation included). No diagnostics involvement, per the
+card.
 
 ## 5. Deviations and owner items
 
@@ -171,9 +182,11 @@ answer would change. No diagnostics involvement, per the card.
    construction: hub device, `translation_key`, availability from the one
    connection signal, symmetric subscriptions via `async_on_remove`.
 2. **Entity built via `extra_entities()`, `SCHEMAS = ()`.** The registry plans
-   per control; a hub-level entity has no row. This follows the camera
-   precedent, including blanking `weather.SCHEMAS` in `dummy.install()` and
-   adding it to the `test_registry.py` sum.
+   per control; a hub-level entity has no row. This follows the delivered
+   notifications sensor and event (WP-B.16), the integration's existing
+   hub-level `extra_entities` entities; only the `dummy.install()` blanking and
+   the `test_registry.py` schema-sum lines follow the camera lines, as the card
+   directs.
 3. **No current-conditions precipitation anywhere.** The spec rule "leave the
    current value unset" is enforced by the platform and pinned by an assertion
    that the attribute is absent from the state. It is also *unavoidable*: Home
@@ -181,12 +194,21 @@ answer would change. No diagnostics involvement, per the card.
    all — in the pinned 2026.11.0 precipitation appears only as `Forecast` keys
    and `precipitation_unit` (`homeassistant/components/weather/entity.py`), in
    every version present locally. Nothing was "removed in 2026.11"; the entity
-   publishes none because the field does not exist. The docstring, CHANGELOG
-   and `docs/integration.md` say precipitation is spelled only on forecast
-   entries.
-4. **`PRESSURE_UNITS` lives in `weather.py`.** `units.py` is off-limits for
-   this package; hPa needed a home, so the weather platform owns its one-unit
-   map. If a later package needs the same, it should move to `units.py` there.
+   publishes none because the field does not exist. The docstring and
+   CHANGELOG say precipitation is spelled only on the forecast entries;
+   `docs/integration.md` says the current conditions carry no precipitation
+   because the entry value is a rate and precipitation on a weather entity is
+   an amount.
+4. **`PRESSURE_UNITS` lives in `weather.py`.** `units.UNITS` is the
+   `sensor.md` §1.1 table, and §1.1 has no pressure row — adding an `hPa` row
+   there would hand every hPa *sensor* a unit and class the sensor spec does
+   not list (and the library keeps no unit-category table either:
+   `structure.md` §5, "There is **no unit enum**"). So the weather platform
+   owns its one-unit pressure map. `units.py` itself is *not* protected for
+   this package — only `unique_ids.py` and `sensor.py` are — the row is out
+   because of the sensor spec, not the file list. If a later package needs
+   weather-side pressure too, a `units.pressure_unit()` helper (the
+   `foundation.md` §10 "one unit parser" line) is the place.
 5. **`weatherFieldTypes` field ids are never read — an owner question, not a silent
    choice.** `weather.md` §3's unit table says the source is "the service's `format`
    list and `weatherFieldTypes`, where an explicit field `unit` outranks its format
