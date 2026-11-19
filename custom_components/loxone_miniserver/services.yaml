@@ -59,7 +59,8 @@ send_secured_command:
     code:
       required: true
       selector:
-        password:
+        text:
+          type: password
 enable_sun_automation:
   target:
     entity:
@@ -88,7 +89,8 @@ say:
     volume:
       required: false
       selector:
-        float:
+        number:
           min: 0
           max: 1
           step: 0.01
+          mode: slider

@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import probatio
 import pytest
 import yaml
 from custom_components.loxone_miniserver import __file__ as _package_init
@@ -29,6 +30,7 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from homeassistant.core import HassJob, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.selector import validate_selector
 from tests.services.conftest import set_up
 
 if TYPE_CHECKING:
@@ -138,3 +140,28 @@ def test_every_action_ships_fields_name_and_icon(service: str) -> None:
     assert _STRINGS["services"][service]["name"]
     assert _STRINGS["services"][service]["description"]
     assert _ICONS["services"][service]["service"].startswith("mdi:")
+
+
+def test_every_selector_of_the_actions_metadata_is_a_real_selector() -> None:
+    """Every field and target selector of ``services.yaml`` passes Home Assistant's own check.
+
+    hassfest runs exactly this check in CI and cannot run on this machine
+    (review F1): an invented selector type — a ``password:`` or ``float:``
+    that has no class — must fail the suite here instead.
+    """
+    document = yaml.safe_load(_SERVICES_YAML.read_text(encoding="utf-8"))
+    assert isinstance(document, dict)
+    selectors: dict[str, Any] = {
+        f"{service}.{field}": spec["selector"]
+        for service, entry in document.items()
+        for field, spec in entry.get("fields", {}).items()
+        if "selector" in spec
+    }
+    selectors |= {
+        f"{service}.target": {"target": entry["target"]} for service, entry in document.items() if "target" in entry
+    }
+    for name, config in sorted(selectors.items()):
+        try:
+            validate_selector(config)
+        except probatio.Invalid as err:
+            pytest.fail(f"{name}: {err}")
