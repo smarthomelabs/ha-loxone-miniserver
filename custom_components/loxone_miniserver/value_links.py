@@ -595,11 +595,20 @@ class _ActiveLink:
         value is an edge. ``async_track_state_change_event`` fires on attribute
         changes too, so the on source whose attributes update (RSSI, ``last_seen``,
         a presence detector's distance) keeps the same transformed value on both
-        sides and sends no impulse.
+        sides and sends no impulse. An old state that carries nothing (the source
+        did not exist yet, or was ``unavailable``/``unknown``) is no *off* either:
+        a source whose integration loads after this one, or reloads, comes back
+        on without anyone pressing anything.
         """
         value = transform_value(self.link, event.data["new_state"])
-        if self._edge_target and (value is None or value == transform_value(self.link, event.data["old_state"])):
-            return
+        if self._edge_target:
+            old_state = event.data["old_state"]
+            if (
+                value is None
+                or source_value(self.link, old_state) is None
+                or value == transform_value(self.link, old_state)
+            ):
+                return
         self._offer(value)
 
     @callback

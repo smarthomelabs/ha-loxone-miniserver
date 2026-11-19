@@ -372,3 +372,12 @@ still running when the entry unloads — the fake replies too fast for it), 642
 path the tests take), and one partial branch 496→498 (seeding the lock from a
 snapshot that does not yet carry the control's `jLocked` value). The connected
 guard, previously among them, is covered by `673983c`.
+
+## Integrator fixes at merge
+
+| Item | Change | Failing line before the fix |
+|---|---|---|
+| Review r2 finding 1 (HIGH) | A push-button link pulses only when the old state carried a value (`source_value(old) is not None`): a source that comes back on from `unavailable`, `unknown` or not existing yet is no rising edge. | `FAILED tests/value_links/test_link.py::test_a_pushbutton_link_sends_nothing_when_the_source_comes_back_on[unavailable]` (also `[unknown]`, `[absent]`) |
+| Review r2 finding 3 (NIT) | The removal test's absence window asserts that the write count does not change, not only that `30` is absent. | test only |
+
+Open, not fixed here: review r2 finding 2 (LOW, the link sensor's device is built from a bare identifier; only reachable when another entry refused the control during a takeover) and finding 4 (NIT, LC-B.27-1 raw write wording).

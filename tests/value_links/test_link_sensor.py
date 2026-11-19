@@ -204,6 +204,7 @@ async def test_removing_the_link_removes_its_sensor_and_stops_the_sending(
         )
     )
 
+    writes_before = len(write_actions(loxone_harness, SLIDER))
     await set_value(hass, SOURCE, 30)
 
     # Absence is only shown with a window: the registry wait above is already
@@ -212,7 +213,7 @@ async def test_removing_the_link_removes_its_sensor_and_stops_the_sending(
     # removed link's listener is really gone (review: the bare block kept this
     # test green with the reload deleted).
     with pytest.raises(TimeoutError):
-        await wait_until(lambda: "30" in write_actions(loxone_harness, SLIDER), within=0.5)
+        await wait_until(lambda: len(write_actions(loxone_harness, SLIDER)) != writes_before, within=0.5)
 
 
 # ------------------------------------------------------------------ assertions

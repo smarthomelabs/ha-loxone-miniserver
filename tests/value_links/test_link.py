@@ -32,7 +32,7 @@ from custom_components.loxone_miniserver.value_links import (
     CONF_TARGET_UUID,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from tests.helpers import wait_for_connection, wait_until
 from tests.value_links.conftest import (
     BOOLEAN_SOURCE,
@@ -496,6 +496,39 @@ async def test_a_pushbutton_link_ignores_an_attribute_only_update(
     await set_boolean(hass, BOOLEAN_SOURCE, on=True)
 
     await wait_until(lambda: len(write_actions(loxone_harness, PUSHBUTTON)) == 2)
+
+
+@pytest.mark.parametrize("gap", [STATE_UNAVAILABLE, STATE_UNKNOWN, None], ids=["unavailable", "unknown", "absent"])
+async def test_a_pushbutton_link_sends_nothing_when_the_source_comes_back_on(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    gap: str | None,
+) -> None:
+    """A source that comes back on after carrying nothing (its integration loaded late or reloaded) is no rising edge:
+    nobody pressed anything. Only a real *off → on* afterwards pulses — the delivery proof that closes the window.
+    """
+    await add_boolean_helper(hass)
+    await load_link(
+        hass, mock_config_entry, setup_integration, source=BOOLEAN_SOURCE, target=PUSHBUTTON, min_interval=0
+    )
+    await hass.async_block_till_done()
+    if gap is None:
+        hass.states.async_remove(BOOLEAN_SOURCE)
+    else:
+        hass.states.async_set(BOOLEAN_SOURCE, gap)
+    await hass.async_block_till_done()
+    hass.states.async_set(BOOLEAN_SOURCE, STATE_ON)
+    await hass.async_block_till_done()
+
+    with pytest.raises(TimeoutError):
+        await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"], within=0.5)
+
+    hass.states.async_set(BOOLEAN_SOURCE, STATE_OFF)
+    hass.states.async_set(BOOLEAN_SOURCE, STATE_ON)
+
+    await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse"])
 
 
 async def test_a_text_link_sends_the_text_cut_to_the_blocks_limit(
