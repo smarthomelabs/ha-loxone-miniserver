@@ -47,7 +47,6 @@ if TYPE_CHECKING:
     from aioloxone.structure import Control, Room, Structure
     from homeassistant.helpers.selector import SelectOptionDict
 
-    from .platform_setup import PlannedEntity
     from .registry import ControlSchema
     from .runtime import LoxoneConfigEntry
 
@@ -262,10 +261,3 @@ def control_options(rows: list[PreviewRow], pending: Mapping[str, Iterable[str]]
 def stored_parts(options: Mapping[str, object]) -> Mapping[str, list[str]]:
     """Return the stored exclusion as sorted lists — what the flow forms show as default."""
     return {part: sorted(values) for part, values in _parts(options).items()}
-
-
-def planned_rows(structure: Structure, options: Mapping[str, object]) -> list[PlannedEntity]:
-    """Return what the entry builds right now under its full options (preview's honest twin)."""
-    from .platform_setup import plan_entities  # noqa: PLC0415 - as in preview()
-
-    return plan_entities(structure, options=options)
