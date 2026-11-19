@@ -3020,8 +3020,10 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **The doubt:** three [I] beliefs feed the entity. (a) Each numeric
   `weatherType` id means the condition `CONDITIONS` in `weather.py` picks —
   the ids are the library's wire fact, the Home Assistant word is ours.
-  (b) `windDirection` arrives as degrees (the library types it as a number;
-  a cardinal string would show as no bearing at all). (c) The forecast entries
+  (b) `windDirection` arrives as whole compass degrees 0-359 — the binary
+  table types the field as an int32 [D CW16 p. 23], so the open doubt is only
+  whether the number is degrees and not a 0-15 / 0-7 sector index (a sector
+  index would show as a bearing stuck in the far north). (c) The forecast entries
   are one hour apart across the documented 96 hours [D Structure File v17
   p. 13], which is what lets an l/m²·h intensity be read as millimetres per
   entry, and the library's 2009-epoch conversion of the entry stamps puts the
@@ -3039,8 +3041,16 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
      pressure match the app's numbers and units?
   2. Developer Tools → Actions → `weather.get_forecasts` with `type: hourly`
      on that entity: are the rows hourly (compare consecutive `datetime`
-     values), roughly 96 of them, with the first row close to *now* — a first
-     row at 2009 or 1970 answers the library's epoch question — and do the
+     values), roughly 96 of them, and is the first row close to *now*? That
+     is the epoch answer, and the wrong answers are **about 39 years off in
+     either direction, never 2009 or 1970**: the library counts the entry
+     stamps from 2009-01-01T00:00:00Z, so Unix wire seconds read on that base
+     land the rows about 39 years late (the stamp 1795000000, *now* on the
+     Unix family, decodes to 2065-11-18), while 2009-based stamps read as
+     Unix land them about 39 years early (the same wall clock, 564232000
+     since 2009, decodes to 1987-11-18). A first row close to *now* settles
+     it in the library's favour; a first row showing 2009 or 1970 cannot come
+     from these two mistakes and would be a different fault. And do the
      next hours' temperatures and `precipitation` amounts match the app's
      hourly list?
   3. Optional, with debug logging for `aioloxone` on: the log shows only the
