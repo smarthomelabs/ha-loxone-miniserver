@@ -270,9 +270,21 @@ async def test_takeover_creates_the_entry_and_disables_the_legacy_one(
     assert placeholders["devices"] == str(EXPECTED[variant]["devices"])
     assert placeholders["findings"] == "unknown"  # the scanner stub answers None until WP-C.5
 
-    result = await configure(hass, result["flow_id"], {})
+    disabled_at_claim: list[Any] = []
+    real_claim = TakeoverFlowMixin._async_takeover_claim  # noqa: SLF001 - the order is only observable inside the step
+
+    async def spy_claim(self: TakeoverFlowMixin) -> None:
+        disabled_at_claim.append(legacy.disabled_by)
+        await real_claim(self)
+
+    # the card's order, read at the moment it matters: the claim that precedes
+    # the create runs after the disable, so the legacy entities have left the
+    # entity sources before anything new is created (R8 §2.1)
+    with patch.object(TakeoverFlowMixin, "_async_takeover_claim", spy_claim):
+        result = await configure(hass, result["flow_id"], {})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert disabled_at_claim == [ConfigEntryDisabler.USER]
     entry = result["result"]
     config = loxone_harness.fake.config
     where = address(loxone_harness)
@@ -550,6 +562,9 @@ async def test_merge_records_the_takeover_disables_the_legacy_entry_and_reloads(
     assert shown_again["type"] is FlowResultType.FORM
     assert shown_again["step_id"] == "takeover_merge"
 
+    disabled_at_setup: list[Any] = []
+    mock_setup_entry.side_effect = lambda *_args: disabled_at_setup.append(legacy.disabled_by)
+
     result = await configure(hass, result["flow_id"], {})
 
     assert result["type"] is FlowResultType.ABORT
@@ -564,6 +579,8 @@ async def test_merge_records_the_takeover_disables_the_legacy_entry_and_reloads(
     assert legacy.disabled_by is ConfigEntryDisabler.USER
     assert legacy.state is ConfigEntryState.NOT_LOADED
     mock_setup_entry.assert_awaited_once()  # the reload the card orders, after the disable
+    # the order itself: when the existing entry was set up again, the legacy entry was disabled already
+    assert disabled_at_setup == [ConfigEntryDisabler.USER]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
