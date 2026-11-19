@@ -26,7 +26,16 @@ from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceNotSupported, ServiceValidationError
 from tests.helpers import wait_until
-from tests.services.conftest import BLIND, GATE, SHUTTER, STUDY, entity_id, set_up, writes
+from tests.services.conftest import (
+    BLIND,
+    GATE,
+    SHUTTER,
+    STUDY,
+    WINDOW,
+    entity_id,
+    set_up,
+    writes,
+)
 
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
@@ -80,21 +89,27 @@ async def test_the_jalousie_actions_send_the_documented_word(  # noqa: PLR0913 -
 
 
 @pytest.mark.parametrize("service", ["enable_sun_automation", "disable_sun_automation", "quick_shade"])
-async def test_a_gate_is_no_jalousie(
+@pytest.mark.parametrize(
+    ("uid", "kind"),
+    [pytest.param(GATE, "gate", id="gate"), pytest.param(WINDOW, "window", id="window")],
+)
+async def test_a_non_jalousie_cover_is_refused(  # noqa: PLR0913 - the fixtures plus two parameter rows
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
     service: str,
+    uid: str,
+    kind: str,
 ) -> None:
-    """Gates carry no sun automation: Home Assistant's own *not supported*, and nothing is sent."""
+    """Gates and windows carry no sun automation: Home Assistant's own *not supported*, nothing sent."""
     await set_up(hass, mock_config_entry, setup_integration)
 
     with pytest.raises(ServiceNotSupported):
         await hass.services.async_call(
             "loxone_miniserver",
             service,
-            {ATTR_ENTITY_ID: entity_id(hass, Platform.COVER, GATE)},
+            {ATTR_ENTITY_ID: entity_id(hass, Platform.COVER, uid)},
             blocking=True,
         )
 

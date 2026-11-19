@@ -33,6 +33,8 @@ BLIND: Final = P + "d801"
 SHUTTER: Final = P + "d811"
 #: The "Driveway Gate" (B.8 overlay): no Jalousie methods at all.
 GATE: Final = P + "d851"
+#: The "Roof Window" (B.8 overlay): a motorised window, no Jalousie methods either.
+WINDOW: Final = P + "d871"
 #: The read-only "Cellar Blind" (B.8 overlay, ``restrictions`` 2): no cover
 #: entity, the raw actions must still refuse to command it.
 CELLAR: Final = P + "d881"
