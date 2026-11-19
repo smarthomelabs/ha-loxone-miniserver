@@ -247,16 +247,18 @@ def _translate_service_error(err: LoxoneError) -> HomeAssistantError:
     contract §Errors), minus the entity-derived lock holder: a raw command has
     no entity, so ``jLocked`` maps to the generic ``control_locked`` and the
     library's pre-send refusal of a read-only control maps to
-    ``control_read_only``. A refused visualisation password carries the
-    caller's ``invalid_code`` key (``services-and-events.md`` §1); the password
-    itself is in no message (contract CG-F12-2: it never reaches the error).
+    ``control_read_only``. A refused visualisation password carries this
+    domain's own ``secured_command_invalid_code`` key — not B.20's
+    ``invalid_code``, whose text reads "for this alarm" while a raw command
+    addresses any secured control (review F9); the password itself is in no
+    message (contract CG-F12-2: it never reaches the error).
     """
     if isinstance(err, LoxoneLockedError):
         if err.reason == "jLocked":
             _refuse("control_locked")
         _refuse("control_read_only")
     if isinstance(err, LoxoneSecuredCodeError):
-        return _fail("invalid_code")
+        return _fail("secured_command_invalid_code")
     if isinstance(err, LoxoneUnsupportedError) and err.reason == "secured-control":
         _refuse("secured_code_required")
     if isinstance(err, LoxoneTimeoutError):

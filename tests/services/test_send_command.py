@@ -584,14 +584,18 @@ async def test_a_secured_command_with_the_right_code_is_sent_secured(
     assert writes(loxone_harness) == []
 
 
-async def test_a_wrong_code_is_the_translated_invalid_code_and_never_appears_in_the_log(
+async def test_a_wrong_code_is_the_translated_secured_code_error_and_never_appears_in_the_log(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The fake refuses a wrong visualisation password: ``invalid_code``, and the password reached no log line (§1)."""
+    """The fake refuses a wrong visualisation password.
+
+    The caller gets ``secured_command_invalid_code`` and the code reached no
+    log line (§1).
+    """
     await set_up(hass, mock_config_entry, setup_integration)
     caplog.set_level(logging.DEBUG)
 
@@ -599,7 +603,9 @@ async def test_a_wrong_code_is_the_translated_invalid_code_and_never_appears_in_
         await _call(hass, "send_secured_command", {"uuid": VAULT, "value": "arm"}, code="wrong-code-ab13")
 
     assert raised.value.translation_domain == "loxone_miniserver"
-    assert raised.value.translation_key == "invalid_code"
+    # Not B.20's invalid_code: that text reads "... for this alarm" and the raw
+    # actions drive any secured control, not only alarms (review F9).
+    assert raised.value.translation_key == "secured_command_invalid_code"
     assert "wrong-code-ab13" not in caplog.text
     assert writes(loxone_harness) == []
 
@@ -683,7 +689,7 @@ async def test_the_secured_call_uses_secured_command(
     with patch.object(session, "secured_command", refuse), pytest.raises(HomeAssistantError) as raised:
         await _call(hass, "send_secured_command", {"uuid": VAULT, "value": "arm"}, code=TEST_CODE)
 
-    assert raised.value.translation_key == "invalid_code"
+    assert raised.value.translation_key == "secured_command_invalid_code"
 
 
 # ------------------------------------------------------------- legacy field alias

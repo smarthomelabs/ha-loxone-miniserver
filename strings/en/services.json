@@ -93,6 +93,9 @@
     "entry_not_loaded": {
       "message": "The selected Miniserver is not set up right now, so it cannot be commanded. Check that its entry is enabled and loaded, then try again."
     },
+    "secured_command_invalid_code": {
+      "message": "The Miniserver rejected the visualisation password. Check the code and try again."
+    },
     "uuid_not_in_structure": {
       "message": "{uuid} is not a control of the selected Miniserver, so it is not clear where the command would go. Nothing was sent."
     }
