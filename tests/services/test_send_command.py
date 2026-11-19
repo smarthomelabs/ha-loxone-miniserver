@@ -440,6 +440,13 @@ async def test_an_unknown_device_id_is_refused(
         pytest.param("a/../b", id="dot-dot-segment"),
         pytest.param("manualPosition/5O", id="junk-numeric-argument"),
         pytest.param("x" * 201, id="over-long"),
+        pytest.param("manualPosition/nan", id="nan-argument"),
+        pytest.param("manualPosition/-inf", id="inf-argument"),
+        pytest.param("manualPosition/1e400", id="overflowing-number"),
+        pytest.param("a/%zz", id="malformed-escape"),
+        pytest.param("a/%2e%2e/b", id="encoded-dot-dot"),
+        pytest.param("a/%3Fx", id="encoded-query-char"),
+        pytest.param("setTimer/1/2/0g1a/0", id="junk-id-argument"),
     ],
 )
 async def test_a_malformed_value_is_refused_before_the_wire(
@@ -457,6 +464,40 @@ async def test_a_malformed_value_is_refused_before_the_wire(
 
     assert raised.value.translation_key == "command_value_invalid"
     assert [sent.command for sent in loxone_harness.sent if IO_PREFIX in sent.command] == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("hsv(200,100,100)", id="hsv"),
+        pytest.param("temp(100,4483)", id="temp"),
+        pytest.param("getNodeValue/1/a;b", id="node-uuid-list"),
+        pytest.param("setTimer/1/2/0f1a/0", id="uuid-shaped-argument"),
+        pytest.param("text/Pause%20%2F%20play%20now", id="library-escaped-text"),
+        pytest.param("changeTo/ID12", id="scene-word"),
+    ],
+)
+async def test_a_documented_command_shape_passes_the_validator(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    value: str,
+) -> None:
+    """The escape hatch stays usable for what the documents spell (review F3).
+
+    ``hsv(...)``/``temp(...)`` are the ``ColorPickerV2`` commands (``light.md``
+    §Commands, library ``lighting.py``), ``;`` separates the node uuids of
+    ``getNodeValue`` (library ``energy.py``), a ``setTimer`` id argument is a
+    project id that may start with a digit (library ``climate.py``), and the
+    library's own escape of a text argument spells ``/`` as ``%2F``.
+    """
+    await set_up(hass, mock_config_entry, setup_integration)
+
+    response = await _call(hass, "send_command", {"uuid": BLIND, "value": value}, return_response=True)
+
+    assert response == {"code": 200}  # the receipt, nothing more [O F#27]
+    assert writes(loxone_harness) == [f"{BLIND}/{value}"]
 
 
 # ---------------------------------------------------------------- admin gating

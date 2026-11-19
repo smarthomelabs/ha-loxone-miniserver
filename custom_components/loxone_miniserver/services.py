@@ -45,6 +45,7 @@ including the three rows the new domain does **not** ship as actions
 
 from __future__ import annotations
 
+import math
 import re
 from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
 
@@ -112,16 +113,78 @@ _TARGET_FIELDS: Final = (FIELD_UUID, ATTR_DEVICE_ID, ATTR_ENTITY_ID, FIELD_DEVIC
 #: stay far below it).
 _VALUE_MAX_LENGTH: Final = 200
 
-#: Characters a command path may carry [D — the documented command words and
-#: numeric/text arguments, the latter percent-encoded once by the library].
-#: Everything outside it — spaces, ``?``, ``#``, ``@``, backslashes — is query,
-#: fragment or credential material and never part of a command path:
-#: "no credential material" (K-48, owner decision O7).
-_VALUE_ALLOWED_CHARS: Final = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-/%")
+#: Characters a command path may carry: the documented command words and the
+#: argument syntax the documents spell them in — ``()``/`,` wrap the arguments
+#: of ``hsv(h,s,v)``/``temp(brightness,kelvin)`` (``light.md`` §Commands),
+#: ``;`` separates the node uuids of ``getNodeValue/{view}/{uuid;uuid;…}``
+#: (library ``controls/energy.py``), a ``setTimer`` id rides as its own
+#: segment (library ``controls/climate.py``) — plus ``%`` for the escapes a
+#: text argument travels in (escaped once by the library, contract
+#: ``LC-A.12-4``). Everything else — spaces, ``?``, ``#``, ``@``, backslashes
+#: — is query, fragment or credential material and never part of a command
+#: path: "no credential material" (K-48, owner decision O7). ``:`` joins the
+#: set on the reviewer's instruction (review F3); no documented command needs
+#: it, and it carries no structure of its own here.
+_VALUE_ALLOWED_CHARS: Final = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-/%(),;:")
 
-#: An argument segment that starts like a number must be one all the way
-#: through: "the arguments of the named command parse" (§1, K-48/O7).
-_NUMERIC_START: Final = re.compile(r"[0-9+\-]")
+#: A whole argument spelled as a number must parse as one, and as a **finite**
+#: one: "the arguments of the named command parse" (§1, K-48/O7), and the
+#: library "refuses a value that is not a finite number at all"
+#: (``controls/_shared.py``, ``_refuse_non_finite``) — which also buries
+#: ``nan``, ``inf`` and an exponent that overflows to infinity.
+_NUMERIC_SPELLING: Final = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
+
+#: An argument that starts like a number but is not one may still be an id:
+#: uuids and project ids are hex and "often start with a digit" (the
+#: ``setTimer/{…}/{modeId}`` argument, library ``controls/climate.py``).
+_HEX_ID: Final = re.compile(r"[0-9a-fA-F]+$")
+
+#: Words Python's ``float()`` takes for non-finite values, whatever the case.
+_NON_FINITE_WORDS: Final = frozenset({"nan", "inf", "infinity"})
+
+#: Characters an escape may never rebuild: the ``.`` of the dot-segment rule
+#: and the query/fragment/userinfo/backslash characters the character set
+#: refuses raw. ``%2F`` is **not** among them — the library's own escape of a
+#: ``/`` inside a text argument is ``%2F``, and the transport routes on the
+#: literal ``/`` alone, so a refusal would make documented text commands
+#: impossible while guarding nothing (review F3, contract ``LC-A.12-4``).
+_ESCAPE_FORBIDDEN: Final = frozenset(".?#@\\" + "".join(chr(code) for code in range(0x20)) + chr(0x7F))
+
+_ESCAPE_HEX: Final = re.compile(r"[0-9a-fA-F]{2}")
+
+#: Hex digits one percent escape carries (``%2F``).
+_ESCAPE_HEX_DIGITS: Final = 2
+
+
+def _escapes_are_well_formed(value: str) -> bool:
+    """Return whether every ``%`` is one well-formed escape of a non-structural character."""
+    rest = value
+    while (start := rest.find("%")) >= 0:
+        code = rest[start + 1 : start + 1 + _ESCAPE_HEX_DIGITS]
+        if len(code) != _ESCAPE_HEX_DIGITS or not _ESCAPE_HEX.fullmatch(code):
+            return False
+        if chr(int(code, 16)) in _ESCAPE_FORBIDDEN:
+            return False
+        rest = rest[start + 1 + _ESCAPE_HEX_DIGITS :]
+    return True
+
+
+def _argument_is_well_formed(argument: str) -> bool:
+    """One argument after the command word: a finite number, or a word/id.
+
+    Only fully number-shaped arguments take the number check (review F3): a
+    digit-starting segment is just as often a hex id (``0f1a``), and refusing
+    those refused the documented ``setTimer`` shape. A number word that is not
+    finite (``nan``, ``-inf``, ``1e400``) and a digit-starting mix that is
+    neither number nor hex (``5O``, ``0g1a``) stay refusals.
+    """
+    if argument.lstrip("+-").lower() in _NON_FINITE_WORDS:
+        return False
+    if _NUMERIC_SPELLING.fullmatch(argument):
+        return math.isfinite(float(argument))
+    if argument[0] in "0123456789+-":
+        return bool(_HEX_ID.fullmatch(argument))
+    return True
 
 
 def validate_command_value(value: str) -> str:
@@ -129,13 +192,18 @@ def validate_command_value(value: str) -> str:
 
     [D] ``services-and-events.md`` §1 (K-48, owner decision O7): until the
     library names a control's command list, validation of the raw value is
-    (a) path segments well-formed — non-empty, no ``.``/``..``, no leading or
-    doubled slash, everything inside :data:`_VALUE_ALLOWED_CHARS` — (b) no
-    credential material, enforced by that character set: query, fragment,
-    ``userinfo`` and backslash escapes cannot be expressed, and (c) the
-    arguments of the named command parse: an argument segment that starts
-    like a number parses as one whole number (``manualPosition/5O`` is a
-    refusal, ``manualPosition/50`` is not). A malformed value is a
+    (a) path segments well-formed — non-empty, no ``.``/``..``, every
+    character inside :data:`_VALUE_ALLOWED_CHARS` or part of a well-formed
+    percent escape — (b) no credential material: query, fragment,
+    ``userinfo`` and backslash are refused raw **and** percent-encoded alike
+    (``_ESCAPE_FORBIDDEN``), (c) the arguments of the named command parse: an
+    argument that is spelled as a number parses as a finite one (the library
+    "refuses a value that is not a finite number at all"), an argument that
+    starts like a number is that number or a hex id, and
+    ``manualPosition/5O`` is a refusal where ``manualPosition/50`` is not.
+    The documented command shapes — ``hsv(200,100,100)``, ``temp(100,4483)``,
+    ``getNodeValue/1/a;b``, ``setTimer/1/2/0f1a/0``,
+    ``text/Pause%20%2F%20play%20now`` — pass. A malformed value is a
     ``ServiceValidationError`` with nothing sent, never a request the
     Miniserver may ignore silently.
     """
@@ -144,15 +212,10 @@ def validate_command_value(value: str) -> str:
         or len(value) > _VALUE_MAX_LENGTH
         or not frozenset(value) <= _VALUE_ALLOWED_CHARS
         or any(segment in {"", ".", ".."} for segment in value.split("/"))
+        or not _escapes_are_well_formed(value)
     )
     if not malformed:
-        for argument in value.split("/")[1:]:
-            if _NUMERIC_START.match(argument):
-                try:
-                    float(argument)
-                except ValueError:
-                    malformed = True
-                    break
+        malformed = not all(_argument_is_well_formed(argument) for argument in value.split("/")[1:])
     if malformed:
         _refuse("command_value_invalid")
     return value
