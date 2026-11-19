@@ -13,6 +13,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
 from .entry import async_migrate_entry, async_remove_entry, async_setup_entry, async_unload_entry
+from .services import async_setup_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -24,6 +25,7 @@ __all__ = [
     "async_remove_entry",
     "async_setup",
     "async_setup_entry",
+    "async_setup_services",
     "async_unload_entry",
 ]
 
@@ -34,5 +36,6 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
-    """Set the domain up; everything happens per config entry."""
+    """Set the domain up: the actions live here, every Miniserver is a config entry."""
+    await async_setup_services(hass)
     return True

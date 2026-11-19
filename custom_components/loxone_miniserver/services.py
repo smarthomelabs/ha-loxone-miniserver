@@ -1,0 +1,553 @@
+"""The domain's actions, registered once for the whole Home Assistant run (WP-B.28).
+
+Registration lives in :func:`async_setup_services`, called from ``async_setup``
+and never from ``async_setup_entry``; services are never removed on unload
+(R7 ``action-setup``: they belong to the domain, not to a config entry, so an
+unloaded Miniserver still has its actions — they answer with the translated
+``entry_not_loaded`` instead of disappearing under an automation's feet).
+
+The two raw-command actions are the escape hatch for a control this
+integration does not model (``services-and-events.md`` §1). They are
+admin-only, the target must be a control of a loaded entry of this domain, and
+the call is **validated** before anything goes out: ``_resolve_target`` for
+the target, :func:`validate_command_value` for the value. There is
+deliberately **no per-control command allow-list** — the rule as decided
+(K-48, owner decision O7) is uuid-exists plus value-validated, and a list may
+replace the value validation only when the library publishes one; inventing a
+protocol table here is forbidden (AGENTS.md rule 3).
+
+Every action awaits the Miniserver's reply (R7 ``action-exceptions``,
+``foundation.md`` §4): the entity actions ride the entity methods' command
+path (WP-B.5 :func:`.commands.async_send`), and :func:`_send_raw` calls the
+session's ``command`` / ``secured_command`` directly — the same two library
+calls, with the same error table as :func:`.commands.translate_error` but
+without an entity whose decoded lock could name the holder, so a locked
+control maps to the generic ``control_locked`` (the library refuses a
+``jLocked`` control before anything is sent, ``foundation.md`` §5).
+
+``Code 200`` proves nothing [O ``F#27`` — "climate command casing is
+case-insensitive on hardware", caveat: an unknown command answers
+``Code 200`` with value ``"0"``]. A raw command cannot know which state would
+confirm it, so it returns the reply's LL ``Code`` as its (optional) response
+and documents that the code is a receipt, not proof; the state stays what
+the Miniserver pushed.
+
+The visualisation password of ``send_secured_command`` rides only the
+library's ``secured_command`` (CG-F12-2): it enters no log line, no
+``repr`` and no error text; a refused code surfaces as the caller's
+``invalid_code`` error (``services-and-events.md`` §1).
+
+``LEGACY_SERVICE_MAP`` at the bottom is C.6's registration table — the new
+action each legacy ``loxone`` service maps to with its field renames,
+including the three rows the new domain does **not** ship as actions
+(``reload``, ``sync_areas``, ``refresh_token``).
+"""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
+
+import probatio
+from aioloxone import (
+    Command,
+    LoxoneConnectionError,
+    LoxoneError,
+    LoxoneLockedError,
+    LoxoneSecuredCodeError,
+    LoxoneTimeoutError,
+    LoxoneUnsupportedError,
+)
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, Platform
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceNotSupported,
+    ServiceValidationError,
+)
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.service import async_register_admin_service, async_register_platform_entity_service
+
+from .const import DOMAIN
+from .cover import LoxoneJalousieCover
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+    from collections.abc import Mapping as _Mapping
+
+    from aioloxone.structure import Control
+    from homeassistant.helpers.entity import Entity
+    from homeassistant.helpers.typing import VolDictType
+
+    from .media_player import LoxoneAudioZone
+    from .runtime import LoxoneConfigEntry
+
+#: The response key of the raw-command actions: the LL ``Code`` of the reply —
+#: a receipt, never proof the command existed or took effect [O ``F#27``].
+ATTR_COMMAND_CODE: Final = "code"
+
+#: Legacy field names accepted as aliases during the deprecation period
+#: (``services-and-events.md`` §1). ``uuid``, ``value`` and ``code`` are also
+#: the new spellings, so only ``device`` was renamed (to ``device_id``); using
+#: it raises the ``legacy_field_device`` repair pointing at the new name.
+FIELD_DEVICE: Final = "device"
+FIELD_CONFIG_ENTRY_ID: Final = "config_entry_id"
+FIELD_UUID: Final = "uuid"
+FIELD_VALUE: Final = "value"
+FIELD_CODE: Final = "code"
+FIELD_MESSAGE: Final = "message"
+FIELD_VOLUME: Final = "volume"
+
+#: Every field that may name the target of a raw-command action; exactly one
+#: is required (a schema error otherwise, never a guess about which one won).
+_TARGET_FIELDS: Final = (FIELD_UUID, ATTR_DEVICE_ID, ATTR_ENTITY_ID, FIELD_DEVICE)
+
+
+# ------------------------------------------------------------------ raw-command value
+
+
+#: The whole length ceiling of one command path (an implementation bound of
+#: the "well-formed" rule, ``services-and-events.md`` §1; documented commands
+#: stay far below it).
+_VALUE_MAX_LENGTH: Final = 200
+
+#: Characters a command path may carry [D — the documented command words and
+#: numeric/text arguments, the latter percent-encoded once by the library].
+#: Everything outside it — spaces, ``?``, ``#``, ``@``, backslashes — is query,
+#: fragment or credential material and never part of a command path:
+#: "no credential material" (K-48, owner decision O7).
+_VALUE_ALLOWED_CHARS: Final = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-/%")
+
+#: An argument segment that starts like a number must be one all the way
+#: through: "the arguments of the named command parse" (§1, K-48/O7).
+_NUMERIC_START: Final = re.compile(r"[0-9+\-]")
+
+
+def validate_command_value(value: str) -> str:
+    """Return ``value`` as a well-formed command path, or refuse it before the wire.
+
+    [D] ``services-and-events.md`` §1 (K-48, owner decision O7): until the
+    library names a control's command list, validation of the raw value is
+    (a) path segments well-formed — non-empty, no ``.``/``..``, no leading or
+    doubled slash, everything inside :data:`_VALUE_ALLOWED_CHARS` — (b) no
+    credential material, enforced by that character set: query, fragment,
+    ``userinfo`` and backslash escapes cannot be expressed, and (c) the
+    arguments of the named command parse: an argument segment that starts
+    like a number parses as one whole number (``manualPosition/5O`` is a
+    refusal, ``manualPosition/50`` is not). A malformed value is a
+    ``ServiceValidationError`` with nothing sent, never a request the
+    Miniserver may ignore silently.
+    """
+    malformed = (
+        not value
+        or len(value) > _VALUE_MAX_LENGTH
+        or not frozenset(value) <= _VALUE_ALLOWED_CHARS
+        or any(segment in {"", ".", ".."} for segment in value.split("/"))
+    )
+    if not malformed:
+        for argument in value.split("/")[1:]:
+            if _NUMERIC_START.match(argument):
+                try:
+                    float(argument)
+                except ValueError:
+                    malformed = True
+                    break
+    if malformed:
+        _refuse("command_value_invalid")
+    return value
+
+
+# ------------------------------------------------------------------- error translation
+
+
+def _refuse(key: str, **placeholders: str) -> NoReturn:
+    """Raise a translated ``ServiceValidationError`` for ``key`` (2026.11 rule: always translated)."""
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders=placeholders or None,
+    )
+
+
+def _fail(key: str) -> HomeAssistantError:
+    """Return a translated ``HomeAssistantError`` for ``key``."""
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key=key)
+
+
+def _translate_service_error(err: LoxoneError) -> HomeAssistantError:
+    """Map one library error to its translated Home Assistant error, most specific class first.
+
+    The same table as :func:`.commands.translate_error` (``foundation.md`` §5,
+    contract §Errors), minus the entity-derived lock holder: a raw command has
+    no entity, so ``jLocked`` maps to the generic ``control_locked`` and the
+    library's pre-send refusal of a read-only control maps to
+    ``control_read_only``. A refused visualisation password carries the
+    caller's ``invalid_code`` key (``services-and-events.md`` §1); the password
+    itself is in no message (contract CG-F12-2: it never reaches the error).
+    """
+    if isinstance(err, LoxoneLockedError):
+        if err.reason == "jLocked":
+            _refuse("control_locked")
+        _refuse("control_read_only")
+    if isinstance(err, LoxoneSecuredCodeError):
+        return _fail("invalid_code")
+    if isinstance(err, LoxoneUnsupportedError) and err.reason == "secured-control":
+        _refuse("secured_code_required")
+    if isinstance(err, LoxoneTimeoutError):
+        return _fail("command_timeout")
+    if isinstance(err, LoxoneConnectionError):
+        return _fail("not_connected")
+    return _fail("command_failed")
+
+
+# ------------------------------------------------------------------- target resolution
+
+
+def _loaded_entry(hass: HomeAssistant, entry_id: str) -> LoxoneConfigEntry:
+    """Return the loaded entry ``entry_id`` addresses; anything else is ``entry_not_loaded``.
+
+    An unknown id, another integration's entry and a disabled or not-yet-ready
+    entry all read the same way to the caller: nothing of that Miniserver can
+    be reached right now.
+    """
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
+        _refuse("entry_not_loaded")
+    return cast("LoxoneConfigEntry", entry)
+
+
+def _loaded_entries(hass: HomeAssistant) -> list[LoxoneConfigEntry]:
+    """Every loaded entry of this domain — the candidate Miniservers of a target search."""
+    return [
+        cast("LoxoneConfigEntry", entry)
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is ConfigEntryState.LOADED
+    ]
+
+
+def _control_by_uuid(entry: LoxoneConfigEntry, uuid: str) -> Control | None:
+    """Find the control of ``entry`` addressed by ``uuid``, by file key or command uuid.
+
+    Parents and sub-controls both count (:attr:`Structure.all_controls` —
+    the parents alone under-count a real project by more than half). A
+    caller who knows the block from the structure file or the legacy
+    attributes carries its plain uuid; commands ride the **command** uuid
+    (``foundation.md`` §4), so a match on :attr:`Control.uuid` resolves to
+    :attr:`Control.uuid_action` instead of sending somewhere the Miniserver
+    will not answer.
+    """
+    for control in entry.runtime_data.structure.all_controls.values():
+        if uuid in (control.uuid, control.uuid_action):
+            return control
+    return None
+
+
+def _resolve_target(hass: HomeAssistant, call: ServiceCall) -> tuple[LoxoneConfigEntry, str]:
+    """Resolve the call's target to ``(entry, command uuid)`` or refuse with a translated error.
+
+    [D] ``services-and-events.md`` §1: the target must be a control this
+    entry knows — an unknown uuid is an error, never a blind send. A device
+    or entity target names its own entry; ``config_entry_id`` restricts or
+    names the entry for a uuid; a uuid given alone searches the loaded
+    entries — exactly one hit wins, several are ``ambiguous_target`` (uuids
+    can repeat across Miniservers, the ``duplicate_uuid_across_miniservers``
+    case), none is ``uuid_not_in_structure``.
+    """
+    if FIELD_CONFIG_ENTRY_ID in call.data:
+        entry = _loaded_entry(hass, call.data[FIELD_CONFIG_ENTRY_ID])
+        if FIELD_UUID in call.data:
+            control = _control_by_uuid(entry, call.data[FIELD_UUID])
+            if control is None:
+                _refuse("uuid_not_in_structure", uuid=call.data[FIELD_UUID])
+            return entry, control.uuid_action
+        # A device or entity target names its own entry; the caller may pin it
+        # here, so the same entry has to come back out of the registries.
+        resolved_entry, command_uuid = _resolve_registry_target(hass, call)
+        if resolved_entry.entry_id != entry.entry_id:
+            _refuse("device_not_loxone", device_id=_registry_target(call))
+        return resolved_entry, command_uuid
+    if FIELD_UUID in call.data:
+        uuid = call.data[FIELD_UUID]
+        candidates = _loaded_entries(hass)
+        if not candidates:
+            # No Miniserver is reachable at all: say so, do not call it a missing uuid.
+            _refuse("entry_not_loaded")
+        hits = [(entry, control) for entry in candidates if (control := _control_by_uuid(entry, uuid)) is not None]
+        if not hits:
+            _refuse("uuid_not_in_structure", uuid=uuid)
+        if len(hits) > 1:
+            _refuse("ambiguous_target", uuid=uuid)
+        entry, control = hits[0]
+        return entry, control.uuid_action
+    return _resolve_registry_target(hass, call)
+
+
+def _registry_target(call: ServiceCall) -> str:
+    """Return the device/entity id string of a registry target (the legacy ``device`` alias included)."""
+    for field in (ATTR_ENTITY_ID, ATTR_DEVICE_ID, FIELD_DEVICE):
+        if (value := call.data.get(field)) is not None:
+            return str(value)
+    _refuse("device_not_loxone", device_id="")  # unreachable: the schema requires exactly one target
+
+
+def _resolve_registry_target(hass: HomeAssistant, call: ServiceCall) -> tuple[LoxoneConfigEntry, str]:
+    """Resolve an ``entity_id``/``device_id``/legacy ``device`` target.
+
+    The legacy ``device`` field named an **entity** of the old integration
+    (``services-and-events.md`` §1), so a registry target string may be an
+    entity id or a device id; whichever it is, it must land on a device of
+    this integration. A control device carries its command uuid as its
+    identifier (``devices.py``, owner decision D13); the hub device and
+    anything else of this domain that names no control is
+    ``uuid_not_in_structure`` — the target exists, it is just no control.
+    """
+    raw = _registry_target(call)
+    entity_entry = er.async_get(hass).async_get(raw)
+    if entity_entry is not None:
+        if entity_entry.device_id is None:
+            _refuse("device_not_loxone", device_id=raw)
+        device_id: str | None = entity_entry.device_id
+    else:
+        device_id = raw
+    device = dr.async_get(hass).async_get(device_id) if device_id is not None else None
+    if device is None:
+        _refuse("device_not_loxone", device_id=raw)
+    identifier = next((value for domain, value in device.identifiers if domain == DOMAIN), None)
+    if identifier is None:
+        _refuse("device_not_loxone", device_id=raw)
+    entry = _loaded_entry(hass, device.config_entry_id)
+    control = _control_by_uuid(entry, identifier)
+    if control is None:
+        _refuse("uuid_not_in_structure", uuid=raw)
+    return entry, control.uuid_action
+
+
+# ------------------------------------------------------------------- legacy field repair
+
+
+#: The renamed alias fields of the raw-command actions and the field each one
+#: is replaced by (``services-and-events.md`` §1: the rename carries a repair,
+#: the shim in C.6 owns the old *service* names, these fields belong here).
+_LEGACY_FIELD_RENAMES: Final = {FIELD_DEVICE: ATTR_DEVICE_ID}
+
+
+def _note_legacy_fields(hass: HomeAssistant, call: ServiceCall, entry: LoxoneConfigEntry) -> None:
+    """Raise the rename repair for every legacy alias field this call used (Goal 5).
+
+    Entry-scoped with the entry id in the issue id (``services-and-events.md``
+    §4: several Miniservers can raise the same key), and Home Assistant removes
+    it with the entry.
+    """
+    for field in call.data:
+        if field in _LEGACY_FIELD_RENAMES:
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                f"legacy_field_{field}_{entry.entry_id}",
+                config_entry_id=entry.entry_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=f"legacy_field_{field}",
+                translation_placeholders={"new_field": _LEGACY_FIELD_RENAMES[field]},
+            )
+
+
+# ------------------------------------------------------------------------ raw actions
+
+
+async def _send_raw(hass: HomeAssistant, call: ServiceCall, *, secured_code: str | None) -> ServiceResponse:
+    """Validate, resolve, send one raw command and await its reply; no fire-and-forget.
+
+    The value is validated and the target resolved before anything reaches the
+    socket, so a refusal sends nothing the Miniserver might silently ignore.
+    The command carries no read-back: the integration cannot name the state
+    that would confirm an arbitrary command, so the honest answer is the
+    reply's LL ``Code`` alone [O ``F#27``], with the state left to the pushes.
+    """
+    value = validate_command_value(call.data[FIELD_VALUE])
+    entry, command_uuid = _resolve_target(hass, call)
+    _note_legacy_fields(hass, call, entry)
+    session = entry.runtime_data.session
+    try:
+        command = Command(uuid=command_uuid, action=value)
+        if secured_code is None:
+            result = await session.command(command)
+        else:
+            result = await session.secured_command(command, secured_code)
+    except LoxoneError as err:
+        raise _translate_service_error(err) from err
+    return {ATTR_COMMAND_CODE: result.code}
+
+
+async def _handle_send_command(call: ServiceCall) -> ServiceResponse:
+    """``send_command``: one raw command to a control of this integration, reply awaited."""
+    return await _send_raw(call.hass, call, secured_code=None)
+
+
+async def _handle_send_secured_command(call: ServiceCall) -> ServiceResponse:
+    """``send_secured_command``: the same through ``secured_command``; the code rides nowhere else."""
+    return await _send_raw(call.hass, call, secured_code=call.data[FIELD_CODE])
+
+
+# ----------------------------------------------------------------- entity actions
+
+
+def _jalousie_action(
+    service: str, method: str
+) -> Callable[[Entity, ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
+    """Build the handler of one Jalousie sun-automation action.
+
+    The sun automation and quick shade are not ``cover`` feature flags — Home
+    Assistant's cover domain has no bit for them — so the feature gate is the
+    method's existence and the entity's own check: a ``Gate`` or ``Window``
+    gets Home Assistant's *does not support this action* error
+    (``ServiceNotSupported``), and a ``Jalousie`` without the automation or
+    without slats gets the cover platform's translated refusal
+    (``cover.py``, ``sun_automation_unsupported`` / ``quick_shade_unsupported``).
+    """
+
+    async def handler(entity: Entity, _call: ServiceCall) -> ServiceResponse:
+        """Run the entity method on a Jalousie only."""
+        if not isinstance(entity, LoxoneJalousieCover):
+            raise ServiceNotSupported(DOMAIN, service, entity.entity_id)
+        await getattr(entity, method)()
+        return None
+
+    return handler
+
+
+#: The TTS seam is :meth:`LoxoneAudioZone.async_speak` (WP-B.21); its volume is
+#: Home Assistant's 0-1 scale. Shipping it as an action is gated on
+#: ``LC-R.5a-4`` (title: "media_player: audio zone — power stream, the `-1`
+#: sentinels, external volume, `tts`"), which is **open**: its fail branch
+#: ("`tts` unwanted or inaudible → drop the action") has not been reached, and
+#: ``LC-B.21-1`` steps 8-9 wait for exactly this action to be testable. The
+#: text goes to the entity method **raw** — the library escapes once
+#: (library ``LC-A.12-4``).
+async def _say(entity: Entity, call: ServiceCall) -> ServiceResponse:
+    """``say``: text-to-speech on an audio zone, through the zone's own method."""
+    # Every media_player entity this domain registers is an AudioZoneV2 player
+    # (registry.py maps that one control type to this platform), so no
+    # isinstance gate is reachable here; a zone without an output refuses the
+    # way the player itself refuses.
+    zone = cast("LoxoneAudioZone", entity)
+    await zone.async_speak(call.data[FIELD_MESSAGE], call.data.get(FIELD_VOLUME))
+    return None
+
+
+# ------------------------------------------------------------------------ schemas
+
+
+_ONE_TARGET_MESSAGE = "exactly one of 'uuid', 'device_id', 'entity_id' or 'device' is required"
+
+
+def _raw_command_schema(*, secured: bool) -> probatio.All[Any]:
+    """One schema for both raw actions; ``secured`` adds the required visualisation code."""
+
+    def one_target(data: dict[str, Any]) -> dict[str, Any]:
+        """Require exactly one target field — never a silent precedence between two."""
+        if sum(field in data for field in _TARGET_FIELDS) != 1:
+            raise probatio.Invalid(_ONE_TARGET_MESSAGE)
+        return data
+
+    fields: VolDictType = {
+        probatio.Optional(FIELD_CONFIG_ENTRY_ID): cv.string,
+        probatio.Optional(FIELD_UUID): cv.string,
+        probatio.Optional(ATTR_DEVICE_ID): cv.string,
+        probatio.Optional(ATTR_ENTITY_ID): cv.string,
+        probatio.Optional(FIELD_DEVICE): cv.string,
+        probatio.Required(FIELD_VALUE): cv.string,
+    }
+    if secured:
+        fields[probatio.Required(FIELD_CODE)] = cv.string
+    return probatio.All(probatio.Schema(fields), one_target)
+
+
+# ------------------------------------------------------------------- registration
+
+
+async def async_setup_services(hass: HomeAssistant) -> None:
+    """Register every action of the domain once, in ``async_setup``, and never remove them.
+
+    R7 ``action-setup``: the actions belong to the domain, so they survive
+    unloading the last entry. Admin-only registration guards the raw-command
+    escape hatch (``services-and-events.md`` §1); the entity actions ride the
+    normal entity permissions.
+    """
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        "send_command",
+        _handle_send_command,
+        schema=_raw_command_schema(secured=False),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        "send_secured_command",
+        _handle_send_secured_command,
+        schema=_raw_command_schema(secured=True),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    for service in ("enable_sun_automation", "disable_sun_automation", "quick_shade"):
+        async_register_platform_entity_service(
+            hass,
+            DOMAIN,
+            service,
+            entity_domain=Platform.COVER,
+            func=_jalousie_action(service, f"async_{service}"),
+            schema={},
+        )
+    async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "say",
+        entity_domain=Platform.MEDIA_PLAYER,
+        func=_say,
+        schema={
+            probatio.Required(FIELD_MESSAGE): cv.string,
+            probatio.Optional(FIELD_VOLUME): probatio.All(probatio.Coerce(float), probatio.Range(min=0.0, max=1.0)),
+        },
+    )
+
+
+# ------------------------------------------------------------- C.6's alias table
+
+
+#: What each legacy ``loxone`` service becomes (C.6 builds its alias
+#: registrations from this table and puts no logic of its own in it; the field
+#: aliases themselves live on the new actions, Goal 5). Each row is
+#: ``(target domain, target service, field renames)``:
+#:
+#: * ``target domain`` ``None`` — a **no-op alias** that returns success:
+#:   ``loxone.refresh_token`` (C.6's no-op target, owner decision O5 default:
+#:   the new session's supervisor refreshes its own token, there is nothing
+#:   left to call).
+#: * ``target service`` ``None`` (``sync_areas``) — not a service: the alias
+#:   runs the ``foundation.md`` §1.4 area pass once
+#:   (``.devices.async_setup_control_devices``), honouring the call's own
+#:   ``create_areas`` for that run; the alias owns no logic beyond invoking it
+#:   and reports what it applied (``services-and-events.md`` §1).
+#: * ``reload`` — Home Assistant's own entry reload; while ``legacy_compat``
+#:   is on, the id names the **legacy** entry (C.6 resolves it, K-14; absent
+#:   means every entry of the domain). The new domain ships no action of
+#:   either name (K-23).
+#:
+#: The three cover entity services keep name and target; their field set is
+#: the entity target itself. There is no ``play_favorite`` row: favourites
+#: play through ``media_player.play_media`` (``media_player.md`` §5).
+LEGACY_SERVICE_MAP: Final[_Mapping[str, tuple[str | None, str | None, _Mapping[str, str]]]] = {
+    "event_websocket_command": (DOMAIN, "send_command", {FIELD_DEVICE: ATTR_DEVICE_ID}),
+    "event_secured_websocket_command": (DOMAIN, "send_secured_command", {FIELD_DEVICE: ATTR_DEVICE_ID}),
+    "enable_sun_automation": (DOMAIN, "enable_sun_automation", {}),
+    "disable_sun_automation": (DOMAIN, "disable_sun_automation", {}),
+    "quick_shade": (DOMAIN, "quick_shade", {}),
+    "reload": ("homeassistant", "reload_config_entry", {"entry_id": "entry_id"}),
+    "sync_areas": (DOMAIN, None, {"create_areas": "create_areas"}),
+    "refresh_token": (None, None, {}),
+}

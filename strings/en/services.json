@@ -1,1 +1,120 @@
-{}
+{
+  "services": {
+    "send_command": {
+      "name": "Send command",
+      "description": "Sends a raw command path to one control of the Miniserver and waits for the answer. The escape hatch for a control this integration does not model: the target must be a control of the selected Miniserver and the command is validated before it goes out. The returned code is the Miniserver's receipt for the request, not proof the command exists or had an effect — states follow only what the Miniserver reports. Administrator only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Miniserver",
+          "description": "Which Miniserver to command. Optional when the target is a device or entity of this integration; names the entry when a uuid exists on more than one Miniserver."
+        },
+        "uuid": {
+          "name": "Control uuid",
+          "description": "The control's uuid (or its command uuid) exactly as the structure file spells it. It must belong to the selected Miniserver; an unknown uuid is refused and nothing is sent."
+        },
+        "device_id": {
+          "name": "Device",
+          "description": "A Loxone Miniserver device; the command goes to the control behind it."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "An entity of this integration; the command goes to the control behind it."
+        },
+        "device": {
+          "name": "Device (deprecated field)",
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at device_id."
+        },
+        "value": {
+          "name": "Command",
+          "description": "The command path to send, for example manualPosition/50. Path segments must be well-formed, spaces and credential material are refused, and a numeric argument must parse."
+        }
+      }
+    },
+    "send_secured_command": {
+      "name": "Send secured command",
+      "description": "Sends a raw command path to a control the project secures with the visualisation password, and waits for the answer. The password rides only the secured request: it appears in no log, attribute or error text. A refused password is reported as a wrong code. The returned code is a receipt, not proof of an effect. Administrator only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Miniserver",
+          "description": "Which Miniserver to command. Optional when the target is a device or entity of this integration; names the entry when a uuid exists on more than one Miniserver."
+        },
+        "uuid": {
+          "name": "Control uuid",
+          "description": "The control's uuid (or its command uuid) exactly as the structure file spells it. It must belong to the selected Miniserver; an unknown uuid is refused and nothing is sent."
+        },
+        "device_id": {
+          "name": "Device",
+          "description": "A Loxone Miniserver device; the command goes to the control behind it."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "An entity of this integration; the command goes to the control behind it."
+        },
+        "device": {
+          "name": "Device (deprecated field)",
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at device_id."
+        },
+        "value": {
+          "name": "Command",
+          "description": "The command path to send. Path segments must be well-formed, spaces and credential material are refused, and a numeric argument must parse."
+        },
+        "code": {
+          "name": "Visualisation password",
+          "description": "The Miniserver's visualisation password for this control. Never logged, never echoed back, never stored."
+        }
+      }
+    },
+    "enable_sun_automation": {
+      "name": "Enable sun automation",
+      "description": "Switches the Jalousie's sun automation on. The shown state follows what the Miniserver reports back, and a cover without the automatic is refused.",
+      "fields": {}
+    },
+    "disable_sun_automation": {
+      "name": "Disable sun automation",
+      "description": "Switches the Jalousie's sun automation off. The shown state follows what the Miniserver reports back, and a cover without the automatic is refused.",
+      "fields": {}
+    },
+    "quick_shade": {
+      "name": "Quick shade",
+      "description": "Moves the blind once to its shade position. Blinds with slats only; anything else is refused with an error that says why.",
+      "fields": {}
+    },
+    "say": {
+      "name": "Speak",
+      "description": "Speaks a text through a music-server zone. The announcement is played by the zone itself; the player's state stays what the zone reports. Volume is optional, on Home Assistant's 0-1 scale.",
+      "fields": {
+        "message": {
+          "name": "Text",
+          "description": "The text to speak."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Optional announcement volume, 0 to 1. Without it the zone speaks at its current volume."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ambiguous_target": {
+      "message": "The uuid {uuid} belongs to more than one connected Miniserver, so it is not clear which one to command. Pick one with the Miniserver field."
+    },
+    "command_value_invalid": {
+      "message": "The command is not a well-formed command path: use the command words and arguments as the Loxone documents spell them, without spaces or web addresses. Nothing was sent."
+    },
+    "device_not_loxone": {
+      "message": "{device_id} does not address a device of the selected Loxone Miniserver. Pick a device or entity of this integration."
+    },
+    "entry_not_loaded": {
+      "message": "The selected Miniserver is not set up right now, so it cannot be commanded. Check that its entry is enabled and loaded, then try again."
+    },
+    "uuid_not_in_structure": {
+      "message": "{uuid} is not a control of the selected Miniserver, so it is not clear where the command would go. Nothing was sent."
+    }
+  },
+  "issues": {
+    "legacy_field_device": {
+      "title": "A Loxone Miniserver action used a deprecated field name",
+      "description": "An automation or script called a Loxone Miniserver action with the deprecated field `device`. Rename it to `{new_field}`; the old name works during the compatibility window and is removed with it. The call itself still went through."
+    }
+  }
+}
