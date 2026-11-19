@@ -131,10 +131,27 @@ SHAPE_CASES = [
                 "hvac_auto_mode",
                 "verify_ssl",
             },
+            "data": set(),  # R8 SS6: the upstream_v4 row says unique_id: null, at 1.5
+            "has_unique_id_key": True,
+        },
+        id="upstream_v4-carried-and-dropped-options-unique-id-null",
+    ),
+    pytest.param(
+        "upstream_v4_oldwrite",
+        {
+            "options": {
+                "generate_lightcontroller_subcontrols",
+                "generate_scenes",
+                "alarm_code_format",
+                "generate_groups",
+                "generate_scenes_delay",
+                "hvac_auto_mode",
+                "verify_ssl",
+            },
             "data": set(),
             "has_unique_id_key": False,  # key absent, not null (very old write, §1)
         },
-        id="upstream_v4-carried-and-dropped-options-unique-id-key-absent",
+        id="upstream_v4_oldwrite-unique-id-key-absent",
     ),
     pytest.param(
         "legacy_v5",

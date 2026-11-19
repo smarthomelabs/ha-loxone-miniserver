@@ -17,7 +17,7 @@ silently rotting into "we copied a fixture from somewhere".
 
 | File | Stored version | Built by |
 |---|---|---|
-| `core.config_entries` | 1.5 — **1.1** for `upstream_v4` (see below) | `config_entries.STORAGE_VERSION(_MINOR)`, HA 2026.11.0 |
+| `core.config_entries` | 1.5 — **1.1** for `upstream_v4_oldwrite` (see below) | `config_entries.STORAGE_VERSION(_MINOR)`, HA 2026.11.0 |
 | `core.entity_registry` | 1.24 (incl. `data.settings.entity_id_parts`, which core reads unconditionally in `_async_load`) | `entity_registry.STORAGE_VERSION(_MINOR)` |
 | `core.device_registry` | 3.4 — **1.12** for `legacy_v5_dr2026_10` | `device_registry.STORAGE_VERSION(_MINOR)` |
 
@@ -29,10 +29,14 @@ run, on the only shape where it can.
 
 ## The two deviations, both forced by core itself
 
-* **`upstream_v4` stores its config entries at 1.1.** The card asks for a v4
-  entry whose `unique_id` **key is absent** (the very old write,
-  `storage-layout.md` §1). A document stored at 1.5 in that shape does not
-  boot: `ConfigEntries.async_initialize` reads `entry["unique_id"]` directly
+* **`upstream_v4_oldwrite` stores its config entries at 1.1.** The card asks
+  for a v4 entry whose `unique_id` **key is absent** (the very old write,
+  `storage-layout.md` §1); R8 §6 names the other v4 shape, `unique_id: null`.
+  Both exist in the fixture set: `upstream_v4` is stored at 1.5 with the key
+  null (what any HA since config-entries storage 1.2 rewrote old files into),
+  `upstream_v4_oldwrite` keeps the key-absent record. A document stored at
+  1.5 in that shape does not boot: `ConfigEntries.async_initialize` reads
+  `entry["unique_id"]` directly
   (`core:homeassistant/config_entries.py:2498`), and the migration that adds
   the key runs only below storage 1.2. On a real old install the file *is*
   pre-1.2 and core's own migration adds `unique_id: null` on first boot -

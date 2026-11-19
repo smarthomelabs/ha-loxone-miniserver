@@ -24,12 +24,20 @@ if TYPE_CHECKING:
 REGISTRY_KEYS = ("core.config_entries", "core.entity_registry", "core.device_registry")
 
 #: The fixture variants ``scripts/record_takeover_fixtures.py`` builds.
-VARIANTS = ("upstream_v4", "legacy_v5", "two_miniservers", "smartmacherei", "legacy_v5_dr2026_10")
+VARIANTS = (
+    "upstream_v4",
+    "upstream_v4_oldwrite",
+    "legacy_v5",
+    "two_miniservers",
+    "smartmacherei",
+    "legacy_v5_dr2026_10",
+)
 
 #: What each variant holds, as built (the boot tests assert these counts so a
 #: record core would skip with a log line cannot pass unnoticed).
 EXPECTED: dict[str, dict[str, int | str]] = {
-    "upstream_v4": {"entries": 1, "entities": 7, "devices": 5, "variant": "upstream_v4"},
+    "upstream_v4": {"entries": 1, "entities": 8, "devices": 5, "variant": "upstream_v4"},
+    "upstream_v4_oldwrite": {"entries": 1, "entities": 8, "devices": 5, "variant": "upstream_v4"},
     "legacy_v5": {"entries": 1, "entities": 11, "devices": 7, "variant": "legacy_v5"},
     "two_miniservers": {"entries": 2, "entities": 15, "devices": 11, "variant": "legacy_v5"},
     "smartmacherei": {"entries": 1, "entities": 3, "devices": 3, "variant": "smartmacherei"},

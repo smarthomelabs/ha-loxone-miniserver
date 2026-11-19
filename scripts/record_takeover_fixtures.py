@@ -29,10 +29,12 @@ shape - minor 1.12, devices carrying a ``config_entries`` **list** and a
 ``config_entries_subentries`` mapping - so the 2026.8 one-config-entry-per-
 device rewrite runs on load (the card names that shape "the 2026.10 device-
 registry format"; the 1.x format was actually current up to 2026.7 - 2026.8
-already wrote 3.x - the exercise value is unchanged), and ``upstream_v4``
-writes its config entries at minor 1.1, the only version at which a record
-without the ``unique_id`` key can exist (a 1.5 file without it crashes the
-loader). Both folders document this in ``meta.json``; see the report.
+already wrote 3.x - the exercise value is unchanged), and
+``upstream_v4_oldwrite`` writes its config entries at minor 1.1, the only
+version at which a record without the ``unique_id`` key can exist (a 1.5
+file without it crashes the loader); the ``upstream_v4`` itself is the shape
+R8 §6 names - 1.5 with ``unique_id`` null. Both folders document this in
+``meta.json``; see the report.
 
 Field sets: every current-version record carries exactly the fields core
 writes, no more and no fewer (entity fields per
@@ -357,20 +359,30 @@ def foreign_device(*, device_id: str, entry_id: str, key: str) -> dict[str, Any]
     )
 
 
-def upstream_v4() -> dict[str, Any]:
-    """`upstream_v4`: the shape the older distribution stops at (spec §1 "The v4 shape").
+def _upstream_v4(*, very_old: bool) -> dict[str, Any]:
+    """The v4 house the older distribution stops at (spec §1 "The v4 shape").
 
-    ``data`` is empty, credentials live in ``options``, the entry's
-    ``unique_id`` key is **absent** (the very old write; null and absent mean
-    the same to a takeover), both carried and dropped option keys are present
-    so C.2 has them to tell apart, and the intercom ``switch`` with the frozen
-    ``/mute`` shape is on the hub-less side: devices carry the serial for the
-    reader to find.
+    ``data`` is empty, credentials live in ``options``, both carried and
+    dropped option keys are present so C.2 has them to tell apart, devices
+    carry the serial for the reader to find, and the entry carries the
+    intercom **output** ``switch`` on the bare ``<uuidAction>`` shape that
+    only the older distribution wrote: R8 §6 names it in the ``upstream_v4``
+    row ("an intercom ``switch`` entry"), and ``storage-layout.md`` §3a says
+    the intercom outputs of an older-distribution install are ``switch`` (the
+    not-continued case a takeover must see). The frozen ``/mute`` switch sits
+    beside it as the shape that IS continued.
 
-    The entry record is written in the pre-1.2 shape and the document at
-    ``core.config_entries`` 1.1 - that is when a file without ``unique_id``
-    exists on disk at all; Home Assistant's own migration adds the key as null
-    on the first boot (see :func:`config_entry`).
+    ``very_old`` picks the stored shape (R8 §6 wants ``unique_id: null``, the
+    review keeps the key-absent write as the second variant):
+
+    * ``False`` - ``upstream_v4``, the shape most owners have: stored at
+      ``core.config_entries`` 1.5 with ``unique_id: null`` (every HA since
+      config-entries storage 1.2 rewrote the file in this shape).
+    * ``True`` - ``upstream_v4_oldwrite``: the pre-1.2 record with no
+      ``unique_id`` key at all, stored at 1.1, the only version at which that
+      can exist (a 1.5 file without the key crashes the loader,
+      ``core:homeassistant/config_entries.py:2498``); core's migration adds
+      the key as null on the first boot.
     """
     entry_id = "legacy-upstream-v4"
     options: dict[str, Any] = {
@@ -437,6 +449,17 @@ def upstream_v4() -> dict[str, Any]:
             device_id="dev-intercom-one",
             original_name="Mute",
         ),
+        # the older distribution's intercom OUTPUT, a switch on the bare
+        # <uuidAction>: R8 SS6's "an intercom switch entry", storage-layout.md
+        # SS3a's not-continued divergence ("the intercom outputs of an
+        # older-distribution install are switch").
+        entity(
+            entity_id="switch.intercom",
+            unique_id=UUID_INTERCOM,
+            entry_id=entry_id,
+            device_id="dev-intercom-one",
+            original_name="Intercom",
+        ),
         entity(
             entity_id="binary_sensor.office_window",
             unique_id=f"{UUID_CONTACT}-window",
@@ -487,18 +510,35 @@ def upstream_v4() -> dict[str, Any]:
                 version=4,
                 data={},
                 options=options,
-                very_old=True,
+                unique_id=None,
+                very_old=very_old,
             )
-        ],
-        "config_entries_version": (1, 1),
-        "notes": [
-            "core.config_entries is stored at 1.1 on purpose: a file whose entry lacks the unique_id key"
-            " exists on disk only below storage 1.2; core's own migration adds unique_id=null on the first"
-            " boot (config_entries.py _async_migrate_func)",
         ],
         "devices": devices,
         "entities": entities,
+        **({"config_entries_version": (1, 1)} if very_old else {}),
     }
+
+
+def upstream_v4() -> dict[str, Any]:
+    """The v4 shape most owners have: stored at 1.5, ``unique_id`` null (R8 §6)."""
+    build = _upstream_v4(very_old=False)
+    build["notes"] = [
+        "core.config_entries is 1.5 with unique_id null - the shape R8 SS6 names: any HA since"
+        " config-entries storage 1.2 rewrote an old file into it",
+    ]
+    return build
+
+
+def upstream_v4_oldwrite() -> dict[str, Any]:
+    """The key-absent record kept as its own variant: stored at 1.1 (see ``_upstream_v4``)."""
+    build = _upstream_v4(very_old=True)
+    build["notes"] = [
+        "core.config_entries is stored at 1.1 on purpose: a file whose entry lacks the unique_id key"
+        " exists on disk only below storage 1.2; core's own migration adds unique_id=null on the first"
+        " boot (config_entries.py _async_migrate_func)",
+    ]
+    return build
 
 
 def _v5_entities(entry_id: str, hub_id: str, devices: dict[str, str]) -> list[dict[str, Any]]:
@@ -909,6 +949,7 @@ def smartmacherei() -> dict[str, Any]:
 
 VARIANTS: dict[str, Any] = {
     "upstream_v4": upstream_v4,
+    "upstream_v4_oldwrite": upstream_v4_oldwrite,
     "legacy_v5": legacy_v5,
     "two_miniservers": two_miniservers,
     "smartmacherei": smartmacherei,
