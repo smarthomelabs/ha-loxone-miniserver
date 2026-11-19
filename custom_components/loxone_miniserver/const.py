@@ -13,8 +13,9 @@ from homeassistant import const as ha_const
 DOMAIN = "loxone_miniserver"
 
 #: The legacy custom integration this project takes over from (upstream
-#: PyLoxone and its fork); WP-B.3 and the takeover packages key on it.
-LEGACY_DOMAIN = "loxone"
+#: PyLoxone and its fork). The name itself is spelled in exactly one place —
+#: ``takeover/legacy.py:LEGACY_DOMAIN`` (WP-C.1) — which everything else
+#: imports; there is deliberately no re-export here.
 
 MANUFACTURER = "Loxone"
 

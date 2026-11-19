@@ -1,0 +1,15 @@
+{
+  "generated_by": "scripts/record_takeover_fixtures.py",
+  "generated_on": "2026-11-19",
+  "homeassistant": "2026.11.0",
+  "notes": [
+    "core.config_entries is 1.5 with unique_id null - the shape R8 SS6 names: any HA since config-entries storage 1.2 rewrote an old file into it"
+  ],
+  "provenance": "hand-built from docs/spec/entities/storage-layout.md SS1-SS3 and R8 SS2.3/SS6 (spec-built, [spec])",
+  "secrets": "no real credentials, serials, hosts or names; placeholder password and token, .invalid hosts, serials 504F94000001/504F94000002 (the harness fake's)",
+  "storage_versions": {
+    "core.config_entries": "1.5",
+    "core.device_registry": "3.4",
+    "core.entity_registry": "1.24"
+  }
+}

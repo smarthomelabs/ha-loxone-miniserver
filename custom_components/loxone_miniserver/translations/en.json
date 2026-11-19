@@ -4,6 +4,7 @@
       "already_configured": "This Miniserver is already configured.",
       "no_serial": "The device did not report a serial number, so it cannot be added as a Miniserver.",
       "not_loxone_miniserver": "The discovered Loxone device is not a Miniserver.",
+      "smartmacherei_not_supported": "This Loxone configuration comes from the smartmacherei distribution, which groups its entities by hardware instead of by control. Taking it over is not supported yet. Set the Miniserver up as a new Loxone Miniserver entry instead; a takeover for this distribution may come in a later version.",
       "unique_id_mismatch": "A different Miniserver answered. Use the address of the Miniserver this entry belongs to."
     },
     "config_subentries": {

@@ -671,6 +671,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   once), disabled by default, on the target control's device,
   rather than as a repair issue, because a program that consumes a value
   without echoing it produces the same picture and has nothing to fix.
+- The integration can now recognise existing Loxone installations (WP-C.1);
+  the takeover itself follows. Stored entries of the old `loxone` domain are
+  read and classified without loading that integration - upstream v1-v3 and
+  v4, the stamped v5 shape, and the smartmacherei distribution, which is
+  refused with a clear reason for now - and their credentials and serial are
+  handed to the flow without ever copying the old session token.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even

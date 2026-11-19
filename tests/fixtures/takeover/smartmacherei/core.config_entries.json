@@ -1,0 +1,35 @@
+{
+  "data": {
+    "entries": [
+      {
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "data": {},
+        "disabled_by": null,
+        "discovery_keys": {},
+        "domain": "loxone",
+        "entry_id": "legacy-smartmacherei",
+        "minor_version": 1,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "options": {
+          "auto_configure_udp": true,
+          "host": "miniserver-one.invalid",
+          "password": "visualisation-placeholder",
+          "port": 8080,
+          "udp_port": 7090,
+          "username": "test",
+          "verify_ssl": true
+        },
+        "pref_disable_new_entities": false,
+        "pref_disable_polling": false,
+        "source": "user",
+        "subentries": [],
+        "title": "PyLoxone (miniserver-one.invalid)",
+        "unique_id": null,
+        "version": 4
+      }
+    ]
+  },
+  "key": "core.config_entries",
+  "minor_version": 5,
+  "version": 1
+}

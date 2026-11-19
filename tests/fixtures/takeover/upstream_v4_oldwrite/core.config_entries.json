@@ -1,0 +1,34 @@
+{
+  "data": {
+    "entries": [
+      {
+        "data": {},
+        "disabled_by": null,
+        "domain": "loxone",
+        "entry_id": "legacy-upstream-v4",
+        "minor_version": 1,
+        "options": {
+          "alarm_code_format": "number",
+          "generate_groups": true,
+          "generate_lightcontroller_subcontrols": true,
+          "generate_scenes": true,
+          "generate_scenes_delay": 3,
+          "host": "miniserver-one.invalid",
+          "hvac_auto_mode": 2,
+          "password": "visualisation-placeholder",
+          "port": 8080,
+          "username": "test",
+          "verify_ssl": true
+        },
+        "pref_disable_new_entities": false,
+        "pref_disable_polling": false,
+        "source": "user",
+        "title": "PyLoxone (miniserver-one.invalid)",
+        "version": 4
+      }
+    ]
+  },
+  "key": "core.config_entries",
+  "minor_version": 1,
+  "version": 1
+}

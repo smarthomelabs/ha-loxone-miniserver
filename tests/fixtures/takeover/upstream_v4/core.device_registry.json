@@ -1,0 +1,176 @@
+{
+  "data": {
+    "child_devices": [],
+    "deleted_devices": [],
+    "devices": [
+      {
+        "area_id": null,
+        "composite_device_id": null,
+        "composite_primary_config_entry": null,
+        "config_entry_id": "legacy-upstream-v4",
+        "config_subentry_id": null,
+        "configuration_url": null,
+        "connections": [],
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "disabled_by": null,
+        "entry_type": null,
+        "has_composite_identifiers": false,
+        "hw_version": null,
+        "id": "hub-one",
+        "identifiers": [
+          [
+            "loxone",
+            "504F94000001"
+          ]
+        ],
+        "labels": [],
+        "manufacturer": "Loxone",
+        "model": "Miniserver",
+        "model_id": null,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "name": "PyLoxone",
+        "name_by_user": null,
+        "primary_config_entry": "legacy-upstream-v4",
+        "serial_number": null,
+        "split_at": null,
+        "sw_version": "17.2.8.28",
+        "via_device_id": null
+      },
+      {
+        "area_id": null,
+        "composite_device_id": null,
+        "composite_primary_config_entry": null,
+        "config_entry_id": "legacy-upstream-v4",
+        "config_subentry_id": null,
+        "configuration_url": null,
+        "connections": [],
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "disabled_by": null,
+        "entry_type": null,
+        "has_composite_identifiers": false,
+        "hw_version": null,
+        "id": "dev-dimmer-one",
+        "identifiers": [
+          [
+            "loxone",
+            "00000000-0000-0000-0000000000004001"
+          ]
+        ],
+        "labels": [],
+        "manufacturer": "Loxone",
+        "model": "Dimmer",
+        "model_id": null,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "name": "Dimmer 1",
+        "name_by_user": null,
+        "primary_config_entry": "legacy-upstream-v4",
+        "serial_number": null,
+        "split_at": null,
+        "sw_version": null,
+        "via_device_id": "hub-one"
+      },
+      {
+        "area_id": null,
+        "composite_device_id": null,
+        "composite_primary_config_entry": null,
+        "config_entry_id": "legacy-upstream-v4",
+        "config_subentry_id": null,
+        "configuration_url": null,
+        "connections": [],
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "disabled_by": null,
+        "entry_type": null,
+        "has_composite_identifiers": false,
+        "hw_version": null,
+        "id": "dev-intercom-one",
+        "identifiers": [
+          [
+            "loxone",
+            "00000000-0000-0000-0000000000007001"
+          ]
+        ],
+        "labels": [],
+        "manufacturer": "Loxone",
+        "model": "Intercom",
+        "model_id": null,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "name": "Intercom",
+        "name_by_user": null,
+        "primary_config_entry": "legacy-upstream-v4",
+        "serial_number": null,
+        "split_at": null,
+        "sw_version": null,
+        "via_device_id": "hub-one"
+      },
+      {
+        "area_id": null,
+        "composite_device_id": null,
+        "composite_primary_config_entry": null,
+        "config_entry_id": "legacy-upstream-v4",
+        "config_subentry_id": null,
+        "configuration_url": null,
+        "connections": [],
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "disabled_by": null,
+        "entry_type": null,
+        "has_composite_identifiers": false,
+        "hw_version": null,
+        "id": "dev-contact-one",
+        "identifiers": [
+          [
+            "loxone",
+            "00000000-0000-0000-000000000000a611"
+          ]
+        ],
+        "labels": [],
+        "manufacturer": "Loxone",
+        "model": "WindowMonitor",
+        "model_id": null,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "name": "Office Window",
+        "name_by_user": null,
+        "primary_config_entry": "legacy-upstream-v4",
+        "serial_number": null,
+        "split_at": null,
+        "sw_version": null,
+        "via_device_id": "hub-one"
+      },
+      {
+        "area_id": null,
+        "composite_device_id": null,
+        "composite_primary_config_entry": null,
+        "config_entry_id": "legacy-upstream-v4",
+        "config_subentry_id": null,
+        "configuration_url": null,
+        "connections": [],
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "disabled_by": null,
+        "entry_type": null,
+        "has_composite_identifiers": false,
+        "hw_version": null,
+        "id": "foreign-one",
+        "identifiers": [
+          [
+            "demo",
+            "foreign-hub"
+          ]
+        ],
+        "labels": [],
+        "manufacturer": null,
+        "model": "Demo",
+        "model_id": null,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "name": "Foreign foreign-hub",
+        "name_by_user": null,
+        "primary_config_entry": "legacy-upstream-v4",
+        "serial_number": null,
+        "split_at": null,
+        "sw_version": null,
+        "via_device_id": null
+      }
+    ]
+  },
+  "key": "core.device_registry",
+  "minor_version": 4,
+  "version": 3
+}
