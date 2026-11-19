@@ -8,8 +8,10 @@ re-read and applied) and emits ``StructureChanged`` [D Structure File v17
 ``entry.py`` adopts the applied structure into the runtime and hands the
 event here. This module turns the library diff into registry work — new
 controls get devices and entities, changed controls follow their new name
-and room, gone controls lose their device and the entities that rode it —
-and then runs the stale sweep of :mod:`.stale` over what is left.
+and room — and every removal, of diff members and leftovers alike, goes
+through the one gated judgement of :func:`.stale.async_remove_stale`
+(share guard, takeover-review gate, hub never judged), so a structure
+caught mid-upload cannot empty the registry on the live path either.
 
 Structure pushes arrive in bursts around a Config deploy, so one change is
 not acted on immediately: a 5 s debounce lets the burst settle, and the pass
@@ -39,7 +41,6 @@ from typing import TYPE_CHECKING, Final
 from aioloxone.structure import diff
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util.hass_dict import HassKey
 
@@ -177,10 +178,13 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
             len(changes.changed),
         )
     await _async_add(hass, entry, runtime, new_plan, changes.added)
-    _remove(hass, entry, runtime.plan, changes.removed)
     await _async_update_changed_names(hass, entry, new, changes.changed)
     runtime.plan = new_plan
     await async_apply_room_areas(hass, entry, new_plan.device_controls())
+    # Removal — of diff members and of leftovers alike — goes through the one
+    # gated judgement of :func:`.stale.async_remove_stale` (WP-B.25 review 1):
+    # a structure caught mid-upload must not empty the registry on the live
+    # path either, and while a takeover review is open nothing may go.
     stale.async_remove_stale(hass, entry, new)
 
 
@@ -221,32 +225,6 @@ async def _async_add(
                 for item in items
             ]
         )
-
-
-def _remove(hass: HomeAssistant, entry: LoxoneConfigEntry, old_plan: EntryPlan, removed: tuple[str, ...]) -> None:
-    """Drop the entities and devices of controls that left the structure (``foundation.md`` §1.3).
-
-    Entities first, so a device goes empty; a device is removed outright,
-    which is Home Assistant's way of taking any child device and leftover
-    entity with it. Judgement comes from the **old plan**: only rows this
-    entry planned are candidates, and a part riding its parent disappears
-    with the parent's device rather than as an object of its own.
-    """
-    removed_keys = set(removed)
-    entities = er.async_get(hass)
-    for item in old_plan.entities:
-        if item.control.uuid_action not in removed_keys:
-            continue
-        entity_id = entities.async_get_entity_id(str(item.schema.platform), DOMAIN, item.unique_id)
-        if entity_id is not None:
-            entities.async_remove(entity_id)
-    registry = dr.async_get(hass)
-    for control in old_plan.device_controls():
-        if control.uuid_action not in removed_keys:
-            continue
-        device = registry.async_get_device_by_identifier((DOMAIN, control.uuid_action), entry.entry_id)
-        if device is not None and device.config_entry_id == entry.entry_id:
-            registry.async_remove_device(device.id)
 
 
 async def _async_update_changed_names(

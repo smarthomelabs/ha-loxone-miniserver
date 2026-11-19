@@ -8,6 +8,7 @@ platform packages, so all three dummy platforms are exercised on every add.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -19,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from tests.dynamic.conftest import (
     ANNEX,
     ANNEX_ACTIVE,
@@ -103,9 +105,19 @@ async def test_a_removed_control_loses_its_entities_and_device(
     freezer: FrozenDateTimeFactory,
     entity_registry: er.EntityRegistry,
 ) -> None:
-    """§1.3: entities first, then the device; a control that stays is untouched."""
+    """§1.3 with the review-1 guard: a removal the share permits goes, entities first, then the device.
+
+    A control that stays is untouched. The dummy house is judged as five
+    objects and ``HALL`` carries three of them (3/5 > 1/2 would trip the
+    guard by itself), so an Annex arrives first: with seven judged objects
+    the removal is 3/7 and may land.
+    """
     switch_id = _switch(entity_registry, HALL)
     assert device_for(hass, loaded, HALL) is not None
+
+    deploy.deploy(lambda doc: doc["controls"].update(ANNEX_CONTROL))
+    await settle(hass, loaded)
+    await wait_until(lambda: entity_registry.async_get_entity_id(Platform.SWITCH, DOMAIN, ANNEX) is not None)
 
     deploy.deploy(lambda doc: doc["controls"].pop(HALL))
     await settle(hass, loaded)
@@ -117,6 +129,86 @@ async def test_a_removed_control_loses_its_entities_and_device(
     assert hass.states.get(switch_id) is None
     assert device_for(hass, loaded, DIMMER) is not None
     assert entity_registry.async_get_entity_id(Platform.LIGHT, DOMAIN, DIMMER) is not None
+
+
+def _guard_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The share-guard warnings of the sweep (``foundation.md`` §1.3, review 1)."""
+    return [record.getMessage() for record in caplog.records if "mid-upload" in record.getMessage()]
+
+
+async def test_a_live_structure_without_any_control_removes_nothing(  # noqa: PLR0913 - caplog joins the standard set
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Review 1: a settled structure answering no control is the mid-upload case — the live path keeps the house."""
+    with caplog.at_level(logging.WARNING, logger="custom_components.loxone_miniserver.stale"):
+        deploy.deploy(lambda doc: doc.__setitem__("controls", {}))
+        await settle(hass, loaded)
+
+    assert entity_registry.async_get_entity_id(Platform.SWITCH, DOMAIN, HALL) is not None
+    assert entity_registry.async_get_entity_id(Platform.BINARY_SENSOR, DOMAIN, HALL) is not None
+    assert entity_registry.async_get_entity_id(Platform.LIGHT, DOMAIN, DIMMER) is not None
+    assert device_for(hass, loaded, HALL) is not None
+    assert device_for(hass, loaded, DIMMER) is not None
+    assert len(_guard_warnings(caplog)) == 1
+
+
+async def test_a_live_removal_of_more_than_half_the_judged_objects_removes_nothing(  # noqa: PLR0913 - caplog joins the standard set
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Review 1: the >half guard caps live removals too — here 3 of the 5 judged objects would go."""
+    with caplog.at_level(logging.WARNING, logger="custom_components.loxone_miniserver.stale"):
+        deploy.deploy(lambda doc: doc["controls"].pop(HALL))
+        await settle(hass, loaded)
+
+    assert entity_registry.async_get_entity_id(Platform.SWITCH, DOMAIN, HALL) is not None
+    assert device_for(hass, loaded, HALL) is not None
+    assert device_for(hass, loaded, DIMMER) is not None
+    assert len(_guard_warnings(caplog)) == 1
+
+
+async def test_an_open_takeover_review_blocks_live_removal(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Review 1: adopt → review → cleanup — while the review is open a live removal removes nothing.
+
+    Resolving the issue lets the next settled pass land it.
+    """
+    issue_id = f"takeover_review_{loaded.entry_id}"
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="takeover_review",
+        config_entry_id=loaded.entry_id,
+    )
+
+    deploy.deploy(lambda doc: doc["controls"].pop(DIMMER))  # 2 of 5 judged: under the share, the gate must hold
+    await settle(hass, loaded)
+    assert entity_registry.async_get_entity_id(Platform.LIGHT, DOMAIN, DIMMER) is not None
+    assert device_for(hass, loaded, DIMMER) is not None
+
+    ir.async_delete_issue(hass, DOMAIN, issue_id)
+    deploy.deploy(lambda doc: doc["controls"][HALL].__setitem__("name", "Corridor Lamp"))
+    await settle(hass, loaded)
+    assert entity_registry.async_get_entity_id(Platform.LIGHT, DOMAIN, DIMMER) is None
+    assert device_for(hass, loaded, DIMMER) is None
+    assert device_for(hass, loaded, HALL) is not None  # the house still stands
 
 
 async def test_a_renamed_control_renames_its_device(
