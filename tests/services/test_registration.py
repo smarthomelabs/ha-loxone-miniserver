@@ -16,8 +16,8 @@ integration registers must be a coroutine.
 
 from __future__ import annotations
 
-import asyncio
 import functools
+import inspect
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -129,7 +129,7 @@ async def test_every_registered_handler_is_a_coroutine(
     for name, service in registered.items():
         handlers = _integration_handlers(service.job.target)
         assert handlers, f"{name} registers no handler of this package"
-        assert all(asyncio.iscoroutinefunction(handler) for handler in handlers), name
+        assert all(inspect.iscoroutinefunction(handler) for handler in handlers), name
 
 
 @pytest.mark.parametrize("service", sorted(ACTIONS))

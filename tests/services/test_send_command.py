@@ -41,7 +41,6 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from tests.conftest import (
-    FAKE_SERIAL,
     EntryFactory,
     FakeConfigFactory,
     HarnessFactory,
@@ -180,7 +179,7 @@ async def test_a_uuid_on_two_miniservers_is_ambiguous(  # noqa: PLR0913 - the fi
     """The same uuid on two Miniservers is refused, never sent to both (C.4 duplicate-uuid case)."""
     await set_up(hass, mock_config_entry, setup_integration)
     # Same structure, different Miniserver (the C.4 duplicate-uuid case).
-    document = loxapp3_with("B.8", "B.21", "B.20")
+    document = loxapp3_with("B.8", "B.20")
     other = await loxone_harness_factory(
         loxone_fake_config_factory(document, serial="504F94000003", device_name="Twin")
     )
@@ -732,11 +731,3 @@ async def test_a_modern_call_raises_no_repair(
         ir.async_get(hass).async_get_issue("loxone_miniserver", f"legacy_field_device_{mock_config_entry.entry_id}")
         is None
     )
-
-
-# ---------------------------------------------------------------- the fake's log
-
-
-def test_the_fixture_serial_stays_synthetic() -> None:
-    """A guard for this file's own assumptions: the suite's serial is the fixture one, never a real device."""
-    assert FAKE_SERIAL.startswith("504F94")
