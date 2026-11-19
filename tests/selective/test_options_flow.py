@@ -58,7 +58,7 @@ async def test_the_import_pages_offer_rooms_types_and_controls_with_counts(
 
     page_one = await _open_import(hass, mock_config_entry)
     assert page_one["step_id"] == "import"
-    assert page_one["description_placeholders"]["total"] == "8"  # the overlay's three plus the house's five visualised
+    assert page_one["description_placeholders"]["total"] == "8"  # the overlay's two visualised plus the house's six
     assert page_one["description_placeholders"]["imported"] == "8"  # D18: nothing excluded by default
     rooms_field = marker(page_one, "rooms")
     labels = {
