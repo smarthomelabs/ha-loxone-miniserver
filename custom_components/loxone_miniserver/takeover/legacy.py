@@ -180,6 +180,19 @@ def refusal_reason(variant: Variant) -> str | None:
     return None
 
 
+def _port(value: object) -> int:
+    """Return a stored port as an integer; raise ``TypeError``/``ValueError`` for anything else.
+
+    An ``int`` or a string of digits is a port; ``None``, a list, a ``bool``
+    (``True`` would read as port 1) and a float (``8080.9`` would truncate) are
+    refused rather than guessed.
+    """
+    if isinstance(value, bool) or not isinstance(value, int | str):
+        msg = "port is not an integer"
+        raise TypeError(msg)
+    return int(value)
+
+
 def _credentials(source: Mapping[str, Any]) -> tuple[str, int, str, str, bool]:
     """Read host, port, username, password and verify_ssl out of *source*.
 
@@ -193,7 +206,7 @@ def _credentials(source: Mapping[str, Any]) -> tuple[str, int, str, str, bool]:
     """
     return (
         str(source.get(CONF_HOST, "")),
-        int(source.get(CONF_PORT, DEFAULT_LEGACY_PORT)),
+        _port(source.get(CONF_PORT, DEFAULT_LEGACY_PORT)),
         str(source.get(CONF_USERNAME, "")),
         str(source.get(CONF_PASSWORD, "")),
         bool(source.get(CONF_VERIFY_SSL, True)),
@@ -255,7 +268,7 @@ def read_legacy_entries(hass: HomeAssistant) -> list[LegacyEntry]:
         source = entry.data if variant is Variant.LEGACY_V5 else entry.options
         try:
             host, port, username, password, verify_ssl = _credentials(source)
-        except ValueError as err:  # a malformed stored value, never guessed
+        except (TypeError, ValueError) as err:  # a malformed stored value, never guessed
             _LOGGER.warning(
                 "Skipping legacy entry %s: its stored connection data is unreadable (%s)",
                 entry.entry_id,

@@ -365,14 +365,25 @@ async def test_read_entry_without_a_stored_port_uses_the_spec_default(
     assert read.port == DEFAULT_LEGACY_PORT
 
 
+@pytest.mark.parametrize(
+    "port",
+    [
+        pytest.param("not-a-port", id="text"),
+        pytest.param(None, id="null"),
+        pytest.param(True, id="bool"),
+        pytest.param(8080.9, id="float"),
+        pytest.param([8080], id="list"),
+    ],
+)
 async def test_read_entry_with_a_junk_port_is_skipped_with_a_reason(
     caplog: pytest.LogCaptureFixture,
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,
     entity_registry: er.EntityRegistry,
+    port: object,
 ) -> None:
     """A port that is not an integer is never guessed: the entry is refused, by name."""
-    entry = _add_legacy_entry(hass, version=4, options={**CREDENTIALS, "port": "not-a-port"})
+    entry = _add_legacy_entry(hass, version=4, options={**CREDENTIALS, "port": port})
     assert read_legacy_entries(hass) == []
     warnings = [record.message for record in caplog.get_records("call") if record.levelno >= logging.WARNING]
     assert len(warnings) == 1
@@ -389,11 +400,13 @@ async def test_read_skips_only_the_malformed_entry(
     entity_registry: er.EntityRegistry,
 ) -> None:
     """One broken install must not hide the healthy one (review 3): the menu still lists it."""
-    good = _add_legacy_entry(hass, version=5, data=dict(CREDENTIALS), unique_id="504F94000001")
-    _add_legacy_entry(hass, version=5, data={**CREDENTIALS, "port": "not-a-port"}, unique_id="504F94000002")
-    (read,) = read_legacy_entries(hass)
-    assert read.entry_id == good.entry_id
-    assert read.serial == "504F94000001"
+    before = _add_legacy_entry(hass, version=5, data=dict(CREDENTIALS), unique_id="504F94000001")
+    _add_legacy_entry(hass, version=5, data={**CREDENTIALS, "port": None}, unique_id="504F94000002")
+    after = _add_legacy_entry(hass, version=5, data=dict(CREDENTIALS), unique_id="504F94000003")
+    read = read_legacy_entries(hass)
+    # the malformed entry sits between two healthy ones: both are still read
+    assert [entry.entry_id for entry in read] == [before.entry_id, after.entry_id]
+    assert [entry.serial for entry in read] == ["504F94000001", "504F94000003"]
 
 
 async def test_read_entry_without_verify_ssl_defaults_to_validating(

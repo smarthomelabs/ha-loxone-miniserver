@@ -294,3 +294,14 @@ Three notes on judgement calls:
   for the one 1.12 file. Nothing else may differ.
 * Findings 6, 7 and 8 are report-only; the history commits they concern
   (`3816f2f` etc.) are not amended — the report carries the corrections.
+
+## Integrator fixes at merge
+
+Review round 2 (`~/github/wt/C.1/C.1-review-r2.md`, MERGE-WITH-FIXES):
+
+| Item | Change | Failing line before the fix |
+|---|---|---|
+| r2-1 | A stored port must be an `int` or a string of digits; `null`, a list, a `bool` and a float are refused per entry (`TypeError` is caught too), never guessed. | `FAILED tests/takeover/test_legacy.py::test_read_entry_with_a_junk_port_is_skipped_with_a_reason[null]` (also `[bool]`, `[float]`, `[list]`) |
+| r2-2 | The skip test puts the malformed entry between two healthy ones; `continue` → `break` now fails it. | `FAILED tests/takeover/test_legacy.py::test_read_skips_only_the_malformed_entry` |
+
+Open follow-ups (not blocking C.2, to fix with C.2 or a test-hardening pass): r2-3 a key-set assertion for documents below version 3 (the 1.12 file is not pinned to 1.12-era keys; §4/§7's "nothing else may differ" is overstated), r2-4 the unit-override test should assert a temperature device class and a valid converter unit, r2-5 the intercom output switch should sit on its own sub-control uuid and name (`button.md` §1), r2-6 assertions for `two_miniservers`' uuid shift and second serial and for `upstream_v4`'s `unique_id: null`, r2-7 report wording (§6.9 source is the card, not R8; pytest-cov 7.1.0; dead `_record_order`).
