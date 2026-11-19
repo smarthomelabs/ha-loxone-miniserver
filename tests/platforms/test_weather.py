@@ -781,22 +781,34 @@ async def test_unavailable_while_down_and_reading_again_after_the_reconnect(
     — until the Miniserver pushes a table again."""
     await _set_up(hass, mock_config_entry, setup_integration)
     runtime = mock_config_entry.runtime_data
-    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=21.3)))
-    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
+    entity = hass.data[WEATHER_COMPONENT].get_entity(_entity_id(hass))
+    assert entity is not None
+    received: list[Any] = []
+    unsubscribe = entity.async_subscribe_forecast("hourly", received.append)
+    try:
+        actual = _table(ACTUAL_UUID, _entry(STAMP, temperature=21.3))
+        loxone_harness.push_weather(actual)
+        loxone_harness.push_weather(_table(FORECAST_UUID, _entry(STAMP, temperature=10.0)))
+        await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
+        await wait_until(lambda: bool(received) and bool(received[-1]))
 
-    loxone_harness.inject(Fault.DROP_TCP)
-    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
-    await wait_until(lambda: _state(hass).state == "unavailable")
+        loxone_harness.inject(Fault.DROP_TCP)
+        await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+        await wait_until(lambda: _state(hass).state == "unavailable")
+        await wait_until(lambda: not received[-1], within=5)  # the card drops the pre-drop rows
 
-    await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
-    await wait_until(lambda: _state(hass).state == STATE_UNKNOWN, within=15)
-    assert "temperature" not in _state(hass).attributes, (
-        "the pre-drop table is forgotten (§2, foundation.md §3): unknown until it is re-pushed"
-    )
+        await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
+        await wait_until(lambda: _state(hass).state == STATE_UNKNOWN, within=15)
+        attributes = _state(hass).attributes
+        for name in ("temperature", "last_update", "weather_type", "solar_radiation"):
+            assert name not in attributes, f"the pre-drop table is forgotten (foundation.md §3): {name}"
+        assert await _forecast_rows(hass) == []
 
-    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP + HOUR, temperature=22.0)))
-    await wait_until(lambda: _state(hass).attributes.get("temperature") == 22.0)
-    assert _state(hass).state == ATTR_CONDITION_SUNNY
+        loxone_harness.push_weather(actual)  # byte-identical to the pre-drop table: still applied
+        await wait_until(lambda: _state(hass).attributes.get("temperature") == 21.3)
+        assert _state(hass).state == ATTR_CONDITION_SUNNY
+    finally:
+        unsubscribe()
 
 
 # ------------------------------------------------------------------------ snapshot

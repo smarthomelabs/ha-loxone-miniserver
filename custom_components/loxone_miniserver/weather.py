@@ -33,10 +33,9 @@ any other uuid changes nothing (§2).
 connection is down** (§2, ``foundation.md`` §3) — an entity that kept showing
 yesterday's temperature through a reconnect would lie about freshness. The
 tables are dropped on the drop itself: ``foundation.md`` §3 says entities
-"become available again as their values are re-pushed", and a weather table is
-re-pushed on the Miniserver's own cadence rather than on the reconnect, so
-after a reconnect the entity is available and unknown until the next table
-arrives. There is
+"become available again as their values are re-pushed", so after a reconnect
+the entity is available and unknown until a table arrives on the new
+connection (when the Miniserver sends one is open: library ``LC-A.5-2``). There is
 **no command** (§2): the weather service is configured in Loxone Config and the
 Miniserver pushes; nothing here polls and nothing sends.
 
@@ -378,13 +377,17 @@ class LoxoneWeather(WeatherEntity):
         """Write the new availability: the entry's connection flipped (logged once by ``entry.py``).
 
         Losing the connection also drops both tables: ``foundation.md`` §3 makes
-        entities "become available again as their values are re-pushed", and
-        ``weather.md`` §2 keeps yesterday's reading from posing as current — a
-        weather table is re-pushed on the Miniserver's own cadence, not on the
-        reconnect, so after a reconnect the entity is unknown until the next one.
+        entities "become available again as their values are re-pushed", so after
+        a reconnect the entity is unknown until a table arrives on the new
+        connection (when the Miniserver sends one is open: library ``LC-A.5-2``).
+        The forecast listeners are pushed too, so a forecast card does not keep
+        the pre-drop rows.
         """
         if not connected:
+            had_forecast = self._forecast is not None
             self._forget_tables()
+            if had_forecast:
+                self._push_forecast_listeners()
         self.async_write_ha_state()
 
     def _forget_tables(self) -> None:
@@ -453,6 +456,10 @@ class LoxoneWeather(WeatherEntity):
             return
         self._forecast = snapshot
         self.async_write_ha_state()
+        self._push_forecast_listeners()
+
+    def _push_forecast_listeners(self) -> None:
+        """Push the current forecast (or its absence) to the forecast listeners (§2)."""
         # §2: the forecast rides ``async_update_listeners`` so a forecast card
         # refreshes without a poll; the call is a no-op while nothing listens.
         self._entry.async_create_background_task(

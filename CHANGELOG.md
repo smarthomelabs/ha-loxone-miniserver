@@ -635,7 +635,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   field: it spells precipitation only on the forecast entries.
   `last_update`, `weather_type` and `solar_radiation` ride as attributes,
   the entity is *unknown* until the first table arrives and *unavailable*
-  while the connection is down, and no command is offered: the weather
+  while the connection is down (a drop forgets both tables, so after a
+  reconnect it is *unknown* until a table arrives again), and no command is
+  offered: the weather
   service is configured in Loxone Config and the Miniserver pushes. The
   previously installed integration received the weather table and threw it
   away, so there is nothing to port and no legacy entity to take over.

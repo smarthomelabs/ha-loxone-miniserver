@@ -38,7 +38,7 @@ b3413d4 feat(weather): the Miniserver's weather service as one hub entity
 | `docs/rework/reports/WP-B.23.md` | this report |
 
 Library repository (`~/github/wt/B.23/aioloxone`, branch `test/fake-push-weather`,
-**not merged, not pushed**):
+merged by the coordinator into library `main` as b9b5ac2):
 
 ```
 16e39d4 test(testing): push a weather table from the fake
@@ -46,7 +46,7 @@ Library repository (`~/github/wt/B.23/aioloxone`, branch `test/fake-push-weather
 
 `FakeMiniserver.push_weather` encodes one `WeatherTableEntry` with the kit's
 own `encode_weather_table` and broadcasts it beside `push`/`push_text`;
-`MiniserverHarness.push_weather` is the passthrough §8.4 names. Initial tables
+`MiniserverHarness.push_weather` is its harness passthrough (testing §8.4 names only `push`, `push_text` and `feed`; a later spec edit should add it). Initial tables
 and `_table()` are untouched — the fake keeps no weather state of its own.
 Confined to `src/aioloxone/testing/`, its tests and CHANGELOG. Proved
 non-vacuous inside its own commit message (the harness test times out when
@@ -92,7 +92,7 @@ fast-tests hook runs plain `uv run` against the repo venv) cannot wrap it; it
 was run directly.
 
 Weather-only runs on the final tree: `tests/platforms/test_weather.py` → 23
-passed; `tests/registry tests/platforms/test_sensor.py` → 153 passed (weather
+passed; `tests/registry tests/platforms/test_sensor.py` → 153 passed (sensor
 untouched by the temperature-rule change); library
 `tests/testing/test_kit_scenarios.py::test_harness_push_weather_arrives_as_a_weather_event`
 → `1 passed in 2.32s`.
@@ -155,7 +155,7 @@ entries [D + confirm]. Library contract facts ([contract], read at library
 `WeatherCondition` id table (ids 0–7 and 10–29 named, 8–9 documented as not in
 use, everything else unknown). Platform-contract facts: hourly-only forecast
 plus `async_update_listeners`; precipitation on forecast entries is a depth in
-mm; **HA 2026.11 has no current-conditions precipitation attribute at all**.
+mm; **Home Assistant's `WeatherEntity` has no current-conditions precipitation field**.
 The owner's 2026-10-18 capture [O] shows a `weatherServer` section with 22
 typed fields (recorded in library `SR-3.6`).
 
@@ -225,7 +225,7 @@ card.
 5. **`weatherFieldTypes` field ids are never read — an owner question, not a silent
    choice.** `weather.md` §3's unit table says the source is "the service's `format`
    list and `weatherFieldTypes`, where an explicit field `unit` outranks its format
-   string [D] p. 13 (`LIB structure` SR-3.6)". **That rule cannot be implemented
+   string [D] p. 13 (library `structure.md` §5)". **That rule cannot be implemented
    as written**: no document maps a `weatherFieldTypes` field id to a table column
    (the section lists 22 typed fields without binding ids to quantities; the
    library itself calls the field types "labelling material, never a decoding
@@ -286,10 +286,10 @@ failing line is the real one from the failing run.
 |---|---|---|---|
 | 6 temperature rule | Stricter §6 rule applied: only a whole `°C`/`C`/`℃` or `°F`/`F` token **in the entry's own format** names a unit; `K` and no token publish nothing; a bare `°` defers to `msInfo.tempUnit`. New `_temperature_unit()` in `weather.py`; `units.py` untouched | `f82eb55` | `AssertionError: no recognised token: no value, no fallback °C (§3)` / `assert 'temperature' not in {... 'temperature': 32.0 ...}` — 2 failed, 1 passed (both "no unit named" sub-cases) |
 | 1 guard coverage | Six guard tests: unmapped forecast units publish no value; both dedup early returns (actual-table dedup observed through an `EVENT_STATE_REPORTED` listener behind the ordered-socket barrier); absent pressure format; empty actual table returns to `unknown` | `80c2334` | `1 failed` each: `test_unmapped_units_publish_no_value` 0.26s, `test_the_same_actual_table_twice_writes_the_state_once` 0.38s, `test_the_same_forecast_table_twice_pushes_the_listeners_once` 0.32s, `test_absent_pressure_format_publishes_no_pressure` 0.27s, `test_an_empty_actual_table_returns_the_reading_to_unknown` 5.37s and …`unknown` (attrs variant) 5.31s — each passes again once the patch is reverted |
-| 2 forecast fields | Full-row test: every published forecast field must come from its own column (swap each column's value, expect exactly that field to move) | `576e90a` | `test_every_published_forecast_field_comes_from_its_own_column` fails 0.29s with `d-forecast-condition`, 0.34s with `d-forecast-swap` |
-| 9 reconnect | Entity forgets both tables on connection drop, so after a reconnect it is available and `unknown` until the next table — `foundation.md` §3 "become available again as their values are re-pushed". `_forget_tables()` from `_on_connection(False)`. **The reconnect test was changed** (explicitly allowed): it previously asserted the stale pre-outage reading survived, the opposite of the spec sentence | `a045e96` | `test_unavailable_while_down_and_reading_again_after_the_reconnect` fails 16.05s with `d-keep-tables` (the old keep-tables behaviour re-applied), passes 1.17s without |
+| 2 forecast fields | Full-row test: every published forecast field must come from its own column (two rows with different values per field; the test asserts each published field against its own column) | `576e90a` | `test_every_published_forecast_field_comes_from_its_own_column` fails 0.29s with `d-forecast-condition`, 0.34s with `d-forecast-swap` |
+| 9 reconnect | Entity forgets both tables on connection drop, so after a reconnect it is available and `unknown` until the next table — `foundation.md` §3 "become available again as their values are re-pushed". `_forget_tables()` from `_on_connection(False)`. **The reconnect test was changed** (explicitly allowed): it previously asserted the stale pre-outage reading survived | `a045e96` | `test_unavailable_while_down_and_reading_again_after_the_reconnect` fails 16.05s with `d-keep-tables` (the old keep-tables behaviour re-applied), passes 1.17s without |
 | 1b unit branches (follow-up) | Two more tests closing the last two uncovered `weather.py` lines: an empty `temperature` format string publishes nothing; a bare `°` defers to `msInfo.tempUnit` (1 = °F). Line-coverage now 100 % (161/161) | `48d3506` | with the empty branch returning °C: `AssertionError: an empty format names no unit: no value, no fallback` / `assert 'temperature' not in {... 'temperature': 32.0 ...}` (1 failed); with the bare-° branch ignoring `msInfo`: `assert 50.0 == 10.0` (1 failed); each passes again once reverted |
-| 9b fixture | Fixture carries only the five documented format keys, each with unit text **and** a separate `format`; `weatherFieldTypes` unit text kept as labelling only. Grep: `cloudcover`, `dewpoint`, `precipitationAmount`, `precipitationProbability` appear **only** in the fixture — the documented five keys are per `LIB structure` SR-3.6 and the capture (SF L405-411) | `6d75c8f` | docs/fixtures only (test file unchanged behaviour, all weather tests still pass) |
+| 9b fixture | Fixture carries only the five documented format keys, each with unit text **and** a separate `format`; `weatherFieldTypes` unit text kept as labelling only. Grep: `cloudcover`, `dewpoint`, `precipitationAmount`, `precipitationProbability` appear **only** in the fixture — the documented five keys are per library `structure.md` §5 and the capture (SF L405-411) | `6d75c8f` | docs/fixtures only (test file unchanged behaviour, all weather tests still pass) |
 | 5 precipitation truth | Docstring, CHANGELOG and this report say precipitation is spelled only on the forecast entries and name `homeassistant/components/weather/entity.py` as the source; no current-conditions field exists there | `b8bb1ae` | docs only |
 | 3 field-unit owner question | LC-B.23-1 gained step 4 (record which `weatherFieldTypes` entries carry a `unit`, read-only, including solar radiation); deviation 5 above is the owner question; "Nothing needs an owner decision" removed wherever it stood | `6538e02` | docs only |
 | 7 epoch tell + bearing doubt | LC-B.23-1's wrong-answer tell corrected (see the epoch arithmetic below); `windDirection` stays [I] with its doubt recorded as doubt (b) — the table types it int32, so a sector index cannot be excluded from documents | `258af10` | docs only |
@@ -321,8 +321,6 @@ pinned the pre-fix behaviour the review rejected.
   platform setup (the entry stops at `SETUP_RETRY`, "Could not connect to the
   Miniserver"), recorded in a comment in `tests/platforms/test_weather.py`
   rather than probed through private attributes.
-- WP-B.30/gate work: the check-aioloxone-ref gate in CI must run against
-  library `main`, so it only goes green after `16e39d4` merges.
 - `entity_names.json` is unchanged (the entity is not in the takeover oracle's
   scope: no legacy weather entity exists).
 - If a capture later shows the epoch is Unix, the flip is the library's
@@ -330,3 +328,14 @@ pinned the pre-fix behaviour the review rejected.
 - If a firmware adds weather-type ids, extending the library enum plus one
   `CONDITIONS` line is the whole change; until then those ids publish `None`
   with the raw id in `weather_type`.
+
+## Integrator fixes at merge (review round 2, ~/github/wt/B.23/B.23-review-r2.md)
+
+| Finding | Change | Proof |
+|---|---|---|
+| F-1 (forecast cards stale after a drop) | `_on_connection(False)` pushes the forecast listeners after `_forget_tables()` when a forecast was held; the push is one helper `_push_forecast_listeners` shared with `_apply_forecast` | without the push: `test_unavailable_while_down_and_reading_again_after_the_reconnect` → `TimeoutError` (the subscriber's last payload keeps the pre-drop rows) |
+| F-2 (forget only partly tested) | the reconnect test subscribes to the forecast, asserts `temperature`, `last_update`, `weather_type`, `solar_radiation` gone and `get_forecasts` empty after the reconnect, and re-pushes the byte-identical pre-drop table | without `self._forecast = None`: `TimeoutError`; without `self._actual = None`: `AssertionError: the pre-drop table is forgotten (foundation.md §3): last_update` |
+| F-3 (unsourced reason) | the "own cadence" reason is gone from the docstrings; they quote `foundation.md` §3 and name library `LC-A.5-2` as the open timing question; §7 row 9 no longer calls the old test "the opposite of the spec sentence" | docs only |
+| Nits | CHANGELOG and docs/integration.md say the entity is unknown after a reconnect until a table arrives; report: library branch merged (b9b5ac2), §8.4 claim, "sensor untouched", no 2026.11 wording, row 2 describes what the test does, stale gate note removed, the five format keys cite library `structure.md` §5 | docs only |
+
+Spec-owner note (review r2 nit): the weather entity's temperature rule is stricter than the shared sensor parser — a format with no unit token publishes no weather temperature, while a sensor with the same format shows °C.
