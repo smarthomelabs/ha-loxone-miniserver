@@ -73,6 +73,36 @@ STATELESS: dict[str, Any] = {
 }
 STATELESS_UUID: str = next(iter(STATELESS))
 
+#: ``TextInput``s whose length detail is spelled the other way, is zero, or is
+#: beyond the platform cap: the limit rule is the text platform's, not the
+#: library field's (``text.md`` §2, ``text.max_length_detail``, ``LC-B.19-1``).
+TEXT_LIMITS: dict[str, Any] = {
+    "00000000-0000-0000-0000000000007701": {
+        "name": "Alias Text",
+        "type": "TextInput",
+        "uuidAction": "00000000-0000-0000-0000000000007701",
+        "details": {"max_length": 4},
+        "states": {"text": "00000000-0000-0000-0000000000007702"},
+    },
+    "00000000-0000-0000-0000000000007801": {
+        "name": "Zero Text",
+        "type": "TextInput",
+        "uuidAction": "00000000-0000-0000-0000000000007801",
+        "details": {"maxLength": 0},
+        "states": {"text": "00000000-0000-0000-0000000000007802"},
+    },
+    "00000000-0000-0000-0000000000007901": {
+        "name": "Huge Text",
+        "type": "TextInput",
+        "uuidAction": "00000000-0000-0000-0000000000007901",
+        "details": {"maxLength": 400},
+        "states": {"text": "00000000-0000-0000-0000000000007902"},
+    },
+}
+ALIAS_TEXT: str = "00000000-0000-0000-0000000000007701"
+ZERO_TEXT: str = "00000000-0000-0000-0000000000007801"
+HUGE_TEXT: str = "00000000-0000-0000-0000000000007901"
+
 
 def link_for(structure: Structure, uuid: str, **settings: Any) -> ValueLink:
     """One link on the structure's control ``uuid``, with the transform settings given."""
@@ -94,6 +124,12 @@ def source(state: str, attributes: dict[str, Any] | None = None) -> State:
 def stored(**data: Any) -> ConfigSubentry:
     """One stored subentry, as Home Assistant hands it to the integration."""
     return ConfigSubentry(data=MappingProxyType(data), subentry_type=SUBENTRY_TYPE, title="link", unique_id=None)
+
+
+@pytest.fixture
+def limits_structure(loxapp3_with: Loxapp3With) -> Structure:
+    """The fixture house with the three ``TextInput``s whose length details are spelled oddly."""
+    return parse_structure(loxapp3_with("B.27", TEXT_LIMITS))
 
 
 @pytest.fixture
@@ -308,6 +344,38 @@ def test_a_pushbutton_link_sends_the_impulse_and_never_an_off(
 def test_a_text_link_cuts_to_the_blocks_length_detail(structure: Structure, text: str, expected: str | None) -> None:
     """``text.md`` §2: the limit is the block's own ``maxLength``, and only a positive whole number counts as one."""
     assert transform_value(link_for(structure, TEXT), source(text)) == expected
+
+
+@pytest.mark.parametrize(
+    ("uuid", "text", "expected"),
+    [
+        pytest.param(ALIAS_TEXT, "abcdef", "abcd", id="the-other-spelling-of-the-detail"),
+        pytest.param(ZERO_TEXT, "x" * 300, "x" * MAX_TEXT_LENGTH, id="a-zero-limit-is-no-limit"),
+        pytest.param(HUGE_TEXT, "x" * 300, "x" * MAX_TEXT_LENGTH, id="a-limit-above-the-cap-is-capped"),
+    ],
+)
+def test_the_text_limit_is_read_the_way_the_text_platform_reads_it(
+    limits_structure: Structure, uuid: str, text: str, expected: str
+) -> None:
+    """``text.md`` §2 as WP-B.19 settled it (``LC-B.19-1``): both spellings of the detail are read, only a positive
+    whole number is one, and the platform maximum caps a valid one — the same helper, ``text.max_length_detail``,
+    and no second rule here.
+
+    A limit of 0 would leave no text Home Assistant itself accepts, so it is
+    *no information*, exactly as a missing detail is: the text platform says so
+    in its own words and the link must not invent a stricter reading.
+    """
+    assert transform_value(link_for(limits_structure, uuid), source(text)) == expected
+
+
+def test_a_limit_that_leaves_nothing_to_send_never_reaches_the_command(limits_structure: Structure) -> None:
+    """The empty string is a command the library refuses with a ``ValueError`` the link's send does not catch, so no
+    reading of any length detail may produce one.
+    """
+    link = link_for(limits_structure, ZERO_TEXT)
+    value = transform_value(link, source("some text"))
+    assert value == "some text"  # 0 is no limit, not a limit of nothing
+    assert build_command(link, value).action  # building the command is the assertion
 
 
 def test_a_text_input_without_a_length_detail_is_cut_to_the_platform_maximum(

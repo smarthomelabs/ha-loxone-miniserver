@@ -21,9 +21,10 @@ What a link is made of
   offering one would be a trap).
 * **Transform**: numeric (scale, offset, rounding to the control's ``step``,
   clamping to its ``min``/``max``), boolean (``on``/``off``, or the impulse
-  ``pulse`` for a pushbutton) or text (cut to the block's ``maxLength``,
-  ``text.md`` §2). Rounding and clamping copy what the Loxone visualisation does
-  with a value outside the block's range [I] R4 §3.7 — open ``LC-B.27-1``.
+  ``pulse`` for a pushbutton) or text (cut to the block's own length limit,
+  read exactly as the text platform reads it, ``text.md`` §2). Rounding and
+  clamping copy what the Loxone visualisation does with a value outside the
+  block's range [I] R4 §3.7 — open ``LC-B.27-1``.
 * **Transport**: :func:`.commands.async_send` and nothing else, with a read-back
   (``foundation.md`` §4: a reply of ``Code 200`` proves nothing [O] R4 §2.8).
 
@@ -147,8 +148,9 @@ DEFAULT_MIN_INTERVAL: Final = 5.0
 #: Consecutive accepted sends without a read-back after which the link records
 #: itself as unconfirmed ("it might point at a control the program never uses").
 UNCONFIRMED_LIMIT: Final = 3
-#: The text bound when the block names no ``maxLength``: the platform's own
-#: maximum (``text.md`` §2).
+#: The text platform's maximum (``text.md`` §2): what an absent or unusable
+#: length detail falls back to, and the cap on a valid one — the numbers
+#: :func:`.text.max_length_detail` answers with, asserted against here.
 MAX_TEXT_LENGTH: Final = MAX_LENGTH_STATE_STATE
 
 #: The words the link's ``result`` attribute takes; no project text among them.
@@ -395,12 +397,20 @@ def _transform_boolean(link: ValueLink, text: str) -> str | None:
 def _transform_text(link: ValueLink, text: str) -> str:
     """Cut the text to the block's limit; nothing is escaped here (``text.md`` §3, F#31).
 
-    The limit is the block's ``maxLength`` detail capped at the platform maximum
-    (``text.md`` §2); the library's ``text_input_command`` is the one escaper, so a
-    second escape here would double-encode.
+    The limit is :func:`.text.max_length_detail`, the text platform's own rule
+    (WP-B.19, ``LC-B.19-1``): both spellings of the detail are read, only a
+    positive whole number is one, anything else — a 0, a negative, a fraction —
+    is *no limit* and leaves the platform maximum, and a valid limit is capped
+    at it. The library's ``text_input_command`` is the one escaper, so a second
+    escape here would double-encode.
+
+    The import lives here on purpose: ``registry`` imports every platform module
+    and ``sensor`` imports this module for its (empty) ``SCHEMAS``, so importing
+    ``text`` at the top of this file would close that import ring.
     """
-    limit = cast("TextInput", link.control).typed_details.max_length
-    return text[: max(limit if limit is not None else MAX_TEXT_LENGTH, 0)]
+    from .text import max_length_detail  # noqa: PLC0415 - the registry <-> sensor ring, see the docstring
+
+    return text[: max_length_detail(cast("TextInput", link.control).details)]
 
 
 def verify_spec(link: ValueLink, value: str) -> VerifySpec | None:
