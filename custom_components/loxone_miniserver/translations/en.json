@@ -786,6 +786,9 @@
     "not_connected": {
       "message": "Home Assistant is not connected to the Miniserver. Wait for the connection to return, then try again."
     },
+    "one_target_only": {
+      "message": "This action commands one control, but several were given. Name a single entity or device. Nothing was sent."
+    },
     "option_not_available": {
       "message": "\"{option}\" is not one of the options this control reports. Nothing was sent."
     },
@@ -948,7 +951,7 @@
       "description": "Sends a raw command path to a control the project secures with the visualisation password, and waits for the answer. This integration never logs, echoes or stores the password: it rides only the secured request and appears in no attribute or error text this integration writes. A refused password is reported as a wrong code. The returned code is a receipt, not proof of an effect. Administrator only.",
       "fields": {
         "code": {
-          "description": "The Miniserver's visualisation password for this control. This integration never logs, echoes or stores it. Home Assistant itself is less quiet: a call that fails validation is debug-logged with its data, and every accepted call is fired on the event bus with its data — use a !secret reference, and exclude the action from your recorder and traces if you need the code kept out of stored data.",
+          "description": "The Miniserver's visualisation password for this control. This integration never logs, echoes or stores it. Home Assistant itself is less quiet: a call that fails validation is debug-logged with its data, and every accepted call is fired on the event bus with its data — use a !secret reference. The recorder can only leave out all action calls at once (exclude the call_service event type); automation traces keep the call either way.",
           "name": "Visualisation password"
         },
         "config_entry_id": {

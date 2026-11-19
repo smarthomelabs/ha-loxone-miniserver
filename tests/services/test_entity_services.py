@@ -172,3 +172,36 @@ async def test_an_implicit_target_skips_what_cannot_do_it(  # noqa: PLR0913 - th
 
     assert all_writes == [f"{BLIND}/{word}"]
     assert writes(loxone_harness) == [f"{BLIND}/{word}", f"{BLIND}/{word}"]
+
+
+@pytest.mark.parametrize(
+    ("service", "other"),
+    [
+        pytest.param("enable_sun_automation", GATE, id="enable-with-a-gate"),
+        pytest.param("quick_shade", SHUTTER, id="shade-with-a-shutter"),
+    ],
+)
+async def test_a_named_list_with_an_unfit_cover_moves_nothing(  # noqa: PLR0913 - the fixtures plus the parameter row
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    service: str,
+    other: str,
+) -> None:
+    """Home Assistant's ``required_features`` refuses a named entity before any entity runs (review r2 R3).
+
+    Naming the automatic blind together with a cover that cannot do the action
+    raises, and the blind is not moved first.
+    """
+    await set_up(hass, mock_config_entry, setup_integration)
+
+    with pytest.raises((ServiceNotSupported, ServiceValidationError)):
+        await hass.services.async_call(
+            "loxone_miniserver",
+            service,
+            {ATTR_ENTITY_ID: [entity_id(hass, Platform.COVER, BLIND), entity_id(hass, Platform.COVER, other)]},
+            blocking=True,
+        )
+
+    assert writes(loxone_harness) == []

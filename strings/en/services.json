@@ -60,7 +60,7 @@
         },
         "code": {
           "name": "Visualisation password",
-          "description": "The Miniserver's visualisation password for this control. This integration never logs, echoes or stores it. Home Assistant itself is less quiet: a call that fails validation is debug-logged with its data, and every accepted call is fired on the event bus with its data — use a !secret reference, and exclude the action from your recorder and traces if you need the code kept out of stored data."
+          "description": "The Miniserver's visualisation password for this control. This integration never logs, echoes or stores it. Home Assistant itself is less quiet: a call that fails validation is debug-logged with its data, and every accepted call is fired on the event bus with its data — use a !secret reference. The recorder can only leave out all action calls at once (exclude the call_service event type); automation traces keep the call either way."
         }
       }
     },
@@ -92,6 +92,9 @@
     },
     "entry_not_loaded": {
       "message": "The selected Miniserver is not set up right now, so it cannot be commanded. Check that its entry is enabled and loaded, then try again."
+    },
+    "one_target_only": {
+      "message": "This action commands one control, but several were given. Name a single entity or device. Nothing was sent."
     },
     "secured_command_invalid_code": {
       "message": "The Miniserver rejected the visualisation password. Check the code and try again."

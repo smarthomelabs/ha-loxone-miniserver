@@ -35,7 +35,7 @@ the Miniserver pushed.
 The visualisation password of ``send_secured_command`` rides only the
 library's ``secured_command`` (CG-F12-2): it enters no log line, no
 ``repr`` and no error text; a refused code surfaces as the caller's
-``invalid_code`` error (``services-and-events.md`` §1).
+``secured_command_invalid_code`` error (``services-and-events.md`` §1).
 
 ``LEGACY_SERVICE_MAP`` at the bottom is C.6's registration table — the new
 action each legacy ``loxone`` service maps to with its field renames,
@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import math
 import re
+import urllib.parse
 from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
 
 import probatio
@@ -59,6 +60,7 @@ from aioloxone import (
     LoxoneTimeoutError,
     LoxoneUnsupportedError,
 )
+from homeassistant.components.cover.const import DATA_COMPONENT as COVER_DATA_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, ENTITY_MATCH_ALL, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
@@ -139,7 +141,7 @@ _NUMERIC_SPELLING: Final = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
 #: An argument that starts like a number but is not one may still be an id:
 #: uuids and project ids are hex and "often start with a digit" (the
 #: ``setTimer/{…}/{modeId}`` argument, library ``controls/climate.py``).
-_HEX_ID: Final = re.compile(r"[0-9a-fA-F]+$")
+_HEX_ID: Final = re.compile(r"[0-9a-fA-F]+(-[0-9a-fA-F]+)*$")
 
 #: Words Python's ``float()`` takes for non-finite values, whatever the case.
 _NON_FINITE_WORDS: Final = frozenset({"nan", "inf", "infinity"})
@@ -150,7 +152,7 @@ _NON_FINITE_WORDS: Final = frozenset({"nan", "inf", "infinity"})
 #: ``/`` inside a text argument is ``%2F``, and the transport routes on the
 #: literal ``/`` alone, so a refusal would make documented text commands
 #: impossible while guarding nothing (review F3, contract ``LC-A.12-4``).
-_ESCAPE_FORBIDDEN: Final = frozenset(".?#@\\" + "".join(chr(code) for code in range(0x20)) + chr(0x7F))
+_ESCAPE_FORBIDDEN: Final = frozenset(".%?#@\\" + "".join(chr(code) for code in range(0x20)) + chr(0x7F))
 
 _ESCAPE_HEX: Final = re.compile(r"[0-9a-fA-F]{2}")
 
@@ -180,6 +182,8 @@ def _argument_is_well_formed(argument: str) -> bool:
     finite (``nan``, ``-inf``, ``1e400``) and a digit-starting mix that is
     neither number nor hex (``5O``, ``0g1a``) stay refusals.
     """
+    if ";" in argument:  # ``getNodeValue/{view}/{uuid;uuid;…}``: every item on its own
+        return all(item and _argument_is_well_formed(item) for item in argument.split(";"))
     if argument.lstrip("+-").lower() in _NON_FINITE_WORDS:
         return False
     if _NUMERIC_SPELLING.fullmatch(argument):
@@ -215,6 +219,9 @@ def validate_command_value(value: str) -> str:
         or not frozenset(value) <= _VALUE_ALLOWED_CHARS
         or any(segment in {"", ".", ".."} for segment in value.split("/"))
         or not _escapes_are_well_formed(value)
+        # the dot-segment rule holds for the decoded path too: ``%2F`` is a
+        # legal escape, so ``a%2F..%2Fb`` would otherwise rebuild ``/../``
+        or any(segment in {".", ".."} for segment in urllib.parse.unquote(value).split("/"))
     )
     if not malformed:
         malformed = not all(_argument_is_well_formed(argument) for argument in value.split("/")[1:])
@@ -354,6 +361,8 @@ def _registry_target(call: ServiceCall) -> str:
     """Return the device/entity id string of a registry target (the legacy ``device`` alias included)."""
     for field in (ATTR_ENTITY_ID, ATTR_DEVICE_ID, FIELD_DEVICE):
         if (value := call.data.get(field)) is not None:
+            if isinstance(value, list):  # two or more ids: several controls, never a first-one-wins
+                _refuse("one_target_only")
             return str(value)
     _refuse("device_not_loxone", device_id="")  # unreachable: the schema requires exactly one target
 
@@ -481,6 +490,26 @@ def _named_in_call(call: ServiceCall, entity: Entity) -> bool:
     return entity.entity_id in referenced.referenced
 
 
+def _a_named_entity_cannot(call: ServiceCall, entity: Entity, supported: Callable[[LoxoneJalousieCover], bool]) -> bool:
+    """Whether another entity the caller named cannot do the action.
+
+    Home Assistant's ``required_features`` check refuses a named entity before
+    any entity runs; the per-entity handlers run concurrently, so each one
+    checks the whole named set first and only the unfit entity raises.
+    """
+    referenced = target_helpers.async_extract_referenced_entity_ids(
+        call.hass, target_helpers.TargetSelection(call.data), expand_group=True
+    ).referenced
+    component = call.hass.data[COVER_DATA_COMPONENT]
+    for entity_id in referenced - {entity.entity_id}:
+        other = component.get_entity(entity_id)
+        if other is None:
+            continue
+        if not isinstance(other, LoxoneJalousieCover) or not supported(other):
+            return True
+    return False
+
+
 def _jalousie_action(
     service: str,
     method: str,
@@ -509,6 +538,8 @@ def _jalousie_action(
             return None
         if not supported(entity) and not _named_in_call(call, entity):
             return None
+        if supported(entity) and _a_named_entity_cannot(call, entity, supported):
+            return None  # that entity's own handler raises; nothing moves (``required_features`` semantics)
         await getattr(entity, method)()
         return None
 
@@ -524,7 +555,7 @@ _ONE_TARGET_MESSAGE = "exactly one of 'uuid', 'device_id', 'entity_id' or 'devic
 _ONE_ID_MESSAGE = "one id is required; several ids address several controls"
 
 
-def _one_id(value: Any) -> str:
+def _one_id(value: Any) -> str | list[str]:
     """Return the single id behind a target field: a string, or a one-element list.
 
     A YAML ``target:`` block delivers ids as lists (review F6); the actions
@@ -534,6 +565,8 @@ def _one_id(value: Any) -> str:
     """
     if isinstance(value, list) and len(value) == 1:
         value = value[0]
+    if isinstance(value, list) and value and all(isinstance(item, str) for item in value):
+        return value  # refused with a translated error when the target is resolved (``one_target_only``)
     if not isinstance(value, str):
         raise probatio.Invalid(_ONE_ID_MESSAGE)
     return value

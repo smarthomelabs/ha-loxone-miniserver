@@ -339,13 +339,14 @@ async def test_a_one_element_target_list_from_a_yaml_target_block_works(
 
     assert writes(loxone_harness) == [f"{BLIND}/stop"]
 
-    with pytest.raises(probatio.Invalid):
+    with pytest.raises(ServiceValidationError) as raised:
         await hass.services.async_call(
             "loxone_miniserver",
             "send_command",
             {"entity_id": [blind, entity_id_of(hass, Platform.COVER, SHUTTER)], "value": "stop"},
             blocking=True,
         )
+    assert raised.value.translation_key == "one_target_only"  # translated, never a raw schema error
     assert writes(loxone_harness) == [f"{BLIND}/stop"]
 
 
@@ -478,6 +479,11 @@ async def test_an_unknown_device_id_is_refused(
         pytest.param("a/%2e%2e/b", id="encoded-dot-dot"),
         pytest.param("a/%3Fx", id="encoded-query-char"),
         pytest.param("setTimer/1/2/0g1a/0", id="junk-id-argument"),
+        pytest.param("x/a%2F..%2F..%2Fsys", id="dot-dot-behind-escaped-slashes"),
+        pytest.param("x/a%2F.%2Fb", id="dot-behind-escaped-slashes"),
+        pytest.param("a/%252E%252E/b", id="double-escaped-dot-dot"),
+        pytest.param("getNodeValue/actual/1f2e;5O", id="junk-item-in-a-uuid-list"),
+        pytest.param("getNodeValue/actual/1f2e;", id="empty-item-in-a-uuid-list"),
     ],
 )
 async def test_a_malformed_value_is_refused_before_the_wire(
@@ -504,6 +510,11 @@ async def test_a_malformed_value_is_refused_before_the_wire(
         pytest.param("temp(100,4483)", id="temp"),
         pytest.param("getNodeValue/1/a;b", id="node-uuid-list"),
         pytest.param("setTimer/1/2/0f1a/0", id="uuid-shaped-argument"),
+        pytest.param("getNodeValue/actual/1f2e3d4c-0123-4567-ffff403fb0c34b9e", id="digit-starting-loxone-uuid"),
+        pytest.param(
+            "getNodeValue/actual/1f2e3d4c-0123-4567-ffff403fb0c34b9e;0a1b2c3d-0123-4567-ffff403fb0c34b9e",
+            id="two-loxone-uuids",
+        ),
         pytest.param("text/Pause%20%2F%20play%20now", id="library-escaped-text"),
         pytest.param("changeTo/ID12", id="scene-word"),
     ],

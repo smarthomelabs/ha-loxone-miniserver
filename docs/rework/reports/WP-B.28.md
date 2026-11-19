@@ -281,3 +281,18 @@ after the `inspect` switch with the result quoted in the table.
    whatever the caller; the entity services no longer reach them for
    implicit targets, but e.g. the select entity's own path is unchanged.
    Noted for B.8; no cover.py edit was in this package's scope.
+
+## Integrator fixes at merge
+
+Review round 2 (`~/github/wt/B.28/B.28-review-r2.md`, MERGE-WITH-FIXES) — fixed by the integrator:
+
+| Item | Change | Failing line before the fix |
+|---|---|---|
+| R1 | A `;`-separated argument is checked item by item, and a hex id may carry hyphens, so a digit-starting Loxone uuid (`getNodeValue/actual/1f2e3d4c-0123-4567-ffff403fb0c34b9e`) passes. | `FAILED tests/services/test_send_command.py::test_a_documented_command_shape_passes_the_validator[digit-starting-loxone-uuid]` |
+| R2 | The dot-segment rule also runs on the percent-decoded path (`x/a%2F..%2F..%2Fsys`), and `%25` may not be escaped (`%252E%252E`). | `FAILED …::test_a_malformed_value_is_refused_before_the_wire[dot-dot-behind-escaped-slashes]`, `…[double-escaped-dot-dot]` |
+| R3 | A named list with a cover that cannot do the action moves nothing: each handler checks the whole named set first; only the unfit entity raises. | `FAILED tests/services/test_entity_services.py::test_a_named_list_with_an_unfit_cover_moves_nothing[enable-with-a-gate]` |
+| R4 | The password wording says what is possible: the recorder can only exclude every action call (`call_service`), traces keep the call data. The owner item about `call_service` is corrected accordingly. | docs only |
+| R5 | Stale `say`/TTS prose in `docs/integration.md` and `media_player.py`, and the old `invalid_code` key in the `services.py` docstring. | docs only |
+| R6 | Two or more ids are refused with the translated `one_target_only`, not an untranslated schema error. | `FAILED tests/services/test_send_command.py::test_a_one_element_target_list_from_a_yaml_target_block_works` |
+
+Left as is: R7 (C.6 card amendment, owner item 3) and R8 (redundant `all` branch; `inf`/`nan` text arguments refused).
