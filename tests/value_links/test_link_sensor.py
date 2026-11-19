@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.value_links import (
     RESULT_CONFIRMED,
@@ -183,7 +184,7 @@ async def test_removing_the_link_removes_its_sensor_and_stops_the_sending(
     link = await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
     entity_id = await enable_sensor(hass, mock_config_entry, entity_registry, SLIDER, link.subentry_id)
     await wait_until(lambda: shown(hass, entity_id, "21.5"))
-    sent_before = write_actions(loxone_harness, SLIDER)  # the setup send plus the enable-reload's own
+    assert "21.5" in write_actions(loxone_harness, SLIDER)  # the delivery sentinel for the window below
 
     stored = hass.config_entries.async_get_entry(mock_config_entry.entry_id)
     assert stored is not None
@@ -195,9 +196,14 @@ async def test_removing_the_link_removes_its_sensor_and_stops_the_sending(
     )
 
     await set_value(hass, SOURCE, 30)
-    await hass.async_block_till_done()
 
-    assert write_actions(loxone_harness, SLIDER) == sent_before
+    # Absence is only shown with a window: the registry wait above is already
+    # satisfied by async_remove_subentry itself, and a live link reaches the
+    # socket within milliseconds — nothing here after half a second means the
+    # removed link's listener is really gone (review: the bare block kept this
+    # test green with the reload deleted).
+    with pytest.raises(TimeoutError):
+        await wait_until(lambda: "30" in write_actions(loxone_harness, SLIDER), within=0.5)
 
 
 # ------------------------------------------------------------------ assertions

@@ -24,6 +24,13 @@ from aioloxone import ConnectionState
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import value_links
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.value_links import (
+    CONF_MIN_INTERVAL,
+    CONF_OFFSET,
+    CONF_SCALE,
+    CONF_SOURCE_ENTITY,
+    CONF_TARGET_UUID,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
 from tests.helpers import wait_for_connection, wait_until
@@ -34,6 +41,8 @@ from tests.value_links.conftest import (
     LOCKED_SLIDER,
     LOCKED_SLIDER_LOCK,
     PUSHBUTTON,
+    ROCKER,
+    ROCKER_VALUE,
     SLIDER,
     SLIDER_VALUE,
     SOURCE,
@@ -334,6 +343,43 @@ async def test_a_pushbutton_link_sends_one_impulse_per_rising_edge(
     await set_boolean(hass, BOOLEAN_SOURCE, on=True)
 
     await wait_until(lambda: write_actions(loxone_harness, PUSHBUTTON) == ["pulse", "pulse"])
+
+
+async def test_a_reconfigured_link_stops_the_old_target_and_serves_the_new(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The card's promise for a reconfigure: the old target gets nothing more and the new one the value — true only
+    because the watcher reloads on stored *data* changes, not on added or removed ids alone.
+
+    The delivery proofs come first on both sides of the switch: the rocker
+    takes the current value at the restart, then a source change reaches it;
+    only after those is the slider's silence asked for, windowed.
+    """
+    loxone_harness.echo(SLIDER, None, SLIDER_VALUE, None)
+    loxone_harness.echo(ROCKER, None, ROCKER_VALUE, None)  # fast read-backs on both targets
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    link = await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+    step = await mock_config_entry.start_subentry_reconfigure_flow(hass, link.subentry_id)
+    step = await hass.config_entries.subentries.async_configure(step["flow_id"], {CONF_SOURCE_ENTITY: SOURCE})
+    step = await hass.config_entries.subentries.async_configure(step["flow_id"], {CONF_TARGET_UUID: ROCKER})
+    result = await hass.config_entries.subentries.async_configure(
+        step["flow_id"], {CONF_SCALE: 1.0, CONF_OFFSET: 0.0, CONF_MIN_INTERVAL: 0.0}
+    )
+    assert result["reason"] == "reconfigure_successful"
+
+    # restarted on the new target: the source's 21.37 clamps to the rocker's own max,
+    await wait_until(lambda: write_actions(loxone_harness, ROCKER) == ["10"])  # its -10..10 range
+    await set_value(hass, SOURCE, 3)
+    await wait_until(lambda: write_actions(loxone_harness, ROCKER) == ["10", "3"])
+
+    with pytest.raises(TimeoutError):  # the old target's listener is gone, not just renamed
+        await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "3"], within=0.5)
 
 
 async def test_a_pushbutton_link_sends_nothing_when_the_source_is_already_on(
