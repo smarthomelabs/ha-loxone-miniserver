@@ -42,7 +42,8 @@ from homeassistant.components.weather import (
     DOMAIN as WEATHER_DOMAIN,
 )
 from homeassistant.components.weather.const import DATA_COMPONENT as WEATHER_COMPONENT
-from homeassistant.const import STATE_UNKNOWN, Platform
+from homeassistant.const import EVENT_STATE_REPORTED, STATE_UNKNOWN, Platform
+from homeassistant.core import Event, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
@@ -50,6 +51,8 @@ from tests.conftest import FAKE_SERIAL
 from tests.helpers import wait_for_connection, wait_until
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
     from homeassistant.core import HomeAssistant, State
     from pytest_homeassistant.common import MockConfigEntry
@@ -199,6 +202,13 @@ async def test_entity_appears_from_the_section_on_the_hub(
     assert _state(hass).state == STATE_UNKNOWN, "unknown until the first pushed table (§2)"
 
 
+# The ``not serial`` arm of ``extra_entities`` is deliberately untested: an
+# empty-probe-serial fake never reaches platform setup at all (the entry stops at
+# ConfigEntryNotReady — "Could not connect to the Miniserver"), so the arm has no
+# externally observable behaviour to pin. It stays as the last guard before an id
+# detached from any Miniserver; the report says so instead of testing internals.
+
+
 # ------------------------------------------------------------- §2 first table, streams
 
 
@@ -323,6 +333,64 @@ async def test_table_on_an_unrelated_uuid_changes_nothing(
     assert _state(hass).state == ATTR_CONDITION_SUNNY
 
 
+async def test_the_same_actual_table_twice_writes_the_state_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The same ``actual`` table arriving again is no change (§2: a *new* table
+    replaces the previous one — an identical one writes nothing, not even a
+    ``state_reported``). The different table pushed after the duplicate is the
+    barrier: the socket is ordered, so once its temperature is visible the
+    duplicate has been processed too."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    table = _table(ACTUAL_UUID, _entry(STAMP, temperature=21.3))
+    loxone_harness.push_weather(table)
+    await wait_until(lambda: _state(hass).attributes.get("temperature") == 21.3)
+    reported: list[Event[Any]] = []
+
+    @callback
+    def mine(data: Mapping[str, Any]) -> bool:
+        return bool(data["entity_id"] == _entity_id(hass))
+
+    @callback
+    def record(event: Event[Any]) -> None:
+        reported.append(event)
+
+    # only state_reported is watched: a *changed* write is the barrier's own job
+    hass.bus.async_listen(EVENT_STATE_REPORTED, record, event_filter=mine)
+
+    loxone_harness.push_weather(table)  # byte-identical record: nothing to write (§2)
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP + HOUR, temperature=9.9)))
+    await wait_until(lambda: _state(hass).attributes.get("temperature") == 9.9)
+    await hass.async_block_till_done()
+
+    assert reported == [], "the duplicate table wrote no state at all"
+
+
+async def test_an_empty_actual_table_returns_the_reading_to_unknown(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A table with zero entries still replaces the previous one wholesale (§2): the
+    values of the dropped table are not kept, the entity is unknown again and the
+    §4 attributes disappear with the entry they belong to."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=21.3)))
+    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID))  # an identifier-7 record with entry count 0
+    await wait_until(lambda: _state(hass).state == STATE_UNKNOWN)
+    state = _state(hass)
+    assert "temperature" not in state.attributes, "no entry, no current values (§2)"
+    assert "weather_type" not in state.attributes
+    assert "last_update" not in state.attributes
+    assert "solar_radiation" not in state.attributes
+
+
 # --------------------------------------------------------------------- §3 condition
 
 
@@ -372,8 +440,9 @@ async def test_unmapped_units_publish_no_value(  # noqa: PLR0913 - a second fake
     loxapp3_with: Loxapp3With,
 ) -> None:
     """A wind-speed or pressure format whose token the shared rules do not name
-    publishes no value for that quantity (§3): Home Assistant would read a bare
-    number in the dashboard's own unit — a unit nobody read off the section."""
+    publishes no value for that quantity — in the current state and in every
+    forecast row (§3): Home Assistant would read a bare number in the
+    dashboard's own unit — a unit nobody read off the section."""
     document = _document(loxapp3_with)
     document["weatherServer"]["format"]["windSpeed"] = "%.0f"
     document["weatherServer"]["format"]["barometricPressure"] = "%.0f"
@@ -386,12 +455,48 @@ async def test_unmapped_units_publish_no_value(  # noqa: PLR0913 - a second fake
             _entry(STAMP, temperature=1.5, relative_humidity=40, wind_speed=12.0, barometric_pressure=1013.0),
         )
     )
+    harness.push_weather(
+        _table(FORECAST_UUID, _entry(STAMP, temperature=1.5, wind_speed=12.0, barometric_pressure=1013.0))
+    )
     await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
     state = _state(hass)
     assert state.attributes["temperature"] == 1.5, "the recognised fields still land"
     assert state.attributes["humidity"] == 40
     assert "wind_speed" not in state.attributes
     assert "pressure" not in state.attributes
+
+    rows = await _rows_until(hass, bool)
+    assert rows[0]["temperature"] == 1.5, "the forecast carries the recognised fields too"
+    assert "wind_speed" not in rows[0], "a forecast row publishes wind only with the section's unit (§3)"
+    assert "pressure" not in rows[0], "a forecast row publishes pressure only with the section's unit (§3)"
+
+
+async def test_absent_pressure_format_publishes_no_pressure(  # noqa: PLR0913 - a second fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The section may simply not carry a ``barometricPressure`` format at all: no
+    format, no unit, no value (§3) — the wind keeps its own unit and keeps working,
+    so the absent format is handled on its own and not by the wind guard."""
+    document = _document(loxapp3_with)
+    del document["weatherServer"]["format"]["barometricPressure"]
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    await setup_integration(hass, loxone_entry_factory(harness), platforms=[Platform.WEATHER])
+
+    harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, wind_speed=12.0, barometric_pressure=1013.0)))
+    harness.push_weather(_table(FORECAST_UUID, _entry(STAMP, wind_speed=12.0, barometric_pressure=1013.0)))
+    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
+    state = _state(hass)
+    assert "pressure" not in state.attributes, "an absent format names no unit (§3)"
+    assert state.attributes["wind_speed"] == 12.0, "the other quantity is unaffected"
+
+    rows = await _rows_until(hass, bool)
+    assert "pressure" not in rows[0]
+    assert rows[0]["wind_speed"] == 12.0
 
 
 @pytest.mark.parametrize(
@@ -513,6 +618,37 @@ async def test_new_forecast_replaces_the_old_one_and_pushes_listeners(
         assert [row["temperature"] for row in received[-1]] == [99.9, 99.8], (
             "the new table replaces the old wholesale — no merged or stale rows (§2)"
         )
+    finally:
+        unsubscribe()
+
+
+async def test_the_same_forecast_table_twice_pushes_the_listeners_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """An identical forecast table arriving again is no new table (§2): the listeners
+    are not pushed for it — a card would redraw the same rows for nothing. The
+    different table pushed after the duplicate is the barrier: once its rows are
+    the last ones received, the duplicate has been processed too."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    entity = hass.data[WEATHER_COMPONENT].get_entity(_entity_id(hass))
+    assert entity is not None
+
+    received: list[Any] = []
+    unsubscribe = entity.async_subscribe_forecast("hourly", received.append)
+    try:
+        table = _table(FORECAST_UUID, _entry(STAMP, temperature=10.0))
+        loxone_harness.push_weather(table)
+        await wait_until(lambda: any(rows for rows in received))
+
+        loxone_harness.push_weather(table)  # byte-identical record: nothing to push (§2)
+        loxone_harness.push_weather(_table(FORECAST_UUID, _entry(STAMP, temperature=99.9)))
+        await wait_until(lambda: bool(received) and [row["temperature"] for row in received[-1]] == [99.9])
+
+        pushes = [[row["temperature"] for row in rows] for rows in received if rows]
+        assert pushes == [[10.0], [99.9]], "the identical table pushed no rows a second time"
     finally:
         unsubscribe()
 
