@@ -66,7 +66,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import PERCENTAGE, EntityCategory, Platform, UnitOfEnergy, UnitOfPower
 
 from . import unique_ids
-from .registry import ControlSchema
+from .registry import ControlSchema, nothing_built
 from .units import SensorFormat, unit_row
 
 if TYPE_CHECKING:
@@ -420,7 +420,7 @@ def _nothing_built(kit: _Kit, control_type: str, key: str) -> ControlSchema:
         platform=Platform.SENSOR,
         description=kit.description(key=key),
         entity_cls=kit.entity,
-        exclude=lambda _control, _parent: True,
+        exclude=nothing_built,
     )
 
 

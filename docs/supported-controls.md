@@ -5,8 +5,8 @@
 
 Every control type the library registers, and what this integration makes of
 it. The page is generated from the registry, so it cannot drift from the code:
-of the **56** library control types, **43** build
-entities and **13** are unsupported.
+of the **56** library control types, **47** build
+entities and **9** are unsupported.
 
 A control whose type string the library does not register at all — a block
 newer than this integration — is treated exactly like an unsupported type
@@ -25,12 +25,15 @@ silently.
 | `ClimateController` | sensor | (main entity) | 0.1.0 | - | - |
 | `ClimateControllerUS` | sensor | (main entity) | 0.1.0 | - | - |
 | `ColorPickerV2` | light | (main entity) | 0.1.0 | - | - |
+| `Daytimer` | climate | (main entity) | 0.1.0 | - | - |
 | `Dimmer` | light | (main entity) | 0.1.0 | - | - |
 | `EIBDimmer` | light | (main entity) | 0.1.0 | - | - |
 | `EnergyFlowMonitor` | sensor | (main entity) | 0.1.0 | - | - |
 | `EnergyManager` | sensor | (main entity) | 0.1.0 | - | - |
 | `EnergyManager2` | sensor | `grid_power`, `provided_power`, `consumed_power`, `state_of_charge`, `minimum_state_of_charge`, `maximum_power` | 0.1.0 | - | - |
 | `Gate` | cover | (main entity) | 0.1.0 | - | - |
+| `IRCDaytimer` | climate | (main entity) | 0.1.0 | - | - |
+| `IRCV2Daytimer` | climate | (main entity) | 0.1.0 | - | - |
 | `IRoomController` | climate | (main entity) | 0.1.0 | - | - |
 | `IRoomControllerV2` | climate, sensor, switch | `room_controller`, `comfort_temperature`, `comfort_temperature_cool`, `override_reason`, `comfort_override` | 0.1.0 | - | - |
 | `InfoOnlyAnalog` | sensor | (main entity) | 0.1.0 | - | - |
@@ -43,6 +46,7 @@ silently.
 | `LightsceneRGB` | light, select | (main entity), `scene` | 0.1.0 | - | - |
 | `Meter` | sensor | `actual`, `total`, `total_neg`, `level`, `total_day`, `total_week`, `total_month`, `total_year`, `total_neg_day`, `total_neg_week`, `total_neg_month`, `total_neg_year` | 0.1.0 | - | - |
 | `NfcCodeTouch` | event, sensor | `access`, (main entity), `code_date`, `history_date`, `device_state` | 0.1.0 | - | - |
+| `PoolDaytimer` | climate | (main entity) | 0.1.0 | - | - |
 | `PowerUnit` | sensor | `output_power`, `charge_power_1`, `charge_power_2`, `charge_power_3`, `charge_power_4`, `charge_power_5`, `charge_power_6`, `charge_power_7`, `battery`, `supply_time_remaining` | 0.1.0 | - | - |
 | `PresenceDetector` | binary_sensor, sensor | (main entity), `illuminance`, `noise` | 0.1.0 | - | - |
 | `Pushbutton` | button, event | (main entity), `press` | 0.1.0 | - | - |
@@ -81,12 +85,8 @@ type" request. Selective import (Configuration → this integration →
 | `CentralJalousie` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
 | `CentralLightController` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
 | `CentralWindow` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
-| `Daytimer` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
-| `IRCDaytimer` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
-| `IRCV2Daytimer` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
 | `LoadManager` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
 | `PVProductionForecast` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
-| `PoolDaytimer` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
 | `SpotPriceOptimizer` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
 | `WallboxManager` | sensor (diagnostic, off by default) | `unsupported_control` | 0.1.0 | - | - |
 

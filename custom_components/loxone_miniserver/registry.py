@@ -134,6 +134,21 @@ def parent_of(control: Control, structure: Structure) -> Control | None:
     return None if control.parent is None else structure.all_controls.get(control.parent)
 
 
+def nothing_built(_control: Control | None, _parent: Control | None) -> bool:
+    """Tell a supported block from an unknown one: the one ``exclude`` that never builds.
+
+    Rows for such types apply and exclude (the third answer of the module
+    docstring): ``EnergyManager`` and ``EnergyFlowMonitor`` in ``energy.py``
+    (``sensor.md`` §2), the daytimer family in ``climate.py`` (``climate.md``
+    intro: "Daytimer sub-controls create no entity … A standalone daytimer block
+    contributes no entity in 1.0 either"). The type stays **known**: no
+    ``-unsupported`` sensor and no Unsupported row on the generated page. That
+    page recognises *this function* (by identity) to render such a row
+    "(none in 1.0)" and count its type separately (``scripts/gen_supported.py``).
+    """
+    return True
+
+
 def all_schemas() -> tuple[ControlSchema, ...]:
     """Every row of every platform module's ``SCHEMAS``, in platform order, each once.
 
