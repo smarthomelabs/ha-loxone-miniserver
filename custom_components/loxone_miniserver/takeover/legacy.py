@@ -16,6 +16,7 @@ byte for byte); the classification table is R8 §2.3 "Detect and classify".
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, fields
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
@@ -35,6 +36,8 @@ if TYPE_CHECKING:
 
     from homeassistant.config_entries import ConfigEntry, ConfigEntryDisabler, ConfigEntryState
     from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
 
 #: The legacy domain. The **only** place its name is spelled as a string in
 #: this integration (WP-C.1); every other module, C.2-C.9 and the tests
@@ -185,7 +188,8 @@ def _credentials(source: Mapping[str, Any]) -> tuple[str, int, str, str, bool]:
     missing host or credential reads as the empty string — the v4/v5 split is
     decided by the caller, which passes the mapping its variant stores them in.
     A port that is not an integer raises: refusing to guess is safer than
-    connecting somewhere unintended later.
+    connecting somewhere unintended later; :func:`read_legacy_entries` turns
+    that raise into a skip of this one entry.
     """
     return (
         str(source.get(CONF_HOST, "")),
@@ -237,6 +241,11 @@ def read_legacy_entries(hass: HomeAssistant) -> list[LegacyEntry]:
     one device with legacy model ``Miniserver``, §2), else ``None`` — C.2
     reads it on connect at ``takeover_confirm``
     (R8 §2.3). Token keys are never read (:data:`LEGACY_TOKEN_KEYS`).
+
+    One unreadable entry (a stored port that is not an integer) is skipped
+    with a warning naming the entry by id only — no credentials — and the
+    remaining entries are still read, so one broken install cannot hide a
+    healthy one from the takeover menu.
     """
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
@@ -244,7 +253,15 @@ def read_legacy_entries(hass: HomeAssistant) -> list[LegacyEntry]:
     for entry in hass.config_entries.async_entries(LEGACY_DOMAIN):
         variant = classify(entry, ent_reg, dev_reg)
         source = entry.data if variant is Variant.LEGACY_V5 else entry.options
-        host, port, username, password, verify_ssl = _credentials(source)
+        try:
+            host, port, username, password, verify_ssl = _credentials(source)
+        except ValueError as err:  # a malformed stored value, never guessed
+            _LOGGER.warning(
+                "Skipping legacy entry %s: its stored connection data is unreadable (%s)",
+                entry.entry_id,
+                err,
+            )
+            continue
         serial = entry.unique_id or _serial_from_device(entry, dev_reg)
         entries.append(
             LegacyEntry(

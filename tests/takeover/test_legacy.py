@@ -9,6 +9,7 @@ token and password guarantees with hand-made entries.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -364,13 +365,35 @@ async def test_read_entry_without_a_stored_port_uses_the_spec_default(
     assert read.port == DEFAULT_LEGACY_PORT
 
 
-async def test_read_entry_with_a_junk_port_raises_instead_of_guessing(
-    hass: HomeAssistant, device_registry: dr.DeviceRegistry, entity_registry: er.EntityRegistry
+async def test_read_entry_with_a_junk_port_is_skipped_with_a_reason(
+    caplog: pytest.LogCaptureFixture,
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
 ) -> None:
-    """A port that is not an integer is refused loudly, never connected to blindly."""
-    _add_legacy_entry(hass, version=4, options={**CREDENTIALS, "port": "not-a-port"})
-    with pytest.raises(ValueError, match="invalid literal for int"):
-        read_legacy_entries(hass)
+    """A port that is not an integer is never guessed: the entry is refused, by name."""
+    entry = _add_legacy_entry(hass, version=4, options={**CREDENTIALS, "port": "not-a-port"})
+    assert read_legacy_entries(hass) == []
+    warnings = [record.message for record in caplog.get_records("call") if record.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+    assert entry.entry_id in warnings[0]
+    # the reason names the entry and its stored port, never its credentials
+    assert PASSWORD not in warnings[0]
+    assert HOST not in warnings[0]
+
+
+async def test_read_skips_only_the_malformed_entry(
+    caplog: pytest.LogCaptureFixture,
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """One broken install must not hide the healthy one (review 3): the menu still lists it."""
+    good = _add_legacy_entry(hass, version=5, data=dict(CREDENTIALS), unique_id="504F94000001")
+    _add_legacy_entry(hass, version=5, data={**CREDENTIALS, "port": "not-a-port"}, unique_id="504F94000002")
+    (read,) = read_legacy_entries(hass)
+    assert read.entry_id == good.entry_id
+    assert read.serial == "504F94000001"
 
 
 async def test_read_entry_without_verify_ssl_defaults_to_validating(
