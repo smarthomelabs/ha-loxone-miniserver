@@ -208,7 +208,12 @@ def test_the_snippet_is_shape_only_and_carries_no_project_text(structure: Struct
 
 
 async def test_the_snippet_goes_through_the_library_hook(monkeypatch: pytest.MonkeyPatch, structure: Structure) -> None:
-    """The redaction is the library's one rule set: no local list exists on this side."""
+    """The payload still passes the library hook (its backstop for marked fields).
+
+    The *shape reduction itself* is this module's own local redaction (module
+    docstring, review round 2); the spy proves the hook runs over the finished
+    payload on the way out.
+    """
     calls: list[object] = []
     real = unsupported.redacted_payload
 
@@ -225,6 +230,40 @@ async def test_the_snippet_goes_through_the_library_hook(monkeypatch: pytest.Mon
         "state_names": ["level"],
         "detail_shape": {"empty": "null", "flag": "bool", "label": "str"},
     }
+
+
+def test_details_keys_that_are_not_schema_keys_never_reach_the_snippet() -> None:
+    """Review 4: a details tree keyed by a uuid or by project text leaks neither.
+
+    Card goal 2 / security row: the snippet must not leak "names, rooms, uuids,
+    serial, users" — so ``_detail_shape`` keeps only schema-shaped keys
+    (``_SCHEMA_KEY``: ASCII identifier, camelCase or snake_case) and replaces
+    every other key with the fixed placeholder.
+    """
+    document = {
+        "controls": {
+            MACHINE: {
+                "name": "Future Thing",
+                "type": "MyFutureType",
+                "uuidAction": MACHINE,
+                "states": {},
+                "details": {
+                    "0f1e2d3c-1234-5678-9abcdef01234": {"text": "Kitchen"},
+                    "Living Room": 1,
+                    "ünbekannt": True,
+                    "maxTemp": 50,
+                },
+            }
+        }
+    }
+    parsed = parse_structure(json.dumps(document).encode())
+    snippet = unsupported.structure_snippet(parsed.all_controls[MACHINE])
+
+    for leaked in ("0f1e2d3c", "9abcdef01234", "Living Room", "ünbekannt", "Kitchen"):
+        assert leaked not in snippet, leaked
+    shape = json.loads(snippet)["detail_shape"]
+    assert shape["maxTemp"] == "number"
+    assert shape["<key>"] in ("number", "bool", {"text": "str"})  # the three stand-ins collapsed to one
 
 
 def test_the_type_level_rule_excludes_supported_types_the_plan_flags() -> None:

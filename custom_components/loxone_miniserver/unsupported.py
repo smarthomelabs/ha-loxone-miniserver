@@ -22,10 +22,16 @@ The only user-facing trace **today** is **one debug log line per type**:
 section** — per type the control count, its state names and a copyable **redacted
 structure snippet** (:func:`structure_snippet`). WP-B.29 owns the diagnostics export
 and will call this function and embed the section; until it ships the section is
-consumed by the tests only. The snippet carries **shape only** — type, state names
-and, per details key, the JSON value type — and passes through the library's one
-redaction rule set (``aioloxone.redaction``, CG-G10-9/CG-F12-9) on the way out;
-this module keeps no redaction list of its own.
+consumed by the tests only. The snippet's redaction is the **shape reduction
+itself, done here (local redaction)**: every value becomes its JSON type name, and
+only schema-shaped details keys survive — uuid-, space-, symbol- and digit-shaped
+keys collapse to a fixed ``<key>`` stand-in (card: "details keys and value types, no
+names, rooms, uuids or values beyond enums"). The finished payload then also passes
+through the library's one redaction rule set (``aioloxone.redaction``,
+CG-G10-9/CG-F12-9) as a **backstop** for marked personal fields; that hook refuses a
+raw whole ``details`` block (CG-G10-6 rule 3), which is exactly why the reduced shape
+travels under ``detail_shape`` — a shape map, not the refused raw block, and no raw
+details is ever handed to the hook.
 
 Like ``value_links.py`` (its ``SCHEMAS`` note), **no registry row is added**: a row is
 chosen by control type, and "unsupported" is exactly *no* row for the type — a row
@@ -41,6 +47,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
@@ -148,14 +155,30 @@ class UnsupportedControlSensor(LoxoneEntity, SensorEntity):
         return value
 
 
+_SCHEMA_KEY: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
+#: The fixed stand-in for one details key that is not schema-shaped.
+OTHER_KEY: Final = "<key>"
+
+
 def _detail_shape(value: object) -> Any:
     """Return the JSON *type* of ``value``, recursively — never the value itself.
 
-    Installers' texts and numbers cannot be told apart from enum tokens at this layer,
-    so no value survives the snippet at all; every leaf is a type name.
+    Installers' texts and numbers cannot be told apart from enum tokens at this
+    layer, so no value survives the snippet at all; every leaf is a type name.
+    Keys are redacted by the same care: only schema-shaped ones survive — ASCII
+    identifier, camelCase or snake_case (``_SCHEMA_KEY``); uuid-shaped, spaced,
+    non-ASCII or over-long keys are project or machine text, never a documented
+    field name, and collapse to the fixed ``<key>`` stand-in (card: the snippet
+    carries "state names, details keys and value types, no names, rooms, uuids
+    or values beyond enums"; its security row: "must not leak names, rooms,
+    uuids, serial, users"). Purely numeric keys stand in too: they are output
+    indices or option ids whose numbering is itself project data, not a field.
     """
     if isinstance(value, Mapping):
-        return {str(key): _detail_shape(item) for key, item in value.items()}
+        return {
+            (key_text if (key_text := str(key)) and _SCHEMA_KEY.fullmatch(key_text) else OTHER_KEY): _detail_shape(item)
+            for key, item in value.items()
+        }
     if isinstance(value, (list, tuple)):
         return [_detail_shape(item) for item in value[:1]]
     if value is None:
@@ -171,13 +194,15 @@ def structure_snippet(control: Control) -> str:
     """Return a copyable, redacted **shape-only** description of one control.
 
     JSON with the type string, the sorted state names and the details tree reduced to
-    value types — no names, rooms, uuids, serials or values (card goal 2: this is what
-    the user will paste out of the diagnostics export into a "new control type" issue).
-    The payload passes through the library's one redaction rule set
-    (``aioloxone.redaction``, the CG-F12-9 gate), which is the only
-    redactor this module knows; ``redacted_payload`` drops any field the library marks
-    and refuses raw blocks by name, so the shape keys avoid the reserved ``details``
-    name and carry the same content under ``detail_shape``.
+    value types. The reduction is this module's **local redaction** (module docstring):
+    no value ever survives and only schema-shaped details keys do (:func:`_detail_shape`),
+    so no name, room, uuid, serial or value can ride out (card goal 2: this is what the
+    user will paste out of the diagnostics export into a "new control type" issue). The
+    finished payload then passes the library's one redaction rule set
+    (``aioloxone.redaction``, the CG-F12-9 gate) as a **backstop**: it replaces marked
+    personal fields and refuses a raw whole ``details`` block (CG-G10-6 rule 3) — which
+    is why the shape sits under ``detail_shape``: a shape map is this content, not the
+    refused raw block, and no raw details is ever handed over.
     """
     shape: dict[str, Any] = {
         "type": control.type,
