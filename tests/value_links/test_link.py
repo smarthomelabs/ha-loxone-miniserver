@@ -515,6 +515,45 @@ async def test_a_text_link_sends_the_text_cut_to_the_blocks_limit(
     await wait_until(lambda: write_actions(loxone_harness, TEXT) == ["abcdefghijkl"])
 
 
+async def test_a_disconnected_link_sends_nothing_and_says_nothing_about_it(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The connected guard in ``_pump``: a source change while the socket is down neither reaches the wire nor is
+    attempted and lost — the first case a plain send-on-change already hides, the second visible as a ``failed`` record
+    and a "did not go through" debug line the guard makes impossible.
+
+    ``REFUSE_CONNECTIONS`` aborts the first reconnect attempt, so the absence window of a change made right after the
+    drop cannot be raced by a session that came back: the earliest pass after it is a full second later. The reconnect
+    then resends the wanted value exactly once.
+    """
+    loxone_harness.echo(SLIDER, None, SLIDER_VALUE, None)  # fast read-backs (see ``test_a_change...``)
+    caplog.set_level(logging.DEBUG, logger=MODULE_LOGGER)
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    await load_link(hass, mock_config_entry, setup_integration, min_interval=0)
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])  # the sentinel: the link does send
+
+    loxone_harness.inject(Fault.REFUSE_CONNECTIONS)
+    loxone_harness.inject(Fault.DROP_TCP)
+    runtime = mock_config_entry.runtime_data
+    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+
+    await set_value(hass, SOURCE, 22)
+
+    with pytest.raises(TimeoutError):  # nothing went out while the entry was disconnected
+        await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "22"], within=0.5)
+    assert logged(caplog, "did not go through") == []  # and nothing was attempted and lost either
+
+    loxone_harness.clear_faults()  # the refused first pass spent the fault or it dies here; the next pass is through
+    await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
+
+    await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5", "22"])  # the reconnect's one resend
+
+
 async def test_the_current_value_goes_out_again_after_a_reconnect(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
