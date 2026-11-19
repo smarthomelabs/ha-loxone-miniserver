@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
 from custom_components.loxone_miniserver.registry import ControlSchema, all_schemas
 
 if TYPE_CHECKING:
@@ -96,12 +97,27 @@ def test_a_registry_row_moves_its_type_from_unsupported_to_supported() -> None:
     assert probe not in supported
 
 
-def test_a_hand_edit_of_the_page_is_detected() -> None:
-    """The exact non-vacuity proof for the committed-page test: one added word fails it."""
+def test_the_check_command_fails_on_a_tampered_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review 7: the generator's own ``--check`` — the committed page passes, one added word fails.
+
+    The old test only compared two different strings (a tautology, review round 2);
+    this exercises the check branch the way CI calls it, and the committed-page test
+    above stays the guard that a stale page must pass through ``--check``.
+    """
     committed = generator.PAGE.read_text(encoding="utf-8")
     tampered = committed.replace("\n## Unsupported", "\n## Unsupported (hand edit)\n", 1)
     assert tampered != committed, "the tamper did not change anything: the proof would be vacuous"
-    assert tampered != generator.render(), "tampering the page must not equal the fresh render"
+
+    copy = tmp_path / "supported-controls.md"
+    monkeypatch.setattr(generator, "PAGE", copy)
+    monkeypatch.setattr(generator, "ROOT", tmp_path)  # the check prints PAGE relative to ROOT
+    monkeypatch.setattr(sys, "argv", ["gen_supported.py", "--check"])
+    copy.write_text(committed, encoding="utf-8")
+    assert generator.main() == 0, capsys.readouterr().out
+    copy.write_text(tampered, encoding="utf-8")
+    assert generator.main() == 1
 
 
 def test_types_whose_rows_build_nothing_say_so_instead_of_main_entity() -> None:

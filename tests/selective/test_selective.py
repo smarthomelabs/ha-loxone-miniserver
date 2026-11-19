@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Final
 import pytest
 from aioloxone.structure import Structure, parse_structure
 from custom_components.loxone_miniserver import selective
-from custom_components.loxone_miniserver.const import CONF_EXCLUDED, DOMAIN
+from custom_components.loxone_miniserver.const import CONF_EXCLUDED, CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, DOMAIN
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
@@ -171,6 +171,29 @@ def test_a_sub_control_is_excluded_with_its_parents_room(loxapp3_with: Loxapp3Wi
     assert selective.control_excluded(excluded, circuit, controller) is True  # the parent's room
     assert selective.control_excluded(excluded, circuit, None) is False  # no parent in hand: own room only
     assert selective.control_excluded({}, circuit, controller) is False
+
+
+def test_the_preview_counts_what_this_entrys_options_build(loxapp3_with: Loxapp3With) -> None:
+    """Review 7: preview respects the entry's **other** options, not just the exclusion.
+
+    The WP-B.6 controller circuits build only while
+    ``generate_lightcontroller_subcontrols`` is on (B.4, default off). With the
+    option off the circuit rows count no entity and the Hallway row counts fewer;
+    switched on, each circuit is worth one. A preview that counted from the
+    option defaults instead of the entry's options would print the same numbers
+    in both worlds — and promise the owner entities this entry never builds.
+    """
+    parsed = parse_structure(json.dumps(loxapp3_with("B.6")).encode())
+    circuit = CONTROLLER + "/AI1"  # "Hall Spots", a circuit of the Hallway's controller
+
+    def entities(options: dict[str, object]) -> dict[tuple[str, str], int]:
+        return {(row.kind, row.key): row.entities for row in selective.preview(parsed, options=options)}
+
+    off = entities({CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: False})
+    on = entities({CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: True})
+    assert off[("control", circuit)] == 0
+    assert on[("control", circuit)] == 1
+    assert on[("room", HALLWAY)] == off[("room", HALLWAY)] + 2  # the controller's two circuits
 
 
 async def test_is_excluded_is_the_public_gate_for_the_loaded_entry(
