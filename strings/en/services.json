@@ -22,7 +22,7 @@
         },
         "device": {
           "name": "Device (deprecated field)",
-          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at device_id."
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at entity_id."
         },
         "value": {
           "name": "Command",
@@ -52,7 +52,7 @@
         },
         "device": {
           "name": "Device (deprecated field)",
-          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at device_id."
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at entity_id."
         },
         "value": {
           "name": "Command",

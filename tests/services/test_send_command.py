@@ -695,7 +695,7 @@ async def test_the_device_alias_works_and_raises_the_rename_repair(
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """The legacy ``device`` field still works and raises the repair pointing at ``device_id`` (Goal 5, §1)."""
+    """The legacy ``device`` field still works and raises the repair pointing at ``entity_id`` (Goal 5, §1)."""
     await set_up(hass, mock_config_entry, setup_integration)
     target = entity_id_of(hass, Platform.COVER, BLIND)
 
@@ -706,6 +706,10 @@ async def test_the_device_alias_works_and_raises_the_rename_repair(
     assert entry_issue is not None
     assert entry_issue.config_entry_id == mock_config_entry.entry_id
     assert entry_issue.translation_key == "legacy_field_device"
+    # The legacy field held an ENTITY id (§1: "device (an entity of integration loxone)"),
+    # so the rename points at entity_id — telling people to move an entity id into
+    # device_id sends them into the wrong selector (review F7).
+    assert entry_issue.translation_placeholders == {"new_field": "entity_id"}
 
 
 async def test_a_modern_call_raises_no_repair(

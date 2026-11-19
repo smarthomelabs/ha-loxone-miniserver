@@ -93,8 +93,9 @@ ATTR_COMMAND_CODE: Final = "code"
 
 #: Legacy field names accepted as aliases during the deprecation period
 #: (``services-and-events.md`` §1). ``uuid``, ``value`` and ``code`` are also
-#: the new spellings, so only ``device`` was renamed (to ``device_id``); using
-#: it raises the ``legacy_field_device`` repair pointing at the new name.
+#: the new spellings, so only ``device`` was renamed — to ``entity_id``,
+#: because the legacy field held an entity id; using it raises the
+#: ``legacy_field_device`` repair pointing at the new name.
 FIELD_DEVICE: Final = "device"
 FIELD_CONFIG_ENTRY_ID: Final = "config_entry_id"
 FIELD_UUID: Final = "uuid"
@@ -393,7 +394,11 @@ def _resolve_registry_target(hass: HomeAssistant, call: ServiceCall) -> tuple[Lo
 #: The renamed alias fields of the raw-command actions and the field each one
 #: is replaced by (``services-and-events.md`` §1: the rename carries a repair,
 #: the shim in C.6 owns the old *service* names, these fields belong here).
-_LEGACY_FIELD_RENAMES: Final = {FIELD_DEVICE: ATTR_DEVICE_ID}
+#: The legacy ``device`` field **held an entity id** ("``device`` (an entity of
+#: integration ``loxone``)"), so the repair points at ``entity_id``, not at
+#: ``device_id`` — an entity id typed into the device selector cannot even be
+#: shown there (review F7).
+_LEGACY_FIELD_RENAMES: Final = {FIELD_DEVICE: ATTR_ENTITY_ID}
 
 
 def _note_legacy_fields(hass: HomeAssistant, call: ServiceCall, entry: LoxoneConfigEntry) -> None:
