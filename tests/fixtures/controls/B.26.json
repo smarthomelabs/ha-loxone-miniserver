@@ -1,0 +1,41 @@
+{
+  "00000000-0000-0000-000000000000d801": {
+    "name": "Attic Sauna",
+    "type": "Sauna",
+    "uuidAction": "00000000-0000-0000-000000000000d801",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "mode": "auto",
+      "maxTemp": 110.0,
+      "limits": { "min": 5, "max": 110 },
+      "name": "sauna-hidden-label",
+      "history": [1, 2]
+    },
+    "states": { "temp": "00000000-0000-0000-000000000000d802", "active": "00000000-0000-0000-000000000000d803" }
+  },
+  "00000000-0000-0000-000000000000d811": {
+    "name": "Time Machine",
+    "type": "MyFutureType",
+    "uuidAction": "00000000-0000-0000-000000000000d811",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": { "flag": true, "empty": null, "label": "machine-hidden-label" },
+    "states": { "level": "00000000-0000-0000-000000000000d812" }
+  },
+  "00000000-0000-0000-000000000000d821": {
+    "name": "Hidden Helper",
+    "type": "",
+    "uuidAction": "00000000-0000-0000-000000000000d821",
+    "room": "00000000-0000-0000-0000000000000101",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": { "why": "do not visualise" },
+    "states": { "hidden": "00000000-0000-0000-000000000000d822" }
+  }
+}

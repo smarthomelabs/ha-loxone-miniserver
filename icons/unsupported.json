@@ -1,1 +1,7 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "unsupported_control": { "default": "mdi:help-box" }
+    }
+  }
+}
