@@ -239,10 +239,9 @@ async def test_every_customised_field_survives_the_boot(
 
     overridden = ent_reg.async_get(customise.OVERRIDDEN_ENTITY_ID)
     assert overridden is not None
-    assert overridden.options["sensor"]["unit_of_measurement"] == {
-        "custom_unit": customise.UNIT_OVERRIDE_CUSTOM_UNIT,
-        "enabled": True,
-    }
+    # the shape core 2026.11 reads: a plain unit string
+    # (sensor/entity.py, _custom_unit_or_undef: sensor_options[secondary_key] in VALID_UNITS)
+    assert overridden.options["sensor"]["unit_of_measurement"] == customise.UNIT_OVERRIDE
     assert overridden.options["conversation"]["should_expose"] is True
 
     exposed = ent_reg.async_get(customise.EXPOSED_ENTITY_ID)

@@ -229,6 +229,47 @@
         "entry_type": null,
         "has_composite_identifiers": false,
         "hw_version": null,
+        "id": "dev-temp",
+        "identifiers": [
+          [
+            "loxone",
+            "00000000-0000-0000-000000000000b001"
+          ]
+        ],
+        "labels": [],
+        "manufacturer": "Loxone",
+        "model": "Sensor analog",
+        "model_id": null,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "name": "Living Room Temperature",
+        "name_by_user": null,
+        "primary_config_entry": "legacy-v5",
+        "serial_number": null,
+        "split_at": null,
+        "sw_version": null,
+        "via_device_id": "hub-504F94000001"
+      },
+      {
+        "area_id": null,
+        "composite_device_id": null,
+        "composite_primary_config_entry": null,
+        "config_entries": [
+          "legacy-v5"
+        ],
+        "config_entries_subentries": {
+          "legacy-v5": [
+            null
+          ]
+        },
+        "config_entry_id": "legacy-v5",
+        "config_subentry_id": null,
+        "configuration_url": null,
+        "connections": [],
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "disabled_by": null,
+        "entry_type": null,
+        "has_composite_identifiers": false,
+        "hw_version": null,
         "id": "foreign-v5",
         "identifiers": [
           [

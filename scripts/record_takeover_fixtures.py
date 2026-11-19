@@ -81,6 +81,11 @@ UUID_NOTIFICATIONS = "00000000-0000-0000-0000000000000304"
 #: A uuid with no special role: the one entity two copied projects share
 #: (the ``two_miniservers`` deliberate collision).
 UUID_SHARED = "00000000-0000-0000-00000000000000aa"
+#: An analog information-only sensor with a temperature format (``Sensor
+#: analog`` device model and the ``<uuidAction>`` temperature row, spec SS2
+#: and SS3a); the target of the customise unit override, which only makes
+#: sense on a convertible device class.
+UUID_TEMP = "00000000-0000-0000-000000000000b001"
 
 #: Synthetic credential stand-ins (never a real password or token, §5).
 PASSWORD_PLACEHOLDER = "visualisation-placeholder"  # noqa: S105 - placeholder text, never a credential (spec SS5)
@@ -476,7 +481,7 @@ def upstream_v4() -> dict[str, Any]:
 
 
 def _v5_entities(entry_id: str, hub_id: str, devices: dict[str, str]) -> list[dict[str, Any]]:
-    """The v5 fixture house: window-contact parts, notifications, hub diagnostics.
+    """The v5 fixture house: window contacts, a temperature sensor, notifications, hub diagnostics.
 
     Every unique id is a frozen §3 shape; units and device classes follow the
     §3a legacy contract rows (window position ``enum``, traffic ``msg/min`` +
@@ -527,6 +532,15 @@ def _v5_entities(entry_id: str, hub_id: str, devices: dict[str, str]) -> list[di
             device_id=devices["contact"],
             original_name="Position",
             device_class="enum",
+        ),
+        entity(
+            entity_id="sensor.living_room_temperature",
+            unique_id=UUID_TEMP,
+            entry_id=entry_id,
+            device_id=devices["temp"],
+            original_name="Living Room Temperature",
+            unit_of_measurement="°C",
+            device_class="temperature",
         ),
         entity(
             entity_id="sensor.miniserver_notifications",
@@ -604,6 +618,15 @@ def _v5_devices(
             model="WindowMonitor",
             via_device_id=hub_id,
         ),
+        # an analog information-only sensor: legacy model "Sensor analog" (§2).
+        device(
+            device_id="dev-temp",
+            entry_id=entry_id,
+            identifiers=[["loxone", UUID_TEMP]],
+            name="Living Room Temperature",
+            model="Sensor analog",
+            via_device_id=hub_id,
+        ),
     ]
     return devices, {
         "hub": hub_id,
@@ -611,6 +634,7 @@ def _v5_devices(
         "dimmer2": "dev-dimmer-2",
         "intercom": "dev-intercom",
         "contact": "dev-contact",
+        "temp": "dev-temp",
     }
 
 

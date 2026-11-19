@@ -26,7 +26,7 @@ RENAMED_ENTITY_ID = "light.living_room_main_dimmer"
 RENAMED_ENTITY_NAME = "Living Room Main Dimmer"
 DISABLED_ENTITY_ID = "switch.intercom_mute"
 HIDDEN_ENTITY_ID = "binary_sensor.office_window"
-OVERRIDDEN_ENTITY_ID = "sensor.office_window_position"
+OVERRIDDEN_ENTITY_ID = "sensor.living_room_temperature"
 EXPOSED_ENTITY_ID = "sensor.miniserver_notifications"
 YAML_ENTITY_ID = "sensor.custom_loxone_value"
 ENTITY_AREA_ID = "living_room"
@@ -34,7 +34,8 @@ DEVICE_AREA_ID = "office"
 DEVICE_NAME_BY_USER = "Attic Window"
 ENTITY_LABELS = ["favorites"]
 ENTITY_ALIASES = ["main dimmer"]
-UNIT_OVERRIDE_CUSTOM_UNIT = "°F"
+#: The unit override, a plain unit string: the value shape core 2026.11 reads.
+UNIT_OVERRIDE = "°F"
 
 #: The customisable targets, by frozen unique id (§3).
 UUID_DIMMER2 = "00000000-0000-0000-0000000000004002"
@@ -42,6 +43,7 @@ UUID_MUTE = "00000000-0000-0000-0000000000007001/mute"
 UUID_CONTACT = "00000000-0000-0000-000000000000a611"
 UUID_NOTIFICATIONS = "00000000-0000-0000-0000000000000304"
 UUID_DIMMER1 = "00000000-0000-0000-0000000000004001"
+UUID_TEMP = "00000000-0000-0000-000000000000b001"
 
 
 def customise(storage: dict[str, Any]) -> dict[str, Any]:
@@ -66,9 +68,9 @@ def customise(storage: dict[str, Any]) -> dict[str, Any]:
         disabled["disabled_by"] = "user"
     if (hidden := entities.get(f"{UUID_CONTACT}-window")) is not None:
         hidden |= {"hidden_by": "user", "labels": list(ENTITY_LABELS)}
-    if (overridden := entities.get(f"{UUID_CONTACT}-state")) is not None:
+    if (overridden := entities.get(UUID_TEMP)) is not None:
         overridden["options"] = {
-            "sensor": {"unit_of_measurement": {"custom_unit": UNIT_OVERRIDE_CUSTOM_UNIT, "enabled": True}},
+            "sensor": {"unit_of_measurement": UNIT_OVERRIDE},
             "conversation": {"should_expose": True},
         }
     if (exposed := entities.get(UUID_NOTIFICATIONS)) is not None:
