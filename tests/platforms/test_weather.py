@@ -725,7 +725,10 @@ async def test_unavailable_while_down_and_reading_again_after_the_reconnect(
 ) -> None:
     """Availability is the entry's one connection signal (§2, ``foundation.md`` §3):
     the reading goes away with the connection rather than being shown as if it were
-    current, and a table pushed on the new connection updates the entity again."""
+    current. And ``foundation.md`` §3 says entities "become available again as their
+    values are re-pushed": after the reconnect the entity is available and *unknown*
+    — the pre-drop table is forgotten, nothing poses as current on the new connection
+    — until the Miniserver pushes a table again."""
     await _set_up(hass, mock_config_entry, setup_integration)
     runtime = mock_config_entry.runtime_data
     loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=21.3)))
@@ -736,9 +739,14 @@ async def test_unavailable_while_down_and_reading_again_after_the_reconnect(
     await wait_until(lambda: _state(hass).state == "unavailable")
 
     await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
-    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY, within=15)
+    await wait_until(lambda: _state(hass).state == STATE_UNKNOWN, within=15)
+    assert "temperature" not in _state(hass).attributes, (
+        "the pre-drop table is forgotten (§2, foundation.md §3): unknown until it is re-pushed"
+    )
+
     loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP + HOUR, temperature=22.0)))
     await wait_until(lambda: _state(hass).attributes.get("temperature") == 22.0)
+    assert _state(hass).state == ATTR_CONDITION_SUNNY
 
 
 # ------------------------------------------------------------------------ snapshot

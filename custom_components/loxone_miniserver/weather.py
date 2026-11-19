@@ -31,7 +31,12 @@ any other uuid changes nothing (§2).
 
 **Values are unknown until the first table and unavailable while the
 connection is down** (§2, ``foundation.md`` §3) — an entity that kept showing
-yesterday's temperature through a reconnect would lie about freshness. There is
+yesterday's temperature through a reconnect would lie about freshness. The
+tables are dropped on the drop itself: ``foundation.md`` §3 says entities
+"become available again as their values are re-pushed", and a weather table is
+re-pushed on the Miniserver's own cadence rather than on the reconnect, so
+after a reconnect the entity is available and unknown until the next table
+arrives. There is
 **no command** (§2): the weather service is configured in Loxone Config and the
 Miniserver pushes; nothing here polls and nothing sends.
 
@@ -353,9 +358,37 @@ class LoxoneWeather(WeatherEntity):
         )
 
     @callback
-    def _on_connection(self, _connected: bool) -> None:  # noqa: FBT001 - the dispatcher's positional payload
-        """Write the new availability: the entry's connection flipped (logged once by ``entry.py``)."""
+    def _on_connection(self, connected: bool) -> None:  # noqa: FBT001 - the dispatcher's positional payload
+        """Write the new availability: the entry's connection flipped (logged once by ``entry.py``).
+
+        Losing the connection also drops both tables: ``foundation.md`` §3 makes
+        entities "become available again as their values are re-pushed", and
+        ``weather.md`` §2 keeps yesterday's reading from posing as current — a
+        weather table is re-pushed on the Miniserver's own cadence, not on the
+        reconnect, so after a reconnect the entity is unknown until the next one.
+        """
+        if not connected:
+            self._forget_tables()
         self.async_write_ha_state()
+
+    def _forget_tables(self) -> None:
+        """Drop both tables and every value they set; a new table starts from scratch.
+
+        The identity (unique id, device, units) survives: only the readings go
+        back to the never-received state (§2), and the unchanged-table early
+        returns compare against *nothing*, so a table re-pushed after the
+        reconnect is applied even when it repeats the pre-drop one.
+        """
+        self._actual = None
+        self._forecast = None
+        self._attr_condition = None
+        self._attr_native_temperature = None
+        self._attr_native_apparent_temperature = None
+        self._attr_native_dew_point = None
+        self._attr_humidity = None
+        self._attr_native_pressure = None
+        self._attr_native_wind_speed = None
+        self._attr_wind_bearing = None
 
     @callback
     def _on_event(self, event: SessionEvent) -> None:
