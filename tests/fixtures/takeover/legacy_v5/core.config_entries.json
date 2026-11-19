@@ -1,0 +1,40 @@
+{
+  "data": {
+    "entries": [
+      {
+        "created_at": "2026-11-19T12:00:00+00:00",
+        "data": {
+          "hash_alg": "sha256",
+          "host": "miniserver-one.invalid",
+          "password": "visualisation-placeholder",
+          "port": 8080,
+          "token": "token-placeholder",
+          "unsecure_password": false,
+          "username": "test",
+          "valid_until": 1800000000,
+          "verify_ssl": true
+        },
+        "disabled_by": null,
+        "discovery_keys": {},
+        "domain": "loxone",
+        "entry_id": "legacy-v5",
+        "minor_version": 1,
+        "modified_at": "2026-11-19T12:00:00+00:00",
+        "options": {
+          "alarm_code_format": "text",
+          "generate_scenes": true
+        },
+        "pref_disable_new_entities": false,
+        "pref_disable_polling": false,
+        "source": "user",
+        "subentries": [],
+        "title": "PyLoxone (miniserver-one.invalid)",
+        "unique_id": "504F94000001",
+        "version": 5
+      }
+    ]
+  },
+  "key": "core.config_entries",
+  "minor_version": 5,
+  "version": 1
+}
