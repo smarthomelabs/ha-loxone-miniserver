@@ -206,6 +206,23 @@ answer would change. No diagnostics involvement, per the card.
    decision can be taken from the real project.
 6. **The library commit subject was rewrapped** (`testing:` → `test(testing):`)
    to keep the `type(scope):` rule; the amend changed only the subject.
+7. **The `foundation.md` §8 shared attributes are not on the weather entity — spec
+   conflict, spec-owner question, no code change.** `weather.md` §4: *"The eight
+   shared attributes of `foundation.md` §8 apply as everywhere, and the legacy
+   `platform`/`state_uuid` pair is not reproduced beyond that set."*
+   `foundation.md` §8's citable sentence: *"every entity carries `uuid`,
+   `device_type`, `state_uuid`, `room`, `category` (above) plus `locked`,
+   `locked_by`, `lock_reason` (§5 — every entity subscribes to `jLocked`, so
+   every entity carries them): those eight, no less."* The entity emits none of
+   them — and cannot honestly emit most: the weather service is no control, so
+   there is no action uuid, no control type, no room, no category and no
+   `jLocked` (§1); `state_uuid` alone could carry the `actual` stream. It
+   matches every other hub-level entity of this integration (`LoxoneHubSensor`,
+   `LoxoneNotificationEvent` carry none either), so this is a spec conflict
+   rather than a coding slip. **Spec-owner question:** should §8/§4 exempt
+   hub-level entities, or name the values each of the eight takes for one (e.g.
+   `state_uuid` = the `actual` stream, the rest empty)? Until answered the code
+   stays as delivered, and the docstring's attribute note says what is emitted.
 
 **Two items need an owner or spec-owner decision** (deviation 5's field-unit
 precedence question above, and the hub-entity shared-attribute conflict,

@@ -103,8 +103,13 @@ library's (:class:`~aioloxone.controls.weather.ForecastEntry`, whose
 platform never converts a timestamp, and ``last_update`` is published as the
 library delivered it (§2).
 
-Attributes beyond the shared ones are the three §4 names — ``last_update``,
-``weather_type``, ``solar_radiation`` — published as the table's own numbers.
+Attributes are the three §4 names — ``last_update``, ``weather_type``,
+``solar_radiation`` — published as the table's own numbers. The eight
+``foundation.md`` §8 shared attributes are **not** emitted: this service is no
+control, so ``uuid``/``device_type``/``room``/``category`` and the lock trio
+have no value here; that conflicts with §4's "apply as everywhere" and is
+filed as a spec-owner question (``WP-B.23`` report §5, deviation 7), with no
+code change until it is answered.
 ``solar_radiation`` is a bare number: the weather entity has no irradiance
 field, and with no field id→column table (§3) the unit the field type may
 carry cannot be bound to the table's value — "[D] the field carries W/m² when
