@@ -254,7 +254,10 @@ dropdown would show something the blind immediately stops reporting. A `Gate`
 or motorised `Window` is not a Jalousie and answers Home Assistant's own *"does
 not support this action"*; a Jalousie whose sun automation is not configured in
 Loxone Config, or without slats for a shade, answers with its own refusal —
-never a silent success.
+never a silent success. Covers the action cannot do are refused **only when
+you name them**: an automation over `all`, an area, a device or a label skips
+them silently and commands the Jalousies it did reach, exactly like Home
+Assistant's own cover actions skip a feature an entity does not have.
 
 ```yaml
 actions:

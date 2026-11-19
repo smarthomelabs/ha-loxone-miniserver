@@ -694,9 +694,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    Miniserver pushes. Three drive a Jalousie's sun automation as actions rather
    than as the dropdown a select entity cannot be when the move is one-shot:
    `enable_sun_automation`, `disable_sun_automation` and `quick_shade` (names
-   and targets kept from the legacy domain); a gate or a window gets Home
-   Assistant's own "does not support this action", and a blind without the
-   automation or without slats gets the cover platform's translated refusal.
+   and targets kept from the legacy domain); a named gate or window gets Home
+   Assistant's own "does not support this action", a named blind without the
+   automation or without slats gets the cover platform's translated refusal,
+   and covers that only came along with an area, a device or `all` are skipped
+   silently, as Home Assistant's own feature-gated cover actions do.
    The legacy `loxone.reload`, `loxone.sync_areas`
    and `loxone.refresh_token` are deliberately **not** new actions — reload is
    Home Assistant's own entry reload, area creation is a setup pass and an

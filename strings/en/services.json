@@ -66,17 +66,17 @@
     },
     "enable_sun_automation": {
       "name": "Enable sun automation",
-      "description": "Switches the Jalousie's sun automation on. The shown state follows what the Miniserver reports back, and a cover without the automatic is refused.",
+      "description": "Switches the Jalousie's sun automation on. The shown state follows what the Miniserver reports back. A named cover without the automatic is refused; covers the action cannot do are skipped silently when they only came with an area, a device or 'all'.",
       "fields": {}
     },
     "disable_sun_automation": {
       "name": "Disable sun automation",
-      "description": "Switches the Jalousie's sun automation off. The shown state follows what the Miniserver reports back, and a cover without the automatic is refused.",
+      "description": "Switches the Jalousie's sun automation off. The shown state follows what the Miniserver reports back. A named cover without the automatic is refused; covers the action cannot do are skipped silently when they only came with an area, a device or 'all'.",
       "fields": {}
     },
     "quick_shade": {
       "name": "Quick shade",
-      "description": "Moves the blind once to its shade position. Blinds with slats only; anything else is refused with an error that says why.",
+      "description": "Moves the blind once to its shade position, blinds with slats only. A named cover that cannot do it is refused with an error that says why; covers that only came with an area, a device or 'all' are skipped silently.",
       "fields": {}
     }
   },

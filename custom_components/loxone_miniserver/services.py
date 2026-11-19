@@ -60,7 +60,7 @@ from aioloxone import (
     LoxoneUnsupportedError,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, Platform
+from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, ENTITY_MATCH_ALL, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import (
     HomeAssistantError,
@@ -71,10 +71,11 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import target as target_helpers
 from homeassistant.helpers.service import async_register_admin_service, async_register_platform_entity_service
 
 from .const import DOMAIN
-from .cover import LoxoneJalousieCover
+from .cover import LoxoneJalousieCover, has_sun_automation, has_tilt
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -456,24 +457,51 @@ async def _handle_send_secured_command(call: ServiceCall) -> ServiceResponse:
 # ----------------------------------------------------------------- entity actions
 
 
+def _named_in_call(call: ServiceCall, entity: Entity) -> bool:
+    """Whether the caller named ``entity`` itself, as opposed to reaching it through ``all``/area/device/label.
+
+    Home Assistant's own distinction (``helpers/service.py``: "If entity
+    explicitly referenced, raise an error", else skip) — review F5 asks the
+    Jalousie actions to gate exactly like ``required_features`` does.
+    ``all`` is never explicit: core resolves it with no ``referenced`` set at
+    all, so every implicit target skips in the same way.
+    """
+    if call.data.get(ATTR_ENTITY_ID) == ENTITY_MATCH_ALL:
+        return False
+    referenced = target_helpers.async_extract_referenced_entity_ids(
+        call.hass, target_helpers.TargetSelection(call.data), expand_group=True
+    )
+    return entity.entity_id in referenced.referenced
+
+
 def _jalousie_action(
-    service: str, method: str
+    service: str,
+    method: str,
+    supported: Callable[[LoxoneJalousieCover], bool],
 ) -> Callable[[Entity, ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
     """Build the handler of one Jalousie sun-automation action.
 
     The sun automation and quick shade are not ``cover`` feature flags — Home
     Assistant's cover domain has no bit for them — so the feature gate is the
-    method's existence and the entity's own check: a ``Gate`` or ``Window``
-    gets Home Assistant's *does not support this action* error
-    (``ServiceNotSupported``), and a ``Jalousie`` without the automation or
-    without slats gets the cover platform's translated refusal
-    (``cover.py``, ``sun_automation_unsupported`` / ``quick_shade_unsupported``).
+    method's existence and the entity's own check, with Home Assistant's
+    ``required_features`` semantics (review F5): an entity the caller **named**
+    and that cannot do the action raises — a ``Gate`` or ``Window`` Home
+    Assistant's *does not support this action*, a ``Jalousie`` without the
+    automation or without slats the cover platform's translated refusal
+    (``cover.py``, ``sun_automation_unsupported`` / ``quick_shade_unsupported``)
+    — while one only reached through ``all``, an area, a device or a label is
+    skipped silently, so an automation over a room never moves half its covers
+    and then fails.
     """
 
-    async def handler(entity: Entity, _call: ServiceCall) -> ServiceResponse:
-        """Run the entity method on a Jalousie only."""
+    async def handler(entity: Entity, call: ServiceCall) -> ServiceResponse:
+        """Run the entity method on a Jalousie that can, refusing only named entities."""
         if not isinstance(entity, LoxoneJalousieCover):
-            raise ServiceNotSupported(DOMAIN, service, entity.entity_id)
+            if _named_in_call(call, entity):
+                raise ServiceNotSupported(DOMAIN, service, entity.entity_id)
+            return None
+        if not supported(entity) and not _named_in_call(call, entity):
+            return None
         await getattr(entity, method)()
         return None
 
@@ -535,13 +563,18 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         schema=_raw_command_schema(secured=True),
         supports_response=SupportsResponse.OPTIONAL,
     )
-    for service in ("enable_sun_automation", "disable_sun_automation", "quick_shade"):
+    for service, supported in (
+        ("enable_sun_automation", lambda cover: has_sun_automation(cover.control)),
+        ("disable_sun_automation", lambda cover: has_sun_automation(cover.control)),
+        # quick shade needs the automation (it ends in auto mode) and slats (cover.md §4).
+        ("quick_shade", lambda cover: has_sun_automation(cover.control) and has_tilt(cover.control)),
+    ):
         async_register_platform_entity_service(
             hass,
             DOMAIN,
             service,
             entity_domain=Platform.COVER,
-            func=_jalousie_action(service, f"async_{service}"),
+            func=_jalousie_action(service, f"async_{service}", supported),
             schema={},
         )
 
