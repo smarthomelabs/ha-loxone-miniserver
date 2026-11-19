@@ -514,6 +514,24 @@ def _jalousie_action(
 _ONE_TARGET_MESSAGE = "exactly one of 'uuid', 'device_id', 'entity_id' or 'device' is required"
 
 
+_ONE_ID_MESSAGE = "one id is required; several ids address several controls"
+
+
+def _one_id(value: Any) -> str:
+    """Return the single id behind a target field: a string, or a one-element list.
+
+    A YAML ``target:`` block delivers ids as lists (review F6); the actions
+    address **one** control (``services-and-events.md`` §1: the legacy fields
+    were one ``uuid`` **or** one ``device``), so one element is unwrapped and
+    two are refused — never a first-one-wins.
+    """
+    if isinstance(value, list) and len(value) == 1:
+        value = value[0]
+    if not isinstance(value, str):
+        raise probatio.Invalid(_ONE_ID_MESSAGE)
+    return value
+
+
 def _raw_command_schema(*, secured: bool) -> probatio.All[Any]:
     """One schema for both raw actions; ``secured`` adds the required visualisation code."""
 
@@ -526,9 +544,9 @@ def _raw_command_schema(*, secured: bool) -> probatio.All[Any]:
     fields: VolDictType = {
         probatio.Optional(FIELD_CONFIG_ENTRY_ID): cv.string,
         probatio.Optional(FIELD_UUID): cv.string,
-        probatio.Optional(ATTR_DEVICE_ID): cv.string,
-        probatio.Optional(ATTR_ENTITY_ID): cv.string,
-        probatio.Optional(FIELD_DEVICE): cv.string,
+        probatio.Optional(ATTR_DEVICE_ID): _one_id,
+        probatio.Optional(ATTR_ENTITY_ID): _one_id,
+        probatio.Optional(FIELD_DEVICE): _one_id,
         probatio.Required(FIELD_VALUE): cv.string,
     }
     if secured:

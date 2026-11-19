@@ -197,7 +197,8 @@ whatever the Miniserver pushes and the raw actions make no claim about it.
 
 Sends one command to one control — the escape hatch for a control the
 integration does not model. Admin-only. Give it **exactly one target** and a
-value:
+value (a single id; the one-element list a YAML `target:` block produces is
+accepted too, several ids are refused — one call commands one control):
 
 | Field | Meaning |
 | --- | --- |

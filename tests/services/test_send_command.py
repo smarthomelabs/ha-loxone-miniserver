@@ -52,6 +52,7 @@ from tests.services.conftest import (
     BLIND,
     CELLAR,
     IO_PREFIX,
+    SHUTTER,
     TEST_CODE,
     VAULT,
     set_up,
@@ -316,6 +317,37 @@ async def test_a_missing_target_or_value_is_a_schema_error(
         await hass.services.async_call("loxone_miniserver", "send_command", {"uuid": BLIND}, blocking=True)
 
     assert writes(loxone_harness) == []
+
+
+async def test_a_one_element_target_list_from_a_yaml_target_block_works(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """``target: entity_id: [cover.x]`` is the form YAML produces (review F6); it addresses one control.
+
+    The actions address **one** control (``services-and-events.md`` §1: the
+    legacy fields were one ``uuid`` **or** one ``device``), so one element is
+    unwrapped and two are refused — never a first-one-wins.
+    """
+    await set_up(hass, mock_config_entry, setup_integration)
+    blind = entity_id_of(hass, Platform.COVER, BLIND)
+
+    await hass.services.async_call(
+        "loxone_miniserver", "send_command", {"entity_id": [blind], "value": "stop"}, blocking=True
+    )
+
+    assert writes(loxone_harness) == [f"{BLIND}/stop"]
+
+    with pytest.raises(probatio.Invalid):
+        await hass.services.async_call(
+            "loxone_miniserver",
+            "send_command",
+            {"entity_id": [blind, entity_id_of(hass, Platform.COVER, SHUTTER)], "value": "stop"},
+            blocking=True,
+        )
+    assert writes(loxone_harness) == [f"{BLIND}/stop"]
 
 
 # ------------------------------------------------------------ entry state refusal
