@@ -83,7 +83,6 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity import Entity
     from homeassistant.helpers.typing import VolDictType
 
-    from .media_player import LoxoneAudioZone
     from .runtime import LoxoneConfigEntry
 
 #: The response key of the raw-command actions: the LL ``Code`` of the reply —
@@ -99,8 +98,6 @@ FIELD_CONFIG_ENTRY_ID: Final = "config_entry_id"
 FIELD_UUID: Final = "uuid"
 FIELD_VALUE: Final = "value"
 FIELD_CODE: Final = "code"
-FIELD_MESSAGE: Final = "message"
-FIELD_VOLUME: Final = "volume"
 
 #: Every field that may name the target of a raw-command action; exactly one
 #: is required (a schema error otherwise, never a guess about which one won).
@@ -420,25 +417,6 @@ def _jalousie_action(
     return handler
 
 
-#: The TTS seam is :meth:`LoxoneAudioZone.async_speak` (WP-B.21); its volume is
-#: Home Assistant's 0-1 scale. Shipping it as an action is gated on
-#: ``LC-R.5a-4`` (title: "media_player: audio zone — power stream, the `-1`
-#: sentinels, external volume, `tts`"), which is **open**: its fail branch
-#: ("`tts` unwanted or inaudible → drop the action") has not been reached, and
-#: ``LC-B.21-1`` steps 8-9 wait for exactly this action to be testable. The
-#: text goes to the entity method **raw** — the library escapes once
-#: (library ``LC-A.12-4``).
-async def _say(entity: Entity, call: ServiceCall) -> ServiceResponse:
-    """``say``: text-to-speech on an audio zone, through the zone's own method."""
-    # Every media_player entity this domain registers is an AudioZoneV2 player
-    # (registry.py maps that one control type to this platform), so no
-    # isinstance gate is reachable here; a zone without an output refuses the
-    # way the player itself refuses.
-    zone = cast("LoxoneAudioZone", entity)
-    await zone.async_speak(call.data[FIELD_MESSAGE], call.data.get(FIELD_VOLUME))
-    return None
-
-
 # ------------------------------------------------------------------------ schemas
 
 
@@ -503,17 +481,6 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             func=_jalousie_action(service, f"async_{service}"),
             schema={},
         )
-    async_register_platform_entity_service(
-        hass,
-        DOMAIN,
-        "say",
-        entity_domain=Platform.MEDIA_PLAYER,
-        func=_say,
-        schema={
-            probatio.Required(FIELD_MESSAGE): cv.string,
-            probatio.Optional(FIELD_VOLUME): probatio.All(probatio.Coerce(float), probatio.Range(min=0.0, max=1.0)),
-        },
-    )
 
 
 # ------------------------------------------------------------- C.6's alias table

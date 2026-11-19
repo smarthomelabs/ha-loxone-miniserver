@@ -296,9 +296,6 @@
     "quick_shade": {
       "service": "mdi:blinds"
     },
-    "say": {
-      "service": "mdi:account-voice"
-    },
     "send_command": {
       "service": "mdi:console"
     },

@@ -558,7 +558,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   type `favorite` with a plain number — 0 included — and refuses a name with a
   translated error that says what to pass instead (`LC-B.21-3`). Text to
   speech rides the library's command with the text passed raw (the library
-  owns the escaping); the Home Assistant action around it comes with WP-B.28.
+  owns the escaping); the Home Assistant action around it waits for the
+  owner's `LC-R.5a-4` check and returns in a later package.
   The power button, mute, source selection, the favourites and source lists
   and now-playing metadata the legacy integration showed are **not** offered:
   Loxone documents none of these, and the open checks `F#5`-`F#7` have not
@@ -671,7 +672,7 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   rather than as a repair issue, because a program that consumes a value
   without echoing it produces the same picture and has nothing to fix.
 
- - The domain's own actions, for what no entity models (WP-B.28). Six actions
+ - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even
    after the last Miniserver is unloaded, so an automation is never left
    calling an action that has vanished — it answers that the entry is not
@@ -694,9 +695,7 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    and targets kept from the legacy domain); a gate or a window gets Home
    Assistant's own "does not support this action", and a blind without the
    automation or without slats gets the cover platform's translated refusal.
-   `say` reads a message aloud on one audio zone through the zone's own method,
-   with the text escaped exactly once by the library and an optional volume on
-   Home Assistant's 0-1 scale. The legacy `loxone.reload`, `loxone.sync_areas`
+   The legacy `loxone.reload`, `loxone.sync_areas`
    and `loxone.refresh_token` are deliberately **not** new actions — reload is
    Home Assistant's own entry reload, area creation is a setup pass and an
    option, and a token refreshes itself — so C.6's aliases map them elsewhere;

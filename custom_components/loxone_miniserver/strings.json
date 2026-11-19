@@ -911,20 +911,6 @@
       "fields": {},
       "name": "Quick shade"
     },
-    "say": {
-      "description": "Speaks a text through a music-server zone. The announcement is played by the zone itself; the player's state stays what the zone reports. Volume is optional, on Home Assistant's 0-1 scale.",
-      "fields": {
-        "message": {
-          "description": "The text to speak.",
-          "name": "Text"
-        },
-        "volume": {
-          "description": "Optional announcement volume, 0 to 1. Without it the zone speaks at its current volume.",
-          "name": "Volume"
-        }
-      },
-      "name": "Speak"
-    },
     "send_command": {
       "description": "Sends a raw command path to one control of the Miniserver and waits for the answer. The escape hatch for a control this integration does not model: the target must be a control of the selected Miniserver and the command is validated before it goes out. The returned code is the Miniserver's receipt for the request, not proof the command exists or had an effect — states follow only what the Miniserver reports. Administrator only.",
       "fields": {

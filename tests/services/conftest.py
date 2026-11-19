@@ -2,11 +2,11 @@
 
 One document with every overlay the actions address: the WP-B.8 covers
 (sun automation on "Living Blind", a read-only "Cellar Blind", Gates and
-Windows), the WP-B.21 audio zones (TTS on "Study Speaker") and the WP-B.20
-alarms (the secured "Vault" plus the fake's synthetic visualisation code).
-The suite sets up the cover and media_player platforms only — the raw actions
-address controls through the structure, the device registry and the entity
-registry, and an unneeded platform would only add entities nobody asserts on.
+Windows) and the WP-B.20 alarms (the secured "Vault" plus the fake's
+synthetic visualisation code). The suite sets up the cover platform only —
+the raw actions address controls through the structure, the device registry
+and the entity registry, and an unneeded platform would only add entities
+nobody asserts on.
 
 All uuids, names and credentials are synthetic (AGENTS.md rule 2).
 """
@@ -38,8 +38,6 @@ WINDOW: Final = P + "d871"
 #: The read-only "Cellar Blind" (B.8 overlay, ``restrictions`` 2): no cover
 #: entity, the raw actions must still refuse to command it.
 CELLAR: Final = P + "d881"
-#: The "Study Speaker" audio zone (B.21 overlay).
-STUDY: Final = P + "d601"
 #: The secured "Vault" alarm (B.20 overlay, ``isSecured`` true).
 VAULT: Final = P + "d5a1"
 
@@ -55,15 +53,15 @@ IO_PREFIX: Final = "jdev/sps/io/"
 def loxone_fake_config(
     loxone_fake_config_factory: FakeConfigFactory, loxapp3_with: Loxapp3With
 ) -> FakeMiniserverConfig:
-    """The fixture house plus the cover, media and alarm overlays; the fake's visu code is ``TEST_CODE``."""
-    document = loxapp3_with("B.8", "B.21", "B.20")
+    """The fixture house plus the cover and alarm overlays; the fake's visu code is ``TEST_CODE``."""
+    document = loxapp3_with("B.8", "B.20")
     return loxone_fake_config_factory(document, states=initial_states(document), visu_code=TEST_CODE)
 
 
 async def set_up(hass: HomeAssistant, entry: MockConfigEntry, setup_integration: SetupIntegration) -> None:
-    """Set the entry up with the cover and media_player platforms (the entity actions' targets)."""
+    """Set the entry up with the cover platform (the entity actions' targets)."""
     entry.add_to_hass(hass)
-    await setup_integration(hass, entry, platforms=[Platform.COVER, Platform.MEDIA_PLAYER])
+    await setup_integration(hass, entry, platforms=[Platform.COVER])
 
 
 def entity_id(hass: HomeAssistant, platform: Platform, uid: str) -> str:

@@ -78,20 +78,6 @@
       "name": "Quick shade",
       "description": "Moves the blind once to its shade position. Blinds with slats only; anything else is refused with an error that says why.",
       "fields": {}
-    },
-    "say": {
-      "name": "Speak",
-      "description": "Speaks a text through a music-server zone. The announcement is played by the zone itself; the player's state stays what the zone reports. Volume is optional, on Home Assistant's 0-1 scale.",
-      "fields": {
-        "message": {
-          "name": "Text",
-          "description": "The text to speak."
-        },
-        "volume": {
-          "name": "Volume",
-          "description": "Optional announcement volume, 0 to 1. Without it the zone speaks at its current volume."
-        }
-      }
     }
   },
   "exceptions": {

@@ -37,7 +37,8 @@ if TYPE_CHECKING:
     from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import SetupIntegration
 
-#: The six actions this domain ships (Goal list; ``say`` per the ``LC-R.5a-4`` gate).
+#: The five actions this domain ships (Goal list; ``say`` waits for the owner's
+#: ``LC-R.5a-4`` live check — review F2, owner decision).
 ACTIONS = frozenset(
     {
         "send_command",
@@ -45,7 +46,6 @@ ACTIONS = frozenset(
         "enable_sun_automation",
         "disable_sun_automation",
         "quick_shade",
-        "say",
     }
 )
 

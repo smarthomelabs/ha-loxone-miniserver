@@ -76,21 +76,3 @@ quick_shade:
     entity:
       integration: loxone_miniserver
       domain: cover
-say:
-  target:
-    entity:
-      integration: loxone_miniserver
-      domain: media_player
-  fields:
-    message:
-      required: true
-      selector:
-        text:
-    volume:
-      required: false
-      selector:
-        number:
-          min: 0
-          max: 1
-          step: 0.01
-          mode: slider

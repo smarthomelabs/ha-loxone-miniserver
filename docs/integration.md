@@ -184,7 +184,7 @@ TODO (integration triggers WP): triggers and conditions reference.
 
 ### Actions
 
-Six actions. They belong to the integration as a whole, not to one Miniserver:
+Five actions. They belong to the integration as a whole, not to one Miniserver:
 they stay registered after the last Miniserver is unloaded and then answer that
 the entry is not loaded, so an automation never calls an action that vanished.
 
@@ -256,33 +256,6 @@ actions:
     target:
       entity_id: cover.living_blind
 ```
-
-#### `loxone_miniserver.say`
-
-Reads a text aloud on an **audio zone** (media player entities of this
-integration).
-
-| Field | Meaning |
-| --- | --- |
-| `message` | The text to speak. Required. |
-| `volume` | Optional, 0-1 on Home Assistant's scale — the volume the announcement rides, not the zone's own. |
-
-Special characters go to the Miniserver as-is; the integration escapes the
-command exactly once, so a text like `Pause / play now` arrives whole.
-
-```yaml
-actions:
-  - action: loxone_miniserver.say
-    target:
-      entity_id: media_player.study_speaker
-    data:
-      message: The washing machine is done.
-      volume: 0.6
-```
-
-Speaking depends on an open live check of the audio zone's text-to-speech
-route (`LC-R.5a-4`); if the owner's check finds the route unwanted or
-inaudible, this action goes away again.
 
 The legacy `loxone.reload`, `loxone.sync_areas` and `loxone.refresh_token`
 services have **no** new-domain equivalent: reload is Home Assistant's own

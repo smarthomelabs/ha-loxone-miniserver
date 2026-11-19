@@ -1,4 +1,4 @@
-"""The cover and media_player entity actions on the real ``hass`` (WP-B.28).
+"""The cover entity actions on the real ``hass`` (WP-B.28).
 
 The three Jalousie actions keep the legacy names (``services-and-events.md``
 §1: "the entity actions stay for existing automations and go through the same
@@ -6,31 +6,27 @@ command helper") and reach the entity methods WP-B.8 shipped — the same
 command path as the select entity, which stays the primary control because it
 has state. Gates and Windows are not Jalousies and get Home Assistant's
 *does not support this action*; a Jalousie without the automatic gets the
-cover platform's own translated refusal. ``say`` is the TTS gate of the card:
-WP-B.21 shipped :meth:`LoxoneAudioZone.async_speak` and the check gating the
-action, ``LC-R.5a-4`` (title: "media_player: audio zone — power stream, the
-`-1` sentinels, external volume, `tts`"), is **open** — its fail branch ("tts
-unwanted or inaudible → drop the action") has not been reached, and
-``LC-B.21-1`` steps 8-9 need exactly this action to be testable.
+cover platform's own translated refusal.
+
+``say`` is **not here**: the owner dropped it until the TTS check
+``LC-R.5a-4`` passes on the real house (review F2); it returns in a later
+package. ``async_speak`` (WP-B.21) stays on the entity, unexposed.
 
 All uuids and words are the synthetic fixture house's (AGENTS.md rule 2).
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-import probatio
 import pytest
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceNotSupported, ServiceValidationError
-from tests.helpers import wait_until
 from tests.services.conftest import (
     BLIND,
     GATE,
     SHUTTER,
-    STUDY,
     WINDOW,
     entity_id,
     set_up,
@@ -41,22 +37,6 @@ if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
     from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import SetupIntegration
-
-#: The Study zone's connection states: the player is only reachable — and only
-#: an entity service candidate — while server **and** client report online.
-STUDY_SERVER, STUDY_CLIENT = "00000000-0000-0000-000000000000d607", "00000000-0000-0000-000000000000d608"
-
-
-async def _online(hass: HomeAssistant, harness: MiniserverHarness) -> None:
-    """Report both connection states online and wait until the zone shows it (WP-B.21's sentinel)."""
-    harness.push(STUDY_SERVER, 2.0)
-    harness.push(STUDY_CLIENT, 2.0)
-    await wait_until(
-        lambda: (
-            (state := hass.states.get(entity_id(hass, Platform.MEDIA_PLAYER, STUDY))) is not None
-            and state.attributes.get("client_state") == "online"
-        )
-    )
 
 
 @pytest.mark.parametrize(
@@ -102,7 +82,7 @@ async def test_a_non_jalousie_cover_is_refused(  # noqa: PLR0913 - the fixtures 
     uid: str,
     kind: str,
 ) -> None:
-    """Gates and windows carry no sun automation: Home Assistant's own *not supported*, nothing sent."""
+    """A named gate or window: Home Assistant's own *not supported*, and nothing is sent."""
     await set_up(hass, mock_config_entry, setup_integration)
 
     with pytest.raises(ServiceNotSupported):
@@ -143,81 +123,4 @@ async def test_the_jalousies_own_guards_answer(  # noqa: PLR0913 - the fixtures 
         )
 
     assert raised.value.translation_key == key
-    assert writes(loxone_harness) == []
-
-
-@pytest.mark.parametrize(
-    ("extra", "expected"),
-    [
-        pytest.param({}, "tts/Pause%20%2F%20play%20now", id="bare"),
-        pytest.param({"volume": 0.6}, "tts/Pause%20%2F%20play%20now/60", id="with-volume"),
-    ],
-)
-async def test_speaking_rides_the_zone_method_and_the_library_escape_once(  # noqa: PLR0913 - fixtures plus parameters
-    hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    loxone_harness: MiniserverHarness,
-    setup_integration: SetupIntegration,
-    extra: dict[str, Any],
-    expected: str,
-) -> None:
-    """The action reaches ``async_speak``: text escaped exactly once, volume on the wire's 0-100 scale."""
-    await set_up(hass, mock_config_entry, setup_integration)
-    await _online(hass, loxone_harness)
-
-    await hass.services.async_call(
-        "loxone_miniserver",
-        "say",
-        {
-            ATTR_ENTITY_ID: entity_id(hass, Platform.MEDIA_PLAYER, STUDY),
-            "message": "Pause / play now",
-            **extra,
-        },
-        blocking=True,
-    )
-
-    assert writes(loxone_harness) == [f"{STUDY}/{expected}"]
-
-
-async def test_a_volume_outside_the_scale_is_refused_before_the_wire(
-    hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    loxone_harness: MiniserverHarness,
-    setup_integration: SetupIntegration,
-) -> None:
-    """Home Assistant's 0-1 scale is enforced by the schema; nothing reaches the zone."""
-    await set_up(hass, mock_config_entry, setup_integration)
-
-    with pytest.raises(probatio.Invalid):
-        await hass.services.async_call(
-            "loxone_miniserver",
-            "say",
-            {
-                ATTR_ENTITY_ID: entity_id(hass, Platform.MEDIA_PLAYER, STUDY),
-                "message": "x",
-                "volume": 1.5,
-            },
-            blocking=True,
-        )
-
-    assert writes(loxone_harness) == []
-
-
-async def test_speaking_needs_a_message(
-    hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    loxone_harness: MiniserverHarness,
-    setup_integration: SetupIntegration,
-) -> None:
-    """A missing message is a schema error, not an empty announcement."""
-    await set_up(hass, mock_config_entry, setup_integration)
-
-    with pytest.raises(probatio.Invalid):
-        await hass.services.async_call(
-            "loxone_miniserver",
-            "say",
-            {ATTR_ENTITY_ID: entity_id(hass, Platform.MEDIA_PLAYER, STUDY)},
-            blocking=True,
-        )
-
     assert writes(loxone_harness) == []
