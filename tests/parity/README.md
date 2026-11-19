@@ -45,5 +45,5 @@ rule row and parity-house control in a reviewed diff before it ships them:
 | new ids `-camera`, `-last-visitor` (`camera.md`, `image.md` §1) | B.22 |
 | `<serial>-loxone_weather` (`weather.md` §1) | B.23 |
 | `/zone<id>` (`valve.md` §1) | B.24 |
-| `-unsupported`, `-link_<subentry-id>`, `<serial>-health_<key>` (`sensor.md` §8.1) | B.26, B.27, B.29 |
+| `-link_<subentry-id>`, `<serial>-health_<key>` (`sensor.md` §8.1) | B.27, B.29 |
 | `ACControl` climate (real type string `LC-R.5a-18`, `climate.md` §3) | B.9 |

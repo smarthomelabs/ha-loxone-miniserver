@@ -1314,6 +1314,16 @@
     },
     {
       "domain": "sensor",
+      "unique_id": "00000000-0000-0000-000000000000f201-unsupported",
+      "entity_id": "sensor.hallway_future_thing_unsupported_myfuturetype",
+      "has_entity_name": true,
+      "original_name": "Unsupported MyFutureType",
+      "disabled_by_default": true,
+      "device_model": "MyFutureType",
+      "source": "sensor.md §8.1 unsupported control; storage-layout.md §3 -unsupported (new id)"
+    },
+    {
+      "domain": "sensor",
       "unique_id": "504F94000001-loxone_keep_alive_sensor_uuid",
       "entity_id": "sensor.test_miniserver_last_state_message",
       "has_entity_name": true,
