@@ -190,15 +190,20 @@ def is_value_link_target(control: Control, lock: LockState = UNLOCKED) -> bool:
 def eligible_targets(structure: Structure, snapshot: Snapshot | None) -> list[Control]:
     """Every control of ``structure`` a link may target, in structure order.
 
+    Only **top-level** controls — ``structure.controls``, the document's own
+    controls, not ``all_controls`` with its synthesised sub-controls: a
+    LightControllerV2 circuit's wire type is ``Switch`` and an intercom's light's
+    too, but a sub-control rides its parent's device (I-D1) and is not a virtual
+    input, so offering one would name a device this entry does not have.
+    ``.devices.device_control`` reads the same line between owning and riding.
+
     The lock filter reads the ``jLocked`` value the Miniserver last reported
     (``snapshot``, may be ``None`` before the first ``CONNECTED``, which reads as
     unlocked everywhere), so a control the program has locked by now is not
     offered.
     """
     return [
-        control
-        for control in structure.all_controls.values()
-        if is_value_link_target(control, _lock_of(control, snapshot))
+        control for control in structure.controls.values() if is_value_link_target(control, _lock_of(control, snapshot))
     ]
 
 
@@ -247,9 +252,12 @@ def link_from_subentry(subentry: ConfigSubentry, structure: Structure) -> ValueL
     """Build the link a subentry describes, or ``None`` when its target is gone or no longer linkable.
 
     A structure change can delete the target or give it another type; the link
-    then sends nothing until the owner reconfigures it. Junk in a stored number
-    (a hand-edited store) reads as that field's default instead of raising inside
-    the entry's setup.
+    then sends nothing until the owner reconfigures it. A uuid that names a
+    **sub-control** is not linkable either, hand-edited store included: the
+    sensor of such a link would name a device the entry does not own
+    (:func:`eligible_targets` says why). Junk in a stored number (a hand-edited
+    store) reads as that field's default instead of raising inside the entry's
+    setup.
     """
     data = subentry.data
     uuid = data.get(CONF_TARGET_UUID)
@@ -257,7 +265,7 @@ def link_from_subentry(subentry: ConfigSubentry, structure: Structure) -> ValueL
     if not isinstance(uuid, str) or not isinstance(source, str) or not source:
         return None
     control = structure.all_controls.get(uuid)
-    if control is None or (kind := KIND_BY_TYPE.get(control.type)) is None:
+    if control is None or (kind := KIND_BY_TYPE.get(control.type)) is None or control.parent is not None:
         return None
     attribute = data.get(CONF_SOURCE_ATTRIBUTE)
     return ValueLink(

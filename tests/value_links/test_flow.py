@@ -30,13 +30,15 @@ from custom_components.loxone_miniserver.value_links import (
     SUBENTRY_TYPE,
 )
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
 from tests.quality_scale.rulefile import EN_JSON
 from tests.value_links.conftest import (
     DIMMER,
     HALLWAY,
+    LCV2_CIRCUIT,
     LOCKED_REPORT,
     LOCKED_SLIDER,
     LOCKED_SLIDER_LOCK,
@@ -281,6 +283,40 @@ async def test_a_miniserver_without_a_linkable_input_says_what_to_add(  # noqa: 
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "value_link_no_targets"
+
+
+async def test_a_sub_control_of_the_light_controller_is_neither_offered_nor_answerable(  # noqa: PLR0913 - fixture-only arguments
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxapp3_with: Loxapp3With,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A LightControllerV2 circuit's wire type is ``Switch``, and a house with controllers would see every circuit in a
+    "virtual inputs" picker: each link to one would then name a device the entry does not own (I-D1).
+
+    The picker stops at the top-level controls, the selector refuses an answer
+    it did not list, and the device registry of the whole exercise is unchanged.
+    """
+    config: FakeMiniserverConfig = loxone_fake_config_factory(loxapp3_with("B.27", "B.6"))
+    harness = await loxone_harness_factory(config)
+    entry = loxone_entry_factory(harness)
+    await setup_integration(hass, entry)
+    devices = dr.async_get(hass)
+    before = {device.id for device in dr.async_entries_for_config_entry(devices, entry.entry_id)}
+
+    source_step = await start_flow(hass, entry.entry_id)
+    target_step = await submit(hass, source_step["flow_id"], **{CONF_SOURCE_ENTITY: SOURCE})
+    offered = {value for value, _ in picker_options(target_step)}
+    assert SWITCH in offered  # the premise: the picker works, it just stops at top level
+    assert LCV2_CIRCUIT not in offered
+
+    with pytest.raises(InvalidData):  # the owner cannot even answer with a circuit
+        await submit(hass, target_step["flow_id"], **{CONF_TARGET_UUID: LCV2_CIRCUIT})
+
+    assert not stored_entry(hass, entry).subentries
+    assert {device.id for device in dr.async_entries_for_config_entry(devices, entry.entry_id)} == before
 
 
 async def test_an_input_the_logic_locked_between_the_picker_and_the_submit_is_refused(

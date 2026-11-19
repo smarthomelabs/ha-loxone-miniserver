@@ -42,6 +42,7 @@ from homeassistant.core import State
 from tests.value_links.conftest import (
     DIMMER,
     INFO_ANALOG,
+    LCV2_CIRCUIT,
     LOCKED_SLIDER,
     PUSHBUTTON,
     READ_ONLY_SLIDER,
@@ -135,6 +136,22 @@ def test_a_control_that_is_not_a_virtual_input_is_never_a_target(
     control = structure.all_controls[uuid]
     assert control.type == type_name
     assert is_value_link_target(control) is False
+
+
+def test_a_sub_control_sharing_a_virtual_input_type_is_not_a_target(
+    structure: Structure, loxapp3_with: Loxapp3With
+) -> None:
+    """A LightControllerV2 circuit's wire type is ``Switch`` and an intercom's light's is ``Switch`` too [O library],
+    so sub-controls look linkable — but they are not virtual inputs: a sub-control rides its parent's device (I-D1),
+    and a link to one would name a device this entry does not have.
+
+    With the B.6 overlay merged in, the eligible set is still exactly the
+    top-level blocks: the structure's own ``controls``, which is how
+    :func:`.devices.device_control` decides device ownership too.
+    """
+    merged = parse_structure(loxapp3_with("B.27", "B.6"))
+    assert LCV2_CIRCUIT in merged.all_controls  # the premise: the circuit is in the structure
+    assert eligible_names(merged) == eligible_names(structure)
 
 
 def test_a_read_only_control_is_not_a_target(structure: Structure) -> None:
@@ -472,6 +489,15 @@ def test_a_link_that_cannot_be_built_sends_nothing(structure: Structure, data: d
     exception inside the entry's setup.
     """
     assert link_from_subentry(stored(**data), structure) is None
+
+
+def test_a_stored_link_to_a_sub_control_is_not_built(loxapp3_with: Loxapp3With) -> None:
+    """A hand-edited store can still name a circuit uuid after the picker stopped offering one: no link, so no sensor
+    can ever name a device the entry does not own.
+    """
+    merged = parse_structure(loxapp3_with("B.27", "B.6"))
+    data = {CONF_SOURCE_ENTITY: "input_number.x", CONF_TARGET_UUID: LCV2_CIRCUIT, CONF_MIN_INTERVAL: 5.0}
+    assert link_from_subentry(stored(**data), merged) is None
 
 
 @pytest.mark.parametrize(

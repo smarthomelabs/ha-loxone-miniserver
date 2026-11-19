@@ -90,6 +90,12 @@ UNBOUNDED_TEXT_STATE: Final = P + "0000000000007502"
 #: not one, and the WP-B.5 overlay is not loaded here).
 HALL_LOCK: Final = P + "0000000000001009"
 
+#: The WP-B.6 overlay's LightControllerV2 and one of its circuits: the circuit's
+#: wire type is ``Switch``, but it is a sub-control and rides the controller's
+#: device (I-D1), so it is never a link target.
+LCV2: Final = P + "000000000000c001"
+LCV2_CIRCUIT: Final = P + "000000000000c001/AI2"
+
 HALLWAY: Final = "Hallway"
 LIVING_ROOM: Final = "Living Room"
 
