@@ -343,6 +343,33 @@ async def test_an_input_the_logic_locked_between_the_picker_and_the_submit_is_re
     assert result["reason"] == "value_link_target_unavailable"
 
 
+async def test_a_lock_that_arrives_while_the_transform_form_is_open_is_refused(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A form can sit open longer than logic needs: the answer to the last step is checked against the eligibility of
+    that moment, which is what the ``_finish`` abort — the flow's last gate — is for.
+
+    The target step passed its re-check (the slider is unlocked then); the lock report
+    arrives while the transform form is shown, and the submit finds the control off the
+    eligible list for the second time, at the end of the flow rather than the middle.
+    """
+    await setup_integration(hass, mock_config_entry)
+    form = await target_form(hass, mock_config_entry.entry_id)
+    step = await submit(hass, form["flow_id"], **{CONF_TARGET_UUID: LOCKED_SLIDER})
+    assert step["step_id"] == "transform"  # the premise: the target was accepted while unlocked
+    loxone_harness.push(LOCKED_SLIDER_LOCK, LOCKED_REPORT)
+    await reports_lock(mock_config_entry)
+
+    result = await submit(hass, step["flow_id"], **{CONF_SCALE: 1.0, CONF_OFFSET: 0.0, CONF_MIN_INTERVAL: 5})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "value_link_target_unavailable"
+    assert not stored_entry(hass, mock_config_entry).subentries
+
+
 async def test_a_reconfigure_edits_the_link_in_place(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:

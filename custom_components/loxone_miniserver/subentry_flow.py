@@ -246,7 +246,7 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
     def _finish(self) -> SubentryFlowResult:
         """Store the link: a new subentry, or the reconfigured one."""
         control = self._target_control(self._target_uuid)
-        if control is None:  # pragma: no cover - the target step refuses that already
+        if control is None:  # locked or gone since the target step checked — the form sat open
             return self.async_abort(reason="value_link_target_unavailable")
         data: dict[str, Any] = {
             CONF_SOURCE_ENTITY: self._source,
