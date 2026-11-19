@@ -664,9 +664,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   Miniserver is unreachable, and the current value goes out once more after
   every reconnect so a dropped socket cannot leave a virtual input on a value
   Home Assistant no longer holds. Every send is read back — a reply of `Code
-  200` proves nothing (`foundation.md` §4) — and a link the Miniserver accepts
-  three times in a row without ever showing the value back says so on its own
-  diagnostic sensor (disabled by default, on the target control's device)
+  200` proves nothing (`foundation.md` §4) — and a send the Miniserver accepts
+  without ever showing the value back reads `unconfirmed` on the link's own
+  diagnostic sensor from the first such send (three in a row also warn the log
+  once), disabled by default, on the target control's device,
   rather than as a repair issue, because a program that consumes a value
   without echoing it produces the same picture and has nothing to fix.
 

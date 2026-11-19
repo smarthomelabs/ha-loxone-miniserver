@@ -50,9 +50,11 @@ Confirmation
 Each send asks the library to read the target's own stream back within the
 command's timeout (:func:`verify_spec`). A pushbutton gets **no** read-back: its
 ``active`` state is a momentary press echo (``button.md`` §3), so a link to one
-would look broken on a working installation. When the Miniserver accepts a send
-three times in a row without ever reporting the value back, the link records
-that on its diagnostic sensor (:class:`ValueLinkSensor`, disabled by default).
+would look broken on a working installation. Every send's outcome lands on the
+diagnostic sensor (:class:`ValueLinkSensor`, disabled by default): the first
+accepted-but-unreported send already reads ``unconfirmed``, ``unconfirmed_sends``
+counts the run, a later confirmed send clears it, and the run warns the log once
+from :data:`UNCONFIRMED_LIMIT`.
 It is deliberately **not** a repair issue: the same result comes from a program
 that consumes the value without echoing it, so it is not something the owner can
 always fix — which is the test ``AGENTS.md`` sets for repairs. The seam B.5 left
@@ -145,8 +147,9 @@ KIND_BY_TYPE: Final[Mapping[str, TransformKind]] = {
 DEFAULT_SCALE: Final = 1.0
 DEFAULT_OFFSET: Final = 0.0
 DEFAULT_MIN_INTERVAL: Final = 5.0
-#: Consecutive accepted sends without a read-back after which the link records
-#: itself as unconfirmed ("it might point at a control the program never uses").
+#: Consecutive accepted sends without a read-back at which the log warns once
+#: ("it might point at a control the program never uses"). The sensor's ``result``
+#: reads unconfirmed from the *first* such send; this limit gates the warning only.
 UNCONFIRMED_LIMIT: Final = 3
 #: The text platform's maximum (``text.md`` §2): what an absent or unusable
 #: length detail falls back to, and the cap on a valid one — the numbers

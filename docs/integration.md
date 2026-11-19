@@ -159,9 +159,11 @@ input (Switch)* from a binary sensor: *on* closes it, *off* opens it.
 control afterwards, because an accepted command on its own proves nothing. Each link
 carries a diagnostic sensor on its target control's device, *off* by default: enable
 it to see the last value the link sent, when it sent it, and whether the Miniserver
-confirmed it (the `result` attribute). If the Miniserver accepts a link's sends three
-times in a row and never once reports the value back, that attribute reads
-*unconfirmed* and the log says so once. A push button is the one exception: its
+confirmed it (the `result` attribute). Each send answers for itself: one accepted send
+whose value the control never reports reads *unconfirmed* right there, and
+`unconfirmed_sends` counts how many in a row that has been — from three in a row the log
+says so, once. A later send the control does answer starts that record over. A push
+button is the one exception: its
 reported state is a momentary press echo, so an impulse to one is never checked and
 its link shows *no read back* instead.
 That is not necessarily a fault — a program that reads the input and never writes it
