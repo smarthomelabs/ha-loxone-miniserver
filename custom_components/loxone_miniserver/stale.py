@@ -38,6 +38,7 @@ import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Final
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -187,8 +188,13 @@ def async_remove_config_entry_device(_hass: HomeAssistant, entry: LoxoneConfigEn
     True only when no ``loxone_miniserver`` identifier of the device names
     something in the current structure — a control that is still there is not
     the user's to delete while the Miniserver still reports it. The hub device
-    is always refused: it is the integration's identity, not a control.
+    is always refused: it is the integration's identity, not a control. While
+    the entry is not loaded there is no structure to judge against and no
+    runtime to ask for the hub, so the answer is refusal, not an exception
+    (review 5: the config flow calls this without checking the entry state).
     """
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
     runtime = entry.runtime_data
     if device.id == runtime.hub_device_id:
         return False

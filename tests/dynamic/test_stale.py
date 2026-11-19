@@ -22,6 +22,7 @@ from custom_components.loxone_miniserver.stale import (
     structure_uuids,
 )
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -210,3 +211,14 @@ async def test_the_removal_gate_refuses_present_controls_and_the_hub_allows_left
     # a device the sweep left (made after setup, so not swept): the owner may delete it by hand
     leftover = dr.async_get(hass).async_get_or_create(config_entry_id=loaded.entry_id, identifiers={(DOMAIN, GONE_C)})
     assert await async_remove_config_entry_device(hass, loaded, leftover) is True
+
+
+async def test_the_removal_gate_refuses_without_complaining_on_an_unloaded_entry(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+) -> None:
+    """Review 5: no structure to judge against means refusal — not an AttributeError through the config flow."""
+    await hass.config_entries.async_unload(loaded.entry_id)
+    assert loaded.state is not ConfigEntryState.LOADED
+    hall = require_device(hass, loaded, HALL)  # registry objects survive the unload
+    assert await async_remove_config_entry_device(hass, loaded, hall) is False
