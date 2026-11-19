@@ -1,1 +1,7 @@
-{}
+{
+  "config": {
+    "abort": {
+      "smartmacherei_not_supported": "This Loxone configuration comes from the smartmacherei distribution, which groups its entities by hardware instead of by control. Taking it over is not supported yet. Set the Miniserver up as a new Loxone Miniserver entry instead; a takeover for this distribution may come in a later version."
+    }
+  }
+}
