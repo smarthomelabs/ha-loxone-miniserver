@@ -105,7 +105,7 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
             self._source = str(user_input[CONF_SOURCE_ENTITY])
             attribute = user_input.get(CONF_SOURCE_ATTRIBUTE)
             self._attribute = attribute if isinstance(attribute, str) and attribute.strip() else None
-            return self._show_target()
+            return await self.async_step_target()
         return self._show_source()
 
     async def async_step_target(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -113,10 +113,12 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             uuid = str(user_input[CONF_TARGET_UUID])
             if self._target_control(uuid) is None:
-                # The structure changed while the owner was choosing: offer the list again.
+                # The picker was rendered a moment ago and the Miniserver has
+                # spoken since: a control that went read-only, locked or out of
+                # the structure is refused here, not stored as a dead link.
                 return self.async_abort(reason="value_link_target_unavailable")
             self._target_uuid = uuid
-            return self._show_transform()
+            return await self.async_step_transform()
         if not self._candidates():
             return self.async_abort(reason="value_link_no_targets")
         return self._show_target()
@@ -146,13 +148,6 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
         control = self._target_control(self._target_uuid)
         return KIND_BY_TYPE[control.type] if control is not None else "text"
 
-    def _runtime_controls(self) -> list[Control]:
-        """Return the controls this entry's Miniserver reported, as far as it got."""
-        entry = self._get_entry()
-        return (
-            list(entry.runtime_data.structure.all_controls.values()) if entry.state is ConfigEntryState.LOADED else []
-        )
-
     def _candidates(self) -> list[Control]:
         """Return the controls this link could target right now, in the order the picker shows them."""
         entry = self._get_entry()
@@ -161,9 +156,15 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
         return value_links.eligible_targets(entry.runtime_data.structure, entry.runtime_data.session.snapshot())
 
     def _target_control(self, uuid: str) -> Control | None:
-        """Return the control ``uuid``, when it is still a link target of this Miniserver."""
-        control = next((item for item in self._runtime_controls() if item.uuid_action == uuid), None)
-        return control if control is not None and control.type in KIND_BY_TYPE else None
+        """Return the control ``uuid``, when it is *still* a link target of this Miniserver.
+
+        The same eligibility the picker was built from, asked again at submit:
+        ``SelectSelector`` only ever lets the owner answer with a uuid from the
+        rendered list, so a control that left that list in the meantime (locked
+        by logic, marked read-only, removed from the structure) can only be
+        caught here.
+        """
+        return next((control for control in self._candidates() if control.uuid_action == uuid), None)
 
     def _load_stored(self) -> None:
         """Fill the choices from the subentry being reconfigured."""
@@ -174,7 +175,7 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
         self._target_uuid = str(data.get(CONF_TARGET_UUID, ""))
         self._scale = _stored(data, CONF_SCALE, DEFAULT_SCALE)
         self._offset = _stored(data, CONF_OFFSET, DEFAULT_OFFSET)
-        self._min_interval = _stored(data, CONF_MIN_INTERVAL, DEFAULT_MIN_INTERVAL)
+        self._min_interval = _stored(data, CONF_MIN_INTERVAL, DEFAULT_MIN_INTERVAL, MIN_INTERVAL_MIN)
 
     # ---------------------------------------------------------------------- forms
 
@@ -184,8 +185,11 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
             step_id="user",
             data_schema=probatio.Schema(
                 {
-                    probatio.Required(CONF_SOURCE_ENTITY, default=self._source or None): _SOURCE_SELECTOR,
-                    probatio.Optional(CONF_SOURCE_ATTRIBUTE, default=self._attribute): _ATTRIBUTE_SELECTOR,
+                    # Both defaults are text: a selector validates whatever the
+                    # step ends up with, and ``None`` is not text — Home Assistant
+                    # would refuse the whole submit rather than show an empty field.
+                    probatio.Required(CONF_SOURCE_ENTITY, default=self._source): _SOURCE_SELECTOR,
+                    probatio.Optional(CONF_SOURCE_ATTRIBUTE, default=self._attribute or ""): _ATTRIBUTE_SELECTOR,
                 }
             ),
         )
@@ -201,7 +205,7 @@ class ValueLinkSubentryFlow(ConfigSubentryFlow):
             step_id="target",
             data_schema=probatio.Schema(
                 {
-                    probatio.Required(CONF_TARGET_UUID, default=self._target_uuid or None): SelectSelector(
+                    probatio.Required(CONF_TARGET_UUID, default=self._target_uuid): SelectSelector(
                         SelectSelectorConfig(
                             options=[_target_option(control) for control in self._picker_order()],
                             mode=SelectSelectorMode.DROPDOWN,
@@ -273,9 +277,15 @@ def _room_name(control: Control) -> str:
     return control.room.name if control.room is not None else ""
 
 
-def _stored(data: Mapping[str, Any], key: str, default: float) -> float:
-    """Return a stored number, or the default when it is missing or unusable."""
+def _stored(data: Mapping[str, Any], key: str, default: float, minimum: float | None = None) -> float:
+    """Return a stored number, or the default when it is missing or unusable.
+
+    "Unusable" is what the owner could not have chosen in the first place: text,
+    a flag, or — for the interval — a number below the form's own minimum, which
+    its selector would refuse to submit back.
+    """
     value = data.get(key, default)
     if isinstance(value, bool) or not isinstance(value, int | float):
         return default
-    return float(value)
+    number = float(value)
+    return default if minimum is not None and number < minimum else number

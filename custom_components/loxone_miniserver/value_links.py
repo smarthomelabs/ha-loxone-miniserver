@@ -33,7 +33,8 @@ Sending rules
 * ``unknown``/``unavailable`` is never sent, and neither is anything the
   transform cannot read (text in a numeric link's source, a missing attribute).
 * an equal value is not re-sent; a burst is held to ``min_interval`` (default
-  5 s) and only the newest value of a burst goes out;
+  5 s) and only the newest value of a burst goes out. A push button's impulse is
+  the exception: it is an edge, not a level, so every new *on* sends one;
 * nothing is sent while the entry is disconnected — the reconnect covers it;
 * the current value goes out once when the link is set up and once again after
   every reconnect, so a dropped socket or a Miniserver reboot cannot leave the
@@ -282,20 +283,34 @@ def _stored_number(data: Mapping[str, Any], key: str, default: float) -> float:
 
 
 def source_value(link: ValueLink, state: State | None) -> str | None:
-    """Return the source's text to transform, or ``None`` when the source carries nothing.
+    """Return the source's text to transform, or ``None`` for "the source carries nothing".
 
-    A state that does not exist yet, ``unavailable``, ``unknown``, an empty
-    attribute and an absent attribute all mean "nothing to send": this package has
-    no fallback value (Goal 4).
+    A state that does not exist yet, ``unavailable``, ``unknown``, an empty state,
+    an empty attribute and an absent attribute all mean "nothing to send": this
+    package has no fallback value (Goal 4), and an empty text is no command
+    either — the action segment of a text input is the text itself. An attribute is read as the text its value spells,
+    because the attributes an owner points a link at are numbers and flags, not
+    strings — a weather entity's ``temperature`` is a ``float`` — and a boolean
+    becomes ``on``/``off``, the shared decoder's meaning (``foundation.md`` §7).
+    A structured attribute (a list, a mapping) has no such text and sends nothing
+    rather than being stringified into junk.
     """
-    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, ""):
         return None
     if link.source_attribute is None:
         return state.state
-    value = state.attributes.get(link.source_attribute)
-    if not isinstance(value, str) or value in ("", STATE_UNKNOWN, STATE_UNAVAILABLE):
-        return None
-    return value
+    return _attribute_text(state.attributes.get(link.source_attribute))
+
+
+def _attribute_text(value: object) -> str | None:
+    """Return an attribute's value as the text a link can transform; ``None`` for "no text"."""
+    if isinstance(value, str):
+        return value if value not in ("", STATE_UNKNOWN, STATE_UNAVAILABLE) else None
+    if isinstance(value, bool):
+        return STATE_ON if value else STATE_OFF
+    if isinstance(value, int | float):
+        return str(value)
+    return None
 
 
 def transform_value(link: ValueLink, state: State | None) -> str | None:
@@ -377,29 +392,36 @@ def _transform_text(link: ValueLink, text: str) -> str:
     return text[: max(limit if limit is not None else MAX_TEXT_LENGTH, 0)]
 
 
-def verify_spec(link: ValueLink, action: str) -> VerifySpec | None:
+def verify_spec(link: ValueLink, value: str) -> VerifySpec | None:
     """Return the read-back of one send, or ``None`` when this send has nothing to read back.
 
     A slider or rocker is confirmed by its ``value`` stream, a switch by its
     ``active`` stream — on means *above* 0 there, which is what ``switch.md`` §
     state rule says and what the shared decoder does — and a text input by its
-    ``text`` stream, compared as the raw text the block reports (the escape set is
-    for the command path only). A pushbutton's ``active`` is a momentary press
-    echo (``button.md`` §3), so a pulse is never checked: an echo that has already
-    fallen would call a working link broken. Text the read-back language cannot
-    spell (it carries a double quote) stays unread rather than mis-compared.
+    ``text`` stream, compared as **the raw text the block reports**: the escape set
+    belongs to the command path only, so a text with a ``/`` in it is confirmed by
+    the ``/`` the block shows and not by the ``%2F`` that went out (``text.md`` §3,
+    F#31). A pushbutton's ``active`` is a momentary press echo (``button.md`` §3),
+    so a pulse is never checked: an echo that has already fallen would call a
+    working link broken. Text the read-back language cannot spell (it carries a
+    double quote) stays unread rather than mis-compared.
+
+    ``value`` is the transformed value, the same text :func:`transform_value`
+    answered: for a numeric link that already is the library's decimal wire form,
+    so the link's sensor, the equal-value check and this read-back all speak one
+    spelling.
     """
     states = link.control.states
     if link.kind == "numeric":
-        state_uuid, predicate = states.get(_VALUE_STATE), f"== {action}"
+        state_uuid, predicate = states.get(_VALUE_STATE), f"== {value}"
     elif isinstance(link.control, Pushbutton):
         return None
     elif link.kind == "boolean":
-        state_uuid, predicate = states.get(_ACTIVE_STATE), "> 0" if action == STATE_ON else "== 0"
+        state_uuid, predicate = states.get(_ACTIVE_STATE), "> 0" if value == STATE_ON else "== 0"
     else:
-        if '"' in action:
+        if '"' in value:
             return None
-        state_uuid, predicate = states.get(_TEXT_STATE), f'== "{action}"'
+        state_uuid, predicate = states.get(_TEXT_STATE), f'== "{value}"'
     if state_uuid is None:
         return None
     return VerifySpec(state_uuid=state_uuid, predicate=predicate)
@@ -410,10 +432,11 @@ def build_command(link: ValueLink, value: str) -> Command:
 
     A numeric transform's text already *is* the command (``number.md`` §3: the
     bare value), a boolean one already is ``on``/``off``/``pulse``; only the text
-    still has to go through its builder, which owns the escaping.
+    still has to go through its builder, which owns the escaping. The read-back is
+    asked for the **unescaped** value, because that is what the block reports back.
     """
     action = cast("TextInput", link.control).command_set_text(value) if link.kind == "text" else value
-    return Command(uuid=link.control.uuid_action, action=action, verify=verify_spec(link, action))
+    return Command(uuid=link.control.uuid_action, action=action, verify=verify_spec(link, value))
 
 
 # ------------------------------------------------------------------ the link's write handle
@@ -468,6 +491,11 @@ class _ActiveLink:
         self._entry = entry
         self._runtime = entry.runtime_data
         self._handle = _LinkTarget(entry, link.control)
+        # A push button is an edge target: its impulse is an event, not a level,
+        # so the equal-value rule below has no meaning for it — every new *on*
+        # sends one impulse (``docs/integration.md``: "one impulse on *on*"),
+        # held to the interval like everything else.
+        self._edge_target = isinstance(link.control, Pushbutton)
         self._wanted: str | None = None
         self._sent: str | None = None
         self._sent_at: datetime | None = None
@@ -544,10 +572,11 @@ class _ActiveLink:
         """Remember the newest value and send it as soon as the link is idle and allowed to.
 
         ``None`` sends nothing (nothing to send), and so does a value equal to the
-        one already sent — send-on-change only. A forced send (a reconnect) is the
-        one case that repeats a value on purpose.
+        one already sent — send-on-change only. A forced send (a reconnect) and a
+        push button's impulse (an edge, not a level: ``_edge_target``) are the two
+        cases that send a value again on purpose.
         """
-        if value is None or (value == self._sent and not self._force_next):
+        if value is None or (value == self._sent and not (self._force_next or self._edge_target)):
             return
         self._wanted = value
         self._pump()
@@ -557,7 +586,7 @@ class _ActiveLink:
         """Send the wanted value now, arm the rate limit, or wait for the send already running."""
         if self._sending or self._timer is not None or self._wanted is None:
             return  # a send is running: it pumps again when it finishes
-        if self._wanted == self._sent and not self._force_next:
+        if self._wanted == self._sent and not (self._force_next or self._edge_target):
             return
         if not self._runtime.connected:
             return  # the reconnect resends it: sending now would only come back as not_connected
