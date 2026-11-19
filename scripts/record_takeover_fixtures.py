@@ -34,12 +34,15 @@ writes its config entries at minor 1.1, the only version at which a record
 without the ``unique_id`` key can exist (a 1.5 file without it crashes the
 loader). Both folders document this in ``meta.json``; see the report.
 
-Field sets: every stored field current core reads on load is present in each
-record (entity fields per ``entity_registry.RegistryEntry.as_storage_fragment``,
-device fields per ``device_registry.DeviceEntry.as_storage_fragment``, entry
-fields per ``config_entries.ConfigEntry.as_dict``), so nothing relies on a
-migration for the current-version fixtures. R8 §6's "Fields that matter" table
-is covered except where the card says otherwise; the report lists gaps.
+Field sets: every current-version record carries exactly the fields core
+writes, no more and no fewer (entity fields per
+``entity_registry.RegistryEntry.as_storage_fragment``, device fields per
+``device_registry.DeviceEntry.as_storage_fragment``, entry fields per
+``config_entries.ConfigEntry.as_dict``), and nothing relies on a migration.
+``tests/takeover/test_roundtrip.py`` boots each variant, lets core save, and
+compares all three payloads with these files, allowing only the differences
+core's own migrations make. R8 §6's "Fields that matter" table is covered
+except where the card says otherwise; the report lists gaps.
 
 Re-running is safe and expected when Home Assistant's storage versions bump:
 the script is deterministic (fixed synthetic ids, no clock, no randomness) and
@@ -172,14 +175,21 @@ def device(
     manufacturer: str | None = "Loxone",
     sw_version: str | None = None,
 ) -> dict[str, Any]:
-    """One main device record as ``core.device_registry`` 3.4 stores it (§2)."""
+    """One main device record as ``core.device_registry`` 3.4 stores it (§2).
+
+    Exactly the keys of ``device_registry.DeviceEntry.as_storage_fragment``:
+    since the version-3 migration (2026.8) a device stores the *singular*
+    ``config_entry_id``/``config_subentry_id`` and NOT the deprecated
+    ``config_entries``/``config_entries_subentries`` - the migration pops them
+    ("v3 stores only the singular config_entry_id / config_subentry_id",
+    ``core:homeassistant/helpers/device_registry.py``, ``_async_migrate_func``),
+    so ``tests/takeover/test_roundtrip.py`` fails against records carrying them.
+    """
     return {
         "area_id": None,
         "composite_device_id": None,
         "composite_primary_config_entry": None,
         "config_entry_id": entry_id,
-        "config_entries": [entry_id],
-        "config_entries_subentries": {entry_id: [None]},
         "config_subentry_id": None,
         "configuration_url": None,
         "connections": [],
@@ -205,19 +215,27 @@ def device(
     }
 
 
-def deleted_device(*, device_id: str, entry_id: str, identifiers: list[list[str]]) -> dict[str, Any]:
-    """One deleted-device record, as 3.4 stores it (the legacy integration's stale row)."""
+def deleted_device_1_12(*, device_id: str, entry_id: str, identifiers: list[list[str]]) -> dict[str, Any]:
+    """One deleted-device record as stored before version 3 (the 1.12 file only).
+
+    Only the keys that exist at 1.12, per the version-3 migration code's own
+    "Introduced in" comments (``core:homeassistant/helpers/device_registry.py``):
+    ``orphaned_timestamp`` (1.2), ``created_at``/``modified_at`` (1.8),
+    ``config_entries_subentries`` (1.9), ``area_id``/``disabled_by``/``labels``/
+    ``name_by_user`` (1.10), ``disabled_by_undefined`` (1.12), plus the required
+    ``id``/``identifiers``/``connections``/plural ``config_entries``. The
+    singular ``config_entry_id``/``config_subentry_id`` and ``domain`` are what
+    the version-3 migration ADDS (``domain`` as ``None``), so a 1.12 record
+    must not carry them; 3.4 files in this set hold no deleted devices.
+    """
     return {
         "area_id": None,
-        "config_entry_id": entry_id,
         "config_entries": [entry_id],
         "config_entries_subentries": {entry_id: [None]},
-        "config_subentry_id": None,
         "connections": [],
         "created_at": STAMP,
         "disabled_by": None,
         "disabled_by_undefined": False,
-        "domain": "loxone",
         "id": device_id,
         "identifiers": identifiers,
         "labels": [],
@@ -232,10 +250,13 @@ def device_1_12(
 ) -> dict[str, Any]:
     """One device record in the pre-3.0 shape: ``config_entries`` is a list.
 
-    This is the stored field Home Assistant 2026.8's one-config-entry
-    migration rewrites (``device_registry`` ``_async_migrate_func``); a regular
-    3.x device still serialises the deprecated compatibility fields, so both
-    shapes carry them and the reader parses them as data only (R8 §6).
+    This is the stored field Home Assistant 2026.8's version-3 migration
+    rewrites (``device_registry._async_migrate_func``): it derives the singular
+    ``config_entry_id``/``config_subentry_id`` from the plural mapping and pops
+    both plural keys. A 3.x device therefore does NOT carry them any more - the
+    card's R8 sentence that a regular device "is still serialised with
+    ``config_entries``" is false for 2026.11 (deviation in the WP-C.1 report) -
+    so only this builder, for the migration variant, writes the plural keys.
     """
     return {
         "area_id": None,
@@ -709,7 +730,7 @@ def legacy_v5_dr2026_10() -> dict[str, Any]:
         "entries": build["entries"],
         "devices": devices,
         "deleted_devices": [
-            deleted_device(device_id="deleted-legacy", entry_id="legacy-v5", identifiers=[["loxone", UUID_SHARED]])
+            deleted_device_1_12(device_id="deleted-legacy", entry_id="legacy-v5", identifiers=[["loxone", UUID_SHARED]])
         ],
         "entities": build["entities"],
         "device_registry_version": (1, 12),
@@ -949,7 +970,9 @@ def build_variant(name: str, build: dict[str, Any]) -> list[Path]:
                 {
                     "devices": devices,
                     "deleted_devices": build.get("deleted_devices", []),
-                    "child_devices": [],
+                    # "Version 3.4 adds child devices, introduced in 2026.9"
+                    # (device_registry._async_migrate_func): only a 3.x document has it.
+                    **({"child_devices": []} if (device_version, device_minor) >= (3, 4) else {}),
                 },
             ),
         ),

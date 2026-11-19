@@ -7,14 +7,6 @@
         "area_id": null,
         "composite_device_id": null,
         "composite_primary_config_entry": null,
-        "config_entries": [
-          "legacy-v5"
-        ],
-        "config_entries_subentries": {
-          "legacy-v5": [
-            null
-          ]
-        },
         "config_entry_id": "legacy-v5",
         "config_subentry_id": null,
         "configuration_url": null,
@@ -48,14 +40,6 @@
         "area_id": null,
         "composite_device_id": null,
         "composite_primary_config_entry": null,
-        "config_entries": [
-          "legacy-v5"
-        ],
-        "config_entries_subentries": {
-          "legacy-v5": [
-            null
-          ]
-        },
         "config_entry_id": "legacy-v5",
         "config_subentry_id": null,
         "configuration_url": null,
@@ -89,14 +73,6 @@
         "area_id": null,
         "composite_device_id": null,
         "composite_primary_config_entry": null,
-        "config_entries": [
-          "legacy-v5"
-        ],
-        "config_entries_subentries": {
-          "legacy-v5": [
-            null
-          ]
-        },
         "config_entry_id": "legacy-v5",
         "config_subentry_id": null,
         "configuration_url": null,
@@ -130,14 +106,6 @@
         "area_id": null,
         "composite_device_id": null,
         "composite_primary_config_entry": null,
-        "config_entries": [
-          "legacy-v5"
-        ],
-        "config_entries_subentries": {
-          "legacy-v5": [
-            null
-          ]
-        },
         "config_entry_id": "legacy-v5",
         "config_subentry_id": null,
         "configuration_url": null,
@@ -171,14 +139,6 @@
         "area_id": null,
         "composite_device_id": null,
         "composite_primary_config_entry": null,
-        "config_entries": [
-          "legacy-v5"
-        ],
-        "config_entries_subentries": {
-          "legacy-v5": [
-            null
-          ]
-        },
         "config_entry_id": "legacy-v5",
         "config_subentry_id": null,
         "configuration_url": null,
@@ -212,14 +172,6 @@
         "area_id": null,
         "composite_device_id": null,
         "composite_primary_config_entry": null,
-        "config_entries": [
-          "legacy-v5"
-        ],
-        "config_entries_subentries": {
-          "legacy-v5": [
-            null
-          ]
-        },
         "config_entry_id": "legacy-v5",
         "config_subentry_id": null,
         "configuration_url": null,
@@ -253,14 +205,6 @@
         "area_id": null,
         "composite_device_id": null,
         "composite_primary_config_entry": null,
-        "config_entries": [
-          "legacy-v5"
-        ],
-        "config_entries_subentries": {
-          "legacy-v5": [
-            null
-          ]
-        },
         "config_entry_id": "legacy-v5",
         "config_subentry_id": null,
         "configuration_url": null,

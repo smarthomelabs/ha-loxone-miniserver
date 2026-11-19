@@ -1,6 +1,5 @@
 {
   "data": {
-    "child_devices": [],
     "deleted_devices": [
       {
         "area_id": null,
@@ -12,13 +11,10 @@
             null
           ]
         },
-        "config_entry_id": "legacy-v5",
-        "config_subentry_id": null,
         "connections": [],
         "created_at": "2026-11-19T12:00:00+00:00",
         "disabled_by": null,
         "disabled_by_undefined": false,
-        "domain": "loxone",
         "id": "deleted-legacy",
         "identifiers": [
           [
