@@ -3081,3 +3081,60 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   entity; a wrong condition word or a wrong clock is a wrong automation much
   later.
 - **Result:** open.
+
+---
+
+## WP-B.27 — value links (HA → Loxone virtual inputs)
+
+### LC-B.27-1. value link: what a real virtual input does with a number outside its own limits
+
+- **Helper:** none of the link's own code decides this — the raw command path sends the
+  number. Send it the way the integration's raw-command action will (`loxone_miniserver.send_command`,
+  `services-and-events.md` §1 — registered by its own WP, not yet in this tree), which means
+  today a plain `GET jdev/sps/io/<uuidAction>/<value>` against the volunteer's device (curl
+  or browser, the same route shape this file uses elsewhere for raw texts, F#31). Read the
+  block back with `aioloxone raw --uuid <value-state-uuid>` or the app's status page. The
+  link and its transform (`value_links._transform_numeric`) enter only in step 3, to compare:
+  the link rounds before sending and the library clamps inside `command_set_value`, so a
+  value sent *through* the link can never show what the block itself does with a raw number.
+- **The doubt:** [I] that rounding to `step` and clamping to `min`/`max` is what Loxone
+  itself does with an out-of-range value is read off *Communicating with the Miniserver* v16
+  and *Structure File* v17's description of the Slider block's `min`/`max`/`step` details and
+  what the Loxone visualisation sends (research R4 §3.7) — it has never been observed on a
+  Miniserver. Two other answers are possible: the block stores the value as given (then the
+  link's rounding sends the program a number the owner never sees in Home Assistant), or it
+  refuses the command (then rounding before sending is the only thing keeping a link from
+  firing refused commands every interval). The owner's house has linkable `Switch` blocks,
+  so the boolean half of this check can be run at home — but no `Slider`, `TextInput` or
+  `UpDownAnalog` (WP-A.9 lists the types it found, no counts), so the numeric half needs a
+  volunteer project.
+- **Observe first (read-only):** in the volunteer's Loxone project, note the virtual input's
+  visualised type and its `min`, `max` and `step`, and while the steps below run, watch the
+  block's `value` state with `aioloxone raw --uuid <value-state-uuid>`. Nothing here has to
+  be sent to see the limits.
+- **Test (owner runs it, after merge):** (1) send the raw numbers directly to the command
+  path — (a) a value inside the range but between two steps, e.g. `21.37` on a step-0.5
+  slider, (b) a value above `max`, (c) a value below `min` — and read the block's value
+  after each; (2) then add one value link in the UI (an `input_number` helper as source,
+  scale 1, offset 0, the smallest interval the form allows) pointing at the same block, set
+  the helper to the same three values, and compare what the link's diagnostic sensor (enable
+  it on the control's device) shows with what step 1 measured. Watch
+  `custom_components.loxone_miniserver: debug` and `aioloxone: debug` while doing it: the
+  log names the outgoing command text.
+- **Pass:** step 1 shows the block itself answers (a) with the nearest step (21.5), (b) with
+  `max` and (c) with `min` — the visualisation's own behaviour, and this integration's
+  rounding matches it; step 2's link sends land on the same values and the sensor reads
+  `confirmed`.
+- **Fail:** step 1 shows (a) stored as `21.37` (the block keeps what it is given) → drop the
+  rounding from `_transform_numeric` and say in `docs/integration.md` that a link sends the
+  transformed value as computed; or step 1 shows the command refused / the `error` state
+  lighting up on (b) or (c) → rounding before sending is *required*, not cosmetic, and the
+  link can never hit it — which is worth a line in the decision doc; or step 1 matches but
+  step 2's link reads `unconfirmed` on a block the program *does* use → the read-back's
+  state choice is wrong for this block type (`verify_spec`), which is a bug report, not a
+  documentation fix.
+- **Why it matters:** every numeric link (an outdoor temperature into a slider, an
+  electricity price into a rocker) rounds on the way out. If the Miniserver would have kept
+  the raw value, the program gets a number the owner never set in Home Assistant and no
+  screen says so.
+- **Result:** open.

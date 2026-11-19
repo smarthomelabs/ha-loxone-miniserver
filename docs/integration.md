@@ -104,6 +104,78 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 | lock | TODO (WP-B.24) |
 | valve | TODO (WP-B.24) |
 
+## Sending values to Loxone
+
+Getting a Home Assistant value into a Loxone program — a temperature from a Zigbee
+sensor, an electricity price, presence from a phone — without writing an automation
+and without touching the Loxone program. This is a **value link**: it reads one Home
+Assistant entity, reshapes the value and writes it into a Loxone **virtual input**
+through the same documented command API every other part of this integration uses.
+Nothing is uploaded to the Miniserver's program, no project file is touched and no
+extra credentials are needed (WP-B.27).
+
+Add one on the integration's page: **Settings → Devices & Services → Loxone
+Miniserver → Add a value link**, under the Miniserver's entry. It asks three
+questions and can be edited or removed again on its own afterwards.
+
+1. **The source** (*Source entity*, plus an optional *Attribute*). Any Home
+   Assistant entity; the attribute name makes the link read that attribute instead
+   of the state (for example `temperature` on a weather entity). An entity that is
+   *unknown* or *unavailable*, and an attribute that is not there, send nothing: a
+   link never invents a value.
+2. **The target** (*Loxone input*). A virtual input of this Miniserver, listed by
+   name with its room beside it. Only the block types a virtual input is visualised
+   as can be chosen — slider, switch, push button, text input and the analog rocker —
+   and a control the project marks read-only, or that logic has locked in the
+   meantime, is not offered: the Miniserver ignores a command to a locked control, so
+   such a link would only look broken.
+3. **The transform** (*Scale*, *Offset*, *Minimum interval*). For a number, a
+   multiplication and an addition, and the shortest gap between two sends in seconds
+   (5 by default). For a switch or a push button, only the interval: *on* sends the
+   switch's on command, *off* its off command, and a push button takes one impulse on
+   *on* and nothing on *off*. For a text input, only the interval; the text is cut to
+   the input's own length limit.
+
+A value that has not changed is not sent again, and a burst of changes is held to the
+interval with only its newest value kept — a price sensor that updates ten times a
+minute sends once every interval, not ten times. An impulse to a push button is the
+exception: an impulse is an edge, not a level, so a real *off → on* transition of the
+source sends one, still held to the interval — while a source that is merely *already
+on* never presses: not when the link is set up, not after a restart or reconnect, and
+not when only the source's attributes update. Nothing is sent while the Miniserver
+is unreachable, and when the connection comes back the current value is sent once
+more, so a dropped socket or a Miniserver reboot cannot leave a virtual input holding
+a value Home Assistant no longer has.
+
+**Example — an outdoor temperature into the program.** The Miniserver's program has a
+"Virtual input (Slider)" called `Outside OA`, range 0-40, step 0.5. Add a value link
+with source `sensor.outside_temperature`, no attribute, that target, scale 1, offset
+0, interval 300 seconds. When the sensor reports 21.37 the link sends the value and
+the block reports 21.5 back — the nearest step. Set the offset to 1 and every value
+goes out one degree higher. To feed a Loxone logic input instead, target a *Virtual
+input (Switch)* from a binary sensor: *on* closes it, *off* opens it.
+
+**Did it arrive?** Every send is checked against what the Miniserver reports for that
+control afterwards, because an accepted command on its own proves nothing. Each link
+carries a diagnostic sensor on its target control's device, *off* by default: enable
+it to see the last value the link sent, when it sent it, and whether the Miniserver
+confirmed it (the `result` attribute). Each send answers for itself: one accepted send
+whose value the control never reports reads *unconfirmed* right there, and
+`unconfirmed_sends` counts how many in a row that has been — from three in a row the log
+says so, once. A later send the control does answer starts that record over. A push
+button is the one exception: its
+reported state is a momentary press echo, so an impulse to one is never checked and
+its link shows *no read back* instead.
+That is not necessarily a fault — a program that reads the input and never writes it
+back looks exactly the same from here — so it is shown as a reading rather than
+reported as a problem to fix. Retarget the link or remove it if it was meant to do
+something.
+
+Two things a value link does not do: it never rewrites the Loxone program (that is
+what other tools do, and it is out of scope here), and it takes no template — the
+transform is a multiplication and an addition, nothing more. Build what you need in
+Home Assistant — a template sensor is a fine source — and link *that*.
+
 ## Triggers, conditions and actions
 
 The automation triggers, conditions and service actions the integration provides, with their fields and examples of each.

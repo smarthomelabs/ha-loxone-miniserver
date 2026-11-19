@@ -3,7 +3,8 @@
 * ``TakeoverFlowMixin`` (WP-C.2): the user step is a form until
   ``_takeover_available()`` answers true, then a menu of ``setup`` and
   ``takeover_select``.
-* ``subentry_flow.py`` (WP-B.27): no subentry type yet.
+* ``subentry_flow.py`` (WP-B.27): the ``value_link`` type, offered only while the
+  entry is loaded — the flow below checks the gate, ``tests/value_links`` the flow.
 * Every form of the config and options flows gives each field ``data`` and
   ``data_description`` (pylint ``config-flow-field-not-translated``; the
   quality-scale suite covers only the first screen of each source).
@@ -19,6 +20,7 @@ import pytest
 from custom_components.loxone_miniserver.config_flow import LoxoneConfigFlow
 from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, DOMAIN
 from custom_components.loxone_miniserver.serial import same_serial
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
@@ -66,11 +68,17 @@ async def test_takeover_select_is_left_to_wp_c2(hass: HomeAssistant) -> None:
             await submit(hass, result["flow_id"], {"next_step_id": "takeover_select"})
 
 
-async def test_no_subentry_type_yet(hass: HomeAssistant) -> None:
-    """``subentry_flow.py`` offers nothing until WP-B.27 adds ``value_link``."""
+async def test_an_entry_that_is_not_loaded_offers_no_subentry_type(hass: HomeAssistant) -> None:
+    """``subentry_flow.py`` offers ``value_link`` only while the entry is loaded (WP-B.27).
+
+    A link is chosen out of the structure the Miniserver reported, so an entry that
+    never connected has nothing to offer. The loaded half of this rule, and the flow
+    itself, are ``tests/value_links/test_flow.py``.
+    """
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
 
+    assert entry.state is not ConfigEntryState.LOADED
     assert LoxoneConfigFlow.async_get_supported_subentry_types(entry) == {}
 
 

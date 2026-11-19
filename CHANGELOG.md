@@ -642,6 +642,35 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   previously installed integration received the weather table and threw it
   away, so there is nothing to port and no legacy entity to take over.
 
+- Send Home Assistant values to Loxone virtual inputs without changing the
+  Loxone program (WP-B.27). A **value link** is added on the integration page
+  like any other option: pick a Home Assistant entity (or one of its
+  attributes), pick the Loxone virtual input it should feed, and say how the
+  value is reshaped on the way — multiplied and shifted for a number, `on`/`off`
+  or a single `pulse` for a switch or push button, truncated to the block's own
+  limit for a text input. Each link is a config subentry of its own, so it can
+  be edited or removed on its own and its removal stops it dead
+  (`docs/decisions/B.27-value-links.md`, D17 default — D17 is open). Only the five
+  block types a virtual input is visualised as are offered as a target
+  [D Structure File v17], and a control the project marks read-only or that
+  logic has locked is never offered, because the Miniserver ignores a command to
+  a locked control and a link that quietly did nothing would be a trap
+  (`foundation.md` §5). Everything goes out through the documented websocket
+  command API — never FTP, never a change to the customer's program, which is
+  what the tools that fill this need today do (rework proposal §5.3, research R6
+  §5.2). An unknown or unavailable source sends nothing, a value that did not
+  change is not sent again, a burst is held to the link's minimum interval
+  (5 s by default) with only its newest value kept, nothing is sent while the
+  Miniserver is unreachable, and the current value goes out once more after
+  every reconnect so a dropped socket cannot leave a virtual input on a value
+  Home Assistant no longer holds. Every send is read back — a reply of `Code
+  200` proves nothing (`foundation.md` §4) — and a send the Miniserver accepts
+  without ever showing the value back reads `unconfirmed` on the link's own
+  diagnostic sensor from the first such send (three in a row also warn the log
+  once), disabled by default, on the target control's device,
+  rather than as a repair issue, because a program that consumes a value
+  without echoing it produces the same picture and has nothing to fix.
+
 ### Changed
 
 - The intercom camera needs the `aioloxone` parser fix merged on library

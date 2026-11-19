@@ -14,7 +14,9 @@ Setup order (``foundation.md`` §3, library ``transport.md`` §3.7, CG-F12-1):
 6. ``await session.start_updates()`` — ``enablebinstatusupdate`` and the first
    ``CONNECTED``; nothing reaches a subscriber before this (``transport.md``
    §3.7), so every platform has subscribed before the first value arrives;
-7. the session's supervision (``run()``) becomes an entry-owned background task.
+7. ``value_links.async_setup_value_links`` (WP-B.27): the link listeners start
+   after the push stream does, so a link's first send is not racing the tables;
+8. the session's supervision (``run()``) becomes an entry-owned background task.
 
 Library errors map to translated ``ConfigEntryNotReady`` /
 ``ConfigEntryAuthFailed`` / ``ConfigEntryError`` (aioloxone ``docs/contract.md``
@@ -23,7 +25,11 @@ Library errors map to translated ``ConfigEntryNotReady`` /
 exception raised there would do nothing (``services-and-events.md`` §4).
 
 The token: every ``TokenChanged`` is written into ``entry.data`` at once and
-without a reload — there is no update listener at all (R7 §8.1). Unload closes
+without a reload — no update listener serves it (R7 §8.1), and an entry update
+listener may not exist at all while the options flow reloads the entry itself
+(``OptionsFlowWithReload``). WP-B.27's link watcher therefore rides the
+dispatcher signal instead and reloads on a value-link change only, so a token
+write never reloads anything. Unload closes
 the session and never kills the token; only :func:`async_remove_entry` revokes
 it (aioloxone ``auth.md`` §4.8, owner decision D7).
 """
@@ -54,7 +60,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
-from . import dynamic, takeover
+from . import dynamic, takeover, value_links
 from .const import (
     CONF_PASSWORD,
     CONF_SSL,
@@ -149,6 +155,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         forwarded = True
         await dynamic.async_watch_structure(hass, entry)
         await session.start_updates()
+        await value_links.async_setup_value_links(hass, entry)
     except LoxoneError as err:
         if forwarded:
             # A retry forwards again; platforms left loaded would refuse that.
