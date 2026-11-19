@@ -726,8 +726,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   whole room, a whole type or a single control; an excluded control builds no
   entities and its emptied devices leave on reload, and nothing is excluded by
   default (owner decision D18). `docs/supported-controls.md` is generated from
-  the registry — of the 56 control types the library registers, 43 build
-  entities and 13 are unsupported — and a test fails when the committed page no
+  the registry — of the 56 control types the library registers, 41 build
+  entities, 6 are known but build none in 1.0 and 9 are unsupported — and a test fails when the committed page no
   longer matches the code.
 
 ### Changed

@@ -13,10 +13,14 @@ same sensor), which the page says once instead of listing the unlistable.
 
 Columns follow the WP-B.26 deliverable list: Loxone type, HA platforms, entities
 (translation-key names), since version (the manifest's — nothing of this rewrite
-has been released yet, so every current row shares it), evidence and open live
-checks (read from the row's optional ``notes`` and ``live_checks`` fields, the
-small additive B.5 dataclass fields this package added; a row whose owning
-package has not filled them shows "-"), notes.
+has been released yet, so every current row shares it), evidence (D/O/I) and open
+live checks, notes. Evidence and live checks read the row's optional ``evidence``
+and ``live_checks`` fields and Notes its ``notes`` — the small additive B.5
+dataclass fields this package added; a row whose owning package has not filled
+them shows "-". A type whose every row carries the shared ``nothing_built``
+exclude (``registry.nothing_built``: EnergyManager/EnergyFlowMonitor, the
+daytimer family) is still **supported** but renders "(none in 1.0)" and is
+counted apart from the types that build entities.
 
 Usage::
 
@@ -36,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from aioloxone.controls import CONTROL_TYPES  # noqa: E402 - path bootstrap above
-from custom_components.loxone_miniserver.registry import ControlSchema, all_schemas  # noqa: E402
+from custom_components.loxone_miniserver.registry import ControlSchema, all_schemas, nothing_built  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -48,6 +52,14 @@ MANIFEST = ROOT / "custom_components" / "loxone_miniserver" / "manifest.json"
 
 #: Shown where a column has nothing to say.
 NONE_MARK = "-"
+#: Shown where a type is supported and its rows build no entity in 1.0.
+NOTHING_BUILT_CELL = "(none in 1.0)"
+
+#: The deliverable-list column set: …, since version, evidence (D/O/I) and open live checks.
+_TABLE_HEADER = (
+    "| Loxone type | Home Assistant platforms | Entities | Since | Evidence (D/O/I) | Open live checks | Notes |"
+)
+_TABLE_RULE = "|---|---|---|---|---|---|---|"
 
 
 def _entity_name(schema: ControlSchema) -> str:
@@ -75,14 +87,21 @@ def _platform_cell(rows: list[ControlSchema]) -> str:
     return ", ".join(sorted({str(row.platform) for row in rows}))
 
 
+def _builds(rows: list[ControlSchema]) -> bool:
+    """Whether any of a type's rows builds an entity (all-``nothing_built`` rows: no)."""
+    return any(row.exclude is not nothing_built for row in rows)
+
+
 def _entities_cell(rows: list[ControlSchema]) -> str:
-    """The entities column: one name per row, duplicates (a name on several rows) folded."""
+    """The entities column: one name per building row, duplicates folded; "(none in 1.0)" if none build."""
     seen: list[str] = []
     for row in rows:
+        if row.exclude is nothing_built:
+            continue
         name = _entity_name(row)
         if name not in seen:
             seen.append(name)
-    return ", ".join(seen)
+    return ", ".join(seen) if seen else NOTHING_BUILT_CELL
 
 
 def _joined_cell(values: Iterable[str]) -> str:
@@ -97,6 +116,8 @@ def render_page(schemas: Iterable[ControlSchema], version: str) -> str:
     supported = [control_type for control_type in library_types if control_type in by_type]
     unsupported = [control_type for control_type in library_types if control_type not in by_type]
     extra = sorted(set(by_type) - set(library_types))
+    building = [control_type for control_type in supported if _builds(by_type[control_type])]
+    built_nothing = [control_type for control_type in supported if not _builds(by_type[control_type])]
 
     lines: list[str] = [
         "# Supported controls",
@@ -106,8 +127,10 @@ def render_page(schemas: Iterable[ControlSchema], version: str) -> str:
         "",
         "Every control type the library registers, and what this integration makes of",
         "it. The page is generated from the registry, so it cannot drift from the code:",
-        f"of the **{len(library_types)}** library control types, **{len(supported)}** build",
-        f"entities and **{len(unsupported)}** are unsupported.",
+        f"of the **{len(library_types)}** library control types, **{len(building)}** build",
+        f"entities, **{len(built_nothing)}** are supported but build none in 1.0 (their",
+        "rows exclude by design — the spec consumes them elsewhere) and",
+        f"**{len(unsupported)}** are unsupported.",
         "",
         "A control whose type string the library does not register at all — a block",
         "newer than this integration — is treated exactly like an unsupported type",
@@ -118,15 +141,17 @@ def render_page(schemas: Iterable[ControlSchema], version: str) -> str:
         "",
         "## Supported",
         "",
-        "| Loxone type | Home Assistant platforms | Entities | Since | Open live checks | Notes |",
-        "|---|---|---|---|---|---|",
+        _TABLE_HEADER,
+        _TABLE_RULE,
     ]
     for control_type in supported:
         rows = by_type[control_type]
         checks = _joined_cell(check for row in rows for check in row.live_checks)
+        evidence = _joined_cell(row.evidence for row in rows if row.evidence)
         notes = _joined_cell(row.notes for row in rows if row.notes)
         lines.append(
-            f"| `{control_type}` | {_platform_cell(rows)} | {_entities_cell(rows)} | {version} | {checks} | {notes} |"
+            f"| `{control_type}` | {_platform_cell(rows)} | {_entities_cell(rows)} | {version} "
+            f"| {evidence} | {checks} | {notes} |"
         )
 
     lines += [
@@ -142,13 +167,13 @@ def render_page(schemas: Iterable[ControlSchema], version: str) -> str:
         "count and a snippet per type. Selective import (Configuration → this",
         "integration → *Controls to import*) can exclude them entirely.",
         "",
-        "| Loxone type | Home Assistant platforms | Entities | Since | Open live checks | Notes |",
-        "|---|---|---|---|---|---|",
+        _TABLE_HEADER,
+        _TABLE_RULE,
     ]
     for control_type in unsupported:
         lines.append(
             f"| `{control_type}` | sensor (diagnostic, off by default) | `unsupported_control` | "
-            f"{version} | {NONE_MARK} | {NONE_MARK} |"
+            f"{version} | {NONE_MARK} | {NONE_MARK} | {NONE_MARK} |"
         )
 
     if extra:
@@ -160,14 +185,14 @@ def render_page(schemas: Iterable[ControlSchema], version: str) -> str:
             "class under the same name — aliases and spellings the rows match on the",
             "wire:",
             "",
-            "| Loxone type | Home Assistant platforms | Entities | Since | Open live checks | Notes |",
-            "|---|---|---|---|---|---|",
+            _TABLE_HEADER,
+            _TABLE_RULE,
         ]
         for control_type in extra:
             rows = by_type[control_type]
             lines.append(
                 f"| `{control_type}` | {_platform_cell(rows)} | {_entities_cell(rows)} | "
-                f"{version} | {NONE_MARK} | alias |"
+                f"{version} | {NONE_MARK} | {NONE_MARK} | alias |"
             )
 
     lines += [

@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from custom_components.loxone_miniserver.registry import all_schemas
+from custom_components.loxone_miniserver.registry import ControlSchema, all_schemas
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -102,3 +102,54 @@ def test_a_hand_edit_of_the_page_is_detected() -> None:
     tampered = committed.replace("\n## Unsupported", "\n## Unsupported (hand edit)\n", 1)
     assert tampered != committed, "the tamper did not change anything: the proof would be vacuous"
     assert tampered != generator.render(), "tampering the page must not equal the fresh render"
+
+
+def test_types_whose_rows_build_nothing_say_so_instead_of_main_entity() -> None:
+    """Review 5: ``nothing_built`` rows render "(none in 1.0)", never "(main entity)".
+
+    EnergyManager and EnergyFlowMonitor have registry rows that exclude by design
+    (``energy.py``), and the daytimer family is spec-consumed schedule data
+    (``climate.py``, ``climate.md`` intro) — the page must not claim entities for
+    them, and the headline must not count them among the types that build.
+    """
+    page = generator.render()
+    for control_type in (
+        "EnergyManager",
+        "EnergyFlowMonitor",
+        "Daytimer",
+        "IRCDaytimer",
+        "IRCV2Daytimer",
+        "PoolDaytimer",
+    ):
+        row = next(line for line in _table_rows(page, "Supported") if line.startswith(f"| `{control_type}` |"))
+        assert "(none in 1.0)" in row, row
+        assert "(main entity)" not in row, row
+
+
+def test_the_headline_counts_are_recounted_from_the_registry() -> None:
+    """The intro's build/none/unsupported counts are what the rows say, not what they used to be."""
+    from aioloxone.controls import CONTROL_TYPES
+    from custom_components.loxone_miniserver.registry import nothing_built
+
+    by_type: dict[str, list[ControlSchema]] = {}
+    for row in all_schemas():
+        for type_str in row.control_types:
+            by_type.setdefault(type_str, []).append(row)
+    known = [type_str for type_str in CONTROL_TYPES if type_str in by_type]
+    building = [type_str for type_str in known if any(row.exclude is not nothing_built for row in by_type[type_str])]
+    unsupported = [type_str for type_str in CONTROL_TYPES if type_str not in by_type]
+
+    page = generator.render()
+    headline = f"of the **{len(CONTROL_TYPES)}** library control types, **{len(building)}** build"
+    assert headline in page
+    assert f"**{len(known) - len(building)}**" in page
+    assert f"**{len(unsupported)}**" in page
+
+
+def test_the_page_carries_the_cards_evidence_column() -> None:
+    """Card deliverable: "since version, evidence (D/O/I) and open live checks"."""
+    header = (
+        "| Loxone type | Home Assistant platforms | Entities | Since | Evidence (D/O/I) | Open live checks | Notes |"
+    )
+    page = generator.render()
+    assert page.count(header) >= 2  # the Supported and Unsupported tables agree on the shape
