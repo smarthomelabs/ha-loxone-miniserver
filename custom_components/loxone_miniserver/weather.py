@@ -39,18 +39,24 @@ Miniserver pushes; nothing here polls and nothing sends.
 section's documented ``format`` keys (``temperature``, ``windSpeed``,
 ``precipitation``, ``barometricPressure``, ``relativeHumidity`` [D Structure
 File v17 p. 12-13, ``LIB structure`` SR-3.6]) through the shared unit rules of
-:mod:`~custom_components.loxone_miniserver.units` — a bare ``°`` resolves to
-the Miniserver's own temperature unit (``foundation.md`` §6). Home Assistant
-converts: the entity reports native values, so an imperial dashboard reads
-sensible numbers on a European installation [O] (§3). A quantity whose format
-carries no unit token an entity property needs is left unset rather than shown
-with a guessed unit: Home Assistant would assume its dashboard default for a
-bare number, and a default is a claim nobody made. The apparent temperature and
-the dew point share the temperature's unit — §3 lists the three on one row of
-the same unit source, and the section documents no format key of its own for
-either. The per-field ``weatherFieldTypes`` entries ride in the library's
-snapshot as labelling material; the id→quantity table that would let an
-explicit field unit outrank the format string is specified nowhere [O capture
+:mod:`~custom_components.loxone_miniserver.units` — "Units come from the
+Miniserver's own format strings and the field-type list … never assumed to be
+metric because the installation is European" (§3). Home Assistant converts: the
+entity reports native values, so an imperial dashboard reads sensible numbers on
+a European installation [O] (§3). *Every* quantity follows one rule: a format
+whose unit text carries no whole token the platform can name answers *no unit*,
+and the quantity is then left unpublished rather than shown with a guessed
+unit — Home Assistant would assume its dashboard default for a bare number, and
+a default is a claim nobody made. Temperature is no exception: only the whole
+tokens of ``foundation.md`` §6 (``°C``/``C``/``℃``, ``°F``/``F``) name a
+temperature unit, and a ``K`` or other unknown token never becomes °C; the bare
+``°`` is the one documented deferral, resolving to the Miniserver's own
+temperature unit (``foundation.md`` §6, ``msInfo.tempUnit``). The apparent
+temperature and the dew point share the temperature's unit — §3 lists the three
+on one row of the same unit source, and the section documents no format key of
+its own for either. The per-field ``weatherFieldTypes`` entries ride in the
+library's snapshot as labelling material; the id→quantity table that would let
+an explicit field unit outrank the format string is specified nowhere [O capture
 2026-10-18 records 22 typed fields, not their meaning] and is filed as an
 out-of-scope finding, so no name here reads a field id as a quantity.
 
@@ -115,7 +121,7 @@ from homeassistant.components.weather import (
     WeatherEntity,
     WeatherEntityFeature,
 )
-from homeassistant.const import Platform, UnitOfPrecipitationDepth, UnitOfPressure
+from homeassistant.const import Platform, UnitOfPrecipitationDepth, UnitOfPressure, UnitOfTemperature
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -123,7 +129,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from . import platform_setup, unique_ids
 from .const import DOMAIN
 from .runtime import signal_connection
-from .units import classify_format, temperature
+from .units import classify_format
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -170,6 +176,15 @@ ATTR_SOLAR_RADIATION: Final = "solar_radiation"
 #: 2026-10-18, R4 §2.11]; any other token is *no unit*, and a bare number would
 #: silently take the dashboard's default — a unit nobody read off the section.
 PRESSURE_UNITS: Final[Mapping[str, str]] = {"hpa": UnitOfPressure.HPA}
+
+#: The whole-token temperature spellings of ``foundation.md`` §6, Fahrenheit
+#: decided before Celsius exactly as the library's §5.3 split does it. A bare
+#: ``°`` is not a decision of its own — it means the Miniserver's own unit —
+#: and the sentinel below asks ``clean_unit`` to leave it un-substituted so the
+#: token test can tell it apart from a format that spells its unit.
+_TEMPERATURE_FAHRENHEIT: Final = frozenset({"°f", "f"})
+_TEMPERATURE_CELSIUS: Final = frozenset({"°c", "c", "℃"})
+_BARE_DEGREE: Final = "°"
 
 #: The one integration-side condition table (``weather.md`` §3): the library's
 #: decoded condition → Home Assistant's condition word (this Home Assistant
@@ -222,6 +237,31 @@ def weather_condition(condition: WeatherCondition) -> str | None:
     return CONDITIONS.get(condition)
 
 
+def _temperature_unit(lox_format: str | None, ms_info: MsInfo) -> str | None:
+    """Home Assistant's temperature unit for the section's ``temperature`` format.
+
+    The same rule the wind and pressure formats follow (``weather.md`` §3: "Units
+    come from the Miniserver's own format strings and the field-type list …
+    never assumed to be metric because the installation is European"): whole
+    tokens of the unit text decide (``foundation.md`` §6), an absent format or a
+    token outside §6's spellings — a ``K`` included — answers *no unit*, and the
+    platform then publishes no temperature rather than a number dressed in a
+    fallback °C nobody read off the section. The bare ``°`` is the one documented
+    deferral: it means the Miniserver's own unit (``foundation.md`` §6,
+    ``msInfo.tempUnit``, unknown = °C), decided by the library's parser.
+    """
+    if not lox_format:
+        return None
+    tokens = {token.lower() for token in clean_unit(lox_format, _BARE_DEGREE).split()}
+    if _TEMPERATURE_FAHRENHEIT & tokens:
+        return UnitOfTemperature.FAHRENHEIT
+    if _TEMPERATURE_CELSIUS & tokens:
+        return UnitOfTemperature.CELSIUS
+    if _BARE_DEGREE in tokens:
+        return str(temperature_unit(ms_info, lox_format))  # the §6 device deferral
+    return None
+
+
 def _pressure_unit(lox_format: str | None, ms_info: MsInfo) -> str | None:
     """Home Assistant's pressure unit for the section's ``barometricPressure`` format.
 
@@ -268,7 +308,9 @@ class LoxoneWeather(WeatherEntity):
         ms_info = self._runtime.structure.ms_info
         # Units are decided once: they come from the section's own formats, and
         # the section does not change while the entry is loaded (§3).
-        self._attr_native_temperature_unit = temperature(ms_info, formats.get(FORMAT_TEMPERATURE)).native_unit
+        self._lox_temperature_unit = _temperature_unit(formats.get(FORMAT_TEMPERATURE), ms_info)
+        if self._lox_temperature_unit is not None:
+            self._attr_native_temperature_unit = self._lox_temperature_unit
         self._lox_wind_unit = classify_format(formats.get(FORMAT_WIND_SPEED), ms_info).native_unit
         if self._lox_wind_unit is not None:
             self._attr_native_wind_speed_unit = self._lox_wind_unit
@@ -336,9 +378,13 @@ class LoxoneWeather(WeatherEntity):
         self._actual = snapshot
         first = snapshot.first
         raw = None if first is None else first.raw
-        self._attr_native_temperature = None if raw is None else raw.temperature
-        self._attr_native_apparent_temperature = None if raw is None else raw.perceived_temperature
-        self._attr_native_dew_point = None if raw is None else raw.dew_point
+        # The temperature trio shares the temperature format's unit (§3, one row
+        # of the unit table): no named unit, no value — same rule as wind below.
+        self._attr_native_temperature = None if raw is None or self._lox_temperature_unit is None else raw.temperature
+        self._attr_native_apparent_temperature = (
+            None if raw is None or self._lox_temperature_unit is None else raw.perceived_temperature
+        )
+        self._attr_native_dew_point = None if raw is None or self._lox_temperature_unit is None else raw.dew_point
         self._attr_humidity = None if raw is None else float(raw.relative_humidity)
         # §3: no current precipitation — the entry value is a rate and
         # precipitation on the entity is an amount, spelled only on forecast
@@ -383,9 +429,6 @@ class LoxoneWeather(WeatherEntity):
         forecast = Forecast(
             datetime=entry.time.isoformat(),
             condition=weather_condition(entry.condition),
-            native_temperature=raw.temperature,
-            native_apparent_temperature=raw.perceived_temperature,
-            native_dew_point=raw.dew_point,
             humidity=float(raw.relative_humidity),
             wind_bearing=raw.wind_direction,
             # §3 (E-85): l/m²·h read as millimetres for the entry's hour.
@@ -393,6 +436,10 @@ class LoxoneWeather(WeatherEntity):
         )
         # Same rule as the current conditions: a quantity without a unit the
         # section names is left out rather than shown in a default unit (§3).
+        if self._lox_temperature_unit is not None:
+            forecast["native_temperature"] = raw.temperature
+            forecast["native_apparent_temperature"] = raw.perceived_temperature
+            forecast["native_dew_point"] = raw.dew_point
         if self._lox_pressure_unit is not None:
             forecast["native_pressure"] = raw.barometric_pressure
         if self._lox_wind_unit is not None:

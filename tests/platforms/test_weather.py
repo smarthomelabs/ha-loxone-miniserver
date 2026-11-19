@@ -394,6 +394,72 @@ async def test_unmapped_units_publish_no_value(  # noqa: PLR0913 - a second fake
     assert "pressure" not in state.attributes
 
 
+@pytest.mark.parametrize(
+    ("temperature_format", "spells_a_unit"),
+    [("%.1f", False), ("%.0fK", False), ("%.1f°F", True)],
+    ids=["no-token", "kelvin", "fahrenheit"],
+)
+async def test_temperature_publishes_only_when_its_format_names_the_unit(  # noqa: PLR0913 - a second fake and its entry, plus the parametrised format
+    hass: HomeAssistant,
+    temperature_format: str,
+    spells_a_unit: bool,  # noqa: FBT001 - parametrize passes its values positionally
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """``weather.md`` §3: "Units come from the Miniserver's own format strings and the
+    field-type list … never assumed to be metric because the installation is European"
+    — so temperature follows the same rule as wind and pressure: a format carrying no
+    whole temperature token of ``foundation.md`` §6 publishes no temperature (a ``K``
+    or unknown token never becomes °C), a recognised token publishes exactly that unit,
+    and only a bare ``°`` defers to the Miniserver's own setting (§6).
+    """
+    document = _document(loxapp3_with)
+    document["weatherServer"]["format"]["temperature"] = temperature_format
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    await setup_integration(hass, loxone_entry_factory(harness), platforms=[Platform.WEATHER])
+
+    harness.push_weather(
+        _table(
+            ACTUAL_UUID,
+            _entry(
+                STAMP,
+                temperature=32.0,  # exact conversions: 32 °F = 0 °C, 212 °F = 100 °C, 68 °F = 20 °C
+                perceived_temperature=212.0,
+                dew_point=68.0,
+                relative_humidity=40,
+            ),
+        )
+    )
+    harness.push_weather(
+        _table(FORECAST_UUID, _entry(STAMP, temperature=50.0, perceived_temperature=41.0, dew_point=23.0))
+    )
+    await wait_until(lambda: _state(hass).attributes.get("weather_type") == 1)
+    rows = await _rows_until(hass, bool)
+
+    state = _state(hass)
+    assert state.attributes["humidity"] == 40, "the unitless fields are unaffected (§3)"
+    if spells_a_unit:
+        # the exact °F→°C conversions prove the native unit is the format's own °F
+        # (read as °C the same entries would show 32.0, 212.0, 68.0; the state's
+        # temperature_unit attribute is the dashboard's unit, not the native one)
+        assert state.attributes["temperature"] == 0.0
+        assert state.attributes["apparent_temperature"] == 100.0
+        assert state.attributes["dew_point"] == 20.0
+        assert rows[0]["temperature"] == 10.0
+        assert rows[0]["apparent_temperature"] == 5.0
+        assert rows[0]["dew_point"] == -5.0
+    else:
+        assert "temperature" not in state.attributes, "no recognised token: no value, no fallback °C (§3)"
+        assert "apparent_temperature" not in state.attributes
+        assert "dew_point" not in state.attributes
+        assert rows[0]["temperature"] is None, "the forecast row carries no invented temperature either"
+        assert "apparent_temperature" not in rows[0]
+        assert "dew_point" not in rows[0]
+
+
 # ---------------------------------------------------------------------- §2/§3 forecast
 
 
