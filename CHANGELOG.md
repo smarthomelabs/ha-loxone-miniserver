@@ -709,8 +709,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - Structure edits follow the running integration (WP-B.25). Editing the Loxone
   program in Loxone Config and deploying it now reaches Home Assistant without a
   restart: a few seconds after the deploy settles, a new block gets its device
-  and the entities this integration builds for it, a removed block loses both,
-  a renamed block renames its device — unless the owner renamed the device,
+  and the entities this integration builds for it — the integration quietly
+  reloads itself once, so it is exactly what a restart would have built — and
+  a removed block loses both, within the same rules the automatic cleanup
+  below sets.
+  A renamed block renames its device — unless the owner renamed the device,
   which always wins — and a block whose room changed moves with it when the
   integration placed that area, never when the owner placed another. Entities
   keep working through a block whose state uuids were replaced, and stay

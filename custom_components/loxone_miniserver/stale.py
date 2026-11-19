@@ -159,8 +159,10 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     for registered in stale_entities:
         entities.async_remove(registered.entity_id)
     for device in stale_devices:
-        if device.config_entry_id == entry.entry_id:  # every device here belongs to exactly one entry
-            devices.async_remove_device(device.id)
+        # Every judged device was listed through this entry, and on 2026.11 a
+        # device belongs to exactly one config entry (review 7): no second
+        # "other entry" check is possible or needed here.
+        devices.async_remove_device(device.id)
 
 
 def _judged_entities(entities: er.EntityRegistry, entry_id: str) -> list[er.RegistryEntry]:
