@@ -50,7 +50,10 @@ library `main` is already there — `command_set_value`, `command_on`/`command_o
 `Fault` set. §4 lists the two places where the library's wording costs this
 integration something, as proposals for the owner to file.
 
-## 2. Verification (final tree, as run)
+## 2. Verification (round 1 tree, as run)
+
+> Review round 2 superseded this tree: §6 lists every gate re-run on the current
+> tree with the last line of each. The commands below ran on the round 1 tree.
 
 Every command on the final tree, commit `4624e6c`, working tree clean but for
 this report; `uv.lock` untouched throughout (`git diff uv.lock` empty).
@@ -120,14 +123,18 @@ test), and the sensor suite's file is `test_link_sensor.py` because the fast
 pytest hook collects test modules by basename, which `test_sensor.py` already
 occupies under `tests/platforms/`.
 
-**d03-clamp, recorded, not hidden.** The defect removes the manual
+**d03-clamp, corrected in round 2.** The defect removes the manual
 `min(max(scaled, min), max)` in `transform_value`. The test still passes with it
 because the library's `command_set_value` clamps to the control's range on its
-way to the wire, so the removal is unobservable through the public API — the
-clamping is *jointly* guarded (integration + library) and no test of this
-integration alone can kill the defect. The manual clamp stays: it is what makes
-the sensor's "last value sent" the number the block receives, and rule 3 forbids
-fixing it by removing the library's half.
+way to the wire, so no test of this integration alone can kill the defect. The
+round 1 text here kept the manual clamp and justified it with the sensor's
+"last value sent" — that reasoning was wrong, as the review said (finding 8):
+the transform's *output* already is `command_set_value(scaled)`, so the wire
+text, the sensor's record, the equal-value comparison and the read-back all come
+from the library's one clamp, and the integration's was dead code. It is removed
+in `11062ab`; removing it changed no test, no wire text and no sensor reading,
+which is exactly what d03 had shown. The clamp tests stay and now say which
+layer clamps.
 
 Two rows guard absence with a bounded window (`pytest.raises(TimeoutError)`
 around a 0.5 s `wait_until`) rather than a bare `async_block_till_done`: on a
@@ -193,10 +200,12 @@ integration's 2026.11.0 floor, so nothing here needs a compatibility branch.
 
 1. `TextInput.typed_details.max_length` reads only the `maxLength` spelling
    (`controls/inputs.py`), while this integration's `text.py` helper (WP-B.19)
-   accepts `max_length` as an alias per `text.md` §2. A value link therefore
-   falls back to the 255-character platform maximum on a structure file that
-   spells it `max_length`. The fix belongs in the library's parser, not a second
-   parse here (AGENTS.md rule 3: no protocol code in this repository).
+   accepts `max_length` as an alias per `text.md` §2. Since round 2 the value
+   link reads through that helper too, so the parser's blind spot is invisible
+   to this integration; it remains a trap for anyone reading
+   `typed_details.max_length` directly. The fix belongs in the library's
+   parser, not a second parse here (AGENTS.md rule 3: no protocol code in this
+   repository).
 2. `StructureIndex`/the snapshot exposes the reported `jLocked` value per
    control only as a raw state uuid; `value_links._lock_of` re-implements the
    three-line lookup (states → snapshot → `parse_lock`) that
@@ -264,6 +273,102 @@ integration's 2026.11.0 floor, so nothing here needs a compatibility branch.
 - **`LC-B.27-1`**: needs a volunteer project with a "Virtual input (Slider)".
   Question: *may this be filed as a volunteer request (and by whom — the owner's
   own channel), and is the owner willing to run the boolean half at home on one
-  of the two plain `Switch` blocks?*
+  of the house's `Switch` blocks?* (Round 1 said "two plain `Switch` blocks";
+  WP-A.9 records the type, not a count — see review round 2, finding 13.)
 - The two library proposals in §4 (the `max_length` alias in the parser, and a
   shared `lock_of(control, snapshot)`).
+
+## 6. Review round 2
+
+Review round 1 (`~/github/wt/B.27/B.27-review.md`, verdict FIX-FIRST) found 13
+things; 1–10 and 12–13 are fixed here, one commit each. Finding 11 (the
+no-sensor-platform branch) was **not** in this round's fix prompt and the
+review itself marks its fix optional — it stands as deviation §5.7. Every code
+or test row below was proven with `prove_nonvacuous.sh` on the final tree; the
+"real failing line" column gives the pre-fix pytest line where one was captured,
+else the script's own verdict. Defect diffs live in the machine's temp
+workspace (`b27-defects/r*.diff`), not in the repo.
+
+| Item | Change | Commit | Real failing line |
+|---|---|---|---|
+| 1 HIGH | Pulse on a real *off → on* change of the transformed value: `start()` and `_on_connection` skip edge targets, `_on_source` transforms both states of the event pair and needs a change. Four windowed tests, each closed by a delivery proof. | `febdd2f` | `E Failed: DID NOT RAISE <class 'TimeoutError'>` — ×4 (`test_a_pushbutton_link_sends_nothing_when_the_source_is_already_on`, `…_on_a_reload`, `…_on_a_reconnect`, `test_a_pushbutton_link_ignores_an_attribute_only_update`) |
+| 2 HIGH | Offer only top-level controls (`structure.controls` — the same line `devices.device_control` reads); `link_from_subentry` refuses a `control.parent`. Tests merge the B.6 overlay: no LightControllerV2 circuit offered, an answer with one is `InvalidData`, a stored one builds no link, devices unchanged. | `3c8c243` | `E AssertionError: assert [('Hall Light…'], …] == [('Hall Light…'], …)` and `E AssertionError: assert ValueLink(…) is None` |
+| 3 MEDIUM | Read the limit through `text.max_length_detail` (both spellings, junk is no limit, cap at 255) — function-local import because `registry` imports `sensor` which imports this module. Tests: `max_length` alias, a 0 limit, 400 capped, and that no limit reading can produce the empty command the contract refuses. | `8cf6869` | `E AssertionError: assert 'abcdef' == 'abcd'`, `E AssertionError: assert '' == 'some text'` (and the 400-vs-255 param's length-mismatch assert) |
+| 4 MEDIUM | The watcher already compared the stored link *data* (grep before changing), so: tests only. Removal's absence is now a 0.5 s window after a delivery sentinel; a reconfigure to a new target proves the rocker takes the value and the slider stays silent. Deleting the reload, and a watcher comparing ids instead of data, each fail a test. | `5a8d5c5` | proofs `r04a` / `r04b` below (the tests passed before — they were vacuous, not red) |
+| 5 MEDIUM | LC-B.27-1 rewritten: the raw values go to the plain command path `GET jdev/sps/io/<uuidAction>/<value>` (the route the planned `loxone_miniserver.send_command` action will use — `services-and-events.md` §1; grep: no `services.yaml` in this tree yet), the link only compares afterwards. Its Fail branches are now reachable. | `1cb7ba5` | docs only |
+| 6 LOW | A fourth send matching the standing echo clears the record: `result` back to `confirmed`, `unconfirmed_sends` to 0; docstring says the clearing is per confirmed send, not per wall clock. | `af0fb1e` | proof `r06` below (m5 had shown the counter surviving) |
+| 7 LOW | Docs and the constant's comment now say what `_record` does: `unconfirmed` from the **first** accepted-but-unreported send, `unconfirmed_sends` counts the run, the log warns once from three, a confirmed send clears. | `54e8341` | docs only |
+| 8 LOW | Dead clamp removed from `_transform_numeric`; docstrings say where the clamp lives (the library's `command_set_value`); report §3 d03 reasoning corrected. | `11062ab` | no test can fail here — removal kept the full suite green, which *was* the finding |
+| 9 LOW | The connected guard gets its test: the wire is silent without it too (a command on a closed session dies in the library), so the test pins what the guard actually changes — no `failed` record and no "did not go through" debug line per change across a drop — beside the absence window and the reconnect's exactly-one resend. The *second* equal-value return (`value_links.py:642`) stays uncovered: it is not in this round's fix list. | `673983c` | proof `r09` below |
+| 10 LOW | `_finish`'s abort loses its pragma and gains a test: the target accepted, the lock report arriving while the transform form sits open, the final submit aborting with `value_link_target_unavailable` and storing nothing. `subentry_flow.py` stays 100 % (now 105/105). | `eaf9cf7` | proof `r10` below |
+| 12 NIT | "owner decision D17" → "D17 default" in `value_links.py:1`, `subentry_flow.py:4` and the CHANGELOG line, as the decision doc and README already have it. | `aa586c6` | docs only |
+| 13 NIT | The "two plain `Switch` blocks" count is gone wherever it stood (live check in `1cb7ba5`, this report's owner question now); the abort text reads "…left the reported structure, or logic or the project has it locked or read-only…" (fragment + regenerated `strings.json`/`translations/en.json`); the decision doc's entity id is `sensor.<device>_value_link` and its three-send wording became the per-send one. | `1cb7ba5`, `aa586c6` | docs only |
+
+`sensor.md:670` (finding 13's last bullet): the spec row says the sensor shows
+"where a control's input is currently linked", the code exposes no source
+attribute — matching the card's Goal 5. `docs/spec/` is out of edit scope for
+this WP (hard rule), so the mismatch is recorded here for the owner to settle
+spec-side.
+
+Proof re-runs on the final tree (`prove_nonvacuous.sh`, script's own lines):
+
+```
+[PASS] r01a-setup-pulse  :: test_a_pushbutton_link_sends_nothing_when_the_source_is_already_on
+       fails with r01a-setup-pulse.diff applied (1 failed, 5 warnings in 0.39s), passes without it (1 passed)
+[PASS] r01a-setup-pulse  :: test_a_pushbutton_link_sends_nothing_on_a_reload
+       fails with r01a-setup-pulse.diff applied (1 failed, 5 warnings in 0.45s), passes without it (1 passed)
+[PASS] r01b-reconnect    :: test_a_pushbutton_link_sends_nothing_on_a_reconnect
+       fails with r01b-reconnect-pulse.diff applied (1 failed, 5 warnings in 1.24s), passes without it (1 passed)
+[PASS] r01c-attribute    :: test_a_pushbutton_link_ignores_an_attribute_only_update
+       fails with r01c-attribute-pulse.diff applied (1 failed, 5 warnings in 0.43s), passes without it (1 passed)
+[PASS] r02a-offered      :: test_a_sub_control_sharing_a_virtual_input_type_is_not_a_target
+       fails with r02a-subcontrol-offered.diff applied (1 failed, 5 warnings in 0.14s), passes without it (1 passed)
+[PASS] r02a-offered      :: test_a_sub_control_of_the_light_controller_is_neither_offered_nor_answerable
+       fails with r02a-subcontrol-offered.diff applied (1 failed, 5 warnings in 0.44s), passes without it (1 passed)
+[PASS] r02b-built        :: test_a_stored_link_to_a_sub_control_is_not_built
+       fails with r02b-subcontrol-built.diff applied (1 failed, 5 warnings in 0.14s), passes without it (1 passed)
+[PASS] r03-textlimit     :: test_the_text_limit_is_read_the_way_the_text_platform_reads_it[the-other-spelling-of-the-detail]
+       fails with r03-textlimit.diff applied (1 failed, 5 warnings in 0.15s), passes without it (1 passed)
+[PASS] r03-textlimit     :: test_a_limit_that_leaves_nothing_to_send_never_reaches_the_command
+       fails with r03-textlimit.diff applied (1 failed, 5 warnings in 0.15s), passes without it (1 passed)
+[PASS] r04a-reload       :: test_removing_the_link_removes_its_sensor_and_stops_the_sending
+       fails with r04a-reload-dropped.diff applied (1 failed, 5 warnings in 0.39s), passes without it (1 passed)
+[PASS] r04b-reconfigure  :: test_a_reconfigured_link_stops_the_old_target_and_serves_the_new
+       fails with r04b-reconfigure-ignored.diff applied (1 failed, 5 warnings in 5.44s), passes without it (1 passed)
+[PASS] r06-no-clear      :: test_the_sensor_counts_accepted_sends_the_control_never_reports
+       fails with r06-no-clear.diff applied (1 failed, 5 warnings in 0.53s), passes without it (1 passed)
+[PASS] r09-guard         :: test_a_disconnected_link_sends_nothing_and_says_nothing_about_it
+       fails with r09-guard-dropped.diff applied (1 failed, 5 warnings in 0.93s), passes without it (1 passed)
+[PASS] r10-no-recheck    :: test_a_lock_that_arrives_while_the_transform_form_is_open_is_refused
+       fails with r10-no-final-recheck.diff applied (1 failed, 5 warnings in 0.38s), passes without it (1 passed)
+```
+
+(Trimmed to the node and the two counts; the node ids are under
+`tests/value_links/` as §3 spells them. The pre-fix red runs for items 1–3 were
+captured while the defect still stood, before the fixes — the lines in the
+table above are verbatim from those runs.)
+
+### Round 2 verification (final tree, as run)
+
+After commit `aa586c6`, working tree clean but for this report; the report
+commit that follows is docs-only. `uv.lock` untouched (`git diff uv.lock`
+empty). `tests/value_links` is 136 tests (122 + 14 new).
+
+| Command | Last line |
+|---|---|
+| `uv run --frozen pytest` | `1328 passed, 11 skipped, 7 warnings in 206.17s (0:03:26)` (452 snapshots passed) |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 46 modules.` — `subentry_flow.py` **100.00** 105/105, `value_links.py` **98.58** 337/340 |
+| `uv run --frozen prek run --all-files` | every hook `Passed` (ruff, format, mypy --strict, gitleaks, protected files, guard parity, fast pytest subset) |
+| `uv run --frozen mypy` | `Success: no issues found in 121 source files` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/wt/B.27/aioloxone at b9b5ac2a2156f1cbe9a0ffad54d7b63a92113430 == /Users/alexandergeeraerts/github/aioloxone@main` |
+| `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `1328 passed, 11 skipped, 8 warnings in 207.72s (0:03:27)` |
+
+The three `value_links.py` lines still missing shifted with the fixes and the
+round 1 note's numbers no longer name them: 580–581 (cancelling a send task
+still running when the entry unloads — the fake replies too fast for it), 642
+(the second equal-value return in `_pump`, which `_offer` already makes on every
+path the tests take), and one partial branch 496→498 (seeding the lock from a
+snapshot that does not yet carry the control's `jLocked` value). The connected
+guard, previously among them, is covered by `673983c`.
