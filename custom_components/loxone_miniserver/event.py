@@ -728,6 +728,4 @@ async def async_setup_entry(
 ) -> None:
     """Build this platform's entities from the registry, then the hub notifications event."""
     await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.EVENT)
-    # through the runtime wrapper, so the extra counts as built like every
-    # other entity of this entry (the not-continued report reads that ledger)
-    entry.runtime_data.add_entities[Platform.EVENT](extra_entities(entry))
+    async_add_entities(extra_entities(entry))

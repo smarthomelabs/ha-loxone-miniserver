@@ -3,9 +3,11 @@
 Called by ``entry.py`` after ``session.connect()`` and **before** the platforms
 are forwarded (R8 §2.3 "Adoption", ``foundation.md`` §3 setup order), and again
 after forwarding for the "not continued" report. The step order is fixed
-(skill takeover-migration hard rule 4, with the entity/device swap recorded as
-deviation 1 in report WP-C.3): guard → snapshot → entities → devices →
-areas → YAML scan → persist; platforms; not-continued report → phase done.
+(skill takeover-migration hard rule 4 — it and R8 §2.2 still write devices
+first; the entity/device swap is deviation 1, decision
+``C.3-adoption-order-and-conflicts.md`` §1): guard → snapshot → entities →
+devices → areas → YAML scan → persist; platforms; not-continued report →
+phase done.
 
 Rules this module owns, each with its witness:
 
@@ -14,9 +16,12 @@ Rules this module owns, each with its witness:
   belong to the project, the serial to the hardware, so a serial prefix would
   orphan every entity on a hardware swap. The move passes ``new_unique_id``
   only when it actually differs, which under decision A is never.
-* **Entities before devices** - the order R8 §2.2 wrote as "devices first",
-  reversed on evidence (report WP-C.3, deviation 1, and the amended rule 4 of
-  the ``takeover-migration`` skill): Home Assistant's own device-update
+* **Entities before devices** - the order R8 §2.2 and the
+  ``takeover-migration`` skill rule 4 wrote as "devices first", reversed on
+  evidence (report WP-C.3, deviation 1, decision
+  ``C.3-adoption-order-and-conflicts.md`` §1; the owner amends rule 4 and the
+  AGENTS.md contract - see report WP-C.3 "Owner requests"): Home Assistant's
+  own device-update
   handler removes every entity that still carries the device's **old** config
   entry when the device moves
   [D core, ``entity_registry.py``, ``async_device_modified``: "Remove entities
@@ -76,6 +81,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.entity import entity_sources
 from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 
@@ -697,9 +703,19 @@ async def _async_finish(
     """Report what :func:`async_finish_after_platforms` deferred: unclaimed records, then close the phase."""
     old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
     planned = _planned_by_uid(plan)
-    built = entry.runtime_data.built_registry_keys
-    snapshot = await async_load_snapshot(hass, old_id)
+    # What the platforms actually serve right now: every record of this entry
+    # whose entity is added to a platform (``entity_sources`` is core's own
+    # registry of added entities, keyed by entity id). Read here, after the
+    # forward, so the custom add-entities paths count exactly like the plan's
+    # rows without any integration-side ledger.
     ent_reg = er.async_get(hass)
+    sources = entity_sources(hass)
+    built = {
+        (item.domain, item.unique_id)
+        for item in er.async_entries_for_config_entry(ent_reg, entry.entry_id)
+        if item.entity_id in sources and item.unique_id is not None
+    }
+    snapshot = await async_load_snapshot(hass, old_id)
     result = AdoptionResult(outcome="finished")
     if snapshot is not None:
         for stored in snapshot.get("entities", ()):
@@ -709,6 +725,11 @@ async def _async_finish(
                 continue
             moved = ent_reg.async_get(entity_id) if isinstance(entity_id, str) else None
             if moved is None or moved.platform != DOMAIN:
+                continue
+            if moved.disabled_by is not None:
+                # The owner (or the legacy integration on the owner's behalf)
+                # switched it off: an unserved disabled record is a standing
+                # opt-out, not a silent removal - the review lists surprises.
                 continue
             # claimed per (domain, unique id), not per unique id: the
             # ``text_sensor_duplicate`` and ``domain_change`` rows below only

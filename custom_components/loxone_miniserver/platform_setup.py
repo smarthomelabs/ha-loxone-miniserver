@@ -48,7 +48,6 @@ from aioloxone.structure import UNLOCKED, is_writable
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from . import selective
 from .const import DOMAIN
@@ -61,7 +60,6 @@ if TYPE_CHECKING:
     from aioloxone.structure import Control, Structure
     from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.entity import Entity
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .entity import LoxoneEntity
@@ -267,34 +265,11 @@ async def async_setup_platform(
     async_add_entities: AddConfigEntryEntitiesCallback,
     platform: Platform,
 ) -> None:
-    """Set one platform up: remember its callback, build the entry plan's entities of it, add them.
-
-    The stored callback records every entity it adds in
-    :attr:`LoxoneRuntime.built_registry_keys` (domain, unique id), so the
-    dynamic paths that add through :attr:`LoxoneRuntime.add_entities` -
-    window-contact locks, late arrivals - are counted as built exactly like
-    the plan's rows; the takeover's not-continued report (WP-C.3 step 7)
-    reads that ledger.
-    """
+    """Set one platform up: remember its callback, build the entry plan's entities of it, add them."""
     runtime = entry.runtime_data
-
-    def _add_and_record(
-        new_entities: Iterable[Entity],
-        update_before_add: bool = False,  # noqa: FBT001,FBT002 - mirrors the core callback's signature
-        config_subentry_id: str | None | UndefinedType = UNDEFINED,
-    ) -> None:
-        entities = list(new_entities)  # a generator must not be drained by the recording loop
-        for entity in entities:
-            if entity.unique_id is not None:
-                runtime.built_registry_keys.add((platform.value, entity.unique_id))
-        if config_subentry_id is UNDEFINED:
-            async_add_entities(entities, update_before_add=update_before_add)
-        else:
-            async_add_entities(entities, update_before_add=update_before_add, config_subentry_id=config_subentry_id)
-
-    runtime.add_entities[platform] = _add_and_record
+    runtime.add_entities[platform] = async_add_entities
     entities: list[LoxoneEntity] = [
         item.schema.entity_cls(entry, item.control, item.schema.description, device_control=item.device_control)
         for item in runtime.plan.for_platform(platform)
     ]
-    _add_and_record(entities)
+    async_add_entities(entities)

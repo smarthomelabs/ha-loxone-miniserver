@@ -518,4 +518,4 @@ async def async_setup_entry(
 ) -> None:
     """Build this platform's entities from the registry, then the hub weather entity."""
     await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.WEATHER)
-    entry.runtime_data.add_entities[Platform.WEATHER](extra_entities(entry))
+    async_add_entities(extra_entities(entry))

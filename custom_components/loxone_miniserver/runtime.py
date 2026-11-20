@@ -91,14 +91,6 @@ class LoxoneRuntime:
     add_entities: dict[Platform, AddConfigEntryEntitiesCallback] = field(default_factory=dict)
     unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     plan: EntryPlan = field(default_factory=_no_plan)
-    #: ``(entity domain, unique id)`` of every entity object this setup added,
-    #: the plan's rows included. The platform modules add through
-    #: :func:`.platform_setup.async_setup_platform` and through the dynamic
-    #: paths (:attr:`add_entities`); both record here, so the set is the full
-    #: answer to "did this entry build that unique id" - which the takeover's
-    #: not-continued report reads (WP-C.3 step 7: contact sensors and hub
-    #: diagnostics are built outside the plan).
-    built_registry_keys: set[tuple[str, str]] = field(default_factory=set)
 
 
 type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]
