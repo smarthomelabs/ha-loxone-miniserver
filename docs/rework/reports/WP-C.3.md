@@ -27,7 +27,7 @@ f3b15b0 feat(takeover): move the legacy entry's records under the new entry
 
 | File | What |
 |---|---|
-| `custom_components/loxone_miniserver/takeover/adopt.py` | the engine: `map_unique_id` (verbatim for every variant, empty refused — R8 §3 decision A), `async_adopt_if_needed` (guard → snapshot-once → move entities → move devices → phase `adopted`), `async_finish_after_platforms` (step 7: plan ∪ built claim set, not-continued reasons, review/finish issues, phase `done`; **best-effort** — a reporting failure logs and retries next boot, never costs the owner a booted entry), `_adopt_device`/`_adopt_entity` (legacy record wins K-12/K-50 and the removal is *named*; guards refuse child-device moves, a fresh colliding device with children, and a device still carrying a refused record; a record owned by a **third** entry is refused, never deleted — K-17), `_is_room_derived_placement` ([I], `LC-C.3-1`), `_yaml_repair` (read via `async_add_executor_job`), the dropped `auth_failed` repair, the review issue's placeholders (`findings` = `unknown` until WP-C.5) |
+| `custom_components/loxone_miniserver/takeover/adopt.py` | the engine: `map_unique_id` (verbatim for every variant, empty refused — R8 §3 decision A), `async_adopt_if_needed` (guard → snapshot-once → move entities → move devices → phase `adopted`), `async_finish_after_platforms` (step 7: plan ∪ built claim set, not-continued reasons, review/finish issues, phase `done`; **best-effort** — a reporting failure logs and retries next boot, never costs the owner a booted entry), `_adopt_device`/`_adopt_entity` (legacy record wins K-12/K-50 and the removal is *named*; guards refuse child-device moves, a fresh colliding device with children, and a device still carrying a refused record; a unique id owned by a **third** entry is a blocking conflict — nothing moves, `takeover_conflict` names it, `_conflicting_unique_ids`), `_is_room_derived_placement` ([I], `LC-C.3-1`), `_yaml_repair` (read via `async_add_executor_job`), the dropped `auth_failed` repair, the review issue's placeholders (`findings` = `unknown` until WP-C.5) |
 | `takeover/store.py` | `collect_records` + `snapshot_key`/`SNAPSHOT_VERSION`, `async_write_snapshot_once` (never overwrites), `async_load_snapshot`; unwraps `as_storage_fragment`'s `orjson.Fragment` through `json_loads_object(json_bytes({"record": …}))` and normalises the **derived** `disabled_by="config_entry"` back to `None` — both documented in `docs/decisions/C.3-adoption-order-and-conflicts.md` §2 |
 | `takeover/__init__.py` | `TAKEOVER_PHASE_ADOPTED`, `TAKEOVER_KEY_ADOPTED_AT`, `TAKEOVER_KEY_NOT_CONTINUED` (keys C.6's rollback reads) |
 | `entry.py` | adoption before the hub device and the platform forward, `async_finish_after_platforms` right after it |
@@ -52,7 +52,7 @@ f3b15b0 feat(takeover): move the legacy entry's records under the new entry
 | Unique ids verbatim in every stored format; empty refused | decision | R8 §3 decision A (D16) | `map_unique_id` |
 | Snapshot once, never overwritten, registry save shape minus the derived disable | [D] core + decision | R8 §2.3 step 2; decision doc §2 | `store.py` |
 | Legacy record wins collisions: fresh entity removed, fresh device's entities re-pointed then device removed; every removal named on `takeover_review` (`not_moved`) and in `collisions` history, refusals in `not_moved` (current state, overwritten each boot) | decision | storage-layout §4, K-50/K-12 | `_adopt_entity`, `_adopt_device`, `_set_phase` |
-| A record whose unique id is held by a **third** config entry (second Miniserver, copied project) is refused and reported — never deleted through | decision | takeover-migration K-17 | `_adopt_entity` |
+| A record whose unique id is held by a **third** config entry (second Miniserver, copied project) blocks the whole adoption — verbatim ids can't serve both, core hands it to whoever registers it last | [D core] | `entity_registry.py:1640-1656`, decision §5 | `_conflicting_unique_ids` |
 | A device still carrying a refused record does not move: core's device-move cleanup deletes exactly such an entity (the same cleanup that made entities move first) | [D] core | `entity_registry.async_device_modified` | `_move_devices` |
 | Blocked adoption raises the translated `TakeoverBlockedError` (`ConfigEntryError`); a later success deletes the stale `takeover_blocked` repair | decision | card step 2, rule 7 | `exceptions.py`, `async_adopt_if_needed` |
 | Move refused while a child device holds the target identity or the device has children — reported, not fought | [D] core | `async_get_child_device_by_identifier`, `async_entries_for_parent_device` | `_adopt_device` |
@@ -92,8 +92,8 @@ the dropped `auth_failed` issue goes away; room-derived areas are seeded
 and owner-placed devices never enter the record; a crash on the third
 entity move leaves a partial, snapshot intact, and the next boot finishes
 (then the two-Miniserver fixture stays frozen verbatim next to it); a
-colliding record owned by a third entry survives untouched while the move is
-refused and named (K-17), and its device stays with it; a fresh colliding
+colliding record owned by a third entry blocks the whole adoption — nothing moves, the
+record keeps its owner, and `takeover_conflict` names it; a fresh colliding
 device *with children* blocks the collision instead of cascading a delete; a
 hand-corrupted snapshot leaves the entry loaded with the phase at `adopted`
 (best-effort finish) instead of a failed setup.
@@ -138,7 +138,7 @@ Both lanes re-checked the core claims against pinned 2026.11.0 and confirmed
 them (`entity_registry.async_device_modified` at `:1907-1917`, the
 old-platform-only move check at `:2147-2155`, `async_get_child_device_by_identifier`
 at `device_registry.py:2252`). Applied as `fix(takeover)` + `test(takeover)`:
-translated `TakeoverBlockedError` (rule 7), the K-17 third-entry guard, the
+translated `TakeoverBlockedError` (rule 7), the third-entry guard (mis-cited K-17, corrected to `entity_registry.py:1640-1656`), the
 refused-entity device guard, the fresh-colliding-device children guard,
 `not_moved`/`collisions` reporting (record keys + review placeholder), the
 honest `no_plan_row` fallback replacing `never_pushed_register` (which

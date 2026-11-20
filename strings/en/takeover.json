@@ -8,6 +8,9 @@
   "exceptions": {
     "takeover_blocked": {
       "message": "The takeover did not run because the old Loxone integration is still enabled; two integrations cannot serve the same Miniserver at once. Disable the old Loxone entry, then reload this one."
+    },
+    "takeover_conflict": {
+      "message": "Another Loxone Miniserver entry already owns the entity id {unique_id}, and the takeover keeps ids unchanged, so it moved nothing. Two entries cannot share one set of taken-over entities."
     }
   },
   "issues": {
@@ -26,6 +29,10 @@
     "yaml_config_present": {
       "description": "Your configuration.yaml still configures a ``{legacy_domain}`` platform. The Loxone Miniserver integration has no YAML mode, and the takeover cannot move YAML entities (they belong to no config entry). Remove the ``platform: {legacy_domain}`` blocks from configuration.yaml and delete the entities they leave behind once you no longer need their history.",
       "title": "Old Loxone YAML configuration is still present"
+    },
+    "takeover_conflict": {
+      "title": "Another Miniserver entry already owns a taken-over entity",
+      "description": "This entry did not take over anything: the old Loxone entities it was about to move are already registered under another Loxone Miniserver entry (entity id {unique_id}). The takeover keeps entity ids unchanged, so two entries cannot share them, and it stopped before moving a single record - nothing was changed. This is what a second Miniserver running a copy of the same project looks like. Remove or reconfigure the other entry, then reload this one; the takeover retries on the next start."
     }
   }
 }

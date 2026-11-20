@@ -711,8 +711,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   - in every stored format, separators included - are kept byte for byte
   (owner decision D16), because on the fixtures and captures this takeover
   was designed against the ids carry no serial prefix and can therefore
-  never collide across two Miniservers; an install that proves otherwise
-  stops at the takeover's own conflict guard, not at a rewritten id. Before
+  never collide across two Miniservers; an install that proves otherwise - a
+  second Miniserver running a copy of the same project - stops at the
+  takeover's conflict repair, which names the id and moves nothing at all,
+  not at a rewritten id. Before
   anything moves the whole legacy house is snapshotted into `.storage`,
   never overwritten, so the rollback C.6 builds on has the pre-takeover
   state. Records the new integration does not continue (a text sensor whose

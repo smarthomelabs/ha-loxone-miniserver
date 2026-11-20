@@ -524,13 +524,19 @@ async def test_a_fresh_device_duplicate_loses_to_the_moved_device(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_a_colliding_record_of_a_third_entry_is_refused_not_deleted(
+async def test_a_unique_id_held_by_a_third_entry_blocks_the_whole_adoption(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """K-17: a second Miniserver's record survives; the move is refused and named, never deleted through."""
+    """A second Miniserver on a copied project: verbatim ids cannot serve both, so nothing moves.
+
+    The platform would take the record over on setup (core's
+    ``async_get_or_create`` rewrites ``config_entry_id`` for the entry that
+    registers the unique id last), so a per-record refusal is not enough -
+    the whole adoption stops and says which id conflicts.
+    """
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
     other = MockConfigEntry(domain=DOMAIN, entry_id="other-server", unique_id="504F94000002")
@@ -540,25 +546,25 @@ async def test_a_colliding_record_of_a_third_entry_is_refused_not_deleted(
         Platform.LIGHT, DOMAIN, UUID_DIMMER1, config_entry=other, suggested_object_id="other_dimmer"
     )
 
-    await _load(hass, entry)
-    await flush_registry_cleanup(hass)
+    await entry.async_setup_locked(hass)
+    await hass.async_block_till_done()
 
-    assert entry.state is ConfigEntryState.LOADED  # a refusal is a finding, not a failed setup
-    assert registry.async_get(foreign.entity_id) is not None  # the other entry's record is never removed (§4)
+    assert entry.state is ConfigEntryState.SETUP_ERROR  # a blocking conflict aborts the setup
+    survivor = registry.async_get(foreign.entity_id)
+    assert survivor is not None
+    assert survivor.config_entry_id == "other-server"  # its owner after the attempt: untouched
     stuck = _entity(registry, "light.dimmer_1")
-    assert stuck.platform == LEGACY_DOMAIN  # the taken-over record stays put rather than evict it
+    assert stuck.platform == LEGACY_DOMAIN  # nothing moved at all
     assert stuck.config_entry_id == "legacy-v5"
-    # its device stays too: moving it would delete the refused record it still carries
     assert _device(hass, "dev-dimmer").config_entry_id == "legacy-v5"
-    record = _takeover_data(entry)
-    assert record[TAKEOVER_KEY_NOT_MOVED] == [
-        f"{UUID_DIMMER1}: it still carries entity records that could not move",
-        "light.dimmer_1: unique id is held by another config entry",
-    ]
-    assert record[TAKEOVER_KEY_COLLISIONS] == []  # nothing was removed, so there is no collision history
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert record[TAKEOVER_KEY_NOT_MOVED][0] in (review.translation_placeholders or {})["not_moved"]
-    assert "light.dimmer_1" in (review.translation_placeholders or {})["not_moved"]
+    assert (
+        dr.async_get(hass).async_get_device_by_identifier((DOMAIN, UUID_DIMMER1), config_entry_id=entry.entry_id)
+        is None
+    )  # and no duplicate device appeared for the new entry
+    conflict = ir.async_get(hass).issues[(DOMAIN, f"takeover_conflict_{entry.entry_id}")]
+    assert conflict.config_entry_id == entry.entry_id
+    assert UUID_DIMMER1 in (conflict.translation_placeholders or {})["unique_id"]
+    assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_PENDING  # retries once resolved
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)

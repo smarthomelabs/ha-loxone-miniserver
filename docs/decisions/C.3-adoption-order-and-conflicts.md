@@ -111,9 +111,15 @@ such a reason names a gap in the plan or the §3a table, which is
   uid) is **removed** before the move; the moved record keeps the entity_id and
   history. Core only checks the move against the **old** platform, so the
   collision is pre-checked in `_adopt_entity`. A colliding record owned by a
-  **third** config entry (a second Miniserver on a copied project) is never
-  removed: the move is refused and named - deleting another entry's history
-  is not this takeover's to do.
+  **third** config entry (a second Miniserver on a copied project) is a
+  **blocking conflict**: verbatim ids (decision A) cannot serve two entries,
+  and core's `async_get_or_create` hands the (domain, platform, uid) record
+  to whichever entry registers it last [D core, `entity_registry.py:1640-1656`,
+  2026.11.0], so a per-record refusal is not enough - the platform would take
+  it over on the first start anyway. Adoption therefore moves nothing, raises a
+  translated error and names the id on a `takeover_conflict` repair. (This was
+  first mis-cited as `takeover-migration` K-17, which is the stale-cleanup
+  exemption in `foundation.md` §1.3, not a third-entry rule.)
 - Device collision (K-12): the fresh device's entities are re-pointed onto the
   moved legacy device and the fresh device is removed - never the reverse:
   removing the legacy device would drop device id, area, `name_by_user`,

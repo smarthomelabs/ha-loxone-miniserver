@@ -857,6 +857,9 @@
     "takeover_blocked": {
       "message": "The takeover did not run because the old Loxone integration is still enabled; two integrations cannot serve the same Miniserver at once. Disable the old Loxone entry, then reload this one."
     },
+    "takeover_conflict": {
+      "message": "Another Loxone Miniserver entry already owns the entity id {unique_id}, and the takeover keeps ids unchanged, so it moved nothing. Two entries cannot share one set of taken-over entities."
+    },
     "temperature_out_of_range": {
       "message": "{temperature} is outside this device's range of {min_temp} to {max_temp}. Nothing was sent."
     },
@@ -896,6 +899,10 @@
     "takeover_blocked": {
       "description": "The old Loxone integration is still running, so this entry did not take over its devices and entities. Two integrations cannot serve the same Miniserver at once. If you want the takeover, enable and then disable the old Loxone entry again, or reload this entry once the old one is disabled; until then this entry runs as a fresh installation and does not continue the old entities.",
       "title": "The old Loxone integration is still enabled"
+    },
+    "takeover_conflict": {
+      "description": "This entry did not take over anything: the old Loxone entities it was about to move are already registered under another Loxone Miniserver entry (entity id {unique_id}). The takeover keeps entity ids unchanged, so two entries cannot share them, and it stopped before moving a single record - nothing was changed. This is what a second Miniserver running a copy of the same project looks like. Remove or reconfigure the other entry, then reload this one; the takeover retries on the next start.",
+      "title": "Another Miniserver entry already owns a taken-over entity"
     },
     "takeover_finish": {
       "description": "The takeover is complete and nothing is linked to the old Loxone entry any more. You can now remove that entry from Home Assistant and uninstall the old Loxone integration.\n\nThe old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",

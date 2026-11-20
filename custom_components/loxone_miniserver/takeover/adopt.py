@@ -41,8 +41,10 @@ Rules this module owns, each with its witness:
   which keeps its own. The legacy record carries the history, the entity_id
   and the owner's customisations; the fresh duplicate was created by someone
   who added the new integration before taking over, typically as ``…_2``.
-  A record held by a *third* config entry is never touched: the move is
-  refused and named.
+  A unique id held by a **third** config entry (a second Miniserver on a
+  copied project) is a blocking conflict: verbatim ids cannot serve both,
+  and core would hand the record to whichever entry starts last, so the
+  whole adoption stops and names the id (step 1b, decision C.3 §5).
 * **No collision check under the new platform** [D core,
   ``entity_registry.py:2147-2155`` (2026.11.0)]: Home Assistant validates a
   platform move against the *old* platform only, so every move is pre-checked
@@ -73,7 +75,7 @@ from typing import TYPE_CHECKING, Any, Final
 import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
-from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError
+from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError, TakeoverConflictError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.exceptions import HomeAssistantError
@@ -116,6 +118,7 @@ _LOGGER = logging.getLogger(__name__)
 #: Home Assistant deletes the issue with it, and an issue bound to the disabled
 #: legacy entry would be hidden from Repairs.
 ISSUE_KEY_BLOCKED: Final = "takeover_blocked"
+ISSUE_KEY_CONFLICT: Final = "takeover_conflict"
 ISSUE_KEY_REVIEW: Final = "takeover_review"
 ISSUE_KEY_FINISH: Final = "takeover_finish"
 ISSUE_KEY_YAML: Final = "yaml_config_present"
@@ -370,9 +373,10 @@ def _adopt_entity(
     platform is pre-checked here; on a hit the legacy record wins and the
     fresh registration is removed first — and that removal is named, per
     ``storage-layout.md`` §4 ("the collision is a takeover_review finding").
-    A record held by a **third** config entry (a second Miniserver on a
-    copied project, ``takeover-migration`` K-17) is never touched: the move
-    is refused and reported instead of deleting the other entry's history.
+    A record held by **another** config entry is never touched: the step 1b
+    pre-scan blocks the whole adoption before a move starts (see
+    :func:`_conflicting_unique_ids`); the per-record refusal here is defence
+    in depth against a record that appeared between scan and move.
     The unique id moves verbatim, so ``new_unique_id`` stays ``UNDEFINED``
     (R8 §3 decision A).
     """
@@ -554,6 +558,30 @@ def _move_devices(  # noqa: PLR0913 - both registries and the result travel toge
             result.devices_moved += 1
 
 
+def _conflicting_unique_ids(ent_reg: er.EntityRegistry, entry: LoxoneConfigEntry, old_id: str) -> list[str]:
+    """Return the legacy unique ids of *old_id* that another config entry already owns here.
+
+    The blocking-conflict scan of step 1b: verbatim ids (R8 §3 decision A)
+    mean a second Miniserver on a copied project claims the very same
+    (domain, platform, unique id) key, and core's ``async_get_or_create``
+    hands such a record to the entry that registers it last
+    [D core, ``entity_registry.py:1640-1656`` (2026.11.0)] - so the adoption
+    that moved it would only postpone the theft to the first platform start.
+    """
+    conflicts: list[str] = []
+    for entity in er.async_entries_for_config_entry(ent_reg, old_id):
+        if entity.platform != LEGACY_DOMAIN or entity.unique_id is None:
+            continue
+        holder_id = ent_reg.async_get_entity_id(entity.domain, DOMAIN, map_unique_id("", entity.unique_id))
+        if holder_id is None:
+            continue
+        holder = ent_reg.async_get(holder_id)
+        owner = holder.config_entry_id if holder is not None else None
+        if owner is not None and owner != entry.entry_id:
+            conflicts.append(entity.unique_id)
+    return conflicts
+
+
 async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -> AdoptionResult:
     """Move every registry record of the taken-over legacy entry under *entry* (R8 §2.3).
 
@@ -595,6 +623,28 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
     result = AdoptionResult(outcome="adopted")
+
+    # Step 1b: a unique id another Miniserver entry already owns blocks the
+    # whole adoption (decision C.3 §5): with verbatim ids (decision A) both
+    # entries would claim it, and core hands the record to whoever registers
+    # it last [D core, entity_registry.py:1640-1656 - an existing
+    # (domain, platform, unique id) record is reused and updated with the
+    # requesting config entry], so a partial move would silently steal the
+    # other entry's history the moment a platform starts. Stop and name it.
+    held = _conflicting_unique_ids(ent_reg, entry, old_id)
+    if held:
+        named = ", ".join(held)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            _issue_id(ISSUE_KEY_CONFLICT, entry.entry_id),
+            config_entry_id=entry.entry_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_KEY_CONFLICT,
+            translation_placeholders={"unique_id": named},
+        )
+        raise TakeoverConflictError(named)
 
     # Step 2: the snapshot, once (storage-layout.md §4: never overwritten).
     await async_write_snapshot_once(hass, old_id, collect_records(ent_reg, dev_reg, old_id))
@@ -746,10 +796,11 @@ async def _async_finish(
         entry,
         {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE, TAKEOVER_KEY_NOT_CONTINUED: result.not_continued},
     )
-    # The blocked repair named a state the owner has since fixed; the issue
-    # registry never cleans itself, so adoption removes it once the takeover
-    # actually ran.
+    # The blocked and conflict repairs named a state the owner has since
+    # fixed; the issue registry never cleans itself, so adoption removes them
+    # once the takeover actually ran.
     ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_BLOCKED, entry.entry_id))
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_CONFLICT, entry.entry_id))
     review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
     if (DOMAIN, review_id) in ir.async_get(hass).issues:
         legacy = hass.config_entries.async_get_entry(old_id)

@@ -61,8 +61,20 @@ class UnknownEntryVersionError(ConfigEntryError):
 
 
 class TakeoverBlockedError(ConfigEntryError):
-    """The legacy entry is still loaded; the takeover refuses to run beside it."""
+    """The legacy entry is still enabled; the takeover refuses to run beside it."""
 
     def __init__(self) -> None:
         """Point at the translated exception text."""
         super().__init__(translation_domain=DOMAIN, translation_key="takeover_blocked")
+
+
+class TakeoverConflictError(ConfigEntryError):
+    """Another config entry already owns a unique id the takeover must move."""
+
+    def __init__(self, unique_id: str) -> None:
+        """Point at the translated exception text, naming the conflicting id."""
+        super().__init__(
+            translation_domain=DOMAIN,
+            translation_key="takeover_conflict",
+            translation_placeholders={"unique_id": unique_id},
+        )
