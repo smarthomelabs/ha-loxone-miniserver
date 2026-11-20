@@ -786,6 +786,44 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   entities, 6 are known but build none in 1.0 and 9 are unsupported — and a test fails when the committed page no
   longer matches the code.
 
+- Diagnostics, system health and repairs (WP-B.29). Both diagnostics
+  downloads — the whole entry and a single device — go through the one library
+  redaction hook: the serial, the Miniserver and project names, room and
+  control names, user names, credentials and the token never appear, NFC
+  credential states (`lastcode` and friends) are not even collected, and a
+  test proves the leaks against the library's own personal-field table rather
+  than a hand list. The entry download carries versions, firmware and Miniserver
+  type, connection state and the public session counters, the token's validity
+  as a relative time, a structure summary with the unsupported-type section,
+  and the last health pass — close code, event-slot exhaustion, unverified
+  writes, the last few library error kinds and the `/jdev/sys/info` reply
+  including the children this firmware reports that the library does not know.
+  System Health shows per entry: reachable, connected, firmware, reconnects and
+  the last connect moment — keyed by entry id, never by serial or house name.
+- Miniserver health sensors and the one poll (WP-B.29). `/jdev/sys/info` is a
+  read the library never makes itself, so the integration owns the only timer:
+  one pass every 15 minutes and one after each reconnect. Each child the box
+  reports grows an integer diagnostic sensor under a **frozen** key
+  (`<serial>-health_reboot_reason` …) — the set is seeded once from the
+  library's known children, so neither a firmware nor a library rename can
+  move a shipped id — all **disabled by default except "Reboot reason"**;
+  children the library does not know stay in diagnostics without an entity.
+- Repair issues (WP-B.29). Five keys, each bound to its entry (the entry id
+  is part of the issue id, and Home Assistant removes them with the entry):
+  **firmware too old** when the connection is refused below the 10.2 floor;
+  **no event slot free** on the library's slot-exhaustion signal (close 4008),
+  cleared by the next connection; **password considered unsecure** from the
+  token's `unsecurePass`, with a fix button that opens the entry's
+  reauthentication; **HTTPS certificate expired** from the probe; and the
+  Miniserver's open Message Center entries of error or critical severity,
+  mirrored with the library's own issue-id format from the entries the sensor
+  already fetched — the pass itself never requests them. Checks re-validate
+  through Home Assistant's issue refresh: an issue that could not be
+  re-checked this round (box offline, entries never fetched) is kept instead
+  of blinking, and a repair is never raised for an unconfirmed command
+  write-back — that counter lives in the health pass and the log — nor for
+  user rights until `LC-I.G10-1` records a decodable rights source.
+
 ### Changed
 
 - The intercom camera needs the `aioloxone` parser fix merged on library

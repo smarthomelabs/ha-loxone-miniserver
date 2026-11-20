@@ -3261,3 +3261,66 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   `_build_session` (entry.py) or is removed as dead weight, and the sentence
   about restarts in `docs/integration.md` "Data updates".
 - **Result:** open.
+
+### LC-I.B29-1. health: does `/jdev/sys/info` agree with the health sensors?
+
+- **Helper:** none — the browser is the test. Open
+  `http://<miniserver>/jdev/sys/info` (or the HTTPS form) once; the
+  integration's own comparison surface is the `health` section of the entry
+  diagnostics download (Settings → Devices → Loxone Miniserver → Download
+  diagnostics) and the sensors named "Watchdog warnings", "Reboot reason",
+  "SD errors", "Maximum heap" and friends on the Miniserver device
+  (diagnostic entities, most disabled by default — enable the ones the reply
+  reports).
+- **The doubt:** [O→R] the counter reading of `/jdev/sys/info` is documented
+  only by observation: the library parser (R live run 2026-10-18 §13, `R4
+  §2.12`) reads each child's `n` attribute as the counter, and `health.py`
+  maps child tags to sensors through the frozen key set. Which children a
+  given firmware actually reports, and whether `RebootReason`'s number means
+  what its name suggests (a reboot-reason code, not a count), has not been
+  compared against a real box. A wrong mapping shows a plausible number under
+  the wrong name — worse than an unknown.
+- **Test (owner runs it, after merge):** once, on the house box: fetch
+  `/jdev/sys/info` in a browser and open the entry diagnostics download in
+  the same minute. Compare `health.sys_info.known` child-by-child with the
+  XML (same child tags, same `n` values), and read `RebootReason n` against
+  the box's own record of why it last rebooted (the same page's own fields,
+  Loxone Config's status, or your memory of the last power event). Note any
+  child present in the XML that lands under `health.unknown_children` but
+  that the firmware documents as a counter.
+- **Pass:** every child tag matches its sensor/`known` row with the same `n`;
+  `RebootReason` reads as the reason or count the box itself reports.
+- **Fail:** a tag mapping to the wrong sensor, a differing `n`, or a
+  documented counter stuck in `unknown_children` — name the child and its
+  reading in the result.
+- **Settles:** the `HEALTH_KEYS` table in `health.py` (a child that deserves
+  a key gets one added, a misread mapping gets fixed), and whether
+  `LC-A.12-6`'s unknown-children ruling keeps holding for the house firmware.
+- **Result:** open.
+
+### LC-I.B29-2. repairs: is the house user's password flagged `unsecurePass`?
+
+- **Helper:** none — one read of the diagnostics download says it. Open
+  Settings → Devices → Loxone Miniserver → Download diagnostics and look at
+  `connection.token.unsecure_password`; the matching repair is
+  "The Miniserver password is considered unsecure".
+- **The doubt:** [D→R] the flag itself is documented (`unsecurePass` in the
+  token reply, transport §3.6) and the fake raises the issue for it, but
+  whether the house Miniserver ever sets it for the integration's user — and
+  whether it also sets it *spuriously* for a password Loxone Config itself
+  accepts — has not been read from the real device. A spurious flag would
+  nag the owner with a repair for nothing; a never-set flag makes the issue
+  dead code but harmless.
+- **Test (owner runs it, after merge):** read `unsecure_password` once with
+  the current password, and once in Loxone Config's own judgement of the same
+  user (Loxone Config → user settings shows whether the password is accepted
+  as secure). No change to the Miniserver, no password change.
+- **Pass:** `unsecure_password` matches Loxone Config's judgement for the
+  same user (either both quiet, or the repair appears together with
+  Config's own warning).
+- **Fail:** the flag disagrees with Config — the repair then needs the
+  house's observed condition (name which side was wrong in the result).
+- **Settles:** whether `weak_password` keeps its current trigger
+  (`entry.data`'s `unsecure_password` verbatim) in `issues.py`, or needs the
+  condition narrowed by what the real device sets it for.
+- **Result:** open.
