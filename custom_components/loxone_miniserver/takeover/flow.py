@@ -135,7 +135,13 @@ _PORT_SELECTOR = NumberSelector(NumberSelectorConfig(min=1, max=65535, step=1, m
 #: Validation errors that mean the Miniserver was **not reached** rather than
 #: that it refused the credentials: on those the credentials form also offers
 #: host and port, so a stale address is not a dead end (review 6).
-_ADDRESS_ERRORS: Final = frozenset({"cannot_connect", "invalid_host"})
+#: ``different_miniserver`` belongs here too: the address answered, but with
+#: the wrong device, so correcting it is exactly what the form must allow.
+_ADDRESS_ERRORS: Final = frozenset({"cannot_connect", "invalid_host", "different_miniserver"})
+
+#: Error key of the password field when the user left it empty after moving
+#: the address — the stored secret never goes to a host they typed (review r2-2).
+_SECRET_REQUIRED: Final = "password_required"  # noqa: S105 - an error key, not a secret
 
 
 def _stored_bool(value: object, *, default: bool) -> bool:
@@ -193,6 +199,10 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
     #: Flow state: defaults read before any step wrote them.
     _takeover_legacy_id: str | None = None
     _takeover_credentials: tuple[str, str] | None = None
+    #: Whether the password currently in this flow was **typed** by the user
+    #: here (as opposed to kept from the legacy entry); only a typed one may
+    #: be sent to an address the user typed (review r2-2).
+    _takeover_password_typed: bool = False
     #: Host and port corrected on the credentials form when the stored ones
     #: could not be reached; ``None`` keeps what the legacy entry stored.
     _takeover_address: tuple[str, int] | None = None
@@ -288,12 +298,17 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         """Correct the copied settings on a form (R8 §2.3): the user name is pre-filled, the password never.
 
         The password field carries no default — a stored secret never leaves
-        the server as a form value, the same rule B.4's own credentials schema
-        follows — and submitting it empty keeps the password in use so far
-        (owner decision, review 5). On a connection error the form also offers
-        host and port, so a stale address is correctable right there
-        (review 6); ``_async_takeover_data`` and the placeholders then use the
-        corrected address for every later validation and form of this flow.
+        the server as a form value — and is *optional*, because the 2026.11
+        frontend will not submit a required empty field. Leaving it empty
+        keeps the password in use so far (owner decision, review 5) — but
+        only while the address is still the one the legacy entry stored:
+        after the user typed another address a password must be typed for it
+        (``password_required``), the stored one never travels to a typed host
+        (review r2-2). On a connection error or a ``different_miniserver``
+        answer the form also offers host and port, so a stale address is
+        correctable right there (review 6); ``_async_takeover_data`` and the
+        placeholders then use the corrected address for every later
+        validation and form of this flow.
         """
         legacy = self._async_takeover_legacy()
         if legacy is None:
@@ -306,18 +321,27 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             # an untouched optional field arrives *absent* (what the real frontend
             # submits), an edited-then-cleared one as the empty string
             typed = str(user_input.get(CONF_PASSWORD) or "")
-            self._takeover_credentials = (str(user_input[CONF_USERNAME]), typed or kept)
-            validated, errors, early = await self._async_takeover_validate(legacy)
-            if early is not None:
-                return early
-            if validated is not None:
-                return await self._async_takeover_choice(legacy, validated)
+            if typed or self._takeover_password_typed or self._async_address_is_stored(legacy):
+                self._takeover_credentials = (str(user_input[CONF_USERNAME]), typed or kept)
+                self._takeover_password_typed = self._takeover_password_typed or bool(typed)
+                validated, errors, early = await self._async_takeover_validate(legacy)
+                if early is not None:
+                    return early
+                if validated is not None:
+                    return await self._async_takeover_choice(legacy, validated)
+            else:
+                # the address is one the user typed and no password was given for
+                # it in this flow: the stored secret never goes to a typed host
+                # (review r2-2)
+                errors = {CONF_PASSWORD: _SECRET_REQUIRED}
         else:
             errors = self._takeover_errors
         username, _ = self._takeover_credentials or (legacy.username, legacy.password)
         host, port = self._async_takeover_address(legacy)
         fields: dict[Any, Any] = {}
-        if errors.get("base") in _ADDRESS_ERRORS:  # the specific error text renders above these fields
+        # the specific error text renders above these fields; the address stays
+        # editable while a password_required error says it is the reason
+        if errors.get("base") in _ADDRESS_ERRORS or _SECRET_REQUIRED in errors.values():
             fields[probatio.Required(CONF_HOST, default=host)] = _TEXT_SELECTOR
             fields[probatio.Required(CONF_PORT, default=port)] = _PORT_SELECTOR
         fields[probatio.Required(CONF_USERNAME, default=username)] = _USERNAME_SELECTOR
@@ -440,6 +464,17 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         """Return the address to try: the user's correction on the form, else what the legacy entry stored."""
         return self._takeover_address or (legacy.host, legacy.port)
 
+    def _async_address_is_stored(self, legacy: LegacyEntry) -> bool:
+        """Return whether the address in use is still the one the legacy entry stored.
+
+        The password kept "empty means keep it" may only ever be the stored
+        one while that is true. Once the user typed another address, the
+        secret the old integration stored must not be sent there — the owner
+        decision behind the empty field protects the stored pair (address +
+        password), not the password alone (review r2-2).
+        """
+        return self._async_takeover_address(legacy) == (legacy.host, legacy.port)
+
     def _async_takeover_data(self, legacy: LegacyEntry) -> dict[str, Any]:
         """Return the connection data to validate and store: the copied credentials.
 
@@ -538,7 +573,19 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         return await self._async_takeover_form("takeover_merge", legacy, existing)
 
     async def _async_takeover_choice(self, legacy: LegacyEntry, validated: ValidatedMiniserver) -> ConfigFlowResult:
-        """Show ``takeover_confirm``, or the merge offer / abort when an entry claims the validated serial."""
+        """Show ``takeover_confirm``, or the merge offer / abort when an entry claims the validated serial.
+
+        A Miniserver that answers with a serial **other** than the one the
+        legacy entry recorded (``legacy.serial``, resolved by C.1) is refused
+        here (review r2-2): the takeover would move that entry's entities onto
+        a different device and hand the answering host a login it was not for.
+        The credentials form is shown with ``different_miniserver`` so the
+        address can be corrected; nothing is created and the legacy entry is
+        not touched — this runs well before the submit's disable.
+        """
+        if legacy.serial is not None and not same_serial(validated.serial, legacy.serial):
+            self._takeover_errors = {"base": "different_miniserver"}
+            return await self.async_step_takeover_credentials()
         existing = self._async_takeover_existing(legacy, validated.serial)
         if existing is None:
             return await self._async_takeover_form("takeover_confirm", legacy, None)

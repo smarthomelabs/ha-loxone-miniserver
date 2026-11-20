@@ -14,6 +14,7 @@ Assistant API. All names, addresses, serials and passwords are synthetic
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
@@ -554,6 +555,132 @@ async def test_a_connection_error_lets_the_user_correct_host_and_port_on_the_for
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].data[CONF_HOST] == where.host  # the corrected address is what gets stored
     assert result["result"].data[CONF_PORT] == where.port
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_corrected_address_requires_a_typed_password_and_sends_the_stored_one_nowhere(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: Any,
+) -> None:
+    """After a corrected address the password is required; the stored secret never goes there (review r2-2)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    # the same Miniserver at its new address: same serial, same credentials —
+    # were the stored secret sent there, it would authenticate and be taken over
+    moved = await loxone_harness_factory(loxone_harness.fake.config)
+    moved_where = address(moved)
+    loxone_harness.inject(Fault.REFUSE_CONNECTIONS, count=10)  # the old address is dead
+
+    result = await to_select(hass, "legacy-v5")
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    # the user submits the form once without touching anything: still the
+    # stored address, so the empty password may keep the stored one — this
+    # must not later read as "a password was typed in this flow"
+    result = await configure(hass, result["flow_id"], {CONF_USERNAME: "test"})
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    # the user corrects the address and again does not touch the password field
+    # — exactly the key-less submit the 2026.11 frontend makes (review r2-1)
+    result = await configure(
+        hass,
+        result["flow_id"],
+        {CONF_HOST: moved_where.host, CONF_PORT: moved_where.port, CONF_USERNAME: "test"},
+    )
+    assert result["step_id"] == "takeover_credentials"
+    assert result["errors"] == {CONF_PASSWORD: "password_required"}
+    en = json.loads(EN_JSON.read_text(encoding="utf-8"))
+    assert en["config"]["error"]["password_required"]  # it has its own translated text
+    names = {field["name"] for field in form_fields(result)}
+    assert {CONF_HOST, CONF_PORT} <= names  # the address stays editable under the error
+    await hass.async_block_till_done()
+    assert moved.fake.issued_tokens == ()  # not one login attempt reached the typed address
+    assert legacy.disabled_by is None
+    assert list(hass.config_entries.async_entries(DOMAIN)) == []  # no new entry either
+
+    # typing the password for that address is the way through
+    result = await configure(
+        hass,
+        result["flow_id"],
+        {
+            CONF_HOST: moved_where.host,
+            CONF_PORT: moved_where.port,
+            CONF_USERNAME: "test",
+            CONF_PASSWORD: loxone_harness.fake.config.credential,
+        },
+    )
+    assert result["step_id"] == "takeover_confirm"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_miniserver_answering_with_another_serial_is_refused(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: Any,
+) -> None:
+    """A host answering as another Miniserver is refused: nothing created, the legacy entry untouched (review r2-2)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    where = address(loxone_harness)
+    stale = await loxone_harness_factory(loxone_harness.fake.config)  # the stored address, now dead
+    stale_where = address(stale)
+    # another Miniserver the user might type: it shares the credentials and
+    # would take the takeover if the serial were not checked
+    other = await loxone_harness_factory(dataclasses.replace(loxone_harness.fake.config, serial="504F94FFFFFF"))
+    other_where = address(other)
+    hass.config_entries.async_update_entry(
+        legacy, data={**legacy.data, CONF_HOST: stale_where.host, CONF_PORT: stale_where.port}
+    )
+    stale.inject(Fault.REFUSE_CONNECTIONS, count=10)
+    before = dict(legacy.data)
+
+    result = await to_select(hass, "legacy-v5")
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    # the user corrects to the wrong box *and* types its password: the sign-in
+    # succeeds — only the serial can refuse it
+    result = await configure(
+        hass,
+        result["flow_id"],
+        {
+            CONF_HOST: other_where.host,
+            CONF_PORT: other_where.port,
+            CONF_USERNAME: "test",
+            CONF_PASSWORD: loxone_harness.fake.config.credential,
+        },
+    )
+    assert result["step_id"] == "takeover_credentials"
+    assert result["errors"] == {"base": "different_miniserver"}
+    en = json.loads(EN_JSON.read_text(encoding="utf-8"))
+    assert en["config"]["error"]["different_miniserver"].format(host="placeholder")  # the {host} placeholder renders
+    names = {field["name"] for field in form_fields(result)}
+    assert {CONF_HOST, CONF_PORT} <= names  # correcting the address is what the form must allow
+    assert other.fake.issued_tokens  # the refusal came from the serial, not from a failed login
+    assert legacy.disabled_by is None
+    assert legacy.data == before  # the legacy entry is untouched
+    assert list(hass.config_entries.async_entries(DOMAIN)) == []  # nothing was created
+
+    # the right address still works
+    result = await configure(
+        hass,
+        result["flow_id"],
+        {
+            CONF_HOST: where.host,
+            CONF_PORT: where.port,
+            CONF_USERNAME: "test",
+            CONF_PASSWORD: loxone_harness.fake.config.credential,
+        },
+    )
+    assert result["step_id"] == "takeover_confirm"
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1437,5 +1564,7 @@ async def test_every_takeover_form_and_abort_reason_is_translated(
         "takeover_merged",
     ):
         assert en["config"]["abort"][reason], reason
+    for error in ("password_required", "different_miniserver"):
+        assert en["config"]["error"][error], error  # the credentials form's own errors (review r2-2)
     assert en["config"]["abort"]["smartmacherei_not_supported"]  # shipped with the C.1 reader fragment
     assert en["config"]["abort"]["unknown_variant_not_supported"]  # refused since the owner call on review 11
