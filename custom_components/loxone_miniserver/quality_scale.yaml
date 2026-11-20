@@ -15,7 +15,13 @@
 rules:
   # Bronze
   action-setup: done
-  appropriate-polling: todo
+  appropriate-polling:
+    status: done
+    comment: "All control state is push; the only timer is the /jdev/sys/info
+      health pass in health.py (HEALTH_POLL_INTERVAL, every 15 minutes and once
+      after a reconnect; decision D20, sensor.md §8.1). No platform or
+      coordinator polls."
+
   brands: done
   common-modules: done
   config-flow-test-coverage: done
@@ -55,7 +61,13 @@ rules:
 
   # Gold
   devices: done
-  diagnostics: todo
+  diagnostics:
+    status: done
+    comment: "Entry and device diagnostics through the one library redaction
+      path (redacted_payload + async_redact_data with const.py keys); leak test
+      against PERSONAL_FIELDS; NFC credential states structurally absent; 100
+      % coverage."
+
   discovery-update-info: done
   discovery: done
   docs-data-update: todo
@@ -73,7 +85,12 @@ rules:
   exception-translations: todo
   icon-translations: todo
   reconfiguration-flow: done
-  repair-issues: todo
+  repair-issues:
+    status: done
+    comment: "Every issue passes config_entry_id=; stale ones cleared by
+      ir.async_refresh_issues with the issue module's own pattern; nothing
+      deletes issues by hand."
+
   stale-devices: done
 
   # Platinum

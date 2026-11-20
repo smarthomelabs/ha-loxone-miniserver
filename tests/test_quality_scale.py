@@ -21,12 +21,19 @@ subset stays fast.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
+from aioloxone.controls.system import message_center_issue_id
+from custom_components.loxone_miniserver import unique_ids
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.health import HEALTH_KEYS
+from custom_components.loxone_miniserver.issues import MESSAGE_CENTER_NAMESPACE, _issue_id
 from homeassistant import data_entry_flow
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -54,6 +61,7 @@ from yarl import URL
 
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
 #: Parsed sources of the integration under test.
 PACKAGE: Tree = parse_tree(RULES_FILE.parent)
@@ -165,6 +173,52 @@ def test_every_done_rule_is_enforced() -> None:
         elif missing := [node for node in evidence if not _evidence_node_exists(node)]:
             problems.append(f"{rule}: evidence node ids do not exist: {missing}")
     assert not problems, "; ".join(problems)
+
+
+def test_issue_ids_are_safe() -> None:
+    """WP-B.29: issue ids are safe keys — never NFC material, always one plain segment.
+
+    ``services-and-events.md`` §4 and AGENTS.md "Never": NFC ``events``,
+    ``lastcode`` and ``lasttag`` values stay out of everything user-visible,
+    the issue registry included; a Message Center mirror id is the library's
+    frozen ``message_center.<entry>:<uuid>`` shape, never message text.
+    """
+    entry_id = "01ABCDEFGHIJKLMN0123456789"
+    fake_entry = cast("LoxoneConfigEntry", SimpleNamespace(entry_id=entry_id))
+    message_uuid = str(uuid4())
+    ids = [
+        _issue_id(prefix, fake_entry)
+        for prefix in ("firmware_unsupported", "event_slots_exhausted", "weak_password", "certificate_expired")
+    ]
+    ids += [
+        message_center_issue_id(message_uuid, namespace=f"{MESSAGE_CENTER_NAMESPACE}.{entry_id}"),
+        str(uuid4()),  # the takeover's scan ids (WP-C.4): a plain uuid4 must fit the registry
+    ]
+    for issue_id in ids:
+        assert re.fullmatch(r"[A-Za-z0-9_.:-]+", issue_id), f"unsafe characters: {issue_id!r}"
+        assert not any(word in issue_id.lower() for word in ("events", "lastcode", "lasttag"))
+    assert ids[0] == f"firmware_unsupported_{entry_id}", "the entry id must be part of the key"
+    assert ids[-2] == f"message_center.{entry_id}:{message_uuid}", "the mirror id shape is the library's"
+
+
+def test_health_entities_have_translations_and_icons() -> None:
+    """Every shipped WP-B.29 entity has a translation key and an icon, none a hard-coded name.
+
+    The frozen ``/jdev/sys/info`` keys are ``entity.sensor.<key>.name`` in
+    ``strings.json`` and ``entity.sensor.<key>`` in ``icons.json`` (AGENTS.md
+    rule 9); a key missing from either ships an unnamed sensor.
+    """
+    entity_names = _en()["entity"]["sensor"]
+    entity_icons = load_json(ICONS_JSON)["entity"]["sensor"]
+    for health_key in HEALTH_KEYS:
+        assert health_key.key in entity_names, f"missing name: {health_key.key}"
+        icon = entity_icons.get(health_key.key)
+        assert icon is not None, f"missing icon: {health_key.key}"
+        assert str(icon.get("default", "")).startswith("mdi:"), f"not an mdi icon: {health_key.key}"
+    unique_keys = [
+        unique_ids.new_id("SERIAL", "-health_{key}", unique_ids.HUB, key=health_key.key) for health_key in HEALTH_KEYS
+    ]
+    assert len(unique_keys) == len(set(unique_keys)), "unique ids of the frozen keys must be unique"
 
 
 def test_todo_rules_are_listed() -> None:
