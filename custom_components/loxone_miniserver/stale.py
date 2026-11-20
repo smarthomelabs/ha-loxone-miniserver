@@ -44,6 +44,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN
+from .takeover import TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE, TAKEOVER_PHASE_DONE
 
 if TYPE_CHECKING:
     from aioloxone.structure import Structure
@@ -114,12 +115,29 @@ def leading_uuid(text: str) -> str | None:
 
 
 def takeover_review_open(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
-    """Whether the entry's ``takeover_review`` issue is still unresolved (the K-17 gate).
+    """Whether the entry's takeover review is unresolved (the K-17 gate).
 
-    "Resolved" is the issue's absence: C.5 removes it when the review list is
-    empty, and Home Assistant removes entry-scoped issues with the entry
-    (``services-and-events.md`` §4).
+    Unresolved has two shapes, because the review **issue** exists only from
+    the moment :func:`.adopt.async_finish_after_platforms` writes it:
+
+    * the takeover has not reached ``done`` - after the confirm step the
+      record's phase is ``pending``, after the move it is ``adopted`` with
+      the records already under the new entry (the review issue may already
+      exist; the phase alone keeps the gate closed until ``done``), so a sweep
+      running before the first report must treat adoption as an open review
+      (review 1: the option sweep of ``platform_setup`` runs exactly
+      there, between the adoption and the forward);
+    * the ``takeover_review`` issue itself is still there. "Resolved" is its
+      absence: C.5 removes it when the review list is empty, and Home
+      Assistant removes entry-scoped issues with the entry
+      (``services-and-events.md`` §4).
+
+    A fresh (never taken-over) entry carries no takeover record and is never
+    gated.
     """
+    record = entry.data.get(TAKEOVER_DATA_KEY)
+    if isinstance(record, dict) and record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+        return True
     return ir.async_get(hass).async_get_issue(DOMAIN, f"{TAKEOVER_REVIEW_ISSUE}_{entry.entry_id}") is not None
 
 

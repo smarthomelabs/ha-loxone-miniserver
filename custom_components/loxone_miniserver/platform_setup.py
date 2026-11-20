@@ -53,6 +53,7 @@ from . import selective
 from .const import DOMAIN
 from .devices import claim_unique_id, device_control
 from .registry import ControlSchema, all_schemas, is_unmatched, parent_of
+from .stale import takeover_review_open
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -124,6 +125,17 @@ class EntryPlan:
     def for_platform(self, platform: Platform) -> list[PlannedEntity]:
         """Return the planned entities of one platform, in plan order."""
         return [item for item in self.entities if item.schema.platform == platform]
+
+    def option_disabled_keys(self) -> set[tuple[str, str]]:
+        """Return the (domain, unique id) keys an entry option switched off and no planned row builds.
+
+        One set, two consumers (review 1): :func:`async_remove_unplanned`
+        deletes exactly these, and the takeover's "not continued" report
+        names the moved records among them instead of letting them be
+        deleted while its review is open (``adopt.py``).
+        """
+        switched_off = {item.registry_key for item in self.unplanned if item.reason is Unplanned.NOT_WANTED}
+        return switched_off - {item.registry_key for item in self.entities}
 
     def device_controls(self) -> list[Control]:
         """Return the device-owning controls of the planned entities, each once, in plan order."""
@@ -240,13 +252,21 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
     entity at all, disabled ones included (``remove_config_entry_id``: the
     device belongs to this entry alone). An entity or device made by any other
     path is never touched.
+
+    While the entry's takeover review is unresolved the sweep skips the entry
+    entirely — the same shared gate as :func:`.stale.async_remove_stale`,
+    because an *adopted* record of an option-disabled row is the owner's
+    history, not an integration leftover: it reaches the review as
+    ``option_disabled`` and only the closed review lets it be removed
+    (review 1; the order is adopt → review → cleanup).
     """
+    if takeover_review_open(hass, entry):
+        return
     switched_off = [item for item in plan.unplanned if item.reason is Unplanned.NOT_WANTED]
-    planned = {item.registry_key for item in plan.entities}
-    stale = {item.registry_key for item in switched_off} - planned
+    drop = plan.option_disabled_keys()
     entities = er.async_get(hass)
     for registered in er.async_entries_for_config_entry(entities, entry.entry_id):
-        if registered.platform == DOMAIN and (registered.domain, registered.unique_id) in stale:
+        if registered.platform == DOMAIN and (registered.domain, registered.unique_id) in drop:
             entities.async_remove(registered.entity_id)
     kept = {control.uuid_action for control in plan.device_controls()}
     emptied = {item.device_control.uuid_action for item in switched_off} - kept

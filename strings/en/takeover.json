@@ -4,5 +4,35 @@
       "smartmacherei_not_supported": "This Loxone configuration comes from the smartmacherei distribution, which groups its entities by hardware instead of by control. Taking it over is not supported yet. Set the Miniserver up as a new Loxone Miniserver entry instead; a takeover for this distribution may come in a later version.",
       "unknown_variant_not_supported": "This Loxone configuration was written by a version or distribution this takeover does not know. Nothing was taken over and nothing was changed. Set the Miniserver up as a new Loxone Miniserver entry instead; support for this shape may come in a later version."
     }
+  },
+  "exceptions": {
+    "takeover_blocked": {
+      "message": "The takeover did not run because the old Loxone integration is still enabled; two integrations cannot serve the same Miniserver at once. Disable the old Loxone entry, then reload this one."
+    },
+    "takeover_conflict": {
+      "message": "Another Loxone Miniserver entry already owns the unique id {unique_id}, and the takeover keeps ids unchanged, so it moved nothing. Two entries cannot share one set of taken-over entities."
+    }
+  },
+  "issues": {
+    "takeover_blocked": {
+      "description": "The old Loxone integration is still enabled, so this entry did not start: two integrations cannot serve the same Miniserver, and the takeover refuses to move records while the old entry could still load them. Setup fails and is retried on every start; nothing was changed and no entity was duplicated. Disable the old Loxone entry, then reload this one; the takeover runs on the next start and continues your entities where they are.",
+      "title": "The old Loxone integration is still enabled"
+    },
+    "takeover_review": {
+      "description": "This entry took over your previous Loxone configuration; every moved entity kept its entity id, and its history continues unless it is listed below as having changed type or stayed behind. Please review what the takeover could not decide:\n\n- Automations, scripts and device actions that still reference the old integration: {findings}.\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move - they are still linked to the old Loxone entry, so keep that entry until this list is empty - or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n\nNothing outside these lists was removed. A device action written against the old integration stops working until you re-pick it.",
+      "title": "Review the taken-over Loxone configuration"
+    },
+    "takeover_finish": {
+      "description": "The takeover is complete and nothing is linked to the old Loxone entry any more. You can now remove that entry from Home Assistant and uninstall the old Loxone integration.\n\nThe old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
+      "title": "The Loxone takeover is finished"
+    },
+    "yaml_config_present": {
+      "description": "Your configuration.yaml still configures a ``{legacy_domain}`` platform. The Loxone Miniserver integration has no YAML mode, and the takeover cannot move YAML entities (they belong to no config entry). Remove the ``platform: {legacy_domain}`` blocks from configuration.yaml and delete the entities they leave behind once you no longer need their history.",
+      "title": "Old Loxone YAML configuration is still present"
+    },
+    "takeover_conflict": {
+      "title": "Another Miniserver entry already owns a taken-over entity",
+      "description": "This entry did not take over anything: the old Loxone entities it was about to move are already registered under another Loxone Miniserver entry (unique id {unique_id}). The takeover keeps entity ids unchanged, so two entries cannot share them, and it stopped before moving a single record - nothing was changed. This is what a second Miniserver running a copy of the same project looks like. Remove or reconfigure the other entry, then reload this one; the takeover retries on the next start."
+    }
   }
 }

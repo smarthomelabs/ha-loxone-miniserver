@@ -706,6 +706,44 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   restores it - one the user had disabled themselves stays disabled - and a
   form whose stored entry was deleted while it stood open aborts with
   nothing done.
+- The takeover now moves the old records instead of recreating them
+  (WP-C.3). On the first start of a taken-over entry every entity and device
+  of the legacy entry moves under the new one: the entity id, the history,
+  the statistics, the owner's renames, aliases, areas, labels and overrides
+  all ride the same registry record and survive verbatim, and unique ids
+  - in every stored format, separators included - are kept byte for byte
+  (owner decision D16), because on the fixtures and captures this takeover
+  was designed against the ids carry no serial prefix and can therefore
+  never collide across two Miniservers; an install that proves otherwise - a
+  second Miniserver running a copy of the same project - stops at the
+  takeover's conflict repair, which names the id and moves nothing at all,
+  not at a rewritten id. Before
+  anything moves the whole legacy house is snapshotted into `.storage`,
+  never overwritten, so the rollback C.6 builds on has the pre-takeover
+  state. Records the new integration does not continue (a text sensor whose
+  block is now a text entity, a control generation the plan models
+  differently) are kept, not deleted - entity id and history intact - and
+  each is named, with its reason, on a review issue the takeover leaves
+  behind; so is a v4
+  entry's option set, which lost four keys the old writer never stored. If
+  an install had already added the new integration before taking over, the
+  duplicate it created loses to the moved original - entity and device -
+  never the other way round, and each such removal is named on the same
+  review. Devices that cannot move (a device with child devices, an identity
+  a child device of the new entry holds) are named there too, not forced -
+  and the entities riding such a device stay on it rather than be re-homed
+  onto a fresh device and orphan the owner's device placement; each refusal
+  is named on the review as well. Records of rows the entry's own options
+  switched off - light sub-circuits with the sub-control option off, and
+  every install that kept its options at their old defaults - survive the
+  adopting boot: like the sweep for controls gone from the structure, the
+  option sweep waits for the review to close, and the review names these
+  records as option-disabled, so the owner decides between the option and
+  the history. A
+  leftover `platform: loxone` in configuration.yaml raises its own repair.
+  And while the old entry is still enabled the takeover refuses to run
+  rather than race it for the same Miniserver: setup aborts with a named
+  reason, nothing is half-moved, and the next start retries.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even

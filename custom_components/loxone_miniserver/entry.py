@@ -9,7 +9,10 @@ Setup order (``foundation.md`` §3, library ``transport.md`` §3.7, CG-F12-1):
    structure; nothing is pushed yet (there is no separate HTTP-only step);
 3. ``takeover.async_adopt_if_needed`` (WP-C.3), then the hub device;
 4. ``entry.runtime_data``, then the control devices and their areas (WP-B.5,
-   ``foundation.md`` §1.2/§1.4), then ``async_forward_entry_setups``;
+   ``foundation.md`` §1.2/§1.4), then ``async_forward_entry_setups``, then
+   ``takeover.async_finish_after_platforms`` (WP-C.3: once the platforms have
+   registered what they build, the moved records they do not build are the
+   "not continued" list);
 5. ``dynamic.async_watch_structure`` (WP-B.25);
 6. ``await session.start_updates()`` — ``enablebinstatusupdate`` and the first
    ``CONNECTED``; nothing reaches a subscriber before this (``transport.md``
@@ -154,6 +157,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         forwarded = True
+        await takeover.async_finish_after_platforms(hass, entry, runtime.plan)
         await dynamic.async_watch_structure(hass, entry)
         await session.start_updates()
         await value_links.async_setup_value_links(hass, entry)

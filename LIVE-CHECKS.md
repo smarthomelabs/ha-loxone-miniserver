@@ -3235,6 +3235,78 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 
 ---
 
+## WP-C.3 - adoption engine
+
+### LC-C.3-1. adoption: does a legacy device name really open with its room's name?
+
+- **Owned by:** WP-C.3 (area seeding rule), consumed by C.6 (rollback wording)
+  and every later package that treats a taken-over device as machine-placed.
+- **The doubt:** [I] `foundation.md` SS1.4 seeds a taken-over device as
+  machine-placed when its area "equals the legacy integration's room-derived
+  name", but the rooms of a legacy install are not on disk. The adoption's only
+  signal is the device name: this package *assumes*, from the untagged
+  `storage-layout.md` SS2 device-name row (clean room, so never read from the
+  legacy source), that the legacy domain named each control device after
+  the control plus its room, so this package infers
+  `device name.lower() opens with area name.lower() + " "` - "Office Window" in
+  area "Office" is seeded, "Dimmer 1" in "Attic" stays owner-placed. Whether a
+  real taken-over house actually carries those area and device names has never
+  been observed (`LC-I.F7-2` asks the same family of questions for ids), and a
+  wrong yes would silently reclaim areas the owner placed by hand on every
+  boot; the code chooses the safe direction - a device that does not match the
+  rule is never seeded, worst case a room-derived device stays unplaced until
+  the owner places it.
+- **Observe first (read-only, owner runs it after a real takeover):** in the
+  taken-over Home Assistant, Settings > Devices & Services > Loxone Miniserver:
+  note whether devices named "<control> <room>" sit in the area named <room>,
+  and open `.storage/loxone_miniserver_areas_<entry_id>` - those device ids
+  should appear under `applied`, and none of the devices the owner placed
+  themselves.
+- **Pass:** the room-named taken-over devices are in their room's area and in
+  the record; no owner-placed device appears in the record.
+- **Fail:** taken-over devices that are room-placed in the old install arrive
+  unplaced (rule too strict - loosen it with the observed spelling), or a
+  device the owner placed shows up in `applied` and gets moved back to its
+  room on the next restart (rule too loose - narrow it and re-prove
+  `test_room_derived_areas_are_seeded`).
+- **Settles:** the seeding rule in `takeover/adopt.py::_is_room_derived_placement`
+  and the `[I]` marker on `docs/spec/entities/foundation.md` SS1.4's seeding row.
+- **Result:** open.
+
+### LC-C.3-2. adoption: which real moved records report `no_plan_row`, and are they generation gaps?
+
+- **Owned by:** WP-C.3 (the not-continued reporting), consumed by C.5 (the
+  review wording) and by every plan package that claims a legacy intercom or
+  sub-state record.
+- **The doubt:** [R] the engine reports a moved record it cannot attribute to
+  a §3a row as `no_plan_row` instead of dressing it up as a named reason. On
+  the fake house exactly two records do this, and both only because the plan
+  models the intercom mute input for `IntercomV2` while the fixture's intercom
+  is a V1 (`docs/spec/entities/switch.md` §1; the buttons build for both
+  generations, `button.py`): `switch.intercom_mute` and, on the upstream v4
+  variant, the `switch.intercom` status line. Whether a real house's taken-over
+  intercom records hit the same rows, and whether other controls contribute
+  further `no_plan_row` records (sub-states, older generations, registers the
+  legacy integration generated but this plan does not), has never been
+  observed - and `no_plan_row` on a real house means the plan or the §3a table
+  has a gap, which is a bug report, not a finding to shrug at.
+- **Test (owner runs it after a real takeover):** open the `takeover_review`
+  repair (Settings > Repairs) and read the *not continued* list: every
+  `<entity>: no_plan_row` entry. Cross-check one of them: was the entity
+  offered by the legacy integration for a control whose new-domain counterpart
+  the plan really does not build for that control's generation (compare the
+  control type and generation in the structure file)?
+- **Pass:** every `no_plan_row` record is a genuine plan/generation gap (or
+  the list is empty), and each names a record the owner agrees should not have
+  become a `loxone_miniserver` entity.
+- **Fail:** a record the plan *should* build appears as `no_plan_row` (a §3a
+  or plan gap - file it against the owning plan package, extend
+  `_not_continued_reason` or the plan), or an entity the owner actively uses
+  sits in the list (revisit the claim table before release).
+- **Result:** open.
+
+---
+
 ## WP-B.25 — dynamic devices, the stale sweep and the structure cache
 
 ### LC-B.25-1. deploy: does a real Config deploy announce itself, and does the 5 s window cover the burst?
