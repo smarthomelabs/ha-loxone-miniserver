@@ -76,7 +76,6 @@ import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
 from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError, TakeoverConflictError
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
@@ -639,12 +638,14 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
         # and the takeover chain is closed (R8 §2.3 guard).
         _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE})
         return AdoptionResult(outcome="finished")
-    if legacy.state is ConfigEntryState.LOADED:
-        # Re-enabled by hand: its entities are loaded and a platform move would
-        # raise; the owner has to decide which of the two integrations runs.
-        # Setup aborts (card step 2: phase "blocked"): continuing would load a
-        # second integration over the same Miniserver. The next retry re-runs
-        # this guard, so no separate phase marker is stored.
+    if legacy.disabled_by is None:
+        # Enabled again, loaded or not (review 4): on boot both entries are
+        # enabled and Home Assistant's setup order is not ours to control, so
+        # a state-based guard would let the adoption race the legacy setup and
+        # end with both integrations over one Miniserver. The owner has to
+        # decide which of the two runs; setup aborts (card step 2: phase
+        # "blocked"). The next retry re-runs this guard, so no separate phase
+        # marker is stored.
         ir.async_create_issue(
             hass,
             DOMAIN,

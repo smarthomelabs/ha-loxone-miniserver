@@ -599,20 +599,25 @@ async def test_a_fresh_device_with_children_refuses_the_collision(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_a_loaded_legacy_entry_blocks_and_a_reload_finishes(
+async def test_an_enabled_legacy_entry_blocks_and_a_reload_finishes(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """Re-enabled by hand: nothing moves and ``takeover_blocked`` is raised; disable it and a reload completes."""
+    """Re-enabled by hand, even before it loads, nothing moves; disable it again and a reload completes.
+
+    The guard reads ``disabled_by``, not the load state (review 4): on boot
+    both entries are enabled and the order in which Home Assistant sets them
+    up is not ours to control, so waiting for ``LOADED`` would let the
+    adoption race the legacy setup and duplicate every entity as ``…_2``.
+    """
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
     legacy = hass.config_entries.async_get_entry("legacy-v5")
-    # the entry is *not* actually loaded (nothing can set the legacy domain
-    # up); only the state the adoption guard reads is what a re-enabled,
-    # running entry would show.
-    object.__setattr__(legacy, "state", ConfigEntryState.LOADED)
+    # Enabled again but *not* loaded: exactly the early-boot window the
+    # state-based guard raced.
+    object.__setattr__(legacy, "disabled_by", None)
 
     await entry.async_setup_locked(hass)
     await hass.async_block_till_done()
@@ -625,8 +630,10 @@ async def test_a_loaded_legacy_entry_blocks_and_a_reload_finishes(
     registry = er.async_get(hass)
     assert _entity(registry, "light.dimmer_1").platform == LEGACY_DOMAIN  # nothing moved
     assert _entity(registry, "light.dimmer_1").config_entry_id == "legacy-v5"
+    # and no fresh duplicate of the taken-over record exists (the "_2" case)
+    assert registry.async_get_entity_id(Platform.LIGHT, DOMAIN, UUID_DIMMER1) is None
 
-    object.__setattr__(legacy, "state", ConfigEntryState.NOT_LOADED)  # what disabling it leaves behind
+    object.__setattr__(legacy, "disabled_by", ConfigEntryDisabler.USER)  # disabled again
     await entry.async_setup_locked(hass)  # the next boot: past the guard now, it adopts for real
     await hass.async_block_till_done()
     assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE  # the retry adopted
