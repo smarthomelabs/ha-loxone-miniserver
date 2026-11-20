@@ -215,7 +215,10 @@ class _MoodScenes:
     returns re-registers under the frozen unique id, keeping its ``entity_id``
     and therefore its history (``scene.md`` §1, owner decision Q2). An entity's
     own ``async_remove`` alone would leave the row and an unavailable restored
-    state behind.
+    state behind. The first real list after a (re)subscribe also sweeps this
+    controller's registry rows the list no longer carries — moods deleted
+    while Home Assistant was down have no entity for the diff to remove —
+    skipped, like the retire pass, while the takeover review is open (K-17).
     """
 
     def __init__(
@@ -235,6 +238,7 @@ class _MoodScenes:
         self._stream_uuid: str | None = None
         self._unsub: CALLBACK_TYPE | None = None
         self._bad_list_logged = False
+        self._first_list_pending = True
 
     def start(self) -> None:
         """Subscribe to the current ``moodList`` stream and follow the structure."""
@@ -258,6 +262,7 @@ class _MoodScenes:
         if stream is None:
             return
         self._unsub = self._runtime.session.subscribe(stream, self._on_value)
+        self._first_list_pending = True  # a (re)subscribe sweeps against its first real list (review 2)
         snapshot = self._runtime.session.snapshot()
         if snapshot is not None and (seeded := snapshot.states.get(stream)) is not None:
             self._apply(seeded.value)
@@ -313,6 +318,33 @@ class _MoodScenes:
         for entity in removed:
             if entity.entity_id is not None:
                 registry.async_remove(entity.entity_id)  # the entity's registry listener drops it and its state
+        if self._first_list_pending:
+            self._first_list_pending = False
+            self._sweep_rows_outside_the_list(registry, {token.lower() for token in new})
+
+    def _sweep_rows_outside_the_list(self, registry: er.EntityRegistry, tokens: set[str]) -> None:
+        """Drop this controller's registry rows the first real list does not carry (review 2).
+
+        A mood deleted while Home Assistant was down leaves a row with no
+        entity behind it: the in-memory diff cannot see it, B.25's sweep keeps
+        it (the controller is in the structure) and the retire pass keeps it
+        (the option is on) — without this sweep it would sit restored and
+        unavailable forever (``scene.md`` §1: a removed mood removes its
+        scene). The registered ``-scene`` id is never a mood and never judged
+        here; while the entry's takeover review is open the sweep is skipped,
+        so adopted rows wait for the review (K-17, ``foundation.md`` §1.3).
+        """
+        if stale.takeover_review_open(self._hass, self._entry):
+            return
+        prefix = f"{self._control.uuid_action}-".lower()
+        for registered in er.async_entries_for_config_entry(registry, self._entry.entry_id):
+            if registered.platform != DOMAIN or registered.domain != str(Platform.SCENE):
+                continue
+            lowered = (registered.unique_id or "").lower()
+            if not lowered.startswith(prefix) or lowered.endswith("-scene"):
+                continue
+            if lowered.removeprefix(prefix) not in tokens:
+                registry.async_remove(registered.entity_id)
 
 
 # ------------------------------------------------------------------- option gate

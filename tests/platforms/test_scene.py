@@ -469,6 +469,41 @@ async def test_the_retire_pass_waits_for_the_takeover_review(
     assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{KITCHEN}-777") is not None
 
 
+async def test_a_row_for_a_mood_the_first_list_does_not_carry_is_retired_at_setup(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A mood deleted while Home Assistant was down leaves no orphan: the first real list sweeps it (§1).
+
+    The in-memory diff cannot see a row with no entity behind it, so without
+    the first-list sweep the row would sit restored and unavailable forever —
+    B.25's sweep keeps it (the uuid is in the structure) and the retire pass
+    keeps it (the controller is wanted). The registered ``-scene`` id is never
+    a mood and never swept (review 2).
+    """
+    _adopt_mood_row(hass, mock_config_entry, f"{KITCHEN}-5")
+
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{KITCHEN}-5") is None
+    assert _kitchen_scene_ids(hass, mock_config_entry.entry_id) == ALL_KITCHEN_SCENES
+
+
+async def test_the_orphan_sweep_waits_for_the_takeover_review(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """K-17: an adopted ``-5`` row survives the first list while the review is open."""
+    _adopt_mood_row(hass, mock_config_entry, f"{KITCHEN}-5")
+    _open_takeover_review(hass, mock_config_entry)
+
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{KITCHEN}-5") is not None
+
+
 # ------------------------------------------------------------------ unit checks
 
 
