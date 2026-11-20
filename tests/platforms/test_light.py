@@ -470,30 +470,29 @@ async def test_an_unknown_effect_is_refused_before_sending(
     assert _writes(loxone_harness) == []
 
 
-async def test_controller_brightness_waits_for_lc_i_f8_1(
+async def test_controller_brightness_ships_after_lc_i_f8_1(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """``ONOFF`` while the check is open: a brightness request is the plain turn-on, never a master write (§1.1)."""
+    """``LC-I.F8-1`` passed 2026-11-20, so a brightness request is the master write, never the plain turn-on (§1.1)."""
+    assert light.CONTROLLER_BRIGHTNESS_VERIFIED  # pinned: the check passed; reverting is an owner decision
     await _set_up(hass, mock_config_entry, setup_integration)
 
     await _call(hass, "turn_on", STUDY, brightness=128)
 
-    assert _state(hass, STUDY).attributes["supported_color_modes"] == [ColorMode.ONOFF]
-    assert _writes(loxone_harness) == [f"{STUDY}/changeTo/777"]
+    assert _state(hass, STUDY).attributes["supported_color_modes"] == [ColorMode.BRIGHTNESS]
+    assert _writes(loxone_harness) == [f"{STUDY_MASTER}/50"]
 
 
-async def test_controller_brightness_once_lc_i_f8_1_passes(
+async def test_controller_brightness_reads_master_position_and_writes_it(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With the flag open: read the master's position, write ``{pos}`` at the master's own address (§1.1)."""
-    monkeypatch.setattr(light, "CONTROLLER_BRIGHTNESS_VERIFIED", True)
+    """``LC-I.F8-1`` passed, the flag is on: read the master's position, write ``{pos}`` at its address (§1.1)."""
     await _set_up(hass, mock_config_entry, setup_integration)
     await _push(hass, loxone_harness, STUDY, STUDY_MOODS, "[3]")
 

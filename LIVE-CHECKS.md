@@ -364,7 +364,11 @@ everywhere.
   ([D] v17 per-type state lists), so the register table does not run over them;
   what remains is the volunteer capture above and in `LC-A.12-3`, and the
   registry question `LC-I.F7-2` (`LIVE-CHECKS.md` §WP-B.12).
-- **Result:** open.
+- **Result:** open; observation added (2026-11-20, owner's house, coordinator-run). The
+  house's seven meters are all legacy `Meter` controls (`details.type` `legacy`) with
+  `actual`/`total` and formats `%.3fkW` / `%.1fkWh`, none without a format — the legacy
+  register table again confirmed on real hardware (`LC-B.12-1`). What the four non-meter
+  types advertise is still unanswered — it needs a volunteer capture.
 
 ### F#21. event: NfcCodeTouch `codeDate` format and auth-event trigger (WP-6.10, PS-27)
 
@@ -454,7 +458,14 @@ everywhere.
   channel write, no colour feature; on/off reads `color` first, then `activeScene`
   (0 = off) (`light.lightscene_is_on`). The doubt text above describes the legacy
   shape; this check still decides whether colour ships at all.
-- **Result:** open — the 2026-09-10 attempt was INCONCLUSIVE, see Resolved below.
+- **Result:** partly open (2026-11-20, owner's house, coordinator-run). On the RGB scene
+  block: `on` → `activeScene` 1 with `color` `hsv(0,0,100)` while `red`/`green`/`blue`
+  each read 10; `off` → `activeScene` 0 and all channels 0; before the first switch since
+  connect, `activeScene` was `-1`. A `red/50` channel write changed nothing (a no-op) —
+  colour writes stay unimplemented (`light.md` §5). `sceneList` is `{}` on both blocks,
+  so the populated shape and the scene select stay open, and the channels-versus-`color`
+  authority is unresolved: while on, the two sources disagree (`hsv(0,0,100)` vs 10 per
+  channel). The 2026-09-10 attempt was INCONCLUSIVE, see Resolved below.
 
 ### F#23. sensor: `PresenceDetector` illuminance / noise sub-sensors (WP-6.1, #461)
 
@@ -606,7 +617,12 @@ everywhere.
 - **WP-B.6 (2026-11-11):** on/off is the library's `lcv2_is_on`; the plain turn-on is
   `lcv2_plain_turn_on_command` (`changeTo/777`, else the first non-off mood, else
   `plus`). Run the check on one controller with and one without a master.
-- **Result:** open.
+- **Result:** partly open (2026-11-20, owner's house, coordinator-run). Off is mood
+  **778**: a plain turn-on sends `changeTo/777` and the controller reports 777; turn-off
+  sends `changeTo/0` and the controller reports 778. (a) manual mode is **confirmed** —
+  an empty `activeMoods` while circuits stay lit (also seen in `LC-I.F8-1`). (b) "lights
+  the room bright" is **open** on one controller: its only switch circuit stayed off
+  under 777, likely that mood's configuration rather than the command.
 
 ### F#30. light: colour temperature range from TWMin/TWMax and the TunableWhite plain turn-on (WP-7.2)
 
@@ -888,7 +904,13 @@ grep for the id, do not assume a missing number means a missing row.
   written rule; neither → no change.
 - **Why it matters:** an off button that the schedule silently undoes, or that never
   stops the unit, is worse than none (`F#2`).
-- **Result:** open.
+- **Result:** partly open (2026-11-20, owner's house, coordinator-run). The write half
+  behaves as specced: `setTimer/300/0/<mode>/-1` → `speed` 0, `activeTimerProfile` −1,
+  `ventReason` 7 and `overwriteUntil` = now + 300 in **Unix seconds**; after the interval
+  every state returned to its baseline; `setTimer/0` returned to automatic at once
+  (−2, `overwriteUntil` 0) and the unit kept running. Whether the 0 % override
+  **physically** stops the unit was not observed (nobody watched the unit), and step 7
+  (an app stop) was not run — so `TURN_ON`/`TURN_OFF` stay closed.
 
 ### LC-R.5a-5. cover: Gate — `manualPosition` orientation and the self-close report
 
@@ -945,8 +967,13 @@ grep for the id, do not assume a missing number means a missing row.
   scene entities' names); the colour write is ignored → drop colour entirely, ship the
   block as scene selection only, and say so in both spec files.
 - **Why it matters:** it decides whether the entity offers colour that does nothing.
-- **Result:** open. Re-attempt `F#22` on a configured block first; the two rows are
-  answered by the same session.
+- **Result:** partly open (2026-11-20, owner's house, coordinator-run; same session as
+  `F#22`). On the RGB scene block, `on` reports `activeScene` 1 — the first scene is 1,
+  not 0 — `off` reports `activeScene` 0, and before any switch since connect the state
+  was `-1`; `lightscene_is_on` reading `-1` as "on" is filed as a follow-up question in
+  `docs/rework/reports/WP-LF.1.md`. `sceneList` is `{}` on both blocks, so the numbering
+  question has no configured list to read against, the scene select stays closed, and
+  the `red/50` colour write was a no-op (`F#22`).
 
 ### LC-R.5a-9. button / light: rocker inputs — `PulseUp`/`PulseDown` and the real type string
 
@@ -1378,7 +1405,12 @@ send the command until the answer lands.
   (`False`); setting it opens `BRIGHTNESS` on every controller whose `masterValue`
   names a dimmer, reads the master's `position` and writes `{pos}` at the master's own
   address (tested with the flag forced on).
-- **Result:** open.
+- **Result:** PASS (2026-11-20, owner's house, coordinator-run). Writing `{pos}` at the
+  controller's master address (`<uuidAction>/masterValue/40`, then `/90`) moved every lit
+  circuit of one light controller (dimmer 80→40→90, colour pickers' brightness
+  100→50→100); dark circuits stayed 0, and `activeMoods` became `[]` (manual mode) while
+  the circuits stayed lit. `light.CONTROLLER_BRIGHTNESS_VERIFIED` is now `True`, so the
+  controller light offers `BRIGHTNESS` wherever `masterValue` names a dimmer.
 
 ### LC-I.F8-2. light: `activeMoods` ordering when several moods are active
 
@@ -1402,7 +1434,11 @@ send the command until the answer lands.
 - **WP-B.6 (2026-11-11):** the effect is the first `activeMoods` token that names a
   listed, non-off mood (`LoxoneControllerLight.effect`); the effect list is the
   non-off moods by name (`docs/decisions/B.6-lcv2-effects.md`).
-- **Result:** open.
+- **Result:** PASS (2026-11-20, owner's house, coordinator-run). The list arrives in
+  **activation order**: `changeTo/1` then `addMood/777` gave `[1, 777]`, the reverse
+  sequence gave `[777, 1]`; while two moods are mixed `activeMoodsNum` is `-1`. The
+  spec's "first entry" rule therefore names the mood switched on **first**; the sentence
+  is in `docs/spec/entities/light.md` §6.
 
 ### LC-I.F8-3. switch: `TimedSwitch` turn-on per `isStairwayLs`, and the refusal when the detail is missing
 
@@ -1785,7 +1821,19 @@ library's own. Check the repository before reading an id.
 - **WP-B.11 (2026-11-11):** a state the block does not advertise builds no sensor, so a
   missing state is a missing card; `presence` stays a binary sensor (WP-B.13) and `speed`
   the fan's (WP-B.10).
-- **Result:** open.
+- **Result:** partly open (2026-11-20, owner's house, coordinator-run). The one
+  `Ventilation` block (`details.type` `Generic`) carries and streams the reading states,
+  so every §2.8 row it lists gets an entity — but its details report the features absent:
+  `hasPresence`, `hasIndoorHumidity` and `hasAirQuality` are all `false` (likewise
+  `hasHumidityMax`, `hasAbsenceMin/Max`, `hasPresenceMin/Max` and `hasHeatExchanger`).
+  The cards those rows build read as noise: the presence binary sensor is always off,
+  indoor humidity reads 0 %, air quality 0 ppm, `temperatureIndoor` streams `-99` as a
+  reading and `temperatureOutdoor` streams 0. Whether a `false` `has*` detail must
+  suppress its row is **not specced**: `sensor.md` §2.8 and `binary_sensor.md` §2 gate
+  only on the state being in the `states` map, and the library documents `has*` as
+  structure-file details without any consumer rule. Filed as a spec owner question
+  (`docs/rework/reports/WP-LF.1.md`); no rule invented, no code changed. `-99` as a
+  no-reading sentinel is documented nowhere either → same owner question.
 
 ### LC-I.F9-6. sensor: energy prices — what a price format actually carries
 
@@ -2058,7 +2106,9 @@ Loxone app and watch Home Assistant recover on its own.
   side question goes to the library's `LC-A.8-1`.
 - **Why it matters:** a wrongly read bit would silently drop every write entity
   of a control at setup.
-- **Result:** open. Non-blocking.
+- **Result:** PASS (2026-11-20, owner's house, coordinator-run). 84 controls carry a
+  `restrictions` value and all 84 read `0`: no control carries bit 1 or 5, so the
+  read-only rule hides nothing on this house. Non-blocking as filed.
 
 ---
 
@@ -2193,7 +2243,10 @@ Rows this package builds on, none of which it resolves:
   would land on the energy dashboard as a wrong energy figure; the honest
   reading is a number with no unit and Home Assistant's own derivation
   offered to the owner.
-- **Result:** open.
+- **Result:** PASS (2026-11-20, owner's house, coordinator-run). Seven `Meter` controls
+  (`details.type` `legacy`) carry the states `actual`/`total` with formats `%.3fkW` and
+  `%.1fkWh`; none ships without a format, so the documented fallback never fires on this
+  hardware and stays the tested last resort it is specced to be.
 
 ## WP-B.13 — binary_sensor
 
@@ -3080,7 +3133,11 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **Why it matters:** shading, ventilation and watering automations read this
   entity; a wrong condition word or a wrong clock is a wrong automation much
   later.
-- **Result:** open.
+- **Result:** open (2026-11-20, owner's house, coordinator-run). The structure carries a
+  `weatherServer` section (actual and forecast states), but no weather table arrived
+  after connect — the owner most likely has no weather subscription (unconfirmed) — so
+  the condition-word, bearing and cadence questions cannot be answered at this house and
+  need an install with a configured weather service.
 
 ---
 
@@ -3260,4 +3317,7 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **Settles:** whether `structure_cache.py` keeps its `structure_store=` in
   `_build_session` (entry.py) or is removed as dead weight, and the sentence
   about restarts in `docs/integration.md` "Data updates".
-- **Result:** open.
+- **Result:** PASS (2026-11-20, owner's house, coordinator-run) for the restart step: a
+  restart with the program unchanged logged `structure cache loaded for marker …` and no
+  `structure cache saved` line — the cache served the connect, so `structure_cache.py`
+  keeps its `structure_store=`. Steps (2) (deploy) and (3) (overnight) were not run.

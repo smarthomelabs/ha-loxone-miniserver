@@ -21,7 +21,7 @@ Live checks: `F#13`, `F#22`, `F#29`, `F#30`, and the 2026-09-10 baseline sweep.
 
 | Control | Entity | Unique id | Device | Colour mode |
 |---|---|---|---|---|
-| `LightControllerV2` | one light (the controller itself) | `<uuidAction>` | the controller | `ONOFF`; `BRIGHTNESS` only once `LC-F.8-1` has passed and `masterValue` names a sub-control (§1.1) |
+| `LightControllerV2` | one light (the controller itself) | `<uuidAction>` | the controller | `BRIGHTNESS` when `masterValue` names a sub-control — `LC-I.F8-1` passed 2026-11-20 (§1.1); `ONOFF` otherwise |
 | `Dimmer` (circuit of a controller) | one light | `<uuidAction>` of the circuit | the **controller's** device, named after the controller (§1.2 sub-entity rule; I-D1 ruled for this) | `BRIGHTNESS` |
 | `Dimmer` (standalone) | one light | `<uuidAction>` | its own device, `model = Dimmer` | `BRIGHTNESS` |
 | `EIBDimmer` | one light | `<uuidAction>` | circuit: the controller's device; standalone: own device `model = EIBDimmer` | `BRIGHTNESS` |
@@ -92,13 +92,15 @@ becomes an entity of its own; both are excluded from the circuit list.
   own uuidAction** — the same command, scaling and floor rules as any other
   dimmer (§3), addressed at `masterValue`. There is no brightness command at
   the controller address itself, and none is invented.
-* [I] that writing the master dimmer dims the whole controller (rather than
-  moving one output) is the reading of the "master" name, never observed on
-  hardware → `LC-F.8-1`. Until that check passes the controller light ships
-  as `ONOFF` only: a brightness feature nobody has seen dim the room is the
-  defect this file refuses elsewhere ("read-only until proven", §9). When
-  `LC-F.8-1` passes, `BRIGHTNESS` opens with the write rule above — the
-  gating flag and the write helper are one place.
+* Writing the master dimmer does dim the whole controller: `{pos}` at the master's
+  own address moved every lit circuit of one light controller (each within its own
+  limits), dark circuits stayed 0, and `activeMoods` emptied to manual mode while the
+  circuits stayed lit [O `LC-I.F8-1`, owner's house, 2026-11-20]. While the check was
+  open the controller light shipped as `ONOFF` only ("read-only until proven", §9);
+  now that it passed, `BRIGHTNESS` is offered with the write rule above — the gating
+  flag (`light.CONTROLLER_BRIGHTNESS_VERIFIED`) and the write helper
+  (`LoxoneControllerLight._master_command`) are one place. A controller whose
+  `masterValue` names no dimmer stays `ONOFF`.
 * `masterColor` is read for display only; no colour write is ever sent to
   it (no picker command has been observed at that address → `F#22` covers
   the picker write shapes).
@@ -275,9 +277,11 @@ library accepts an array or an id→name mapping and preserves order —
   renumbers moods and `learn`/`delete` edit the list, so a cached id→name map
   goes stale on a config change and the structure-changed re-fetch is the
   refresh (aioloxone `controls/lighting.md` §Mood ids are text tokens).
-  [I] whether `activeMoods` arrives in activation order or mood-list order
-  decides which of two simultaneously-active moods the dropdown shows →
-  `LC-F.8-2`.
+  `activeMoods` arrives in **activation order**, so the rule above shows the
+  mood switched on **first**: `changeTo/1` then `addMood/777` produced
+  `[1, 777]` and the reverse produced `[777, 1]`; while two moods are mixed
+  `activeMoodsNum` is `-1`, so it is not a usable mood count
+  [O `LC-I.F8-2`, owner's house, 2026-11-20].
 * Turning the controller off sends `changeTo/0` — the off mood token `"0"`
   (§2) [D] p. 97.
 * A plain turn-on with no effect and no brightness is **not documented** as a
@@ -304,8 +308,8 @@ properties, never attributes.
 |---|---|---|
 | Off moods other than token `"0"`, manual mode, plain turn-on | [I] | `F#29` |
 | Whether firmware 17 streams mood ids as `ID…` tokens or bare numbers (changes only which vectors pin, never a rule) | [I] | `LC-F.12-3` (library-owned) |
-| `activeMoods` ordering when several moods are active (which one the effect shows) | [I] | `LC-F.8-2` |
-| Controller `BRIGHTNESS`: does writing `{pos}` at `details.masterValue` dim the whole controller | [I] | `LC-F.8-1` |
+| `activeMoods` ordering when several moods are active (which one the effect shows) | [O] settled 2026-11-20: activation order, the effect names the mood switched on first (§6) | `LC-I.F8-2` |
+| Controller `BRIGHTNESS`: does writing `{pos}` at `details.masterValue` dim the whole controller | [O] settled 2026-11-20: yes, every lit circuit follows (§1.1) | `LC-I.F8-1` |
 | Colour-temperature defaults, integer picker types | [I] | `F#13` |
 | Tunable-white plain turn-on and the `TWMin`/`TWMax` pair on hardware | [I] | `F#30` |
 | `LightsceneRGB` colour authority, colour write path | [I] | `F#22` (inconclusive so far) |
