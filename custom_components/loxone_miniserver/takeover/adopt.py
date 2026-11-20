@@ -738,10 +738,11 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
         await async_seed_room_areas(hass, entry, {device.id: str(device.area_id) for device in moved})
 
     # Steps 6 and 7: the YAML scan, the one legacy issue adoption clears, the
-    # phase, and the two issues the owner acts on. Both are bound to the new
+    # phase, and the issues the owner acts on. Both are bound to the new
     # entry (services-and-events.md §4); C.4 owns takeover_finish's fix flow
-    # and C.5 the review's finding list, so C.3 creates both unfixable and with
-    # the placeholders it can answer itself. Refusals are the **current**
+    # and C.5 the review's finding list, so C.3 creates them unfixable and
+    # with the placeholders it can answer itself - takeover_finish only when
+    # the legacy entry is empty (review 5). Refusals are the **current**
     # state (a later boot retries and may move them); collisions are history
     # (the removed record is gone even after the boot that resolved it).
     await _yaml_repair(hass, entry)
@@ -767,16 +768,25 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
         not_continued=(),
         not_moved=[*not_moved, *collisions],
     )
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        _issue_id(ISSUE_KEY_FINISH, entry.entry_id),
-        config_entry_id=entry.entry_id,
-        is_fixable=False,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key=ISSUE_KEY_FINISH,
-        translation_placeholders={"legacy_domain": LEGACY_DOMAIN},
+    # takeover_finish invites the owner to remove the legacy entry, and C.4's
+    # removal deletes whatever still hangs under it: it is created only when
+    # the legacy entry holds nothing any more - not one refused device, not
+    # one entity riding it (review 5). Refusals are listed on the review,
+    # which says plainly that those records stay linked to the old entry.
+    nothing_left = not er.async_entries_for_config_entry(ent_reg, old_id) and not dr.async_entries_for_config_entry(
+        dev_reg, old_id
     )
+    if nothing_left:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            _issue_id(ISSUE_KEY_FINISH, entry.entry_id),
+            config_entry_id=entry.entry_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_KEY_FINISH,
+            translation_placeholders={"legacy_domain": LEGACY_DOMAIN},
+        )
     _LOGGER.info(
         "Took over the legacy %s entry %s: %s devices and %s entities moved, %s device(s) left in place",
         LEGACY_DOMAIN,

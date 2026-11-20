@@ -677,6 +677,9 @@ async def test_devices_that_cannot_move_stay_and_are_reported(
     assert stuck_entity.platform == LEGACY_DOMAIN
     assert stuck_entity.config_entry_id == "legacy-v5"
     assert stuck_entity.device_id == "dev-dimmer"  # it never left its device
+    # a takeover_finish inviting removal of the old entry would delete what
+    # still sits under it: it exists only when nothing is left there (review 5)
+    assert (DOMAIN, f"takeover_finish_{entry.entry_id}") not in ir.async_get(hass).issues
     # the uuid is still served, under a new entity_id the review's refusals explain
     served = er.async_get(hass).async_get_entity_id(Platform.LIGHT, DOMAIN, UUID_DIMMER1)
     assert served is not None

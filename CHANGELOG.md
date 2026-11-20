@@ -719,8 +719,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   never overwritten, so the rollback C.6 builds on has the pre-takeover
   state. Records the new integration does not continue (a text sensor whose
   block is now a text entity, a control generation the plan models
-  differently) stay registered exactly as they were and are named, with
-  their reason, on a review issue the takeover leaves behind; so does a v4
+  differently) are kept, not deleted - entity id and history intact - and
+  each is named, with its reason, on a review issue the takeover leaves
+  behind; so is a v4
   entry's option set, which lost four keys the old writer never stored. If
   an install had already added the new integration before taking over, the
   duplicate it created loses to the moved original - entity and device -

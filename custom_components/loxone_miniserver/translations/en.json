@@ -897,7 +897,7 @@
       "title": "A Loxone Miniserver action used a deprecated field name"
     },
     "takeover_blocked": {
-      "description": "The old Loxone integration is still running, so this entry did not take over its devices and entities. Two integrations cannot serve the same Miniserver at once. If you want the takeover, enable and then disable the old Loxone entry again, or reload this entry once the old one is disabled; until then this entry runs as a fresh installation and does not continue the old entities.",
+      "description": "The old Loxone integration is still enabled, so this entry did not start: two integrations cannot serve the same Miniserver, and the takeover refuses to move records while the old entry could still load them. Setup fails and is retried on every start; nothing was changed and no entity was duplicated. Disable the old Loxone entry, then reload this one; the takeover runs on the next start and continues your entities where they are.",
       "title": "The old Loxone integration is still enabled"
     },
     "takeover_conflict": {
@@ -909,7 +909,7 @@
       "title": "The Loxone takeover is finished"
     },
     "takeover_review": {
-      "description": "This entry took over your previous Loxone configuration; every taken-over entity kept its entity id and its history. Please review what the takeover could not decide:\n\n- Automations, scripts and device actions that still reference the old integration: {findings}.\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move, or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n\nNothing else was removed. A device action written against the old integration stops working until you re-pick it.",
+      "description": "This entry took over your previous Loxone configuration; every taken-over entity kept its entity id and its history. Please review what the takeover could not decide:\n\n- Automations, scripts and device actions that still reference the old integration: {findings}.\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move - they are still linked to the old Loxone entry, so keep that entry until this list is empty - or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n\nNothing outside these lists was removed. A device action written against the old integration stops working until you re-pick it.",
       "title": "Review the taken-over Loxone configuration"
     },
     "yaml_config_present": {
