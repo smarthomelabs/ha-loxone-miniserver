@@ -729,7 +729,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   a child device of the new entry holds) are named there too, not forced -
   and the entities riding such a device stay on it rather than be re-homed
   onto a fresh device and orphan the owner's device placement; each refusal
-  is named on the review as well. A
+  is named on the review as well. Records of rows the entry's own options
+  switched off - light sub-circuits with the sub-control option off, and
+  every install that kept its options at their old defaults - survive the
+  adopting boot: like the sweep for controls gone from the structure, the
+  option sweep waits for the review to close, and the review names these
+  records as option-disabled, so the owner decides between the option and
+  the history. A
   leftover `platform: loxone` in configuration.yaml raises its own repair.
   And while the old entry is still enabled the takeover refuses to run
   rather than race it for the same Miniserver: setup aborts with a named

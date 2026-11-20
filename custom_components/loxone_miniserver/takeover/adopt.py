@@ -102,7 +102,7 @@ from .scanner import async_count_findings
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from custom_components.loxone_miniserver.platform_setup import EntryPlan
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
@@ -149,9 +149,16 @@ DROPPED_OPTION_KEYS: Final = ("generate_groups", "generate_scenes_delay", "hvac_
 #: named reasons. §3a's "registers whose stream can never arrive" row has no
 #: separate reason: from the store's side such a record is indistinguishable
 #: from any other unclaimed one, so it reports as ``no_plan_row`` too.
+#: ``option_disabled``: the entry's options switched the row off (an absent
+#: option key reads as off, ``storage-layout.md`` §1), so the record survived
+#: the sweep only because the takeover review was open - the owner has to
+#: decide between the option and the record. §3a has **no row** for this
+#: reason: raised as an owner question in report WP-C.3 "Owner requests",
+#: never dressed up as ``no_plan_row``.
 NOT_CONTINUED_DOMAIN_CHANGE: Final = "domain_change"
 NOT_CONTINUED_TEXT_DUPLICATE: Final = "text_sensor_duplicate"
 NOT_CONTINUED_NO_PLAN_ROW: Final = "no_plan_row"
+NOT_CONTINUED_OPTION_DISABLED: Final = "option_disabled"
 
 #: The placeholder text while the scanner stub answers ``None`` (WP-C.5 owns
 #: the real count; the takeover flow shows the same word).
@@ -502,7 +509,11 @@ def _planned_by_uid(plan: EntryPlan) -> dict[str, frozenset[str]]:
     return {uid: frozenset(domains) for uid, domains in claimed.items()}
 
 
-def _not_continued_reason(entity: er.RegistryEntry, planned: Mapping[str, frozenset[str]]) -> str:
+def _not_continued_reason(
+    entity: er.RegistryEntry,
+    planned: Mapping[str, frozenset[str]],
+    option_disabled: Collection[tuple[str, str]] = (),
+) -> str:
     """Which ``storage-layout.md`` §3a row explains why this moved record is not continued.
 
     Falls back to :data:`NOT_CONTINUED_NO_PLAN_ROW`: a record no §3a row
@@ -510,9 +521,16 @@ def _not_continued_reason(entity: er.RegistryEntry, planned: Mapping[str, frozen
     generation) is named as a gap, never dressed up as the energy-register
     or duplicate row. On a real house ``no_plan_row`` means the plan or the
     §3a table is incomplete — ``LC-C.3-2``.
+
+    *option_disabled* is :meth:`.platform_setup.EntryPlan.option_disabled_keys`:
+    a record whose exact (domain, unique id) is among them was kept alive by
+    the review gate, not missed by the plan, and says so (review 1).
     """
     uid = entity.unique_id
     if uid is not None:
+        if (entity.domain, uid) in option_disabled:
+            # The most specific match: the plan knows the row, the option switched it off.
+            return NOT_CONTINUED_OPTION_DISABLED
         domains = planned.get(uid, frozenset())
         if entity.domain == Platform.SENSOR and Platform.TEXT in domains:
             # §3a names this record itself; it wins over the generic row.
@@ -804,6 +822,10 @@ async def _async_finish(
     """Report what :func:`async_finish_after_platforms` deferred: unclaimed records, then close the phase."""
     old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
     planned = _planned_by_uid(plan)
+    # The rows the entry's options switched off: the sweep skipped this entry
+    # (review gate), so a moved record among them survived on purpose and is
+    # reported with that reason instead of having been deleted (review 1).
+    option_disabled = plan.option_disabled_keys()
     # What the platforms actually serve right now: every record of this entry
     # whose entity is added to a platform (``entity_sources`` is core's own
     # registry of added entities, keyed by entity id). Read here, after the
@@ -840,7 +862,7 @@ async def _async_finish(
             # exactly the record the platforms served or left.
             if moved.domain in planned.get(uid, frozenset()) or (moved.domain, uid) in built:
                 continue
-            result.not_continued.append(f"{entity_id}: {_not_continued_reason(moved, planned)}")
+            result.not_continued.append(f"{entity_id}: {_not_continued_reason(moved, planned, option_disabled)}")
     not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
     _set_phase(
         hass,
