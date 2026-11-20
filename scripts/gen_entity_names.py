@@ -692,6 +692,19 @@ RULES: tuple[Rule, ...] = (
         "event.md §1, §5; storage-layout.md §3 /entries (new id)",
         enabled=False,
     ),
+    Rule(
+        # The unsupported-control diagnostic sensor (WP-B.26): one control of a type
+        # no row applies to — the parity house's ``MyFutureType`` block. The name is
+        # the ``unsupported_control`` translation with its ``{type}`` placeholder
+        # filled (the WP-B.26 card names the key and the placeholder, not the words;
+        # the naming freedom is the card's Inputs section).
+        "MyFutureType",
+        "sensor",
+        "{uuidAction}-unsupported",
+        "Unsupported MyFutureType",
+        "sensor.md §8.1 unsupported control; storage-layout.md §3 -unsupported (new id); name: B.26 choice, owner to confirm",
+        enabled=False,
+    ),
 )
 
 #: A lighting-controller circuit (``light.md`` §1: ``Dimmer``, ``EIBDimmer``,

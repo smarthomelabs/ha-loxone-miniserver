@@ -713,6 +713,28 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    that mapping is recorded in `services.py` for C.6 to register, with no logic
    of its own there.
 
+- Unsupported controls become visible, a selective import, and a generated
+  support page (WP-B.26). A control whose **type** this integration has no
+  schema for is no longer dropped in silence: each one gets one **diagnostic
+  sensor, disabled by default**, on its own device, whose state is the Loxone
+  type and whose attributes list the control's state *names* and never its
+  values, under the frozen unique id `<uuidAction>-unsupported`. An unknown type
+  raises no repair issue: for now it leaves **one debug log line per type**
+  naming the type and how many controls have it, so it surfaces in the log and a
+  precise "new control type" request can be filed.
+  A control of a *known* type whose own
+  instance builds nothing — an empty `Radio`, a `WindowMonitor` whose entity is
+  its contact list — is a supported control and grows no such sensor: the
+  listing is by type, not by instance. A new **Controls to import** step in the
+  integration's options lists the Miniserver's rooms, control types and single
+  controls with the entity count each is worth, and lets the owner exclude a
+  whole room, a whole type or a single control; an excluded control builds no
+  entities and its emptied devices leave on reload, and nothing is excluded by
+  default (owner decision D18). `docs/supported-controls.md` is generated from
+  the registry — of the 56 control types the library registers, 41 build
+  entities, 6 are known but build none in 1.0 and 9 are unsupported — and a test fails when the committed page no
+  longer matches the code.
+
 ### Changed
 
 - The intercom camera needs the `aioloxone` parser fix merged on library

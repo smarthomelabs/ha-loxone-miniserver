@@ -59,7 +59,7 @@ async def _open(hass: HomeAssistant, entry: MockConfigEntry, step: str) -> dict[
     result = dict(await hass.config_entries.options.async_init(entry.entry_id))
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
-    assert result["menu_options"] == ["entities", "areas"]
+    assert result["menu_options"] == ["entities", "areas", "import"]
     return await submit_options(hass, str(result["flow_id"]), {"next_step_id": step})
 
 

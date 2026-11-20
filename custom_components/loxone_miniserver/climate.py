@@ -57,6 +57,7 @@ from aioloxone.controls.climate import (
     parse_named_modes,
     parse_override_entries,
 )
+from aioloxone.controls.daytimer import Daytimer, IRCDaytimer, IRCV2Daytimer, PoolDaytimer
 from aioloxone.controls.inputs import digital_value_is_on
 from aioloxone.structure.units import TemperatureUnit, temperature_unit
 from homeassistant.components.climate import (
@@ -76,7 +77,7 @@ from . import platform_setup
 from .commands import async_send, loxone_command
 from .const import CLIMATE_AUTO_MODES, CONF_CLIMATE_AUTO_MODE, DEFAULT_CLIMATE_AUTO_MODE, DOMAIN
 from .entity import LoxoneEntity, LoxoneEntityDescription
-from .registry import ControlSchema
+from .registry import ControlSchema, nothing_built
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -1016,6 +1017,31 @@ SCHEMAS: tuple[ControlSchema, ...] = (
             primary=True,
         ),
         entity_cls=LoxoneAcControl,
+    ),
+    ControlSchema(
+        # ``climate.md`` intro: "Daytimer sub-controls create no entity. A room
+        # controller's schedule blocks (IRCV2Daytimer, and the legacy
+        # IRCDaytimer) are parsed as the schedule data the presets describe —
+        # never as entities of their own … A standalone daytimer block
+        # contributes no entity in 1.0 either." The row makes the four daytimer
+        # types *known* (no ``-unsupported`` sensor, no Unsupported row on the
+        # generated page) while the ``exclude`` builds nothing — the same
+        # supported-but-never-built row ``energy.py`` keeps for the first-
+        # generation energy blocks. Whether a standalone ``Daytimer`` should
+        # become visible is an owner question (WP-B.26 report), not a call here.
+        control_types=frozenset(
+            {
+                Daytimer.loxone_type,
+                IRCDaytimer.loxone_type,
+                IRCV2Daytimer.loxone_type,
+                PoolDaytimer.loxone_type,
+            }
+        ),
+        platform=Platform.CLIMATE,
+        description=LoxoneClimateDescription(key="daytimer_schedule"),
+        entity_cls=LoxoneClimate,
+        sub_controls=True,  # the sub-control under a room controller carries a parent
+        exclude=nothing_built,
     ),
 )
 

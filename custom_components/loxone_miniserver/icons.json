@@ -245,6 +245,9 @@
       "unlocked_count": {
         "default": "mdi:lock-open-variant"
       },
+      "unsupported_control": {
+        "default": "mdi:help-box"
+      },
       "value_link": {
         "default": "mdi:transmission-tower-import"
       },

@@ -104,12 +104,15 @@ async def test_every_form_field_is_translated(hass: HomeAssistant, loxone_harnes
         _fields(dict(await hass.config_entries.flow.async_init(DOMAIN, context={"source": "dhcp"}, data=info)), config)
     _fields(dict(await entry.start_reauth_flow(hass)), config)
     _fields(dict(await entry.start_reconfigure_flow(hass)), config)
-    for step in ("entities", "areas"):
+    for step in ("entities", "areas", "import"):
         menu = dict(await hass.config_entries.options.async_init(entry.entry_id))
-        _fields(await submit_options(hass, menu["flow_id"], {"next_step_id": step}), options)
+        page = dict(await submit_options(hass, menu["flow_id"], {"next_step_id": step}))
+        _fields(page, options)
+        if step == "import":  # the second page of the two-page import step
+            _fields(dict(await submit_options(hass, page["flow_id"], {"rooms": [], "types": []})), options)
 
     assert set(config) == {"user", "setup", "discovery_confirm", "reauth_confirm", "reconfigure"}
-    assert set(options) == {"entities", "areas"}
+    assert set(options) == {"entities", "areas", "import", "import_controls"}
     en = json.loads(EN_JSON.read_text(encoding="utf-8"))
     assert checks.check_flow_fields_translated({"config": config, "options": options}, en) == []
 

@@ -648,6 +648,9 @@
       "unlocked_count": {
         "name": "Unlocked"
       },
+      "unsupported_control": {
+        "name": "Unsupported {type}"
+      },
       "value_link": {
         "name": "Value link"
       },
@@ -878,10 +881,33 @@
         "description": "Which entities the Miniserver creates, and how some of them behave. A change reloads the integration.",
         "title": "Entities"
       },
+      "import": {
+        "data": {
+          "rooms": "Rooms to exclude",
+          "types": "Control types to exclude"
+        },
+        "data_description": {
+          "rooms": "Controls in a ticked room get no entities; their devices are removed. Rooms are remembered by identity, so renaming a room in Loxone does not quietly import it again.",
+          "types": "Controls of a ticked type get no entities, wherever they sit."
+        },
+        "description": "The Miniserver reports {total} visualised controls; {imported} are imported. Tick the rooms or control types you do not want in Home Assistant — each entry shows how many controls and entities it holds. The next page offers the single controls; nothing is excluded by default.",
+        "title": "Selective import"
+      },
+      "import_controls": {
+        "data": {
+          "controls": "Controls to exclude"
+        },
+        "data_description": {
+          "controls": "Each control shows the entities it would create. The entities and devices of an excluded control are removed on the reload this step triggers, and come back when it is included again."
+        },
+        "description": "{offered} controls remain after the rooms and types; {left} of them are imported. Tick the single controls you do not want; saving applies both pages at once and reloads the integration.",
+        "title": "Single controls"
+      },
       "init": {
         "menu_options": {
           "areas": "Areas",
-          "entities": "Entities"
+          "entities": "Entities",
+          "import": "Controls to import"
         },
         "title": "Miniserver options"
       }

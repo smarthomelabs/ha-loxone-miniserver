@@ -60,7 +60,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
-from . import dynamic, takeover, value_links
+from . import dynamic, takeover, unsupported, value_links
 from .const import (
     CONF_PASSWORD,
     CONF_SSL,
@@ -156,6 +156,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         await dynamic.async_watch_structure(hass, entry)
         await session.start_updates()
         await value_links.async_setup_value_links(hass, entry)
+        await unsupported.async_setup_unsupported(hass, entry)
     except LoxoneError as err:
         if forwarded:
             # A retry forwards again; platforms left loaded would refuse that.

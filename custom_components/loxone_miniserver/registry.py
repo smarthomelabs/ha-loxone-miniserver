@@ -74,6 +74,16 @@ class ControlSchema:
             unmatched) but gets no entity, and no device unless another row
             builds one; the reload after the option changed removes what it
             built before (:func:`.platform_setup.async_remove_unplanned`).
+        live_checks: Open live-check ids (``LC-…``/``F#…``) the owning package
+            declared for this row (WP-B.26: read by ``scripts/gen_supported.py``
+            for the "open live checks" column; a small additive field on B.5's
+            dataclass, per the WP-B.26 deliverable list).
+        evidence: The evidence grade of this row's hardware claims for the
+            generated page's "evidence (D/O/I)" column (same deliverable list:
+            ``D`` documented, ``O`` observed on hardware, ``I`` inferred; the
+            owning package fills it, ``-`` on the page until it does).
+        notes: One line the generated page shows beside the row (same
+            provenance).
     """
 
     control_types: frozenset[str]
@@ -85,6 +95,9 @@ class ControlSchema:
     parent_predicate: Callable[[Control, Control | None], bool] | None = None
     wanted: Callable[[Control, Control | None, Mapping[str, Any]], bool] | None = None
     exclude: Callable[[Control, Control | None], bool] | None = None
+    live_checks: tuple[str, ...] = ()
+    evidence: str = ""
+    notes: str = ""
 
     def matches(self, control: Control, parent: Control | None = None) -> bool:
         """Whether this row applies to ``control`` (whose parent control is ``parent``).
@@ -126,6 +139,21 @@ def parent_of(control: Control, structure: Structure) -> Control | None:
     return None if control.parent is None else structure.all_controls.get(control.parent)
 
 
+def nothing_built(_control: Control | None, _parent: Control | None) -> bool:
+    """Tell a supported block from an unknown one: the one ``exclude`` that never builds.
+
+    Rows for such types apply and exclude (the third answer of the module
+    docstring): ``EnergyManager`` and ``EnergyFlowMonitor`` in ``energy.py``
+    (``sensor.md`` §2), the daytimer family in ``climate.py`` (``climate.md``
+    intro: "Daytimer sub-controls create no entity … A standalone daytimer block
+    contributes no entity in 1.0 either"). The type stays **known**: no
+    ``-unsupported`` sensor and no Unsupported row on the generated page. That
+    page recognises *this function* (by identity) to render such a row
+    "(none in 1.0)" and count its type separately (``scripts/gen_supported.py``).
+    """
+    return True
+
+
 def all_schemas() -> tuple[ControlSchema, ...]:
     """Every row of every platform module's ``SCHEMAS``, in platform order, each once.
 
@@ -148,6 +176,29 @@ def schemas_for(
 ) -> list[ControlSchema]:
     """Return the rows that apply to ``control`` (all registered rows by default; options not read)."""
     return [schema for schema in (all_schemas() if schemas is None else schemas) if schema.matches(control, parent)]
+
+
+def type_unsupported_controls(structure: Structure, schemas: Iterable[ControlSchema] | None = None) -> list[Control]:
+    """Every visualised control whose **type** no registry row lists at all — WP-B.26's sensor input.
+
+    The type-level reading of "whose type has no schema" (WP-B.26 goal 1), and the
+    same split the generated page makes (``scripts/gen_supported.py``: a type with
+    rows is supported). It differs from :func:`unmatched_controls`, which is
+    per-instance: a control of a *known* type whose own instance builds no entity
+    — a ``Radio`` with an empty option list, a ``WindowMonitor`` whose entity is
+    its contact list, a control whose row a ``predicate`` declines — is a
+    supported control, not an unsupported one. Building an "Unsupported" sensor
+    for those would name a type this integration does know and re-run a row's
+    ``predicate`` (with its own skip line) a second time. A control with an empty
+    type is "do not visualise" [D Structure File v17 p. 15] and is never listed.
+    """
+    rows = all_schemas() if schemas is None else tuple(schemas)
+    known = {control_type for row in rows for control_type in row.control_types}
+    return [
+        control
+        for control in structure.all_controls.values()
+        if control.visualised and control.type and control.type not in known
+    ]
 
 
 def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | None = None) -> list[Control]:

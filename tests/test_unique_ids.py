@@ -111,6 +111,12 @@ FROZEN_CASES: Final[list[tuple[str, Callable[[], str], str]]] = [
         lambda: unique_ids.new_id(P + "000000000000ae01", "-client_state", "AudioZoneV2"),
         P + "000000000000ae01-client_state",
     ),
+    # the unsupported-control diagnostic sensor (WP-B.26): the parity house's future block
+    (
+        "-unsupported (new id)",
+        lambda: unique_ids.new_id(P + "000000000000f201", "-unsupported", "MyFutureType"),
+        P + "000000000000f201-unsupported",
+    ),
     # the event new ids of WP-B.16 (``event.md`` §1): the keypad, button, tracker and alarm ids
     (
         "/access (new id)",

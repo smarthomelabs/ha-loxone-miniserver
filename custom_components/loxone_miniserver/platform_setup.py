@@ -18,6 +18,9 @@ The rules applied in planning, once for every platform:
 * a row applies by the structure alone (:meth:`.registry.ControlSchema.matches`,
   parent-aware) and is built only when the entry wants it
   (:meth:`.registry.ControlSchema.wanted_by`, the entry's ``options``);
+* the selective-import option (:mod:`.selective`, WP-B.26) plans an excluded
+  control's rows as :attr:`Unplanned.NOT_WANTED` too — it is an entry option
+  like any ``wanted`` gate, so the sweep treats it alike;
 * a description that ``writes`` is never built for a control the structure marks
   read-only (``restrictions`` bit 1/5 [D] R4 §2.9) — the library's
   ``is_writable`` answers, with the side unknown (fail closed);
@@ -44,6 +47,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from . import selective
 from .const import DOMAIN
 from .devices import claim_unique_id, device_control
 from .registry import ControlSchema, all_schemas, is_unmatched, parent_of
@@ -194,6 +198,10 @@ def _unplanned_reason(
     if item.schema.excludes(item.control, parent):
         return Unplanned.EXCLUDED
     if not item.schema.wanted_by(item.control, parent, options):
+        return Unplanned.NOT_WANTED
+    if selective.control_excluded(options, item.control, parent):
+        # The selective-import option (WP-B.26, D18): an entry option switched it
+        # off, so the sweep below removes the entities and emptied devices.
         return Unplanned.NOT_WANTED
     if item.schema.description.writes and not is_writable(item.control, UNLOCKED):
         return Unplanned.READ_ONLY

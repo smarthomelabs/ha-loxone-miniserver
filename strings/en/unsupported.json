@@ -1,1 +1,34 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "unsupported_control": { "name": "Unsupported {type}" }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "menu_options": { "import": "Controls to import" }
+      },
+      "import": {
+        "title": "Selective import",
+        "description": "The Miniserver reports {total} visualised controls; {imported} are imported. Tick the rooms or control types you do not want in Home Assistant — each entry shows how many controls and entities it holds. The next page offers the single controls; nothing is excluded by default.",
+        "data": {
+          "rooms": "Rooms to exclude",
+          "types": "Control types to exclude"
+        },
+        "data_description": {
+          "rooms": "Controls in a ticked room get no entities; their devices are removed. Rooms are remembered by identity, so renaming a room in Loxone does not quietly import it again.",
+          "types": "Controls of a ticked type get no entities, wherever they sit."
+        }
+      },
+      "import_controls": {
+        "title": "Single controls",
+        "description": "{offered} controls remain after the rooms and types; {left} of them are imported. Tick the single controls you do not want; saving applies both pages at once and reloads the integration.",
+        "data": { "controls": "Controls to exclude" },
+        "data_description": {
+          "controls": "Each control shows the entities it would create. The entities and devices of an excluded control are removed on the reload this step triggers, and come back when it is included again."
+        }
+      }
+    }
+  }
+}
