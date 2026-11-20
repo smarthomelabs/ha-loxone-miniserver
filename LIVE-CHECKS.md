@@ -3178,6 +3178,44 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 
 ---
 
+## WP-C.3 - adoption engine
+
+### LC-C.3-1. adoption: does a legacy device name really open with its room's name?
+
+- **Owned by:** WP-C.3 (area seeding rule), consumed by C.6 (rollback wording)
+  and every later package that treats a taken-over device as machine-placed.
+- **The doubt:** [I] `foundation.md` SS1.4 seeds a taken-over device as
+  machine-placed when its area "equals the legacy integration's room-derived
+  name", but the rooms of a legacy install are not on disk. The adoption's only
+  signal is the device name: the legacy domain named each control device after
+  the control plus its room (`storage-layout.md` SS2), so this package infers
+  `device name.lower() opens with area name.lower() + " "` - "Office Window" in
+  area "Office" is seeded, "Dimmer 1" in "Attic" stays owner-placed. Whether a
+  real taken-over house actually carries those area and device names has never
+  been observed (`LC-I.F7-2` asks the same family of questions for ids), and a
+  wrong yes would silently reclaim areas the owner placed by hand on every
+  boot; the code chooses the safe direction - a device that does not match the
+  rule is never seeded, worst case a room-derived device stays unplaced until
+  the owner places it.
+- **Observe first (read-only, owner runs it after a real takeover):** in the
+  taken-over Home Assistant, Settings > Devices & Services > Loxone Miniserver:
+  note whether devices named "<control> <room>" sit in the area named <room>,
+  and open `.storage/loxone_miniserver_areas_<entry_id>` - those device ids
+  should appear under `applied`, and none of the devices the owner placed
+  themselves.
+- **Pass:** the room-named taken-over devices are in their room's area and in
+  the record; no owner-placed device appears in the record.
+- **Fail:** taken-over devices that are room-placed in the old install arrive
+  unplaced (rule too strict - loosen it with the observed spelling), or a
+  device the owner placed shows up in `applied` and gets moved back to its
+  room on the next restart (rule too loose - narrow it and re-prove
+  `test_room_derived_areas_are_seeded`).
+- **Settles:** the seeding rule in `takeover/adopt.py::_is_room_derived_placement`
+  and the `[I]` marker on `docs/spec/entities/foundation.md` SS1.4's seeding row.
+- **Result:** open.
+
+---
+
 ## WP-B.25 — dynamic devices, the stale sweep and the structure cache
 
 ### LC-B.25-1. deploy: does a real Config deploy announce itself, and does the 5 s window cover the burst?
