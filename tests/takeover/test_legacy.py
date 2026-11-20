@@ -193,13 +193,15 @@ async def test_classify_marker_entities_of_other_platforms_do_not_count(
     assert classify(entry, entity_registry, device_registry) is Variant.UPSTREAM_V4
 
 
-async def test_refusal_reason_only_refuses_smartmacherei(
+async def test_refusal_reason_refuses_smartmacherei_and_unknown_variants(
     hass: HomeAssistant, device_registry: dr.DeviceRegistry, entity_registry: er.EntityRegistry
 ) -> None:
-    """smartmacherei aborts with its translation key; every other variant proceeds (R8 §2.3)."""
+    """smartmacherei and unrecognised versions abort with their keys; the known shapes proceed (R8 §2.3, owner call)."""
     refused = _add_legacy_entry(hass, options={**CREDENTIALS, "udp_port": 7090})
+    unknown = _add_legacy_entry(hass, version=9, options=dict(CREDENTIALS))
     proceeds = _add_legacy_entry(hass, options=dict(CREDENTIALS))
     assert refusal_reason(classify(refused, entity_registry, device_registry)) == "smartmacherei_not_supported"
+    assert refusal_reason(classify(unknown, entity_registry, device_registry)) == "unknown_variant_not_supported"
     assert refusal_reason(classify(proceeds, entity_registry, device_registry)) is None
 
 

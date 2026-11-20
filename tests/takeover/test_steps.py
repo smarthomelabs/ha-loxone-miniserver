@@ -381,6 +381,32 @@ async def test_smartmacherei_markers_appearing_while_the_confirm_form_is_open_ar
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_legacy_shape_the_takeover_does_not_know_is_refused(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+) -> None:
+    """An entry version above 5 is refused whole like smartmacherei — nothing is taken over blind (review 11)."""
+    await boot(legacy_storage)
+    MockConfigEntry(
+        domain=LEGACY_DOMAIN,
+        entry_id="legacy-v9",
+        version=9,
+        title="Future fork",
+        options={CONF_HOST: "miniserver-future.invalid", CONF_PORT: 80, CONF_USERNAME: "test", CONF_PASSWORD: "test"},
+    ).add_to_hass(hass)
+
+    result = await to_select(hass, "legacy-v9")
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "unknown_variant_not_supported"
+    assert hass.config_entries.async_entries(DOMAIN) == []  # nothing was created
+    refused = hass.config_entries.async_get_entry("legacy-v9")
+    assert refused is not None
+    assert refused.disabled_by is None  # and nothing was touched
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_wrong_password_shows_the_credentials_form_and_every_try_recovers(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
@@ -1327,3 +1353,4 @@ async def test_every_takeover_form_and_abort_reason_is_translated(
     for reason in ("legacy_entry_missing", "legacy_entry_loaded_elsewhere", "already_configured"):
         assert en["config"]["abort"][reason], reason
     assert en["config"]["abort"]["smartmacherei_not_supported"]  # shipped with the C.1 reader fragment
+    assert en["config"]["abort"]["unknown_variant_not_supported"]  # refused since the owner call on review 11

@@ -173,10 +173,15 @@ def refusal_reason(variant: Variant) -> str | None:
 
     smartmacherei is refused in 1.0 with a clear message (R8 §2.3, R8 §7.2 R6);
     its devices are keyed by hardware, not control uuids. Best-effort support
-    is out of scope (1.1). Every other variant proceeds.
+    is out of scope (1.1). An entry version above 5 is refused too (owner
+    call, review round 1): nothing is taken over from a storage shape nobody
+    has read — a future v6 may not keep credentials where v5 does, and C.3
+    must not receive ``variant: "unknown"``. Every known variant proceeds.
     """
     if variant is Variant.SMARTMACHEREI:
         return "smartmacherei_not_supported"
+    if variant is Variant.UNKNOWN:
+        return "unknown_variant_not_supported"
     return None
 
 
