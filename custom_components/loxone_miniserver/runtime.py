@@ -73,8 +73,9 @@ class LoxoneRuntime:
         connected: Whether the session is ``CONNECTED`` right now; the one
             availability source of every entity of the entry.
         add_entities: Each platform's add-entities callback, stored by the
-            platform's own ``async_setup_entry`` so dynamic devices (WP-B.25)
-            can add entities later.
+            platform's own ``async_setup_entry``. No reader today: the
+            dynamic pass (WP-B.25) reloads the entry for arrivals instead of
+            adding through it; keeping or dropping the field is a follow-up.
         unsubs: Unsubscribe handles the unload runs, in order.
         plan: The entry's one entity plan (:func:`.platform_setup.plan_entry`):
             the devices, the platforms, the unmatched list and the stale sweep

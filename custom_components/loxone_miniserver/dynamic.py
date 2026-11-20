@@ -100,9 +100,12 @@ async def async_watch_structure(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     """Prepare the structure watch once the platforms are forwarded.
 
     Runs after ``async_forward_entry_setups`` and before
-    ``session.start_updates()``, so every platform's add-entities callback is
-    in ``runtime.add_entities`` when the first ``StructureChanged`` can
-    arrive. Also runs the stale sweep against the freshly loaded structure
+    ``session.start_updates()``, so the watch and its baseline exist before
+    the first ``StructureChanged`` can arrive: a settled pass never adds
+    rows live — arrivals, moved plan rows and moved extras sections end in
+    one debounced entry reload (reviews 2 and r2-1), the live path itself
+    only renames, follows moved states and removes through the gated
+    sweep. Also runs the stale sweep against the freshly loaded structure
     (``foundation.md`` §1.3), now that devices, entities and the plan all
     exist.
     """

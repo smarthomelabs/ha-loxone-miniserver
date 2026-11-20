@@ -26,8 +26,10 @@ The rules applied in planning, once for every platform:
 
 Each platform module's ``async_setup_entry`` is one call to
 :func:`async_setup_platform`. It stores the platform's add-entities callback in
-``runtime.add_entities`` (B.25 adds entities later through it) and adds the
-entry plan's entities of that platform.
+``runtime.add_entities`` and adds the entry plan's entities of that platform.
+The callback has no reader today: the live structure pass (B.25) adds nothing
+through it and ends in one debounced entry reload instead, so dropping or
+keeping the field is an open follow-up.
 
 No broad exception is caught: a defect in a schema fails the setup loudly
 instead of disappearing one entity at a time.
