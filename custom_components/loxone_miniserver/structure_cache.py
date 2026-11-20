@@ -90,7 +90,7 @@ class StructureFileStore:
         if not isinstance(marker, str) or not isinstance(document, str):
             _LOGGER.debug("structure cache miss: the record of entry %s has an unexpected shape", self._entry_id)
             return None
-        _LOGGER.debug("structure cache hit for marker %s", marker)
+        _LOGGER.debug("structure cache loaded for marker %s", marker)
         return document.encode(), marker
 
     async def save(self, body: bytes, last_modified: str) -> None:

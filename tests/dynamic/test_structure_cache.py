@@ -122,7 +122,7 @@ async def test_a_malformed_cache_store_never_blocks_setup(
     assert record["last_modified"] == "2026-01-01 00:00:00"  # the store healed to a well-shaped record
 
 
-async def test_the_cache_names_hit_miss_and_save_without_naming_the_document(
+async def test_the_cache_names_load_miss_and_save_without_naming_the_document(
     hass: HomeAssistant,
     loaded: MockConfigEntry,
     loxone_harness: MiniserverHarness,
@@ -131,7 +131,7 @@ async def test_the_cache_names_hit_miss_and_save_without_naming_the_document(
     """Review 4: the live checks observe the cache through these lines — ``saved`` is exactly a fetch."""
     with caplog.at_level(logging.DEBUG, logger="custom_components.loxone_miniserver.structure_cache"):
         await _reload(hass, loaded)  # unchanged marker: served from the cache
-        assert any("structure cache hit for marker 2026-01-01 00:00:00" in m for m in caplog.messages)
+        assert any("structure cache loaded for marker 2026-01-01 00:00:00" in m for m in caplog.messages)
         assert not any("structure cache saved" in m for m in caplog.messages)
 
         caplog.clear()

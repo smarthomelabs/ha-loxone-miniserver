@@ -3156,8 +3156,9 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   `aioloxone` names sent requests such as `LoxAPPversion3` in its debug log,
   and the file fetch itself is our debug line `structure cache saved for
   marker <token>` (the library does not log `data/LoxAPP3.json` fetches —
-  review 4; `structure cache hit for marker <token>` marks a connect that
-  did not fetch).
+  review 4; `structure cache loaded for marker <token>` only says a usable
+  record was read — a connect did not fetch when it logs `loaded` and then
+  no `saved` line).
 - **The doubt:** [D→O] that a deploy moves `modifications` and the version
   token at all is documented (Structure File v17 `globalStates`, Communicating
   v16) and library-observed against the fake [O], never against a Miniserver.
@@ -3188,9 +3189,13 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 ### LC-B.25-2. cache: is the version token stable across restarts while the program is unchanged?
 
 - **Helper:** none — the entry's connect is the test. Debug logging as in
-  `LC-B.25-1`; what matters is which cache line each connect writes:
-  `structure cache hit for marker <token>` (no fetch) versus
-  `structure cache saved for marker <token>` (the file was fetched).
+  `LC-B.25-1`; what matters is whether a `structure cache saved for
+  marker <token>` line appears — that line is exactly a file fetch. The
+  `structure cache loaded for marker <token>` line only says a usable record
+  was read; `loaded` with no `saved` after it means the cache served the
+  connect. (`load()` runs before the library compares markers, so a connect
+  that does fetch can log `loaded` for the old marker and `saved` for the
+  new — review r2-2.)
 - **The doubt:** [D→O] the cache (library `contract.md` §StructureStore,
   CG-F12-7) skips the download exactly when `jdev/sps/LoxAPPversion3` answers
   the token we stored — R04 §2.4 (Structure File v17 p. 9, Communicating v16
@@ -3203,12 +3208,12 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   on a stale structure until something else re-reads — the dangerous half.
 - **Test (owner runs it, after merge):** (1) restart Home Assistant twice
   without touching the Miniserver: each connect logs `LoxAPPversion3` and a
-  `structure cache hit for marker …` line, and no `structure cache saved`
+  `structure cache loaded for marker …` line, and no `structure cache saved`
   line appears. (2) Deploy any program change (`LC-B.25-1`'s switch works),
   then restart Home Assistant: exactly one `structure cache saved for
-  marker …` line, and a further restart hits again without saving. (3) Leave
-  the house alone overnight, restart once next day: hit, no saved line; note
-  any saved line you see.
+  marker …` line, and a further restart loads again without saving. (3) Leave
+  the house alone overnight, restart once next day: loaded, no saved line;
+  note any saved line you see.
 - **Pass:** (1)–(2) exactly as stated; (3) no saved line.
 - **Fail:** no saved line in (2) → the token ignores program changes and
   the cache must go (the re-read on `modifications` still catches live deploys
