@@ -1050,30 +1050,92 @@ async def test_a_takeover_recorded_elsewhere_aborts_the_submit(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_a_serial_configured_while_the_confirm_form_is_open_aborts(
+async def test_a_serial_configured_while_the_confirm_form_is_open_offers_the_merge(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
+    mock_setup_entry: AsyncMock,
 ) -> None:
-    """The submit re-checks the serial: an entry added while the form was open aborts before any disable."""
+    """An entry added while the confirm form was open gets the merge decision, before any disable (review r2-4)."""
     await boot(legacy_storage)
     legacy = hass.config_entries.async_get_entry("legacy-v5")
     assert legacy is not None
     retarget(hass, legacy, loxone_harness)
     result = await to_select(hass, "legacy-v5")
-    MockConfigEntry(
+    rival = MockConfigEntry(
         domain=DOMAIN,
         title="Added meanwhile",
         unique_id=loxone_harness.fake.config.serial,
         data={CONF_HOST: "192.0.2.11", CONF_PORT: 80},
-    ).add_to_hass(hass)
+    )
+    rival.add_to_hass(hass)
+    await hass.config_entries.async_setup(rival.entry_id)
+    mock_setup_entry.reset_mock()
+
+    result = await configure(hass, result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "takeover_merge"  # the decision, not a bare already_configured abort
+    assert legacy.disabled_by is None  # nothing happened before the offer
 
     result = await configure(hass, result["flow_id"], {})
 
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "takeover_merged"
+    assert rival.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_LEGACY_ENTRY_ID] == "legacy-v5"
+    assert legacy.disabled_by is ConfigEntryDisabler.USER
+    mock_setup_entry.assert_awaited_once()  # handled exactly as a merge seen before the form
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_bridge_card_submits_as_a_merge_when_the_dhcp_card_was_confirmed_first(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """DHCP card of the same Miniserver confirmed first: the bridge card's submit offers the merge (review r2-4)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    where = address(loxone_harness)
+    config = loxone_harness.fake.config
+    with patch.object(config_flow, "DHCP_PROBE_PORT", where.port):
+        dhcp: dict[str, Any] = dict(
+            await hass.config_entries.flow.async_init(
+                DOMAIN,
+                context={"source": SOURCE_DHCP},
+                data=DhcpServiceInfo(ip=where.host, hostname="loxone-test", macaddress="504f94000001"),
+            )
+        )
+    card: dict[str, Any] = dict(
+        await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_INTEGRATION_DISCOVERY}, data={"legacy_entry_id": "legacy-v5"}
+        )
+    )
+    assert card["step_id"] == "takeover_confirm"  # the bridge card stood open
+
+    with patch.object(config_flow, "DHCP_PROBE_PORT", where.port):
+        result = await configure(
+            hass, dhcp["flow_id"], {CONF_USERNAME: config.username, CONF_PASSWORD: config.credential}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY  # the user finishes the DHCP card first
+    dhcp_entry = result["result"]
+
+    result = await configure(hass, card["flow_id"], {})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "takeover_merge"  # merge decision, not already_configured (review r2-4)
     assert legacy.disabled_by is None
+
+    result = await configure(hass, result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "takeover_merged"
+    assert dhcp_entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_LEGACY_ENTRY_ID] == "legacy-v5"
+    assert legacy.disabled_by is ConfigEntryDisabler.USER
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1088,7 +1150,8 @@ async def test_the_submit_re_check_matches_the_serial_in_another_spelling(
     The entry below spells the same serial in lower case: only
     :func:`~.serial.same_serial` matches it, so removing the re-check lets
     this flow create a second entry for the same Miniserver — this test is
-    that guard's own proof.
+    that guard's own proof. A matched rival without takeover data is handled
+    as the merge it is (review r2-4).
     """
     await boot(legacy_storage)
     legacy = hass.config_entries.async_get_entry("legacy-v5")
@@ -1104,9 +1167,9 @@ async def test_the_submit_re_check_matches_the_serial_in_another_spelling(
 
     result = await configure(hass, result["flow_id"], {})
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
-    assert legacy.disabled_by is None  # aborted before the disable, as every re-check does
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "takeover_merge"  # the other spelling matched: merge, not second entry
+    assert legacy.disabled_by is None  # re-checked before the disable, as every re-check is
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1
 
 

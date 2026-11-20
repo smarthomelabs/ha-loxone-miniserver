@@ -614,10 +614,10 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         new conflict) → ``async_set_disabled_by(old_id, USER)`` → create (or
         merge). All re-checks read the stored entry fresh — the forms may have
         stood open for a while — and run **before** the disable, so they abort
-        with nothing done. Anything raising after the disable re-enables the
-        legacy entry before the error leaves, wrapped so an ``AbortFlow``
-        re-enables too — a failed takeover must never strand the user with a
-        dead integration.
+        or offer the merge with nothing done. Anything raising after the
+        disable re-enables the legacy entry before the error leaves, wrapped so
+        an ``AbortFlow`` re-enables too — a failed takeover must never strand
+        the user with a dead integration.
         """
         legacy = self._async_takeover_legacy()
         stored = self.hass.config_entries.async_get_entry(legacy.entry_id) if legacy is not None else None
@@ -632,8 +632,17 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             return await self.async_step_takeover_confirm()
         if self._async_takeover_entry_for(legacy.entry_id) is not None:
             return self.async_abort(reason="legacy_entry_loaded_elsewhere")
-        if merge_entry is None and self._async_takeover_existing(legacy, self._takeover_serial) is not None:
-            return self.async_abort(reason="already_configured")
+        if (
+            merge_entry is None
+            and (existing := self._async_takeover_existing(legacy, self._takeover_serial)) is not None
+        ):
+            # An entry claiming the serial appeared while the form was open —
+            # typically this Miniserver's own DHCP card confirmed first. The
+            # merge decision applies, exactly as when the conflict was seen
+            # before the confirm form: an entry without takeover data gets the
+            # merge offer, one with it still aborts ``already_configured``
+            # (review r2-4).
+            return await self._async_takeover_decide(legacy, existing)
         if merge_entry is not None:
             # The merge path's order (R8 §2.3): record, disable, reload. There
             # is no update listener, so the update alone reloads nothing and
