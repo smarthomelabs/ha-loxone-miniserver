@@ -879,6 +879,48 @@ async def test_merge_records_the_takeover_disables_the_legacy_entry_and_reloads(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_merge_whose_reload_reports_failure_keeps_the_record_and_claims_no_more(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    mock_setup_entry: AsyncMock,
+) -> None:
+    """A False reload claims no completed reload: the record stays pending for the retry (review r2-6)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    existing = MockConfigEntry(
+        domain=DOMAIN,
+        title="Fresh Miniserver",
+        unique_id=loxone_harness.fake.config.serial,
+        data={CONF_HOST: "192.0.2.9", CONF_PORT: 80},
+    )
+    existing.add_to_hass(hass)
+    await hass.config_entries.async_setup(existing.entry_id)
+    mock_setup_entry.reset_mock()
+    result = await to_select(hass, "legacy-v5")
+    assert result["step_id"] == "takeover_merge"
+
+    with patch.object(hass.config_entries, "async_reload", return_value=False) as reload:
+        result = await configure(hass, result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "takeover_merged"
+    # the disable of the legacy entry reloads through the same call; the
+    # merge's own reload is the one aimed at the existing entry
+    assert [c.args for c in reload.await_args_list if c.args == (existing.entry_id,)] == [(existing.entry_id,)]
+    # not undone: Home Assistant retries the NotReady entry itself and C.3's
+    # adoption runs at the next successful setup — undoing here would race
+    mock_setup_entry.assert_not_awaited()
+    assert existing.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_PENDING
+    assert legacy.disabled_by is ConfigEntryDisabler.USER
+    en = json.loads(EN_JSON.read_text(encoding="utf-8"))
+    assert "was reloaded" not in en["config"]["abort"]["takeover_merged"]  # the text claims no completed reload
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_re_rendering_a_takeover_form_after_the_legacy_entry_vanished_aborts(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,

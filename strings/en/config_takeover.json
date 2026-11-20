@@ -43,7 +43,7 @@
     "abort": {
       "legacy_entry_missing": "There is no old Loxone configuration to take over: it was removed while this flow was open, or the request did not name a stored one. Nothing was changed.",
       "legacy_entry_loaded_elsewhere": "This old Loxone configuration is already recorded as taken over by another Loxone Miniserver entry. Nothing was changed.",
-      "takeover_merged": "The takeover was recorded on the Loxone Miniserver entry that already owns this Miniserver, and that entry was reloaded; the old configuration was disabled, not removed. No second entry was created."
+      "takeover_merged": "The takeover was recorded on the Loxone Miniserver entry that already owns this Miniserver, and Home Assistant was asked to reload that entry; the old configuration was disabled, not removed. No second entry was created."
     }
   }
 }

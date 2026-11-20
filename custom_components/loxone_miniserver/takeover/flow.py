@@ -673,9 +673,15 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
                     data={**self._async_takeover_data(legacy), TAKEOVER_DATA_KEY: _takeover_record(legacy)},
                     options=_carried_options(stored),
                 )
-            await self.hass.config_entries.async_reload(merge_entry.entry_id)
             # A successful merge says so itself: "already configured" would read
-            # like a failure at the end of work that succeeded (review 8).
+            # like a failure at the end of work that succeeded (review 8). A
+            # reload that returns False (the entry went to NotReady) does not
+            # undo the record either: Home Assistant retries NotReady entries
+            # by itself and C.3's adoption runs at the next successful setup,
+            # so undoing here would race with the retry — the text therefore
+            # says Home Assistant was **asked** to reload, not that it did
+            # (review r2-6).
+            await self.hass.config_entries.async_reload(merge_entry.entry_id)
             return self.async_abort(reason="takeover_merged")
         except Exception:
             if merge_previous is not None and merge_entry is not None:
