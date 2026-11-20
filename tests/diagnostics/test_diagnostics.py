@@ -1,0 +1,323 @@
+"""Entry and device diagnostics: one redaction path, personal data proven absent (WP-B.29).
+
+Real ``hass``, the library's fake, the fixture house plus ``B.16`` (an
+``NfcCodeTouch`` "Garage Keypad"). The five NFC credential states are attached
+to that keypad **in the test** (never in a fixture file) and pushed with
+synthetic secrets, so the leak test can show they are structurally absent —
+not redacted, absent (``foundation.md`` §10). Everything personal — the
+serial, the device and project names, the user, the password, the issued
+token, every room and control name, the NFC secrets — must be missing from
+both payloads; the guard test shows the **unredacted** serialisation of the
+same object carries them, so it is the library hook doing the work, not a
+hand list.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING, Any, Final
+
+import pytest
+from aioloxone import to_jsonable
+from aioloxone.redaction import redacted_payload
+from custom_components.loxone_miniserver import health
+from custom_components.loxone_miniserver.const import (
+    CONF_HOST,
+    CONF_TOKEN,
+    CONF_TOKEN_VALID_UNTIL,
+    CONFIG_ENTRY_VERSION,
+    DOMAIN,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.components.diagnostics import (
+    get_diagnostics_for_config_entry,
+    get_diagnostics_for_device,
+)
+from tests.conftest import FAKE_SERIAL
+from tests.helpers import wait_until
+
+if TYPE_CHECKING:
+    from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
+    from pytest_homeassistant.typing import ClientSessionGenerator
+    from syrupy.assertion import SnapshotAssertion
+    from tests.conftest import FakeConfigFactory, Loxapp3With, SetupIntegration
+
+P: Final = "00000000-0000-0000-000000000000"
+KEYPAD: Final = P + "e201"  # "Garage Keypad" (NfcCodeTouch, the B.16 overlay)
+
+#: The five credential state names of foundation.md §10, with synthetic uuids
+#: added by this module only — a fixture file never pairs a credential name
+#: with a value (same rule as B.11's tests).
+CREDENTIAL_STATES: Final = {
+    "lastcode": P + "e2c0",
+    "lasttag": P + "e2c1",
+    "events": P + "e2c2",
+    "lastid": P + "e2c3",
+    "nfcLearnResult": P + "e2c4",
+}
+SECRET_CODE: Final = "SECRETCODE4242"  # noqa: S105 - synthetic, the point of the test
+SECRET_TAG: Final = "SECRETTAG7777"  # noqa: S105 - synthetic
+LEAK_USER: Final = "leakuser"
+LEAK_PASSWORD: Final = "leakpass8899"  # noqa: S105 - synthetic
+
+#: Values the snapshot cannot carry verbatim: ephemeral ports, ticking counters
+#: and the versions of the three packages under test (churn, not payload).
+#: The five NFC state names are handled separately — see ``_CREDENTIAL_POINTER``.
+VOLATILE: Final = frozenset(
+    {
+        "port",
+        "seconds_since_keepalive",
+        "valid_in_seconds",
+        "version",
+        "home_assistant",
+        "id",
+        "via_device_id",
+        "messages_in",
+        "messages_out",
+        "bytes_in",
+        "bytes_out",
+        "reconnects",
+        "refresh_failures",
+        "client_uuid",
+    }
+)
+
+
+@pytest.fixture
+def leaky_document(loxapp3_with: Loxapp3With) -> dict[str, Any]:
+    """The B.16 house with the five credential states attached to the keypad."""
+    document = loxapp3_with("B.16")
+    document["controls"][KEYPAD]["states"].update(CREDENTIAL_STATES)
+    return document
+
+
+@pytest.fixture
+def loxone_fake_config(
+    leaky_document: dict[str, Any],
+    loxone_fake_config_factory: FakeConfigFactory,
+) -> FakeMiniserverConfig:
+    """The fake serving that house with synthetic leak-canary credentials."""
+    return loxone_fake_config_factory(leaky_document, username=LEAK_USER, credential=LEAK_PASSWORD)
+
+
+@pytest.fixture
+async def loaded_entry(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> MockConfigEntry:
+    """The entry, loaded, connected, with one health pass behind it."""
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
+    loxone_harness.push(CREDENTIAL_STATES["lastcode"], SECRET_CODE)
+    loxone_harness.push(CREDENTIAL_STATES["lasttag"], SECRET_TAG)
+    await hass.async_block_till_done()
+    return mock_config_entry
+
+
+def forbidden_values(hass: HomeAssistant, entry: MockConfigEntry, document: dict[str, Any]) -> list[str]:
+    """Every personal value the shipped payloads must not contain (card goal 1's leak list)."""
+    ms_info = document["msInfo"]
+    names = [room["name"] for room in document["rooms"].values()]
+    names += [control["name"] for control in document["controls"].values()]
+    names += [cat["name"] for cat in document["cats"].values() if "name" in cat]
+    values = [
+        ms_info["serialNr"],  # == FAKE_SERIAL, the library's personal ``ms_info`` field
+        ms_info["msName"],
+        ms_info["projectName"],
+        LEAK_USER,
+        LEAK_PASSWORD,
+        str(entry.data[CONF_TOKEN]),
+        SECRET_CODE,
+        SECRET_TAG,
+        *names,
+    ]
+    assert FAKE_SERIAL in values  # the canaries are real
+    assert "Test Project" in values
+    return [value for value in values if len(value) >= 5]
+
+
+def assert_clean(payload: object, forbidden: list[str]) -> None:
+    """No forbidden value appears anywhere in the serialised payload — as a substring."""
+    rendered = json.dumps(payload)
+    leaks = sorted({value for value in forbidden if value in rendered})
+    assert leaks == []
+
+
+#: The five NFC state names appear in the control's states *map*, which pairs
+#: each name with its uuid; the repo's gitleaks rule (AGENTS.md rule 2)
+#: forbids any value next to them, pointer included, so the snapshot shows a
+#: placeholder — the rule exempts text starting with ``<``.
+_CREDENTIAL_POINTER: Final = "<credential-state-uuid>"
+
+
+def stabilize(node: Any) -> Any:
+    """Replace the volatile leaves of a diagnostics payload so the snapshot is byte-stable."""
+    if isinstance(node, dict):
+        return {
+            key: (
+                _CREDENTIAL_POINTER
+                if key in CREDENTIAL_STATES
+                else "«volatile»"
+                if key in VOLATILE
+                else stabilize(value)
+            )
+            for key, value in node.items()
+        }
+    if isinstance(node, list):
+        return [stabilize(item) for item in node]
+    return node
+
+
+async def test_entry_diagnostics_snapshot(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+    snapshot: SnapshotAssertion,
+) -> None:
+    """The entry payload carries the card's content and survives the leak screen (snapshotted)."""
+    payload = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
+
+    assert stabilize(payload) == snapshot
+    assert payload["connection"]["connected"] is True
+    assert payload["health"]["ran"] is True
+    assert payload["structure"]["control_count"] > 0
+    assert payload["structure"]["type_counts"]["NfcCodeTouch"] == 1  # counts count, not just appear
+    assert "token_rights" in payload["connection"]["token"]  # diagnostics content, never an issue (K-47)
+
+
+async def test_device_diagnostics_snapshot(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+    snapshot: SnapshotAssertion,
+) -> None:
+    """The keypad's device payload: redacted control entry, states without credentials, named rows."""
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, KEYPAD), loaded_entry.entry_id)
+    assert device is not None
+
+    payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, device)
+
+    assert stabilize(payload) == snapshot
+    states = payload["states"]
+    assert "lastuser" in states  # a shown state stays
+    for name in CREDENTIAL_STATES:  # the five are structurally absent, not redacted (§10)
+        assert name not in states
+
+
+async def test_no_personal_value_survives_either_payload(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+    leaky_document: dict[str, Any],
+) -> None:
+    """The leak test against the card's list: fixture names, credentials, token, NFC secrets."""
+    forbidden = forbidden_values(hass, loaded_entry, leaky_document)
+
+    entry_payload = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
+    assert_clean(entry_payload, forbidden)
+
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, KEYPAD), loaded_entry.entry_id)
+    assert device is not None
+    device_payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, device)
+    assert_clean(device_payload, forbidden)
+
+    # and the keypad's own entity rows identify themselves by unique id, never by name
+    rows = device_payload["entities"]
+    assert rows
+    assert all("entity_id" not in row and "original_name" not in row for row in rows)
+    assert all(FAKE_SERIAL not in str(row["unique_id"]).replace("<serial>", "") for row in rows)
+
+
+def test_the_unredacted_path_is_what_the_shipped_path_avoids(
+    loaded_entry: MockConfigEntry,
+    leaky_document: dict[str, Any],
+) -> None:
+    """Guard: ``to_jsonable(..., redact=False)`` leaks the typed personal fields; the hook does not."""
+    structure = loaded_entry.runtime_data.structure
+    unredacted = json.dumps(to_jsonable(structure, redact=False))
+    shipped = json.dumps(redacted_payload(structure))
+
+    for value in (leaky_document["msInfo"]["msName"], leaky_document["msInfo"]["projectName"], FAKE_SERIAL):
+        assert value in unredacted  # the raw serialisation carries the personal fields
+        assert value not in shipped  # the one hook the integration uses does not
+
+
+async def test_the_credential_secrets_are_absent_from_the_state_snapshot(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Even after the keypad pushes its ``lastcode``/``lasttag``, neither value is anywhere near."""
+    snapshot_values = {str(value.value) for value in loaded_entry.runtime_data.session.snapshot().states.values()}
+    assert SECRET_CODE not in snapshot_values  # the credential states never reach the states in the clear either
+    assert SECRET_TAG not in snapshot_values
+
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, KEYPAD), loaded_entry.entry_id)
+    assert device is not None
+    payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, device)
+    assert SECRET_CODE not in json.dumps(payload)
+    assert SECRET_TAG not in json.dumps(payload)
+
+
+async def test_a_gone_control_and_an_unchecked_health_pass_stay_redacted(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The hub device (no control) and a not-yet-run health pass degrade to shape, never to raw data."""
+    hub = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, FAKE_SERIAL), loaded_entry.entry_id)
+    assert hub is not None
+    monkeypatch.setattr(health, "health_state", lambda _entry_id: None)
+    monkeypatch.setattr(loaded_entry.runtime_data.session, "snapshot", lambda: None)
+
+    entry_payload = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
+    assert entry_payload["health"] == {"ran": False}  # unchecked, not guessed
+
+    registry = er.async_get(hass)
+    own_rows = er.async_entries_for_device(registry, hub.id, include_disabled_entities=True)
+    assert own_rows  # the hub carries the entry's diagnostic entities
+    # move a *disabled* row (never added to Home Assistant, so the move is
+    # safe) to a second, never-loaded entry: the row stays listed for the
+    # device but names another entry — the shape a takeover hand-over leaves
+    # for a moment.
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        title="Other",
+        data={CONF_HOST: "example.invalid"},
+        version=CONFIG_ENTRY_VERSION,
+        unique_id="504F94000002",
+    )
+    other.add_to_hass(hass)
+    moved_row = next(row for row in own_rows if row.disabled_by is not None)
+    registry.async_update_entity(moved_row.entity_id, config_entry_id=other.entry_id)
+
+    payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, hub)
+
+    assert payload["control"] is None
+    assert payload["states"] == {}  # no snapshot: no states, no guesses
+    assert all(row["unique_id"] != moved_row.unique_id for row in payload["entities"])  # not this entry's row
+    assert payload["entities"]  # the entry's own rows are still there
+    assert_clean(payload, [FAKE_SERIAL, "Test Miniserver"])
+
+
+async def test_a_missing_token_validity_ships_as_relative_none(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+) -> None:
+    """``valid_until`` is never shipped raw; without it the relative field is ``None``."""
+    raw_valid_until = str(loaded_entry.data[CONF_TOKEN_VALID_UNTIL])
+    data = {key: value for key, value in dict(loaded_entry.data).items() if key != CONF_TOKEN_VALID_UNTIL}
+    hass.config_entries.async_update_entry(loaded_entry, data=data)
+
+    payload = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
+
+    assert payload["connection"]["token"]["valid_in_seconds"] is None
+    assert raw_valid_until not in json.dumps(payload["config"])  # even while stored, the value was redacted
