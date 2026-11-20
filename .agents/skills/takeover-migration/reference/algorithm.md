@@ -45,22 +45,26 @@ Statistics and history follow entity_id only; a platform move touches neither.
 2. **Snapshot.** Unless `.storage/loxone_miniserver.takeover.<old_id>` exists, write it with
    `Store(hass, 1, key)`: every entity and device record linked to `old_id` (as-partial-dict style) plus
    the legacy issue ids. No secrets. Never overwrite it.
-3. **Devices first.** For each `dr.async_entries_for_config_entry(dev_reg, old_id)`:
-   `new_ids = {(DOMAIN, x) for (LEGACY_DOMAIN, x) in ids} | foreign_ids`. If any `new_ids` member already
-   exists via `async_get_device_by_identifier(i, new_entry_id)` (a fresh device already under the new
-   entry): **the legacy device wins** — it carries the device id, area, `name_by_user`, labels and every
-   device trigger or condition, exactly as the entity conflict rule below. Move the **fresh** device's
-   entities onto the legacy device (`async_update_entity(..., device_id=legacy.id)`), remove the fresh
-   device, then rewrite the legacy device in place as in the non-colliding branch. Removing the legacy
-   device instead is a data-loss defect (finding K-12). The snapshot records each device's **full
-   identifier set** so rollback restores it verbatim. Else
-   `async_update_device(dev.id, new_config_entry_id=new_entry_id, new_identifiers=new_ids)`.
-4. **Entities.** For each `er.async_entries_for_config_entry(ent_reg, old_id)` with
+3. **Entities first.** For each `er.async_entries_for_config_entry(ent_reg, old_id)` with
    `platform == LEGACY_DOMAIN`: `uid_new = map_unique_id(variant, uid)` (identity). If
    `async_get_entity_id(e.domain, DOMAIN, uid_new)` exists, apply the **conflict rule: the legacy record
    wins** (it carries history and customisations): remove the fresh duplicate (typically `..._2`), then
    move. Else `async_update_entity_platform(e.entity_id, DOMAIN, new_config_entry_id=new_entry_id)`
    (pass `new_unique_id` only if it differs).
+   Entities move **before** their devices: when `async_update_device` changes a device's config entry,
+   core's `EntityRegistry.async_device_modified` removes every entity still on the old entry
+   (`helpers/entity_registry.py`, the `"config_entry_id" in changes` branch, HA 2026.11) — moving
+   devices first deletes the very records the takeover exists to keep (decision C.3 §1).
+4. **Devices.** For each `dr.async_entries_for_config_entry(dev_reg, old_id)`:
+   `new_ids = {(DOMAIN, x) for (LEGACY_DOMAIN, x) in ids} | foreign_ids`. If any `new_ids` member already
+   exists via `async_get_device_by_identifier(i, new_entry_id)` (a fresh device already under the new
+   entry): **the legacy device wins** — it carries the device id, area, `name_by_user`, labels and every
+   device trigger or condition, exactly as the entity conflict rule above. Move the **fresh** device's
+   entities onto the legacy device (`async_update_entity(..., device_id=legacy.id)`), remove the fresh
+   device, then rewrite the legacy device in place as in the non-colliding branch. Removing the legacy
+   device instead is a data-loss defect (finding K-12). The snapshot records each device's **full
+   identifier set** so rollback restores it verbatim. Else
+   `async_update_device(dev.id, new_config_entry_id=new_entry_id, new_identifiers=new_ids)`.
 5. **Legacy issues.** `ir.async_delete_issue(hass, LEGACY_DOMAIN, issue_id)` for every legacy issue whose
    id embeds `old_id`, plus `yaml_config_present`.
 6. **Persist.** `hass.config_entries.async_update_entry(entry, data={..., "takeover": {..., "phase": "adopted"}})`;

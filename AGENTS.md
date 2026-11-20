@@ -89,8 +89,10 @@ is not enough.
 ## Takeover contract
 
 Existing `loxone` users move with one flow: legacy entry disabled, snapshot in
-`.storage`, devices then entities moved with `async_update_device` and
-`async_update_entity_platform`, unique_ids kept verbatim, token never copied,
+`.storage`, entities then devices moved with `async_update_entity_platform` and
+`async_update_device` (entity-first: a device that changes config entry makes
+core delete every entity still on the old entry), unique_ids kept verbatim,
+token never copied,
 rollback while the old entry exists. Entity ids, history and statistics must
 survive; `tests/snapshots/entity_names.json` is the oracle. Details and tests:
 skill `takeover-migration`.

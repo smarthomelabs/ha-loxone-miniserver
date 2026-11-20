@@ -340,6 +340,15 @@ before `async_forward_entry_setups`:
    `as_partial_dict`-style record of every entity and device linked to
    `old_id`, plus the legacy issue ids. It holds no secrets. Never
    overwrite it: a re-run must keep the *original* pre-takeover snapshot.
+> **Corrected 2026-11-20 (owner decision, WP-C.3 review):** the order below is
+> wrong for Home Assistant 2026.11 — move the **entities first**, then the
+> devices. A device whose config entry changes makes core's
+> `EntityRegistry.async_device_modified` remove every entity still on the old
+> entry (`helpers/entity_registry.py`, the `"config_entry_id" in changes`
+> branch); the `disabled_by` re-derivation below still holds entity-first
+> (decision `docs/decisions/C.3-adoption-order-and-conflicts.md`). The text
+> below is kept as the original research.
+
 3. **Devices first.** For each `dr.async_entries_for_config_entry(dev_reg,
    old_id)`:
    - compute `new_ids = {(NEW, x) for (LEGACY, x)} | foreign`;
