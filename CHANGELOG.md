@@ -80,6 +80,19 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   entry-option gate, and every entry is planned once, so its devices, its
   entities and its list of unsupported blocks always agree ("Adding a
   control type" in `docs/development.md`).
+- Scenes (WP-B.7). Every mood of a lighting controller (`LightControllerV2`)
+  is a scene — the *Off* and *All off* moods included — shown exactly as the
+  project names them, created as soon as the controller sends its mood list
+  and followed live while moods are added, renamed or removed; a mood that
+  leaves and comes back finds its scene under the same id and entity id
+  again. A push button configured as a scene in the project (`Pushbutton`
+  type 511) becomes a scene whose work happens inside the Loxone program.
+  Scenes are commands, not bus traffic: activation sends `changeTo/<mood>`
+  or `pulse`, awaits the reply, publishes nothing of its own, reproduces
+  none of the legacy integration's scene delay, and shows no state the
+  Miniserver has not reported; a refused activation is reported to the
+  caller. The "Generate scenes" option (on by default) gates them all: off
+  removes every scene, on again restores them under their old ids.
 - Covers (WP-B.8). Blinds, shutters and curtains (`Jalousie`), gates and
   garage doors (`Gate`) and motorised windows (`Window`) are covers. A
   blind's position and slats are shown the Home Assistant way round (100 is

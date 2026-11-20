@@ -3481,3 +3481,33 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   (`entry.data`'s `unsecure_password` verbatim) in `issues.py`, or needs the
   condition narrowed by what the real device sets it for.
 - **Result:** open.
+
+### LC-B.7-1. scene: scene pushbutton — does one `pulse` run the block's scene program?
+
+- Owned by: WP-B.7 (scene); blocks nothing — the row is [D] (Structure File
+  v17 §Pushbutton type table and §Pushbutton commands) and this entry is the
+  observation half, for a volunteer whose project has a scene pushbutton.
+- **Spec:** `docs/spec/entities/scene.md` §1/§3.
+- **Helper:** `scene_pushbutton_command` (`scene.py`) — the one function this
+  entry judges; nothing else about the entity depends on hardware behaviour.
+- **The doubt:** [D→O] the structure file says a `Pushbutton` with
+  `details.type` 511 is a scene whose work happens inside the Loxone program,
+  and that a press is a `pulse` at the block's own action uuid. Neither has
+  been read back through this integration on real firmware: whether one
+  `pulse` runs the scene exactly as pressing it in the Loxone app — once,
+  not twice, and not not at all — has never been observed, and no echo
+  stream is trusted to confirm it (`Code 200` proves nothing).
+- **Test (owner or a volunteer runs it, after merge):** on an installation
+  with a scene pushbutton (the integration shows it as a scene whose unique
+  id ends `-scene`), call `scene.turn_on` once and compare with pressing the
+  same button in the Loxone app.
+- **Pass:** the scene executes once, identical to an app press; the command
+  is answered and nothing else moves.
+- **Fail:** nothing runs, the effect differs from an app press, or the
+  command is refused → `pulse` is not the 511 block's trigger; the fix goes
+  into `aioloxone`'s pushbutton command and the pin is bumped (hard rule 3:
+  no workaround here).
+- **Settles:** the `type 511 only; activation sends pulse` note on the
+  Pushbutton row of `docs/supported-controls.md` and the `live_checks`
+  reference on the scene registry row.
+- **Result:** open.
