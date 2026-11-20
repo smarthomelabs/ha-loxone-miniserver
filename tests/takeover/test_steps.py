@@ -904,6 +904,82 @@ async def test_a_serial_configured_while_the_confirm_form_is_open_aborts(
     assert legacy.disabled_by is None
 
 
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_submit_re_check_matches_the_serial_in_another_spelling(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The submit re-check uses the shared normaliser, where the claim's exact unique-id check cannot see (review 9).
+
+    The entry below spells the same serial in lower case: only
+    :func:`~.serial.same_serial` matches it, so removing the re-check lets
+    this flow create a second entry for the same Miniserver — this test is
+    that guard's own proof.
+    """
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    result = await to_select(hass, "legacy-v5")
+    MockConfigEntry(
+        domain=DOMAIN,
+        title="Added meanwhile, other spelling",
+        unique_id=loxone_harness.fake.config.serial.lower(),
+        data={CONF_HOST: "192.0.2.13", CONF_PORT: 80},
+    ).add_to_hass(hass)
+
+    result = await configure(hass, result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert legacy.disabled_by is None  # aborted before the disable, as every re-check does
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_claim_catches_an_entry_appearing_during_the_disable(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The claim's check is the last guard: an entry appearing during the disable still stops the create (review 9).
+
+    The submit re-check ran with nothing configured; the rival appears in the
+    one ``await`` between re-check and create. Removing the claim's
+    ``_abort_if_unique_id_configured`` lets this flow through — this test is
+    that guard's own proof.
+    """
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    result = await to_select(hass, "legacy-v5")
+    assert result["step_id"] == "takeover_confirm"
+    original = hass.config_entries.async_set_disabled_by
+
+    async def disabled_by_with_rival(entry_id: str, disabler: Any) -> bool:
+        outcome = await original(entry_id, disabler)
+        if not hass.config_entries.async_entries(DOMAIN):  # once, on the flow's own disable
+            MockConfigEntry(
+                domain=DOMAIN,
+                title="Added during the disable",
+                unique_id=loxone_harness.fake.config.serial,
+                data={CONF_HOST: "192.0.2.12", CONF_PORT: 80},
+            ).add_to_hass(hass)
+        return outcome
+
+    with patch.object(hass.config_entries, "async_set_disabled_by", new=disabled_by_with_rival):
+        result = await configure(hass, result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1  # the rival only, no takeover entry
+    assert legacy.disabled_by is None  # the failed attempt is undone like every other failure
+
+
 # ------------------------------------------------------------- no serial: host + port match
 
 
