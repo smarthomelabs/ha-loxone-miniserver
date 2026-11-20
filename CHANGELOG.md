@@ -790,14 +790,19 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   downloads — the whole entry and a single device — go through the one library
   redaction hook: the serial, the Miniserver and project names, room and
   control names, user names, credentials and the token never appear, NFC
-  credential states (`lastcode` and friends) are not even collected, and a
-  test proves the leaks against the library's own personal-field table rather
-  than a hand list. The entry download carries versions, firmware and Miniserver
+  credential states (`lastcode` and friends) are not even collected, state
+  values ship only as numbers — any text state (a Tracker delivery log, an
+  intercom address, a text input, an NFC user) appears as a plain marker —
+  and a test proves the leaks against the library's own personal-field table
+  rather than a hand list, after planting names, an address and a URL, and
+  screening the entry payload and **every** device of the entry. The entry
+  download carries versions, firmware and Miniserver
   type, connection state and the public session counters, the token's validity
   as a relative time, a structure summary with the unsupported-type section,
   and the last health pass — close code, event-slot exhaustion, unverified
-  writes, the last few library error kinds and the `/jdev/sys/info` reply
-  including the children this firmware reports that the library does not know.
+  writes, the last few health-read error kinds and the numeric `/jdev/sys/info`
+  counters with the names of the children this firmware reports that the
+  library does not know.
   System Health shows per entry: reachable, connected, firmware, reconnects and
   the last connect moment — keyed by entry id, never by serial or house name.
 - Miniserver health sensors and the one poll (WP-B.29). `/jdev/sys/info` is a

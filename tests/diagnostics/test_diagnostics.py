@@ -1,25 +1,34 @@
 """Entry and device diagnostics: one redaction path, personal data proven absent (WP-B.29).
 
-Real ``hass``, the library's fake, the fixture house plus ``B.16`` (an
-``NfcCodeTouch`` "Garage Keypad"). The five NFC credential states are attached
-to that keypad **in the test** (never in a fixture file) and pushed with
-synthetic secrets, so the leak test can show they are structurally absent —
-not redacted, absent (``foundation.md`` §10). Everything personal — the
-serial, the device and project names, the user, the password, the issued
-token, every room and control name, the NFC secrets — must be missing from
-both payloads; the guard test shows the **unredacted** serialisation of the
-same object carries them, so it is the library hook doing the work, not a
-hand list.
+Real ``hass``, the library's fake, the fixture house plus overlays (``B.11``,
+``B.16``, ``B.19``, ``B.22``). The five NFC credential states are attached to
+the keypad **in the test** (never in a fixture file) and pushed with synthetic
+secrets, so the leak test can show they are structurally absent — not redacted,
+absent (``foundation.md`` §10). The forbidden values are **built from the
+library's own table**: every ``ms_info`` field is planted in the fixture, the
+unredacted serialisation of the loaded structure is walked with
+``aioloxone.redaction``'s helpers, and everything ``is_personal_field`` marks
+must be missing from every shipped payload — plus host, credentials, token and
+the NFC canaries, which are not structure fields (card goal 1, review round 1
+finding 3: no hand list).
 """
 
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from aioloxone import to_jsonable
-from aioloxone.redaction import redacted_payload
+from aioloxone.redaction import (
+    PERSONAL_FIELDS,
+    is_personal_field,
+    is_personal_section,
+    mapping_values_are_marked,
+    owner_hint,
+    redacted_payload,
+)
 from custom_components.loxone_miniserver import health
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
@@ -86,11 +95,62 @@ VOLATILE: Final = frozenset(
 )
 
 
+#: Every ``ms_info`` field the pinned library marks personal, planted so the
+#: walk over the table has a value to find for each one (SR-7.5, synthetic).
+PLANTED_MS_INFO: Final = {
+    "hostname": "zqxhost.invalid",
+    "localUrl": "http://zqxlocal.invalid",
+    "remoteUrl": "https://zqxremote.invalid",
+    "currency": "ZQXEU",
+    "location": "Zqxstreet 9, Zqxcity",
+    "latitude": 51.999999,
+    "longitude": 4.111111,
+    "altitude": 777.7,
+}
+
+#: Owners the personal walk may resolve to: the table's groups plus the owners
+#: named only by ``project_names`` leaves (``control.name`` -> ``control``).
+_PERSONAL_OWNERS: Final = frozenset(PERSONAL_FIELDS) | {
+    leaf.split(".", 1)[0] for leaf in PERSONAL_FIELDS["project_names"]
+}
+
+
+def _snake(name: str) -> str:
+    """Snake-case a payload key the way the library's table spells field names."""
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+def personal_values(node: Any, owner: str = "") -> list[Any]:
+    """Every value ``PERSONAL_FIELDS`` marks inside an unredacted payload walk.
+
+    Mirrors the hook's own resolution (:func:`owner_hint` names the owner from
+    the container key, unrecognised keys inherit it), so the forbidden set is
+    the library's table and not a second list to forget (review round 1,
+    finding 3).
+    """
+    found: list[Any] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if is_personal_section(key):
+                continue  # the whole section is personal: nothing inside it may ship at all
+            if mapping_values_are_marked(key) and isinstance(value, dict):
+                found.extend(item for item in value.values() if isinstance(item, str))
+                continue
+            if is_personal_field(owner, _snake(key)) and value is not None:
+                found.append(value)
+            found.extend(personal_values(value, owner_hint(key, owner)))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(personal_values(item, owner))
+    return found
+
+
 @pytest.fixture
 def leaky_document(loxapp3_with: Loxapp3With) -> dict[str, Any]:
-    """The B.16 house with the five credential states attached to the keypad."""
+    """The B.16 house with the credential states on the keypad and every ms_info field planted."""
     document = loxapp3_with("B.16")
     document["controls"][KEYPAD]["states"].update(CREDENTIAL_STATES)
+    document["msInfo"].update(PLANTED_MS_INFO)
     return document
 
 
@@ -119,26 +179,27 @@ async def loaded_entry(
     return mock_config_entry
 
 
-def forbidden_values(hass: HomeAssistant, entry: MockConfigEntry, document: dict[str, Any]) -> list[str]:
-    """Every personal value the shipped payloads must not contain (card goal 1's leak list)."""
-    ms_info = document["msInfo"]
-    names = [room["name"] for room in document["rooms"].values()]
-    names += [control["name"] for control in document["controls"].values()]
-    names += [cat["name"] for cat in document["cats"].values() if "name" in cat]
-    values = [
-        ms_info["serialNr"],  # == FAKE_SERIAL, the library's personal ``ms_info`` field
-        ms_info["msName"],
-        ms_info["projectName"],
+def forbidden_values(entry: MockConfigEntry) -> list[str]:
+    """Every value the shipped payloads must not contain: the library's table plus the non-structure secrets.
+
+    The structure part is **derived from** :data:`PERSONAL_FIELDS` (walk of the
+    unredacted payload, review round 1 finding 3); host, user, password, token
+    and the NFC canaries are the card's additions — none of them structure
+    fields, all of them shipped nowhere.
+    """
+    values = [str(value) for value in personal_values(to_jsonable(entry.runtime_data.structure, redact=False))]
+    values += [
+        str(entry.data[CONF_HOST]),
         LEAK_USER,
         LEAK_PASSWORD,
         str(entry.data[CONF_TOKEN]),
         SECRET_CODE,
         SECRET_TAG,
-        *names,
     ]
-    assert FAKE_SERIAL in values  # the canaries are real
+    assert FAKE_SERIAL in values  # the walk really found the planted serial
     assert "Test Project" in values
-    return [value for value in values if len(value) >= 5]
+    assert any(value.endswith("zqxremote.invalid") for value in values)  # the planted URLs came along too
+    return sorted({value for value in values if len(value) >= 5})
 
 
 def assert_clean(payload: object, forbidden: list[str]) -> None:
@@ -213,24 +274,25 @@ async def test_no_personal_value_survives_either_payload(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     loaded_entry: MockConfigEntry,
-    leaky_document: dict[str, Any],
 ) -> None:
-    """The leak test against the card's list: fixture names, credentials, token, NFC secrets."""
-    forbidden = forbidden_values(hass, loaded_entry, leaky_document)
+    """The leak test against the library's own table: every device of the entry and the entry itself."""
+    forbidden = forbidden_values(loaded_entry)
 
     entry_payload = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
     assert_clean(entry_payload, forbidden)
 
-    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, KEYPAD), loaded_entry.entry_id)
-    assert device is not None
-    device_payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, device)
-    assert_clean(device_payload, forbidden)
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), loaded_entry.entry_id):
+        device_payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, device)
+        assert_clean(device_payload, forbidden)  # the hub device is one of these: its ids carry the serial
+        assert all(
+            FAKE_SERIAL not in str(row["unique_id"]).replace("<serial>", "") for row in device_payload["entities"]
+        )
 
-    # and the keypad's own entity rows identify themselves by unique id, never by name
-    rows = device_payload["entities"]
+    keypad = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, KEYPAD), loaded_entry.entry_id)
+    assert keypad is not None
+    rows = (await get_diagnostics_for_device(hass, hass_client, loaded_entry, keypad))["entities"]
     assert rows
     assert all("entity_id" not in row and "original_name" not in row for row in rows)
-    assert all(FAKE_SERIAL not in str(row["unique_id"]).replace("<serial>", "") for row in rows)
 
 
 def test_the_unredacted_path_is_what_the_shipped_path_avoids(
@@ -287,6 +349,7 @@ def text_house(loxapp3_with: Loxapp3With) -> dict[str, Any]:
     """The house with every overlay that owns a free-form text state."""
     document = loxapp3_with(*TEXT_HOUSE_OVERLAYS)
     document["controls"][KEYPAD]["states"].update(CREDENTIAL_STATES)
+    document["msInfo"].update(PLANTED_MS_INFO)
     return document
 
 
@@ -324,7 +387,7 @@ async def test_text_states_never_ship_their_raw_values(  # noqa: PLR0913 - fixtu
     harness.push(CREDENTIAL_STATES["lastcode"], SECRET_CODE)
     await hass.async_block_till_done()
 
-    forbidden = sorted({*PLANTED_TEXTS.values(), SECRET_CODE})
+    forbidden = sorted({*PLANTED_TEXTS.values(), *forbidden_values(entry)})
 
     entry_payload = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     assert_clean(entry_payload, forbidden)
