@@ -887,6 +887,76 @@ async def test_anything_failing_after_the_disable_re_enables_the_legacy_entry(
     assert legacy.disabled_by is ConfigEntryDisabler.USER
 
 
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_failed_merge_is_fully_undone_and_can_be_retried(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    mock_setup_entry: AsyncMock,
+) -> None:
+    """A merge whose reload raises leaves nothing behind: no record, the legacy entry back as it was (review 1)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    existing = MockConfigEntry(
+        domain=DOMAIN,
+        title="Fresh Miniserver",
+        unique_id=loxone_harness.fake.config.serial,
+        data={CONF_HOST: "192.0.2.9", CONF_PORT: 80, CONF_USERNAME: "test", CONF_PASSWORD: "test"},
+    )
+    existing.add_to_hass(hass)
+    await hass.config_entries.async_setup(existing.entry_id)
+    assert existing.state is ConfigEntryState.LOADED
+    mock_setup_entry.reset_mock()
+    result = await to_select(hass, "legacy-v5")
+    assert result["step_id"] == "takeover_merge"
+
+    with (
+        patch.object(hass.config_entries, "async_reload", new=AsyncMock(side_effect=RuntimeError("reload boom"))),
+        pytest.raises(RuntimeError),
+    ):
+        await configure(hass, result["flow_id"], {})
+
+    assert TAKEOVER_DATA_KEY not in existing.data  # the record the submit wrote is undone
+    assert existing.state is ConfigEntryState.LOADED  # the entry itself was never touched
+    mock_setup_entry.assert_not_awaited()
+    assert legacy.disabled_by is None  # back in its previous state, not left disabled next to a pending record
+    # a retry in a fresh flow reaches the merge offer again — not already_configured
+    result = await to_select(hass, "legacy-v5")
+    assert result["step_id"] == "takeover_merge"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_failed_takeover_leaves_a_user_disabled_legacy_entry_disabled(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The rollback restores what the user had set: a pre-disabled legacy entry stays disabled (review 4)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    await hass.config_entries.async_set_disabled_by("legacy-v5", ConfigEntryDisabler.USER)
+    assert legacy.disabled_by is ConfigEntryDisabler.USER
+    result = await to_select(hass, "legacy-v5")
+    assert result["step_id"] == "takeover_confirm"
+
+    with (
+        patch.object(
+            TakeoverFlowMixin, "_async_takeover_claim", new=AsyncMock(side_effect=RuntimeError("lost connection"))
+        ),
+        pytest.raises(RuntimeError),
+    ):
+        await configure(hass, result["flow_id"], {})
+
+    # the disable the flow did is undone; the user's own disable stands — not switched back on
+    assert legacy.disabled_by is ConfigEntryDisabler.USER
+
+
 # -------------------------------------------------------------------------- discovery
 
 

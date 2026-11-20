@@ -535,10 +535,24 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         if merge_entry is not None:
             # The merge path's order (R8 §2.3): record, disable, reload. There
             # is no update listener, so the update alone reloads nothing and
-            # the adoption sees the legacy entry already disabled.
+            # the adoption sees the legacy entry already disabled. The data and
+            # options as they stand now are kept so the except path can undo
+            # the record — a failed merge must leave no pending takeover on the
+            # existing entry, or a retry would abort ``already_configured`` and
+            # C.3's adoption would find a record over an enabled legacy entry.
+            merge_previous: tuple[Mapping[str, Any], Mapping[str, Any]] | None = (
+                dict(merge_entry.data),
+                dict(merge_entry.options),
+            )
             self.hass.config_entries.async_update_entry(
                 merge_entry, data={**merge_entry.data, TAKEOVER_DATA_KEY: _takeover_record(legacy)}
             )
+        else:
+            merge_previous = None
+        #: What the legacy entry's ``disabled_by`` was before this flow touched
+        #: it — a user-disabled legacy entry stays disabled when the takeover
+        #: fails, instead of being switched back on against the user's choice.
+        previous_disabler = stored.disabled_by
         try:
             await self.hass.config_entries.async_set_disabled_by(legacy.entry_id, ConfigEntryDisabler.USER)
             if merge_entry is None:
@@ -551,6 +565,10 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             await self.hass.config_entries.async_reload(merge_entry.entry_id)
             return self.async_abort(reason="already_configured")
         except Exception:
+            if merge_previous is not None and merge_entry is not None:
+                with suppress(UnknownEntry):
+                    data, options = merge_previous
+                    self.hass.config_entries.async_update_entry(merge_entry, data=data, options=options)
             with suppress(UnknownEntry):
-                await self.hass.config_entries.async_set_disabled_by(legacy.entry_id, None)
+                await self.hass.config_entries.async_set_disabled_by(legacy.entry_id, previous_disabler)
             raise
