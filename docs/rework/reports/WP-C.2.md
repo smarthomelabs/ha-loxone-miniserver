@@ -28,15 +28,17 @@ dd89f28 test(takeover): prove the disable-before-create order and keep it green
 
 (four commits, each single-topic; review round 2 added seven fix commits,
 listed per item in §10, plus this report's final commit carrying the report
-and the two comment fixes of review 10.)
+and the two comment fixes of review 10; review round 3 added seven more,
+listed in §11. The file table below describes the tree **as it stands now**,
+not the first four commits.)
 
 | File | What |
 |---|---|
-| `custom_components/loxone_miniserver/takeover/flow.py` | `TakeoverFlowMixin` filled in: `async_step_takeover_select` (SelectSelector of title/host/variant, already-taken-over entries named as such), `async_step_takeover_confirm` (validate → summary placeholders incl. scanner count or `unknown`; refuses smartmacherei; routes to credentials/merge/create), `async_step_takeover_credentials` (pre-filled, `invalid_auth`/`cannot_connect`, every try recovers), `async_step_takeover_merge` (record → disable → reload → abort `already_configured`), `async_step_integration_discovery` (card id `takeover_<legacy_entry_id>` for de-dup, serial claimed only at create via `_async_takeover_claim`), and `_async_submit_takeover` — the single place every submit re-checks (stored entry, variant, loaded-elsewhere, new conflict) and performs the abort-safe disable→create/merge, re-enabling the legacy entry in an `except Exception` wrapped so `AbortFlow` re-enables too |
+| `custom_components/loxone_miniserver/takeover/flow.py` | `TakeoverFlowMixin` filled in: `async_step_takeover_select` (SelectSelector of title/host/variant, already-taken-over entries named as such), `async_step_takeover_confirm` (validate → summary placeholders incl. scanner count or `unknown`; refuses smartmacherei and unknown shapes; routes to credentials/merge/create), `async_step_takeover_credentials` (user name pre-filled, password never — an empty field keeps the password in use so far **only while the address is still the stored one**, `password_required` after a corrected address, a `different_miniserver` answer refused, host+port offered on `cannot_connect`/`invalid_host`/`different_miniserver`, every try recovers), `async_step_takeover_merge` (record → disable → reload → abort `takeover_merged`; a reload returning `False` keeps the pending record for core's retry), `async_step_integration_discovery` (card id `takeover_<legacy_entry_id>` for de-dup, serial claimed only at create via `_async_takeover_claim`), and `_async_submit_takeover` — the single place every submit re-checks (stored entry, variant, loaded-elsewhere, new conflict → merge decision) and performs the abort-safe disable→create/merge, restoring the legacy entry's **own** disabled state in an `except Exception` wrapped so `AbortFlow` restores too |
 | `takeover/__init__.py` | `TAKEOVER_DATA_KEY`, `TAKEOVER_KEY_LEGACY_ENTRY_ID`, `TAKEOVER_KEY_VARIANT`, `TAKEOVER_KEY_PHASE`, `TAKEOVER_PHASE_PENDING` (the record C.3's adoption reads) |
 | `takeover/scanner.py` | `async_count_findings(hass) -> int | None` stub returning `None` until WP-C.5 (card deliverable 1) |
-| `strings/en/config_takeover.json` + regenerated `strings.json` / `translations/en.json` | steps, data labels/descriptions, aborts `legacy_entry_missing`, `legacy_entry_loaded_elsewhere` (`already_configured` resolves from the integration's existing key; `already_in_progress` is central and core gives it `translation_domain`). The `menu_options` themselves are **not** here — B.4's `async_step_user` returns them in code, corrected in review round 2 |
-| `tests/takeover/test_steps.py` | 28 tests (32 parametrised runs), section 3 below |
+| `strings/en/config_takeover.json` + regenerated `strings.json` / `translations/en.json` | steps, data labels/descriptions, aborts `legacy_entry_missing`, `legacy_entry_loaded_elsewhere`, `takeover_merged` and errors `password_required` / `different_miniserver` (`already_configured` resolves from the integration's existing key; `already_in_progress` is central and core gives it `translation_domain`). The `menu_options` themselves are **not** here — B.4's `async_step_user` returns them in code, corrected in review round 2 |
+| `tests/takeover/test_steps.py` | 42 tests (46 parametrised runs), section 3 below |
 | `tests/config_flow/test_extension_points.py` | the C.1 stub expectation replaced: select with nothing stored aborts `legacy_entry_missing` |
 | `CHANGELOG.md` | one Unreleased bullet: the flow steps now, adoption follows |
 
@@ -60,7 +62,7 @@ section here.
 | `step_id` explicit on every `async_show_form`/`async_show_menu` | [D] | R2 §2.5 (mandatory 2027.5) | all steps |
 | Nothing is assumed from `Code 200`: the summary renders only after a real validated connection; on submit everything is re-read | rule 7 | AGENTS.md | confirm + submit re-checks |
 
-## 3. Tests — `tests/takeover/test_steps.py` (37 functions, 41 parametrised runs after review round 2; real `hass`, fake Miniserver only)
+## 3. Tests — `tests/takeover/test_steps.py` (42 functions, 46 parametrised runs after review round 3; real `hass`, fake Miniserver only)
 
 Booted through the C.1 `boot` fixture (`hass_storage` + core's
 `async_load_base_functionality`, `load_registries=False`), every connection
@@ -75,50 +77,62 @@ path per variant `legacy_v5` and `upstream_v4` (credentials from `data` vs
 `options`, **no token keys**, legacy `disabled_by=USER` + `NOT_LOADED` +
 still present), smartmacherei refusal (nothing connected, nothing changed),
 refusal when smartmacherei markers appear while the confirm form is open,
-wrong password → pre-filled credentials form with `invalid_auth` → two
+wrong password → credentials form with `invalid_auth` → two
 failures and a recovery all re-validating, unreachable host →
 `cannot_connect` → recovery, serial-less probe abort `no_serial`, legacy
 entry removed during confirm/credentials/merge (three tests), conflict
 appearing on the credentials form → merge, merge records/disables/reloads
 (record contents verbatim, existing connection data untouched, no second
-entry, reload awaited **after** the disable), re-render after the stored
-entry vanished (confirm and merge), merge target removed → decision re-run
-→ create, same serial with the takeover already recorded →
-`already_configured` before any login, takeover recorded elsewhere →
-submit aborts `legacy_entry_loaded_elsewhere`, serial configured while the
-form was open → `already_configured` with nothing disabled, host+port
-matching when no serial was recorded (existing entry keeps its stored
-unique id), post-disable failure (`RuntimeError` and `AbortFlow`) →
-re-enabled, retry completes, discovery card (title shown, second card
+entry, reload awaited **after** the disable), a merge whose reload returns
+`False` (record stays pending, text claims no completed reload),
+re-render after the stored entry vanished (confirm and merge), merge
+target removed → decision re-run → create, same serial with the takeover
+already recorded → `already_configured` before any login, takeover
+recorded elsewhere → submit aborts `legacy_entry_loaded_elsewhere`,
+serial configured while the form was open → merge offer with nothing
+disabled (same from the credentials form and with the serial in another
+spelling; plus the DHCP card of the same Miniserver confirmed first),
+corrected address makes an empty password a `password_required` error and
+sends no login to the typed host, a host answering with another serial is
+refused `different_miniserver` with nothing created, the password field
+serialised `required: False` and a key-less submit keeping the stored one,
+the stored secret absent from every browser-visible serialisation incl.
+HA's flow HTTP API, host+port matching when no serial was recorded
+(existing entry keeps its stored unique id), post-disable failure
+(`RuntimeError` and `AbortFlow`) → the entry's own disabled state
+restored, retry completes, discovery card (title shown, second card
 `already_in_progress`, create takes the tested serial; junk/`None` cards
 abort), discovery merge keeps the card id, scanner stub answer `unknown`,
 carried-options only copy documented types (junk values → defaults), and
-the translated-fields sweep over every takeover form and abort reason.
+the translated-fields sweep over every takeover form, error and abort
+reason. Outside this file: `tests/config_flow/test_dhcp.py` holds that a
+second advertisement while a DHCP card stands still aborts
+`already_in_progress` (B.4's own source keeps raising progress).
 
 The order guard (commit `dd89f28`): the create path records
 `legacy.disabled_by` inside `_async_takeover_claim` (the step's moment
 between disable and create) and the merge path at the reloaded entry's
 setup — both must see `USER`.
 
-## 4. Verification (final run, review-round-2 tree, all committed)
+## 4. Verification (final run, review-round-3 tree, all committed)
 
 | Command | Result (last line) |
 |---|---|
-| `uv run --frozen pytest -q` | `1520 passed, 10 skipped, 7 warnings in 231.89s (0:03:51)` + `452 snapshots passed.` |
-| `uv run --frozen python scripts/check_coverage.py` | `100 % file config_flow.py: enforced` (214/214) · `100 % file takeover/flow.py: enforced` (213/213) · `Coverage gate passed for 49 modules.` |
+| `uv run --frozen pytest -q` | `1526 passed, 10 skipped, 7 warnings in 234.65s (0:03:54)` + `452 snapshots passed.` |
+| `uv run --frozen python scripts/check_coverage.py` | `100 % file config_flow.py: enforced` (214/214) · `100 % file takeover/flow.py: enforced` (224/224) · `Coverage gate passed for 49 modules.` |
 | `uv run --frozen mypy` | `Success: no issues found in 135 source files` |
 | `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
 | `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` (oracle untouched) |
 | `uv run --frozen prek run --all-files` | all 18 hooks `Passed` (ruff, format, gitleaks, mypy --strict, protected files, agent files, fast pytest) |
 | `bash scripts/check-aioloxone-ref.sh` | `OK: aioloxone resolves to .../aioloxone at b9b5ac2a… == ...@main` |
-| floor row: `bash scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK … == ...@main` + `1520 passed, 10 skipped, 8 warnings in 234.06s (0:03:54)` + `452 snapshots passed.` |
+| floor row: `bash scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK … == ...@main` + `1526 passed, 10 skipped, 8 warnings in 237.57s (0:03:57)` + `452 snapshots passed.` |
 
 Coverage of `takeover/flow.py` is 100 % statements **and** branches
-(213/213; `[tool.coverage.run] branch = true`).
+(224/224; `[tool.coverage.run] branch = true`).
 `tests/snapshots/entity_names.json` and `unique_ids.py` were not touched.
-The round-1 numbers (`1511 passed`, `187/187`) were superseded by the nine
-review-round-2 tests and the flow.py additions; both are the same command on
-the review-round-2 tree.
+The round-1 numbers (`1511 passed`, `187/187`) and the review-round-2 ones
+(`1520 passed`, `213/213`) were superseded by the later rounds' tests and
+flow.py additions; all are the same commands on the tree they name.
 
 ## 5. Non-vacuity evidence
 
@@ -146,7 +160,11 @@ Review round 2 added nine more defects re-introduced one at a time in the
 foreground (merge-record undo, previous `disabled_by`, card title
 placeholders, DHCP progress, password default, host/port on the form,
 unknown-variant refusal, `takeover_merged` string, each duplicate-serial
-guard alone) — their real failing lines are in the §10 table.
+guard alone) — their real failing lines are in the §10 table. Review round
+3 re-introduced eight more (password `Required` again, the stored-address
+gate, the serial check, the typed-password flag, a `suggested_value` leak,
+the bare abort at submit, `raise_on_progress` off, the old success text) —
+their lines are in §11.
 
 First-run note kept honest: d10 initially looked vacuous against
 `tests/test_quality_scale.py::test_config_flow_fields_translated` — that
@@ -285,12 +303,20 @@ configuration (PyLoxone (miniserver-one.invalid)) stored for
 127.0.0.1:<port>: it could not reach that address or the Miniserver refused
 the sign-in - the error above says which. Confirm or correct the values
 below. The password field starts empty and never shows the stored password;
-leaving it empty keeps the password in use so far." — error line rendered
+leaving it empty keeps the password in use so far, but after you change the
+address the password must be typed again." — error lines rendered
 separately: "The Miniserver refused the user name or password. User names
 are case-sensitive." (for `cannot_connect`: "Could not connect to the
 Miniserver. Check the host, the port and the HTTPS setting, and that the
-Miniserver is running."); host and port fields appear only on connection
-errors.
+Miniserver is running."; for a password left empty after an address
+correction (`password_required`): "You changed the address, so type the
+password again: the password the old configuration stored is never sent to
+an address you typed."; for another Miniserver answering the typed address
+(`different_miniserver`): "127.0.0.1:<port> answered as a different
+Miniserver than the one the old configuration was for. Correct the address
+or choose another configuration; nothing was taken over."); host and port
+fields appear on the connection errors, on `different_miniserver` and
+while a `password_required` error stands.
 
 `takeover_merge`: "A Loxone Miniserver entry for this Miniserver already
 exists: Fresh Miniserver. Continuing does not create a second entry: it
@@ -303,9 +329,9 @@ stamped — `Miniserver 504F94000001 (127.0.0.1:<port>)`; without a stamped
 serial the address stands in: `Miniserver 127.0.0.1 (127.0.0.1:<port>)`.
 
 Aborts, verbatim: `takeover_merged` — "The takeover was recorded on the
-Loxone Miniserver entry that already owns this Miniserver, and that entry
-was reloaded; the old configuration was disabled, not removed. No second
-entry was created."; `legacy_entry_missing` — "There is no old Loxone
+Loxone Miniserver entry that already owns this Miniserver, and Home
+Assistant was asked to reload that entry; the old configuration was
+disabled, not removed. No second entry was created."; `legacy_entry_missing` — "There is no old Loxone
 configuration to take over: it was removed while this flow was open, or the
 request did not name a stored one. Nothing was changed.";
 `legacy_entry_loaded_elsewhere`, `smartmacherei_not_supported` and
@@ -341,11 +367,40 @@ fix; proofs were run one at a time.
 
 Owner-decision notes: item 5's "use the stored one" is implemented as
 "keep the password in use so far" — identical on the first submit, and on a
-re-submit it keeps a correction made earlier in the same flow instead of
-silently reverting to a password already proven wrong. Item 7's refusal
+re-submit it keeps what was in use, including a correction made earlier in
+this flow. Stated honestly (corrected in review round 3): after an
+`invalid_auth` refusal the password in use so far **is** the one just
+refused, so leaving the field empty re-fails — the keep exists to protect
+the stored secret from ever becoming a form value, not to skip retyping
+after a refusal. Review round 3 additionally scoped the keep to the stored
+address (r2-2). Item 7's refusal
 also answers review 11: C.3 will no longer receive `variant: "unknown"`
 from any flow this version runs.
 
-Final verification: §4 was re-run on this review-round-2 tree (its table
-below carries the refreshed numbers); Home Assistant 2026.11.0. The floor
-row was added too — see §4.
+Final verification: §4 was re-run on this review-round-2 tree and its
+table now carries the numbers of the final, review-round-3 run (§11); Home
+Assistant 2026.11.0. The floor row was added too — see §4.
+
+## 11. Review round 3
+
+One small commit per item again; every code item's defect was re-introduced
+in the foreground first and the real failing line captured. The reviewer's
+probes were read and their patterns adopted where they beat the existing
+ones (second fake via `dataclasses.replace` of the harness config,
+`Fault.REFUSE_CONNECTIONS, count=10` for a dead address, `issued_tokens`
+for "no login reached it", the HTTP flow API for the serialisation sweep);
+they were rewritten to this repo's fixtures and naming, not copied.
+
+| Item | Change | Commit | Failing line with the defect re-introduced |
+|---|---|---|---|
+| 1 (r2-1, MED-HIGH) password submittable from the real frontend | `probatio.Optional(CONF_PASSWORD)` (serialises `required: False`, `optional: True`) and reading via `user_input.get(CONF_PASSWORD) or ""` — the key-less submit is exactly what the 2026.11 frontend sends for an untouched field; the test asserts `required is False` on the wire and submits without the key | `ce85c52` | `assert True is False` (field back to `Required`: `password_field["required"]` was `True`) |
+| 2 (r2-2, MED-HIGH) no wrong-Miniserver takeover, stored password stays at the stored address | (a) the keep is allowed only while host+port are still the legacy entry's (`_async_address_is_stored`) or a password was **typed** in this flow (`_takeover_password_typed` — a submit that merely kept the stored one does not set it); else a `password_required` field error with its own text and **no validation call at all**, asserted as `other.fake.issued_tokens == ()`; host/port stay editable under the error. (b) `_async_takeover_choice` refuses an answering serial that is neither the legacy entry's stamped nor absent through `same_serial` → `different_miniserver` on the credentials form (`_ADDRESS_ERRORS` extended), nothing created, legacy entry byte-identical (`legacy.data == before`) | `1ad9a59` | gate removed: `AssertionError: assert 'takeover_confirm' == 'takeover_credentials'`; serial check removed: same line; typed-flag replaced by "any earlier submit": same line (the two-stage leak) |
+| 3 (r2-3, LOW-MED) never-in-the-browser, proven | the form's serialised fields carry no `suggested_value` (field, whole schema and result), the password tests also check the placeholders, and a new test drives HA's own flow HTTP API (`/api/config/config_entries/flow…`, plus `async_progress()` repr) asserting the stored secret appears in no response body | `dcc7d8f` | `assert 'suggested_value' not in '{"selector"...}` and `assert 'kept-<credential>' not in '{"type":"fo...credentials"}'` (mutation: password into `description={"suggested_value": …}`) |
+| 4 (r2-4, LOW-MED) rival at submit gets the merge decision | `_async_submit_takeover` hands a serial-claiming rival to `_async_takeover_decide` instead of aborting `already_configured`: no-takeover rival → merge offer → normal merge; rival carrying takeover data still aborts. Tests: the two re-check tests' expectations updated (review-mandated behaviour change) and a new DHCP-confirmed-first test: card submit → `takeover_merge` → `takeover_merged`, record on the DHCP-created entry, legacy disabled | `8c08bce` | `AssertionError: assert <FlowResultType.ABORT: 'abort'> is <FlowResultType.FORM: 'form'>` (all three tests, bare abort restored) |
+| 5 (r2-5, LOW) B.4 sources still de-dup | new `tests/config_flow/test_dhcp.py` test: second advertisement while a DHCP card stands aborts `already_in_progress` and leaves one flow | `ce7f617` | `AssertionError: assert <FlowResultType.FORM: 'form'> is <FlowResultType.ABORT: 'abort'>` (`raise_on_progress=False` for every source) |
+| 6 (r2-6, LOW) False reload claims nothing | decision: keep the pending record (core retries NotReady entries; C.3 adopts at the next successful setup — undo would race), make `takeover_merged` say Home Assistant was **asked** to reload; test: merged abort with `async_reload` returning `False`, record still `pending`, legacy disabled, text contains no "was reloaded" (choice consistent with the round-1 item-1 success-text decision) | `54662ca` | `AssertionError: assert 'was reloaded' not in 'The takeove...was created.'` (old text restored) |
+| 7 (r2-7, LOW) docs describe the code | CHANGELOG Unreleased bullet rewritten (username-only pre-fill, keep scoped to the stored address, different-Miniserver refusal, address correction, unknown-shape refusal, merge at submit, own-disabled-state restore); report §1 table, §3 counts and list, §9 rendered texts and §10 owner-note corrected; §4 refreshed from the final run; this section | this report's commit | docs only |
+
+Numbers: `tests/takeover/test_steps.py` is 42 functions / 46 runs, the
+`tests/takeover/` package 103 runs, and the suite's totals in §4 are from
+this exact tree. Home Assistant 2026.11.0.
