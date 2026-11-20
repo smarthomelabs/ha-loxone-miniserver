@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from aioloxone.testing import Fault
+from custom_components.loxone_miniserver import config_flow
 from custom_components.loxone_miniserver.const import (
     CONF_ALARM_CODE_FORMAT,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
@@ -43,6 +44,7 @@ from custom_components.loxone_miniserver.takeover import (
 from custom_components.loxone_miniserver.takeover.flow import _VARIANT_LABELS, TakeoverFlowMixin
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN, Variant
 from homeassistant.config_entries import (
+    SOURCE_DHCP,
     SOURCE_INTEGRATION_DISCOVERY,
     SOURCE_USER,
     ConfigEntryDisabler,
@@ -50,6 +52,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.data_entry_flow import AbortFlow, FlowResultType
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from tests.config_flow.conftest import address, marker
@@ -885,6 +888,48 @@ async def test_anything_failing_after_the_disable_re_enables_the_legacy_entry(
 
 
 # -------------------------------------------------------------------------- discovery
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_pending_dhcp_card_does_not_block_the_bridge_takeover_card(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A DHCP card pending for the same Miniserver must not swallow the takeover card (R8 §2.6)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    where = address(loxone_harness)
+    with patch.object(config_flow, "DHCP_PROBE_PORT", where.port):
+        dhcp = dict(
+            await hass.config_entries.flow.async_init(
+                DOMAIN,
+                context={"source": SOURCE_DHCP},
+                data=DhcpServiceInfo(ip=where.host, hostname="loxone-test", macaddress="504f94000001"),
+            )
+        )
+    assert dhcp["type"] is FlowResultType.FORM  # the DHCP card stands, holding the serial
+    assert dhcp["step_id"] == "discovery_confirm"
+
+    card: dict[str, Any] = dict(
+        await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_INTEGRATION_DISCOVERY},
+            data={"legacy_entry_id": "legacy-v5"},
+        )
+    )
+
+    assert card["type"] is FlowResultType.FORM  # not already_in_progress: the legacy user's normal state
+    assert card["step_id"] == "takeover_confirm"
+
+    result = await configure(hass, card["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == loxone_harness.fake.config.serial
+    # core ends the now-redundant DHCP card as the entry is created
+    assert all(flow["flow_id"] != dhcp["flow_id"] for flow in hass.config_entries.flow.async_progress())
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
