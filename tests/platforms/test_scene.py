@@ -168,16 +168,26 @@ async def test_a_dropped_control_stops_the_mood_sync(
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """When the controller leaves the structure, late pushes on its old stream create nothing (§1)."""
+    """When the controller leaves the structure, late pushes on its old stream create nothing (§1).
+
+    The late list carries a mood the house never had (id ``9``), so a ``-9``
+    scene could only come from this push; none appears and the old scenes stay.
+    With a mood the list already held the push was a no-op with or without the
+    guard (review 1, finding 3); with this new id the test fails when the
+    ``_stop()`` of ``_MoodScenes`` is patched out (``_stop`` → ``return``:
+    ``-9`` appears), so it does judge the guard here — the review's copy
+    observed the library stopping delivery of a dropped stream, this tree does
+    not. The existing rows go with the control through WP-B.25's gated sweep,
+    which the dynamic suite tests — only the settled pass removes them.
+    """
     await _set_up(hass, mock_config_entry, setup_integration)
 
     _deploy(loxone_harness, _drop_controller)
     await wait_until(lambda: KITCHEN not in mock_config_entry.runtime_data.structure.all_controls)
-    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)
-    await hass.async_block_till_done()
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, '[{"id":9,"name":"Late"}]')
+    with pytest.raises(TimeoutError):
+        await wait_until(lambda: f"{KITCHEN}-9" in _kitchen_scene_ids(hass, mock_config_entry.entry_id), within=0.5)
 
-    # no scene was *created* by the late push; the existing rows go with the control through
-    # WP-B.25's gated sweep, which the dynamic suite tests — only the settled pass removes them.
     assert _kitchen_scene_ids(hass, mock_config_entry.entry_id) == ALL_KITCHEN_SCENES
 
 
