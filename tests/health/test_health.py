@@ -1,0 +1,193 @@
+"""The health pass: ``/jdev/sys/info`` sensors, the poll timer, the tracked facts (WP-B.29).
+
+Real ``hass``, the library's fake. The fake's ``sys_info_text`` knob answers
+``/jdev/sys/info`` with one synthetic reply reporting four known children
+(``WatchdogWarnings``, ``AuthErrors``, ``RebootReason``, ``SDerrors``,
+``MaxHeap``) and one unknown child (``QuantumFlux``, ``LC-A.12-6``: diagnostics
+content, never an entity). The frozen keys of ``health.py`` decide the entity
+ids, so ``SDerrors`` grows ``<serial>-health_sd_errors``, not
+``…-health_sderrors`` (``sensor.md`` §8.1).
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import TYPE_CHECKING, Final
+
+import pytest
+from aioloxone.testing import Fault
+from custom_components.loxone_miniserver import health
+from custom_components.loxone_miniserver.const import DOMAIN
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_fire_time_changed
+from tests.conftest import FAKE_SERIAL
+from tests.helpers import wait_until
+
+if TYPE_CHECKING:
+    from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
+    from pytest_homeassistant.common import MockConfigEntry
+    from tests.conftest import FakeConfigFactory, SetupIntegration
+
+#: One synthetic reply: known children with counters and one child the pinned
+#: library has never heard of. The name and IP are synthetic; no house data.
+SYS_INFO: Final = (
+    '\ufeff<?xml version="1.0" encoding="utf-8"?>'
+    '<MiniserverInfo Version="14.0.0.0" ContentVersion="1" Boot="0" Load="0"'
+    ' IP="127.0.0.1" Name="Synthetic Box">'
+    '<WatchdogWarnings n="2"/><AuthErrors n="0"/><RebootReason n="7"/>'
+    '<SDerrors n="3"/><MaxHeap n="1024"/><QuantumFlux n="1"/>'
+    "</MiniserverInfo>"
+)
+
+
+@pytest.fixture
+def loxone_fake_config(loxone_fake_config_factory: FakeConfigFactory) -> FakeMiniserverConfig:
+    """The suite's fake serving the synthetic health reply above."""
+    return loxone_fake_config_factory(sys_info_text=SYS_INFO)
+
+
+def _reads(harness: MiniserverHarness) -> int:
+    """How many ``/jdev/sys/info`` requests reached the fake."""
+    return sum(1 for sent in harness.sent if sent.route == "jdev/sys/info")
+
+
+def _entity_id(hass: HomeAssistant, key: str) -> str | None:
+    """The sensor whose unique id carries the frozen key ``key``."""
+    return er.async_get(hass).async_get_entity_id(Platform.SENSOR.value, DOMAIN, f"{FAKE_SERIAL}-health_{key}")
+
+
+def _sensor_id(hass: HomeAssistant, key: str) -> str:
+    """The same lookup for a key the test has proven present; raises instead of typing ``None`` away."""
+    entity_id = _entity_id(hass, key)
+    assert entity_id is not None
+    return entity_id
+
+
+async def test_reported_children_grow_frozen_key_sensors(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A reported known child grows its frozen-key entity; an unreported or unknown one grows none."""
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _reads(loxone_harness) >= 1)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+
+    reboot = _entity_id(hass, "reboot_reason")
+    watchdog = _entity_id(hass, "watchdog_warnings")
+    assert reboot is not None
+    assert watchdog is not None
+    reboot_row = registry.async_get(reboot)
+    watchdog_row = registry.async_get(watchdog)
+    assert reboot_row is not None
+    assert watchdog_row is not None
+    # the tag "SDerrors" lands on the frozen module name, not the live tag
+    assert _entity_id(hass, "sd_errors") is not None
+    assert _entity_id(hass, "sd_locks") is None  # a key the box did not answer for: no entity
+    assert _entity_id(hass, "quantum_flux") is None  # unknown child: never an entity (LC-A.12-6)
+
+    assert reboot_row.disabled_by is None  # reboot reason is the one enabled sensor
+    assert watchdog_row.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+    reboot_state = hass.states.get(reboot)
+    assert reboot_state is not None
+    assert reboot_state.state == "7"  # a counter is the value (sensor.md §8.1)
+    state = health.health_state(mock_config_entry.entry_id)
+    assert state is not None
+    assert state.unknown_children == ("QuantumFlux",)
+    assert state.sys_info is not None
+    assert state.sys_info.version == "14.0.0.0"
+
+
+async def test_the_pass_polls_at_the_frozen_interval_only(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """One read at the connect pass, none before the interval, one once it has passed (D20)."""
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _reads(loxone_harness) == 1)
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=14))
+    await hass.async_block_till_done()
+    assert _reads(loxone_harness) == 1  # a 30-second poll would have read several times by now
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await wait_until(lambda: _reads(loxone_harness) == 2)
+
+
+async def test_the_pass_refetches_after_a_reconnect(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A lost connection is remembered with its close code; the next CONNECTED runs one pass (D20)."""
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _reads(loxone_harness) == 1)
+
+    loxone_harness.inject(Fault.CLOSE_CODE, code=1011)
+    await wait_until(lambda: _reads(loxone_harness) == 2)
+
+    state = health.health_state(mock_config_entry.entry_id)
+    assert state is not None
+    assert state.last_close_code == 1011  # from the public ConnectionChanged.close_code
+    assert state.last_connected_at is not None
+
+
+async def test_a_moving_counter_writes_to_its_sensor(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A pass that reports a new value updates the sensor; an unchanged one writes nothing new."""
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _reads(loxone_harness) == 1)
+    await hass.async_block_till_done()
+    reboot = _sensor_id(hass, "reboot_reason")
+
+    def reboot_state() -> str:
+        state = hass.states.get(reboot)
+        return "" if state is None else state.state
+
+    assert reboot_state() == "7"
+
+    loxone_harness.fake.set_sys_info(SYS_INFO.replace('<RebootReason n="7"/>', '<RebootReason n="9"/>'))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await wait_until(lambda: reboot_state() == "9")
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await wait_until(lambda: _reads(loxone_harness) == 3)
+    assert reboot_state() == "9"  # unchanged: stored, not rewritten
+
+
+async def test_a_broken_reply_is_recorded_as_an_error_row(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A reply that refuses to parse leaves the last good facts standing and notes the kind (diagnostics' last N)."""
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _reads(loxone_harness) == 1)
+    await hass.async_block_till_done()
+
+    loxone_harness.fake.set_sys_info("this is not xml")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await wait_until(lambda: _reads(loxone_harness) == 2)
+
+    state = health.health_state(mock_config_entry.entry_id)
+    assert state is not None
+    assert state.last_errors, "the pass must note the refusal"
+    kind = state.last_errors[-1][1]
+    assert kind == "LoxoneProtocolError"  # a class name, never an error text
+    assert "not xml" not in str(state.last_errors)  # nothing of the reply body rides along
+    assert state.sys_info is not None
+    assert state.sys_info.version == "14.0.0.0"  # the last good reply stays

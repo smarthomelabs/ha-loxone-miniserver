@@ -417,8 +417,17 @@
       "airflow_mode": {
         "name": "Airflow mode"
       },
+      "auth_errors": {
+        "name": "Authentication errors"
+      },
       "battery": {
         "name": "Battery"
+      },
+      "boot_area_errors": {
+        "name": "Boot area errors"
+      },
+      "carrier_errors": {
+        "name": "Carrier errors"
       },
       "charge_power_1": {
         "name": "Charge Power 1"
@@ -470,6 +479,9 @@
       "consumed_power": {
         "name": "Consumed Power"
       },
+      "crashed_pico_c": {
+        "name": "Crashed PicoC"
+      },
       "device_state": {
         "name": "Device state",
         "state": {
@@ -485,6 +497,9 @@
             }
           }
         }
+      },
+      "filesystem_errors": {
+        "name": "Filesystem errors"
       },
       "firmware_version": {
         "name": "Firmware version"
@@ -510,14 +525,29 @@
       "indoor_temperature": {
         "name": "Indoor temperature"
       },
+      "lan": {
+        "name": "LAN"
+      },
       "last_state_message": {
         "name": "Last state message"
+      },
+      "last_time_changed": {
+        "name": "Last time change"
       },
       "level": {
         "name": "Level"
       },
+      "link": {
+        "name": "Link"
+      },
       "locked_count": {
         "name": "Locked"
+      },
+      "mail_errors": {
+        "name": "Mail errors"
+      },
+      "max_heap": {
+        "name": "Maximum heap"
       },
       "maximum_power": {
         "name": "Maximum Power"
@@ -531,11 +561,17 @@
       "minimum_state_of_charge": {
         "name": "Minimum State of Charge"
       },
+      "missing_file_errors": {
+        "name": "Missing file errors"
+      },
       "noise": {
         "name": "Noise"
       },
       "notification": {
         "name": "Notification"
+      },
+      "ntp_errors": {
+        "name": "NTP errors"
       },
       "offline_count": {
         "name": "Offline"
@@ -598,8 +634,29 @@
       "price_per_kwh": {
         "name": "Price per kWh"
       },
+      "protocol_errors": {
+        "name": "Protocol errors"
+      },
       "provided_power": {
         "name": "Provided Power"
+      },
+      "rd_perf": {
+        "name": "Read performance"
+      },
+      "reboot_reason": {
+        "name": "Reboot reason"
+      },
+      "resolv_errors": {
+        "name": "DNS resolver errors"
+      },
+      "sd_errors": {
+        "name": "SD errors"
+      },
+      "sd_locks": {
+        "name": "SD locks"
+      },
+      "sd_usage": {
+        "name": "SD card usage"
       },
       "server_state": {
         "name": "Server state",
@@ -620,11 +677,20 @@
           "warning": "Warning"
         }
       },
+      "sia_errors": {
+        "name": "SIA errors"
+      },
+      "socket_errors": {
+        "name": "Socket errors"
+      },
       "state_of_charge": {
         "name": "State of Charge"
       },
       "supply_time_remaining": {
         "name": "Supply Time Remaining"
+      },
+      "suspicious": {
+        "name": "Suspicious events"
       },
       "system_status": {
         "name": "System status",
@@ -654,6 +720,9 @@
       },
       "tilted_count": {
         "name": "Tilted"
+      },
+      "too_less_memory_errors": {
+        "name": "Low memory errors"
       },
       "total": {
         "name": "Total"
@@ -708,6 +777,12 @@
           "window_open": "Window open"
         }
       },
+      "watchdog_warnings": {
+        "name": "Watchdog warnings"
+      },
+      "weather_errors": {
+        "name": "Weather errors"
+      },
       "window_position": {
         "name": "Position",
         "state": {
@@ -715,6 +790,9 @@
           "open": "Open",
           "tilted": "Tilted"
         }
+      },
+      "wr_perf": {
+        "name": "Write performance"
       }
     },
     "switch": {
@@ -886,9 +964,41 @@
     }
   },
   "issues": {
+    "certificate_expired": {
+      "description": "The Miniserver reports that its HTTPS certificate has expired. Encrypted connections keep working only as long as clients accept the certificate; the browser and other clients will start warning.\n\nRenew the certificate in Loxone Config (Loxone certificate or your own) and reboot the Miniserver if the update does not apply by itself.\n\nEntry: `{entry_id}`",
+      "title": "The Miniserver's HTTPS certificate is expired ({entry_id})"
+    },
+    "event_slots_exhausted": {
+      "description": "The Miniserver closed the event connection because all of its event slots are in use — it serves at most 31 visualisation clients. This integration receives no state updates until a slot frees up; it reconnects by itself.\n\nClose visualisation clients that are no longer needed (Loxone apps, Loxone Air gateways in use, other building systems), or reserve a slot for Home Assistant permanently in Loxone Config under **Settings → Loxone Protocol**. A Miniserver Reboot also frees stale slots.\n\nEntry: `{entry_id}`",
+      "title": "No event slot free on the Miniserver ({entry_id})"
+    },
+    "firmware_unsupported": {
+      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config (the Loxone Updater), then reload this integration entry or wait for the next connection attempt.\n\nEntry: `{entry_id}`",
+      "title": "The Miniserver firmware is too old ({entry_id})"
+    },
     "legacy_field_device": {
       "description": "An automation or script called a Loxone Miniserver action with the deprecated field `device`. Rename it to `{new_field}`; the old name works during the compatibility window and is removed with it. The call itself still went through.",
       "title": "A Loxone Miniserver action used a deprecated field name"
+    },
+    "message_center_entry": {
+      "description": "The Miniserver reports an open Message Center entry of error or critical severity:\n\n`{message_uuid}`\n\nResolve it in the Message Center of Loxone Config or the Loxone app — the corresponding sensor shows the counts, and this notification disappears when the entry no longer shows as open.\n\nEntry: `{entry_id}`",
+      "title": "Message Center entry on the Miniserver ({entry_id})"
+    },
+    "weak_password": {
+      "description": "The Miniserver flagged the password this integration authenticates with as unsecure (`unsecurePass` in the token data). Loxone can drop support for unsecure passwords in a firmware update, which would lock this integration out.\n\nChoose **Submit** to re-authenticate: set a better password for this user in Loxone Config first, then enter it in the re-authentication form.\n\nEntry: `{entry_id}`",
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-authenticate.",
+          "reauth_started": "The re-authentication form is open — enter the new password there."
+        },
+        "step": {
+          "init": {
+            "description": "Set a better password for this user in Loxone Config first. Submitting opens the re-authentication form of entry `{entry_id}`, where you enter it.",
+            "title": "Re-authenticate with a secure password"
+          }
+        }
+      },
+      "title": "The Miniserver password is considered unsecure ({entry_id})"
     }
   },
   "options": {
