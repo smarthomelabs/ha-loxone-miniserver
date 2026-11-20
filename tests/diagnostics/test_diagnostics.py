@@ -43,7 +43,7 @@ if TYPE_CHECKING:
     from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
     from pytest_homeassistant.typing import ClientSessionGenerator
     from syrupy.assertion import SnapshotAssertion
-    from tests.conftest import FakeConfigFactory, Loxapp3With, SetupIntegration
+    from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory, Loxapp3With, SetupIntegration
 
 P: Final = "00000000-0000-0000-000000000000"
 KEYPAD: Final = P + "e201"  # "Garage Keypad" (NfcCodeTouch, the B.16 overlay)
@@ -263,6 +263,82 @@ async def test_the_credential_secrets_are_absent_from_the_state_snapshot(
     payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, device)
     assert SECRET_CODE not in json.dumps(payload)
     assert SECRET_TAG not in json.dumps(payload)
+
+
+#: Overlays carrying the free-form text states the review planted: Tracker
+#: delivery log (B.11), intercom address (B.22), Text/TextInput text (B.11,
+#: B.19) and the NFC ``lastuser`` (B.11).
+TEXT_HOUSE_OVERLAYS: Final = ("B.11", "B.16", "B.19", "B.22")
+
+#: Synthetic canaries by (control uuid, state name) — a person's name, an IP
+#: (RFC 5737 TEST-NET-2), a MAC, a URL and a host name (RFC 6761 ``.invalid``).
+PLANTED_TEXTS: Final = {
+    (P + "d0e1", "entries"): "Zqxname Bob opened the door",
+    (P + "e911", "address"): "198.51.100.55",
+    (P + "e927", "address"): "02:11:22:33:44:55",
+    (P + "d061", "textAndIcon"): "https://zqxcloud.invalid/status",
+    (P + "ea01", "text"): "zqxhost.invalid",
+    (P + "d081", "lastuser"): "Zqxuser Alice",
+}
+
+
+@pytest.fixture
+def text_house(loxapp3_with: Loxapp3With) -> dict[str, Any]:
+    """The house with every overlay that owns a free-form text state."""
+    document = loxapp3_with(*TEXT_HOUSE_OVERLAYS)
+    document["controls"][KEYPAD]["states"].update(CREDENTIAL_STATES)
+    return document
+
+
+@pytest.fixture
+def text_house_config(
+    text_house: dict[str, Any],
+    loxone_fake_config_factory: FakeConfigFactory,
+) -> FakeMiniserverConfig:
+    """A fake serving that house with the same synthetic leak canaries."""
+    return loxone_fake_config_factory(text_house, username=LEAK_USER, credential=LEAK_PASSWORD)
+
+
+async def test_text_states_never_ship_their_raw_values(  # noqa: PLR0913 - fixtures supply the scene
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    text_house: dict[str, Any],
+    text_house_config: FakeMiniserverConfig,
+    loxone_harness_factory: HarnessFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Free-form states (Tracker log, intercom address, text, NFC user) ship a marker, never the text.
+
+    Review round 1, finding 1: these values are installer or user text and
+    normally carry names, hosts or addresses. Only numeric state values travel
+    verbatim; anything else is replaced by its type marker.
+    """
+    harness = await loxone_harness_factory(text_house_config)
+    entry = loxone_entry_factory(harness)
+    await setup_integration(hass, entry)
+    await wait_until(lambda: health.health_state(entry.entry_id) is not None)
+
+    for (control_uuid, state_name), value in PLANTED_TEXTS.items():
+        harness.push(text_house["controls"][control_uuid]["states"][state_name], value)
+    harness.push(CREDENTIAL_STATES["lastcode"], SECRET_CODE)
+    await hass.async_block_till_done()
+
+    forbidden = sorted({*PLANTED_TEXTS.values(), SECRET_CODE})
+
+    entry_payload = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert_clean(entry_payload, forbidden)
+
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert len(devices) >= 5  # the hub plus the planted controls are all devices
+    for device in devices:
+        assert_clean(await get_diagnostics_for_device(hass, hass_client, entry, device), forbidden)
+
+    intercom = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, P + "e911"), entry.entry_id)
+    assert intercom is not None
+    states = (await get_diagnostics_for_device(hass, hass_client, entry, intercom))["states"]
+    assert states["address"] == "<text>"  # the marker is there — the fact a text state exists survives
+    assert states["bell"] is not None  # a numeric state keeps its value
 
 
 async def test_a_gone_control_and_an_unchecked_health_pass_stay_redacted(

@@ -80,6 +80,10 @@ _INTEGRATION_CREDENTIAL_KEYS: Final = frozenset(
 #: value does not (``storage-layout.md`` §5).
 _SERIAL_PLACEHOLDER: Final = "<serial>"
 
+#: Stand-in for any non-numeric state value: the state exists, its free-form
+#: content (a name, a host, a log line) does not travel (``foundation.md`` §10).
+_TEXT_STATE_MARKER: Final = "<text>"
+
 
 def _redact_serial(value: Any, serial: str) -> Any:
     """Replace every occurrence of the entry's serial in string values (``storage-layout.md`` §5).
@@ -241,11 +245,13 @@ async def async_get_device_diagnostics(
     The control travels through the one library hook; the states come from the
     session snapshot with every uuid the credential index names dropped
     (``foundation.md`` §10 — the five NFC states are structurally absent, not
-    redacted); the entity rows carry registry facts, never ``entity_id`` or
-    ``original_name`` (both can carry project text) — the unique id identifies
-    the row, with its serial part replaced. ``model`` stays out of the device
-    section for the same reason (a legacy meter's model embeds installer text,
-    ``devices.meter_model``); the control payload names the type.
+    redacted) and every non-numeric value replaced by the text marker (a name,
+    a host or a log line never ships, see :func:`_device_states`); the entity
+    rows carry registry facts, never ``entity_id`` or ``original_name`` (both
+    can carry project text) — the unique id identifies the row, with its serial
+    part replaced. ``model`` stays out of the device section for the same reason
+    (a legacy meter's model embeds installer text, ``devices.meter_model``); the
+    control payload names the type.
     """
     runtime = entry.runtime_data
     uuid_action = next((value for domain, value in device.identifiers if domain == DOMAIN), "")
@@ -266,7 +272,15 @@ async def async_get_device_diagnostics(
 
 
 def _device_states(runtime: LoxoneRuntime, control: Control | None) -> dict[str, Any]:
-    """Return the control's current states from the snapshot, credential states dropped (§10)."""
+    """Return the control's states from the snapshot: numbers verbatim, text as a marker, credentials dropped.
+
+    Only numeric values travel verbatim. A text state is installer or user
+    free-form content — Tracker delivery logs name people, an IntercomV2
+    ``address`` holds a host or IP, ``Text*`` and NFC ``lastuser`` carry names
+    — so the payload ships the type marker instead, keeping the *fact* of the
+    state without its content (review round 1, finding 1; the personal-text rule
+    of ``foundation.md`` §10 applied to state *values*, not only to fields).
+    """
     if control is None:
         return {}
     snapshot = runtime.session.snapshot()
@@ -276,7 +290,11 @@ def _device_states(runtime: LoxoneRuntime, control: Control | None) -> dict[str,
         if uuid in credential_uuids:
             continue
         value = None if snapshot is None else snapshot.states.get(uuid)
-        states[name] = None if value is None else value.value
+        raw = None if value is None else value.value
+        if raw is None or isinstance(raw, bool | int | float):
+            states[name] = raw
+        else:
+            states[name] = _TEXT_STATE_MARKER
     return states
 
 
