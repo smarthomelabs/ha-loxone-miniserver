@@ -155,14 +155,8 @@
       'slots_exhausted': False,
       'sys_info': dict({
         'known': dict({
-          'AuthErrors': dict({
-            'n': '0',
-          }),
-          'WatchdogWarnings': dict({
-            'n': '0',
-          }),
-        }),
-        'unknown': dict({
+          'AuthErrors': 0,
+          'WatchdogWarnings': 0,
         }),
         'version': '«volatile»',
       }),

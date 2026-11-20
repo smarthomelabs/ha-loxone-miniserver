@@ -341,6 +341,44 @@ async def test_text_states_never_ship_their_raw_values(  # noqa: PLR0913 - fixtu
     assert states["bell"] is not None  # a numeric state keeps its value
 
 
+#: A reply with personal-shaped attributes planted on children: a MAC and an
+#: IP on a known tag, an owner name on an unknown one (all synthetic).
+SYS_INFO_WITH_ATTRS: Final = (
+    '<?xml version="1.0" encoding="utf-8"?>'
+    '<MiniserverInfo Version="14.0.0.0" ContentVersion="1" Boot="0" Load="0">'
+    '<LAN mac="02:11:22:33:44:55" ip="198.51.100.56" link="up" n="7"/>'
+    '<ZqxOwner name="Zqxname Alice" n="3"/>'
+    "</MiniserverInfo>"
+)
+
+
+async def test_sys_info_ships_counters_and_tags_never_child_attributes(  # noqa: PLR0913 - fixtures supply the scene
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_harness_factory: HarnessFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Review round 1, finding 2: children ship their numeric ``n`` and the unknown tags, nothing else.
+
+    The attribute map of a child is firmware- and tag-specific (the unknown
+    set is by definition unpinned, ``LC-A.12-6``), so no attribute other than
+    the counter is trusted with a download.
+    """
+    harness = await loxone_harness_factory(loxone_fake_config_factory(sys_info_text=SYS_INFO_WITH_ATTRS))
+    entry = loxone_entry_factory(harness)
+    await setup_integration(hass, entry)
+    await wait_until(lambda: health.health_state(entry.entry_id) is not None)
+
+    payload = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    sys_info = payload["health"]["sys_info"]
+    assert sys_info["known"] == {"LAN": 7}  # the counter only: no mac, no ip, no link attribute
+    assert "unknown" not in sys_info  # the tags ride the unknown_children list, attributes never do
+    assert payload["health"]["unknown_children"] == ["ZqxOwner"]  # the tag name only
+    assert_clean(payload, ["02:11:22:33:44:55", "198.51.100.56", "Zqxname Alice"])
+
+
 async def test_a_gone_control_and_an_unchecked_health_pass_stay_redacted(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,

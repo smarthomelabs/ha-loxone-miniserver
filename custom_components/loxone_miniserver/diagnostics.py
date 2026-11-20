@@ -57,8 +57,9 @@ from .const import (
 from .devices import hub_model
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
+    from aioloxone.controls.system import SysInfoNode
     from aioloxone.structure import Control, Structure
     from homeassistant.core import HomeAssistant
 
@@ -157,6 +158,11 @@ def _structure_summary(structure: Structure) -> dict[str, Any]:
     }
 
 
+def _child_counter(nodes: Sequence[SysInfoNode]) -> int | None:
+    """Return the numeric ``n`` of a child's first node — the one attribute any source pins (``LC-A.12-6``)."""
+    return nodes[0].counter("n") if nodes else None
+
+
 def _health_section(entry: LoxoneConfigEntry) -> dict[str, Any]:
     """Return the health pass facts: counters, the last reply's children, the last errors."""
     state = health.health_state(entry.entry_id)
@@ -178,11 +184,13 @@ def _health_section(entry: LoxoneConfigEntry) -> dict[str, Any]:
         "sys_info": None
         if sys_info is None
         else {
-            # The root IP and Name are personal (library model docstring); the
-            # children are counters whose attribute maps carry numbers only.
+            # The root IP and Name are personal (library model docstring) and
+            # stay out; of a child only its numeric ``n`` counter ships — the
+            # rest of the attribute map is tag- and firmware-specific and no
+            # source pins it number-only (review round 1, finding 2; unknown
+            # tags ride ``unknown_children``, attributes never do).
             "version": sys_info.version,
-            "known": {tag: dict(nodes[0].attributes) for tag, nodes in sys_info.known_children.items() if nodes},
-            "unknown": {tag: dict(nodes[0].attributes) for tag, nodes in sys_info.unknown_children.items() if nodes},
+            "known": {tag: _child_counter(nodes) for tag, nodes in sys_info.known_children.items() if nodes},
         },
     }
 
