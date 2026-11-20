@@ -56,6 +56,7 @@ from homeassistant.data_entry_flow import AbortFlow, FlowResultType
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from tests.config_flow.conftest import address, marker
@@ -492,6 +493,12 @@ async def test_an_empty_password_keeps_the_stored_one_and_the_form_never_default
     fields = form_fields(result)
     password_field = next(field for field in fields if field["name"] == CONF_PASSWORD)
     assert "default" not in password_field
+    # no suggested_value anywhere on the form: the stored secret never leaves
+    # the server as a form value, in any spelling (review r2-3)
+    assert "suggested_value" not in json.dumps(password_field)
+    assert "suggested_value" not in json.dumps(fields)
+    # the description placeholders carry no secret either (only title/host/serial)
+    assert "suggested_value" not in json.dumps({key: value for key, value in result.items() if key != "data_schema"})
     # the 2026.11 frontend will not submit a required field while it is empty
     # ("not all required fields") — only required:False lets the user leave it
     assert password_field["required"] is False
@@ -507,6 +514,40 @@ async def test_an_empty_password_keeps_the_stored_one_and_the_form_never_default
     result = await configure(hass, result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].data[CONF_PASSWORD] == loxone_harness.fake.config.credential
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_http_flow_api_never_serialises_the_stored_password(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+) -> None:
+    """Every body HA's own flow HTTP API returns about a takeover flow is free of the stored secret (review r2-3)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    secret = f"kept-{loxone_harness.fake.config.credential}"  # stored and wrong: lands on the form
+    hass.config_entries.async_update_entry(legacy, data={**legacy.data, CONF_PASSWORD: secret})
+    assert await async_setup_component(hass, "config", {})
+    client = await hass_client()
+
+    bodies: list[str] = []
+    response = await client.post("/api/config/config_entries/flow", json={"handler": DOMAIN})
+    bodies.append(await response.text())
+    flow_id = (await response.json())["flow_id"]
+    response = await client.post(f"/api/config/config_entries/flow/{flow_id}", json={"next_step_id": "takeover_select"})
+    bodies.append(await response.text())
+    response = await client.post(f"/api/config/config_entries/flow/{flow_id}", json={"legacy_entry": "legacy-v5"})
+    bodies.append(await response.text())
+    assert (await response.json())["step_id"] == "takeover_credentials"  # the form the secret must never reach
+    response = await client.get(f"/api/config/config_entries/flow/{flow_id}")
+    bodies.append(await response.text())
+    bodies.append(repr(hass.config_entries.flow.async_progress()))
+    for body in bodies:
+        assert secret not in body
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
