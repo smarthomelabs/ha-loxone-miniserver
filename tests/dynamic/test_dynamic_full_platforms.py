@@ -10,8 +10,10 @@ the gap review 2 found is exactly outside the dummy population.
 
 from __future__ import annotations
 
+import json
 from copy import deepcopy
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -28,6 +30,12 @@ if TYPE_CHECKING:
 
 #: Overlays the review lists as diverging between the live path and a reload.
 DIVERGING_OVERLAYS = ("B.11", "B.13", "parity")
+
+#: The synthetic ``weatherServer`` section, the same fixture the weather platform tests inject.
+WEATHER_SECTION = Path(__file__).resolve().parent.parent / "fixtures" / "weather" / "B.23.json"
+
+#: The ``notifications`` global state, the same synthetic uuid the sensor platform tests use.
+NOTIFICATIONS_STATE = "00000000-0000-0000-000000000000d161"
 
 
 @pytest.fixture
@@ -105,6 +113,49 @@ async def test_a_deployed_overlay_lands_exactly_what_a_reload_builds(  # noqa: P
     # (platform, unique id) is unique across all platforms, not just within one.
     assert len(live[0]) > len(before[0])
     assert len({(unique_id, platform) for _, unique_id, platform, _ in live[0]}) == len(live[0])
+
+
+@pytest.mark.parametrize("section", ["weatherServer", "notifications"])
+async def test_a_deployed_structure_section_lands_exactly_what_a_reload_builds(
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+    section: str,
+) -> None:
+    """Review r2-1: sections no control and no plan row carries move the same reload trigger.
+
+    ``weatherServer`` is what the weather platform's ``extra_entities`` builds
+    from; the ``notifications`` global state is what the sensor and event
+    platforms build their hub rows from. Both arrive with a deploy, not with a
+    control, and must land live exactly as a reload builds them.
+    """
+    before = _registry_state(hass, loaded_all)
+    watch_before = watch(loaded_all, hass)
+
+    def mutate(doc: dict[str, Any]) -> None:
+        if section == "weatherServer":
+            doc["weatherServer"] = json.loads(WEATHER_SECTION.read_text(encoding="utf-8"))
+        else:
+            doc["globalStates"]["notifications"] = NOTIFICATIONS_STATE
+
+    deploy.deploy(mutate)
+    await settle(hass, loaded_all)
+    await wait_until(lambda: loaded_all.state is ConfigEntryState.LOADED)
+    await hass.async_block_till_done()
+    assert watch(loaded_all, hass) is not watch_before  # the settled pass reloaded on the extras signature
+    live = _registry_state(hass, loaded_all)
+
+    await hass.config_entries.async_reload(loaded_all.entry_id)
+    await hass.async_block_till_done()
+    assert live == _registry_state(hass, loaded_all)
+
+    # The section really arrived: the row the platform builds for it is there.
+    assert len(live[0]) > len(before[0])
+    if section == "weatherServer":
+        assert any(unique_id.endswith("-loxone_weather") for _, unique_id, _, _ in live[0])
+    else:
+        assert any(unique_id == NOTIFICATIONS_STATE for _, unique_id, _, _ in live[0])
 
 
 async def test_a_kept_control_whose_type_changed_is_reconciled(

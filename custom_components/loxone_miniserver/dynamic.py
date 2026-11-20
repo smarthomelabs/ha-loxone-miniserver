@@ -41,6 +41,7 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
+from aioloxone.controls.system import MessageCenter
 from aioloxone.structure import diff
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
@@ -51,6 +52,7 @@ from . import stale
 from .const import DOMAIN
 from .devices import async_apply_room_areas, device_control
 from .platform_setup import plan_entry
+from .window_contacts import monitored_contacts
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -172,6 +174,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     watch.baseline = new
     new_plan = plan_entry(hass, entry, new)
     kept_rows_moved = _kept_rows(runtime.plan, new) != _rows(new_plan)
+    extras_moved = _extras_signature(old) != _extras_signature(new)
     if changes.added or changes.removed or changes.changed:
         _LOGGER.info(
             "The structure of entry %s changed: %d control(s) added, %d removed, %d changed",
@@ -188,15 +191,17 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     # a structure caught mid-upload must not empty the registry on the live
     # path either, and while a takeover review is open nothing may go.
     stale.async_remove_stale(hass, entry, new)
-    if changes.added or kept_rows_moved:
+    if changes.added or kept_rows_moved or extras_moved:
         # Review 2: a control arrives with everything this integration builds
         # for it — plan rows plus each platform's own extras (window contacts,
-        # per-platform sensors) — and a kept control whose planned rows moved
-        # (a type change) must reconcile too. Building a subset live left the
-        # registry behind a restart; one debounced entry reload *is* the
-        # restart semantics, run at most once per settled burst. The reload
-        # rebuilds the watch with the applied structure as baseline, so it
-        # cannot schedule itself again: no reload loop.
+        # per-platform sensors) — a kept control whose planned rows moved (a
+        # type change) must reconcile too, and structure-level sections the
+        # extras read (``weatherServer``, ``notifications``, MessageCenter,
+        # window contacts; review r2-1) move the same signature. Building a
+        # subset live left the registry behind a restart; one debounced entry
+        # reload *is* the restart semantics, run at most once per settled
+        # burst. The reload rebuilds the watch with the applied structure as
+        # baseline, so it cannot schedule itself again: no reload loop.
         hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
@@ -210,6 +215,31 @@ def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
     kept = new.all_controls
     return frozenset(
         (str(item.schema.platform), item.unique_id) for item in plan.entities if item.control.uuid_action in kept
+    )
+
+
+def _extras_signature(structure: Structure) -> tuple[bool, bool, frozenset[str], frozenset[str]]:
+    """Return what the platform extras of ``structure`` depend on beyond controls and plan rows (review r2-1).
+
+    The full list, from every platform's setup: ``weather.extra_entities``
+    builds its one weather entity from the ``weatherServer`` section;
+    ``sensor.extra_entities`` and ``event.extra_entities`` build the hub
+    notification sensor and event from the ``notifications`` global state,
+    and the message-centre sensors from the ``MessageCenter`` blocks;
+    ``binary_sensor.extra_entities`` and the contact devices of
+    ``window_contacts`` build from the window-monitor contacts. Hub
+    diagnostic sensors depend on the serial only, which never moves within
+    a loaded entry. A settled pass reloads once when this signature differs.
+    """
+    return (
+        structure.weather_server is not None,
+        "notifications" in structure.global_states.states,
+        frozenset(item.contact.uuid for item in monitored_contacts(structure)),
+        frozenset(
+            block.uuid_action
+            for block in MessageCenter.all_from_structure(structure)
+            if block.changed_state_uuid is not None and block.uuid_action
+        ),
     )
 
 
