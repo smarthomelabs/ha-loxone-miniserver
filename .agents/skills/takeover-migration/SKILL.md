@@ -31,8 +31,10 @@ aliases, voice exposure, dashboards and device ids. Everything below exists to k
    `alarm_code_format`; C.2 copies exactly that table and nothing else, and each carried key keeps the
    meaning its new owning package gives it. G.10 closed §2 with `5f4dacc`: those three names are
    final, owned by B.6, B.7 and B.20.
-4. **Order is fixed:** guard → snapshot → devices → entities → legacy issues → persist phase → platforms
-   → not-continued report. Never move entities before devices (`disabled_by` is derived).
+4. **Order is fixed:** guard → snapshot → entities → devices → legacy issues → persist phase → platforms
+   → not-continued report. Never move a device before its entities: a device that changes config entry
+   makes core remove every entity still on the old entry (owner decision 2026-11-20, `AGENTS.md`;
+   `disabled_by` is still derived correctly entity-first, decision C.3 §1).
 5. **Disable, never remove, the legacy entry during takeover.** Removal happens only in the
    `takeover_finish` fix flow, on user request, after nothing is linked to it.
 6. **Never write to `automations.yaml`, `scripts.yaml` or any user config.** The scan is read-only.
