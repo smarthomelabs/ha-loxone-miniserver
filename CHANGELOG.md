@@ -726,7 +726,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   duplicate it created loses to the moved original - entity and device -
   never the other way round, and each such removal is named on the same
   review. Devices that cannot move (a device with child devices, an identity
-  a child device of the new entry holds) are named there too, not forced. A
+  a child device of the new entry holds) are named there too, not forced -
+  and the entities riding such a device stay on it rather than be re-homed
+  onto a fresh device and orphan the owner's device placement; each refusal
+  is named on the review as well. A
   leftover `platform: loxone` in configuration.yaml raises its own repair.
   And while the old entry is still enabled the takeover refuses to run
   rather than race it for the same Miniserver: setup aborts with a named

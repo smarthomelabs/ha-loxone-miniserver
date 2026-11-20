@@ -664,12 +664,24 @@ async def test_devices_that_cannot_move_stay_and_are_reported(
     assert stuck_parent.identifiers == {(LEGACY_DOMAIN, UUID_DIMMER1)}
     assert _device(hass, "dev-dimmer-2").config_entry_id == entry.entry_id  # its siblings move regardless
     assert _device(hass, "dev-temp").config_entry_id == entry.entry_id
-    # the stuck devices' entities moved anyway: an entity does not need its device to move
+    # a stuck device keeps its entities (review 3): moving them off the staying
+    # device would orphan its area, name_by_user, labels and device automations
+    stuck_entity = _entity(er.async_get(hass), "light.dimmer_1")
+    assert stuck_entity.platform == LEGACY_DOMAIN
+    assert stuck_entity.config_entry_id == "legacy-v5"
+    assert stuck_entity.device_id == "dev-dimmer"  # it never left its device
+    # the uuid is still served, under a new entity_id the review's refusals explain
+    served = er.async_get(hass).async_get_entity_id(Platform.LIGHT, DOMAIN, UUID_DIMMER1)
+    assert served is not None
+    assert served != "light.dimmer_1"
+    # entities whose devices DO move still move
     assert _entity(er.async_get(hass), "sensor.living_room_temperature").platform == DOMAIN
-    assert _entity(er.async_get(hass), "light.dimmer_1").platform == DOMAIN
     # the refusal is reported in the current state and the review, not swallowed
     record = _takeover_data(entry)
-    assert record[TAKEOVER_KEY_NOT_MOVED] == [f"{UUID_DIMMER1}: device has child devices"]
+    assert record[TAKEOVER_KEY_NOT_MOVED] == [
+        f"{UUID_DIMMER1}: device has child devices",
+        f"light.dimmer_1: its device {UUID_DIMMER1} does not move (device has child devices)",
+    ]
     review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
     assert record[TAKEOVER_KEY_NOT_MOVED][0] in (review.translation_placeholders or {})["not_moved"]
 

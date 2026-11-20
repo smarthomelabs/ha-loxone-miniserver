@@ -301,6 +301,44 @@ def _new_identifiers(device: dr.DeviceEntry) -> set[tuple[str, str]]:
     return {(DOMAIN, value) if domain == LEGACY_DOMAIN else (domain, value) for domain, value in device.identifiers}
 
 
+def _device_refusal_reason(dev_reg: dr.DeviceRegistry, device: dr.DeviceEntry, entry: LoxoneConfigEntry) -> str | None:
+    """Why this legacy device cannot move under *entry* (``None``: it can).
+
+    The **entity pass asks the same question before moving anything**
+    (review 3): an entity moved off a device that stays behind is re-homed
+    by the platforms onto a fresh device, orphaning the area, ``name_by_user``,
+    labels and device automations of the device the owner placed. Guards:
+
+    * a device with child devices cannot move [D core,
+      ``device_registry.py:3508, 3577`` - "Can't move device …: it has child
+      devices"]. No Loxone part is a child today (foundation.md §1.2, card
+      step 3b); the refusal is reported, not fought - a re-run after a
+      partial adoption hits the same core guard, which is normal.
+    * a target identifier held by a child device of the new entry blocks the
+      rewrite - a child is found by identifier only through
+      ``async_get_child_device_by_identifier`` (``device_registry.py:2252``),
+      where core's main-device move would raise ``DeviceIdentifierCollisionError``
+      mid-setup.
+    * a fresh colliding device with children is not removed: core would take
+      its children, and their entities, down with it (``device_registry.py:4399``).
+    """
+    if dr.async_entries_for_parent_device(dev_reg, device.id):
+        return "device has child devices"
+    new_ids = _new_identifiers(device)
+    for identifier in new_ids:
+        if dev_reg.async_get_child_device_by_identifier(identifier, entry.entry_id) is not None:
+            return f"identifier {identifier[1]} is held by a child device of the new entry"
+    claimed = [
+        existing
+        for identifier in new_ids
+        if (existing := dev_reg.async_get_device_by_identifier(identifier, config_entry_id=entry.entry_id)) is not None
+    ]
+    for fresh in {c.id: c for c in claimed}.values():  # DeviceEntry is unhashable (a set field)
+        if dr.async_entries_for_parent_device(dev_reg, fresh.id):
+            return "the colliding fresh device has child devices"
+    return None
+
+
 def _adopt_device(
     dev_reg: dr.DeviceRegistry,
     ent_reg: er.EntityRegistry,
@@ -310,45 +348,27 @@ def _adopt_device(
 ) -> None:
     """Move one legacy device under *entry* (card step 4); raise :class:`DeviceMoveError` if it cannot.
 
-    Its entities are already under *entry* (they move first - module docstring),
-    so core's device-move cleanup finds none left under the legacy entry to
-    delete; the collision branch is the **legacy device wins** rule (K-12):
-    the fresh device's entities are re-pointed onto the legacy device, the fresh
-    device is removed, and only then is the legacy record rewritten - removing
-    the legacy device instead would drop its device id, area, ``name_by_user``,
-    labels and device automations (``storage-layout.md`` §4). The removal is
-    named: a collision is a ``takeover_review`` finding, never a silent event.
+    Its entities are already under *entry* (they move first - module docstring)
+    and none was refused behind it (the entity pass consulted
+    :func:`_device_refusal_reason` first), so core's device-move cleanup finds
+    nothing left under the legacy entry to delete; the collision branch is the
+    **legacy device wins** rule (K-12): the fresh device's entities are
+    re-pointed onto the legacy device, the fresh device is removed, and only
+    then is the legacy record rewritten - removing the legacy device instead
+    would drop its device id, area, ``name_by_user``, labels and device
+    automations (``storage-layout.md`` §4). The removal is named: a collision
+    is a ``takeover_review`` finding, never a silent event.
     """
-    if dr.async_entries_for_parent_device(dev_reg, device.id):
-        # [D core] "Can't move device …: it has child devices"
-        # (device_registry.py:3508, 3577). No Loxone part is a child today
-        # (foundation.md §1.2, card step 3b); the refusal is reported, not
-        # fought — a re-run after a partial adoption hits it the same way.
-        msg = "device has child devices"
-        raise DeviceMoveError(msg)
+    reason = _device_refusal_reason(dev_reg, device, entry)
+    if reason is not None:
+        raise DeviceMoveError(reason)
     new_ids = _new_identifiers(device)
-    for identifier in new_ids:
-        # [D core] a child device is found by identifier only through
-        # async_get_child_device_by_identifier (device_registry.py:2252 in
-        # 2026.11.0); one holding a new identifier inside *entry*'s entry
-        # blocks the rewrite, where core's main-device move would raise
-        # DeviceIdentifierCollisionError mid-setup.
-        if dev_reg.async_get_child_device_by_identifier(identifier, entry.entry_id) is not None:
-            msg = f"identifier {identifier[1]} is held by a child device of the new entry"
-            raise DeviceMoveError(msg)
     claimed = [
         existing
         for identifier in new_ids
         if (existing := dev_reg.async_get_device_by_identifier(identifier, config_entry_id=entry.entry_id)) is not None
     ]
-    fresh_by_id = {fresh.id: fresh for fresh in claimed}  # DeviceEntry is unhashable (a set field)
-    for fresh in fresh_by_id.values():  # one fresh device claiming several of these ids is handled once
-        if dr.async_entries_for_parent_device(dev_reg, fresh.id):
-            # Core would take the fresh device's children down with it, and
-            # their entities with those (device_registry.py:4399) - refuse
-            # rather than destroy, same rule as the legacy device above.
-            msg = "the colliding fresh device has child devices"
-            raise DeviceMoveError(msg)
+    for fresh in {c.id: c for c in claimed}.values():  # one fresh device claiming several ids is handled once
         for entity in er.async_entries_for_device(ent_reg, fresh.id, include_disabled_entities=True):
             ent_reg.async_update_entity(entity.entity_id, device_id=device.id)
         collisions.append(f"{_device_label(fresh)}: fresh device removed, the taken-over device continued in its place")
@@ -504,18 +524,31 @@ def _not_continued_reason(entity: er.RegistryEntry, planned: Mapping[str, frozen
 
 
 def _move_entities(
-    ent_reg: er.EntityRegistry, entry: LoxoneConfigEntry, old_id: str, result: AdoptionResult
+    ent_reg: er.EntityRegistry,
+    entry: LoxoneConfigEntry,
+    old_id: str,
+    result: AdoptionResult,
+    staying: Mapping[str, tuple[str, str]],
 ) -> set[str]:
     """Move every legacy-platform entity of *old_id* under *entry* (card step 4, entities first).
 
     Every move is pre-checked against the new platform (core checks a move
     against the old one only); a record another config entry owns is refused
-    and reported, never deleted through. Returns the device ids still carrying
-    a refused record - devices that must not move (see :func:`_move_devices`).
+    and reported, never deleted through. An entity whose device stays behind
+    (``staying``: device id -> (label, reason), from
+    :func:`_device_refusal_reason`) stays with it - a moved entity riding a
+    staying device would be re-homed by the platforms onto a fresh device and
+    orphan the owner's device customisation (review 3). Returns the device ids
+    still carrying a refused record - devices that must not move either way
+    (see :func:`_move_devices`).
     """
     refused_device_ids: set[str] = set()
     for entity in er.async_entries_for_config_entry(ent_reg, old_id):
         if entity.platform != LEGACY_DOMAIN:
+            continue
+        if entity.device_id is not None and entity.device_id in staying:
+            label, reason = staying[entity.device_id]
+            result.entities_not_moved.append(f"{entity.entity_id}: its device {label} does not move ({reason})")
             continue
         try:
             _adopt_entity(ent_reg, entity, entry, result.collisions)
@@ -535,6 +568,7 @@ def _move_devices(  # noqa: PLR0913 - both registries and the result travel toge
     old_id: str,
     result: AdoptionResult,
     refused_device_ids: set[str],
+    staying: Mapping[str, tuple[str, str]],
 ) -> None:
     """Move every legacy device under *entry* (card step 4, after the entities).
 
@@ -545,6 +579,8 @@ def _move_devices(  # noqa: PLR0913 - both registries and the result travel toge
     its record and is reported, the same way a device with children stays.
     """
     for device in dr.async_entries_for_config_entry(dev_reg, old_id):
+        if device.id in staying:
+            continue  # already reported, with its entities, by the caller's pre-pass
         if device.id in refused_device_ids:
             result.devices_not_moved.append(
                 f"{_device_label(device)}: it still carries entity records that could not move"
@@ -649,12 +685,26 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     # Step 2: the snapshot, once (storage-layout.md §4: never overwritten).
     await async_write_snapshot_once(hass, old_id, collect_records(ent_reg, dev_reg, old_id))
 
+    # Which legacy devices cannot move at all, decided **before** the entity
+    # pass: their entities stay with them (review 3). The predicate is
+    # registry-deterministic here, so the later move attempts reach the same
+    # verdicts.
+    staying = {
+        device.id: (_device_label(device), reason)
+        for device in dr.async_entries_for_config_entry(dev_reg, old_id)
+        if (reason := _device_refusal_reason(dev_reg, device, entry)) is not None
+    }
+    for device in dr.async_entries_for_config_entry(dev_reg, old_id):
+        if device.id in staying:
+            label, reason = staying[device.id]
+            result.devices_not_moved.append(f"{label}: {reason}")
+
     # Step 3 before step 4: entities first (module docstring: the device move
     # would delete the records still under the legacy entry). No Loxone part
     # is adopted as a child today, so no child is created here (I-D1 ruling;
     # foundation.md §1.2).
-    refused_device_ids = _move_entities(ent_reg, entry, old_id, result)
-    _move_devices(dev_reg, ent_reg, entry, old_id, result, refused_device_ids)
+    refused_device_ids = _move_entities(ent_reg, entry, old_id, result, staying)
+    _move_devices(dev_reg, ent_reg, entry, old_id, result, refused_device_ids, staying)
 
     # Step 5: seed the area bookkeeping (foundation.md §1.4, storage-layout.md
     # §4 "seed the area bookkeeping") so the area pass, the stale bookkeeping
