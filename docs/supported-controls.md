@@ -51,7 +51,7 @@ ignored silently.
 | `PoolDaytimer` | climate | (none in 1.0) | 0.1.0 | - | - | - |
 | `PowerUnit` | sensor | `output_power`, `charge_power_1`, `charge_power_2`, `charge_power_3`, `charge_power_4`, `charge_power_5`, `charge_power_6`, `charge_power_7`, `battery`, `supply_time_remaining` | 0.1.0 | - | - | - |
 | `PresenceDetector` | binary_sensor, sensor | (main entity), `illuminance`, `noise` | 0.1.0 | - | - | - |
-| `Pushbutton` | button, event | (main entity), `press` | 0.1.0 | - | - | - |
+| `Pushbutton` | button, event, scene | (main entity), `press` | 0.1.0 | `D` | `LC-B.7-1` | `type 511 only; activation sends pulse` |
 | `Radio` | select | (main entity) | 0.1.0 | - | - | - |
 | `Slider` | number | (main entity) | 0.1.0 | - | - | - |
 | `SmokeAlarm` | binary_sensor, button | `smoke_alarm`, `cause_smoke`, `cause_water`, `cause_temperature`, `cause_arc_fault`, `mute_smoke_alarm`, `confirm_smoke_alarm` | 0.1.0 | - | - | - |
