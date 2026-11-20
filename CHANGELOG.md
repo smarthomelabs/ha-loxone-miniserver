@@ -677,6 +677,32 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   v4, the stamped v5 shape, and the smartmacherei distribution, which is
   refused with a clear reason for now - and their credentials and serial are
   handed to the flow without ever copying the old session token.
+- The takeover itself now has its flow steps (WP-C.2); moving the entities
+  and devices follows. Adding the integration offers a second path beside the
+  plain setup: pick a stored legacy entry by its title, address and writer,
+  and confirm on a summary that says what the takeover will do. The copied
+  password is tried against the Miniserver before anything changes, and a
+  refused one lands on a credentials form rather than an error: it pre-fills
+  the user name but never the password, and leaving that field empty keeps
+  the password in use so far - as long as the address is the stored one,
+  after a corrected address the password must be typed again. A Miniserver
+  that answers with another serial than the legacy entry's is refused as a
+  different Miniserver, nothing taken over. On a connection error the form
+  also offers the address, so a moved Miniserver is correctable right there.
+  The new entry is created from the credentials alone - the old session token
+  is never copied - and the useful legacy options (circuit lights, mood
+  scenes, the alarm code format) carry over with their stored values. The
+  smartmacherei distribution and legacy shapes this takeover does not know
+  are refused with their reason named. When an entry already covers this
+  Miniserver the flow offers to merge into it instead of creating a
+  duplicate - also when that entry appears while the confirm form stands
+  open, such as its own discovery card confirmed first: the takeover is
+  recorded on the existing entry, the legacy entry is disabled and Home
+  Assistant is asked to reload the existing one. The legacy entry is only
+  disabled once the last check has passed, anything failing after that
+  restores it - one the user had disabled themselves stays disabled - and a
+  form whose stored entry was deleted while it stood open aborts with
+  nothing done.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even

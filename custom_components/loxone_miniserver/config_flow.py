@@ -45,6 +45,7 @@ from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from aioloxone.transport import DialTarget, HttpApi, MiniserverClient, parse_url
 from homeassistant import data_entry_flow
 from homeassistant.config_entries import (
+    SOURCE_INTEGRATION_DISCOVERY,
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
     SOURCE_USER,
@@ -110,6 +111,13 @@ PROBE_UNPARSABLE: Final = "probe-reply-unparsable"
 
 #: The abort for a Miniserver whose probe answer carries no usable serial.
 NO_SERIAL: Final = "no_serial"
+
+#: Sources that win over a pending card for the same Miniserver instead of
+#: yielding ``already_in_progress``: a typed form or an open bridge takeover
+#: card is the user's deliberate act, and creating the entry ends that card.
+#: A second discovery card of the same kind still de-duplicates on its own
+#: unique id (``core:homeassistant/helpers/discovery_flow.py:38-82``).
+_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER, SOURCE_INTEGRATION_DISCOVERY)
 
 #: Authentication refusals, the specific classes before their parent.
 _AUTH_ERROR_KEYS: Final[tuple[tuple[type[LoxoneError], str], ...]] = (
@@ -346,10 +354,13 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             return
         known = self._entry_with_serial(serial)
         updates = _host_updates(known, discovered_host) if known is not None and discovered_host else None
-        # A manual add wins over a pending discovery card for the same Miniserver:
-        # creating the entry ends that card, so the user's typed form is not lost.
+        # A manual add or the bridge's takeover card wins over a pending
+        # discovery card for the same Miniserver: creating the entry ends that
+        # card, so the user's typed form or open takeover is not lost (R8 §2.6
+        # raises the bridge card precisely while a DHCP card may stand).
         await self.async_set_unique_id(
-            serial if known is None else known.unique_id, raise_on_progress=self.source != SOURCE_USER
+            serial if known is None else known.unique_id,
+            raise_on_progress=self.source not in _SOURCES_WINNING_OVER_PROGRESS,
         )
         self._abort_if_unique_id_configured(updates=updates)
 

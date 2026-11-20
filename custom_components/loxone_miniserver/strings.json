@@ -2,10 +2,14 @@
   "config": {
     "abort": {
       "already_configured": "This Miniserver is already configured.",
+      "legacy_entry_loaded_elsewhere": "This old Loxone configuration is already recorded as taken over by another Loxone Miniserver entry. Nothing was changed.",
+      "legacy_entry_missing": "There is no old Loxone configuration to take over: it was removed while this flow was open, or the request did not name a stored one. Nothing was changed.",
       "no_serial": "The device did not report a serial number, so it cannot be added as a Miniserver.",
       "not_loxone_miniserver": "The discovered Loxone device is not a Miniserver.",
       "smartmacherei_not_supported": "This Loxone configuration comes from the smartmacherei distribution, which groups its entities by hardware instead of by control. Taking it over is not supported yet. Set the Miniserver up as a new Loxone Miniserver entry instead; a takeover for this distribution may come in a later version.",
-      "unique_id_mismatch": "A different Miniserver answered. Use the address of the Miniserver this entry belongs to."
+      "takeover_merged": "The takeover was recorded on the Loxone Miniserver entry that already owns this Miniserver, and Home Assistant was asked to reload that entry; the old configuration was disabled, not removed. No second entry was created.",
+      "unique_id_mismatch": "A different Miniserver answered. Use the address of the Miniserver this entry belongs to.",
+      "unknown_variant_not_supported": "This Loxone configuration was written by a version or distribution this takeover does not know. Nothing was taken over and nothing was changed. Set the Miniserver up as a new Loxone Miniserver entry instead; support for this shape may come in a later version."
     },
     "config_subentries": {
       "value_link": {
@@ -59,9 +63,11 @@
     },
     "error": {
       "cannot_connect": "Could not connect to the Miniserver. Check the host, the port and the HTTPS setting, and that the Miniserver is running.",
+      "different_miniserver": "{host} answered as a different Miniserver than the one the old configuration was for. Correct the address or choose another configuration; nothing was taken over.",
       "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
       "invalid_auth": "The Miniserver refused the user name or password. User names are case-sensitive.",
       "invalid_host": "This is not a valid host name or IP address.",
+      "password_required": "You changed the address, so type the password again: the password the old configuration stored is never sent to an address you typed.",
       "unknown": "Unexpected error. The Home Assistant log has the details.",
       "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
       "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."
@@ -125,6 +131,40 @@
         },
         "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
         "title": "Connect to a Loxone Miniserver"
+      },
+      "takeover_confirm": {
+        "description": "Home Assistant has logged in to {host} with the stored credentials to confirm them and will now create a new Loxone Miniserver entry. The old configuration ({variant}) is disabled, not removed; its {entities} entities on {devices} devices stay registered in the meantime. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}.",
+        "title": "Take over {title}"
+      },
+      "takeover_credentials": {
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "username": "Username"
+        },
+        "data_description": {
+          "host": "Only shown when the Miniserver could not be reached: the address the new entry should use.",
+          "password": "The password of that Miniserver user. Leave empty to keep the password in use so far: what the old configuration stored, unless you replaced it in this flow. After you change the address, typing it is required - the stored password is never sent to an address you typed.",
+          "port": "Only shown when the Miniserver could not be reached: the port the new entry should use.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+        },
+        "description": "Home Assistant could not use the settings the old configuration ({title}) stored for {host}: it could not reach that address or the Miniserver refused the sign-in - the error above says which. Confirm or correct the values below. The password field starts empty and never shows the stored password; leaving it empty keeps the password in use so far, but after you change the address the password must be typed again.",
+        "title": "Check the credentials"
+      },
+      "takeover_merge": {
+        "description": "A Loxone Miniserver entry for this Miniserver already exists: {entry_title}. Continuing does not create a second entry: it records this takeover on that entry, disables the old configuration ({variant} at {host}, {entities} entities on {devices} devices) without removing it, and reloads the entry. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}.",
+        "title": "Merge into the existing entry"
+      },
+      "takeover_select": {
+        "data": {
+          "legacy_entry": "Existing configuration"
+        },
+        "data_description": {
+          "legacy_entry": "Each choice shows the stored title, the address and the distribution that wrote the configuration. One that another entry already took over says so on its label: choosing it ends this flow with nothing changed."
+        },
+        "description": "Choose the existing Loxone configuration to take over. Home Assistant reads the address, user name and password stored by the old integration; it never copies the old session token.",
+        "title": "Take over an existing Loxone configuration"
       },
       "user": {
         "data": {
