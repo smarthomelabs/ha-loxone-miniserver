@@ -9,8 +9,8 @@ house reported on 2026-11-20, whose details `LC-I.F9-5` records as "the features
 — "Full Handler" carries each documented one as ``true``, and "Flagged Handler" carries the
 flags without the states.
 
-The rule is the one `LC-I.F9-5` left open and the owner decided on 2026-11-20: an optional
-ventilation entity is built only when the library says the block has that feature. The mapping
+The rule `LC-I.F9-5` asked for and WP-LF.2 applied: an optional ventilation entity is
+built only when the library says the block has that feature. The mapping
 is the library's, never an invented one — ``aioloxone/docs/spec/controls/ventilation.md``
 §States: "Details: ``hasPresence``, ``hasAbsenceMin/Max``, ``hasPresenceMin/Max``,
 ``hasHumidityMax``, ``hasIndorHumidity`` — accept the documented misspelling **and** a

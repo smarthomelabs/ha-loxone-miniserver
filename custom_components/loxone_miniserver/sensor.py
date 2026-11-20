@@ -592,8 +592,8 @@ def _advertises(capability: Callable[[VentilationDetails], bool]) -> Callable[[C
     answers them (:attr:`aioloxone.controls.climate.Ventilation.typed_details` →
     :class:`~aioloxone.controls.climate.VentilationDetails`, default *not advertised* when a
     block's ``details`` names none). A row that names no capability is not gated by one: only the
-    documented detail of the feature the row reads suppresses it (``LC-I.F9-5``, owner decision
-    2026-11-20 — a card for a feature the block lacks reads as a reading of 0, not as absence).
+    documented detail of the feature the row reads suppresses it (``LC-I.F9-5``: a card for a
+    feature the block lacks reads as a reading of 0, not as absence).
     """
 
     def predicate(control: Control) -> bool:

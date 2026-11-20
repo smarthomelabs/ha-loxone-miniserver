@@ -353,8 +353,8 @@ def _reports_presence(control: Control) -> bool:
     the library's parse answers it (:attr:`~aioloxone.controls.climate.Ventilation.typed_details`
     → :attr:`~aioloxone.controls.climate.VentilationDetails.has_presence`, default *not
     advertised*). Without it the state is no feature of the block, and the card the row would
-    build is always off — the reading ``LC-I.F9-5`` reported from the owner's house and the owner
-    decided against on 2026-11-20.
+    build is always off — the reading ``LC-I.F9-5`` reported from the owner's house on
+    2026-11-20.
     """
     ventilation = cast("Ventilation", control)
     return bool(ventilation.states.get(_PRESENCE)) and ventilation.typed_details.has_presence
