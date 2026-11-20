@@ -275,9 +275,11 @@ library accepts an array or an id→name mapping and preserves order —
   renumbers moods and `learn`/`delete` edit the list, so a cached id→name map
   goes stale on a config change and the structure-changed re-fetch is the
   refresh (aioloxone `controls/lighting.md` §Mood ids are text tokens).
-  [I] whether `activeMoods` arrives in activation order or mood-list order
-  decides which of two simultaneously-active moods the dropdown shows →
-  `LC-F.8-2`.
+  `activeMoods` arrives in **activation order**, so the rule above shows the
+  mood switched on **first**: `changeTo/1` then `addMood/777` produced
+  `[1, 777]` and the reverse produced `[777, 1]`; while two moods are mixed
+  `activeMoodsNum` is `-1`, so it is not a usable mood count
+  [O `LC-I.F8-2`, owner's house, 2026-11-20].
 * Turning the controller off sends `changeTo/0` — the off mood token `"0"`
   (§2) [D] p. 97.
 * A plain turn-on with no effect and no brightness is **not documented** as a
@@ -304,7 +306,7 @@ properties, never attributes.
 |---|---|---|
 | Off moods other than token `"0"`, manual mode, plain turn-on | [I] | `F#29` |
 | Whether firmware 17 streams mood ids as `ID…` tokens or bare numbers (changes only which vectors pin, never a rule) | [I] | `LC-F.12-3` (library-owned) |
-| `activeMoods` ordering when several moods are active (which one the effect shows) | [I] | `LC-F.8-2` |
+| `activeMoods` ordering when several moods are active (which one the effect shows) | [O] settled 2026-11-20: activation order, the effect names the mood switched on first (§6) | `LC-I.F8-2` |
 | Controller `BRIGHTNESS`: does writing `{pos}` at `details.masterValue` dim the whole controller | [I] | `LC-F.8-1` |
 | Colour-temperature defaults, integer picker types | [I] | `F#13` |
 | Tunable-white plain turn-on and the `TWMin`/`TWMax` pair on hardware | [I] | `F#30` |
