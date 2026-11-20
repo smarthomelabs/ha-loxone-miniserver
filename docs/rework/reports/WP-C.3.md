@@ -285,3 +285,21 @@ Nothing below was changed by the agent; each file named is owner-owned.
 4. **`docs/integration.md`**'s takeover line stays `TODO (WP-C.2/C.4)`; the
    migration-guide package owns it. The `takeover_finish`/YAML issue
    lifecycle and the review display of reason keys belong to C.4/C.5.
+
+## Owner decisions and integrator fixes at merge
+
+Owner decisions (2026-11-20):
+
+- **Order:** entities first, then devices. AGENTS.md's takeover contract, the takeover skill's algorithm and a dated note in research R8 say so on main since `714f9a7`; the skill's hard rule 4 is amended in the same spirit at this merge.
+- **Domain change** (a legacy record whose new row is another domain under the same unique id, e.g. a legacy `fan` that was really a temperature → new `sensor`): accepted as built — moved, reported as `domain_change` with the serving entity named; its state history does not continue (a `fan` never had long-term statistics). A §3a row saying so is a spec-owner follow-up.
+
+Review round 3 (`~/github/wt/C.3/C.3-review-r2.md`, MERGE-WITH-FIXES), fixed by the integrator:
+
+| Item | Change |
+|---|---|
+| r2-6 | `takeover_conflict` texts name a **unique id**, not an entity id; `takeover_review` no longer claims every entity kept its history (domain changes and refused records do not). |
+| r2-7 | `adopt.py`'s docstring describes the entity-first order as the owner's decision on main, not as a pending request. |
+| r2-5 | The customisation test's comment no longer claims `entity_category` is compared. |
+| r2-2 (docstring) | `stale.takeover_review_open` no longer says no review issue exists after the move; the phase keeps the gate closed until `done`. |
+
+Open, carried to later packages: **r2-1** (must be fixed when WP-B.7 merges and before C.3 runs on the owner's house: the "not continued" report runs before the first mood list, so adopted mood scenes would be listed as `no_plan_row`; B.7 exports one predicate `_async_finish` uses to treat a mood scene as served or option-disabled), r2-2 (a test for the gate's phase check; the crash-then-manual-removal path), r2-3 (an owner-disabled record of a switched-off row is deleted after the review closes without being listed — C.4/C.5), r2-4 (refused records are not retried after `done`; comment at `adopt.py:747` and the review text overstate it — C.4).

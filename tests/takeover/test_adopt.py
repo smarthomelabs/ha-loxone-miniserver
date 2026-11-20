@@ -503,7 +503,7 @@ async def test_the_owner_customisation_survives_the_move(
     assert YAML_ENTITY_ID not in {item["entity_id"] for item in snapshot["entities"]}
 
     # Review 7, the card's "every field unchanged" assertion: clearing icon,
-    # categories, entity_category or device labels in the move fails here.
+    # categories or device labels in the move fails here (`entity_category` is not compared).
     _assert_moved_records_match_snapshot(hass, entry.entry_id, snapshot)
 
 

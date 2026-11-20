@@ -3,8 +3,8 @@
 Called by ``entry.py`` after ``session.connect()`` and **before** the platforms
 are forwarded (R8 §2.3 "Adoption", ``foundation.md`` §3 setup order), and again
 after forwarding for the "not continued" report. The step order is fixed
-(skill takeover-migration hard rule 4 — it and R8 §2.2 still write devices
-first; the entity/device swap is deviation 1, decision
+(AGENTS.md takeover contract and the takeover-migration skill, entity-first
+since main 714f9a7 — owner decision of 2026-11-20 on decision
 ``C.3-adoption-order-and-conflicts.md`` §1): guard → snapshot → entities →
 devices → areas → YAML scan → persist; platforms; not-continued report →
 phase done.
@@ -16,11 +16,10 @@ Rules this module owns, each with its witness:
   belong to the project, the serial to the hardware, so a serial prefix would
   orphan every entity on a hardware swap. The move passes ``new_unique_id``
   only when it actually differs, which under decision A is never.
-* **Entities before devices** - the order R8 §2.2 and the
-  ``takeover-migration`` skill rule 4 wrote as "devices first", reversed on
-  evidence (report WP-C.3, deviation 1, decision
-  ``C.3-adoption-order-and-conflicts.md`` §1; the owner amends rule 4 and the
-  AGENTS.md contract - see report WP-C.3 "Owner requests"): Home Assistant's
+* **Entities before devices** - the order R8 §2.2 first wrote as "devices
+  first", reversed on evidence (report WP-C.3, deviation 1, decision
+  ``C.3-adoption-order-and-conflicts.md`` §1; AGENTS.md, the skill and R8
+  carry the owner's entity-first decision since main 714f9a7): Home Assistant's
   own device-update
   handler removes every entity that still carries the device's **old** config
   entry when the device moves

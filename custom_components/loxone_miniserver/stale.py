@@ -122,9 +122,10 @@ def takeover_review_open(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
 
     * the takeover has not reached ``done`` - after the confirm step the
       record's phase is ``pending``, after the move it is ``adopted`` with
-      the records already under the new entry and no issue written yet, so a
-      sweep running before that first report must treat adoption as an open
-      review (review 1: the option sweep of ``platform_setup`` runs exactly
+      the records already under the new entry (the review issue may already
+      exist; the phase alone keeps the gate closed until ``done``), so a sweep
+      running before the first report must treat adoption as an open review
+      (review 1: the option sweep of ``platform_setup`` runs exactly
       there, between the adoption and the forward);
     * the ``takeover_review`` issue itself is still there. "Resolved" is its
       absence: C.5 removes it when the review list is empty, and Home
