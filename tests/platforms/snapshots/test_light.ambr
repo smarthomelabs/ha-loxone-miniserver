@@ -349,7 +349,7 @@
         'Bright',
       ]),
       <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
-        <ColorMode.ONOFF: 'onoff'>,
+        <ColorMode.BRIGHTNESS: 'brightness'>,
       ]),
     }),
     'config_entry_id': <ANY>,
@@ -385,8 +385,9 @@
 # name: test_every_light_entity[light.living_room_kitchen-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: 0,
       'category': 'Lighting',
-      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: <ColorMode.ONOFF: 'onoff'>,
+      <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: <ColorMode.BRIGHTNESS: 'brightness'>,
       'device_type': 'LightControllerV2',
       <LightEntityStateAttribute.EFFECT: 'effect'>: 'Cosy',
       <LightEntityCapabilityAttribute.EFFECT_LIST: 'effect_list'>: list([
@@ -398,7 +399,7 @@
       'room': 'Living Room',
       'state_uuid': '00000000-0000-0000-000000000000c002',
       <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
-        <ColorMode.ONOFF: 'onoff'>,
+        <ColorMode.BRIGHTNESS: 'brightness'>,
       ]),
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 4>,
       'uuid': '00000000-0000-0000-000000000000c001',
@@ -918,7 +919,7 @@
         'Bright',
       ]),
       <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
-        <ColorMode.ONOFF: 'onoff'>,
+        <ColorMode.BRIGHTNESS: 'brightness'>,
       ]),
     }),
     'config_entry_id': <ANY>,
@@ -954,6 +955,7 @@
 # name: test_every_light_entity[light.living_room_study-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
+      <LightEntityStateAttribute.BRIGHTNESS: 'brightness'>: None,
       'category': 'Lighting',
       <LightEntityStateAttribute.COLOR_MODE: 'color_mode'>: None,
       'device_type': 'LightControllerV2',
@@ -967,7 +969,7 @@
       'room': 'Living Room',
       'state_uuid': '00000000-0000-0000-000000000000c602',
       <LightEntityCapabilityAttribute.SUPPORTED_COLOR_MODES: 'supported_color_modes'>: list([
-        <ColorMode.ONOFF: 'onoff'>,
+        <ColorMode.BRIGHTNESS: 'brightness'>,
       ]),
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <LightEntityFeature: 4>,
       'uuid': '00000000-0000-0000-000000000000c601',

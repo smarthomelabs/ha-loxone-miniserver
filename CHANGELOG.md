@@ -58,9 +58,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   *unknown* rather than *off* until the Miniserver reports any of them. Its
   moods are the light's effects, under the names given in Loxone Config;
   choosing one plays that mood, turning the light off plays the off mood, and
-  a plain turn-on plays the "all on" mood when the controller has one. The
-  controller is an on/off light until a live check shows that its master
-  brightness dims the whole room (`LC-I.F8-1`). Dimmers, EIB dimmers and the
+  a plain turn-on plays the "all on" mood when the controller has one. A
+  controller with a master brightness is a brightness light: the live check
+  showed that a write at the controller's master dims the whole room
+  (`LC-I.F8-1`, 2026-11-20), so it reads its brightness from the master and
+  sends a brightness to the master's own address; a controller without one
+  stays on/off. Dimmers, EIB dimmers and the
   circuits of a controller (only when the circuit option is on, on the
   controller's own device) follow the dimmer's own minimum and maximum, so a
   low brightness never turns the light off; colour circuits offer colour and

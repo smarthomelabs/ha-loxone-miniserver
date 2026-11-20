@@ -99,10 +99,13 @@ EIB_DIMMER_TYPE: Final = "EIBDimmer"
 SWITCH_TYPE: Final = "Switch"
 
 #: ``LC-I.F8-1`` (``light.md`` §1.1): whether a ``{pos}`` write at ``details.masterValue``
-#: dims the whole controller. **Open** - so the controller light ships ``ONOFF``.
-#: When the check passes, this one flag opens ``BRIGHTNESS``: read from the master's
-#: ``position``, written to the master's own address (:meth:`LoxoneControllerLight._master_command`).
-CONTROLLER_BRIGHTNESS_VERIFIED = False
+#: dims the whole controller. **Passed 2026-11-20** at the owner's house: every lit
+#: circuit followed the master and dark circuits stayed 0, so this one flag opens
+#: ``BRIGHTNESS`` on controllers whose ``masterValue`` names a dimmer: read from the
+#: master's ``position``, written to the master's own address
+#: (:meth:`LoxoneControllerLight._master_command`). Flipping it back is an owner
+#: decision, not a fix - the check's result is recorded in ``LIVE-CHECKS.md``.
+CONTROLLER_BRIGHTNESS_VERIFIED = True
 
 #: Home Assistant's brightness scale and the Loxone percent scale.
 _FULL_BRIGHTNESS: Final = 255

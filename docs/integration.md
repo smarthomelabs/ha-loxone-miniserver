@@ -111,7 +111,7 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 
 | Platform | Supported |
 |---|---|
-| light | Lighting controllers (`LightControllerV2`: on/off, moods as effects), dimmers (`Dimmer`, `EIBDimmer`: brightness), the circuits of a lighting controller when the circuit option is on (dimmers, switches, colour pickers with colour and colour temperature), and scene lights (`LightsceneRGB`: on/off). |
+| light | Lighting controllers (`LightControllerV2`: on/off, brightness through the controller's master when it has one, moods as effects), dimmers (`Dimmer`, `EIBDimmer`: brightness), the circuits of a lighting controller when the circuit option is on (dimmers, switches, colour pickers with colour and colour temperature), and scene lights (`LightsceneRGB`: on/off). |
 | scene | TODO (WP-B.7) |
 | cover | Blinds, shutters and curtains (`Jalousie`: position, slats on blinds only, open/close/stop), gates and garage doors (`Gate`: open/close/stop; the position is shown but cannot be set until a live check confirms the gate's position command), and motorised windows (`Window`: position, open/close/stop). |
 | climate | Room controllers (`IRoomControllerV2`: the modes its configuration allows, *heat* and *cool* shown but not yet settable, the controller's timer modes and *Schedule* as presets, target temperature and the comfort range; the economy and building-protection temperatures are shown but not yet settable), the legacy room controller (`IRoomController`: shown read-only until a live check confirms its commands) and air-conditioning units (`AcControl`: power, the modes it publishes, target temperature, fan speed and airflow when the unit publishes those lists). *Auto* switches to the automatic mode chosen in the options. |
