@@ -29,7 +29,7 @@ from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import scene, unique_ids
 from custom_components.loxone_miniserver.const import CONF_EXCLUDED, CONF_GENERATE_SCENES, DOMAIN
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNKNOWN, Platform
+from homeassistant.const import MATCH_ALL, STATE_UNKNOWN, Platform
 from homeassistant.core import Event
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
@@ -297,23 +297,24 @@ async def test_activating_a_mood_scene_sends_the_command_and_fires_nothing_of_ou
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """``scene.turn_on`` sends ``changeTo/{moodId}`` at the controller uuid; our own bus stays silent (§3)."""
+    """``scene.turn_on`` sends ``changeTo/{moodId}`` at the controller uuid; our own bus stays silent (§3).
+
+    The listener is ``MATCH_ALL`` filtered to ``loxone*``/domain event types
+    (review 1, finding 4): a fire under any name of ours is heard, not only
+    under hand-picked ones.
+    """
     await _set_up(hass, mock_config_entry, setup_integration)
     seen: list[Event] = []
 
     def record(event: Event) -> None:
-        seen.append(event)
+        if str(event.event_type).startswith(("loxone", DOMAIN)):  # the MATCH_ALL listener hears every type
+            seen.append(event)
 
-    unsubscribes = [
-        hass.bus.async_listen("loxone_scene", record),
-        hass.bus.async_listen("loxone_miniserver_scene", record),
-        hass.bus.async_listen("scene_activated", record),
-    ]
+    unsubscribe = hass.bus.async_listen(MATCH_ALL, record)
     try:
         await _activate(hass, f"{KITCHEN}-3")
     finally:
-        for unsub in unsubscribes:
-            unsub()
+        unsubscribe()
 
     assert f"{KITCHEN}/changeTo/3" in _writes(loxone_harness)
     assert seen == []
