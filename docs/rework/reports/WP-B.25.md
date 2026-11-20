@@ -4,7 +4,7 @@
 |---|---|
 | Branch | `wp/B.25-dynamic-stale-devices` |
 | Base | `cc5a118` (`main` moved under the run with the WP-B.28 merge; all work was re-anchored and verified against it — the base already wired `dynamic.async_watch_structure` in `entry.py` and `devices.async_setup_control_devices`) |
-| Commits (`git log --oneline main..`) | round 1: `3e6c756 feat(dynamic): …`, `0eed682 docs(rework): …`; review round 2: `9a77369`, `3979dc9`, `a702691`, `a2cacd5`, `3ec4091`, `f85516c`, `d843417` and this report — see the round-2 section (the branch sits on merge-base `cc5a118`; `main` itself has moved to `2d77f24`, WP-C.1) |
+| Commits (`git log --oneline main..`) | round 1: `3e6c756 feat(dynamic): …`, `0eed682 docs(rework): …`; review round 2: `9a77369`, `3979dc9`, `a702691`, `a2cacd5`, `3ec4091`, `f85516c`, `d843417` + report `e82080a`; review round 3: `8e9e917`, `3b5444c`, `5da073b` + this report — see the round sections (the branch sits on merge-base `cc5a118`; `main` itself has moved to `2d77f24`, WP-C.1) |
 | Status | done; gates green on the final tree, incl. the HA 2026.11.0 floor row |
 
 ## 1. What changed (one line per file)
@@ -200,5 +200,52 @@ time on the clean tree:
 | `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
 | `uv run --frozen prek run --all-files` | all 18 hooks `Passed` |
 | `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK: aioloxone resolves to …/wt/B.25/aioloxone at b9b5ac2… == …@main` / `1464 passed, 10 skipped, 8 warnings in 232.54s (0:03:52)` |
+| HA 2026.9 row | skipped: below floor |
+| `docker run … ghcr.io/home-assistant/hassfest` | skipped: Docker not running — CI covers |
+
+## Review round 3 (review of `e82080a`, MERGE-WITH-FIXES → all 3 findings fixed)
+
+| # | Change | Commit | Real failing line with the defect reintroduced |
+|---|---|---|---|
+| 1 MEDIUM | Reload trigger extended: `_extras_signature(structure)` = `(weather_server is not None, "notifications" in global_states.states, frozenset(contact uuids of monitored_contacts), frozenset(MessageCenter uuid_action with changed_state_uuid))`; a settled pass reloads once when it differs between baseline and new structure. New test `test_a_deployed_structure_section_lands_exactly_what_a_reload_builds` [weatherServer / notifications] on every real platform: the section deploys live, the watch object is replaced (reload), live == reload, and the built row is present (`…-loxone_weather` / the notifications uuid). Proof: revert of the diff (no signature comparison) | `8e9e917` | `E AssertionError: assert _Watch(baseline=Structure(last_modified='2026-05-01 00:00:01', …)) is not _Watch(…)` — in both parametrisations (`[weatherServer]`, `[notifications]`) |
+| 2 LOW | `structure_cache.py` load line renamed `structure cache hit …` → `structure cache loaded for marker …` (the library calls `load()` *before* comparing markers, so the old line did not mean "no fetch"); `LIVE-CHECKS.md` reworded in both named places: a fetch is exactly a `saved` line, and `loaded` with no `saved` after it is the cache serving the connect; test renamed to `test_the_cache_names_load_miss_and_save_without_naming_the_document` with the assertion moved to the new line | `3b5444c` | `E assert False` + `where False = any(<generator object test_the_cache_names_load_miss_and_save_without_naming_the_document…>)` (old `hit` line restored) |
+| 3 LOW | Report §1 dynamic.py row now reads rename → plan swap → area pass → gated sweep → one debounced reload (adds / row moves / extras moves); `async_watch_structure` docstring, `platform_setup.py` module docstring and the `runtime.add_entities` field docstring say what is true now — the field has no reader, keeping or dropping it is the follow-up below | `5da073b` | docs only |
+
+### Extras inventory (review r2-1: what platform setup builds besides plan rows)
+
+Grepped every platform's `async_setup_entry`/`extra_entities`:
+
+| Builder | Reads from the structure | In the signature? |
+|---|---|---|
+| `weather.extra_entities` | `structure.weather_server` (weather entity, serial-bearing id) | yes — `weather_server is not None` |
+| `sensor.extra_entities` | `global_states["notifications"]` (hub notification sensor); `MessageCenter.all_from_structure` (message-centre sensor per block); `monitored_contacts` with `windowStates` (contact position sensors) | yes (all three) |
+| `event.extra_entities` | `global_states["notifications"]` (hub notifications event, serial-bearing id) | yes — same key as the sensor |
+| `binary_sensor.extra_entities` + `async_create_contact_devices` | `monitored_contacts` (window-contact binary sensors and their devices) | yes — contact uuid set |
+| `sensor.extra_entities` hub diagnostics (keep-alive, firmware, …) | the serial only | no — the serial never moves within a loaded entry |
+
+Window contacts moved by a kept monitor's row set before (covered "by luck",
+review r2-1); now they are covered by the signature itself. Removal needs no
+signature: serial-bearing ids are never judged, live and restart both keep the
+old row.
+
+### Follow-ups added in round 3
+
+- 9. `runtime.add_entities` has no reader since the reload route (review r2-3):
+  a later WP drops it (and the store in `async_setup_platform`) or gives it a
+  real user. Kept as-is here, docstrings say so.
+
+### Verification after round 3 (final code tree `5da073b`; this report is markdown-only and the suite and prek were re-run green on the final tree after committing it)
+
+| Command | Last line |
+|---|---|
+| `uv run --frozen pytest -q` | `1466 passed, 10 skipped, 7 warnings in 238.34s (0:03:58)` |
+| `uv run --frozen python scripts/check_coverage.py` | gate exit 0; `dynamic.py 100.00 (90/90)`, `platform_setup.py 100.00 (99/99)`, `runtime.py 100.00 (29/29)`, `stale.py 99.03 (73/73)`, `structure_cache.py 100.00 (38/38)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `134 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 135 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen prek run --all-files` | all 18 hooks `Passed` |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK: aioloxone resolves to …/wt/B.25/aioloxone at b9b5ac2… == …@main` / `1466 passed, 10 skipped, 8 warnings in 237.56s (0:03:57)` |
 | HA 2026.9 row | skipped: below floor |
 | `docker run … ghcr.io/home-assistant/hassfest` | skipped: Docker not running — CI covers |
