@@ -22,8 +22,11 @@ from custom_components.loxone_miniserver.devices import area_store_key
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
+    TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_ADOPTED,
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_PENDING,
 )
@@ -47,6 +50,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.json import json_bytes
+from homeassistant.helpers.storage import Store
+from pytest_homeassistant.common import MockConfigEntry
 from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.takeover.customise import (
     DEVICE_AREA_ID,
@@ -86,7 +91,7 @@ DROPPED_V4_OPTIONS = "generate_groups, generate_scenes_delay, hvac_auto_mode, ve
 #: row builds nothing, so that moved record is never served by a platform.
 #: Every other record is claimed - the window lock rides a plan row the contact
 #: setup builds, the hub diagnostics are polling sensors the platforms add.
-V5_NOT_CONTINUED = {f"{INTERCOM_MUTE_ENTITY}: never_pushed_register"}
+V5_NOT_CONTINUED = {f"{INTERCOM_MUTE_ENTITY}: no_plan_row"}
 
 
 @pytest.fixture
@@ -202,6 +207,7 @@ async def test_adoption_completes_the_takeover(
     assert record[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE
     assert record[TAKEOVER_KEY_ADOPTED_AT].endswith("+00:00")
     assert set(record[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED
+    assert record[TAKEOVER_KEY_NOT_MOVED] == record[TAKEOVER_KEY_COLLISIONS] == []  # nothing refused, nothing removed
 
     assert _entry_of(hass, "legacy-v5").state is ConfigEntryState.NOT_LOADED
 
@@ -250,6 +256,7 @@ async def test_adoption_completes_the_takeover(
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED
     assert placeholders["findings"] == "unknown"  # until WP-C.5
     assert placeholders["dropped_options"] == "none"  # v5 stores neither dropped key
+    assert placeholders["not_moved"] == "none"  # nothing refused, nothing removed
     finish = issues[(DOMAIN, f"takeover_finish_{entry.entry_id}")]
     assert finish.config_entry_id == entry.entry_id
     assert not finish.is_fixable
@@ -400,7 +407,7 @@ async def test_the_review_names_what_the_takeover_dropped(
     # the bare intercom output: the fake's Intercom is a V1, which builds no
     # output entity at all - no plan row claims the moved record (§3a).
     assert set((review.translation_placeholders or {})["not_continued"].split(", ")) == V5_NOT_CONTINUED | {
-        f"{INTERCOM_OUTPUT_ENTITY}: never_pushed_register",
+        f"{INTERCOM_OUTPUT_ENTITY}: no_plan_row",
     }
 
 
@@ -464,6 +471,14 @@ async def test_a_fresh_entity_duplicate_loses_to_the_moved_record(
     assert moved.config_entry_id == entry.entry_id
     assert moved.unique_id == UUID_DIMMER1
     assert hass.states.get("light.dimmer_1") is not None
+    # the removal is named, never silent (§4): history key and review placeholder
+    record = _takeover_data(entry)
+    assert record[TAKEOVER_KEY_COLLISIONS] == [
+        f"{fresh.entity_id}: removed, the taken-over record continued in its place"
+    ]
+    assert record[TAKEOVER_KEY_NOT_MOVED] == []
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert fresh.entity_id in (review.translation_placeholders or {})["not_moved"]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -499,6 +514,82 @@ async def test_a_fresh_device_duplicate_loses_to_the_moved_device(
     assert _entity(er.async_get(hass), orphan.entity_id).device_id == "dev-contact"  # re-pointed
     # the legacy device's own records still ride it after all of this
     assert _entity(er.async_get(hass), "binary_sensor.office_window").device_id == "dev-contact"
+    # and the death of the fresh device is a named finding, not silence (§4)
+    record = _takeover_data(entry)
+    assert record[TAKEOVER_KEY_COLLISIONS] == [
+        f"{UUID_CONTACT}: fresh device removed, the taken-over device continued in its place"
+    ]
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert UUID_CONTACT in (review.translation_placeholders or {})["not_moved"]
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_colliding_record_of_a_third_entry_is_refused_not_deleted(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """K-17: a second Miniserver's record survives; the move is refused and named, never deleted through."""
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    other = MockConfigEntry(domain=DOMAIN, entry_id="other-server", unique_id="504F94000002")
+    other.add_to_hass(hass)  # never set up: it only has to own the colliding record
+    registry = er.async_get(hass)
+    foreign = registry.async_get_or_create(
+        Platform.LIGHT, DOMAIN, UUID_DIMMER1, config_entry=other, suggested_object_id="other_dimmer"
+    )
+
+    await _load(hass, entry)
+    await flush_registry_cleanup(hass)
+
+    assert entry.state is ConfigEntryState.LOADED  # a refusal is a finding, not a failed setup
+    assert registry.async_get(foreign.entity_id) is not None  # the other entry's record is never removed (§4)
+    stuck = _entity(registry, "light.dimmer_1")
+    assert stuck.platform == LEGACY_DOMAIN  # the taken-over record stays put rather than evict it
+    assert stuck.config_entry_id == "legacy-v5"
+    # its device stays too: moving it would delete the refused record it still carries
+    assert _device(hass, "dev-dimmer").config_entry_id == "legacy-v5"
+    record = _takeover_data(entry)
+    assert record[TAKEOVER_KEY_NOT_MOVED] == [
+        f"{UUID_DIMMER1}: it still carries entity records that could not move",
+        "light.dimmer_1: unique id is held by another config entry",
+    ]
+    assert record[TAKEOVER_KEY_COLLISIONS] == []  # nothing was removed, so there is no collision history
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert record[TAKEOVER_KEY_NOT_MOVED][0] in (review.translation_placeholders or {})["not_moved"]
+    assert "light.dimmer_1" in (review.translation_placeholders or {})["not_moved"]
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_fresh_device_with_children_refuses_the_collision(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Removing the fresh device would take its children down: the collision is refused and named instead."""
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    dev_reg = dr.async_get(hass)
+    fresh = dev_reg.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, UUID_CONTACT)}, name="Fresh Window"
+    )
+    child = dev_reg.async_get_or_create_child(
+        config_entry_id=entry.entry_id, parent_device_id=fresh.id, identifiers={(DOMAIN, "fresh-part")}
+    )
+
+    await _load(hass, entry)
+    await flush_registry_cleanup(hass)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert dr.async_get(hass).async_get(fresh.id) is not None  # nobody was cascade-deleted
+    assert dr.async_get(hass).async_get(child.id) is not None
+    stuck = _device(hass, "dev-contact")
+    assert stuck.config_entry_id == "legacy-v5"  # the taken-over device stays rather than evict them
+    record = _takeover_data(entry)
+    assert f"{UUID_CONTACT}: the colliding fresh device has child devices" in record[TAKEOVER_KEY_NOT_MOVED]
+    assert record[TAKEOVER_KEY_COLLISIONS] == []
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -523,6 +614,7 @@ async def test_a_loaded_legacy_entry_blocks_and_a_reload_finishes(
 
     blocked = ir.async_get(hass).issues[(DOMAIN, f"takeover_blocked_{entry.entry_id}")]
     assert blocked.config_entry_id == entry.entry_id
+    assert blocked.translation_key == "takeover_blocked"  # the translated exception, not a raw string
     assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_PENDING
     registry = er.async_get(hass)
     assert _entity(registry, "light.dimmer_1").platform == LEGACY_DOMAIN  # nothing moved
@@ -532,6 +624,7 @@ async def test_a_loaded_legacy_entry_blocks_and_a_reload_finishes(
     await entry.async_setup_locked(hass)  # the next boot: past the guard now, it adopts for real
     await hass.async_block_till_done()
     assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE  # the retry adopted
+    assert (DOMAIN, f"takeover_blocked_{entry.entry_id}") not in ir.async_get(hass).issues  # stale repair gone
     moved = _entity(registry, "light.dimmer_1")
     assert moved.platform == DOMAIN
     assert moved.config_entry_id == entry.entry_id
@@ -568,6 +661,11 @@ async def test_devices_that_cannot_move_stay_and_are_reported(
     # the stuck devices' entities moved anyway: an entity does not need its device to move
     assert _entity(er.async_get(hass), "sensor.living_room_temperature").platform == DOMAIN
     assert _entity(er.async_get(hass), "light.dimmer_1").platform == DOMAIN
+    # the refusal is reported in the current state and the review, not swallowed
+    record = _takeover_data(entry)
+    assert record[TAKEOVER_KEY_NOT_MOVED] == [f"{UUID_DIMMER1}: device has child devices"]
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert record[TAKEOVER_KEY_NOT_MOVED][0] in (review.translation_placeholders or {})["not_moved"]
 
 
 @pytest.mark.parametrize("legacy_storage", [("legacy_v5", True)], indirect=True)
@@ -724,6 +822,33 @@ async def test_a_crash_between_adopt_and_finish_recovers(
     # half-moved registry; it still shows every record under the legacy platform
     after = await async_load_snapshot(hass, "legacy-v5")
     assert after == snapshot
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_corrupt_snapshot_finishes_best_effort_not_as_a_failed_setup(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Garbage in the snapshot must not fail the setup: moves survive, phase stays adopted, no review."""
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    # adoption never rewrites the snapshot, so a hand-damaged one is what the
+    # finish step has to survive - a str where a record belongs
+    store: Store[Any] = Store(hass, SNAPSHOT_VERSION, snapshot_key("legacy-v5"))
+    await store.async_save({"entities": ["not a record"], "devices": []})
+
+    await _load(hass, entry)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_ADOPTED  # retried next boot
+    moved = _entity(er.async_get(hass), "light.dimmer_1")
+    assert moved.platform == DOMAIN  # the moves themselves are committed registry state
+    # the review the adoption itself created stays at its pre-finish content:
+    # not_continued is computed from the snapshot, and the finish never completed
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert (review.translation_placeholders or {})["not_continued"] == "none"
 
 
 @pytest.mark.parametrize("legacy_storage", ["two_miniservers"], indirect=True)

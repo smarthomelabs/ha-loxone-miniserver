@@ -283,13 +283,14 @@ async def async_setup_platform(
         update_before_add: bool = False,  # noqa: FBT001,FBT002 - mirrors the core callback's signature
         config_subentry_id: str | None | UndefinedType = UNDEFINED,
     ) -> None:
-        for entity in new_entities:
+        entities = list(new_entities)  # a generator must not be drained by the recording loop
+        for entity in entities:
             if entity.unique_id is not None:
                 runtime.built_registry_keys.add((platform.value, entity.unique_id))
         if config_subentry_id is UNDEFINED:
-            async_add_entities(new_entities, update_before_add=update_before_add)
+            async_add_entities(entities, update_before_add=update_before_add)
         else:
-            async_add_entities(new_entities, update_before_add=update_before_add, config_subentry_id=config_subentry_id)
+            async_add_entities(entities, update_before_add=update_before_add, config_subentry_id=config_subentry_id)
 
     runtime.add_entities[platform] = _add_and_record
     entities: list[LoxoneEntity] = [

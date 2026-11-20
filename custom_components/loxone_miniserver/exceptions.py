@@ -58,3 +58,11 @@ class UnknownEntryVersionError(ConfigEntryError):
             translation_key="unknown_entry_version",
             translation_placeholders={"version": str(version)},
         )
+
+
+class TakeoverBlockedError(ConfigEntryError):
+    """The legacy entry is still loaded; the takeover refuses to run beside it."""
+
+    def __init__(self) -> None:
+        """Point at the translated exception text."""
+        super().__init__(translation_domain=DOMAIN, translation_key="takeover_blocked")

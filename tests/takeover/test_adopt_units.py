@@ -16,7 +16,7 @@ import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.takeover.adopt import (
     NOT_CONTINUED_DOMAIN_CHANGE,
-    NOT_CONTINUED_NEVER_PUSHED,
+    NOT_CONTINUED_NO_PLAN_ROW,
     NOT_CONTINUED_TEXT_DUPLICATE,
     _is_room_derived_placement,
     _new_identifiers,
@@ -101,19 +101,19 @@ def test_a_record_is_claimed_only_by_the_same_domain() -> None:
     assert planned == {"u1": frozenset({"light"}), "u2": frozenset({"button"})}
 
 
-def test_domain_change_text_duplicate_and_never_pushed_map_to_their_spec_rows() -> None:
+def test_domain_change_text_duplicate_and_unclaimed_map_to_their_rows() -> None:
     """``storage-layout.md`` §3a: each not-continued record gets exactly the row that covers it."""
     planned = _planned_by_uid(_planned(("button", "u2"), ("text", "u3")))
     assert _not_continued_reason(_entry("switch", "u2"), planned) == NOT_CONTINUED_DOMAIN_CHANGE
     assert _not_continued_reason(_entry("sensor", "u3"), planned) == NOT_CONTINUED_TEXT_DUPLICATE
-    assert _not_continued_reason(_entry("sensor", "u9"), planned) == NOT_CONTINUED_NEVER_PUSHED
-    assert _not_continued_reason(_entry("sensor", None), planned) == NOT_CONTINUED_NEVER_PUSHED
+    assert _not_continued_reason(_entry("sensor", "u9"), planned) == NOT_CONTINUED_NO_PLAN_ROW
+    assert _not_continued_reason(_entry("sensor", None), planned) == NOT_CONTINUED_NO_PLAN_ROW
 
 
 def test_a_same_domain_plan_row_is_not_reported_as_a_domain_change() -> None:
-    """The sensor duplicate of a *sensor* row is never-pushed, not a domain change."""
+    """A record sharing its domain with a plan row is a plain gap, never a domain change."""
     planned = _planned_by_uid(_planned(("sensor", "u1")))
-    assert _not_continued_reason(_entry("sensor", "u1"), planned) == NOT_CONTINUED_NEVER_PUSHED
+    assert _not_continued_reason(_entry("sensor", "u1"), planned) == NOT_CONTINUED_NO_PLAN_ROW
 
 
 def test_new_identifiers_rewrites_the_domain_and_keeps_foreign_ones() -> None:
@@ -182,7 +182,7 @@ def test_a_device_without_an_area_is_never_seeded(hass: HomeAssistant) -> None:
         ("", False),
     ],
 )
-def test_the_yaml_scan_finds_legacy_platform_blocks_only(
+async def test_the_yaml_scan_finds_legacy_platform_blocks_only(
     hass: HomeAssistant,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -192,12 +192,12 @@ def test_the_yaml_scan_finds_legacy_platform_blocks_only(
     """Card step 6: the scan is the only reader of the owner's YAML, read-only and forgiving."""
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
     (tmp_path / "configuration.yaml").write_text(body, encoding="utf-8")
-    assert _yaml_loxone_platform_present(hass) is expected
+    assert await _yaml_loxone_platform_present(hass) is expected
 
 
-def test_a_missing_configuration_yaml_reads_as_absent(
+async def test_a_missing_configuration_yaml_reads_as_absent(
     hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """No file: no repair (the scan cannot read what is not there)."""
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
-    assert _yaml_loxone_platform_present(hass) is False
+    assert await _yaml_loxone_platform_present(hass) is False

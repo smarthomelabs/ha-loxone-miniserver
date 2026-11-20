@@ -5,13 +5,18 @@
       "unknown_variant_not_supported": "This Loxone configuration was written by a version or distribution this takeover does not know. Nothing was taken over and nothing was changed. Set the Miniserver up as a new Loxone Miniserver entry instead; support for this shape may come in a later version."
     }
   },
+  "exceptions": {
+    "takeover_blocked": {
+      "message": "The takeover did not run because the old Loxone integration is still enabled; two integrations cannot serve the same Miniserver at once. Disable the old Loxone entry, then reload this one."
+    }
+  },
   "issues": {
     "takeover_blocked": {
       "description": "The old Loxone integration is still running, so this entry did not take over its devices and entities. Two integrations cannot serve the same Miniserver at once. If you want the takeover, enable and then disable the old Loxone entry again, or reload this entry once the old one is disabled; until then this entry runs as a fresh installation and does not continue the old entities.",
       "title": "The old Loxone integration is still enabled"
     },
     "takeover_review": {
-      "description": "This entry took over your previous Loxone configuration; every entity kept its entity id and its history. Please review what the takeover could not decide:\n\n- Automations, scripts and device actions that still reference the old integration: {findings}.\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n\nNothing here was removed. A device action written against the old integration stops working until you re-pick it.",
+      "description": "This entry took over your previous Loxone configuration; every taken-over entity kept its entity id and its history. Please review what the takeover could not decide:\n\n- Automations, scripts and device actions that still reference the old integration: {findings}.\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move, or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n\nNothing else was removed. A device action written against the old integration stops working until you re-pick it.",
       "title": "Review the taken-over Loxone configuration"
     },
     "takeover_finish": {

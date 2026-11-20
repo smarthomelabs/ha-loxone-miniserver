@@ -28,6 +28,13 @@ TAKEOVER_KEY_ADOPTED_AT: Final = "adopted_at"
 #: The "not continued" records of a finished adoption (step 7), each
 #: ``"<entity id>: <reason key>"``; also listed in ``takeover_review``.
 TAKEOVER_KEY_NOT_CONTINUED: Final = "not_continued"
+#: Records the adoption refused to move (guards, foreign owners), each
+#: ``"<record id>: <reason>"``; the current state - a later boot retries.
+TAKEOVER_KEY_NOT_MOVED: Final = "not_moved"
+#: K-50/K-12 collisions settled in favour of the taken-over record, each
+#: naming the removed fresh record; history - the removal stands even after
+#: the boot that resolved it (``storage-layout.md`` §4: a review finding).
+TAKEOVER_KEY_COLLISIONS: Final = "collisions"
 #: Written by the flow (WP-C.2); read by the adoption engine (WP-C.3).
 TAKEOVER_PHASE_PENDING: Final = "pending"
 #: Written by the adoption (WP-C.3) before the platforms set up; the "not
@@ -44,8 +51,10 @@ from .adopt import AdoptionResult, async_adopt_if_needed, async_finish_after_pla
 __all__ = [
     "TAKEOVER_DATA_KEY",
     "TAKEOVER_KEY_ADOPTED_AT",
+    "TAKEOVER_KEY_COLLISIONS",
     "TAKEOVER_KEY_LEGACY_ENTRY_ID",
     "TAKEOVER_KEY_NOT_CONTINUED",
+    "TAKEOVER_KEY_NOT_MOVED",
     "TAKEOVER_KEY_PHASE",
     "TAKEOVER_KEY_VARIANT",
     "TAKEOVER_PHASE_ADOPTED",

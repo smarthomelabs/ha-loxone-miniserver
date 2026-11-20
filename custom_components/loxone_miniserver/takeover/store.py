@@ -1,7 +1,9 @@
 """The takeover snapshot: the pre-takeover registry state, written once (WP-C.3).
 
 R8 §2.3 step 2 and ``storage-layout.md`` §4: before a single registry record is
-rewritten, the whole state the legacy entry owns is stored under
+rewritten, the state the legacy entry owns - its entities and its **main**
+devices (core's enumeration covers no child devices, and no Loxone part is a
+child today, I-D1) - is stored under
 ``loxone_miniserver.takeover.<legacy entry id>`` — and **never overwritten**.
 A re-run after a partial adoption must still find the *original* pre-takeover
 records, or a rollback (WP-C.4) would restore the state of the half-finished
@@ -15,7 +17,11 @@ and labels. Two things are deliberately absent (``storage-layout.md`` §4, §5):
 no config-entry ``data`` (the stored password and the legacy token live there,
 and a snapshot holds no secrets), and no legacy repair-issue ids (R8 §2.3 step
 2 still lists them; the card retired them, and an issue id of another
-integration has nothing to restore).
+integration has nothing to restore). The one normalisation is the
+entry-derived ``disabled_by`` (see :func:`_registry_fragment`); the also
+derived ``disabled_by="device"`` is *not* expected here because no taken-over
+device has a parent - if child devices ever reach this path, extend the
+normalisation before trusting a rollback (decision C.3 §2).
 """
 
 from __future__ import annotations
@@ -97,9 +103,12 @@ def _fragment(record: er.RegistryEntry | dr.DeviceEntry) -> Mapping[str, object]
 
     ``as_storage_fragment`` is the registries' own serialiser (its output *is*
     the stored shape, so a rollback restores it verbatim); it is an
-    ``orjson.Fragment``, not parseable on its own, so it goes through
-    ``json_bytes`` nested one level - the same embedding the registry's own
-    save uses (``entity_registry.py:2650``) - and the record comes back out.
+    ``orjson.Fragment`` - raw JSON bytes core embeds verbatim into its own
+    envelope - so here it is nested one level under ``json_bytes`` and read
+    back out, the same encoder mechanism the registries' saves use
+    (``entity_registry._data_to_save``, 2026.11.0 ``:2644-2657``; core embeds
+    the fragments in a list and never reads them back - the round-trip to a
+    dict is ours, for the rollback).
     """
     fragment = json_loads_object(json_bytes({"record": record.as_storage_fragment}))
     return cast("Mapping[str, object]", fragment["record"])  # the envelope is ours: the record is a mapping
