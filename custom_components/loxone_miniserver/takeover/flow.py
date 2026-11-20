@@ -111,9 +111,11 @@ else:
 _LEGACY_ENTRY: Final = "legacy_entry"
 
 #: Human-readable variant labels for the select and confirm forms (R8 §2.3:
-#: the pick lists title, host and variant label). Home Assistant selector
-#: options cannot carry a translation key, so these labels are English here;
-#: Home Assistant falls back to English for untranslated text anyway.
+#: the pick lists title, host and variant label). ``SelectSelectorConfig``
+#: does carry a ``translation_key``, but it translates per option *value*,
+#: and the values here are dynamic legacy entry ids — so the labels stay
+#: literal here; selector labels may be literal in 2026.11, and Home
+#: Assistant falls back to English for untranslated text anyway.
 _VARIANT_LABELS: Final[dict[Variant, str]] = {
     Variant.UPSTREAM_V1_V3: "PyLoxone upstream (entry version 1 to 3)",
     Variant.UPSTREAM_V4: "PyLoxone upstream (entry version 4)",
