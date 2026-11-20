@@ -71,6 +71,30 @@ async def test_new_miniserver_is_confirmed_with_credentials_only(
     }
 
 
+@pytest.mark.usefixtures("probe_port")
+async def test_a_second_advertisement_while_a_card_stands_aborts(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness
+) -> None:
+    """A second DHCP advertisement while a card stands aborts already_in_progress (review r2-5).
+
+    Only ``user`` and ``integration_discovery`` win over a standing card
+    (R8 §2.6); ``dhcp`` does not: it raises the progress, so a repeated
+    advertisement never opens a second card for the same Miniserver. The
+    watcher always spells the MAC lowercase, and the claim compares the
+    probe's serial through the shared normaliser.
+    """
+    host = address(loxone_harness).host
+    first = await _discover(hass, host)
+    assert first["type"] is FlowResultType.FORM
+    assert first["step_id"] == "discovery_confirm"
+
+    second = await _discover(hass, host)
+
+    assert second["type"] is FlowResultType.ABORT
+    assert second["reason"] == "already_in_progress"
+    assert len(hass.config_entries.flow.async_progress()) == 1
+
+
 @pytest.mark.parametrize(
     "stored",
     [
