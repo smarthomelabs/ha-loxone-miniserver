@@ -1,14 +1,20 @@
 # WP-B.7 — Scene platform
 
-Branch `wp/B.7-scene` on `818f8fc` (WP-C.2 merge); final state = 2 commits.
+Branch `wp/B.7-scene` on `818f8fc` (WP-C.2 merge); final state = 8 commits:
+round 1's three, round 2's four fixes and this report; listed below.
 Library `../aioloxone` untouched, detached at main. Nothing pushed; merge and
 PR are the owner's. Home Assistant pinned `2026.11.0` (`uv.lock`).
+
+> **Review round 1 ran (MERGE-WITH-FIXES); this state is round 2.** Where
+> §1–§6 describe the round 1 tree, §7 is the truth on the retire scope, the
+> first-list sweep, the dropped-control test and the bus listener; the
+> header and §1's retire row are already corrected.
 
 ## 1. What changed
 
 | File | Change |
 | --- | --- |
-| `custom_components/loxone_miniserver/scene.py` | The platform. `LoxoneSceneEntity` (activation = the one command path: `changeTo/<mood>` / `pulse`, awaited, translated failure, nothing fired on the bus, no delay); `_MoodScenes` — one watcher per wanted `LightControllerV2` that seeds from the subscribed `moodList` snapshot, follows `StructureChanged` (a moved stream re-subscribes and re-seeds) and diffs every pushed list: add, rename (registry name follows the mood), remove; a non-list push logs one warning naming the controller and changes nothing, an empty list removes all scenes. `async_remove_retired_mood_scenes` retires this entry's mood-shaped registry rows the current options no longer want (option off, selective exclusion, read-only control), the scene share of the flip. One registry `SCHEMAS` row: `Pushbutton` details.type 511, `wanted=wants_scenes` (the `generate_scenes` option, default on), unique id `<uuidAction>-scene`, command `pulse`, `live_checks=("LC-B.7-1",)`. `PARALLEL_UPDATES = 1`. |
+| `custom_components/loxone_miniserver/scene.py` | The platform. `LoxoneSceneEntity` (activation = the one command path: `changeTo/<mood>` / `pulse`, awaited, translated failure, nothing fired on the bus, no delay); `_MoodScenes` — one watcher per wanted `LightControllerV2` that seeds from the subscribed `moodList` snapshot, follows `StructureChanged` (a moved stream re-subscribes and re-seeds) and diffs every pushed list: add, rename (registry name follows the mood), remove; a non-list push logs one warning naming the controller and changes nothing, an empty list removes all scenes. `async_remove_retired_mood_scenes` retires this entry's mood-shaped registry rows a switched-off option no longer wants (round 2: the option only — never an excluded or read-only control, and never during the takeover review; §7 item 1), the scene share of the flip. One registry `SCHEMAS` row: `Pushbutton` details.type 511, `wanted=wants_scenes` (the `generate_scenes` option, default on), unique id `<uuidAction>-scene`, command `pulse`, `live_checks=("LC-B.7-1",)`. `PARALLEL_UPDATES = 1`. |
 | `tests/fixtures/controls/B.7.json` | Overlay: Kitchen (`LightControllerV2` + `moodList`), Attic (no `moodList`), Cellar (read-only, `restrictions` 2, has a list), Movie Scene (`Pushbutton` details.type 511), a plain push button. |
 | `tests/platforms/test_scene.py` | 20 tests on the real `hass`, real `scene.turn_on` with `blocking=True`, the library fake: inventory (id `0`, `777`, `778` included — the forbidden drop), live add / rename / remove / return under the frozen id, identical re-push, bad list, moved stream, dropped control, activation commands + bus silence + `pulse` + refused activation, option default/off/flip under the same ids, selective exclusion, snapshot. |
 | `tests/platforms/snapshots/test_scene.ambr` | Generated; reviewed by hand (§2). |
@@ -42,7 +48,7 @@ d5894c0 feat(scene): moods and type-511 pushbuttons as scenes, following the moo
   `er.async_remove(entity_id)` — the entity's own registry listener drops it
   and its state. An entity's own `async_remove()` alone deliberately keeps
   the row and writes an unavailable *restored* state; that was caught by the
-  removal test failing first (deviation note in §5, it is why §3's removal
+  removal test failing first (deviation note in §6, it is why §3's removal
   tests are non-vacuous by construction).
 * **Type-511 pushbutton** is a plan row with the option gate; unique id
   `<uuidAction>-scene` (`unique_ids.new_id`, registered "New ids" suffix
@@ -128,3 +134,94 @@ session; production files committed and clean at the time):
    and match the frozen entity ids (`scene.living_room_kitchen_off` etc.).
 6. **Out of scope, unchanged**: LCV2 effect list (light), `LightsceneRGB`
    select (B.17), `setMoods`, `addMood`/`removeMood` services.
+
+## 7. Review round 2 (review round 1 verdict: MERGE-WITH-FIXES)
+
+```
+84cba7b fix(scene): retire adopted mood rows only for a switched-off option, never during the review
+5bc7b54 fix(scene): the first mood list retires this controller's rows it no longer backs
+a58d80d test(scene): the late list after a dropped control carries a new mood, so it judges the stop guard
+f423554 test(scene): hear every loxone-named event when asserting activation keeps the bus silent
+```
+
+**Item 1 (Medium) — commit `84cba7b`.** `async_remove_retired_mood_scenes`
+retires only what a switched-off `generate_scenes` no longer wants; an
+excluded row and a read-only control are never judged, and the whole pass
+returns while `stale.takeover_review_open(hass, entry)`. It applies the
+shared rule quoted from `platform_setup.async_remove_unplanned` — "never an
+excluded row, a read-only control or a refused id: those are structural or
+another entry's, and a takeover may have moved such an entry here before its
+review" — and K-17 (`foundation.md` §1.3, "The order is adopt → review →
+cleanup"). Module docstring corrected here and in `scene.py`. Failing lines
+before the fix (rows pre-created, default options, Kitchen excluded):
+`test_rows_of_an_excluded_or_read_only_controller_survive_setup` —
+`E AssertionError: assert None is not None` / `+ where None =
+async_get_entity_id('scene', 'loxone_miniserver',
+'00000000-0000-0000-000000000000e721-777')`;
+`test_the_retire_pass_waits_for_the_takeover_review` — same assertion for
+`…e701-777` at `tests/platforms/test_scene.py:469`.
+`test_the_option_off_setup_retires_adopted_mood_rows` is the regression
+guard that the option-off delete still happens outside a review.
+
+**Item 2 (Medium) — commit `5bc7b54`.** `_MoodScenes` now sweeps, on the
+first real list after a (re)subscribe (`_first_list_pending`, re-armed in
+`_resubscribe`), this entry's scene-domain rows with prefix
+`<uuidAction>-` whose token the list does not carry — registry-first like
+every other removal, never judging a `-scene` id, skipped whole while the
+takeover review is open (K-17). Failing line before the fix:
+`test_a_row_for_a_mood_the_first_list_does_not_carry_is_retired_at_setup` —
+`E AssertionError: assert 'scene.adopted_01_5' is None` (adopted `…e701-5`,
+list without mood `5`). `test_the_orphan_sweep_waits_for_the_takeover_review`
+guards the K-17 skip.
+
+**Item 3 (Low) — commit `a58d80d`, test only.** The dropped-control test now
+pushes `[{"id":9,"name":"Late"}]` — a mood the house never had, so only this
+push could create `-9` — waits 0.5 s for it, and asserts no `-9` appears and
+the old scenes stay. Measured on this tree the test **does** judge the
+`_stop()` guard: patching `_stop` to `return` makes it fail (the late push
+is still delivered here and `-9` appears; suite `1 failed, 24 passed`), so
+the docstring states that and records that the review's copy instead
+observed the library stopping delivery of a dropped stream. The old push of
+the already-held `MOODS` was indeed a no-op with or without the guard, as
+the review said.
+
+**Item 4 (Low) — commit `f423554`, test only.** The bus-silence listener is
+`hass.bus.async_listen(MATCH_ALL, …)` filtered on
+`str(event.event_type).startswith(("loxone", DOMAIN))` (the cast is for
+mypy: a `MATCH_ALL` listener's `event_type` is `EventType | str`). Proof it
+hears what the three hand-picked names missed — defect firing
+`loxone_scene_generated` beside the unchanged `changeTo` command (so only
+the bus assertion could catch it):
+`E assert [<Event loxone_scene_generated[L]: entity_id=scene.living_room_kitchen_cosy>] == []`.
+
+**Item 5 (Nit) — this commit, docs only.** Header said "2 commits"; the
+branch carries the round-1 three plus round 2's four and this report. The
+cross-reference in §2 read "deviation note in §5"; deviations are §6. The
+parity `-scene` owner item is §6 item 4 — confirmed, unchanged. The
+reviewer's recommendation on that item (add the rule row and parity-house
+control in an owner-reviewed diff; `-scene` is a new id and does not wait
+for `LC-R.5a-8`) is noted; it stays the owner's call.
+
+**Review-round-2 verification** (final tree, all `uv run --frozen`, each
+last line pasted): see §8.
+
+## 8. Verification (final tree, round 2)
+
+| Command | Last line |
+| --- | --- |
+| `uv run --frozen pytest` | `1631 passed, 10 skipped, 7 warnings in 262.98s (0:04:22)` (462 snapshots passed; +5 tests over round 1) |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `151 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 152 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 52 modules.` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen prek run --all-files` | all 18 hooks `Passed` (last: `pytest (fast subset, no network) ... Passed`) |
+| floor row `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/aioloxone at a6c021f… == …/aioloxone@main` |
+| floor row `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `1631 passed, 10 skipped, 8 warnings in 257.78s (0:04:17)` |
+
+`CHANGELOG.md` is unchanged: the round-1 entry already describes the
+shipped behaviour; round 2 corrected it within the same unreleased cycle.
+`tests/snapshots/entity_names.json`, `unique_ids.py`, `sensor.py`, the
+library and the spec were not touched; no test was loosened.
