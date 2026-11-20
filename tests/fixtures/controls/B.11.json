@@ -257,6 +257,13 @@
     "defaultRating": 0,
     "isSecured": false,
     "details": {
+      "hasPresence": true,
+      "hasIndorHumidity": true,
+      "hasHumidityMax": true,
+      "hasPresenceMin": true,
+      "hasPresenceMax": true,
+      "hasAbsenceMin": true,
+      "hasAbsenceMax": true,
       "modes": [
         {
           "id": 1,

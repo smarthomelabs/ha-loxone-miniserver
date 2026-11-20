@@ -174,7 +174,15 @@
     "cat": "00000000-0000-0000-0000000000000202",
     "defaultRating": 0,
     "isSecured": false,
-    "details": {},
+    "details": {
+      "hasPresence": true,
+      "hasIndorHumidity": true,
+      "hasHumidityMax": true,
+      "hasPresenceMin": true,
+      "hasPresenceMax": true,
+      "hasAbsenceMin": true,
+      "hasAbsenceMax": true
+    },
     "states": {
       "presence": "00000000-0000-0000-000000000000ab02",
       "temperatureIndoor": "00000000-0000-0000-000000000000ab03",

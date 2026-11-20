@@ -1,0 +1,108 @@
+{
+  "00000000-0000-0000-000000000000e201": {
+    "name": "Quiet Handler",
+    "type": "Ventilation",
+    "uuidAction": "00000000-0000-0000-000000000000e201",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "type": 0,
+      "hasPresence": false,
+      "hasIndorHumidity": false,
+      "hasAirQuality": false,
+      "hasHumidityMax": false,
+      "hasAbsenceMin": false,
+      "hasAbsenceMax": false,
+      "hasPresenceMin": false,
+      "hasPresenceMax": false,
+      "hasHeatExchanger": false,
+      "modes": [
+        { "id": 1, "name": "Eco Flow" },
+        { "id": 2, "name": "Boost Flow" }
+      ]
+    },
+    "states": {
+      "temperatureIndoor": "00000000-0000-0000-000000000000e202",
+      "temperatureOutdoor": "00000000-0000-0000-000000000000e203",
+      "humidityIndoor": "00000000-0000-0000-000000000000e204",
+      "humidityMax": "00000000-0000-0000-000000000000e205",
+      "airQualityIndoor": "00000000-0000-0000-000000000000e206",
+      "airQualityMax": "00000000-0000-0000-000000000000e207",
+      "presenceMin": "00000000-0000-0000-000000000000e208",
+      "presenceMax": "00000000-0000-0000-000000000000e209",
+      "absenceMin": "00000000-0000-0000-000000000000e20a",
+      "absenceMax": "00000000-0000-0000-000000000000e20b",
+      "mode": "00000000-0000-0000-000000000000e20c",
+      "speed": "00000000-0000-0000-000000000000e20d",
+      "presence": "00000000-0000-0000-000000000000e20e"
+    }
+  },
+  "00000000-0000-0000-000000000000e211": {
+    "name": "Full Handler",
+    "type": "Ventilation",
+    "uuidAction": "00000000-0000-0000-000000000000e211",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "type": 0,
+      "hasPresence": true,
+      "hasIndorHumidity": true,
+      "hasHumidityMax": true,
+      "hasAbsenceMin": true,
+      "hasAbsenceMax": true,
+      "hasPresenceMin": true,
+      "hasPresenceMax": true,
+      "modes": [
+        { "id": 1, "name": "Eco Flow" },
+        { "id": 2, "name": "Boost Flow" }
+      ]
+    },
+    "states": {
+      "temperatureIndoor": "00000000-0000-0000-000000000000e212",
+      "temperatureOutdoor": "00000000-0000-0000-000000000000e213",
+      "humidityIndoor": "00000000-0000-0000-000000000000e214",
+      "humidityMax": "00000000-0000-0000-000000000000e215",
+      "airQualityIndoor": "00000000-0000-0000-000000000000e216",
+      "airQualityMax": "00000000-0000-0000-000000000000e217",
+      "presenceMin": "00000000-0000-0000-000000000000e218",
+      "presenceMax": "00000000-0000-0000-000000000000e219",
+      "absenceMin": "00000000-0000-0000-000000000000e21a",
+      "absenceMax": "00000000-0000-0000-000000000000e21b",
+      "mode": "00000000-0000-0000-000000000000e21c",
+      "speed": "00000000-0000-0000-000000000000e21d",
+      "presence": "00000000-0000-0000-000000000000e21e"
+    }
+  },
+  "00000000-0000-0000-000000000000e221": {
+    "name": "Flagged Handler",
+    "type": "Ventilation",
+    "uuidAction": "00000000-0000-0000-000000000000e221",
+    "room": "00000000-0000-0000-0000000000000102",
+    "cat": "00000000-0000-0000-0000000000000202",
+    "defaultRating": 0,
+    "isSecured": false,
+    "details": {
+      "type": 0,
+      "hasPresence": true,
+      "hasIndoorHumidity": true,
+      "hasHumidityMax": true,
+      "hasAbsenceMin": true,
+      "hasAbsenceMax": true,
+      "hasPresenceMin": true,
+      "hasPresenceMax": true,
+      "modes": [
+        { "id": 1, "name": "Eco Flow" }
+      ]
+    },
+    "states": {
+      "humidityIndoor": "00000000-0000-0000-000000000000e222",
+      "presence": "00000000-0000-0000-000000000000e223",
+      "mode": "00000000-0000-0000-000000000000e224",
+      "speed": "00000000-0000-0000-000000000000e225"
+    }
+  }
+}

@@ -41,7 +41,13 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from aioloxone import LoxoneError
-from aioloxone.controls.climate import VentilationReason, override_reason, ventilation_mode_name
+from aioloxone.controls.climate import (
+    Ventilation,
+    VentilationDetails,
+    VentilationReason,
+    override_reason,
+    ventilation_mode_name,
+)
 from aioloxone.controls.inputs import analog_value, text_state_icon_and_color
 from aioloxone.controls.security import nfc_timestamp, tracker_entries, unix_timestamp
 from aioloxone.controls.shading import WindowPosition, parse_window_states, window_position
@@ -577,6 +583,25 @@ def _has(*names: str) -> Callable[[Control], bool]:
     return predicate
 
 
+def _advertises(capability: Callable[[VentilationDetails], bool]) -> Callable[[Control], bool]:
+    """Build a row predicate: the ventilation block's own detail says it has that feature.
+
+    The library's spec lists the capability details of a ``Ventilation`` block
+    (``LIB ventilation`` §States: "Details: ``hasPresence``, ``hasAbsenceMin/Max``,
+    ``hasPresenceMin/Max``, ``hasHumidityMax``, ``hasIndorHumidity``"), and the library's parse
+    answers them (:attr:`aioloxone.controls.climate.Ventilation.typed_details` →
+    :class:`~aioloxone.controls.climate.VentilationDetails`, default *not advertised* when a
+    block's ``details`` names none). A row that names no capability is not gated by one: only the
+    documented detail of the feature the row reads suppresses it (``LC-I.F9-5``, owner decision
+    2026-11-20 — a card for a feature the block lacks reads as a reading of 0, not as absence).
+    """
+
+    def predicate(control: Control) -> bool:
+        return capability(cast("Ventilation", control).typed_details)
+
+    return predicate
+
+
 def _state_id(name: str) -> Callable[[Control], str]:
     """Build the unique id of a reading on its own stream: the **state uuid** (frozen ``<state uuid>`` row)."""
 
@@ -619,9 +644,19 @@ def _reading(  # noqa: PLR0913 - one spec table row per call
     value_fn: ValueFn | None = None,
     diagnostic: bool = False,
     enabled: bool = True,
+    capability: Callable[[VentilationDetails], bool] | None = None,
     **fields: Any,
 ) -> ControlSchema:
-    """One sub-reading on its own state uuid, on the parent control's device, only when advertised."""
+    """One sub-reading on its own state uuid, on the parent control's device, only when advertised.
+
+    ``capability`` is the block's own detail for that reading, when its spec row has one: a
+    state the block streams without advertising the feature builds no card (``LC-I.F9-5``).
+    """
+    gates = [_has(state)] if capability is None else [_has(state), _advertises(capability)]
+
+    def predicate(control: Control) -> bool:
+        return all(gate(control) for gate in gates)
+
     return _row(
         types,
         LoxoneSensorDescription(
@@ -634,7 +669,7 @@ def _reading(  # noqa: PLR0913 - one spec table row per call
             entity_registry_enabled_default=enabled,
             **fields,
         ),
-        predicate=_has(state),
+        predicate=predicate,
     )
 
 
@@ -764,6 +799,9 @@ _COUNTERS: tuple[ControlSchema, ...] = tuple(
 )
 
 #: ``sensor.md`` §2.8: the ventilation readings — the single inventory (``fan.md`` keeps none).
+#: A reading whose row has a documented capability detail (``LIB ventilation`` §States) is built
+#: only when the block advertises that feature; ``airQuality*``, ``frostTemp``, ``overwriteUntil``,
+#: ``ventReason``, ``mode`` and ``controlInfo`` name none, so they stay gated on the state alone.
 _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
     _reading(_VENTILATION, "temperatureIndoor", "indoor_temperature", format_fn=_temperature),
     _reading(_VENTILATION, "temperatureOutdoor", "outdoor_temperature", format_fn=_temperature),
@@ -771,7 +809,12 @@ _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
         _VENTILATION, "temperatureTarget", "target_temperature", format_fn=_temperature, diagnostic=True, enabled=False
     ),
     _reading(
-        _VENTILATION, "humidityIndoor", "humidity", format_fn=_fixed("%"), device_class=SensorDeviceClass.HUMIDITY
+        _VENTILATION,
+        "humidityIndoor",
+        "humidity",
+        format_fn=_fixed("%"),
+        device_class=SensorDeviceClass.HUMIDITY,
+        capability=lambda details: details.has_indoor_humidity,
     ),
     _reading(
         _VENTILATION,
@@ -781,6 +824,7 @@ _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
         device_class=SensorDeviceClass.HUMIDITY,
         diagnostic=True,
         enabled=False,
+        capability=lambda details: details.has_humidity_max,
     ),
     _reading(
         _VENTILATION, "airQualityIndoor", "air_quality", format_fn=_fixed("ppm"), device_class=SensorDeviceClass.CO2
@@ -794,14 +838,41 @@ _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
         diagnostic=True,
         enabled=False,
     ),
-    *(
-        _reading(_VENTILATION, state, key, format_fn=_fixed("%"), diagnostic=True, enabled=False)
-        for state, key in (
-            ("presenceMin", "presence_minimum"),
-            ("presenceMax", "presence_maximum"),
-            ("absenceMin", "absence_minimum"),
-            ("absenceMax", "absence_maximum"),
-        )
+    _reading(
+        _VENTILATION,
+        "presenceMin",
+        "presence_minimum",
+        format_fn=_fixed("%"),
+        diagnostic=True,
+        enabled=False,
+        capability=lambda details: details.has_presence_min,
+    ),
+    _reading(
+        _VENTILATION,
+        "presenceMax",
+        "presence_maximum",
+        format_fn=_fixed("%"),
+        diagnostic=True,
+        enabled=False,
+        capability=lambda details: details.has_presence_max,
+    ),
+    _reading(
+        _VENTILATION,
+        "absenceMin",
+        "absence_minimum",
+        format_fn=_fixed("%"),
+        diagnostic=True,
+        enabled=False,
+        capability=lambda details: details.has_absence_min,
+    ),
+    _reading(
+        _VENTILATION,
+        "absenceMax",
+        "absence_maximum",
+        format_fn=_fixed("%"),
+        diagnostic=True,
+        enabled=False,
+        capability=lambda details: details.has_absence_max,
     ),
     _reading(_VENTILATION, "frostTemp", "frost_protection", format_fn=_temperature, diagnostic=True, enabled=False),
     _reading(
