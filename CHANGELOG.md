@@ -872,6 +872,30 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- The ventilation cards follow the block's own features (WP-LF.2, `LC-I.F9-5`).
+  A `Ventilation` block whose details report a feature as absent no longer gets
+  the card for it: the presence input, the indoor humidity reading, the humidity
+  limit and the four presence/absence limit readings appear only when the
+  block's `hasPresence`, `hasIndorHumidity` (the corrected spelling counts as
+  well), `hasHumidityMax`, `hasPresenceMin/Max` or `hasAbsenceMin/Max` detail
+  says the block has that feature — the detail list the library's ventilation
+  spec gives and its parser answers. On a block that reports them absent, as in
+  the live check, the always-off presence card, the 0 % humidity card and the
+  0 % limit cards are gone. The air-quality reading and its limit keep their old
+  rule: no spec line and no library detail names a flag for them, so none was
+  invented, and `temperatureIndoor` still shows `-99` where a block streams it,
+  because no document calls that number "no sensor" (owner question).
+
+- The weather entity waits for the first weather table (WP-LF.2, `LC-B.23-1`).
+  A Miniserver can carry the weather-service setting with no weather
+  subscription behind it, and the entity built from that setting alone sat
+  *unknown* forever with no way to tell "no subscription" from "broken
+  integration". The entity now appears when the Miniserver's first
+  current-conditions or forecast table arrives, already carrying that table, and
+  it keeps its entity id across a restart — *unavailable* until the first table
+  on the new connection, then reading again. A Miniserver whose configuration
+  has no weather service at all still gets no weather entity.
+
 - The intercom camera needs the `aioloxone` parser fix merged on library
   `main` at b7215eb: `parse_secured_details` refused the read-only mapping
   `secured_details()` returns, so no consumer could ever parse a real reply;

@@ -1834,6 +1834,19 @@ library's own. Check the repository before reading an id.
   structure-file details without any consumer rule. Filed as a spec owner question
   (`docs/rework/reports/WP-LF.1.md`); no rule invented, no code changed. `-99` as a
   no-reading sentinel is documented nowhere either → same owner question.
+- **WP-LF.2 (2026-11-20):** the `has*` half shipped. Every §2.8 row whose feature the
+  library's spec names a detail for is now built only when that detail says the block has
+  it: the presence binary sensor on `hasPresence`, indoor humidity on `hasIndorHumidity`
+  (the corrected spelling is accepted too), the humidity limit on `hasHumidityMax` and the
+  four limit sensors on `hasPresenceMin/Max` and `hasAbsenceMin/Max` — the detail list of
+  `LIB ventilation` §States, read through the library's `Ventilation.typed_details`.
+  `airQualityIndoor`, `airQualityMax` and the rest of §2.8 name no such detail, so they keep
+  the state-only gate. The block observed here therefore loses the always-off presence card,
+  the 0 % humidity card and the 0 % limit cards. `-99` on `temperatureIndoor` is
+  **unchanged**: neither repository documents `-99` as a no-reading value, so it is still
+  published as the number the block streams, and that stays the owner question WP-LF.1
+  filed. Whether the integration specs must *require* this gate is still open as the
+  spec-owner question above; what shipped is the rule the library's detail list supports.
 
 ### LC-I.F9-6. sensor: energy prices — what a price format actually carries
 
@@ -3133,11 +3146,15 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **Why it matters:** shading, ventilation and watering automations read this
   entity; a wrong condition word or a wrong clock is a wrong automation much
   later.
-- **Result:** open (2026-11-20, owner's house, coordinator-run). The structure carries a
-  `weatherServer` section (actual and forecast states), but no weather table arrived
-  after connect — the owner most likely has no weather subscription (unconfirmed) — so
-  the condition-word, bearing and cadence questions cannot be answered at this house and
-  need an install with a configured weather service.
+- **Result:** the owner has no weather subscription (owner, 2026-11-20); section present
+  without one → no entity until a table arrives. That closes the "most likely …
+  (unconfirmed)" note of the coordinator run: the structure does carry the
+  `weatherServer` section, and no table ever arrives because there is nothing behind it.
+  Shipped the same day: the weather entity is created by the first `actual` or `forecast`
+  table for the entry and never by the section alone, and an entity a table once created is
+  never removed by that rule. Steps 1-4 (condition words, bearing, cadence and epoch, field
+  units) stay **open** — they need an install that really has a weather service — and
+  `weather.md` §1's "section present = subscription" is filed as a spec-owner question.
 
 ---
 
