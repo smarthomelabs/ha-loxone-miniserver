@@ -303,7 +303,10 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             if CONF_HOST in user_input:
                 self._takeover_address = (str(user_input[CONF_HOST]), int(user_input[CONF_PORT]))
             _, kept = self._takeover_credentials or (legacy.username, legacy.password)
-            self._takeover_credentials = (str(user_input[CONF_USERNAME]), str(user_input[CONF_PASSWORD]) or kept)
+            # an untouched optional field arrives *absent* (what the real frontend
+            # submits), an edited-then-cleared one as the empty string
+            typed = str(user_input.get(CONF_PASSWORD) or "")
+            self._takeover_credentials = (str(user_input[CONF_USERNAME]), typed or kept)
             validated, errors, early = await self._async_takeover_validate(legacy)
             if early is not None:
                 return early
@@ -318,7 +321,11 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             fields[probatio.Required(CONF_HOST, default=host)] = _TEXT_SELECTOR
             fields[probatio.Required(CONF_PORT, default=port)] = _PORT_SELECTOR
         fields[probatio.Required(CONF_USERNAME, default=username)] = _USERNAME_SELECTOR
-        fields[probatio.Required(CONF_PASSWORD)] = _PASSWORD_SELECTOR  # deliberately without a default
+        # Optional and without a default: the stored password never leaves the
+        # server as a form value, and the 2026.11 frontend refuses to submit a
+        # *required* field that is empty — only an optional one can be left
+        # untouched to keep the password in use so far (review r2-1).
+        fields[probatio.Optional(CONF_PASSWORD)] = _PASSWORD_SELECTOR
         return self.async_show_form(
             step_id="takeover_credentials",
             data_schema=probatio.Schema(fields),

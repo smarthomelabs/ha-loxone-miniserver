@@ -478,7 +478,7 @@ async def test_an_empty_password_keeps_the_stored_one_and_the_form_never_default
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """No password default reaches the browser; submitting the field empty keeps the stored one (review 5)."""
+    """No password default reaches the browser; a key-less (frontend) submit keeps the stored one (review 5, r2-1)."""
     await boot(legacy_storage)
     legacy = hass.config_entries.async_get_entry("legacy-v5")
     assert legacy is not None
@@ -489,14 +489,18 @@ async def test_an_empty_password_keeps_the_stored_one_and_the_form_never_default
     assert result["step_id"] == "takeover_credentials"
 
     fields = form_fields(result)
-    assert "default" not in next(field for field in fields if field["name"] == CONF_PASSWORD)
+    password_field = next(field for field in fields if field["name"] == CONF_PASSWORD)
+    assert "default" not in password_field
+    # the 2026.11 frontend will not submit a required field while it is empty
+    # ("not all required fields") — only required:False lets the user leave it
+    assert password_field["required"] is False
     assert next(field for field in fields if field["name"] == CONF_USERNAME)["default"] == "test"
 
     loxone_harness.fake.clear_faults()
+    # exactly what the frontend sends when the field was never touched: the key
+    # is absent, not empty (review r2-1)
     result = await configure(
-        hass,
-        result["flow_id"],
-        {CONF_HOST: where.host, CONF_PORT: where.port, CONF_USERNAME: "test", CONF_PASSWORD: ""},
+        hass, result["flow_id"], {CONF_HOST: where.host, CONF_PORT: where.port, CONF_USERNAME: "test"}
     )
     assert result["step_id"] == "takeover_confirm"
     result = await configure(hass, result["flow_id"], {})
