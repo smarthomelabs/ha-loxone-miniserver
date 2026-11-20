@@ -252,6 +252,7 @@ def test_details_keys_that_are_not_schema_keys_never_reach_the_snippet() -> None
                     "Living Room": 1,
                     "ünbekannt": True,
                     "maxTemp": 50,
+                    "a1b2c3d4e5f60718293a4b5c6d7e8f90": 2,
                 },
             }
         }
@@ -259,7 +260,7 @@ def test_details_keys_that_are_not_schema_keys_never_reach_the_snippet() -> None
     parsed = parse_structure(json.dumps(document).encode())
     snippet = unsupported.structure_snippet(parsed.all_controls[MACHINE])
 
-    for leaked in ("0f1e2d3c", "9abcdef01234", "Living Room", "ünbekannt", "Kitchen"):
+    for leaked in ("0f1e2d3c", "9abcdef01234", "a1b2c3d4", "Living Room", "ünbekannt", "Kitchen"):
         assert leaked not in snippet, leaked
     shape = json.loads(snippet)["detail_shape"]
     assert shape["maxTemp"] == "number"

@@ -75,9 +75,8 @@ No entity row applies to these types. Importing one adds nothing until you
 ask: each such control appears on its own device as **one diagnostic sensor,
 disabled by default**, whose state is the Loxone type and whose attributes
 list its state names (unique id `<uuidAction>-unsupported`,
-`sensor.md` §8.1); the Home Assistant log carries one debug line per type,
-and the entry's diagnostics download (WP-B.29, not yet shipped) will carry a
-count and a snippet per type. Selective import (Configuration → this
+`sensor.md` §8.1); the Home Assistant log carries one debug line per type.
+Selective import (Configuration → this
 integration → *Controls to import*) can exclude them entirely.
 
 | Loxone type | Home Assistant platforms | Entities | Since | Evidence (D/O/I) | Open live checks | Notes |

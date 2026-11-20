@@ -714,9 +714,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   type and whose attributes list the control's state *names* and never its
   values, under the frozen unique id `<uuidAction>-unsupported`. An unknown type
   raises no repair issue: for now it leaves **one debug log line per type**
-  naming the type and its state names, so it surfaces in the log and a precise
-  "new control type" request can be filed. (The entry's *diagnostics download*
-  will list these types when WP-B.29 adds it; that export does not exist yet.)
+  naming the type and how many controls have it, so it surfaces in the log and a
+  precise "new control type" request can be filed.
   A control of a *known* type whose own
   instance builds nothing — an empty `Radio`, a `WindowMonitor` whose entity is
   its contact list — is a supported control and grows no such sensor: the

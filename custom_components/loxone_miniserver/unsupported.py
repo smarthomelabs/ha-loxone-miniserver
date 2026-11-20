@@ -156,6 +156,9 @@ class UnsupportedControlSensor(LoxoneEntity, SensorEntity):
 
 
 _SCHEMA_KEY: Final = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
+#: A run of eight or more hex characters holding a digit: a dash-less uuid or
+#: serial, machine text even when it is identifier-shaped.
+_HEX_RUN: Final = re.compile(r"(?=[0-9A-Fa-f]*[0-9])[0-9A-Fa-f]{8,}")
 #: The fixed stand-in for one details key that is not schema-shaped.
 OTHER_KEY: Final = "<key>"
 
@@ -167,8 +170,12 @@ def _detail_shape(value: object) -> Any:
     layer, so no value survives the snippet at all; every leaf is a type name.
     Keys are redacted by the same care: only schema-shaped ones survive — ASCII
     identifier, camelCase or snake_case (``_SCHEMA_KEY``); uuid-shaped, spaced,
-    non-ASCII or over-long keys are project or machine text, never a documented
-    field name, and collapse to the fixed ``<key>`` stand-in (card: the snippet
+    non-ASCII or over-long keys, and keys holding a dash-less hex id
+    (``_HEX_RUN``), are project or machine text, never a documented field name,
+    and collapse to the fixed ``<key>`` stand-in. A single
+    identifier-like word (``Kitchen``, ``LivingRoom``) cannot be told from a field
+    name and passes **by design**: the filter narrows what can leak, it does not
+    rule out a one-word project text used as a details key (card: the snippet
     carries "state names, details keys and value types, no names, rooms, uuids
     or values beyond enums"; its security row: "must not leak names, rooms,
     uuids, serial, users"). Purely numeric keys stand in too: they are output
@@ -176,7 +183,11 @@ def _detail_shape(value: object) -> Any:
     """
     if isinstance(value, Mapping):
         return {
-            (key_text if (key_text := str(key)) and _SCHEMA_KEY.fullmatch(key_text) else OTHER_KEY): _detail_shape(item)
+            (
+                key_text
+                if (key_text := str(key)) and _SCHEMA_KEY.fullmatch(key_text) and not _HEX_RUN.search(key_text)
+                else OTHER_KEY
+            ): _detail_shape(item)
             for key, item in value.items()
         }
     if isinstance(value, (list, tuple)):
@@ -196,8 +207,9 @@ def structure_snippet(control: Control) -> str:
     JSON with the type string, the sorted state names and the details tree reduced to
     value types. The reduction is this module's **local redaction** (module docstring):
     no value ever survives and only schema-shaped details keys do (:func:`_detail_shape`),
-    so no name, room, uuid, serial or value can ride out (card goal 2: this is what the
-    user will paste out of the diagnostics export into a "new control type" issue). The
+    so no value, uuid or serial and no spaced or non-ASCII name can ride out; a one-word
+    identifier-like key passes by design (card goal 2: this is what a user will paste
+    into a "new control type" issue). The
     finished payload then passes the library's one redaction rule set
     (``aioloxone.redaction``, the CG-F12-9 gate) as a **backstop**: it replaces marked
     personal fields and refuses a raw whole ``details`` block (CG-G10-6 rule 3) — which
@@ -242,8 +254,7 @@ def async_update_unsupported_debug(structure: Structure) -> dict[str, Any]:
             "snippet": structure_snippet(controls[0]),
         }
         _LOGGER.debug(
-            "Unsupported control type %r: %d visualised control(s) build no entities; "
-            "the WP-B.29 diagnostics export will carry a copyable snippet per type",
+            "Unsupported control type %r: %d visualised control(s) build no entities",
             control_type,
             len(controls),
         )

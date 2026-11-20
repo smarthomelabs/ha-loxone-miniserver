@@ -277,3 +277,15 @@ of `20f2da2` afterwards. Last line of each, as printed:
 Round 1 gained 11 tests (1447 → 1458): 3 spec-consumed-type, 3 stored-decision
 flow, 1 snippet key-filter, 1 real sub-control, 1 preview-options, 3 docs-page
 (net of the replaced tautology).
+
+## Integrator fixes at merge
+
+Review round 2 (`~/github/wt/B.26/B.26-review-r2.md`, MERGE-WITH-FIXES):
+
+| Item | Change | Failing line before the fix |
+|---|---|---|
+| r2-1 | A details key holding a run of eight or more hex characters with a digit (a dash-less uuid or serial) becomes `<key>` too (`_HEX_RUN`); the docstrings and this report now say plainly that a single identifier-like word (`Kitchen`, `LivingRoom`) passes by design. | `E AssertionError: a1b2c3d4` in `tests/unsupported/test_unsupported.py::test_details_keys_that_are_not_schema_keys_never_reach_the_snippet` |
+| r2-2 | CHANGELOG: the debug line names the type and the control count (what the log call prints), not the state names. | docs only |
+| r2-3 | No user-facing text points at a future diagnostics download or names WP-B.29: CHANGELOG, `docs/integration.md`, the generator text (page regenerated) and the debug log line. | docs only |
+
+Open: r2-4 (nit) — test 2(a) could also assert that re-including the room shows the control ticked again; the reviewer confirmed the behaviour on real hass.
