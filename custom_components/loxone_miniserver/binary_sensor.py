@@ -698,4 +698,6 @@ async def async_setup_entry(
     """Build the registry's binary sensors, then the window-contact sensors of the same contact set."""
     await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.BINARY_SENSOR)
     async_create_contact_devices(hass, entry, monitored_contacts(entry.runtime_data.structure))
-    async_add_entities(extra_entities(hass, entry))
+    # through the runtime callback: the takeover's not-continued report (WP-C.3
+    # step 7) counts every added entity, not only the registry rows.
+    entry.runtime_data.add_entities[Platform.BINARY_SENSOR](extra_entities(hass, entry))

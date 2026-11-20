@@ -1184,4 +1184,4 @@ async def async_setup_entry(
     """Build the registry's sensors, then the contact, notification, message-centre and hub sensors."""
     await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.SENSOR)
     async_create_contact_devices(hass, entry, monitored_contacts(entry.runtime_data.structure))
-    async_add_entities(extra_entities(entry))
+    entry.runtime_data.add_entities[Platform.SENSOR](extra_entities(entry))

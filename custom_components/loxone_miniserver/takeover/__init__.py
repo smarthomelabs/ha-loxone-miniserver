@@ -1,12 +1,16 @@
-"""Takeover from the legacy ``loxone`` domain (WP-C.*); WP-B.3 ships the setup hook only."""
+"""Takeover from the legacy ``loxone`` domain (WP-C.*).
+
+WP-B.3 shipped the setup hooks, WP-C.1 the reader (:mod:`.legacy`) and fixtures,
+WP-C.2 the config-flow steps (:mod:`.flow`); WP-C.3 fills :mod:`.adopt` (the
+adoption engine, :func:`async_adopt_if_needed` and
+:func:`async_finish_after_platforms`) and :mod:`.store` (the pre-takeover
+snapshot). WP-C.4 owns the finish and rollback flows, WP-C.5 the scanner
+content, WP-C.6 the shims.
+"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
-
-if TYPE_CHECKING:
-    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
-    from homeassistant.core import HomeAssistant
+from typing import Final
 
 #: The key of the takeover record written into the new entry's ``data``
 #: (R8 §2.3): ``{legacy_entry_id, variant, phase}``. C.2 writes it with
@@ -18,15 +22,36 @@ TAKEOVER_KEY_LEGACY_ENTRY_ID: Final = "legacy_entry_id"
 TAKEOVER_KEY_VARIANT: Final = "variant"
 #: How far the adoption has come.
 TAKEOVER_KEY_PHASE: Final = "phase"
+#: The UTC moment adoption completed, written by C.3; C.6's deprecation timing
+#: reads it (card step 7).
+TAKEOVER_KEY_ADOPTED_AT: Final = "adopted_at"
+#: The "not continued" records of a finished adoption (step 7), each
+#: ``"<entity id>: <reason key>"``; also listed in ``takeover_review``.
+TAKEOVER_KEY_NOT_CONTINUED: Final = "not_continued"
 #: Written by the flow (WP-C.2); read by the adoption engine (WP-C.3).
 TAKEOVER_PHASE_PENDING: Final = "pending"
+#: Written by the adoption (WP-C.3) before the platforms set up; the "not
+#: continued" report of :func:`async_finish_after_platforms` is the only step
+#: that may still be missing at this point, which is what makes a crash between
+#: the two steps recoverable (R8 §2.3 "Idempotency").
+TAKEOVER_PHASE_ADOPTED: Final = "adopted"
+#: Written by :func:`async_finish_after_platforms` (WP-C.3); the guard of both
+#: entry points returns on it, so a second boot changes nothing (R8 §2.3).
+TAKEOVER_PHASE_DONE: Final = "done"
 
+from .adopt import AdoptionResult, async_adopt_if_needed, async_finish_after_platforms  # noqa: E402
 
-async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:  # noqa: ARG001
-    """Adopt a legacy entry's devices and entities before the platforms set up.
-
-    Filled by WP-C.3. Called once per setup, after ``session.connect()`` and
-    before the hub device is registered (``foundation.md`` §3 setup order), so an
-    adoption can rewrite the legacy identifiers before anything claims them.
-    """
-    return
+__all__ = [
+    "TAKEOVER_DATA_KEY",
+    "TAKEOVER_KEY_ADOPTED_AT",
+    "TAKEOVER_KEY_LEGACY_ENTRY_ID",
+    "TAKEOVER_KEY_NOT_CONTINUED",
+    "TAKEOVER_KEY_PHASE",
+    "TAKEOVER_KEY_VARIANT",
+    "TAKEOVER_PHASE_ADOPTED",
+    "TAKEOVER_PHASE_DONE",
+    "TAKEOVER_PHASE_PENDING",
+    "AdoptionResult",
+    "async_adopt_if_needed",
+    "async_finish_after_platforms",
+]

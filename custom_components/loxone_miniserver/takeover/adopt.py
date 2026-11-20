@@ -1,0 +1,601 @@
+"""The adoption engine: moves the legacy entry's registry records here (WP-C.3).
+
+Called by ``entry.py`` after ``session.connect()`` and **before** the platforms
+are forwarded (R8 §2.3 "Adoption", ``foundation.md`` §3 setup order), and again
+after forwarding for the "not continued" report. The step order is fixed
+(skill takeover-migration hard rule 4, with the entity/device swap recorded as
+deviation 1 in report WP-C.3): guard → snapshot → entities → devices →
+areas → YAML scan → persist; platforms; not-continued report → phase done.
+
+Rules this module owns, each with its witness:
+
+* **Unique ids verbatim** (owner decision D16, R8 §3 decision A):
+  :func:`map_unique_id` is the identity for every stored format — Loxone uuids
+  belong to the project, the serial to the hardware, so a serial prefix would
+  orphan every entity on a hardware swap. The move passes ``new_unique_id``
+  only when it actually differs, which under decision A is never.
+* **Entities before devices** - the order R8 §2.3 wrote as "devices first",
+  reversed on evidence (report WP-C.3, deviation 1): Home Assistant's own
+  device-update handler removes every entity that still carries the device's
+  **old** config entry when the device moves
+  [D core, ``entity_registry.py``, ``async_device_modified``: "Remove entities
+  which belong to the config entry the device no longer belongs to", the
+  ``"config_entry_id" in changes`` branch]. Moving devices first therefore
+  *deletes* the very records the takeover exists to keep - entity_id,
+  history, customisations. Moving the entities first leaves none under the
+  old entry, so the device move deletes nothing. The re-derivation R8 wanted
+  still happens: ``disabled_by=CONFIG_ENTRY`` is a **derived** value read from
+  the entry's live state [D core, ``entity_registry.py``, the
+  ``disabled_by`` property returning ``RegistryEntryDisabler.CONFIG_ENTRY``
+  for a record under a disabled entry], never a stored flag - a record stored
+  enabled behaves enabled the moment it rides the enabled new entry.
+* **The legacy record wins a collision** (K-12 devices, K-50 entities,
+  ``storage-layout.md`` §4) — the opposite of core's Marketplace adoption,
+  which keeps its own. The legacy record carries the history, the entity_id
+  and the owner's customisations; the fresh duplicate was created by someone
+  who added the new integration before taking over, typically as ``…_2``.
+* **No collision check under the new platform** [D core,
+  ``entity_registry.py:2146-2153``]: Home Assistant validates a platform move
+  against the *old* platform only, so every move is pre-checked with
+  ``async_get_entity_id(domain, DOMAIN, uid)`` first.
+* **A device with child devices cannot be moved** [D core,
+  ``device_registry.py:3508, 3577``]. It is reported in the result, not moved,
+  and the refusal is not an adoption failure — a re-run after a partial
+  adoption hits the same core guard, which is normal (card step 3).
+* **Parts become child devices only where identifiers stay identical**
+  (owner decision I-D1, ruled 2026-11-05, ``foundation.md`` §1.2,
+  ``storage-layout.md`` §4): no Loxone part is in that case today, so this
+  engine never creates a device for a part — the part's entity is moved like
+  any other and keeps riding the device it rode.
+
+The engine is idempotent: every step is a function of the current registry
+state, so a crash between steps is repaired by the next setup (R8 §2.3
+"Idempotency"); the snapshot of :mod:`.store` is what makes a partial run
+recoverable without losing the pre-takeover shape.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Final
+
+import yaml
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.devices import async_seed_room_areas
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import Platform
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.typing import UNDEFINED
+from homeassistant.util import dt as dt_util
+
+from . import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_ADOPTED_AT,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_ADOPTED,
+    TAKEOVER_PHASE_DONE,
+)
+from .legacy import LEGACY_DOMAIN
+from .scanner import async_count_findings
+from .store import async_load_snapshot, async_write_snapshot_once, collect_records
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from custom_components.loxone_miniserver.platform_setup import EntryPlan
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
+
+#: The repair keys of ``services-and-events.md`` §4 this module raises. Each is
+#: entry-scoped and carries the entry id in the issue id (§4: several
+#: Miniservers can raise the same key), always against the **new** entry:
+#: Home Assistant deletes the issue with it, and an issue bound to the disabled
+#: legacy entry would be hidden from Repairs.
+ISSUE_KEY_BLOCKED: Final = "takeover_blocked"
+ISSUE_KEY_REVIEW: Final = "takeover_review"
+ISSUE_KEY_FINISH: Final = "takeover_finish"
+ISSUE_KEY_YAML: Final = "yaml_config_present"
+
+#: The one legacy-domain repair adoption clears, cleared **by that name**
+#: (``services-and-events.md`` §4: the dropped ``auth_failed`` goes away at
+#: adoption like every other legacy issue). Adoption never sweeps the legacy
+#: domain's issue list — those issues belong to another integration's namespace.
+LEGACY_AUTH_FAILED_ISSUE: Final = "auth_failed"
+
+#: The stored options the takeover drops (``storage-layout.md`` §1 "Dropped
+#: keys"): ``generate_groups`` (with its group names, a scanner job),
+#: ``generate_scenes_delay``, ``hvac_auto_mode`` and ``verify_ssl`` -as-option.
+#: C.2 copies only the carry-over table, so the review names what was dropped.
+#: An entry that predates ``generate_groups`` has no key — §1 reads that as
+#: "on", but the review lists the keys the entry actually stores.
+DROPPED_OPTION_KEYS: Final = ("generate_groups", "generate_scenes_delay", "hvac_auto_mode", "verify_ssl")
+
+#: The "not continued" reasons. Each maps to a row of the ``storage-layout.md``
+#: §3a takeover table, the integration's declared-exceptions list (owned by
+#: B.30/C.7); a finding with no row there is a bug, not a finding.
+#: ``domain_change``: §3a's intercom-output row — ``switch`` → ``button`` is a
+#: domain change and "a registry move keeps the domain" (that row's
+#: ``declared_exceptions`` column is "none — a taken-over ``switch`` record is
+#: not continued"). ``text_sensor_duplicate`` and ``never_pushed_register``:
+#: §3a's "Not continued" bullets (the ``TextInput`` sensor duplicate; registers
+#: whose stream can never arrive, ``sensor.md`` §2.6).
+NOT_CONTINUED_DOMAIN_CHANGE: Final = "domain_change"
+NOT_CONTINUED_TEXT_DUPLICATE: Final = "text_sensor_duplicate"
+NOT_CONTINUED_NEVER_PUSHED: Final = "never_pushed_register"
+
+#: The placeholder text while the scanner stub answers ``None`` (WP-C.5 owns
+#: the real count; the takeover flow shows the same word).
+FINDINGS_UNKNOWN: Final = "unknown"
+
+#: Every entity platform domain, for the domain-change lookup of §3a.
+_ALL_DOMAINS: Final = tuple(platform.value for platform in Platform)
+
+
+class DeviceMoveError(Exception):
+    """One device could not be moved; the adoption reports it and continues."""
+
+
+@dataclass(slots=True)
+class AdoptionResult:
+    """What one adoption run did or refused to do — counts and registry ids only."""
+
+    #: ``"skipped"`` (no takeover record, or already done), ``"blocked"`` (the
+    #: legacy entry is loaded), ``"adopted"`` or ``"finished"`` (nothing left to
+    #: move, this call only closed the phase).
+    outcome: str = "skipped"
+    devices_moved: int = 0
+    entities_moved: int = 0
+    #: Legacy devices left under the legacy entry, each ``"<device id>: <reason>"``.
+    devices_not_moved: list[str] = field(default_factory=list)
+    #: The "not continued" records (step 7), each ``"<entity id>: <reason key>"``.
+    not_continued: list[str] = field(default_factory=list)
+
+
+def map_unique_id(variant: str, uid: str) -> str:  # noqa: ARG001 - the variant is part of the mapping's signature (R8 §3)
+    """Return the new-domain unique id for a stored legacy *uid*: verbatim, for every variant.
+
+    R8 §3 decision A (owner decision D16): all stored formats — ``<uuidAction>``,
+    the sub-control form, ``<state uuid>``, the frozen suffixes, the contact
+    ids, ``<uuid>-<moodId>``, ``<serial>-loxone_…`` — are kept byte for byte,
+    separators included; no variant rewrites an id, and the serial is not a
+    prefix (Loxone uuids belong to the project, the serial to the hardware).
+    An empty id is refused: it would silently detach the entity
+    (``foundation.md`` §1.1).
+    """
+    if not uid:
+        msg = "a frozen unique id must not be empty"
+        raise ValueError(msg)
+    return uid
+
+
+def _issue_id(key: str, entry_id: str) -> str:
+    """Return the entry-scoped issue id of *key* (``services-and-events.md`` §4)."""
+    return f"{key}_{entry_id}"
+
+
+def _takeover_record(entry: LoxoneConfigEntry) -> Mapping[str, Any] | None:
+    """Return the entry's ``data.takeover`` record, or ``None`` on a plain entry."""
+    record = entry.data.get(TAKEOVER_DATA_KEY)
+    return record if isinstance(record, dict) else None
+
+
+def _legacy_entry_id(entry: LoxoneConfigEntry) -> str | None:
+    """Return the legacy entry id the takeover record names, or ``None`` when absent."""
+    record = _takeover_record(entry)
+    value = record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID) if record else None
+    return str(value) if value else None
+
+
+def _set_phase(hass: HomeAssistant, entry: LoxoneConfigEntry, changes: Mapping[str, Any]) -> None:
+    """Merge *changes* into the entry's ``data.takeover`` record.
+
+    ``hass.config_entries.async_update_entry`` (the method is on the manager,
+    not the entry); no update listener exists, so this writes and does not
+    reload — the same channel the token write uses (``entry.py`` ).
+    """
+    record: dict[str, Any] = dict(_takeover_record(entry) or {})
+    record.update(changes)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, TAKEOVER_DATA_KEY: record})
+
+
+def _dropped_options(legacy: ConfigEntry | None) -> str:
+    """Return the dropped stored options the review names (``storage-layout.md`` §1).
+
+    ``generate_groups`` names the affected group names as the scanner's job
+    (C.5): the initial content lists the option itself, the group objects are
+    not in any registry (R8 §2.4).
+    """
+    if legacy is None:
+        return "none"
+    dropped = [key for key in DROPPED_OPTION_KEYS if key in legacy.options]
+    return ", ".join(dropped) or "none"
+
+
+def _create_review_issue(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    *,
+    findings: int | None,
+    dropped_options: str,
+    not_continued: Iterable[str],
+) -> None:
+    """Create or replace ``takeover_review`` bound to the **new** entry.
+
+    C.5 owns the finding list and the fix flow; C.3 creates the issue with the
+    placeholders it can answer: the scanner stub's count, the dropped options
+    (``storage-layout.md`` §1) and the not-continued records (step 7).
+    """
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(ISSUE_KEY_REVIEW, entry.entry_id),
+        config_entry_id=entry.entry_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_KEY_REVIEW,
+        translation_placeholders={
+            "findings": FINDINGS_UNKNOWN if findings is None else str(findings),
+            "dropped_options": dropped_options,
+            "not_continued": ", ".join(not_continued) or "none",
+        },
+    )
+
+
+def _device_label(device: dr.DeviceEntry) -> str:
+    """Return a person-free label for one device in the result list: its legacy identifier."""
+    return next((value for domain, value in device.identifiers if domain == LEGACY_DOMAIN), device.id)
+
+
+def _new_identifiers(device: dr.DeviceEntry) -> set[tuple[str, str]]:
+    """``new_ids`` of R8 §2.3 step 3: the legacy values under the new domain, foreign ones kept."""
+    return {(DOMAIN, value) if domain == LEGACY_DOMAIN else (domain, value) for domain, value in device.identifiers}
+
+
+def _adopt_device(
+    dev_reg: dr.DeviceRegistry,
+    ent_reg: er.EntityRegistry,
+    device: dr.DeviceEntry,
+    entry: LoxoneConfigEntry,
+) -> None:
+    """Move one legacy device under *entry* (card step 4); raise :class:`DeviceMoveError` if it cannot.
+
+    Its entities are already under *entry* (they move first - module docstring),
+    so core's device-move cleanup finds none left under the legacy entry to
+    delete; the collision branch is the **legacy device wins** rule (K-12):
+    the fresh device's entities are re-pointed onto the legacy device, the fresh
+    device is removed, and only then is the legacy record rewritten - removing
+    the legacy device instead would drop its device id, area, ``name_by_user``,
+    labels and device automations (``storage-layout.md`` §4).
+    """
+    if dr.async_entries_for_parent_device(dev_reg, device.id):
+        # [D core] "Can't move device …: it has child devices"
+        # (device_registry.py:3508, 3577). No Loxone part is a child today
+        # (foundation.md §1.2, card step 3b); the refusal is reported, not
+        # fought — a re-run after a partial adoption hits it the same way.
+        msg = "device has child devices"
+        raise DeviceMoveError(msg)
+    new_ids = _new_identifiers(device)
+    for identifier in new_ids:
+        # [D core] a child device is found by identifier only through
+        # async_get_child_device_by_identifier (device_registry.py:2192); one
+        # holding a new identifier inside *entry*'s entry blocks the rewrite,
+        # where core's main-device move would raise DeviceInfoError mid-setup.
+        if dev_reg.async_get_child_device_by_identifier(identifier, entry.entry_id) is not None:
+            msg = f"identifier {identifier[1]} is held by a child device of the new entry"
+            raise DeviceMoveError(msg)
+    claimed = [
+        existing
+        for identifier in new_ids
+        if (existing := dev_reg.async_get_device_by_identifier(identifier, config_entry_id=entry.entry_id)) is not None
+    ]
+    fresh_by_id = {fresh.id: fresh for fresh in claimed}  # DeviceEntry is unhashable (a set field)
+    for fresh in fresh_by_id.values():  # one fresh device claiming several of these ids is handled once
+        for entity in er.async_entries_for_device(ent_reg, fresh.id, include_disabled_entities=True):
+            ent_reg.async_update_entity(entity.entity_id, device_id=device.id)
+        dev_reg.async_remove_device(fresh.id)
+    try:
+        dev_reg.async_update_device(device.id, new_config_entry_id=entry.entry_id, new_identifiers=new_ids)
+    except HomeAssistantError as err:  # core's move guards (DeviceInfoError, move refusals)
+        msg = str(err)
+        raise DeviceMoveError(msg) from err
+
+
+def _adopt_entity(ent_reg: er.EntityRegistry, entity: er.RegistryEntry, entry: LoxoneConfigEntry) -> None:
+    """Move one legacy entity under *entry* (card step 4, K-50).
+
+    Home Assistant checks a platform move against the **old** platform only
+    [D core, entity_registry.py:2146-2153], so the collision under the new
+    platform is pre-checked here; on a hit the legacy record wins and the
+    fresh registration is removed first. The unique id moves verbatim, so
+    ``new_unique_id`` stays ``UNDEFINED`` (R8 §3 decision A).
+    """
+    uid = entity.unique_id
+    if uid is None:  # a record without an id cannot be keyed, but it still belongs to the entry
+        ent_reg.async_update_entity_platform(
+            entity.entity_id, DOMAIN, new_config_entry_id=entry.entry_id, new_unique_id=UNDEFINED
+        )
+        return
+    uid_new = map_unique_id("", uid)
+    if (fresh := ent_reg.async_get_entity_id(entity.domain, DOMAIN, uid_new)) is not None:
+        ent_reg.async_remove(fresh)
+    ent_reg.async_update_entity_platform(
+        entity.entity_id,
+        DOMAIN,
+        new_config_entry_id=entry.entry_id,
+        new_unique_id=UNDEFINED if uid_new == uid else uid_new,
+    )
+
+
+def _is_room_derived_placement(moved: dr.DeviceEntry, areas: ar.AreaRegistry) -> bool:
+    """Return whether *moved*'s area reads as the legacy room-derived placement.
+
+    [I] ``foundation.md`` §1.4 seeds a taken-over device as machine-placed when its
+    area "equals the legacy integration's room-derived name". The rooms of the
+    legacy install are not on disk; the only signal is the device name — the
+    legacy domain named each control device after "the control's name plus its
+    room" (``storage-layout.md`` §2) — so an area whose name opens that name is
+    taken to be the room. Whether real taken-over houses carry those area names
+    is ``LC-I.F7-2``; the prefix rule itself is ``LC-C.3-1``. Everything that
+    does not match stays owner-placed and is never touched again (§1.4).
+    """
+    if moved.area_id is None:
+        return False
+    name = moved.name_by_user or moved.name
+    if not name:
+        return False
+    area = areas.async_get_area(moved.area_id)
+    return area is not None and name.lower().startswith(area.name.lower() + " ")
+
+
+def _yaml_loxone_platform_present(hass: HomeAssistant) -> bool:
+    """Whether ``configuration.yaml`` still configures a ``platform: loxone`` entry.
+
+    Adoption is the only party that can see a taken-over install's YAML
+    (``services-and-events.md`` §4, ``yaml_config_present`` ). Read-only: the
+    scan looks at the file the owner keeps and never rewrites anything (hard
+    rule 6). A file that cannot be read or parsed reads as "not found" — a
+    broken configuration is Home Assistant's own error to show, not a repair
+    this integration raises.
+    """
+    path = Path(hass.config.path("configuration.yaml"))
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError, yaml.YAMLError:
+        return False
+    if not isinstance(document, dict):
+        return False
+    return any(
+        isinstance(blocks, list)
+        and any(isinstance(part, dict) and part.get("platform") == LEGACY_DOMAIN for part in blocks)
+        for blocks in document.values()
+    )
+
+
+def _yaml_repair(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Raise ``yaml_config_present`` when the scan still finds legacy YAML (card step 6)."""
+    if not _yaml_loxone_platform_present(hass):
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(ISSUE_KEY_YAML, entry.entry_id),
+        config_entry_id=entry.entry_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_KEY_YAML,
+        translation_placeholders={"legacy_domain": LEGACY_DOMAIN},
+    )
+
+
+def _legacy_auth_failed_gone(hass: HomeAssistant) -> None:
+    """Delete the dropped legacy ``auth_failed`` by that name (``services-and-events.md`` §4)."""
+    ir.async_delete_issue(hass, LEGACY_DOMAIN, LEGACY_AUTH_FAILED_ISSUE)
+
+
+def _planned_by_uid(plan: EntryPlan) -> dict[str, frozenset[str]]:
+    """Return ``{unique id: the domains this entry builds for it}`` — what claims a moved record."""
+    claimed: dict[str, set[str]] = {}
+    for entity in plan.entities:
+        domain, uid = entity.registry_key
+        claimed.setdefault(uid, set()).add(domain)
+    return {uid: frozenset(domains) for uid, domains in claimed.items()}
+
+
+def _not_continued_reason(entity: er.RegistryEntry, planned: Mapping[str, frozenset[str]]) -> str:
+    """Which ``storage-layout.md`` §3a row explains why this moved record is not continued."""
+    uid = entity.unique_id
+    if uid is not None:
+        domains = planned.get(uid, frozenset())
+        if entity.domain == Platform.SENSOR and Platform.TEXT in domains:
+            # §3a names this record itself; it wins over the generic row.
+            return NOT_CONTINUED_TEXT_DUPLICATE
+        if any(domain != entity.domain for domain in domains):
+            return NOT_CONTINUED_DOMAIN_CHANGE
+    return NOT_CONTINUED_NEVER_PUSHED
+
+
+async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -> AdoptionResult:
+    """Move every registry record of the taken-over legacy entry under *entry* (R8 §2.3).
+
+    Runs before the hub device is created and before the platforms are
+    forwarded, so nothing has claimed a new-domain identifier yet except a
+    deliberate fresh install, whose collisions the legacy-wins rules settle.
+    Idempotent in every direction: each step reads the current registry, so a
+    second run finds nothing left to move and changes nothing.
+    """
+    record = _takeover_record(entry)
+    if record is None or record.get(TAKEOVER_KEY_PHASE) == TAKEOVER_PHASE_DONE:
+        return AdoptionResult()
+    old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
+    legacy = hass.config_entries.async_get_entry(old_id)
+    if legacy is None:
+        # The owner removed the legacy entry by hand: nothing is left to move,
+        # and the takeover chain is closed (R8 §2.3 guard).
+        _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE})
+        return AdoptionResult(outcome="finished")
+    if legacy.state is ConfigEntryState.LOADED:
+        # Re-enabled by hand: its entities are loaded and a platform move would
+        # raise; the owner has to decide which of the two integrations runs.
+        # Setup aborts (card step 2: phase "blocked"): continuing would load a
+        # second integration over the same Miniserver. The next retry re-runs
+        # this guard, so no separate phase marker is stored.
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            _issue_id(ISSUE_KEY_BLOCKED, entry.entry_id),
+            config_entry_id=entry.entry_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_KEY_BLOCKED,
+        )
+        msg = f"the legacy {LEGACY_DOMAIN} entry {old_id} is still loaded; disable it to finish the takeover"
+        raise ConfigEntryError(msg)
+
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    result = AdoptionResult(outcome="adopted")
+
+    # Step 2: the snapshot, once (storage-layout.md §4: never overwritten).
+    await async_write_snapshot_once(hass, old_id, collect_records(ent_reg, dev_reg, old_id))
+
+    # Step 3: entities first (module docstring: the device move would delete
+    # the records still under the legacy entry). Every move is pre-checked
+    # against the new platform (core checks a move against the old one only).
+    # Step 3b: no Loxone part is adopted as a child today, so no child is
+    # created here (I-D1 ruling; foundation.md §1.2).
+    for entity in er.async_entries_for_config_entry(ent_reg, old_id):
+        if entity.platform != LEGACY_DOMAIN:
+            continue
+        _adopt_entity(ent_reg, entity, entry)
+        result.entities_moved += 1
+
+    # Step 4: devices. With every entity already under the new entry, core's
+    # device-move cleanup has nothing left to delete.
+    for device in dr.async_entries_for_config_entry(dev_reg, old_id):
+        try:
+            _adopt_device(dev_reg, ent_reg, device, entry)
+        except DeviceMoveError as err:
+            result.devices_not_moved.append(f"{_device_label(device)}: {err}")
+        else:
+            result.devices_moved += 1
+
+    # Step 5: seed the area bookkeeping (foundation.md §1.4, storage-layout.md
+    # §4 "seed the area bookkeeping") so the area pass, the stale bookkeeping
+    # and the areas option see the rooms this takeover brought in.
+    areas = ar.async_get(hass)
+    moved = [
+        device
+        for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id)
+        if _is_room_derived_placement(device, areas)
+    ]
+    if moved:
+        await async_seed_room_areas(hass, entry, {device.id: str(device.area_id) for device in moved})
+
+    # Steps 6 and 7: the YAML scan, the one legacy issue adoption clears, the
+    # phase, and the two issues the owner acts on. Both are bound to the new
+    # entry (services-and-events.md §4); C.4 owns takeover_finish's fix flow
+    # and C.5 the review's finding list, so C.3 creates both unfixable and with
+    # the placeholders it can answer itself.
+    _yaml_repair(hass, entry)
+    _legacy_auth_failed_gone(hass)
+    _set_phase(
+        hass,
+        entry,
+        {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED, TAKEOVER_KEY_ADOPTED_AT: dt_util.utcnow().isoformat()},
+    )
+    _create_review_issue(
+        hass,
+        entry,
+        findings=await async_count_findings(hass),
+        dropped_options=_dropped_options(legacy),
+        not_continued=(),
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(ISSUE_KEY_FINISH, entry.entry_id),
+        config_entry_id=entry.entry_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_KEY_FINISH,
+        translation_placeholders={"legacy_domain": LEGACY_DOMAIN},
+    )
+    _LOGGER.info(
+        "Took over the legacy %s entry %s: %s devices and %s entities moved, %s device(s) left in place",
+        LEGACY_DOMAIN,
+        old_id,
+        result.devices_moved,
+        result.entities_moved,
+        len(result.devices_not_moved),
+    )
+    return result
+
+
+async def async_finish_after_platforms(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, plan: EntryPlan
+) -> AdoptionResult:
+    """Report the moved records the platforms do not build, and close the phase (R8 §2.3 step 7).
+
+    Called after ``async_forward_entry_setups``: by then the platforms have
+    registered everything their plan builds, so a moved record no planned
+    entity claims will never be served. Those records are **not** deleted — the
+    owner decides through ``takeover_review`` — and the legacy notifications
+    sensor is one of them only if the integration truly stopped building it
+    (``storage-layout.md`` §3: it continues, under its frozen ``<state uuid>``).
+    """
+    record = _takeover_record(entry)
+    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_ADOPTED:
+        return AdoptionResult()
+    old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
+    planned = _planned_by_uid(plan)
+    built = entry.runtime_data.built_registry_keys
+    snapshot = await async_load_snapshot(hass, old_id)
+    ent_reg = er.async_get(hass)
+    result = AdoptionResult(outcome="finished")
+    if snapshot is not None:
+        for stored in snapshot["entities"]:
+            entity_id = stored.get("entity_id")
+            uid = stored.get("unique_id")
+            if not isinstance(uid, str):  # a stored record always carries its id
+                continue
+            moved = ent_reg.async_get(entity_id) if isinstance(entity_id, str) else None
+            if moved is None or moved.platform != DOMAIN:
+                continue
+            # claimed per (domain, unique id), not per unique id: the
+            # ``text_sensor_duplicate`` and ``domain_change`` rows below only
+            # make sense for a record whose *domain* nothing built. A moved
+            # record keeps its entity_id (the platforms reuse the registry
+            # record, never recreate it), so a hit under the old entity_id is
+            # exactly the record the platforms served or left.
+            if moved.domain in planned.get(uid, frozenset()) or (moved.domain, uid) in built:
+                continue
+            result.not_continued.append(f"{entity_id}: {_not_continued_reason(moved, planned)}")
+    _set_phase(
+        hass,
+        entry,
+        {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE, TAKEOVER_KEY_NOT_CONTINUED: result.not_continued},
+    )
+    review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
+    if (DOMAIN, review_id) in ir.async_get(hass).issues:
+        legacy = hass.config_entries.async_get_entry(old_id)
+        _create_review_issue(
+            hass,
+            entry,
+            findings=await async_count_findings(hass),
+            dropped_options=_dropped_options(legacy),
+            not_continued=result.not_continued,
+        )
+    if result.not_continued:
+        _LOGGER.info("The takeover of %s left %s record(s) for the owner to review", old_id, len(result.not_continued))
+    return result
