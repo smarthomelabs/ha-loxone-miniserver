@@ -708,24 +708,27 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   of the legacy entry moves under the new one: the entity id, the history,
   the statistics, the owner's renames, aliases, areas, labels and overrides
   all ride the same registry record and survive verbatim, and unique ids
-  - in every stored format, separators included - are kept byte for byte,
-  because the legacy integration built them without the serial, so one id
-  can never collide across two Miniservers. Before anything moves the whole
-  legacy house is snapshotted into `.storage`, never overwritten, so the
-  rollback C.6 builds on has the pre-takeover state. Records the new
-  integration does not continue (a text sensor whose block is now a text
-  entity, a control type not modelled yet) stay registered exactly as they
-  were and are named, with their reason, on a review issue the takeover
-  leaves behind; so does a v4 entry's option set, which lost four keys the
-  old writer never stored. If an install had already added the new
-  integration before taking over, the duplicate it created loses to the
-  moved original - entity and device - never the other way round. Devices
-  that cannot move (a device with child devices, an identity a child device
-  of the new entry holds) are reported, not forced. A leftover
-  `platform: loxone` in configuration.yaml raises its own repair. And while
-  the old entry is still enabled the takeover refuses to run rather than
-  race it for the same Miniserver: setup aborts with a named reason, nothing
-  is half-moved, and the next start retries.
+  - in every stored format, separators included - are kept byte for byte
+  (owner decision D16), because on the fixtures and captures this takeover
+  was designed against the ids carry no serial prefix and can therefore
+  never collide across two Miniservers; an install that proves otherwise
+  stops at the takeover's own conflict guard, not at a rewritten id. Before
+  anything moves the whole legacy house is snapshotted into `.storage`,
+  never overwritten, so the rollback C.6 builds on has the pre-takeover
+  state. Records the new integration does not continue (a text sensor whose
+  block is now a text entity, a control generation the plan models
+  differently) stay registered exactly as they were and are named, with
+  their reason, on a review issue the takeover leaves behind; so does a v4
+  entry's option set, which lost four keys the old writer never stored. If
+  an install had already added the new integration before taking over, the
+  duplicate it created loses to the moved original - entity and device -
+  never the other way round, and each such removal is named on the same
+  review. Devices that cannot move (a device with child devices, an identity
+  a child device of the new entry holds) are named there too, not forced. A
+  leftover `platform: loxone` in configuration.yaml raises its own repair.
+  And while the old entry is still enabled the takeover refuses to run
+  rather than race it for the same Miniserver: setup aborts with a named
+  reason, nothing is half-moved, and the next start retries.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even
