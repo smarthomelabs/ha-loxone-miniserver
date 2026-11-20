@@ -335,10 +335,23 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         if stored is None or stored.domain != LEGACY_DOMAIN:
             return self.async_abort(reason="legacy_entry_missing")
         await self.async_set_unique_id(f"takeover_{legacy_id}")
-        # No entry can carry this synthetic unique id; the pairing is the
-        # quality-scale contract that every claimed unique id is checked.
+        # Ignoring the card creates an ignored entry on this synthetic id, so
+        # the check is a guard, not a formality; no loaded entry carries it.
         self._abort_if_unique_id_configured()
-        self.context["title_placeholders"] = {"title": stored.title or legacy_id}
+        # The card renders through the integration's ``flow_title``
+        # ("Miniserver {serial} ({host})", shipped by B.4's DHCP step), so it
+        # must carry every placeholder that sentence names — a missing key
+        # renders as a broken card. Nothing is probed yet at this point: the
+        # serial is the stamped unique id, else the stored address stands in,
+        # and never a credential. (The card takes the tested serial from the
+        # confirm step's data description, not from this title.)
+        host = str(stored.data.get(CONF_HOST, ""))
+        port = stored.data.get(CONF_PORT)
+        self.context["title_placeholders"] = {
+            "title": stored.title or legacy_id,
+            "serial": stored.unique_id or host or legacy_id,
+            "host": f"{host}:{port}" if host else legacy_id,
+        }
         self._takeover_legacy_id = legacy_id
         return await self.async_step_takeover_confirm()
 

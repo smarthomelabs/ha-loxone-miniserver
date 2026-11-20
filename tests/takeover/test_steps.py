@@ -1025,7 +1025,18 @@ async def test_integration_discovery_de_dups_and_takes_over(
     progress = hass.config_entries.flow.async_progress()
     assert card["type"] is FlowResultType.FORM
     assert card["step_id"] == "takeover_confirm"
-    assert progress[0]["context"]["title_placeholders"] == {"title": "PyLoxone (miniserver-one.invalid)"}
+    where = address(loxone_harness)
+    assert progress[0]["context"]["title_placeholders"] == {
+        "title": "PyLoxone (miniserver-one.invalid)",
+        "serial": "504F94000001",  # the stamped unique id, not a probed value
+        "host": f"{where.host}:{where.port}",
+    }
+    # the frontend renders the card through ``flow_title`` — every placeholder
+    # it names must be there or the card shows a broken title (review 2)
+    en = json.loads(EN_JSON.read_text(encoding="utf-8"))
+    assert en["config"]["flow_title"].format(**progress[0]["context"]["title_placeholders"]) == (
+        f"Miniserver 504F94000001 ({where.host}:{where.port})"
+    )
     assert progress[0]["context"]["unique_id"] == "takeover_legacy-v5"
 
     second: dict[str, Any] = dict(
@@ -1043,6 +1054,32 @@ async def test_integration_discovery_de_dups_and_takes_over(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].unique_id == loxone_harness.fake.config.serial  # the serial the test reported
     assert legacy.disabled_by is ConfigEntryDisabler.USER
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_discovery_card_title_renders_without_a_stamped_serial(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """No stamped serial: the card title still renders — the address stands in, nothing raises (review 2)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    hass.config_entries.async_update_entry(legacy, unique_id=None)
+
+    await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_INTEGRATION_DISCOVERY},
+        data={"legacy_entry_id": "legacy-v5"},
+    )
+    placeholders = hass.config_entries.flow.async_progress()[0]["context"]["title_placeholders"]
+    where = address(loxone_harness)
+    assert placeholders["serial"] == where.host
+    en = json.loads(EN_JSON.read_text(encoding="utf-8"))
+    assert en["config"]["flow_title"].format(**placeholders) == (f"Miniserver {where.host} ({where.host}:{where.port})")
 
 
 @pytest.mark.parametrize(
