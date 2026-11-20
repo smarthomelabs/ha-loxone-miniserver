@@ -31,10 +31,12 @@ The option ``generate_scenes`` (default on, key owned by B.4) gates **all**
 scene creation (``scene.md`` §1, K-53). The type-511 row carries the plan's
 ``wanted`` gate; mood scenes are not plan rows (one entity per *mood*, a
 runtime fact), so this module answers the same option itself and, on every
-setup, removes the mood-shaped registry rows the current options no longer
-want — the option switched off, the control excluded by selective import, or
-a control the structure marks read-only — so a flip reloads to no scenes and
-back, the ids returning under their frozen shape (``scene.md`` §1).
+setup, retires the mood-shaped registry rows a switched-off option no longer
+wants — the option *only*: never an excluded row, a read-only control or a
+refused id, and never while the entry's takeover review is open, the scope
+and the K-17 gate of ``platform_setup.async_remove_unplanned``
+(``foundation.md`` §1.3) — so a flip reloads to no scenes and back, the ids
+returning under their frozen shape (``scene.md`` §1).
 
 The scene list follows the mood list live (owner decision Q2, ``scene.md``
 §1): the first parsed list creates its scenes — as soon as the controller
@@ -66,7 +68,7 @@ from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 
-from . import platform_setup, selective, unique_ids
+from . import platform_setup, selective, stale, unique_ids
 from .commands import async_send, loxone_command
 from .const import CONF_GENERATE_SCENES, DEFAULT_GENERATE_SCENES, DOMAIN
 from .entity import LoxoneEntity, LoxoneEntityDescription
@@ -345,28 +347,38 @@ def _is_list_payload(raw: object) -> bool:
 
 
 def async_remove_retired_mood_scenes(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Remove this entry's mood-shaped scene rows the current options no longer want.
+    """Remove this entry's mood-shaped scene rows the option switched off.
 
     Mood scenes are not plan rows (they exist per mood, a runtime fact), so
     :func:`.platform_setup.async_remove_unplanned` cannot see them; this is
-    their share of the flip. A registry row is retired when its unique id has
-    the mood-scene shape ``<uuidAction>-<token>`` of a lighting controller in
-    the structure whose mood scenes the entry does not want right now
-    (:func:`_mood_scenes_wanted`). Rows of a wanted controller are left to the
-    live diff; ids of any other control type never match the shape, and
-    entities of other entries or domains are never touched.
+    their share of the flip, judged by the *same* rule and gate that function
+    applies. A row retires only when the ``generate_scenes`` option is off for
+    its controller — that option's own ``NOT_WANTED`` — and never for an
+    excluded row or a read-only control, which the shared rule leaves alone
+    because "a takeover may have moved such an entry here before its review"
+    (``foundation.md`` §1.3, K-17). While that review is open
+    (:func:`.stale.takeover_review_open`) nothing here is judged either, so
+    adopted rows wait for it — the order is adopt → review → cleanup. A row is
+    judged only when its unique id has the mood-scene shape
+    ``<uuidAction>-<token>`` of a lighting controller in the structure whose
+    option is off; rows of a wanted controller are left to the live diff and
+    the first-list sweep, ids of any other control type never match the shape,
+    and entities of other entries or domains are never touched.
     """
+    if stale.takeover_review_open(hass, entry):
+        return  # K-17: adopted rows wait for the review, exactly as the shared rule (§1.3)
+    options = entry.options
     structure = entry.runtime_data.structure
     controllers = [control for control in structure.all_controls.values() if control.type == CONTROLLER_TYPE]
     prefixes = {f"{control.uuid_action}-".lower(): control for control in controllers}
-    keep = {control.uuid_action.lower() for control in controllers if _mood_scenes_wanted(entry, control)}
+    retired = {control.uuid_action.lower() for control in controllers if not wants_scenes(control, None, options)}
     registry = er.async_get(hass)
     for registered in er.async_entries_for_config_entry(registry, entry.entry_id):
         if registered.platform != DOMAIN or registered.domain != str(Platform.SCENE):
             continue
         lowered = (registered.unique_id or "").lower()
         owner = next((control for prefix, control in prefixes.items() if lowered.startswith(prefix)), None)
-        if owner is not None and owner.uuid_action.lower() not in keep:
+        if owner is not None and owner.uuid_action.lower() in retired:
             registry.async_remove(registered.entity_id)
 
 

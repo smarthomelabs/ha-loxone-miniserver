@@ -34,6 +34,7 @@ from homeassistant.core import Event
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import initial_states
 from tests.helpers import wait_until
@@ -414,6 +415,60 @@ async def test_a_selectively_excluded_controller_builds_no_scene(
     assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{SCENE_BTN}-scene") is not None
 
 
+async def test_rows_of_an_excluded_or_read_only_controller_survive_setup(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The retire pass never judges an excluded row or a read-only control — K-17, review 1 finding 1.
+
+    A takeover may have moved such rows here before its review; the shared
+    rule (:func:`.platform_setup.async_remove_unplanned`) judges
+    ``NOT_WANTED`` only — "never an excluded row, a read-only control or a
+    refused id" (``foundation.md`` §1.3). So a pre-existing ``-777`` row of
+    the read-only Cellar and of the excluded Kitchen survive setup.
+    """
+    _adopt_mood_row(hass, mock_config_entry, f"{CELLAR}-777")
+    _adopt_mood_row(hass, mock_config_entry, f"{KITCHEN}-777")
+
+    await _set_up(
+        hass,
+        mock_config_entry,
+        setup_integration,
+        options={**SCENES_ON, CONF_EXCLUDED: {"rooms": [], "types": [], "controls": [KITCHEN]}},
+    )
+
+    assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{CELLAR}-777") is not None
+    assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{KITCHEN}-777") is not None
+
+
+async def test_the_option_off_setup_retires_adopted_mood_rows(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Rows the switched-off option no longer wants go at setup, outside an open takeover review."""
+    _adopt_mood_row(hass, mock_config_entry, f"{KITCHEN}-777")
+
+    await _set_up(hass, mock_config_entry, setup_integration, options=SCENES_OFF)
+
+    assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{KITCHEN}-777") is None
+
+
+async def test_the_retire_pass_waits_for_the_takeover_review(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """K-17: with an open ``takeover_review`` even the option-off retire waits — adopt, review, cleanup."""
+    _adopt_mood_row(hass, mock_config_entry, f"{KITCHEN}-777")
+    _open_takeover_review(hass, mock_config_entry)
+
+    await _set_up(hass, mock_config_entry, setup_integration, options=SCENES_OFF)
+
+    assert er.async_get(hass).async_get_entity_id("scene", DOMAIN, f"{KITCHEN}-777") is not None
+
+
 # ------------------------------------------------------------------ unit checks
 
 
@@ -490,6 +545,28 @@ def _entity_id(hass: HomeAssistant, uid: str) -> str:
     entity_id = er.async_get(hass).async_get_entity_id("scene", DOMAIN, uid)
     assert entity_id is not None, uid
     return entity_id
+
+
+def _adopt_mood_row(hass: HomeAssistant, entry: MockConfigEntry, unique_id: str) -> None:
+    """A mood-scene registry row a takeover adopted here — the shape ``.storage`` restores."""
+    if hass.config_entries.async_get_entry(entry.entry_id) is None:
+        entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        Platform.SCENE, DOMAIN, unique_id, config_entry=entry, suggested_object_id=f"adopted_{unique_id[-4:]}"
+    )
+
+
+def _open_takeover_review(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Raise the entry's ``takeover_review`` issue — the K-17 gate the sweeps and the retire pass respect."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"takeover_review_{entry.entry_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="takeover_review",
+        config_entry_id=entry.entry_id,
+    )
 
 
 def _original_name(hass: HomeAssistant, uid: str) -> str | None:
