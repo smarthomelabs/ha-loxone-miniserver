@@ -134,15 +134,19 @@
       },
       "takeover_credentials": {
         "data": {
+          "host": "Host",
           "password": "Password",
+          "port": "Port",
           "username": "Username"
         },
         "data_description": {
-          "password": "The password of that Miniserver user.",
+          "host": "Only shown when the Miniserver could not be reached: the address the new entry should use.",
+          "password": "The password of that Miniserver user. Leave empty to keep the password in use so far: what the old configuration stored, unless you replaced it in this flow.",
+          "port": "Only shown when the Miniserver could not be reached: the port the new entry should use.",
           "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
         },
-        "description": "The Miniserver at {host} refused the credentials stored by the old configuration ({title}). Enter the Miniserver user and password the new entry should use.",
-        "title": "Enter the credentials again"
+        "description": "Home Assistant could not use the settings the old configuration ({title}) stored for {host}: it could not reach that address or the Miniserver refused the sign-in - the error above says which. Confirm or correct the values below. The password field starts empty and never shows the stored password; leaving it empty keeps the password in use so far.",
+        "title": "Check the credentials"
       },
       "takeover_merge": {
         "description": "A Loxone Miniserver entry for this Miniserver already exists: {entry_title}. Continuing does not create a second entry: it records this takeover on that entry, disables the old configuration ({variant} at {host}, {entities} entities on {devices} devices) without removing it, and reloads the entry. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}.",

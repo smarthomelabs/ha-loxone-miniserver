@@ -16,9 +16,10 @@ from __future__ import annotations
 import contextlib
 import json
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, patch
 
+import probatio
 import pytest
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import config_flow
@@ -51,6 +52,7 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.data_entry_flow import AbortFlow, FlowResultType
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util import dt as dt_util
@@ -147,6 +149,14 @@ def selector(result: dict[str, Any], name: str) -> Any:
     """The selector instance validating field *name* of a form result."""
     schema = result["data_schema"].schema
     return next(value for key, value in schema.items() if getattr(key, "schema", key) == name)
+
+
+def form_fields(result: dict[str, Any]) -> list[dict[str, Any]]:
+    """The form's serialized fields exactly as the flow manager sends them to the frontend."""
+    return cast(
+        "list[dict[str, Any]]",
+        probatio.to_field_list(result["data_schema"], custom_serializer=cv.custom_serializer),
+    )
 
 
 def taken_over_record(legacy_entry_id: str) -> dict[str, str]:
@@ -377,7 +387,7 @@ async def test_wrong_password_shows_the_credentials_form_and_every_try_recovers(
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """Wrong stored password: pre-filled credentials form with ``invalid_auth``; every try recovers."""
+    """Wrong stored password: the form (user name pre-filled, password not) shows ``invalid_auth``; tries recover."""
     await boot(legacy_storage)
     legacy = hass.config_entries.async_get_entry("legacy-v5")
     assert legacy is not None
@@ -390,7 +400,10 @@ async def test_wrong_password_shows_the_credentials_form_and_every_try_recovers(
     assert result["errors"] == {"base": "invalid_auth"}
     assert result["description_placeholders"] is not None
     assert marker(result, CONF_USERNAME).default() == "test"
-    assert marker(result, CONF_PASSWORD).default() == "visualisation-placeholder"
+    # the stored password is never a form default: it never leaves the server as a value (review 5)
+    assert marker(result, CONF_PASSWORD).default is probatio.UNDEFINED
+    field_names = {field["name"] for field in form_fields(result)}
+    assert CONF_HOST not in field_names  # host and port only join the form on a connection error
 
     result = await configure(hass, result["flow_id"], {CONF_USERNAME: "test", CONF_PASSWORD: "still-wrong"})
     assert result["type"] is FlowResultType.FORM
@@ -430,6 +443,87 @@ async def test_unreachable_host_shows_cannot_connect_and_recovers(
     assert result["step_id"] == "takeover_confirm"
     result = await configure(hass, result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_an_empty_password_keeps_the_stored_one_and_the_form_never_defaults_it(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """No password default reaches the browser; submitting the field empty keeps the stored one (review 5)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    where = address(loxone_harness)
+    loxone_harness.inject(Fault.HTTP_STATUS, code=500, path="/jdev/cfg/apiKey")
+    result = await to_select(hass, "legacy-v5")
+    assert result["step_id"] == "takeover_credentials"
+
+    fields = form_fields(result)
+    assert "default" not in next(field for field in fields if field["name"] == CONF_PASSWORD)
+    assert next(field for field in fields if field["name"] == CONF_USERNAME)["default"] == "test"
+
+    loxone_harness.fake.clear_faults()
+    result = await configure(
+        hass,
+        result["flow_id"],
+        {CONF_HOST: where.host, CONF_PORT: where.port, CONF_USERNAME: "test", CONF_PASSWORD: ""},
+    )
+    assert result["step_id"] == "takeover_confirm"
+    result = await configure(hass, result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].data[CONF_PASSWORD] == loxone_harness.fake.config.credential
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_connection_error_lets_the_user_correct_host_and_port_on_the_form(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: Any,
+) -> None:
+    """cannot_connect is no dead end: the form offers host and port, and each error keeps its own text (review 6)."""
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    stale = await loxone_harness_factory(loxone_harness.fake.config)  # the same Miniserver's shape, another address
+    stale_where = address(stale)
+    where = address(loxone_harness)
+    hass.config_entries.async_update_entry(
+        legacy,
+        data={**legacy.data, CONF_HOST: stale_where.host, CONF_PORT: stale_where.port},
+    )
+    stale.inject(Fault.REFUSE_CONNECTIONS, count=10)  # the Miniserver moved; the stored address stays dead
+
+    result = await to_select(hass, "legacy-v5")
+
+    assert result["step_id"] == "takeover_credentials"
+    assert result["errors"] == {"base": "cannot_connect"}
+    field_names = {field["name"] for field in form_fields(result)}
+    assert {CONF_HOST, CONF_PORT} <= field_names
+    en = json.loads(EN_JSON.read_text(encoding="utf-8"))
+    assert "Could not connect" in en["config"]["error"]["cannot_connect"]
+    assert "refused the user name or password" in en["config"]["error"]["invalid_auth"]
+
+    result = await configure(
+        hass,
+        result["flow_id"],
+        {
+            CONF_HOST: where.host,
+            CONF_PORT: where.port,
+            CONF_USERNAME: "test",
+            CONF_PASSWORD: loxone_harness.fake.config.credential,
+        },
+    )
+    assert result["step_id"] == "takeover_confirm"
+    result = await configure(hass, result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].data[CONF_HOST] == where.host  # the corrected address is what gets stored
+    assert result["result"].data[CONF_PORT] == where.port
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1223,7 +1317,7 @@ async def test_every_takeover_form_and_abort_reason_is_translated(
 
     steps = {
         "takeover_select": ["legacy_entry"],
-        "takeover_credentials": [CONF_USERNAME, CONF_PASSWORD],
+        "takeover_credentials": [CONF_HOST, CONF_PORT, CONF_USERNAME, CONF_PASSWORD],
     }
     en = json.loads(EN_JSON.read_text(encoding="utf-8"))
     assert checks.check_flow_fields_translated({"config": steps}, en) == []

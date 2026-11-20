@@ -67,6 +67,9 @@ from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -124,6 +127,13 @@ _TAKEN_OVER_SUFFIX: Final = " (already taken over)"
 
 _USERNAME_SELECTOR = TextSelector(TextSelectorConfig(autocomplete="username"))
 _PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="off"))
+_TEXT_SELECTOR = TextSelector()
+_PORT_SELECTOR = NumberSelector(NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX))
+
+#: Validation errors that mean the Miniserver was **not reached** rather than
+#: that it refused the credentials: on those the credentials form also offers
+#: host and port, so a stale address is not a dead end (review 6).
+_ADDRESS_ERRORS: Final = frozenset({"cannot_connect", "invalid_host"})
 
 
 def _stored_bool(value: object, *, default: bool) -> bool:
@@ -181,6 +191,9 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
     #: Flow state: defaults read before any step wrote them.
     _takeover_legacy_id: str | None = None
     _takeover_credentials: tuple[str, str] | None = None
+    #: Host and port corrected on the credentials form when the stored ones
+    #: could not be reached; ``None`` keeps what the legacy entry stored.
+    _takeover_address: tuple[str, int] | None = None
     _takeover_serial: str = ""
     _takeover_title: str = ""
     _takeover_merge_id: str | None = None
@@ -270,13 +283,25 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         return await self._async_takeover_choice(legacy, validated)
 
     async def async_step_takeover_credentials(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Correct the copied credentials on a form pre-filled with what the legacy entry stored (R8 §2.3)."""
+        """Correct the copied settings on a form (R8 §2.3): the user name is pre-filled, the password never.
+
+        The password field carries no default — a stored secret never leaves
+        the server as a form value, the same rule B.4's own credentials schema
+        follows — and submitting it empty keeps the password in use so far
+        (owner decision, review 5). On a connection error the form also offers
+        host and port, so a stale address is correctable right there
+        (review 6); ``_async_takeover_data`` and the placeholders then use the
+        corrected address for every later validation and form of this flow.
+        """
         legacy = self._async_takeover_legacy()
         if legacy is None:
             return self.async_abort(reason="legacy_entry_missing")
         errors: dict[str, str] = {}
         if user_input is not None:
-            self._takeover_credentials = (str(user_input[CONF_USERNAME]), str(user_input[CONF_PASSWORD]))
+            if CONF_HOST in user_input:
+                self._takeover_address = (str(user_input[CONF_HOST]), int(user_input[CONF_PORT]))
+            _, kept = self._takeover_credentials or (legacy.username, legacy.password)
+            self._takeover_credentials = (str(user_input[CONF_USERNAME]), str(user_input[CONF_PASSWORD]) or kept)
             validated, errors, early = await self._async_takeover_validate(legacy)
             if early is not None:
                 return early
@@ -284,16 +309,17 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
                 return await self._async_takeover_choice(legacy, validated)
         else:
             errors = self._takeover_errors
-        username, password = self._takeover_credentials or (legacy.username, legacy.password)
-        schema = probatio.Schema(
-            {
-                probatio.Required(CONF_USERNAME, default=username): _USERNAME_SELECTOR,
-                probatio.Required(CONF_PASSWORD, default=password): _PASSWORD_SELECTOR,
-            }
-        )
+        username, _ = self._takeover_credentials or (legacy.username, legacy.password)
+        host, port = self._async_takeover_address(legacy)
+        fields: dict[Any, Any] = {}
+        if errors.get("base") in _ADDRESS_ERRORS:  # the specific error text renders above these fields
+            fields[probatio.Required(CONF_HOST, default=host)] = _TEXT_SELECTOR
+            fields[probatio.Required(CONF_PORT, default=port)] = _PORT_SELECTOR
+        fields[probatio.Required(CONF_USERNAME, default=username)] = _USERNAME_SELECTOR
+        fields[probatio.Required(CONF_PASSWORD)] = _PASSWORD_SELECTOR  # deliberately without a default
         return self.async_show_form(
             step_id="takeover_credentials",
-            data_schema=schema,
+            data_schema=probatio.Schema(fields),
             errors=errors,
             description_placeholders=self._async_takeover_placeholders(legacy),
         )
@@ -401,19 +427,25 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             None,
         )
 
+    def _async_takeover_address(self, legacy: LegacyEntry) -> tuple[str, int]:
+        """Return the address to try: the user's correction on the form, else what the legacy entry stored."""
+        return self._takeover_address or (legacy.host, legacy.port)
+
     def _async_takeover_data(self, legacy: LegacyEntry) -> dict[str, Any]:
         """Return the connection data to validate and store: the copied credentials.
 
-        The user's corrections, once they made any, replace the stored ones.
-        No ``ssl`` key (the legacy domain stored no TLS choice, so the new
-        entry gets the integration's default, plain HTTP, like a v5 entry's
-        ``storage-layout.md`` §1 shape), and never a token key — the login's
-        own token is deliberately not stored (R8 §7.2 R5).
+        The user's corrections, once they made any, replace the stored ones —
+        address included, since the credentials form offers host and port on a
+        connection error. No ``ssl`` key (the legacy domain stored no TLS
+        choice, so the new entry gets the integration's default, plain HTTP,
+        like a v5 entry's ``storage-layout.md`` §1 shape), and never a token
+        key — the login's own token is deliberately not stored (R8 §7.2 R5).
         """
         username, password = self._takeover_credentials or (legacy.username, legacy.password)
+        host, port = self._async_takeover_address(legacy)
         return {
-            CONF_HOST: legacy.host,
-            CONF_PORT: legacy.port,
+            CONF_HOST: host,
+            CONF_PORT: port,
             CONF_USERNAME: username,
             CONF_PASSWORD: password,
             CONF_VERIFY_SSL: legacy.verify_ssl,
@@ -421,9 +453,10 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
 
     def _async_takeover_placeholders(self, legacy: LegacyEntry) -> dict[str, str]:
         """Return the shared description placeholders: identity of the legacy entry."""
+        host, port = self._async_takeover_address(legacy)
         return {
             "title": legacy.title,
-            "host": f"{legacy.host}:{legacy.port}",
+            "host": f"{host}:{port}",
             "variant": _VARIANT_LABELS[legacy.variant],
         }
 
