@@ -33,6 +33,7 @@ from custom_components.loxone_miniserver.takeover import (
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.takeover.store import (
     SNAPSHOT_VERSION,
+    Snapshot,
     async_load_snapshot,
     snapshot_key,
 )
@@ -162,8 +163,61 @@ def _device_fragments(hass: HomeAssistant, entry_id: str) -> dict[str, dict[str,
     return {item.id: _fragment(item) for item in dr.async_entries_for_config_entry(dev_reg, entry_id)}
 
 
+def _assert_moved_records_match_snapshot(hass: HomeAssistant, entry_id: str, snapshot: Snapshot) -> None:
+    """Every moved record equals its snapshot fragment, field for field.
+
+    The exclusions are the fields the move itself rewrites (platform, config
+    entry, modified_at, entry-derived disability) plus what the serving
+    platform legitimately syncs into a record when its entity is added -
+    each named with its reason in ``MOVED_ENTITY_FIELDS`` /
+    ``MOVED_DEVICE_FIELDS``. Everything else is the owner's and must be
+    byte for byte the pre-takeover record.
+    """
+    registry = er.async_get(hass)
+    for stored in snapshot["entities"]:
+        entity_id = str(stored["entity_id"])
+        moved = registry.async_get(entity_id)
+        if moved is None or moved.platform != DOMAIN:
+            continue  # never moved (the YAML record): checked as untouched elsewhere
+        current_fields = _without(_fragment(moved), *MOVED_ENTITY_FIELDS)
+        stored_fields = _without(dict(stored), *MOVED_ENTITY_FIELDS)
+        current_fields["options"] = _owner_options(current_fields.get("options"))
+        stored_fields["options"] = _owner_options(stored_fields.get("options"))
+        assert current_fields == stored_fields, f"entity {entity_id}: {set(current_fields) ^ set(stored_fields)}"
+    moved_ids = set(_device_fragments(hass, entry_id))
+    dev_reg = dr.async_get(hass)
+    for stored in snapshot["devices"]:
+        device_id = str(stored["id"])
+        if device_id not in moved_ids:
+            continue  # a refused device stays behind with its own record
+        moved_device = dev_reg.async_get(device_id)
+        assert moved_device is not None
+        current_fields = _without(_fragment(moved_device), *MOVED_DEVICE_FIELDS)
+        stored_fields = _without(dict(stored), *MOVED_DEVICE_FIELDS)
+        if stored_fields.get("area_id") is None:
+            # the room seeding pass places the device in its Miniserver room
+            # (storage-layout.md §4); an owner-placed area is compared as-is.
+            current_fields["area_id"] = None
+        assert current_fields == stored_fields, f"device {device_id}"
+
+
 def _without(mapping: dict[str, Any], *keys: str) -> dict[str, Any]:
     return {key: value for key, value in mapping.items() if key not in keys}
+
+
+def _owner_options(options: Any) -> dict[str, Any]:
+    """The options namespace minus what a serving platform proposes into it.
+
+    ``Entity.async_add_internal_hass`` merges ``suggested_*`` entries under the
+    platform domain (e.g. a ``suggested_display_precision``); every other key
+    in this namespace - the unit override, the conversation exposure - is the
+    owner's and must survive the move byte for byte.
+    """
+    normalised = {
+        namespace: {key: value for key, value in (value or {}).items() if not str(key).startswith("suggested_")}
+        for namespace, value in dict(options or {}).items()
+    }
+    return {namespace: value for namespace, value in normalised.items() if value}
 
 
 def _entry_of(hass: HomeAssistant, entry_id: str) -> ConfigEntry[Any]:
@@ -182,6 +236,65 @@ def _device(hass: HomeAssistant, device_id: str) -> Any:
     got = dr.async_get(hass).async_get(device_id)
     assert got is not None
     return got
+
+
+#: Fields of a moved entity that legitimately differ from its snapshot:
+#: the five of the move (platform, config entry, modified_at, and the
+#: entry-derived disabled_by) plus what the serving platform syncs into the
+#: record when the entity is added (``Entity.async_add_internal_hass`` writes
+#: definition fields: capabilities, supported features, original name/icon,
+#: translation key, the entity's own category, device link) and core's
+#: config-subentry bookkeeping. Everything else - every field the owner
+#: touched - must be byte for byte what the snapshot holds.
+MOVED_ENTITY_FIELDS: frozenset[str] = frozenset(
+    {
+        "platform",
+        "config_entry_id",
+        "config_subentry_id",
+        "modified_at",
+        "disabled_by",
+        "capabilities",
+        "supported_features",
+        "original_name",
+        "original_icon",
+        "translation_key",
+        "entity_category",
+        "device_id",
+        "has_entity_name",
+        "object_id_base",
+        "original_device_class",
+        # legacy storage cruft: the top-level unit was replaced by
+        # options["sensor"]["unit_of_measurement"] (kept and compared above);
+        # core drops the old key when the entity is re-added.
+        "unit_of_measurement",
+    }
+)
+#: The same for devices: identity (identifiers/config entry/subentries),
+#: bookkeeping (modified_at, derived disability, primary link) and the hub
+#: metadata the new integration re-declares on the continued hub record.
+MOVED_DEVICE_FIELDS: frozenset[str] = frozenset(
+    {
+        "identifiers",
+        "config_entry_id",
+        "config_entries",
+        "primary_config_entry",
+        "config_subentry_ids",
+        "modified_at",
+        "disabled_by",
+        "id",
+        "name",
+        "manufacturer",
+        "model",
+        "model_id",
+        "hw_version",
+        "sw_version",
+        "serial_number",
+        "entry_type",
+        "configuration_url",
+        "connections",
+        "via_device_id",
+    }
+)
 
 
 def _takeover_data(entry: ConfigEntry[Any]) -> dict[str, Any]:
@@ -387,6 +500,50 @@ async def test_the_owner_customisation_survives_the_move(
     snapshot = await async_load_snapshot(hass, "legacy-v5")
     assert snapshot is not None
     assert YAML_ENTITY_ID not in {item["entity_id"] for item in snapshot["entities"]}
+
+    # Review 7, the card's "every field unchanged" assertion: clearing icon,
+    # categories, entity_category or device labels in the move fails here.
+    _assert_moved_records_match_snapshot(hass, entry.entry_id, snapshot)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5_dr2026_10", "upstream_v4_oldwrite"], indirect=True)
+async def test_the_storage_shape_variants_adopt_end_to_end(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The card's open question, answered by running it: both storage-shape variants adopt cleanly.
+
+    ``legacy_v5_dr2026_10`` stores the device registry at 1.12 so core's
+    one-config-entry-per-device migration runs on boot **before** the
+    takeover; ``upstream_v4_oldwrite`` stores config entries at 1.1, where
+    core adds ``unique_id: null`` on load. Both then walk the whole chain:
+    real flow, adopting boot, review left behind.
+    """
+    await boot(legacy_storage)
+    stored = hass.config_entries.async_entries(LEGACY_DOMAIN)
+    assert len(stored) == 1
+    legacy_id = stored[0].entry_id
+    entry = await _confirm_takeover(hass, loxone_harness, legacy_id)
+    registry = er.async_get(hass)
+    assert er.async_entries_for_config_entry(registry, legacy_id)
+
+    await _load(hass, entry)
+
+    assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE
+    left = [
+        item.entity_id
+        for item in er.async_entries_for_config_entry(registry, legacy_id)
+        if item.platform == LEGACY_DOMAIN
+    ]
+    assert left == []  # nothing stayed behind
+    assert (DOMAIN, f"takeover_review_{entry.entry_id}") in ir.async_get(hass).issues
+    snapshot = await async_load_snapshot(hass, legacy_id)
+    assert snapshot is not None
+    assert snapshot["entities"]
+    assert snapshot["devices"]
+    await flush_registry_cleanup(hass)
 
 
 @pytest.mark.parametrize("legacy_storage", ["upstream_v4"], indirect=True)

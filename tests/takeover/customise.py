@@ -38,6 +38,14 @@ ENTITY_LABELS = ["favorites"]
 ENTITY_ALIASES = ["main dimmer"]
 #: The unit override, a plain unit string: the value shape core 2026.11 reads.
 UNIT_OVERRIDE = "°F"
+#: Review 7: fields a clearing bug in the move must not be able to drop
+#: silently. They ride the owner-disabled record, which no platform ever
+#: serves, so nothing but the move can legitimately change them.
+ENTITY_ICON = "mdi:light-recessed"
+ENTITY_CATEGORY = "diagnostic"
+ENTITY_CATEGORIES = {"personalities": "personalities.owner_cat"}
+#: The owner's label on a device: ``labels=set()`` in the move must fail here.
+DEVICE_LABELS = ["owner-favourites"]
 
 #: The customisable targets, by frozen unique id (§3).
 UUID_DIMMER2 = "00000000-0000-0000-0000000000004002"
@@ -67,7 +75,12 @@ def customise(storage: dict[str, Any]) -> dict[str, Any]:
             "area_id": ENTITY_AREA_ID,
         }
     if (disabled := entities.get(UUID_MUTE)) is not None:
-        disabled["disabled_by"] = "user"
+        disabled |= {
+            "disabled_by": "user",
+            "icon": ENTITY_ICON,
+            "entity_category": ENTITY_CATEGORY,
+            "categories": dict(ENTITY_CATEGORIES),
+        }
     if (hidden := entities.get(f"{UUID_CONTACT}-window")) is not None:
         hidden |= {"hidden_by": "user", "labels": list(ENTITY_LABELS)}
     if (overridden := entities.get(UUID_TEMP)) is not None:
@@ -82,7 +95,13 @@ def customise(storage: dict[str, Any]) -> dict[str, Any]:
 
     for device in storage["core.device_registry"]["data"]["devices"]:
         if [LEGACY_DOMAIN, UUID_CONTACT] in device["identifiers"]:
-            device.update({"area_id": DEVICE_AREA_ID, "name_by_user": DEVICE_NAME_BY_USER})
+            device.update(
+                {
+                    "area_id": DEVICE_AREA_ID,
+                    "name_by_user": DEVICE_NAME_BY_USER,
+                    "labels": list(DEVICE_LABELS),
+                }
+            )
 
     return entity_document
 
