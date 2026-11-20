@@ -3175,3 +3175,89 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   **not refused; it follows the v4 path** - classified by its version like any
   other v4 entry - so what happens to it there is C.2/C.3's decision, not this
   classifier's).
+
+---
+
+## WP-B.25 — dynamic devices, the stale sweep and the structure cache
+
+### LC-B.25-1. deploy: does a real Config deploy announce itself, and does the 5 s window cover the burst?
+
+- **Helper:** none of this is decided by our code — the library notices (the
+  `modifications` global state moves, the `LoxAPPversion3` answer differs, the
+  file is re-read; library `transport.md` §7.7). The suite fakes the whole
+  chain; on hardware only the owner can close the loop. The Loxone Config
+  deploy itself is the owner's normal workflow; Home Assistant only watches.
+  Watch with `logger: custom_components.loxone_miniserver: debug` plus
+  `aioloxone: debug`: the pass logs one info line per settled change
+  ("The structure of entry … changed: N added, N removed, N changed");
+  `aioloxone` names sent requests such as `LoxAPPversion3` in its debug log,
+  and the file fetch itself is our debug line `structure cache saved for
+  marker <token>` (the library does not log `data/LoxAPP3.json` fetches —
+  review 4; `structure cache loaded for marker <token>` only says a usable
+  record was read — a connect did not fetch when it logs `loaded` and then
+  no `saved` line).
+- **The doubt:** [D→O] that a deploy moves `modifications` and the version
+  token at all is documented (Structure File v17 `globalStates`, Communicating
+  v16) and library-observed against the fake [O], never against a Miniserver.
+  And [I] the 5 s quiet period is our judgement: if a real deploy announces
+  itself several times over more than 5 s, the pass runs mid-burst — worst
+  case an entity is built and removed again once, best case nothing; if a
+  deploy never announces itself until a reconnect, the change only lands on
+  the next restart and every promise in `docs/integration.md` is wrong.
+- **Test (owner runs it, after merge):** with the entry loaded, make a small
+  edit in Loxone Config that adds one visualised switch, deploy, and start
+  watching. (1) Does the debug log show a `LoxAPPversion3` answer within
+  seconds and one `structure cache saved for marker …` line, and how many
+  announce bursts pass before the info line? (2) Does the new block's device
+  and its entities appear without a restart (the pass ends in one entry
+  reload, so the log also shows the platforms being set up again)? (3) Remove
+  the switch, deploy again, watch them go.
+- **Pass:** the change lands within well under a minute of the deploy, one
+  settled pass per deploy (or several harmless ones), no reload needed.
+- **Fail:** no `modifications` move without a websocket reconnect → the whole
+  dynamic path only works after reconnects and `docs/integration.md` must say
+  so; or the announce storm outlives 5 s and devices visibly flicker → raise
+  `DEBOUNCE_SECONDS` (one constant, one test).
+- **Settles:** `DEBOUNCE_SECONDS` in `dynamic.py`, the seconds promised in
+  `docs/integration.md` "Data updates", and whether `LC-B.25-2`'s marker check
+  can be run in the same session.
+- **Result:** open.
+
+### LC-B.25-2. cache: is the version token stable across restarts while the program is unchanged?
+
+- **Helper:** none — the entry's connect is the test. Debug logging as in
+  `LC-B.25-1`; what matters is whether a `structure cache saved for
+  marker <token>` line appears — that line is exactly a file fetch. The
+  `structure cache loaded for marker <token>` line only says a usable record
+  was read; `loaded` with no `saved` after it means the cache served the
+  connect. (`load()` runs before the library compares markers, so a connect
+  that does fetch can log `loaded` for the old marker and `saved` for the
+  new — review r2-2.)
+- **The doubt:** [D→O] the cache (library `contract.md` §StructureStore,
+  CG-F12-7) skips the download exactly when `jdev/sps/LoxAPPversion3` answers
+  the token we stored — R04 §2.4 (Structure File v17 p. 9, Communicating v16
+  p. 25) says the token is the file's `lastModified`, i.e. it moves on every
+  program change and never otherwise. [I] whether real firmware also moves it
+  for things that are not program edits (a visualization re-render, a reboot,
+  a firmware update) has never been observed: a token that moves on every boot
+  makes the cache dead weight (harmless, one download per boot as before), and
+  a token that does *not* move after a real deploy would strand Home Assistant
+  on a stale structure until something else re-reads — the dangerous half.
+- **Test (owner runs it, after merge):** (1) restart Home Assistant twice
+  without touching the Miniserver: each connect logs `LoxAPPversion3` and a
+  `structure cache loaded for marker …` line, and no `structure cache saved`
+  line appears. (2) Deploy any program change (`LC-B.25-1`'s switch works),
+  then restart Home Assistant: exactly one `structure cache saved for
+  marker …` line, and a further restart loads again without saving. (3) Leave
+  the house alone overnight, restart once next day: loaded, no saved line;
+  note any saved line you see.
+- **Pass:** (1)–(2) exactly as stated; (3) no saved line.
+- **Fail:** no saved line in (2) → the token ignores program changes and
+  the cache must go (the re-read on `modifications` still catches live deploys
+  — `LC-B.25-1` decides that half); a saved line in (3) is informational only
+  — a needless download is cheap, the wrong-token direction is the one that
+  hurts.
+- **Settles:** whether `structure_cache.py` keeps its `structure_store=` in
+  `_build_session` (entry.py) or is removed as dead weight, and the sentence
+  about restarts in `docs/integration.md` "Data updates".
+- **Result:** open.

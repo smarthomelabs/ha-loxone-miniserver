@@ -1,0 +1,224 @@
+"""The stale sweep and the manual device-removal gate (WP-B.25, ``foundation.md`` §1.3).
+
+The plain house plus the dummy rows give a pinned judged population: three
+entities and two control devices (the hub device carries a serial, never a
+uuid, and is never judged). Orphans built before the entry loads stand in for
+registry rows restored from an old ``.storage``. The share guard is strictly
+*above* half: three full orphans make 6/11 (guarded), two plus a lone device
+make exactly 5/10 (removed).
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+import pytest
+from custom_components.loxone_miniserver import async_remove_config_entry_device
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.stale import (
+    STALE_REMOVAL_MAX_SHARE,
+    async_remove_stale,
+    structure_uuids,
+)
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from tests.dynamic.conftest import DIMMER, HALL, add_orphan, device_for, require_device, settle
+from tests.registry import dummy
+
+if TYPE_CHECKING:
+    from pytest_homeassistant.common import MockConfigEntry
+    from tests.conftest import Loxapp3With, SetupIntegration
+    from tests.dynamic.conftest import Deployer
+
+P = "00000000-0000-0000-"
+GONE_A = P + "000000000000f001"
+GONE_B = P + "000000000000f002"
+GONE_C = P + "000000000000f003"
+GONE_D = P + "000000000000f004"
+
+pytestmark = pytest.mark.usefixtures("dummy_registry")
+
+
+async def _load(hass: HomeAssistant, entry: MockConfigEntry, setup_integration: SetupIntegration) -> None:
+    """Load the entry with the dummy platforms (the orphans must already be on the registries)."""
+    await setup_integration(hass, entry, platforms=dummy.DUMMY_PLATFORMS)
+
+
+def _present(hass: HomeAssistant, entry: MockConfigEntry, entity_registry: er.EntityRegistry, uid: str) -> bool:
+    """Whether the registry still holds the device and the switch row of ``uid``."""
+    return (
+        device_for(hass, entry, uid) is not None
+        and entity_registry.async_get_entity_id(Platform.SWITCH, DOMAIN, uid) is not None
+    )
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The sweep's mid-upload warnings in the log."""
+    return [record.getMessage() for record in caplog.records if "mid-upload" in record.getMessage()]
+
+
+async def test_the_setup_sweep_removes_objects_of_unknown_uuids(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """§1.3: rows keyed on a uuid the whole file does not mention cannot come back — removed at setup."""
+    add_orphan(hass, mock_config_entry, GONE_A)
+    add_orphan(hass, mock_config_entry, GONE_B)
+
+    await _load(hass, mock_config_entry, setup_integration)
+
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_A)
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_B)
+    assert device_for(hass, mock_config_entry, HALL) is not None  # the house itself is untouched
+    assert entity_registry.async_get_entity_id(Platform.SWITCH, DOMAIN, HALL) is not None
+
+
+async def test_over_half_stale_removes_nothing_and_warns(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """6 of 11 judged: a structure captured mid-upload must not delete half the house — one log line."""
+    for uid in (GONE_A, GONE_B, GONE_C):
+        add_orphan(hass, mock_config_entry, uid)
+    assert STALE_REMOVAL_MAX_SHARE < 6 / 11  # the premise: three full orphans are over the line
+
+    with caplog.at_level(logging.WARNING, logger="custom_components.loxone_miniserver.stale"):
+        await _load(hass, mock_config_entry, setup_integration)
+
+    assert _present(hass, mock_config_entry, entity_registry, GONE_A)  # nothing at all went
+    assert _present(hass, mock_config_entry, entity_registry, GONE_B)
+    assert _present(hass, mock_config_entry, entity_registry, GONE_C)
+    assert device_for(hass, mock_config_entry, HALL) is not None
+    assert len(_warnings(caplog)) == 1  # one line, and no repair issue: the owner cannot fix this one
+    assert not [issue_id for domain, issue_id in ir.async_get(hass).issues if domain == DOMAIN]
+
+
+async def test_exactly_half_stale_is_removed(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The guard is strictly *above* half: at 5/10 the sweep still does its job."""
+    add_orphan(hass, mock_config_entry, GONE_A)
+    add_orphan(hass, mock_config_entry, GONE_B)
+    dr.async_get(hass).async_get_or_create(  # a lone device tips the ratio to exactly 5/10
+        config_entry_id=mock_config_entry.entry_id, identifiers={(DOMAIN, GONE_D)}
+    )
+
+    with caplog.at_level(logging.WARNING, logger="custom_components.loxone_miniserver.stale"):
+        await _load(hass, mock_config_entry, setup_integration)
+
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_A)
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_B)
+    assert device_for(hass, mock_config_entry, GONE_D) is None
+    assert device_for(hass, mock_config_entry, HALL) is not None
+    assert _warnings(caplog) == []
+
+
+async def test_the_sweep_waits_for_the_takeover_review(  # noqa: PLR0913 - the fixture set of one review test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """K-17: an entry with an open ``takeover_review`` is skipped; resolving it lets the next pass clean."""
+    add_orphan(hass, mock_config_entry, GONE_A)
+    add_orphan(hass, mock_config_entry, GONE_B)
+    dr.async_get(hass).async_get_or_create(config_entry_id=mock_config_entry.entry_id, identifiers={(DOMAIN, GONE_D)})
+    issue_id = f"takeover_review_{mock_config_entry.entry_id}"
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="takeover_review",
+        config_entry_id=mock_config_entry.entry_id,
+    )
+
+    await _load(hass, mock_config_entry, setup_integration)
+    assert _present(hass, mock_config_entry, entity_registry, GONE_A)  # skipped, not judged
+    assert device_for(hass, mock_config_entry, GONE_D) is not None
+
+    ir.async_delete_issue(hass, DOMAIN, issue_id)
+    deploy.deploy(lambda doc: doc["controls"][DIMMER].__setitem__("name", "Living Lamp"))
+    await settle(hass, mock_config_entry)
+
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_A)
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_B)
+    assert device_for(hass, mock_config_entry, GONE_D) is None
+    assert device_for(hass, mock_config_entry, HALL) is not None  # the house still stands
+
+
+async def test_structure_uuids_lower_case_and_keep_the_ai_tail(
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The presence set lower-cases tokens and keeps ``<uuid>/AI<n>`` tails — the shape circuit ids take."""
+    from aioloxone.structure import parse_structure  # local: only this test parses a structure
+
+    tokens = structure_uuids(parse_structure(loxapp3_with("B.5")))
+    assert HALL in tokens
+    assert P + "0000000000008001/ai1" in tokens  # a kitchen circuit, spelled the way the file spells it
+    assert all(token == token.lower() for token in tokens)
+
+
+async def test_an_entry_of_only_foreign_ids_has_nothing_to_judge(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+) -> None:
+    """Ids without a uuid prefix (serial-bearing or legacy rows) are never judged — and a sweep
+    with nothing judged removes nothing, whatever the structure."""
+    from pytest_homeassistant.common import MockConfigEntry as Entry
+
+    other = Entry(domain=DOMAIN, title="second", data={}, unique_id="504F94000002")
+    other.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={(DOMAIN, "504F94000002-loxone_traffic_inbound")}
+    )
+
+    async_remove_stale(hass, other, loaded.runtime_data.structure)
+
+    assert registry.async_get(device.id) is not None  # a serial id, never judged, never touched
+
+
+async def test_the_removal_gate_refuses_present_controls_and_the_hub_allows_leftovers(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+) -> None:
+    """§1.3: what the Miniserver still reports is not the user's to delete, and the hub never is."""
+    hall = require_device(hass, loaded, HALL)
+    hub = dr.async_get(hass).async_get(loaded.runtime_data.hub_device_id)
+    assert hub is not None
+    assert await async_remove_config_entry_device(hass, loaded, hall) is False
+    assert await async_remove_config_entry_device(hass, loaded, hub) is False
+
+    # a device the sweep left (made after setup, so not swept): the owner may delete it by hand
+    leftover = dr.async_get(hass).async_get_or_create(config_entry_id=loaded.entry_id, identifiers={(DOMAIN, GONE_C)})
+    assert await async_remove_config_entry_device(hass, loaded, leftover) is True
+
+
+async def test_the_removal_gate_refuses_without_complaining_on_an_unloaded_entry(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+) -> None:
+    """Review 5: no structure to judge against means refusal — not an AttributeError through the config flow."""
+    await hass.config_entries.async_unload(loaded.entry_id)
+    assert loaded.state is not ConfigEntryState.LOADED
+    hall = require_device(hass, loaded, HALL)  # registry objects survive the unload
+    assert await async_remove_config_entry_device(hass, loaded, hall) is False

@@ -236,13 +236,62 @@ async def async_setup_control_devices(
     """
     runtime = entry.runtime_data
     registry = dr.async_get(hass)
-    store: Store[dict[str, dict[str, str]]] = Store(hass, AREA_STORE_VERSION, area_store_key(entry.entry_id))
-    record = ((await store.async_load()) or {}).get("applied", {})
-    changed = False
+    pairs = []
     for control in controls:
         device = registry.async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=control_device_info(control, runtime)
         )
+        pairs.append((device, control))
+    await _async_apply_area_pass(hass, entry, registry, pairs)
+
+
+async def async_apply_room_areas(hass: HomeAssistant, entry: LoxoneConfigEntry, controls: Iterable[Control]) -> None:
+    """Run the area rule of ``foundation.md`` §1.4 again for controls that already have devices.
+
+    WP-B.25's structure-change pass calls this for the device-owning controls
+    whose entry moved: a room change moves a machine-placed device to the new
+    room's area, and anything the owner placed stays put. A control whose
+    device does not (or no longer) exists is skipped.
+    """
+    registry = dr.async_get(hass)
+    pairs = []
+    for control in controls:
+        device = registry.async_get_device_by_identifier((DOMAIN, control.uuid_action), entry.entry_id)
+        if device is not None:
+            pairs.append((device, control))
+    await _async_apply_area_pass(hass, entry, registry, pairs)
+
+
+async def async_seed_room_areas(hass: HomeAssistant, entry: LoxoneConfigEntry, seeds: Mapping[str, str]) -> None:
+    """Remember taken-over devices as machine-placed for the area rule (``foundation.md`` §1.4).
+
+    The seeding API for WP-C.3: for each taken-over device whose area equals
+    the legacy integration's room-derived name, :meth:`adopt` calls this with
+    ``{device id: area id}`` so the record holds exactly what the registry
+    shows — the next area pass then treats the room as the truth again
+    (``storage-layout.md`` §4 "seed the area bookkeeping"). Any other area is
+    owner-placed: C.3 leaves it out and the rule never touches it again. The
+    order is adopt → seed → review → cleanup (K-17). Whether a taken-over
+    house really carries the room-derived area names is ``LC-I.F7-2`` — C.3
+    seeds only where the equality holds.
+    """
+    store: Store[dict[str, dict[str, str]]] = Store(hass, AREA_STORE_VERSION, area_store_key(entry.entry_id))
+    record = ((await store.async_load()) or {}).get("applied", {})
+    record.update(seeds)
+    await store.async_save({"applied": record})
+
+
+async def _async_apply_area_pass(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    registry: dr.DeviceRegistry,
+    pairs: list[tuple[dr.DeviceEntry, Control]],
+) -> None:
+    """One ``foundation.md`` §1.4 pass over (device, control) pairs, persisting the record when it moved."""
+    store: Store[dict[str, dict[str, str]]] = Store(hass, AREA_STORE_VERSION, area_store_key(entry.entry_id))
+    record = ((await store.async_load()) or {}).get("applied", {})
+    changed = False
+    for device, control in pairs:
         changed |= _apply_room_area(hass, entry, registry, device, control, record)
     if changed:
         await store.async_save({"applied": record})

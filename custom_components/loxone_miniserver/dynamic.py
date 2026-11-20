@@ -1,35 +1,289 @@
-"""Dynamic and stale devices on a structure change (WP-B.25); WP-B.3 ships the hooks only."""
+"""Dynamic devices on a structure change (WP-B.25, proposal §5.1 item 4).
+
+A Loxone program is edited in Loxone Config and deployed to the Miniserver
+while Home Assistant runs. The library notices (a text event moves the
+``modifications`` global state, the version token differs, the file is
+re-read and applied) and emits ``StructureChanged`` [D Structure File v17
+§globalStates; library ``transport.md`` §7.7, contract §StructureChanged];
+``entry.py`` adopts the applied structure into the runtime and hands the
+event here. This module turns the library diff into registry work —
+changed controls follow their new name and room; every removal, of diff
+members and leftovers alike, goes through the one gated judgement of
+:func:`.stale.async_remove_stale` (share guard, takeover-review gate, hub
+never judged), so a structure caught mid-upload cannot empty the registry
+on the live path either; and when controls arrive or a kept control's
+planned rows move, the pass ends in one debounced entry reload (review 2)
+— the same build a restart performs, extras of the platform packages
+included, at most once per settled burst.
+
+Structure pushes arrive in bursts around a Config deploy, so one change is
+not acted on immediately: a 5 s debounce lets the burst settle, and the pass
+then diffs **once** against the structure the registry was last built from
+(the watch's baseline), so the intermediate states of a burst never build or
+remove anything. The timer is a plain loop timer owned by the entry and
+cancelled on unload (``ha-testing`` rule 9: the suite advances it with the
+frozen clock, never a sleep).
+
+Entities re-point themselves at their changed control on the same library
+event (:meth:`.entity.LoxoneEntity.async_structure_updated`); this pass owns
+the registries and the plan. Removal keys on **controls**: no Loxone part has
+a device of its own today (owner decision I-D1), so a circuit, register or
+sub-sensor is never judged as an orphaned device, and a child device (the
+shape reserved for a part that already has a legacy device) is removed *with*
+its parent through Home Assistant, never as an independently removable object
+and never re-registered as a main device — converting a child back needs
+remove plus recreate and is unsupported here.
+"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+from aioloxone.controls.system import MessageCenter
+from aioloxone.structure import diff
+from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.event import async_call_later
+from homeassistant.util.hass_dict import HassKey
+
+from . import stale
+from .const import DOMAIN
+from .devices import async_apply_room_areas, device_control
+from .platform_setup import plan_entry
+from .window_contacts import monitored_contacts
 
 if TYPE_CHECKING:
-    from aioloxone.contract import StructureChanged
-    from homeassistant.core import HomeAssistant
+    from collections.abc import Callable
+    from datetime import datetime
 
+    from aioloxone.contract import StructureChanged
+    from aioloxone.structure import Control, Structure
+    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+
+    from .platform_setup import EntryPlan
     from .runtime import LoxoneConfigEntry
 
+_LOGGER = logging.getLogger(__name__)
 
-async def async_watch_structure(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:  # noqa: ARG001
+#: Quiet period after the last ``StructureChanged`` before the diff runs: a
+#: Config deploy announces itself several times in quick succession, and one
+#: settled pass is enough. [I] the duration is the package's choice; whether
+#: a deploy announces itself at all within seconds is ``LC-B.25-1``.
+DEBOUNCE_SECONDS: Final = 5.0
+
+#: The per-load structure watch, one entry per config entry id. Transient
+#: scheduling state, not a live Miniserver object — those all live in
+#: ``entry.runtime_data`` (R7 ``runtime-data``); this typed key mirrors the
+#: 401-ledger pattern of :mod:`.runtime` and is dropped on unload.
+STRUCTURE_WATCH: HassKey[dict[str, _Watch]] = HassKey(f"{DOMAIN}_structure_watch")
+
+
+@dataclass(slots=True)
+class _Watch:
+    """What one loaded entry remembers between structure passes.
+
+    Attributes:
+        baseline: The structure the current plan, devices and entities were
+            built from — the left side of the next diff (``runtime.structure``
+            is already the *new* one when the event arrives, contract
+            §StructureChanged).
+        timer: Cancel handle of the pending debounce, ``None`` when idle.
+    """
+
+    baseline: Structure
+    timer: CALLBACK_TYPE | None = None
+
+
+async def async_watch_structure(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Prepare the structure watch once the platforms are forwarded.
 
-    Filled by WP-B.25. Runs after ``async_forward_entry_setups`` and before
-    ``session.start_updates()``, so every platform's add-entities callback is in
-    ``runtime.add_entities`` when the first state can arrive.
+    Runs after ``async_forward_entry_setups`` and before
+    ``session.start_updates()``, so the watch and its baseline exist before
+    the first ``StructureChanged`` can arrive: a settled pass never adds
+    rows live — arrivals, moved plan rows and moved extras sections end in
+    one debounced entry reload (reviews 2 and r2-1), the live path itself
+    only renames, follows moved states and removes through the gated
+    sweep. Also runs the stale sweep against the freshly loaded structure
+    (``foundation.md`` §1.3), now that devices, entities and the plan all
+    exist.
     """
-    return
+    runtime = entry.runtime_data
+    watches = hass.data.setdefault(STRUCTURE_WATCH, {})
+    watches[entry.entry_id] = _Watch(baseline=runtime.structure)
+    entry.async_on_unload(_drop_watch(hass, entry.entry_id))
+    stale.async_remove_stale(hass, entry, runtime.structure)
 
 
 async def async_handle_structure_changed(
-    hass: HomeAssistant,  # noqa: ARG001
-    entry: LoxoneConfigEntry,  # noqa: ARG001
-    event: StructureChanged,  # noqa: ARG001
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    _event: StructureChanged,
 ) -> None:
-    """React to a structure the session has applied (``StructureChanged``).
+    """Re-arm the debounce for one ``StructureChanged`` (``entry.py`` calls this per event).
 
-    Filled by WP-B.25 (the diff of library ``structure.md`` §8 and the stale
-    sweep of ``foundation.md`` §1.3). ``entry.runtime_data.structure`` is
-    already the new structure when this runs.
+    The event carries only the new ``last_modified``; the structure the
+    session applied is already in ``entry.runtime_data.structure`` (contract
+    §StructureChanged), so each event of a burst simply restarts the quiet
+    window and the settled pass diffs against the baseline, never against the
+    previous burst member.
     """
-    return
+    watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+    if watch is None:  # pragma: no cover - entry unloaded between event and dispatch
+        return
+    if watch.timer is not None:
+        watch.timer()
+    watch.timer = async_call_later(hass, DEBOUNCE_SECONDS, _fire(hass, entry))
+
+
+@callback
+def _fire(hass: HomeAssistant, entry: LoxoneConfigEntry) -> Callable[[datetime], None]:
+    """Return the timer action: clear the handle and run one settled pass as an entry task."""
+
+    @callback
+    def fired(_now: datetime) -> None:
+        watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+        if watch is None:  # pragma: no cover - unloaded while the timer was pending
+            return
+        watch.timer = None
+        entry.async_create_task(
+            hass, _async_apply_change(hass, entry), name=f"{DOMAIN} structure pass {entry.entry_id}"
+        )
+
+    return fired
+
+
+async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Diff the applied structure against the watch baseline and move the registries once.
+
+    The control diff of library ``structure.md`` §8 drives entities and devices
+    (``added``/``removed``/``changed``); the area pass and the stale sweep run
+    over the whole settled structure regardless: the diff compares *resolved
+    room uuids*, so a room renamed in place (the usual way a house is
+    reorganised) is no diff member at all, yet ``foundation.md`` §1.4 says a
+    machine-placed device follows its room's name. Both passes are idempotent —
+    a settled pass that changed nothing costs one store read and one registry
+    comparison per device, and removes nothing the sweep does not judge stale.
+    """
+    watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+    if watch is None:  # pragma: no cover - unloaded while the pass was pending
+        return
+    runtime = entry.runtime_data
+    old, new = watch.baseline, runtime.structure
+    if old is new:
+        return
+    changes = diff(old, new)
+    watch.baseline = new
+    new_plan = plan_entry(hass, entry, new)
+    kept_rows_moved = _kept_rows(runtime.plan, new) != _rows(new_plan)
+    extras_moved = _extras_signature(old) != _extras_signature(new)
+    if changes.added or changes.removed or changes.changed:
+        _LOGGER.info(
+            "The structure of entry %s changed: %d control(s) added, %d removed, %d changed",
+            entry.entry_id,
+            len(changes.added),
+            len(changes.removed),
+            len(changes.changed),
+        )
+    await _async_update_changed_names(hass, entry, new, changes.changed)
+    runtime.plan = new_plan
+    await async_apply_room_areas(hass, entry, new_plan.device_controls())
+    # Removal — of diff members and of leftovers alike — goes through the one
+    # gated judgement of :func:`.stale.async_remove_stale` (WP-B.25 review 1):
+    # a structure caught mid-upload must not empty the registry on the live
+    # path either, and while a takeover review is open nothing may go.
+    stale.async_remove_stale(hass, entry, new)
+    if changes.added or kept_rows_moved or extras_moved:
+        # Review 2: a control arrives with everything this integration builds
+        # for it — plan rows plus each platform's own extras (window contacts,
+        # per-platform sensors) — a kept control whose planned rows moved (a
+        # type change) must reconcile too, and structure-level sections the
+        # extras read (``weatherServer``, ``notifications``, MessageCenter,
+        # window contacts; review r2-1) move the same signature. Building a
+        # subset live left the registry behind a restart; one debounced entry
+        # reload *is* the restart semantics, run at most once per settled
+        # burst. The reload rebuilds the watch with the applied structure as
+        # baseline, so it cannot schedule itself again: no reload loop.
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+def _rows(plan: EntryPlan) -> frozenset[tuple[str, str]]:
+    """Return the planned rows of one plan as ``(platform, unique_id)`` — the identity a reload reconciles against."""
+    return frozenset((str(item.schema.platform), item.unique_id) for item in plan.entities)
+
+
+def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
+    """Return the rows of ``plan`` whose controls the new structure still has (removals must not trigger it)."""
+    kept = new.all_controls
+    return frozenset(
+        (str(item.schema.platform), item.unique_id) for item in plan.entities if item.control.uuid_action in kept
+    )
+
+
+def _extras_signature(structure: Structure) -> tuple[bool, bool, frozenset[str], frozenset[str]]:
+    """Return what the platform extras of ``structure`` depend on beyond controls and plan rows (review r2-1).
+
+    The full list, from every platform's setup: ``weather.extra_entities``
+    builds its one weather entity from the ``weatherServer`` section;
+    ``sensor.extra_entities`` and ``event.extra_entities`` build the hub
+    notification sensor and event from the ``notifications`` global state,
+    and the message-centre sensors from the ``MessageCenter`` blocks;
+    ``binary_sensor.extra_entities`` and the contact devices of
+    ``window_contacts`` build from the window-monitor contacts. Hub
+    diagnostic sensors depend on the serial only, which never moves within
+    a loaded entry. A settled pass reloads once when this signature differs.
+    """
+    return (
+        structure.weather_server is not None,
+        "notifications" in structure.global_states.states,
+        frozenset(item.contact.uuid for item in monitored_contacts(structure)),
+        frozenset(
+            block.uuid_action
+            for block in MessageCenter.all_from_structure(structure)
+            if block.changed_state_uuid is not None and block.uuid_action
+        ),
+    )
+
+
+async def _async_update_changed_names(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, new: Structure, changed: tuple[str, ...]
+) -> None:
+    """Follow a renamed control's device name (``foundation.md`` §1.2).
+
+    ``name_by_user`` outranks the structure name wherever Home Assistant shows
+    a device, and a structure rename never writes it: the registry ``name`` is
+    refreshed only while no user rename covers it. Areas move separately, in a
+    pass over the whole plan (:func:`_async_apply_change`), because a renamed
+    room is invisible to the control diff; a states-map change belongs to the
+    entities themselves (:meth:`.entity.LoxoneEntity.async_structure_updated`).
+    """
+    registry = dr.async_get(hass)
+    owners: dict[str, Control] = {}
+    for key in changed:
+        control = new.all_controls.get(key)
+        if control is None:  # pragma: no cover - diff members exist in the new structure
+            continue
+        owner = device_control(control, new)
+        if owner.uuid_action != control.uuid_action:
+            continue  # a changed part rides its parent's device; the parent names it
+        owners.setdefault(owner.uuid_action, owner)
+    for owner in owners.values():
+        device = registry.async_get_device_by_identifier((DOMAIN, owner.uuid_action), entry.entry_id)
+        if device is None:
+            continue
+        if device.name_by_user is None and device.name != owner.name:
+            registry.async_update_device(device.id, name=owner.name)
+
+
+@callback
+def _drop_watch(hass: HomeAssistant, entry_id: str) -> Callable[[], None]:
+    """Return the unload hook: cancel a pending debounce and forget the watch."""
+
+    @callback
+    def dropped() -> None:
+        watch = hass.data.get(STRUCTURE_WATCH, {}).pop(entry_id, None)
+        if watch is not None and watch.timer is not None:
+            watch.timer()
+
+    return dropped
