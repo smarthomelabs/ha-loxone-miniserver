@@ -68,6 +68,7 @@ from tests.takeover.customise import (
     UUID_CONTACT,
     UUID_DIMMER1,
     UUID_DIMMER2,
+    UUID_TEMP,
     YAML_ENTITY_ID,
 )
 from tests.takeover.test_steps import configure, flush_registry_cleanup, retarget, to_select
@@ -504,6 +505,46 @@ async def test_the_owner_customisation_survives_the_move(
     # Review 7, the card's "every field unchanged" assertion: clearing icon,
     # categories, entity_category or device labels in the move fails here.
     _assert_moved_records_match_snapshot(hass, entry.entry_id, snapshot)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_domain_change_names_the_new_entity_and_says_history_stops(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The live fan case (review 8): the record moves, and the review names the new entity and says history stops.
+
+    The stored temperature record rides ``fan`` (the reviewer's probe:
+    PyLoxone's integration platform on this control was ``fan``); the plan
+    builds a ``sensor`` for the same unique id. History cannot cross
+    domains, so the review entry must carry the serving entity id and say
+    so - the bare key ``domain_change`` explains nothing to the owner.
+    """
+    temperature = next(
+        item
+        for item in legacy_storage["core.entity_registry"]["data"]["entities"]
+        if item["entity_id"] == "sensor.living_room_temperature"
+    )
+    temperature["entity_id"] = "fan.living_room_temperature"
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+
+    registry = er.async_get(hass)
+    moved = _entity(registry, "fan.living_room_temperature")
+    assert moved.platform == DOMAIN  # the current behaviour is kept: moved, reported
+    serving = registry.async_get_entity_id(Platform.SENSOR, DOMAIN, UUID_TEMP)
+    assert serving is not None
+    assert serving != "sensor.living_room_temperature"  # the old id belongs to the fan record
+
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    entries = set((review.translation_placeholders or {})["not_continued"].split(", "))
+    row = next(item for item in entries if item.startswith("fan.living_room_temperature: domain_change"))
+    assert f"served by {serving}" in row  # names the entity that now answers
+    assert "history" in row  # and says the new one starts without it
+    await flush_registry_cleanup(hass)
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5_dr2026_10", "upstream_v4_oldwrite"], indirect=True)

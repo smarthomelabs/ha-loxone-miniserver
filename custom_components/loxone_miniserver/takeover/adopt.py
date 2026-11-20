@@ -147,8 +147,10 @@ DROPPED_OPTION_KEYS: Final = ("generate_groups", "generate_scenes_delay", "hvac_
 #: record no §3a row explains - on a real house this names a gap in the plan or
 #: the §3a table and must be reported as such, never dressed up as one of the
 #: named reasons. §3a's "registers whose stream can never arrive" row has no
-#: separate reason: from the store's side such a record is indistinguishable
-#: from any other unclaimed one, so it reports as ``no_plan_row`` too.
+#: separate reason: the adoption reads the **store**, where such a record
+#: looks like any other unclaimed one. Whether a state can never arrive is
+#: answerable from the structure, so this equivalence is a choice of input,
+#: not a law - raised as an owner question for a §3a row in report WP-C.3.
 #: ``option_disabled``: the entry's options switched the row off (an absent
 #: option key reads as off, ``storage-layout.md`` §1), so the record survived
 #: the sweep only because the takeover review was open - the owner has to
@@ -872,7 +874,23 @@ async def _async_finish(
             # exactly the record the platforms served or left.
             if moved.domain in planned.get(uid, frozenset()) or (moved.domain, uid) in built:
                 continue
-            result.not_continued.append(f"{entity_id}: {_not_continued_reason(moved, planned, option_disabled)}")
+            reason = _not_continued_reason(moved, planned, option_disabled)
+            detail = ""
+            if reason == NOT_CONTINUED_DOMAIN_CHANGE:
+                # Review 8: the owner gets the entity id that answers from now
+                # on, and the truth that history cannot cross domains. The
+                # phrasing carries no comma - the review joins entries with
+                # ", ".
+                serving_domain = next((domain for domain in planned.get(uid, ()) if domain != moved.domain), None)
+                serving = (
+                    ent_reg.async_get_entity_id(serving_domain, DOMAIN, uid) if serving_domain is not None else None
+                )
+                detail = (
+                    f" (served by {serving} from now on; history and statistics do not continue there)"
+                    if serving is not None
+                    else " (nothing serves the new domain under this id)"
+                )
+            result.not_continued.append(f"{entity_id}: {reason}{detail}")
     not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
     _set_phase(
         hass,
