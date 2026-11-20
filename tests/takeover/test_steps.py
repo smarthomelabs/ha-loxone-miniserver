@@ -659,7 +659,7 @@ async def test_merge_records_the_takeover_disables_the_legacy_entry_and_reloads(
     loxone_harness: MiniserverHarness,
     mock_setup_entry: AsyncMock,
 ) -> None:
-    """Merge path (R8 §2.3): record, disable, reload the existing entry, then abort ``already_configured``."""
+    """Merge path (R8 §2.3): record, disable, reload the existing entry, then abort ``takeover_merged``."""
     await boot(legacy_storage)
     legacy = hass.config_entries.async_get_entry("legacy-v5")
     assert legacy is not None
@@ -691,7 +691,7 @@ async def test_merge_records_the_takeover_disables_the_legacy_entry_and_reloads(
     result = await configure(hass, result["flow_id"], {})
 
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "takeover_merged"  # its own success text, not "already configured" (review 8)
     assert existing.data[TAKEOVER_DATA_KEY] == {
         TAKEOVER_KEY_LEGACY_ENTRY_ID: "legacy-v5",
         TAKEOVER_KEY_VARIANT: "legacy_v5",
@@ -958,7 +958,7 @@ async def test_a_legacy_entry_without_serial_matches_the_existing_entry_by_host_
     result = await configure(hass, result["flow_id"], {})
 
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "takeover_merged"  # the merge's own success text (review 8)
     assert existing.unique_id == "504F94000003"  # a stored unique id is never re-spelt here
     assert existing.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_LEGACY_ENTRY_ID] == legacy.entry_id
     assert legacy.disabled_by is ConfigEntryDisabler.USER
@@ -1350,7 +1350,12 @@ async def test_every_takeover_form_and_abort_reason_is_translated(
     for step in ("takeover_select", "takeover_confirm", "takeover_credentials", "takeover_merge"):
         assert en["config"]["step"][step]["title"], step
         assert en["config"]["step"][step]["description"], step
-    for reason in ("legacy_entry_missing", "legacy_entry_loaded_elsewhere", "already_configured"):
+    for reason in (
+        "legacy_entry_missing",
+        "legacy_entry_loaded_elsewhere",
+        "already_configured",
+        "takeover_merged",
+    ):
         assert en["config"]["abort"][reason], reason
     assert en["config"]["abort"]["smartmacherei_not_supported"]  # shipped with the C.1 reader fragment
     assert en["config"]["abort"]["unknown_variant_not_supported"]  # refused since the owner call on review 11

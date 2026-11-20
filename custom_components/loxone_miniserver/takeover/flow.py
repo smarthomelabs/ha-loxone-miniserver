@@ -609,7 +609,9 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
                     options=_carried_options(stored),
                 )
             await self.hass.config_entries.async_reload(merge_entry.entry_id)
-            return self.async_abort(reason="already_configured")
+            # A successful merge says so itself: "already configured" would read
+            # like a failure at the end of work that succeeded (review 8).
+            return self.async_abort(reason="takeover_merged")
         except Exception:
             if merge_previous is not None and merge_entry is not None:
                 with suppress(UnknownEntry):
