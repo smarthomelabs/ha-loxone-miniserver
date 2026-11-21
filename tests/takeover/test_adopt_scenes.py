@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
-from custom_components.loxone_miniserver.const import CONF_GENERATE_SCENES, DOMAIN
+from custom_components.loxone_miniserver.const import CONF_EXCLUDED, CONF_GENERATE_SCENES, DOMAIN
 from custom_components.loxone_miniserver.takeover import TAKEOVER_KEY_NOT_CONTINUED
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from homeassistant.const import Platform
@@ -48,6 +48,10 @@ pytestmark = pytest.mark.parametrize("load_registries", [False])
 P: Final = "00000000-0000-0000-000000000000"
 KITCHEN: Final = P + "e701"
 KITCHEN_MOOD_LIST: Final = P + "e703"
+#: The B.7 house's other scene-shape owners: read-only, without a ``moodList``, not a light controller.
+CELLAR: Final = P + "e721"
+ATTIC: Final = P + "e711"
+MOVIE_BUTTON: Final = P + "e731"
 SCENE_UID: Final = f"{KITCHEN}-777"
 SCENE_ENTITY_ID: Final = "scene.kitchen_bright"
 
@@ -199,3 +203,85 @@ async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_
     assert moved is not None  # the row waits for the review like every other adopted surprise
     assert moved.platform == DOMAIN
     assert gone_id not in entity_sources(hass)  # and no entity serves it
+
+
+def _adopt_record(hass: HomeAssistant, legacy_entry_id: str, domain: Platform, unique_id: str, object_id: str) -> str:
+    """One legacy registry record the adoption will move: *domain*, unique id, entity id."""
+    legacy = hass.config_entries.async_get_entry(legacy_entry_id)
+    assert legacy is not None
+    record = er.async_get(hass).async_get_or_create(
+        domain, LEGACY_DOMAIN, unique_id, config_entry=legacy, suggested_object_id=object_id
+    )
+    assert record.entity_id == f"{domain}.{object_id}"
+    return record.entity_id
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+@pytest.mark.parametrize(
+    ("domain", "unique_id", "object_id"),
+    [
+        pytest.param(Platform.SCENE, f"{CELLAR}-777", "cellar_bright", id="read-only-controller"),
+        pytest.param(Platform.SCENE, f"{ATTIC}-777", "attic_bright", id="no-mood-list-controller"),
+        pytest.param(Platform.SCENE, f"{MOVIE_BUTTON}-777", "movie_bright", id="non-light-controller-uuid"),
+        pytest.param(Platform.SCENE, f"{KITCHEN}-scene", "kitchen_registered", id="registered-scene-id"),
+        pytest.param(Platform.SWITCH, SCENE_UID, "kitchen_mood", id="other-domain-asks-nothing"),
+    ],
+)
+async def test_a_mood_shaped_adopted_record_the_predicate_does_not_serve_reads_no_plan_row(  # noqa: PLR0913 - the parametrised case travels as three fields
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    domain: Platform,
+    unique_id: str,
+    object_id: str,
+) -> None:
+    """Every guard of the predicate and the domain gate keeps C.3's own reason (WP-B.7 review r4, finding 3).
+
+    The predicate serves mood scenes only: of a ``LightControllerV2`` that
+    carries a ``moodList``, the entry may write and does not exclude, never
+    the registered ``-scene`` id - and only scene-domain records ask it at
+    all (``adopt._report_reason``). Everything else keeps ``no_plan_row``: a
+    guard removed or the domain gate opened hides the record from the review
+    instead, and each parametrised case names exactly one of them (the
+    non-light-controller uuid is caught by two guards at once - no realistic
+    non-light controller carries a ``moodList`` - see the report).
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    entity_id = _adopt_record(hass, "legacy-v5", domain, unique_id, object_id)
+
+    await _load(hass, entry)
+
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {f"{entity_id}: no_plan_row"}
+    moved = er.async_get(hass).async_get(entity_id)
+    assert moved is not None  # reported, not deleted: the review decides
+    assert moved.platform == DOMAIN
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_an_adopted_mood_scene_of_an_excluded_controller_reads_no_plan_row(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """B.26's import step lets the owner deselect this very kitchen: its mood row is not a served shape.
+
+    Option on and controller excluded: the predicate must not claim the
+    record (nothing is ever built for an excluded controller), so C.3's
+    ``no_plan_row`` stands (WP-B.7 review r4, finding 3 - the guard whose
+    loss matters on the owner's house).
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    _adopt_scene_record(hass, "legacy-v5")
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_EXCLUDED: {"rooms": [], "types": [], "controls": [KITCHEN]}}
+    )
+
+    await _load(hass, entry)
+
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {
+        f"{SCENE_ENTITY_ID}: no_plan_row"
+    }
