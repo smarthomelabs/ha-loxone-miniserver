@@ -1848,10 +1848,11 @@ library's own. Check the repository before reading an id.
   the 0 % humidity card and the 0 % limit cards; at the next setup those refusals also remove the
   registry records an existing install holds for the refused rows (unplanned-row sweep, reason
   ``not_advertised``, this entry only, and never while the entry's ``takeover_review`` issue is
-  open). `-99` on `temperatureIndoor` is
-  **unchanged**: neither repository documents `-99` as a no-reading value, so it is still
-  published as the number the block streams, and that stays the owner question WP-LF.1
-  filed. Whether the integration specs must *require* this gate is still open as the
+  open). `-99` on `temperatureIndoor` shipped
+  in round 2 as the owner decision WP-LF.1 filed: the streamed `-99` is **this block's**
+  observed value on that state (live observation, quoted above — not a spec rule), and only
+  that exact number on that exact state publishes no reading; `-99` elsewhere stays a
+  number. Whether the integration specs must *require* the `has*` gate is still open as the
   spec-owner question above; what shipped is the rule the library's detail list supports.
 
 ### LC-I.F9-6. sensor: energy prices — what a price format actually carries

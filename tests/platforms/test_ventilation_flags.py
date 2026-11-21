@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any, Final
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.platform_setup import Unplanned
-from homeassistant.const import Platform
+from homeassistant.const import STATE_UNKNOWN, Platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from tests.helpers import wait_until
@@ -307,6 +307,42 @@ async def test_a_detail_without_its_state_builds_nothing(  # noqa: PLR0913 - a f
     )
 
     assert _built_optional(hass) == list(FLAGGED_OPTIONAL)
+
+
+# ---------------------------------------------------------- no-indoor-sensor sentinel
+
+
+async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The owner's decision on the live observation (``LC-I.F9-5``, 2026-11-20): a block with no
+    indoor sensor streams ``-99`` on ``temperatureIndoor``, so that exact value publishes nothing
+    — a block with a sensor streams real readings and keeps showing them, in both directions."""
+    harness = await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FULL, FLAGGED)),
+    )
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is not None
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+
+    harness.push(QUIET_INDOOR, -99.0)
+    harness.push(QUIET_QUALITY, 400.0)  # sentinel on the same socket: -99 has landed behind it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "400.0")
+    assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == STATE_UNKNOWN, "-99 on this sensor is no sensor"
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
 
 
 # ------------------------------------------------- an existing install's stale records

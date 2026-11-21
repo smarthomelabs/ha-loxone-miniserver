@@ -887,8 +887,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   removed at the next setup — this entry's records only, and never while the
   entry's takeover review is open. The air-quality reading and its limit keep their old
   rule: no spec line and no library detail names a flag for them, so none was
-  invented, and `temperatureIndoor` still shows `-99` where a block streams it,
-  because no document calls that number "no sensor" (owner question).
+  invented. `-99` on `temperatureIndoor` — the value the live check saw from a block
+  with no indoor sensor — publishes no reading; that exact number on any other state
+  stays the number the block streams.
 
 - The weather entity waits for the first weather table (WP-LF.2, `LC-B.23-1`).
   A Miniserver can carry the weather-service setting with no weather

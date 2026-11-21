@@ -546,6 +546,25 @@ def _format_detail(control: Control) -> str | None:
     return lox_format if isinstance(lox_format, str) else None
 
 
+#: What a ``Ventilation`` block without an indoor sensor streams on ``temperatureIndoor``
+#: (live observation, see :func:`_indoor_temperature`).
+_NO_INDOOR_SENSOR: Final = -99.0
+
+
+def _indoor_temperature(_control: Control, values: Mapping[str, RawValue]) -> float | None:
+    """Read the indoor temperature, publishing the live check's no-sensor sentinel as nothing.
+
+    Live observation (``LC-I.F9-5``, owner's house, 2026-11-20, owner decision 2026-11-21): a
+    ``Ventilation`` block **without** an indoor sensor streams ``-99`` on ``temperatureIndoor``
+    — the owner's block, whose details carry no indoor-humidity feature either, streamed exactly
+    that value while running. It is shown as no reading, not as a -99 °C card. The sentinel is
+    exactly this value on exactly this sensor: no document names it for any other ventilation
+    state, so ``-99`` anywhere else stays the number the block streams.
+    """
+    number = analog_value(values.get("temperatureIndoor"))
+    return None if number is not None and number == _NO_INDOOR_SENSOR else number
+
+
 def _detail_format(control: Control, structure: Structure) -> units.SensorFormat:
     """§1: the control's ``details.format``, classified with its name and category."""
     return units.classify_format(_format_detail(control), structure.ms_info, _wording(control))
@@ -823,7 +842,13 @@ _COUNTERS: tuple[ControlSchema, ...] = tuple(
 #: ``frostTemp``, ``overwriteUntil``, ``ventReason``, ``mode`` and ``controlInfo`` name no
 #: detail at all, so they stay gated on the state alone.
 _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
-    _reading(_VENTILATION, "temperatureIndoor", "indoor_temperature", format_fn=_temperature),
+    _reading(
+        _VENTILATION,
+        "temperatureIndoor",
+        "indoor_temperature",
+        format_fn=_temperature,
+        value_fn=_indoor_temperature,
+    ),
     _reading(_VENTILATION, "temperatureOutdoor", "outdoor_temperature", format_fn=_temperature),
     _reading(
         _VENTILATION, "temperatureTarget", "target_temperature", format_fn=_temperature, diagnostic=True, enabled=False
