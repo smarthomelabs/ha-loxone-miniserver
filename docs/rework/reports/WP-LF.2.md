@@ -285,3 +285,39 @@ Notes:
   owner's 2026-11-20 results; both keep open steps that this change does not
   answer (the weather condition words, bearing, cadence and field units still
   need an install with a real weather service).
+
+## Review round 2
+
+Review verdict MERGE-WITH-FIXES (7 findings). Each fix is one commit with a
+test that failed before it; the real failing line is pasted verbatim from the
+foreground proof run ("docs only" where an item touches no code).
+
+| # | Finding (review grade) | Change | Commit | Real failing line before the fix |
+|---|---|---|---|---|
+| 1 | The weather watch outlives its platform (Medium) | The first-table watch adds nothing unless the entry is `LOADED`/`SETUP_IN_PROGRESS` **and** this entry's weather platform is still registered (`async_get_platforms`); a state guard alone is not enough — `async_unload_platforms` leaves the entry `LOADED` with the platform gone | `2249292` | `AssertionError: a table for a platform that is gone adds no entity` / `assert 'weather.test_miniserver_weather' is None` |
+| 2 | Restart left the entity `unavailable` (Medium) | A registry record under the entry's serial-bearing unique id re-adds the entity at setup, *unknown* until a table; the watch is armed only with no record; the restart test got stricter (`unknown`, not `unavailable`) and a reload-without-table test pins it | `ef789af` | `AssertionError: the record restores the entity at setup` / `assert 'unavailable' == 'unknown'` |
+| 3 | A missing detail hid the entity (Medium, owner decision) | A feature is hidden only when its detail is *present* and `false`; key presence read from `control.details` under both spellings (`hasIndorHumidity`/`hasIndoorHumidity`, library `LIB ventilation` §States), the value still `typed_details`; `parity.json`, `B.11.json`, `B.13.json` restored to their main content (no added `true` flags) | `0c0da9d` | `AssertionError: a detail that is not there is no refusal` / `assert [] == [('sensor', '00000000-0000-0000-000000000000e214'), ...]` |
+| 4 | Existing installs kept refused cards as orphans (Low/Medium, owner decision) | A named-`false` detail is now a row *refusal*: the row applies and is unplanned under a new reason `Unplanned.NOT_ADVERTISED`, the second reason the existing `async_remove_unplanned` sweep removes for (no copy of it); this entry only, never while the `takeover_review_<entry>` issue is open | `fef3e00` | `AssertionError: named false: the record is gone` / `assert 'sensor.pre_e204' is None` |
+| 5 | `-99` on `temperatureIndoor` shown as a reading (owner decision) | The value fn for exactly that state publishes exactly `-99` as no reading; the code comment quotes the live observation (`LC-I.F9-5`, owner's house 2026-11-20) as an observation, not a spec rule; every other number and every other state unchanged | `c9c04dd` | `AssertionError: -99 on this sensor is no sensor` / `assert '-99.0' == 'unknown'` |
+| 6 | The `added` latch had no test (Low) | New weather test: a second table after creation leaves one platform entity, one weather state and no error log line | `5be8f3f` | proven by hand with the latch removed: `AssertionError: no duplicate-add error logged` / `assert ['Platform lo...rver_weather'] == []` (`Platform … does not generate unique IDs. ID … already exists`) |
+| 7 | Home path in the committed report (Low) | the floor-row line now reads `~/github/...` and `../aioloxone`; `git diff main...HEAD \| grep /Users/` is empty | `e74bd92` | docs only |
+
+Notes:
+
+* Item 1 and 2 interact by design: the restore at setup (2) is what makes the
+  watch rare, and the platform-scoped guard (1) is what makes the remaining
+  watches safe during the exact window (a reload re-runs the watch while tables
+  of the old connection may still land).
+* Item 4 reuses `platform_setup.async_remove_unplanned` as the review asked,
+  not a copy: `registry.ControlSchema` gained a `refused` gate next to
+  `wanted`, and the sweep acts on `NOT_WANTED` (as before) plus
+  `NOT_ADVERTISED` (new, gated on `stale.takeover_review_open`).
+* **Owner note (`no_plan_row`, from review 4):** the mislabelled
+  `no_plan_row` reason lives on `main` in `takeover/adopt.py` (its docstring
+  reads "the plan or the §3a table is incomplete — LC-C.3-2"); that file is
+  not in this branch's tree and this WP did not touch it. With item 4 the
+  refused rows now *are* plan rows (unplanned with their own reason), so a
+  takeover adopting them has a truthful reason to read once `adopt.py`
+  follows; the labelling fix itself belongs to the C line, not here.
+* The air-quality sensor stayed out of this round (no documented detail flag
+  exists; owner decides) — unchanged from round 1.
