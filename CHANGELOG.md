@@ -891,10 +891,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   subscription behind it, and the entity built from that setting alone sat
   *unknown* forever with no way to tell "no subscription" from "broken
   integration". The entity now appears when the Miniserver's first
-  current-conditions or forecast table arrives, already carrying that table, and
-  it keeps its entity id across a restart — *unavailable* until the first table
-  on the new connection, then reading again. A Miniserver whose configuration
-  has no weather service at all still gets no weather entity.
+  current-conditions or forecast table arrives, already carrying that table. An install
+  whose entity a table once created gets it back at setup after a restart or reload —
+  *unknown* until the first table on the new connection, never *unavailable* and never
+  a duplicate; only an install that has never seen a table waits for one. A Miniserver
+  whose configuration has no weather service at all still gets no weather entity.
 
 - The intercom camera needs the `aioloxone` parser fix merged on library
   `main` at b7215eb: `parse_secured_details` refused the read-only mapping

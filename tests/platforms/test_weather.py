@@ -48,7 +48,7 @@ from homeassistant.components.weather import (
 )
 from homeassistant.components.weather.const import DATA_COMPONENT as WEATHER_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_STATE_REPORTED, STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
+from homeassistant.const import EVENT_STATE_REPORTED, STATE_UNKNOWN, Platform
 from homeassistant.core import Event, State, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -305,10 +305,9 @@ async def test_the_entity_returns_with_the_tables_after_a_restart(
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """A restart with tables flowing keeps the entity: the registry entry survives (the rule of §1
-    only ever decides whether an entity is *created*), the entity is unavailable until a table
-    arrives on the new connection, and it returns under the same entity id with that table's
-    values (§1/§2)."""
+    """A restart with tables flowing keeps the entity: the registry record restores it at setup
+    (unknown until a table arrives on the new connection), and the first table returns it under
+    the same entity id with its values (§1/§2)."""
     await _set_up(hass, mock_config_entry, setup_integration)
     actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
     loxone_harness.push_weather(actual)
@@ -318,13 +317,42 @@ async def test_the_entity_returns_with_the_tables_after_a_restart(
     await hass.config_entries.async_reload(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.LOADED
-    # the registry entity is there and unavailable (Home Assistant's own answer for a registry
-    # entity whose platform has not created it); only a table on the new connection adds it again
-    assert _state(hass).state == STATE_UNAVAILABLE, "nothing but a table re-adds it (library LC-A.5-2)"
+    # the entity is back the moment the entry is: the registry record for this entry's serial
+    # exists, so the platform re-adds it at setup, unknown until a table arrives on the new
+    # connection (the old *unavailable* meant the entity object itself was missing)
+    assert _state(hass).state == STATE_UNKNOWN, "the record restores the entity at setup"
 
     loxone_harness.push_weather(actual)
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
     assert _entity_id(hass) == entity_id, "the same registry entry, not a second weather entity"
+
+
+async def test_a_reload_with_a_registry_record_restores_the_entity_without_a_table(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A reload of an install whose entity the first table once created never waits for the next
+    table (§1): the registry record belongs to this entry (the unique id carries the serial), so
+    the entity comes back at setup, *unknown* — the honest state without values, weather values
+    never ride the state tables (§2) — and never as a second entity. An install that has never
+    seen a table has no record and still gets no entity at all: that is
+    :func:`test_a_section_without_a_weather_table_builds_no_entity`, and the watch it leaves
+    armed stays the only creation path."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
+    loxone_harness.push_weather(actual)
+    await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
+    entity_id = _entity_id(hass)
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert _registered_id(hass) == entity_id, "the record of this entry restores the entity at setup"
+    state = _state(hass)
+    assert state.state == STATE_UNKNOWN, "restored without values: unknown, not unavailable"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == [entity_id], "never a duplicate"
 
 
 async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(

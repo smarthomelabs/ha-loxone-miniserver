@@ -10,8 +10,10 @@ table ever arrives there and an entity built from the section would sit *unknown
 forever (``LC-B.23-1``, owner 2026-11-20). ``weather.md`` §1 still assumes "section
 present = subscription", which that observation shows to be false; the correction is
 filed as a spec-owner question, so ``docs/spec/`` is not edited here. An entity a table
-once created is never removed by this rule, and after a restart the next table re-adds
-it (library ``LC-A.5-2``: when a Miniserver pushes one on a new connection is open). A
+once created is never removed by this rule: after a restart its registry record brings it
+back at setup (*unknown* until a table arrives on the new connection — library
+``LC-A.5-2``, when a Miniserver pushes one on a new connection, stays open and only ever
+delays values now, not the entity itself). A
 structure without a ``weatherServer`` section never reaches the watch at all (§1: the
 section "is added" only when a cloud weather is configured [D Structure File v17 p. 12],
 so its absence is a normal configuration). The entity is hub-level and therefore added
@@ -152,6 +154,7 @@ from homeassistant.components.weather import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform, UnitOfPrecipitationDepth, UnitOfPressure, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback, async_get_platforms
@@ -174,8 +177,8 @@ if TYPE_CHECKING:
 PARALLEL_UPDATES = 0
 
 #: No registry row: the weather entity is not one control's, and it is added by
-#: :func:`async_watch_first_table` once a table arrives — the ``weatherServer`` section is
-#: no control (``weather.md`` §1).
+#: :func:`async_watch_first_table` — on the first table, or at setup when this entry already
+#: has a registry record for it. The ``weatherServer`` section is no control (``weather.md`` §1).
 SCHEMAS: tuple[ControlSchema, ...] = ()
 
 #: The two documented weather stream names (``weather.md`` §2 [D Structure File
@@ -335,7 +338,8 @@ class LoxoneWeather(WeatherEntity):
 
         ``initial`` is the table that caused this entity to be created (:func:`async_watch_first_table`):
         storing it here means the entity that appears with a table behind it shows that reading
-        instead of waiting for the next one (``weather.md`` §1/§2).
+        instead of waiting for the next one (``weather.md`` §1/§2). An entity restored from its
+        registry record has no ``initial``: it stays unknown until the next table (§2).
         """
         self._entry = entry
         self._runtime = entry.runtime_data
@@ -565,9 +569,13 @@ def async_watch_first_table(
     Miniserver carries that section with **no** weather subscription, so no weather table ever
     arrives, and an entity created from the section alone sat *unknown* forever
     (``LC-B.23-1``, owner 2026-11-20). A table on one of the two streams the section names is the
-    evidence that the service delivers, so it is the only trigger: no entity before the first one,
-    and an entity once created is never removed by this rule (a restart re-adds it on the next
-    table — library ``LC-A.5-2`` keeps open when a Miniserver pushes one on a new connection).
+    evidence that the service delivers, so it is the only *creation* trigger: no entity before
+    the first one. An install that has already crossed that line is treated differently: if this
+    entry's registry record exists (the unique id carries the serial, so a record under it is
+    this entry's), the entity is re-added at setup right away — *unknown*, because weather values
+    never ride the state tables (§2), and unknown is the honest state — and the watch is not
+    armed at all. Only the house that has never seen a table waits for one; an entity once
+    created is never removed by this rule.
 
     The watch ends with the entry's unload; after the entity exists the callback is a no-op,
     because the entity owns its own subscription from ``async_added_to_hass`` on (§2). A table
@@ -580,6 +588,9 @@ def async_watch_first_table(
     if weather is None or not serial:  # no section is no subscription (§1); the id is serial-bearing (§3)
         return
     unique_id = unique_ids.new_id(serial, "-loxone_weather", unique_ids.HUB)
+    if er.async_get(hass).async_get_entity_id(Platform.WEATHER, DOMAIN, unique_id) is not None:
+        async_add_entities([LoxoneWeather(entry, unique_id, weather)])
+        return  # a record of this entry restores the entity; a second creation path could only duplicate
     added = False
 
     @callback
