@@ -1,7 +1,7 @@
 # WP-B.29 run report — diagnostics, system health, repairs and health sensors
 
-Branch `wp/B.29-diagnostics-health-repairs` — six commits on `main`, the last one this
-report. Worktree `~/github/wt/B.29/ha-loxone-miniserver`, library worktree
+Branch `wp/B.29-diagnostics-health-repairs` — fifteen commits on `main`, the last one
+this report: six from the first pass (§1) and nine from review round 1 (§8). Worktree `~/github/wt/B.29/ha-loxone-miniserver`, library worktree
 `~/github/wt/B.29/aioloxone` read-only throughout (no library file was touched; the
 findings an upstream change would address are in §6). Nothing was pushed, merged,
 tagged or published; no issue or pull request was opened, commented on or closed.
@@ -46,6 +46,13 @@ Versions of the final tree: Home Assistant **2026.11.0**, `aioloxone==0.0.1`
   (CG-F12-6): `entry.py` raises the repair from `LoxoneUnsupportedError(reason=
   "firmware-below-floor")` and the entry exists in the registry while it is shown;
   a later healthy pass clears it.
+- **Card deviations, kept and raised (not silent).** The card freezes the health
+  key set "in the integration's id module" — `HEALTH_KEYS` ships in `health.py`,
+  because `unique_ids.py` is on the owner's protected list and the set is a
+  sensor-key table, not a unique-id format. The card names a "last boot" sensor —
+  `Boot` is a root attribute, not a child, and `sensor.md` §8.1 is per-child, so
+  no entity grows. Both are owner questions (§6 d, e), as is the narrower scope
+  of `last_errors` (§6 f). Review round 1, finding 9.
 - **Diagnostics use the structure path** for the control payload (see §6, finding a);
   the serial is replaced by `<serial>` inside values, keeping id shapes; token
   validity ships relative. The snapshot renders the five NFC state uuids of the
@@ -53,7 +60,7 @@ Versions of the final tree: Home Assistant **2026.11.0**, `aioloxone==0.0.1`
   forbids any value, pointer included, next to those names in a committed file
   (found by the hook, fixed in the test, reviewed `.ambr` diff is 5 value lines).
 
-## 3. Validation on the final tree
+## 3. Validation on the final tree (first pass)
 
 One serial full run after all five code/doc commits; every `uv` command `--frozen`.
 
@@ -130,8 +137,12 @@ defect by the same script before the node was corrected.
 
 - `LC-I.B29-1` — the frozen `/jdev/sys/info` child set and counters against what the
   owner's Miniserver actually reports (sensors exist, values plausible).
-- `LC-I.B29-2` — `unsecurePass` as the weak-password signal: change to a weak
-  password, expect the fixable `weak_password` issue and the reauth hand-over.
+- `LC-I.B29-2` — `unsecurePass` as the weak-password signal: read
+  `unsecure_password` once in the diagnostics download while the current password
+  stays as it is — **no change to the Miniserver, no password change** — and
+  judge the flag against the password actually used for this user (wording
+  aligned with `LIVE-CHECKS.md`, review round 1 finding 7; the entry now also
+  cites `auth.md` §4.1 for the flag, not transport §3.6).
 
 ## 6. Findings for the library / owner (out of scope here, nothing changed)
 
@@ -150,6 +161,30 @@ defect by the same script before the node was corrected.
   during B.6 snapshot work; every entry that loads the sensor platform is fine.
   Not worked around here (the health pass records the failure as an error row by
   design); worth a look in `aioloxone.testing`.
+- **(d) Owner question — card deviation, kept.** The card freezes the health key
+  set "in the integration's id module"; `HEALTH_KEYS` lives in `health.py`.
+  `unique_ids.py` is on the owner's protected-file list, and the set is a
+  sensor-key table rather than a unique-id format (the ids themselves,
+  `<serial>-health_<key>`, are built in `health.py`'s sensor). Move it only on
+  the owner's word.
+- **(e) Owner question — card deviation, kept.** The card names a "last boot"
+  sensor. `Boot` is a root attribute of `/jdev/sys/info`, not a child, and
+  `sensor.md` §8.1 keys entities per child, so no entity grows; the value ships
+  in the entry diagnostics. Say the word if a root-attribute sensor should
+  become a new pattern.
+- **(f) Owner question — `last_errors` scope.** `HealthState.last_errors` is
+  narrower than the card's "last N library errors": it records the health
+  pass's own `sys_info` read and parse failures only (class name + moment).
+  Feeding it from session events would duplicate what the connection signal and
+  the recorded close code already carry. Kept as is; a rename to
+  `last_health_errors` (or a wider feed) awaits the owner's choice. No
+  behaviour changed (review round 1, finding 11).
+- **(g) Library request (no `CG` number here — the library repo assigns it).**
+  `session.sys_info()` → `reads._get` reads the whole body with
+  `response.text()` before `parse_sys_info` applies `MAX_SYS_INFO_BYTES`, so
+  the 1 MiB cap runs after the read and an endless reply is still read in
+  full. Worth bounding the way `fetch_file` is bounded. Out of scope here
+  (hard rule 3); recorded from review round 1, finding 12.
 
 ## 7. Definition of done, item by item
 
@@ -160,4 +195,58 @@ and reviewed (two platform `.ambr` gain 4+4 health-entity rows; the diagnostics
 (generator `--check` above); `quality_scale.yaml` statuses true with enforcing tests
 (`test_every_done_rule_is_enforced` green); user-visible behaviour documented in
 `docs/integration.md`; live-check entries for both hardware assumptions (§5). The
-non-vacuity proofs are §4 and named in the commit bodies.
+non-vacuity proofs are §4 and named in the commit bodies. The card deviations and
+the `last_errors` scope are raised as owner questions (§2, §6 d–f), not silent
+choices. Review round 1's fixes, their proofs and the final-tree runs are §8.
+
+## 8. Review round 2 — fixes for review round 1
+
+Review round 1 (FIX-FIRST: one HIGH privacy leak, four MEDIUM, six LOW/INFO). Each
+code item in one small commit, its test proven in the foreground before the fix;
+the failing line below is the real output. No existing test was loosened; no
+protected file touched; the library stayed read-only.
+
+| Item (finding) | Change | Commit | Fails-before / evidence |
+|---|---|---|---|
+| 1 (HIGH) | Device states ship numeric and bool values verbatim, every other value as the marker `"<text>"`; the leak test plants name/IP/MAC/host/URL canaries in text states and screens the entry payload **and every device** of the entry | `36cbc29` | `test_text_states_never_ship_their_raw_values`: `tests/diagnostics/test_diagnostics.py:335 AssertionError: assert ['https://zqxcloud.invalid/status'] == []` |
+| 2 | `/jdev/sys/info` children ship the numeric `n` counter only; unknown children ship tag names — no attributes | `b927c0c` | `test_sys_info_ships_counters_and_tags_never_child_attributes`: `AssertionError: {'LAN': {'ip': …, 'link': 'up', 'mac': …, 'n': '7'}} != {'LAN': 7}` (planted IP/MAC canaries elided here, present in the commit body) |
+| 3 | Forbidden set derived from the library's `PERSONAL_FIELDS` (walk of `to_jsonable(structure, redact=False)` via `owner_hint` / `is_personal_field` / `mapping_values_are_marked`) plus host/user/password/token/NFC canaries; fixture plants every `msInfo` field; CHANGELOG sentence corrected (the quality-scale comment is now true as written) | `1bb004f` | Proven: `r3_host_not_redacted` (CONF_HOST out of the redaction keys) and `r3_serial_walk_off` (`_redact_serial` passthrough), each vs `test_no_personal_value_survives_either_payload` — `1 failed` with the defect, `1 passed` after revert; before the fix both defects were caught only by snapshots |
+| 4 | `_take_message_entries()` left the `sys_info` `try` — a local read must not freeze the mirror when the health reply fails | `dfec4c1` | `test_a_failing_sys_info_read_does_not_stop_the_mirror`: `TimeoutError` from `wait_until` (`asyncio/timeouts.py:115`) — the mirror key never appeared |
+| 5 | Test: `HTTP_STATUS 401` armed on exactly `/jdev/sys/info` → one error row, no `SOURCE_REAUTH` flow, no issue, entry `LOADED` and connected | `c296202` | Proven: `Non-vacuous: …test_a_401_on_the_health_read_starts_no_reauth_and_keeps_the_entry fails with r5_auth401_starts_reauth.patch applied (1 failed), passes without it (1 passed)`; the reviewer's defect was green against the whole suite before |
+| 6 | Removed the four unsourced claims (reserve-a-slot + Air gateways + reboot; "Loxone can drop support…"; "(Loxone certificate or your own)"; "or wait for the next connection attempt" — the firmware error is a `ConfigEntryError`, reload only); regenerated `strings.json`/`translations/en.json`; same sentence out of `docs/integration.md`; LC-I.B29-2 cites `auth.md` §4.1 (TokenData, v16 p. 30), drops the Loxone Config user-settings claim, Pass/Fail read against the real password; §5 above aligned ("no password change") | `64662a9` | docs only |
+| 7 (finding 8) | `kick()` during a running pass records one rerun, run in the `finally`; a third kick adds nothing — the standing `event_slots_exhausted` clears through the post-reconnect pass | `8da8c6c` | `test_a_second_kick_during_a_running_pass_schedules_one_rerun`: `TimeoutError` from `wait_until` on the second call (`asyncio/timeouts.py:115`) |
+| 8 (findings 9, 11) | Card deviations and `last_errors` scope raised as owner questions (§6 d–f); behaviour unchanged | this report | docs only |
+| 9 (finding 10) | The mirror test answers the fake from `copy.deepcopy(ENTRIES)` and clears its own copy | `0a1a920` | no new test: latent flake — any later test after the in-place `clear()` saw the emptied constant under random ordering |
+| 10 (finding 12) | Recorded as a library request | this report | docs only (§6 g) |
+
+**Floor-row fix found by the final checks.** The first floor-row run failed
+`test_entry_diagnostics_snapshot`: with `PYTHONPATH=../aioloxone/src` the library
+is imported without distribution metadata, `aioloxone.__version__` falls back to
+`0.0.0+unknown`, and the snapshot pinned the installed `0.0.1`. The snapshot
+already stabilises the integration and Home Assistant versions for the same
+reason; the `aioloxone` key was missing from `VOLATILE`. Reviewed `.ambr` diff:
+one value line (`51c0c24`).
+
+**Final checks on the final tree** — one serial foreground run at HEAD
+`51c0c24`; this report's own commit (docs only) is the single later change.
+Every `uv` command `--frozen`. Last line of each, pasted verbatim:
+
+```
+$ uv run --frozen pytest
+=========== 1643 passed, 9 skipped, 7 warnings in 327.05s (0:05:27) ============
+
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 56 modules.
+
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+
+$ uv run --frozen python scripts/build_strings.py --check
+generated translations and icons are up to date
+
+$ uv run --frozen prek run --all-files
+pytest (fast subset, no network).............................................................Passed   (all 18 hooks passed)
+
+$ scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q
+1643 passed, 9 skipped, 8 warnings in 320.56s (0:05:20)
+```
