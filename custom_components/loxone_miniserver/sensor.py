@@ -583,8 +583,8 @@ def _has(*names: str) -> Callable[[Control], bool]:
     return predicate
 
 
-def _advertises(names: tuple[str, ...], capability: Callable[[VentilationDetails], bool]) -> Callable[[Control], bool]:
-    """Build a row predicate: the ventilation block does not refuse that feature.
+def _refuses(names: tuple[str, ...], capability: Callable[[VentilationDetails], bool]) -> Callable[[Control], bool]:
+    """Build a row refusal: the ventilation block *names* that detail and answers ``false``.
 
     The owner's rule (``LC-I.F9-5``, owner decision 2026-11-21): a feature is hidden only when
     the block's ``details`` *name* the documented detail and answer ``false``. A detail the
@@ -596,13 +596,14 @@ def _advertises(names: tuple[str, ...], capability: Callable[[VentilationDetails
     parse (:attr:`aioloxone.controls.climate.VentilationDetails`). A card for a feature the
     block answers ``false`` for reads as a 0, not as absence — that is what the live check
     showed on the owner's house on 2026-11-20.
+
+    A refusing row still *applies* (:class:`~.registry.ControlSchema.refused`), so an existing
+    install's registry record for the feature is removed at setup under the row's own reason.
     """
 
     def predicate(control: Control) -> bool:
         ventilation = cast("Ventilation", control)
-        if not any(name in ventilation.details for name in names):
-            return True  # the block says nothing about this feature: keep it
-        return capability(ventilation.typed_details)
+        return any(name in ventilation.details for name in names) and not capability(ventilation.typed_details)
 
     return predicate
 
@@ -623,11 +624,12 @@ def _suffixed(suffix: str) -> Callable[[Control], str]:
     return unique_id
 
 
-def _row(
+def _row(  # noqa: PLR0913 - the row's full surface, keyword-only beyond the description
     types: set[str],
     description: LoxoneSensorDescription,
     *,
     predicate: Callable[[Control], bool] | None = None,
+    refused: Callable[[Control], bool] | None = None,
     entity_cls: type[LoxoneEntity] = LoxoneSensor,
     sub_controls: bool = False,
 ) -> ControlSchema:
@@ -637,6 +639,7 @@ def _row(
         description=description,
         entity_cls=entity_cls,
         predicate=predicate,
+        refused=refused,
         sub_controls=sub_controls,
     )
 
@@ -667,12 +670,9 @@ def _reading(  # noqa: PLR0913 - one spec table row per call
 
     ``capability`` is the block's own detail for that reading, when its spec row has one: the
     row builds when the state is there and the block does not answer that detail ``false``
-    (:func:`_advertises`, ``LC-I.F9-5``).
+    (:func:`_refuses`, ``LC-I.F9-5``).
     """
-    gates = [_has(state)] if capability is None else [_has(state), _advertises(capability.names, capability.advertised)]
-
-    def predicate(control: Control) -> bool:
-        return all(gate(control) for gate in gates)
+    refused = None if capability is None else _refuses(capability.names, capability.advertised)
 
     return _row(
         types,
@@ -686,7 +686,8 @@ def _reading(  # noqa: PLR0913 - one spec table row per call
             entity_registry_enabled_default=enabled,
             **fields,
         ),
-        predicate=predicate,
+        predicate=_has(state),
+        refused=refused,
     )
 
 
@@ -818,7 +819,7 @@ _COUNTERS: tuple[ControlSchema, ...] = tuple(
 #: ``sensor.md`` §2.8: the ventilation readings — the single inventory (``fan.md`` keeps none).
 #: A reading whose row has a documented capability detail (``LIB ventilation`` §States) is hidden
 #: only when the block names that detail and answers ``false``; a block that does not name it
-#: keeps the reading (:func:`_advertises`, owner decision on ``LC-I.F9-5``). ``airQuality*``,
+#: keeps the reading (:func:`_refuses`, owner decision on ``LC-I.F9-5``). ``airQuality*``,
 #: ``frostTemp``, ``overwriteUntil``, ``ventReason``, ``mode`` and ``controlInfo`` name no
 #: detail at all, so they stay gated on the state alone.
 _VENTILATION_ROWS: tuple[ControlSchema, ...] = (

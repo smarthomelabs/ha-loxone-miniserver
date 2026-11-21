@@ -883,7 +883,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   card: silence is not a refusal, and that is what the legacy integration and
   main ship. On a block that reports them absent, as in the live check, the
   always-off presence card, the 0 % humidity card and the 0 % limit cards are
-  gone. The air-quality reading and its limit keep their old
+  gone, and an existing install's registry records for those refused rows are
+  removed at the next setup — this entry's records only, and never while the
+  entry's takeover review is open. The air-quality reading and its limit keep their old
   rule: no spec line and no library detail names a flag for them, so none was
   invented, and `temperatureIndoor` still shows `-99` where a block streams it,
   because no document calls that number "no sensor" (owner question).

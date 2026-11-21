@@ -346,8 +346,8 @@ def _has_state(name: str) -> Callable[[Control], bool]:
     return lambda control: bool(control.states.get(name))
 
 
-def _reports_presence(control: Control) -> bool:
-    """Match a ventilation block with a ``presence`` state that the block does not refuse.
+def _refuses_presence(control: Control) -> bool:
+    """Refuse the presence card only when the block *names* ``hasPresence`` and answers ``false``.
 
     ``LIB ventilation`` §States lists ``hasPresence`` among the block's capability details, and
     the library's parse answers it (:attr:`~aioloxone.controls.climate.Ventilation.typed_details`
@@ -355,14 +355,12 @@ def _reports_presence(control: Control) -> bool:
     (``LC-I.F9-5``, owner decision 2026-11-21): the card is dropped only when the block's
     ``details`` *name* ``hasPresence`` and answer ``false`` — the always-off card the live check
     reported from the owner's house on 2026-11-20. A block that does not name the detail keeps
-    the card: silence is not a refusal, and that is what legacy and main ship.
+    the card: silence is not a refusal, and that is what legacy and main ship. A refusing row
+    still applies (:class:`~.registry.ControlSchema.refused`), so an existing install's record
+    for the card is removed at setup under the row's own reason.
     """
     ventilation = cast("Ventilation", control)
-    if not bool(ventilation.states.get(_PRESENCE)):
-        return False
-    if "hasPresence" not in ventilation.details:
-        return True
-    return ventilation.typed_details.has_presence
+    return "hasPresence" in ventilation.details and not ventilation.typed_details.has_presence
 
 
 def _presence_state_id(control: Control) -> str:
@@ -690,7 +688,8 @@ _OWN: tuple[ControlSchema, ...] = (
         platform=Platform.BINARY_SENSOR,
         description=VENTILATION_PRESENCE,
         entity_cls=LoxoneBinarySensor,
-        predicate=_reports_presence,
+        predicate=_has_state(_PRESENCE),
+        refused=_refuses_presence,
     ),
 )
 

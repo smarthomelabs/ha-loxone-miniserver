@@ -29,8 +29,10 @@ from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.platform_setup import Unplanned
 from homeassistant.const import Platform
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from tests.helpers import wait_until
 
 if TYPE_CHECKING:
@@ -38,6 +40,7 @@ if TYPE_CHECKING:
 
     from aioloxone.testing import MiniserverHarness
     from homeassistant.core import HomeAssistant, State
+    from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory, Loxapp3With, SetupIntegration
 
 P: Final = "00000000-0000-0000-000000000000"
@@ -304,3 +307,137 @@ async def test_a_detail_without_its_state_builds_nothing(  # noqa: PLR0913 - a f
     )
 
     assert _built_optional(hass) == list(FLAGGED_OPTIONAL)
+
+
+# ------------------------------------------------- an existing install's stale records
+
+
+def _pre_register(hass: HomeAssistant, entry: MockConfigEntry, platform: Platform, uid: str) -> None:
+    """One registry record of an install that shipped these entities before the gate existed.
+
+    Built straight on the registry before the entry loads, the way an old ``.storage``
+    restore presents them — the same shape the stale sweep of ``foundation.md`` §1.3
+    judges at setup.
+    """
+    if hass.config_entries.async_get_entry(entry.entry_id) is None:
+        entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        str(platform), DOMAIN, uid, config_entry=entry, suggested_object_id=f"pre_{uid[-4:]}"
+    )
+
+
+async def _set_up_with_records(  # noqa: PLR0913 - a fake, its entry and the pre-registered ids
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    document: dict[str, Any],
+    records: tuple[tuple[Platform, str], ...],
+    *,
+    takeover_review: bool = False,
+) -> None:
+    """Load the entry on the two platforms with ``records`` already on the registry."""
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    entry = loxone_entry_factory(harness)
+    for platform, uid in records:
+        _pre_register(hass, entry, platform, uid)
+    if takeover_review:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            f"takeover_review_{entry.entry_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="takeover_review",
+            config_entry_id=entry.entry_id,
+        )
+    await setup_integration(hass, entry, platforms=_PLATFORMS)
+
+
+async def test_a_detail_answered_false_removes_what_an_existing_install_recorded(  # noqa: PLR0913
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The sweep's turn (owner decision on ``LC-I.F9-5``): the gate alone would leave an existing
+    install's records *unavailable* forever, so a row the block answers ``false`` also removes the
+    registry record of this entry at setup — through the unplanned-row sweep (``NOT_WANTED``'s
+    path), labelled with its own reason. The record of a block that names no detail stays, and so
+    does every entity the plan still builds."""
+    await _set_up_with_records(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, details={}, without=(FLAGGED,)),
+        (
+            (Platform.SENSOR, QUIET_HUMIDITY),
+            (Platform.BINARY_SENSOR, QUIET_PRESENCE),
+            (Platform.SENSOR, FULL_HUMIDITY),
+        ),
+    )
+
+    assert _entity_id(hass, Platform.SENSOR, QUIET_HUMIDITY) is None, "named false: the record is gone"
+    assert _entity_id(hass, Platform.BINARY_SENSOR, QUIET_PRESENCE) is None, "the same for the presence card"
+    assert _entity_id(hass, Platform.SENSOR, FULL_HUMIDITY) is not None, "no detail named: the record stays"
+
+
+async def test_a_refused_row_is_planned_as_not_advertised(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The removal rides the existing unplanned-row path, under its own reason: the row applies
+    (the block streams the state) but the block's named detail refuses it, and only
+    ``NOT_WANTED`` and this reason are what the sweep may remove for."""
+    await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FLAGGED,)),
+    )
+
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    reasons = {(str(item.schema.platform), item.unique_id): item.reason for item in entry.runtime_data.plan.unplanned}
+    assert reasons[(str(Platform.SENSOR), QUIET_HUMIDITY)] is Unplanned.NOT_ADVERTISED
+    assert reasons[(str(Platform.BINARY_SENSOR), QUIET_PRESENCE)] is Unplanned.NOT_ADVERTISED
+    assert (str(Platform.SENSOR), QUIET_QUALITY) not in reasons, "a row without a detail is never refused"
+
+
+async def test_an_open_takeover_review_removes_nothing(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """K-17 also covers this sweep: while the entry's ``takeover_review`` issue is open a moved
+    record may be exactly what the owner is comparing — nothing goes until the review is
+    resolved."""
+    await _set_up_with_records(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FLAGGED,)),
+        (
+            (Platform.SENSOR, QUIET_HUMIDITY),
+            (Platform.BINARY_SENSOR, QUIET_PRESENCE),
+        ),
+        takeover_review=True,
+    )
+
+    assert _entity_id(hass, Platform.SENSOR, QUIET_HUMIDITY) is not None, "the review comes first"
+    assert _entity_id(hass, Platform.BINARY_SENSOR, QUIET_PRESENCE) is not None

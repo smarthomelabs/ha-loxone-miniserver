@@ -1845,7 +1845,10 @@ library's own. Check the repository before reading an id.
   a missing detail would drop working cards on installs the flag was never written for.
   `airQualityIndoor`, `airQualityMax` and the rest of §2.8 name no such detail, so they keep
   the state-only gate. The block observed here therefore loses the always-off presence card,
-  the 0 % humidity card and the 0 % limit cards. `-99` on `temperatureIndoor` is
+  the 0 % humidity card and the 0 % limit cards; at the next setup those refusals also remove the
+  registry records an existing install holds for the refused rows (unplanned-row sweep, reason
+  ``not_advertised``, this entry only, and never while the entry's ``takeover_review`` issue is
+  open). `-99` on `temperatureIndoor` is
   **unchanged**: neither repository documents `-99` as a no-reading value, so it is still
   published as the number the block streams, and that stays the owner question WP-LF.1
   filed. Whether the integration specs must *require* this gate is still open as the

@@ -74,6 +74,13 @@ class ControlSchema:
             unmatched) but gets no entity, and no device unless another row
             builds one; the reload after the option changed removes what it
             built before (:func:`.platform_setup.async_remove_unplanned`).
+        refused: The control's own answer, ``(control) -> bool``: the row
+            applies and the control streams the state, yet the control's named
+            capability detail says ``false`` (the ventilation ``has*`` details,
+            ``LC-I.F9-5``). Like ``wanted`` it builds nothing and can have an
+            existing record removed — but by the control's answer, not the
+            entry's option, so the removal waits while the entry's takeover
+            review is open. ``None`` is never refused.
         live_checks: Open live-check ids (``LC-…``/``F#…``) the owning package
             declared for this row (WP-B.26: read by ``scripts/gen_supported.py``
             for the "open live checks" column; a small additive field on B.5's
@@ -95,6 +102,7 @@ class ControlSchema:
     parent_predicate: Callable[[Control, Control | None], bool] | None = None
     wanted: Callable[[Control, Control | None, Mapping[str, Any]], bool] | None = None
     exclude: Callable[[Control, Control | None], bool] | None = None
+    refused: Callable[[Control], bool] | None = None
     live_checks: tuple[str, ...] = ()
     evidence: str = ""
     notes: str = ""
@@ -122,6 +130,17 @@ class ControlSchema:
     def excludes(self, control: Control, parent: Control | None) -> bool:
         """Whether the spec never builds this row's entity for ``control`` (``None``: never excluded)."""
         return self.exclude is not None and self.exclude(control, parent)
+
+    def refused_by(self, control: Control) -> bool:
+        """Whether the control itself refuses this row's feature (``None`` gate: never).
+
+        The ventilation ``has*`` capability details (``LC-I.F9-5``): the row applies — the
+        control streams the state — but its named detail answers ``false``. Such a row builds
+        nothing and is unplanned as :attr:`~.platform_setup.Unplanned.NOT_ADVERTISED`, one of
+        the two reasons :func:`.platform_setup.async_remove_unplanned` may remove an existing
+        record for (never while the entry's takeover review is open).
+        """
+        return self.refused is not None and self.refused(control)
 
 
 def is_unmatched(control: Control, applying: Iterable[ControlSchema]) -> bool:
