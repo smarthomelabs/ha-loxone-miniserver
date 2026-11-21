@@ -102,7 +102,7 @@
     "cat": "00000000-0000-0000-0000000000000202",
     "defaultRating": 0,
     "isSecured": false,
-    "details": { "hasPresence": true },
+    "details": {},
     "states": {
       "presence": "00000000-0000-0000-000000000000d672",
       "speed": "00000000-0000-0000-000000000000d673",

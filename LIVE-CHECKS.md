@@ -1834,12 +1834,15 @@ library's own. Check the repository before reading an id.
   structure-file details without any consumer rule. Filed as a spec owner question
   (`docs/rework/reports/WP-LF.1.md`); no rule invented, no code changed. `-99` as a
   no-reading sentinel is documented nowhere either → same owner question.
-- **WP-LF.2 (2026-11-20):** the `has*` half shipped. Every §2.8 row whose feature the
-  library's spec names a detail for is now built only when that detail says the block has
-  it: the presence binary sensor on `hasPresence`, indoor humidity on `hasIndorHumidity`
-  (the corrected spelling is accepted too), the humidity limit on `hasHumidityMax` and the
-  four limit sensors on `hasPresenceMin/Max` and `hasAbsenceMin/Max` — the detail list of
-  `LIB ventilation` §States, read through the library's `Ventilation.typed_details`.
+- **WP-LF.2 (2026-11-20, refined 2026-11-21):** the `has*` half shipped. Every §2.8 row whose
+  feature the library's spec names a detail for is now dropped only when the block's `details`
+  *name* that detail and answer `false`: the presence binary sensor on `hasPresence`, indoor
+  humidity on `hasIndorHumidity` (the corrected spelling counts too), the humidity limit on
+  `hasHumidityMax` and the four limit sensors on `hasPresenceMin/Max` and `hasAbsenceMin/Max`
+  — the detail list of `LIB ventilation` §States; key presence read from `control.details`,
+  the value through the library's `Ventilation.typed_details`. A detail the block does not
+  name keeps its entity — owner decision 2026-11-21: silence is not a refusal, and hiding on
+  a missing detail would drop working cards on installs the flag was never written for.
   `airQualityIndoor`, `airQualityMax` and the rest of §2.8 name no such detail, so they keep
   the state-only gate. The block observed here therefore loses the always-off presence card,
   the 0 % humidity card and the 0 % limit cards. `-99` on `temperatureIndoor` is

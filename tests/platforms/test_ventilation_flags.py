@@ -9,9 +9,10 @@ house reported on 2026-11-20, whose details `LC-I.F9-5` records as "the features
 — "Full Handler" carries each documented one as ``true``, and "Flagged Handler" carries the
 flags without the states.
 
-The rule `LC-I.F9-5` asked for and WP-LF.2 applied: an optional ventilation entity is
-built only when the library says the block has that feature. The mapping
-is the library's, never an invented one — ``aioloxone/docs/spec/controls/ventilation.md``
+The rule `LC-I.F9-5` asked for and WP-LF.2 applies (owner decision 2026-11-21): an optional
+ventilation entity is hidden only when the block *names* its capability detail and answers
+``false``; a detail the block does not name keeps the entity, the behaviour legacy and main
+ship. The mapping is the library's, never an invented one — ``aioloxone/docs/spec/controls/ventilation.md``
 §States: "Details: ``hasPresence``, ``hasAbsenceMin/Max``, ``hasPresenceMin/Max``,
 ``hasHumidityMax``, ``hasIndorHumidity`` — accept the documented misspelling **and** a
 corrected spelling if one appears" — and the attribute is the library's parse
@@ -107,6 +108,19 @@ DETAIL_CASES: Final = (
     pytest.param("hasAbsenceMin", Platform.SENSOR, FULL_ABSENCE_MIN, id="hasAbsenceMin"),
     pytest.param("hasAbsenceMax", Platform.SENSOR, FULL_ABSENCE_MAX, id="hasAbsenceMax"),
 )
+
+#: Every documented capability detail answered ``false`` (``hasIndorHumidity`` carrying the
+#: documented misspelling); a case flips just its own detail to ``true``, so the other rows
+#: meet the hiding arm of the rule and only the tested one meets the keeping arm.
+_DETAILS_FALSE: Final = {
+    "hasPresence": False,
+    "hasIndorHumidity": False,
+    "hasHumidityMax": False,
+    "hasPresenceMin": False,
+    "hasPresenceMax": False,
+    "hasAbsenceMin": False,
+    "hasAbsenceMax": False,
+}
 
 _PLATFORMS: Final = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
@@ -225,21 +239,22 @@ async def test_one_detail_builds_only_its_own_entity(  # noqa: PLR0913 - a fake,
     platform: Platform,
     state_uuid: str,
 ) -> None:
-    """A block advertising exactly one feature gets exactly that one entity: each documented detail
-    maps to its own row, and no other optional row reads it (§2.8, ``LC-I.F9-5``)."""
+    """A block answering every detail ``false`` except one keeps exactly that one entity: each
+    documented detail maps to its own row, no other optional row reads it, and both spellings of
+    the indoor-humidity detail count (§2.8, ``LC-I.F9-5``)."""
     await _set_up(
         hass,
         loxone_harness_factory,
         loxone_fake_config_factory,
         loxone_entry_factory,
         setup_integration,
-        _document(loxapp3_with, details={detail: True}, without=(FLAGGED,)),
+        _document(loxapp3_with, details={**_DETAILS_FALSE, detail: True}, without=(FLAGGED,)),
     )
 
     assert _built_optional(hass) == [(str(platform), state_uuid)]
 
 
-async def test_a_detail_that_is_not_there_is_no_feature(  # noqa: PLR0913 - a fake and its entry
+async def test_a_missing_detail_keeps_the_entity(  # noqa: PLR0913 - a fake and its entry
     hass: HomeAssistant,
     loxone_harness_factory: HarnessFactory,
     loxone_fake_config_factory: FakeConfigFactory,
@@ -247,18 +262,22 @@ async def test_a_detail_that_is_not_there_is_no_feature(  # noqa: PLR0913 - a fa
     setup_integration: SetupIntegration,
     loxapp3_with: Loxapp3With,
 ) -> None:
-    """A ``details`` object that names no feature at all is the same case as one that names them
-    all ``false``: the library's parse answers *not advertised* both ways (§2.8, ``LC-I.F9-5``)."""
+    """The owner's rule, the third arm of it: a feature is hidden only when the block *names* its
+    detail and answers ``false``. A ``details`` object that names none — older firmware, blocks
+    the library's parser has no flag for — keeps every entity, exactly the behaviour main ships:
+    silence is not a refusal. The other two arms live beside it here: named ``false`` hides
+    (:func:`test_a_block_that_advertises_no_feature_builds_none_of_them`), named ``true`` keeps
+    (the "Full Handler" of the same test) (§2.8, ``LC-I.F9-5``, owner decision 2026-11-21)."""
     await _set_up(
         hass,
         loxone_harness_factory,
         loxone_fake_config_factory,
         loxone_entry_factory,
         setup_integration,
-        _document(loxapp3_with, details={}, without=(FLAGGED,)),
+        _document(loxapp3_with, details={}, without=(QUIET, FLAGGED)),
     )
 
-    assert _built_optional(hass) == []
+    assert _built_optional(hass) == list(FULL_OPTIONAL), "a detail that is not there is no refusal"
 
 
 # ------------------------------------------------------ a feature the block does not report

@@ -873,15 +873,17 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 ### Changed
 
 - The ventilation cards follow the block's own features (WP-LF.2, `LC-I.F9-5`).
-  A `Ventilation` block whose details report a feature as absent no longer gets
+  A `Ventilation` block whose details answer a feature as `false` no longer gets
   the card for it: the presence input, the indoor humidity reading, the humidity
-  limit and the four presence/absence limit readings appear only when the
-  block's `hasPresence`, `hasIndorHumidity` (the corrected spelling counts as
-  well), `hasHumidityMax`, `hasPresenceMin/Max` or `hasAbsenceMin/Max` detail
-  says the block has that feature — the detail list the library's ventilation
-  spec gives and its parser answers. On a block that reports them absent, as in
-  the live check, the always-off presence card, the 0 % humidity card and the
-  0 % limit cards are gone. The air-quality reading and its limit keep their old
+  limit and the four presence/absence limit readings are dropped only when the
+  block's `details` name `hasPresence`, `hasIndorHumidity` (the corrected spelling
+  counts as well), `hasHumidityMax`, `hasPresenceMin/Max` or `hasAbsenceMin/Max`
+  and answer it `false` — the detail list the library's ventilation spec gives,
+  the value its parser answers. A block that does not name the detail keeps the
+  card: silence is not a refusal, and that is what the legacy integration and
+  main ship. On a block that reports them absent, as in the live check, the
+  always-off presence card, the 0 % humidity card and the 0 % limit cards are
+  gone. The air-quality reading and its limit keep their old
   rule: no spec line and no library detail names a flag for them, so none was
   invented, and `temperatureIndoor` still shows `-99` where a block streams it,
   because no document calls that number "no sensor" (owner question).

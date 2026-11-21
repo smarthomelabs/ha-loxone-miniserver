@@ -347,17 +347,22 @@ def _has_state(name: str) -> Callable[[Control], bool]:
 
 
 def _reports_presence(control: Control) -> bool:
-    """Match only a ventilation block with a ``presence`` state *and* the ``hasPresence`` detail.
+    """Match a ventilation block with a ``presence`` state that the block does not refuse.
 
     ``LIB ventilation`` §States lists ``hasPresence`` among the block's capability details, and
     the library's parse answers it (:attr:`~aioloxone.controls.climate.Ventilation.typed_details`
-    → :attr:`~aioloxone.controls.climate.VentilationDetails.has_presence`, default *not
-    advertised*). Without it the state is no feature of the block, and the card the row would
-    build is always off — the reading ``LC-I.F9-5`` reported from the owner's house on
-    2026-11-20.
+    → :attr:`~aioloxone.controls.climate.VentilationDetails.has_presence`). The owner's rule
+    (``LC-I.F9-5``, owner decision 2026-11-21): the card is dropped only when the block's
+    ``details`` *name* ``hasPresence`` and answer ``false`` — the always-off card the live check
+    reported from the owner's house on 2026-11-20. A block that does not name the detail keeps
+    the card: silence is not a refusal, and that is what legacy and main ship.
     """
     ventilation = cast("Ventilation", control)
-    return bool(ventilation.states.get(_PRESENCE)) and ventilation.typed_details.has_presence
+    if not bool(ventilation.states.get(_PRESENCE)):
+        return False
+    if "hasPresence" not in ventilation.details:
+        return True
+    return ventilation.typed_details.has_presence
 
 
 def _presence_state_id(control: Control) -> str:
