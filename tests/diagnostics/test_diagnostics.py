@@ -175,7 +175,9 @@ async def loaded_entry(
 ) -> MockConfigEntry:
     """The entry, loaded, connected, with one health pass behind it."""
     await setup_integration(hass, mock_config_entry)
-    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
+    await wait_until(
+        lambda: (st := health.health_state(mock_config_entry.entry_id)) is not None and st.sys_info is not None
+    )
     loxone_harness.push(CREDENTIAL_STATES["lastcode"], SECRET_CODE)
     loxone_harness.push(CREDENTIAL_STATES["lasttag"], SECRET_TAG)
     await hass.async_block_till_done()
@@ -383,7 +385,7 @@ async def test_text_states_never_ship_their_raw_values(  # noqa: PLR0913 - fixtu
     harness = await loxone_harness_factory(text_house_config)
     entry = loxone_entry_factory(harness)
     await setup_integration(hass, entry)
-    await wait_until(lambda: health.health_state(entry.entry_id) is not None)
+    await wait_until(lambda: (st := health.health_state(entry.entry_id)) is not None and st.sys_info is not None)
 
     for (control_uuid, state_name), value in PLANTED_TEXTS.items():
         harness.push(text_house["controls"][control_uuid]["states"][state_name], value)
@@ -435,7 +437,7 @@ async def test_sys_info_ships_counters_and_tags_never_child_attributes(  # noqa:
     harness = await loxone_harness_factory(loxone_fake_config_factory(sys_info_text=SYS_INFO_WITH_ATTRS))
     entry = loxone_entry_factory(harness)
     await setup_integration(hass, entry)
-    await wait_until(lambda: health.health_state(entry.entry_id) is not None)
+    await wait_until(lambda: (st := health.health_state(entry.entry_id)) is not None and st.sys_info is not None)
 
     payload = await get_diagnostics_for_config_entry(hass, hass_client, entry)
     sys_info = payload["health"]["sys_info"]
