@@ -814,6 +814,10 @@ async def async_finish_after_platforms(
     Best-effort by contract: a reporting failure is logged and retried on the
     next start; it must never cost the owner a booted entry, because core
     leaves the platforms loaded when the setup function raises this late.
+
+    Mood scenes are the one served shape this point cannot see — no plan row,
+    added only with the first mood list — so :func:`.scene.is_mood_scene_served`
+    answers for them (WP-C.3 review r3, finding r2-1).
     """
     record = _takeover_record(entry)
     if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_ADOPTED:
@@ -827,7 +831,33 @@ async def async_finish_after_platforms(
         return AdoptionResult()
 
 
-async def _async_finish(
+def _report_reason(
+    entry: LoxoneConfigEntry,
+    moved: er.RegistryEntry,
+    planned: Mapping[str, frozenset[str]],
+    option_disabled: Collection[tuple[str, str]],
+) -> str | None:
+    """Why this moved record is not continued, or ``None`` when the report must skip it.
+
+    Mood scenes are the one served shape this point cannot see: no plan row,
+    added only with the first mood list (WP-B.7), so the scene platform
+    (:func:`.scene.is_mood_scene_served`) answers — ``None`` when that first
+    list will serve the record (it continues), :data:`NOT_CONTINUED_OPTION_DISABLED`
+    when the option is off (WP-C.3 review r3, finding r2-1). Everything else
+    keeps :func:`_not_continued_reason`.
+    """
+    from custom_components.loxone_miniserver import (  # noqa: PLC0415 - the ring stale -> takeover -> adopt -> scene -> platform_setup -> stale
+        scene,
+    )
+
+    if moved.domain == Platform.SCENE:
+        mood_scene = scene.is_mood_scene_served(entry, moved.unique_id)
+        if mood_scene is not None:
+            return None if mood_scene else NOT_CONTINUED_OPTION_DISABLED
+    return _not_continued_reason(moved, planned, option_disabled)
+
+
+async def _async_finish(  # noqa: C901 - one branch over the limit: the scene platform's skip for mood scenes (finding r2-1)
     hass: HomeAssistant, entry: LoxoneConfigEntry, plan: EntryPlan, record: Mapping[str, Any]
 ) -> AdoptionResult:
     """Report what :func:`async_finish_after_platforms` deferred: unclaimed records, then close the phase."""
@@ -873,7 +903,9 @@ async def _async_finish(
             # exactly the record the platforms served or left.
             if moved.domain in planned.get(uid, frozenset()) or (moved.domain, uid) in built:
                 continue
-            reason = _not_continued_reason(moved, planned, option_disabled)
+            reason = _report_reason(entry, moved, planned, option_disabled)
+            if reason is None:
+                continue  # the scene platform's answer: the first mood list serves this record
             detail = ""
             if reason == NOT_CONTINUED_DOMAIN_CHANGE:
                 # Review 8: the owner gets the entity id that answers from now

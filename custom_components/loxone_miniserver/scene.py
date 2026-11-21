@@ -360,6 +360,40 @@ def _mood_scenes_wanted(entry: LoxoneConfigEntry, control: Control) -> bool:
     )
 
 
+def is_mood_scene_served(entry: LoxoneConfigEntry, unique_id: str | None) -> bool | None:
+    """Answer the takeover report about one mood-scene unique id (WP-C.3 review r3, finding r2-1).
+
+    ``takeover/adopt.py``'s "not continued" report runs once, before the first
+    state push, while a mood scene exists only from the first pushed mood list
+    on — neither the plan nor the added entities can see it there. The report
+    asks this instead: ``True`` — a unique id of the mood-scene shape
+    ``<uuidAction>-<token>`` of a controller this entry serves (imported,
+    writable) with ``generate_scenes`` on, so the scene entity arrives with
+    that first list and the record continues; ``False`` — the same record of
+    such a controller whose option is off, so it survived the sweeps only
+    through the takeover-review gate and reads ``option_disabled`` to the
+    owner; ``None`` — not a mood scene this entry serves: ids of other control
+    types and the registered ``-scene`` id never match the shape, controllers
+    the entry excludes or may not write are the review's other rows, never
+    dressed up as a mood scene. A controller without a ``moodList`` state
+    builds no scenes at all (``scene.md`` §1) and is left to the report's own
+    reasons. Case follows the sweeps of this module: the shape is judged
+    lower-cased, the token verbatim.
+    """
+    if not unique_id:
+        return None
+    lowered = unique_id.lower()
+    for control in entry.runtime_data.structure.all_controls.values():
+        if control.type != CONTROLLER_TYPE or not lowered.startswith(f"{control.uuid_action}-".lower()):
+            continue
+        if lowered.endswith("-scene") or _MOOD_LIST not in control.states:
+            return None  # the registered id, or a controller whose list can never arrive
+        if selective.control_excluded(entry.options, control, None) or not is_writable(control, UNLOCKED):
+            return None  # excluded or read-only: another row of the review, not this predicate's
+        return wants_scenes(control, None, entry.options)
+    return None
+
+
 def _is_list_payload(raw: object) -> bool:
     """Whether one pushed value is a list (possibly as JSON text), i.e. a list we may sync to.
 
