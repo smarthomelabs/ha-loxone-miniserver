@@ -13,6 +13,7 @@ asserted absent.
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final
@@ -294,7 +295,8 @@ async def test_the_mirror_uses_the_sensor_entries_and_never_polls(
     loxone_harness: MiniserverHarness,
 ) -> None:
     """One open critical entry mirrors as an issue with the library's id; the health pass sent no request (B.6 §7)."""
-    _answer_entries(loxone_harness.fake, ENTRIES)
+    entries = copy.deepcopy(ENTRIES)  # a test must not leave the module constant emptied for later tests
+    _answer_entries(loxone_harness.fake, entries)
     await setup_integration(hass, mock_config_entry)
     await wait_until(lambda: _entries_sent(loxone_harness) == 0)  # setup alone fetches nothing
 
@@ -311,7 +313,7 @@ async def test_the_mirror_uses_the_sensor_entries_and_never_polls(
     assert f"message_center.{mock_config_entry.entry_id}:e2" not in live
     assert f"message_center.{mock_config_entry.entry_id}:e3" not in live
 
-    ENTRIES["entries"].clear()  # the owner resolved the entry in the Message Center
+    entries["entries"].clear()  # the owner resolved the entry in the Message Center
     loxone_harness.push(MESSAGE_CENTER_CHANGED, 200.0)
     await wait_until(lambda: _entries_sent(loxone_harness) == 2)
     _run_pass(hass)
