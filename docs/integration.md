@@ -335,7 +335,7 @@ Common problems in symptom → description → resolution form.
 | Symptom | Description | Resolution |
 |---|---|---|
 | A Miniserver says "firmware too old" on setup | The Miniserver refuses the connection because its firmware is below 10.2; a repair issue names the entry | Update the Miniserver with Loxone Config, then reload the entry; the issue clears itself on the next connection |
-| "No event slot free" repair, states stop updating | All of the Miniserver's 31 visualisation event slots are in use (websocket close 4008) | Close visualisation clients you do not need, or reserve a slot for this client in Loxone Config (Settings → Loxone Protocol); the integration reconnects by itself and clears the issue |
+| "No event slot free" repair, states stop updating | All of the Miniserver's 31 visualisation event slots are in use (websocket close 4008) | Close visualisation clients you do not need; the integration reconnects by itself and clears the issue |
 | "The Miniserver password is considered unsecure" repair | The token was issued for a password the Miniserver flags as unsecure (`unsecurePass`) | Choose **Submit** on the repair: set a better password for the user in Loxone Config first, then reauthenticate in the form that opens |
 | "HTTPS certificate is expired" repair | The Miniserver reports its HTTPS certificate expired (`httpsStatus` 2) | Renew the certificate in Loxone Config; the repair clears after the next connection that sees a valid certificate |
 | A Message Center entry shows as a repair issue | The Miniserver's Message Center holds an open error or critical entry (the per-block sensor shows the counts) | Resolve it in the Message Center (Loxone Config or the Loxone app); the issue disappears once the entry no longer shows as open |

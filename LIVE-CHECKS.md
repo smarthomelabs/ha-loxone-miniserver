@@ -3305,21 +3305,22 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   `connection.token.unsecure_password`; the matching repair is
   "The Miniserver password is considered unsecure".
 - **The doubt:** [D→R] the flag itself is documented (`unsecurePass` in the
-  token reply, transport §3.6) and the fake raises the issue for it, but
-  whether the house Miniserver ever sets it for the integration's user — and
-  whether it also sets it *spuriously* for a password Loxone Config itself
-  accepts — has not been read from the real device. A spurious flag would
-  nag the owner with a repair for nothing; a never-set flag makes the issue
-  dead code but harmless.
-- **Test (owner runs it, after merge):** read `unsecure_password` once with
-  the current password, and once in Loxone Config's own judgement of the same
-  user (Loxone Config → user settings shows whether the password is accepted
-  as secure). No change to the Miniserver, no password change.
-- **Pass:** `unsecure_password` matches Loxone Config's judgement for the
-  same user (either both quiet, or the repair appears together with
-  Config's own warning).
-- **Fail:** the flag disagrees with Config — the repair then needs the
-  house's observed condition (name which side was wrong in the result).
+  token data, auth.md §4.1, TokenData, document v16 p. 30) and the fake
+  raises the issue for it, but whether the house Miniserver ever sets it for
+  the integration's user — and whether it also sets it *spuriously* for a
+  password the owner considers strong — has not been read from the real
+  device. A spurious flag would nag the owner with a repair for nothing; a
+  never-set flag makes the issue dead code but harmless.
+- **Test (owner runs it, after merge):** read `unsecure_password` once in the
+  diagnostics download while the current password stays as it is — no change
+  to the Miniserver, no password change. Judge the value against the password
+  actually used for this user.
+- **Pass:** the flag matches the real password — a password the owner
+  considers strong reads quiet; if it does read unsecure, the owner agrees
+  the password is weak and the repair is right to appear.
+- **Fail:** the flag contradicts the real password (a password the owner
+  considers strong is flagged, or an obviously weak one reads quiet) — name
+  which side was wrong in the result.
 - **Settles:** whether `weak_password` keeps its current trigger
   (`entry.data`'s `unsecure_password` verbatim) in `issues.py`, or needs the
   condition narrowed by what the real device sets it for.

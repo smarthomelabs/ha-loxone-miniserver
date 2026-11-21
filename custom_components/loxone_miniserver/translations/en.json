@@ -965,15 +965,15 @@
   },
   "issues": {
     "certificate_expired": {
-      "description": "The Miniserver reports that its HTTPS certificate has expired. Encrypted connections keep working only as long as clients accept the certificate; the browser and other clients will start warning.\n\nRenew the certificate in Loxone Config (Loxone certificate or your own) and reboot the Miniserver if the update does not apply by itself.\n\nEntry: `{entry_id}`",
+      "description": "The Miniserver reports that its HTTPS certificate has expired. Encrypted connections keep working only as long as clients accept the certificate; the browser and other clients will start warning.\n\nRenew the certificate in Loxone Config and reboot the Miniserver if the update does not apply by itself.\n\nEntry: `{entry_id}`",
       "title": "The Miniserver's HTTPS certificate is expired ({entry_id})"
     },
     "event_slots_exhausted": {
-      "description": "The Miniserver closed the event connection because all of its event slots are in use — it serves at most 31 visualisation clients. This integration receives no state updates until a slot frees up; it reconnects by itself.\n\nClose visualisation clients that are no longer needed (Loxone apps, Loxone Air gateways in use, other building systems), or reserve a slot for Home Assistant permanently in Loxone Config under **Settings → Loxone Protocol**. A Miniserver Reboot also frees stale slots.\n\nEntry: `{entry_id}`",
+      "description": "The Miniserver closed the event connection because all of its event slots are in use — it serves at most 31 visualisation clients. This integration receives no state updates until a slot frees up; it reconnects by itself.\n\nClose visualisation clients that are no longer needed.\n\nEntry: `{entry_id}`",
       "title": "No event slot free on the Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config (the Loxone Updater), then reload this integration entry or wait for the next connection attempt.\n\nEntry: `{entry_id}`",
+      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config (the Loxone Updater), then reload this integration entry.\n\nEntry: `{entry_id}`",
       "title": "The Miniserver firmware is too old ({entry_id})"
     },
     "legacy_field_device": {
@@ -985,7 +985,7 @@
       "title": "Message Center entry on the Miniserver ({entry_id})"
     },
     "weak_password": {
-      "description": "The Miniserver flagged the password this integration authenticates with as unsecure (`unsecurePass` in the token data). Loxone can drop support for unsecure passwords in a firmware update, which would lock this integration out.\n\nChoose **Submit** to re-authenticate: set a better password for this user in Loxone Config first, then enter it in the re-authentication form.\n\nEntry: `{entry_id}`",
+      "description": "The Miniserver flagged the password this integration authenticates with as unsecure (`unsecurePass` in the token data).\n\nChoose **Submit** to re-authenticate: set a better password for this user in Loxone Config first, then enter it in the re-authentication form.\n\nEntry: `{entry_id}`",
       "fix_flow": {
         "abort": {
           "entry_not_found": "This entry no longer exists, so there is nothing to re-authenticate.",
