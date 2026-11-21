@@ -165,7 +165,7 @@
       'unverified_writes': 0,
     }),
     'integration': dict({
-      'aioloxone': '0.0.1',
+      'aioloxone': '«volatile»',
       'domain': 'loxone_miniserver',
       'home_assistant': '«volatile»',
       'version': '«volatile»',

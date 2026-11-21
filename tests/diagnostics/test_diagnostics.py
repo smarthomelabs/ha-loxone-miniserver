@@ -82,6 +82,9 @@ VOLATILE: Final = frozenset(
         "valid_in_seconds",
         "version",
         "home_assistant",
+        # on a PYTHONPATH floor row the package resolves without distribution
+        # metadata and reports 0.0.0+unknown — churn like the other two.
+        "aioloxone",
         "id",
         "via_device_id",
         "messages_in",
