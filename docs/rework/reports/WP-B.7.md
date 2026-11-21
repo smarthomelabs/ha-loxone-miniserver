@@ -1,14 +1,16 @@
 # WP-B.7 — Scene platform
 
-Branch `wp/B.7-scene` on `818f8fc` (WP-C.2 merge); final state = 8 commits:
-round 1's three, round 2's four fixes and this report; listed below.
+Branch `wp/B.7-scene`, rebased onto `2e7594b` (WP-C.3 + WP-LF.1) in round 3
+(§9); final state = 10 commits: round 1's three, round 2's four fixes, the
+round 2 report, round 3's fix and this report; listed below.
 Library `../aioloxone` untouched, detached at main. Nothing pushed; merge and
 PR are the owner's. Home Assistant pinned `2026.11.0` (`uv.lock`).
 
-> **Review round 1 ran (MERGE-WITH-FIXES); this state is round 2.** Where
+> **Review round 1 ran (MERGE-WITH-FIXES); this state is round 3.** Where
 > §1–§6 describe the round 1 tree, §7 is the truth on the retire scope, the
 > first-list sweep, the dropped-control test and the bus listener; the
-> header and §1's retire row are already corrected.
+> header and §1's retire row are already corrected. Round 3 (the WP-C.3
+> review r3 finding r2-1 and the base change to `2e7594b`) is §9.
 
 ## 1. What changed
 
@@ -225,3 +227,103 @@ last line pasted): see §8.
 shipped behaviour; round 2 corrected it within the same unreleased cycle.
 `tests/snapshots/entity_names.json`, `unique_ids.py`, `sensor.py`, the
 library and the spec were not touched; no test was loosened.
+
+## 9. Review round 3 (WP-C.3 review r3, finding r2-1)
+
+**Base: rebased onto main `2e7594b`, not merged.** The round card asked for
+`git merge --no-edit main`; the merge was attempted first and both conflicts
+were resolved keeping both sides' intent (LIVE-CHECKS.md: main's
+LC-B.25-2 `PASS` result **and** our full LC-B.7-1 entry;
+`docs/integration.md`: main's updated light row **and** our scene row).
+Concluding the merge commit, however, is impossible for an agent by this
+repository's own design: main carries the owner-approved `AGENTS.md` update
+(entity-first takeover contract, owner calls of `2e7594b`), so any merge
+commit here shows `AGENTS.md` modified against its first parent, and the
+`protected-files` hook refuses it — its own comment states that the
+`ALLOW_PROTECTED_EDIT=1` toggle "is what makes that switch a human act",
+which this round's hard rules deny an agent (as they deny `--no-verify` or
+any other hook bypass; `SKIP=…` is the same bypass). `after-c3.md` itself
+sanctions the alternative — "Rebase/merge B.7 onto main first (C.3 is
+merged)" — and a rebase brings main in as the *base*, where main's
+owner-approved text is inherited rather than agent-committed. The same two
+resolutions applied to the replayed commits, the remaining six applied
+cleanly, and the final tree is what the merge would have produced. main was
+never touched. After the update the full suite ran once:
+`1769 passed, 10 skipped` — the base change broke nothing and **no scene
+test needed adapting** to C.3's gate or reasons.
+
+**Finding r2-1 — commit `1d566b5`.** C.3's "not continued" report
+(`adopt._async_finish`) runs once, before the first state push, while a mood
+scene exists only from the first pushed mood list on — so an adopted
+`<uuidAction>-777` record read `no_plan_row` although it continues (option
+on), and `no_plan_row` instead of `option_disabled` (option off). `scene.py`
+now exports the one predicate, `is_mood_scene_served(entry, unique_id)`:
+`True` — mood-scene shape `<uuidAction>-<token>` of a controller this entry
+serves (imported, writable, carries a `moodList`) with `generate_scenes` on,
+the scene arrives with that first list; `False` — the same record with the
+option off (it survived the sweeps only through the review gate — exactly
+`option_disabled`); `None` — not a mood scene this entry serves: other
+control types, the registered `-scene` id, excluded or read-only controllers
+and controllers without a `moodList` keep C.3's own reasons, unchanged.
+`_async_finish` consumes it through a new `_report_reason` helper (skip, or
+`option_disabled`); `scene` is imported there late — the documented ring
+`stale → takeover → adopt → scene → platform_setup → stale` — with the
+house `# noqa: PLC0415`, and `_async_finish` carries `# noqa: C901` (one
+branch over the limit, the skip itself; precedent `selective.py:138`).
+
+**Tests — `tests/takeover/test_adopt_scenes.py`, two, on C.1's booted
+fixtures** (`boot` + `legacy_v5`, the takeover house plus the B.7 overlay
+`loxapp3_with("C.3", "B.7")`, `(scene, loxone, <KITCHEN>-777)` created under
+the legacy entry the way `test_adopt_sweep` creates the owner's circuit).
+The fake serves `moodList` without a value, so the report really is written
+before the first mood list — on the owner's house too. Option on: the record
+is not in the not-continued list (exact set) and the first pushed list makes
+the scene live **under the moved record's own entity id** (frozen identity);
+option off: it is listed `option_disabled`, the record survives (the retire
+pass waits for the review, K-17) and no entity serves it
+(`entity_sources`, core's own added-entity registry — a bare state check
+would match the *restored* `unavailable` state a moved record carries from
+boot; waiting on that state is also what first left the 10 s device-cleanup
+debounce armed past teardown, so the wait is on `entity_sources`, the real
+add — the cause, not a silenced symptom). Failing lines before the fix
+(defect: `mood_scene = None`, foreground):
+
+```
+E  AssertionError: assert {'scene.kitch… no_plan_row'} == {'switch.inte… no_plan_row'}
+E  Extra items in the left set:
+E  'scene.kitchen_bright: no_plan_row'
+tests/takeover/test_adopt_scenes.py:111: AssertionError
+
+E  AssertionError: assert {'scene.kitch… no_plan_row'} == {'scene.kitch… no_plan_row'}
+E  Extra items in the left set:
+E  'scene.kitchen_bright: no_plan_row'
+E  Extra items in the right set:
+E  'scene.kitchen_bright: option_disabled'
+tests/takeover/test_adopt_scenes.py:143: AssertionError
+```
+
+**Verification** (final tree, all `uv run --frozen`, each last line
+pasted): see §10.
+
+## 10. Verification (final tree, round 3)
+
+| Command | Last line |
+| --- | --- |
+| `uv run --frozen pytest` | `1771 passed, 10 skipped, 7 warnings in 329.67s (0:05:29)` (462 snapshots passed; +2 tests over the rebase) |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `157 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 158 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 54 modules.` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen prek run --all-files` | all 18 hooks `Passed` |
+| floor row `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/aioloxone at a6c021f… == …/aioloxone@main` |
+| floor row `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `1771 passed, 10 skipped, 8 warnings in 283.99s (0:04:43)` |
+
+`CHANGELOG.md` is unchanged again: round 3 changes no user-visible wording —
+the scene entry of the round-1 cycle already promises exactly what the fixed
+report now says. The parity `-scene` owner question (§6 item 4) still stands;
+nothing in round 3 touches `tests/snapshots/entity_names.json`,
+`unique_ids.py`, `sensor.py`, `AGENTS.md` (inherited from main by the
+rebase, not written), the library or the spec; no test was loosened.
