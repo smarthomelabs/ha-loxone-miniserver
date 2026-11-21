@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -52,6 +53,7 @@ from homeassistant.const import EVENT_STATE_REPORTED, STATE_UNKNOWN, Platform
 from homeassistant.core import Event, State, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_platform import async_get_platforms
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import FAKE_SERIAL
 from tests.helpers import wait_for_connection, wait_until
@@ -380,6 +382,37 @@ async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(
 
     assert _registered_id(hass) is None, "a table for a platform that is gone adds no entity"
     assert hass.states.async_entity_ids(WEATHER_DOMAIN) == []
+
+
+async def test_a_second_table_after_creation_adds_the_entity_only_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The watch stays subscribed after it has added the entity, so its ``added`` latch is what
+    keeps every later table off ``async_add_entities``: a second add of the same unique id makes
+    Home Assistant log *does not generate unique IDs* and ignore the entity — with a weather
+    entity that never recovers its registry entry, one table per reload was one step closer.
+    After a second table the platform still holds exactly one entity and no error was logged."""
+    caplog.set_level(logging.ERROR)
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.WEATHER, Platform.SENSOR])
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
+    entity_id = _entity_id(hass)
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP + 3600, weather_type=1, temperature=18.0)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)  # same socket: the second table is behind it
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+    for _ in range(3):  # let any add-entities task the table started run to its end
+        await hass.async_block_till_done()
+
+    weather_platforms = [p for p in async_get_platforms(hass, DOMAIN) if p.domain == WEATHER_DOMAIN]
+    assert len(weather_platforms) == 1
+    assert len(weather_platforms[0].entities) == 1, "the watch added the entity once, not per table"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == [entity_id]
+    assert [record.getMessage() for record in caplog.records] == [], "no duplicate-add error logged"
 
 
 # The ``not serial`` arm of :func:`async_watch_first_table` is deliberately untested: an
