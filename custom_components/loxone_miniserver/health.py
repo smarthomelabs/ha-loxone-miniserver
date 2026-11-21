@@ -326,11 +326,14 @@ class HealthMonitor:
             if runtime.connected:
                 try:
                     self._apply_sys_info(parse_sys_info(await runtime.session.sys_info()))
-                    self._take_message_entries()
                 except LoxoneError as err:
                     # LoxoneProtocolError carries the parse refusals (too-large, not_xml).
                     self.state.note_error(type(err).__name__)
                     _LOGGER.debug("The /jdev/sys/info health read failed (%s)", type(err).__name__)
+                # A local read of what the B.6 sensors already hold: it never
+                # depends on the health reply, so a broken /jdev/sys/info must
+                # not freeze the Message Center mirror (review round 1, finding 4).
+                self._take_message_entries()
             await issues.async_run_issue_checks(self._hass, self._entry, self.state)
         finally:
             self._polling = False

@@ -343,6 +343,40 @@ async def test_the_pass_re_raises_a_standing_slot_exhaustion(
     await wait_until(lambda: key not in issues_for(hass, mock_config_entry.entry_id))
 
 
+async def test_a_failing_sys_info_read_does_not_stop_the_mirror(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Review round 1, finding 4 (MEDIUM): the mirror is a local read — a broken ``sys_info`` must not freeze it.
+
+    ``sys_info`` answers garbage while a critical Message Center entry is
+    open: the mirror must still raise its issue, and clear it once the
+    entry is resolved — the issue checks never ride on the health read.
+    """
+    entries: dict[str, list[dict[str, Any]]] = copy.deepcopy(ENTRIES)
+    _answer_entries(loxone_harness.fake, entries)
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
+
+    loxone_harness.fake.set_sys_info("this is not xml")  # the health read now always fails
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
+    await wait_until(lambda: _entries_sent(loxone_harness) == 1)
+    _run_pass(hass)
+    mirror = f"message_center.{mock_config_entry.entry_id}:e1"
+    await wait_until(lambda: mirror in issues_for(hass, mock_config_entry.entry_id))
+    state = health.health_state(mock_config_entry.entry_id)
+    assert state is not None
+    assert state.last_errors  # the sys_info failure is still recorded
+
+    entries["entries"].clear()  # resolved in the Message Center, still with sys_info broken
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 200.0)
+    await wait_until(lambda: _entries_sent(loxone_harness) == 2)
+    _run_pass(hass)
+    await wait_until(lambda: mirror not in issues_for(hass, mock_config_entry.entry_id))
+
+
 async def test_a_mirror_without_a_fetch_keeps_its_issues(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
