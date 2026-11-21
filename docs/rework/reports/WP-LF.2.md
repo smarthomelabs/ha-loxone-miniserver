@@ -262,7 +262,7 @@ last line of each command, verbatim:
 | `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
 | `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 52 modules.` |
 | `uv run --frozen prek run --all-files` | every hook `Passed` (last hook line: `pytest (fast subset, no network).............................................................Passed`) |
-| `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/LF.2/aioloxone at a6c021f2a6afff9303f864f77782b7f6ca0bf959 == /Users/alexandergeeraerts/github/aioloxone@main` / `452 snapshots passed.` / `1620 passed, 10 skipped, 8 warnings in 428.26s (0:07:08)` |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK: aioloxone resolves to ~/github/wt/LF.2/aioloxone at a6c021f2a6afff9303f864f77782b7f6ca0bf959 == ~/github/aioloxone@main` / `452 snapshots passed.` / `1620 passed, 10 skipped, 8 warnings in 428.26s (0:07:08)` |
 
 Per-module coverage of the files this package touched (from the same
 `check_coverage.py` run): `binary_sensor.py` 98.94 %, `sensor.py` 97.91 %,
