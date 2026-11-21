@@ -92,8 +92,17 @@
       "airflow_mode": {
         "default": "mdi:fan"
       },
+      "auth_errors": {
+        "default": "mdi:account-key"
+      },
       "battery": {
         "default": "mdi:battery"
+      },
+      "boot_area_errors": {
+        "default": "mdi:harddisk"
+      },
+      "carrier_errors": {
+        "default": "mdi:access-point-network"
       },
       "charge_power_1": {
         "default": "mdi:power-plug"
@@ -128,11 +137,17 @@
       "consumed_power": {
         "default": "mdi:lightning-bolt-circle"
       },
+      "crashed_pico_c": {
+        "default": "mdi:language-c"
+      },
       "device_state": {
         "default": "mdi:nfc-variant",
         "state": {
           "offline": "mdi:nfc-variant-off"
         }
+      },
+      "filesystem_errors": {
+        "default": "mdi:folder-alert"
       },
       "firmware_version": {
         "default": "mdi:chip"
@@ -143,14 +158,29 @@
       "history_date": {
         "default": "mdi:account-clock"
       },
+      "lan": {
+        "default": "mdi:lan"
+      },
       "last_state_message": {
         "default": "mdi:heart-pulse"
+      },
+      "last_time_changed": {
+        "default": "mdi:clock-fast"
       },
       "level": {
         "default": "mdi:battery-heart-variant"
       },
+      "link": {
+        "default": "mdi:link"
+      },
       "locked_count": {
         "default": "mdi:lock"
+      },
+      "mail_errors": {
+        "default": "mdi:email-alert"
+      },
+      "max_heap": {
+        "default": "mdi:database"
       },
       "maximum_power": {
         "default": "mdi:speedometer-medium"
@@ -164,8 +194,14 @@
       "minimum_state_of_charge": {
         "default": "mdi:battery-alert"
       },
+      "missing_file_errors": {
+        "default": "mdi:file-remove"
+      },
       "notification": {
         "default": "mdi:message-text"
+      },
+      "ntp_errors": {
+        "default": "mdi:clock-alert-outline"
       },
       "offline_count": {
         "default": "mdi:lan-disconnect"
@@ -185,8 +221,29 @@
       "price_per_kwh": {
         "default": "mdi:cash"
       },
+      "protocol_errors": {
+        "default": "mdi:swap-horizontal"
+      },
       "provided_power": {
         "default": "mdi:solar-power"
+      },
+      "rd_perf": {
+        "default": "mdi:download"
+      },
+      "reboot_reason": {
+        "default": "mdi:restart-alert"
+      },
+      "resolv_errors": {
+        "default": "mdi:dns"
+      },
+      "sd_errors": {
+        "default": "mdi:sd"
+      },
+      "sd_locks": {
+        "default": "mdi:lock-check"
+      },
+      "sd_usage": {
+        "default": "mdi:chart-line"
       },
       "service_message": {
         "default": "mdi:information",
@@ -195,11 +252,20 @@
           "warning": "mdi:alert"
         }
       },
+      "sia_errors": {
+        "default": "mdi:shield-off"
+      },
+      "socket_errors": {
+        "default": "mdi:power-socket"
+      },
       "state_of_charge": {
         "default": "mdi:battery-medium"
       },
       "supply_time_remaining": {
         "default": "mdi:clock-fast"
+      },
+      "suspicious": {
+        "default": "mdi:shield-alert"
       },
       "system_status": {
         "default": "mdi:information",
@@ -211,6 +277,9 @@
       },
       "tilted_count": {
         "default": "mdi:window-open"
+      },
+      "too_less_memory_errors": {
+        "default": "mdi:memory"
       },
       "total": {
         "default": "mdi:meter-electric"
@@ -254,12 +323,21 @@
       "ventilation_reason": {
         "default": "mdi:fan-clock"
       },
+      "watchdog_warnings": {
+        "default": "mdi:watch-vibrate"
+      },
+      "weather_errors": {
+        "default": "mdi:weather-partly-cloudy"
+      },
       "window_position": {
         "default": "mdi:window-closed-variant",
         "state": {
           "open": "mdi:window-open-variant",
           "tilted": "mdi:window-open"
         }
+      },
+      "wr_perf": {
+        "default": "mdi:upload"
       }
     },
     "switch": {

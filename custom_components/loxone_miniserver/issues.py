@@ -1,0 +1,212 @@
+"""The repair issues this integration raises of its own, and the pass that re-checks them (WP-B.29).
+
+Every issue passes ``config_entry_id=`` (the 2026.11 rule,
+``services-and-events.md`` §4): Home Assistant then deletes it with the entry,
+so there is **no issue cleanup in ``async_remove_entry`` and none in unload**.
+Where more than one Miniserver can raise the same kind — every key here can —
+the entry id is part of the ``issue_id`` (same rule), so the keys are
+``firmware_unsupported_<entry>``, ``event_slots_exhausted_<entry>``,
+``weak_password_<entry>``, ``certificate_expired_<entry>`` and, for the
+Message Center mirror, the library's own
+:func:`aioloxone.controls.system.message_center_issue_id` with the namespace
+``message_center.<entry id>`` — the id format is never invented here
+(``sensor.md`` §7). The translation placeholders carry the entry id so a
+multi-server owner can tell them apart; the key text itself never does.
+
+The re-check pass is :func:`async_run_issue_checks`, wrapped in
+:meth:`homeassistant.helpers.issue_registry.async_refresh_issues` with the
+:data:`ISSUE_ID_PATTERN` constant below — a pattern the issue module owns, so
+a refresh can never reach another package's keys (``services-and-events.md``
+§4). An issue that could not be re-checked this pass (Miniserver offline,
+entries fetch failed) is **kept** with
+:meth:`~homeassistant.helpers.issue_registry.IssuesRefresh.async_keep`
+instead of blinking. The refresh wraps the *check*, never
+``async_forward_entry_setups`` (same rule).
+
+Not issues, on purpose (``services-and-events.md`` §4): ``auth_failed``
+(reauth is Home Assistant's mechanism), an unsupported control type (B.26,
+diagnostics), the per-control unconfirmed-command counter (diagnostics and
+the log — the owner cannot act on it from the Issues page), a skipped stale
+cleanup (B.25) and ``user_rights``: a rights repair is gated on
+``LC-I.G10-1`` (K-47) — until that live check records a decodable source for
+the raw ``token_rights`` (CG-F12-4), the rights picture is diagnostics
+content only, never an issue.
+
+``firmware_unsupported`` is raised by ``entry.py`` when ``connect()`` refuses
+the device: the library's pre-connect floor check (CG-F12-6, landed) raises
+``LoxoneUnsupportedError(reason="firmware-below-floor")`` against the corrected
+constant (10.2 [D — library ``auth.md`` §4.9 / SR-2.3]), so the integration
+keeps no floor of its own and raises this repair from that signal.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING, Final
+
+from aioloxone.controls.system import Severity, message_center_issue_id
+from homeassistant.helpers import issue_registry as ir
+
+from .const import CONF_TOKEN_UNSECURE_PASSWORD, DOMAIN
+
+if TYPE_CHECKING:
+    from aioloxone.controls.system import MessageEntry
+    from homeassistant.core import HomeAssistant
+
+    from .health import HealthState  # type-only: health.py imports this module at runtime
+    from .runtime import LoxoneConfigEntry
+
+#: The one pattern this module's refresh may reach, so a re-check can never
+#: delete another package's keys (``services-and-events.md`` §4). Every key
+#: B.29 raises starts with one of these prefixes; the message-centre mirror's
+#: ids start with the namespace the library helper is given below.
+ISSUE_ID_PATTERN: Final = (
+    r"^(?:firmware_unsupported|event_slots_exhausted|weak_password|certificate_expired)_|^message_center\."
+)
+
+#: The namespace of :func:`message_center_issue_id` for one entry: ids read
+#: ``message_center.<entry id>:<entry uuid>``, unique per entry and per
+#: message, format supplied by the library's frozen helper.
+MESSAGE_CENTER_NAMESPACE: Final = "message_center"
+
+#: The one fix-data key B.29 issues carry: the entry id, and never a
+#: credential (``services-and-events.md`` §4). The weak-password fix flow
+#: resolves it to start that entry's reauth.
+ISSUE_DATA_ENTRY_ID: Final = "entry_id"
+
+#: The probe's ``httpsStatus`` read for an expired certificate [D — session
+#: ``https_status`` (CG-F12-5): 1 TLS available, 2 certificate expired].
+HTTPS_STATUS_CERT_EXPIRED: Final = 2
+
+#: The docs anchor every issue's ``learn_more_url`` points at.
+LEARN_MORE_URL: Final = (
+    "https://github.com/smarthomelabs/ha-loxone-miniserver/blob/main/docs/integration.md#troubleshooting"
+)
+
+
+def _issue_id(prefix: str, entry: LoxoneConfigEntry) -> str:
+    """``<prefix>_<entry id>``: every key here can be raised by more than one Miniserver (§4)."""
+    return f"{prefix}_{entry.entry_id}"
+
+
+def _create(  # noqa: PLR0913 - the issue's full shape, keyword-only beyond the first three
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    issue_id: str,
+    translation_key: str,
+    *,
+    is_fixable: bool = False,
+    severity: ir.IssueSeverity = ir.IssueSeverity.WARNING,
+    placeholders: dict[str, str] | None = None,
+    data: dict[str, str | int | float | None] | None = None,
+) -> None:
+    """Create one of this integration's issues, always bound to its entry (§4, 2026.11)."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=is_fixable,
+        is_persistent=False,
+        issue_domain=DOMAIN,
+        config_entry_id=entry.entry_id,
+        data=data,
+        learn_more_url=LEARN_MORE_URL,
+        translation_key=translation_key,
+        translation_placeholders={"entry_id": entry.entry_id, **(placeholders or {})},
+        severity=severity,
+    )
+
+
+def async_raise_firmware_unsupported(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Raise the firmware repair: ``connect()`` refused the device below the 10.2 floor [D]."""
+    _create(hass, entry, _issue_id("firmware_unsupported", entry), "firmware_unsupported")
+
+
+def async_raise_event_slots_exhausted(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Raise the event-slot repair on a ``SlotsExhausted`` event (close 4008 / LL 901 [D])."""
+    _create(hass, entry, _issue_id("event_slots_exhausted", entry), "event_slots_exhausted")
+
+
+def issue_worthy_severity(severity: int) -> bool:
+    """Whether a Message Center entry's severity earns a repair issue.
+
+    [I] which severities deserve an issue is ours (``sensor.md`` §7) and waits
+    on ``LC-R.5a-10``; until it lands the mirror covers ``ERROR`` and
+    ``CRITICAL`` — a warning the owner lives with daily must not pile up in
+    the Issues page. Historic (resolved) entries never reach this: the
+    summary of the pinned library counts them out [X].
+    """
+    return severity >= Severity.ERROR
+
+
+def _message_center_issue_id(entry: LoxoneConfigEntry, message: MessageEntry) -> str:
+    """Return the library's stable id for one message, scoped to this entry (``sensor.md`` §7)."""
+    return message_center_issue_id(message.entry_uuid, namespace=f"{MESSAGE_CENTER_NAMESPACE}.{entry.entry_id}")
+
+
+def _async_ids_matching(hass: HomeAssistant, entry: LoxoneConfigEntry, pattern: re.Pattern[str]) -> list[str]:
+    """Ids of this entry's live issues whose id matches ``pattern`` — the keep list's source."""
+    return [
+        issue.issue_id
+        for issue in ir.async_get(hass).issues.values()
+        if issue.domain == DOMAIN and issue.config_entry_id == entry.entry_id and pattern.match(issue.issue_id)
+    ]
+
+
+_MESSAGE_CENTER_PATTERN: Final = re.compile(rf"^{MESSAGE_CENTER_NAMESPACE}\.")
+_ALL_PATTERN: Final = re.compile(ISSUE_ID_PATTERN)
+
+
+async def async_run_issue_checks(hass: HomeAssistant, entry: LoxoneConfigEntry, state: HealthState) -> None:
+    """Re-check every B.29 issue for one loaded entry inside one refresh (``services-and-events.md`` §4).
+
+    Called by ``health.py`` from its single pass (event loop only, as the
+    refresh API requires). An entry that is not connected right now cannot be
+    re-checked: its standing issues are **kept**, not deleted, so they do not
+    blink across a reconnect. A failed Message Center fetch keeps only the
+    message-centre issues; the entry-level keys were checked and re-raised or
+    dropped as usual.
+    """
+    refresh = ir.async_refresh_issues(hass, DOMAIN, issue_id_pattern=ISSUE_ID_PATTERN, config_entry_id=entry.entry_id)
+    with refresh:
+        runtime = entry.runtime_data
+        if not runtime.connected:
+            refresh.async_keep(_async_ids_matching(hass, entry, _ALL_PATTERN))
+            return
+        # Loaded and connected: the pre-connect firmware floor was passed [D],
+        # so the firmware issue is simply not re-raised and the refresh drops it.
+        if runtime.session.https_status == HTTPS_STATUS_CERT_EXPIRED:  # [D] certificate expired
+            _create(hass, entry, _issue_id("certificate_expired", entry), "certificate_expired")
+        if entry.data.get(CONF_TOKEN_UNSECURE_PASSWORD) is True:  # [D] unsecurePass flag from the token data
+            _create(
+                hass,
+                entry,
+                _issue_id("weak_password", entry),
+                "weak_password",
+                is_fixable=True,
+                data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
+            )
+        if state.slots_exhausted:
+            async_raise_event_slots_exhausted(hass, entry)
+        if state.message_entries_checked:
+            for message in state.message_entries:
+                if not message.is_historic and issue_worthy_severity(message.severity):
+                    _create(
+                        hass,
+                        entry,
+                        _message_center_issue_id(entry, message),
+                        "message_center_entry",
+                        severity=ir.IssueSeverity.ERROR,
+                        placeholders={"message_uuid": message.entry_uuid},
+                    )
+        else:
+            refresh.async_keep(_async_ids_matching(hass, entry, _MESSAGE_CENTER_PATTERN))
+
+
+__all__ = [
+    "ISSUE_ID_PATTERN",
+    "async_raise_event_slots_exhausted",
+    "async_raise_firmware_unsupported",
+    "async_run_issue_checks",
+    "issue_worthy_severity",
+]

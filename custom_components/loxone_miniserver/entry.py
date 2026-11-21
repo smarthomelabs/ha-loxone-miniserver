@@ -63,7 +63,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
-from . import dynamic, takeover, unsupported, value_links
+from . import dynamic, health, issues, takeover, unsupported, value_links
 from .const import (
     CONF_PASSWORD,
     CONF_SSL,
@@ -162,6 +162,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         await session.start_updates()
         await value_links.async_setup_value_links(hass, entry)
         await unsupported.async_setup_unsupported(hass, entry)
+        await health.async_setup_health(hass, entry)
     except LoxoneError as err:
         if forwarded:
             # A retry forwards again; platforms left loaded would refuse that.
@@ -169,6 +170,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         if isinstance(err, LoxoneAuthError):
             raise AuthFailedError(_auth_failure_key(err)) from err
         if isinstance(err, LoxoneUnsupportedError) and err.reason == FIRMWARE_BELOW_FLOOR:
+            # The one repair for a setup failure: the owner fixes it in Loxone
+            # Config, and the entry exists in the registry while it is shown
+            # (``services-and-events.md`` §4 — never an issue for an entry
+            # that does not exist; this one does).
+            issues.async_raise_firmware_unsupported(hass, entry)
             raise FirmwareUnsupportedError from err
         raise CannotConnectError from err
     entry.async_create_background_task(hass, _async_run_session(session), name=f"{DOMAIN} session {entry.entry_id}")

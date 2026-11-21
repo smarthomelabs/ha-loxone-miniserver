@@ -1,0 +1,203 @@
+# serializer version: 1
+# name: test_device_diagnostics_snapshot
+  dict({
+    'control': dict({
+      'category': dict({
+        'color': None,
+        'color_shade': None,
+        'default_rating': 0,
+        'name': '[redacted]',
+        'type': None,
+        'uuid': '00000000-0000-0000-0000000000000202',
+      }),
+      'has_control_notes': False,
+      'has_history': False,
+      'is_secured': False,
+      'lockable': False,
+      'name': '[redacted]',
+      'parent': None,
+      'restrictions': dict({
+        'bits': 0,
+      }),
+      'room': dict({
+        'default_rating': 0,
+        'image': None,
+        'name': '[redacted]',
+        'uuid': '00000000-0000-0000-0000000000000101',
+      }),
+      'states': dict({
+        'codeDate': '00000000-0000-0000-000000000000e203',
+        'deviceState': '00000000-0000-0000-000000000000e204',
+        'events': '<credential-state-uuid>',
+        'historyDate': '00000000-0000-0000-000000000000e202',
+        'lastcode': '<credential-state-uuid>',
+        'lastid': '<credential-state-uuid>',
+        'lasttag': '<credential-state-uuid>',
+        'lastuser': '00000000-0000-0000-000000000000e205',
+        'nfcLearnResult': '<credential-state-uuid>',
+      }),
+      'statistic': None,
+      'sub_controls': list([
+      ]),
+      'type': 'NfcCodeTouch',
+      'uuid': '00000000-0000-0000-000000000000e201',
+      'uuid_action': '00000000-0000-0000-000000000000e201',
+      'visualised': True,
+    }),
+    'device': dict({
+      'id': '«volatile»',
+      'identifiers': list([
+        'loxone_miniserver:00000000-0000-0000-000000000000e201',
+      ]),
+      'via_device_id': '«volatile»',
+    }),
+    'entities': list([
+      dict({
+        'disabled_by': None,
+        'entity_category': None,
+        'options': dict({
+        }),
+        'platform': 'loxone_miniserver',
+        'translation_key': None,
+        'unique_id': '00000000-0000-0000-000000000000e201',
+      }),
+      dict({
+        'disabled_by': None,
+        'entity_category': 'diagnostic',
+        'options': dict({
+        }),
+        'platform': 'loxone_miniserver',
+        'translation_key': 'code_date',
+        'unique_id': '00000000-0000-0000-000000000000e201-code_date',
+      }),
+      dict({
+        'disabled_by': 'integration',
+        'entity_category': 'diagnostic',
+        'options': dict({
+        }),
+        'platform': 'loxone_miniserver',
+        'translation_key': 'device_state',
+        'unique_id': '00000000-0000-0000-000000000000e201-device_state',
+      }),
+      dict({
+        'disabled_by': None,
+        'entity_category': 'diagnostic',
+        'options': dict({
+        }),
+        'platform': 'loxone_miniserver',
+        'translation_key': 'history_date',
+        'unique_id': '00000000-0000-0000-000000000000e201-history_date',
+      }),
+      dict({
+        'disabled_by': None,
+        'entity_category': None,
+        'options': dict({
+        }),
+        'platform': 'loxone_miniserver',
+        'translation_key': 'access',
+        'unique_id': '00000000-0000-0000-000000000000e201/access',
+      }),
+    ]),
+    'states': dict({
+      'codeDate': 0.0,
+      'deviceState': 0.0,
+      'historyDate': 0.0,
+      'lastuser': 0.0,
+    }),
+  })
+# ---
+# name: test_entry_diagnostics_snapshot
+  dict({
+    'config': dict({
+      'data': dict({
+        'client_uuid': '«volatile»',
+        'hash_alg': 'SHA256',
+        'host': '**REDACTED**',
+        'password': '**REDACTED**',
+        'port': '«volatile»',
+        'ssl': False,
+        'token': '**REDACTED**',
+        'token_rights': 4,
+        'unsecure_password': False,
+        'username': '**REDACTED**',
+        'valid_until': '**REDACTED**',
+      }),
+      'options': dict({
+      }),
+    }),
+    'connection': dict({
+      'connected': True,
+      'https_status': None,
+      'state': 'CONNECTED',
+      'stats': dict({
+        'bytes_in': '«volatile»',
+        'bytes_out': '«volatile»',
+        'messages_in': '«volatile»',
+        'messages_out': '«volatile»',
+        'reconnects': '«volatile»',
+        'refresh_failures': '«volatile»',
+        'seconds_since_keepalive': '«volatile»',
+      }),
+      'token': dict({
+        'token_rights': 4,
+        'unsecure_password': False,
+        'valid_in_seconds': '«volatile»',
+      }),
+    }),
+    'health': dict({
+      'last_close_code': None,
+      'last_errors': list([
+      ]),
+      'message_entries': list([
+      ]),
+      'poll_interval_seconds': 900.0,
+      'ran': True,
+      'slots_exhausted': False,
+      'sys_info': dict({
+        'known': dict({
+          'AuthErrors': 0,
+          'WatchdogWarnings': 0,
+        }),
+        'version': '«volatile»',
+      }),
+      'unknown_children': list([
+      ]),
+      'unverified_writes': 0,
+    }),
+    'integration': dict({
+      'aioloxone': '«volatile»',
+      'domain': 'loxone_miniserver',
+      'home_assistant': '«volatile»',
+      'version': '«volatile»',
+    }),
+    'miniserver': dict({
+      'firmware': '17.0.0.0',
+      'type': 'Miniserver (Gen 2)',
+    }),
+    'structure': dict({
+      'category_count': 2,
+      'control_count': 13,
+      'message_center_blocks': list([
+      ]),
+      'room_count': 2,
+      'type_counts': dict({
+        'Alarm': 1,
+        'Dimmer': 1,
+        'InfoOnlyAnalog': 1,
+        'InfoOnlyDigital': 1,
+        'Intercom': 1,
+        'IntercomV2': 1,
+        'NfcCodeTouch': 1,
+        'Pushbutton': 3,
+        'Switch': 1,
+        'TextState': 1,
+        'Tracker': 1,
+      }),
+      'unsupported': dict({
+        'total': 0,
+        'types': dict({
+        }),
+      }),
+    }),
+  })
+# ---

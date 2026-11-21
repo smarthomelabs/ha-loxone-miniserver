@@ -1,1 +1,32 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "watchdog_warnings": { "name": "Watchdog warnings" },
+      "reboot_reason": { "name": "Reboot reason" },
+      "crashed_pico_c": { "name": "Crashed PicoC" },
+      "carrier_errors": { "name": "Carrier errors" },
+      "sd_usage": { "name": "SD card usage" },
+      "suspicious": { "name": "Suspicious events" },
+      "auth_errors": { "name": "Authentication errors" },
+      "socket_errors": { "name": "Socket errors" },
+      "resolv_errors": { "name": "DNS resolver errors" },
+      "missing_file_errors": { "name": "Missing file errors" },
+      "boot_area_errors": { "name": "Boot area errors" },
+      "too_less_memory_errors": { "name": "Low memory errors" },
+      "weather_errors": { "name": "Weather errors" },
+      "filesystem_errors": { "name": "Filesystem errors" },
+      "protocol_errors": { "name": "Protocol errors" },
+      "ntp_errors": { "name": "NTP errors" },
+      "mail_errors": { "name": "Mail errors" },
+      "sia_errors": { "name": "SIA errors" },
+      "last_time_changed": { "name": "Last time change" },
+      "sd_errors": { "name": "SD errors" },
+      "sd_locks": { "name": "SD locks" },
+      "max_heap": { "name": "Maximum heap" },
+      "rd_perf": { "name": "Read performance" },
+      "wr_perf": { "name": "Write performance" },
+      "link": { "name": "Link" },
+      "lan": { "name": "LAN" }
+    }
+  }
+}

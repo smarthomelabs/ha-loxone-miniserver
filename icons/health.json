@@ -1,1 +1,32 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "watchdog_warnings": { "default": "mdi:watch-vibrate" },
+      "reboot_reason": { "default": "mdi:restart-alert" },
+      "crashed_pico_c": { "default": "mdi:language-c" },
+      "carrier_errors": { "default": "mdi:access-point-network" },
+      "sd_usage": { "default": "mdi:chart-line" },
+      "suspicious": { "default": "mdi:shield-alert" },
+      "auth_errors": { "default": "mdi:account-key" },
+      "socket_errors": { "default": "mdi:power-socket" },
+      "resolv_errors": { "default": "mdi:dns" },
+      "missing_file_errors": { "default": "mdi:file-remove" },
+      "boot_area_errors": { "default": "mdi:harddisk" },
+      "too_less_memory_errors": { "default": "mdi:memory" },
+      "weather_errors": { "default": "mdi:weather-partly-cloudy" },
+      "filesystem_errors": { "default": "mdi:folder-alert" },
+      "protocol_errors": { "default": "mdi:swap-horizontal" },
+      "ntp_errors": { "default": "mdi:clock-alert-outline" },
+      "mail_errors": { "default": "mdi:email-alert" },
+      "sia_errors": { "default": "mdi:shield-off" },
+      "last_time_changed": { "default": "mdi:clock-fast" },
+      "sd_errors": { "default": "mdi:sd" },
+      "sd_locks": { "default": "mdi:lock-check" },
+      "max_heap": { "default": "mdi:database" },
+      "rd_perf": { "default": "mdi:download" },
+      "wr_perf": { "default": "mdi:upload" },
+      "link": { "default": "mdi:link" },
+      "lan": { "default": "mdi:lan" }
+    }
+  }
+}
