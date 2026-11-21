@@ -169,8 +169,8 @@ defect by the same script before the node was corrected.
   the owner's word.
 - **(e) Owner question — card deviation, kept.** The card names a "last boot"
   sensor. `Boot` is a root attribute of `/jdev/sys/info`, not a child, and
-  `sensor.md` §8.1 keys entities per child, so no entity grows; the value ships
-  in the entry diagnostics. Say the word if a root-attribute sensor should
+  `sensor.md` §8.1 keys entities per child, so no entity grows, and the
+  root attributes (including `Boot`) are not shipped in the diagnostics either. Say the word if a root-attribute sensor should
   become a new pattern.
 - **(f) Owner question — `last_errors` scope.** `HealthState.last_errors` is
   narrower than the card's "last N library errors": it records the health
