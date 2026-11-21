@@ -1,16 +1,19 @@
 # WP-B.7 — Scene platform
 
-Branch `wp/B.7-scene`, rebased onto `2e7594b` (WP-C.3 + WP-LF.1) in round 3
-(§9); final state = 10 commits: round 1's three, round 2's four fixes, the
-round 2 report, round 3's fix and this report; listed below.
+Branch `wp/B.7-scene`, rebased onto `4072d32` (WP-B.29; round 3 rebased onto
+`2e7594b`, §9) in round 4; final state = 15 commits: round 1's three, round
+2's four fixes and report, round 3's fix and report, round 4's four fixes
+and tests and this report; listed below.
 Library `../aioloxone` untouched, detached at main. Nothing pushed; merge and
 PR are the owner's. Home Assistant pinned `2026.11.0` (`uv.lock`).
 
-> **Review round 1 ran (MERGE-WITH-FIXES); this state is round 3.** Where
+> **Review round 1 ran (MERGE-WITH-FIXES); this state is round 4.** Where
 > §1–§6 describe the round 1 tree, §7 is the truth on the retire scope, the
 > first-list sweep, the dropped-control test and the bus listener; the
 > header and §1's retire row are already corrected. Round 3 (the WP-C.3
-> review r3 finding r2-1 and the base change to `2e7594b`) is §9.
+> review r3 finding r2-1 and the base change to `2e7594b`) is §9; round 4
+> (WP-B.7 review r3's findings 1, 3, 4 and 6 and the base change to
+> `4072d32`) is §11.
 
 ## 1. What changed
 
@@ -284,7 +287,7 @@ pass waits for the review, K-17) and no entity serves it
 (`entity_sources`, core's own added-entity registry — a bare state check
 would match the *restored* `unavailable` state a moved record carries from
 boot). Correction per review r4, finding 6: the teardown error's fix is
-`flush_registry_cleanup(hass)` (`test_adopt_scenes.py:118`, the existing
+`flush_registry_cleanup(hass)` in the option-on test (the existing
 helper from `tests/takeover/test_steps.py`, 18 call sites), which fires the
 10 s device-registry cleanup debounce the four new scene registrations arm
 — a real drain, not a suppression (removing it reproduces the teardown
@@ -332,3 +335,131 @@ report now says. The parity `-scene` owner question (§6 item 4) still stands;
 nothing in round 3 touches `tests/snapshots/entity_names.json`,
 `unique_ids.py`, `sensor.py`, `AGENTS.md` (inherited from main by the
 rebase, not written), the library or the spec; no test was loosened.
+
+## 11. Review round 4 (review round 3 verdict: MERGE-WITH-FIXES)
+
+**Base: rebased onto main `4072d32` (WP-B.29), as in round 3.** The one
+conflict was the `LIVE-CHECKS.md` hunk review r3 finding 2 predicted: main's
+`LC-I.B29-1`/`LC-I.B29-2` and our `LC-B.7-1` appended after the same entry.
+Resolved keeping both — and, as the finding warned, giving each block its
+own `- **Result:**` line: git had folded the shared final line into the
+context, which would have left the first block without one. Verified in the
+final tree: B29-1 (`:3431`), B29-2 (`:3459`) and B.7-1 (`:3489`) each close
+with their own result line. Full suite once after the rebase:
+`1808 passed, 9 skipped` (472 snapshots) — the base change broke nothing and
+again **no scene test needed adapting**. (The 10th skipped row of §10 is
+main's: WP-B.29's tree carries 9 skips.)
+
+**Finding 1 (Medium) — commit `6b906cb`: an adopted mood row the first list
+does not back now joins the open review.** The report runs before the first
+push, so `<uuidAction>-5` of a served controller read continued; the list
+then did not back it, and K-17 kept the sweep from deleting it — an unnamed
+restored scene through the whole review, silently deleted after it (46
+adopted mood records on the house make stale moods plausible). While the
+review is open, the first-list path (`_sweep_rows_outside_the_list`, rows
+collected by the new `_rows_outside_the_list`) reports those rows through
+the new `adopt.report_late_not_continued`: C.3 owns the record and the
+`takeover_review` refresh (`_create_review_issue` now delegates to a single
+`_replace_review_issue`, no copied `ir.async_create_issue`), keeps the line
+format `<entity_id>: <reason>`, dedups (every (re)subscribe re-arms the
+first-list sweep) and only writes a `done` takeover with an open issue. The
+reason is **`no_plan_row`, quoted, not invented**: C.3 defines exactly four
+(`adopt.py:159-162` — `domain_change`, `text_sensor_duplicate`,
+`no_plan_row`, `option_disabled`) and `no_plan_row` is its own fallback,
+"a record no §3a row claims" (`adopt.py:529-532`); no "device no longer
+offers this" code exists, so none was coined. Test: adopted `-5` and `-777`
+on the booted fixtures, list `0,3,777,778` pushed → the record's and the
+issue's lists grow by `scene.kitchen_loft: no_plan_row` and nothing else,
+`-777` (backed) stays unlisted (the existing option-on test now also pins
+the unchanged list after its push), the row survives unserved while the
+review is open. Proof — late report removed:
+
+```
+E  AssertionError: assert {'switch.inte… no_plan_row'} == {'scene.kitch… no_plan_row'}
+E  Extra items in the right set:
+E  'scene.kitchen_loft: no_plan_row'
+tests/takeover/test_adopt_scenes.py:198: AssertionError
+```
+
+**Finding 3 (Low) — commit `dd3278b`: every guard has its test.** Five
+parametrised cases (`no_plan_row` expected for all) plus the excluded
+kitchen in its own test; each guard removed on its own fails its line:
+
+| Guard removed | Failing case (line) |
+| --- | --- |
+| excluded half of `scene.py:391` | `scene.kitchen_bright` (`:285`) |
+| read-only half of `scene.py:391` | `scene.cellar_bright` (`:256`) |
+| `-scene` half of `scene.py:389` | `scene.kitchen_registered` (`:256`) |
+| `moodList` half of `scene.py:389` | `scene.attic_bright` (`:256`) |
+| adopt's `moved.domain == SCENE` gate | `switch.kitchen_mood` (`:256`) |
+
+Each failed as `Extra items in the right set: '<entity>: no_plan_row'`.
+The type check (`scene.py:387`) is honest-table material: **removing it
+alone survives**, because no realistic non-light controller carries a
+`moodList` — in the library only `LightControllerV2.typed_states` reads
+that state (`../aioloxone/src/aioloxone/controls/lighting.py:912`;
+`CentralLightController` models none, `:1368`) and no fixture gives
+one to anything else — so the `moodList` guard catches the pushbutton-uuid
+case on its own. Removing **both** guards together hides the record and the
+case fails: `Extra items in the right set: 'scene.movie_bright:
+no_plan_row'` (`:256`). The two are deliberately redundant, not dead.
+
+**Finding 4 (Nit) — commit `02e1d50`: the report now says `option_disabled`,
+whichever selection the controller is in.** Of the two allowed fixes the
+predicate's own docstring decides: it defined `option_disabled` as the fate
+of a row that "survived the sweeps only through the takeover-review gate" —
+true verbatim for an excluded row under a flipped option — and the retire
+pass (`async_remove_retired_mood_scenes`) judges by `wants_scenes` **only**,
+so the excluded controller's row dies by the option once the review closes.
+The option check therefore moved first in the predicate (after the shape
+match, before `-scene`/`moodList` and selection): report and retire pass
+now agree on every shape, including `-scene` ids and moodList-less
+controllers under a flipped option, which the same rule already retired.
+With the option on nothing changes — selection still answers `None` →
+`no_plan_row` (finding 3's cases). Proven per case: with the old order both
+new parametrised tests fail —
+
+```
+E  Extra items in the left set:
+E  'scene.kitchen_bright: no_plan_row'
+E  Extra items in the right set:
+E  'scene.kitchen_bright: option_disabled'
+tests/takeover/test_adopt_scenes.py:328: AssertionError
+```
+
+(and the `scene.cellar_bright` equivalent; 2 failed).
+
+**Finding 6 (Nit) — commit `357e9b3`: §9 reworded.** The teardown error was
+drained by `flush_registry_cleanup` (the existing 18-call-site helper, a
+real drain of the 10 s device-registry debounce); the `entity_sources` wait
+matters for the restored-state reason only. Findings 2 and 5 needed no code:
+2 is the rebase resolution above; 5 (upper-case uuids) remains theoretical —
+the predicate's docstring still states "the shape is judged lower-cased, the
+token verbatim", which is the documented comparison rule.
+
+**Verification** (final tree, all `uv run --frozen`, each last line
+pasted): see §12.
+
+## 12. Verification (final tree, round 4)
+
+| Command | Last line |
+| --- | --- |
+| `uv run --frozen pytest` | `1817 passed, 9 skipped, 7 warnings in 345.31s (0:05:45)` (472 snapshots passed; +9 tests over the rebase) |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `165 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 166 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 58 modules.` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen prek run --all-files` | all 18 hooks `Passed` |
+| floor row `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/aioloxone at a6c021f… == …/aioloxone@main` |
+| floor row `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `1817 passed, 9 skipped, 8 warnings in 344.40s (0:05:44)` |
+
+`CHANGELOG.md` is unchanged again: round 4 adds no user-visible feature —
+the late review line uses C.3's own reasons and the existing review
+surface. The parity `-scene` owner question (§6 item 4) still stands;
+nothing in round 4 touches `tests/snapshots/entity_names.json`,
+`unique_ids.py`, `sensor.py`, `AGENTS.md` (inherited from main by the
+rebase, not written), the library or the spec; no guard was removed and no
+test was loosened.
