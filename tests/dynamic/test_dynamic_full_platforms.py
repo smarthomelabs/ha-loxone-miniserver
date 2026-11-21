@@ -139,7 +139,17 @@ async def test_a_deployed_structure_section_lands_exactly_what_a_reload_builds(
     global state is what the sensor and event
     platforms build their hub rows from. Both arrive with a deploy, not with a
     control, and must land live exactly as a reload builds them.
+
+    B.29's health pass adds its hub rows after the first ``/jdev/sys/info`` reply, which can
+    land at any moment around this test; the baseline is taken only once they exist, so
+    ``grown`` compares what the deploy brought and nothing else.
     """
+    await wait_until(
+        lambda: any(
+            unique_id.startswith(f"{FAKE_SERIAL}-health_")
+            for _, unique_id, _, _ in _registry_state(hass, loaded_all)[0]
+        )
+    )
     before = _registry_state(hass, loaded_all)
     watch_before = watch(loaded_all, hass)
 
