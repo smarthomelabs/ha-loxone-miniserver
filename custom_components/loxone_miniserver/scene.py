@@ -73,6 +73,8 @@ from .commands import async_send, loxone_command
 from .const import CONF_GENERATE_SCENES, DEFAULT_GENERATE_SCENES, DOMAIN
 from .entity import LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
+from .takeover import adopt
+from .takeover.adopt import NOT_CONTINUED_NO_PLAN_ROW
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -322,21 +324,13 @@ class _MoodScenes:
             self._first_list_pending = False
             self._sweep_rows_outside_the_list(registry, {token.lower() for token in new})
 
-    def _sweep_rows_outside_the_list(self, registry: er.EntityRegistry, tokens: set[str]) -> None:
-        """Drop this controller's registry rows the first real list does not carry (review 2).
+    def _rows_outside_the_list(self, registry: er.EntityRegistry, tokens: set[str]) -> list[er.RegistryEntry]:
+        """Return this controller's registered mood rows that the list ``tokens`` does not carry.
 
-        A mood deleted while Home Assistant was down leaves a row with no
-        entity behind it: the in-memory diff cannot see it, B.25's sweep keeps
-        it (the controller is in the structure) and the retire pass keeps it
-        (the option is on) — without this sweep it would sit restored and
-        unavailable forever (``scene.md`` §1: a removed mood removes its
-        scene). The registered ``-scene`` id is never a mood and never judged
-        here; while the entry's takeover review is open the sweep is skipped,
-        so adopted rows wait for the review (K-17, ``foundation.md`` §1.3).
+        The registered ``-scene`` id is never a mood and never judged here.
         """
-        if stale.takeover_review_open(self._hass, self._entry):
-            return
         prefix = f"{self._control.uuid_action}-".lower()
+        unbacked: list[er.RegistryEntry] = []
         for registered in er.async_entries_for_config_entry(registry, self._entry.entry_id):
             if registered.platform != DOMAIN or registered.domain != str(Platform.SCENE):
                 continue
@@ -344,7 +338,36 @@ class _MoodScenes:
             if not lowered.startswith(prefix) or lowered.endswith("-scene"):
                 continue
             if lowered.removeprefix(prefix) not in tokens:
-                registry.async_remove(registered.entity_id)
+                unbacked.append(registered)
+        return unbacked
+
+    def _sweep_rows_outside_the_list(self, registry: er.EntityRegistry, tokens: set[str]) -> None:
+        """Drop or report this controller's registry rows the first real list does not carry (review 2).
+
+        A mood deleted while Home Assistant was down leaves a row with no
+        entity behind it: the in-memory diff cannot see it, B.25's sweep keeps
+        it (the controller is in the structure) and the retire pass keeps it
+        (the option is on) — without this sweep it would sit restored and
+        unavailable forever (``scene.md`` §1: a removed mood removes its
+        scene). While the entry's takeover review is open the sweep is
+        skipped, so adopted rows wait for the review (K-17, ``foundation.md``
+        §1.3) — but a first list that does not back an adopted row is exactly
+        what that review must show: the report ran before any list existed
+        (WP-C.3 review r3, finding r2-1), so while the review is open these
+        rows are reported to it instead of waiting unnamed (WP-B.7 review r4,
+        finding 1); :func:`.takeover.adopt.report_late_not_continued` owns the
+        record and the issue, and names them ``no_plan_row``, C.3's own reason
+        for a record no §3a row claims.
+        """
+        unbacked = self._rows_outside_the_list(registry, tokens)
+        if stale.takeover_review_open(self._hass, self._entry):
+            for registered in unbacked:
+                adopt.report_late_not_continued(
+                    self._hass, self._entry, registered.entity_id, NOT_CONTINUED_NO_PLAN_ROW
+                )
+            return
+        for registered in unbacked:
+            registry.async_remove(registered.entity_id)
 
 
 # ------------------------------------------------------------------- option gate

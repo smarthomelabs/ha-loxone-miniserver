@@ -276,6 +276,20 @@ def _create_review_issue(  # noqa: PLR0913 - the review's five content fields tr
     the adoption refused or had to remove to finish (K-50/K-12 collisions and
     the devices/entities that stayed behind - §4: never a silent event).
     """
+    _replace_review_issue(
+        hass,
+        entry,
+        {
+            "findings": FINDINGS_UNKNOWN if findings is None else str(findings),
+            "dropped_options": dropped_options,
+            "not_continued": ", ".join(not_continued) or NONE_TEXT,
+            "not_moved": ", ".join(not_moved) or NONE_TEXT,
+        },
+    )
+
+
+def _replace_review_issue(hass: HomeAssistant, entry: LoxoneConfigEntry, placeholders: dict[str, str]) -> None:
+    """(Re)create ``takeover_review`` with these exact placeholders - one call site, no copy."""
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -284,12 +298,7 @@ def _create_review_issue(  # noqa: PLR0913 - the review's five content fields tr
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_KEY_REVIEW,
-        translation_placeholders={
-            "findings": FINDINGS_UNKNOWN if findings is None else str(findings),
-            "dropped_options": dropped_options,
-            "not_continued": ", ".join(not_continued) or NONE_TEXT,
-            "not_moved": ", ".join(not_moved) or NONE_TEXT,
-        },
+        translation_placeholders=placeholders,
     )
 
 
@@ -947,3 +956,40 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
     if result.not_continued:
         _LOGGER.info("The takeover of %s left %s record(s) for the owner to review", old_id, len(result.not_continued))
     return result
+
+
+def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, entity_id: str, reason: str) -> None:
+    """Append one late-found line to the closed report and refresh ``takeover_review``.
+
+    WP-B.7 review r4, finding 1: the report above runs before the first state
+    push, so a mood scene the first real list does not back (the installer
+    deleted the mood) was hidden from it by the scene platform's answer and
+    would sit unnamed while the review is open (K-17 keeps the sweep off these
+    rows), then be deleted silently once the owner resolves the review. While
+    that review is open the scene platform therefore reports here, and the
+    owner sees the row in ``takeover_review`` like every other one.
+
+    Only a ``done`` takeover with an open review issue is written to —
+    otherwise this does nothing and the sweeps keep ownership of the row.
+    Idempotent: every (re)subscribe re-arms the first-list sweep, and a line
+    is listed once. The line format is C.3's own, :func:`_async_finish`'s
+    ``<entity_id>: <reason>``.
+    """
+    record = _takeover_record(entry)
+    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+        return  # not finished (or never taken over): the report above owns everything
+    line = f"{entity_id}: {reason}"
+    lines = list(record.get(TAKEOVER_KEY_NOT_CONTINUED, ()))
+    if line in lines:
+        return
+    review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
+    issue = ir.async_get(hass).issues.get((DOMAIN, review_id))
+    if issue is None:
+        return  # the review is resolved: the takeover closed and the sweep owns the row again
+    lines.append(line)
+    _set_phase(hass, entry, {TAKEOVER_KEY_NOT_CONTINUED: lines})
+    _replace_review_issue(
+        hass,
+        entry,
+        {**(issue.translation_placeholders or {}), "not_continued": ", ".join(lines)},
+    )

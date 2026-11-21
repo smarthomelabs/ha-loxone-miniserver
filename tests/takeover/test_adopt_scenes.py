@@ -24,6 +24,7 @@ from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity import entity_sources
 from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.helpers import wait_until
@@ -70,20 +71,27 @@ def loxone_fake_config(
     return loxone_fake_config_factory(document)
 
 
-def _adopt_scene_record(hass: HomeAssistant, legacy_entry_id: str) -> None:
-    """The legacy integration's mood-scene record for the kitchen's mood ``777``.
+def _adopt_scene_record(
+    hass: HomeAssistant, legacy_entry_id: str, mood_id: str = "777", object_id: str = "kitchen_bright"
+) -> str:
+    """The legacy integration's mood-scene record for one kitchen mood.
 
     What ``.storage`` restores and the adoption moves: ``(scene, loxone,
-    <uuidAction>-777)`` under the legacy entry, entity id included - the
+    <uuidAction>-<token>)`` under the legacy entry, entity id included - the
     record :class:`tests.takeover.test_adopt_sweep` creates for the owner's
     renamed circuit, in the scene shape.
     """
     legacy = hass.config_entries.async_get_entry(legacy_entry_id)
     assert legacy is not None
     record = er.async_get(hass).async_get_or_create(
-        Platform.SCENE, LEGACY_DOMAIN, SCENE_UID, config_entry=legacy, suggested_object_id="kitchen_bright"
+        Platform.SCENE,
+        LEGACY_DOMAIN,
+        f"{KITCHEN}-{mood_id}",
+        config_entry=legacy,
+        suggested_object_id=object_id,
     )
-    assert record.entity_id == SCENE_ENTITY_ID
+    assert record.entity_id == f"scene.{object_id}"
+    return record.entity_id
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -117,6 +125,8 @@ async def test_an_adopted_mood_scene_continues_and_the_first_list_makes_it_live(
     await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
     await flush_registry_cleanup(hass)  # the four scene records arm the 10 s registry-cleanup debounce
     assert registry.async_get_entity_id(str(Platform.SCENE), DOMAIN, SCENE_UID) == SCENE_ENTITY_ID
+    # the list backed this record, so the late report (finding 1) has nothing to add
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -148,3 +158,44 @@ async def test_an_adopted_mood_scene_of_the_disabled_option_reports_option_disab
     assert moved is not None  # survived the adopting boot
     assert moved.platform == DOMAIN
     assert SCENE_ENTITY_ID not in entity_sources(hass)  # and no entity serves it while the option is off
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_review(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A mood the installer deleted: the first list reports the adopted row to the open review.
+
+    The report skipped ``<KITCHEN>-5`` as continued (the predicate cannot
+    know a list that has not arrived), the list then does not back it, and
+    K-17 keeps the sweep from deleting it — without the late report it would
+    sit unnamed while the review is open and be deleted silently after it
+    (WP-B.7 review r4, finding 1). The backed ``-777`` in the same boot shows
+    the other side: it never enters the list.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    gone_id = _adopt_scene_record(hass, "legacy-v5", "5", "kitchen_loft")
+    _adopt_scene_record(hass, "legacy-v5")
+
+    await _load(hass, entry)
+
+    # at report time both read continued: the predicate only sees the option.
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED
+
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)  # 0, 3, 777, 778 - no 5
+    await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
+    await flush_registry_cleanup(hass)
+
+    late = f"{gone_id}: no_plan_row"
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {late}
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    placeholders = review.translation_placeholders or {}
+    assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
+    moved = er.async_get(hass).async_get(gone_id)
+    assert moved is not None  # the row waits for the review like every other adopted surprise
+    assert moved.platform == DOMAIN
+    assert gone_id not in entity_sources(hass)  # and no entity serves it
