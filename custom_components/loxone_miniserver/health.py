@@ -267,6 +267,7 @@ class HealthMonitor:
         self.state = HealthState()
         self._sensors: dict[str, LoxoneHealthSensor] = {}
         self._polling = False
+        self._rerun = False
 
     def start(self) -> list[CALLBACK_TYPE]:
         """Subscribe to the events, start the timer; return the teardown handles."""
@@ -280,8 +281,14 @@ class HealthMonitor:
         ]
 
     def kick(self) -> None:
-        """Start one pass; a pass already in flight is not doubled (one owned task)."""
+        """Start one pass; while one is in flight, record exactly one rerun (one owned task).
+
+        A reconnect landing during a slow read must not be swallowed — the
+        standing ``event_slots_exhausted`` clears through that next pass
+        (review round 1, finding 8).
+        """
         if self._polling:
+            self._rerun = True
             return
         self._polling = True
         self._entry.async_create_background_task(
@@ -337,6 +344,9 @@ class HealthMonitor:
             await issues.async_run_issue_checks(self._hass, self._entry, self.state)
         finally:
             self._polling = False
+            if self._rerun:
+                self._rerun = False  # at most one rerun, so no pass loop
+                self.kick()
 
     def _apply_sys_info(self, sys_info: SysInfo) -> None:
         """Store the reply and push every known child's counter to its frozen-key sensor."""

@@ -168,6 +168,47 @@ async def test_a_moving_counter_writes_to_its_sensor(
     assert reboot_state() == "9"  # unchanged: stored, not rewritten
 
 
+async def test_a_second_kick_during_a_running_pass_schedules_one_rerun(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review round 1, finding 8 (LOW): a CONNECTED landing mid-pass must not be swallowed.
+
+    A reconnect during a slow ``/jdev/sys/info`` (HTTP timeout on hardware)
+    has to lead to exactly one more pass — the standing
+    ``event_slots_exhausted`` issue clears through it, so swallowing the
+    kick would let it linger until the 15-minute timer.
+    """
+    import asyncio
+
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _reads(loxone_harness) == 1)
+
+    gate = asyncio.Event()
+    calls: list[int] = []
+    real = mock_config_entry.runtime_data.session.sys_info
+
+    async def slow_sys_info() -> str:
+        calls.append(1)
+        await gate.wait()
+        text: str = await real()
+        return text
+
+    monkeypatch.setattr(mock_config_entry.runtime_data.session, "sys_info", slow_sys_info)
+    monitor = health._MONITORS[mock_config_entry.entry_id]  # noqa: SLF001 - the pass owner, exercised as the events drive it
+
+    monitor.kick()  # a pass now in flight, blocked in the read
+    await wait_until(lambda: len(calls) == 1)
+    monitor.kick()  # the reconnect lands while it is still running
+    gate.set()
+    await wait_until(lambda: len(calls) == 2)  # swallowed kick: this never grows
+    await hass.async_block_till_done()
+    assert len(calls) == 2  # one rerun, not a loop: a kick after a quiet pass adds none
+
+
 async def test_a_401_on_the_health_read_starts_no_reauth_and_keeps_the_entry(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
