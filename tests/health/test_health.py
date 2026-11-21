@@ -168,6 +168,44 @@ async def test_a_moving_counter_writes_to_its_sensor(
     assert reboot_state() == "9"  # unchanged: stored, not rewritten
 
 
+async def test_a_401_on_the_health_read_starts_no_reauth_and_keeps_the_entry(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Review round 1, finding 5: a refused health read is an error row — never a reauth, never an issue.
+
+    The endpoint's token auth is not the login (``LC-L.1-1`` open): a 401
+    here must not pull the session's credentials into doubt. The entry
+    stays loaded and connected, no ``SOURCE_REAUTH`` flow opens and the
+    issue registry stays empty; only ``last_errors`` learns of it.
+    """
+    from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+    from homeassistant.helpers import issue_registry as ir
+
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _reads(loxone_harness) == 1)
+
+    loxone_harness.inject(Fault.HTTP_STATUS, code=401, path="/jdev/sys/info")  # exactly the health read, not keepalive
+
+    def kinds() -> list[str]:
+        state = health.health_state(mock_config_entry.entry_id)
+        return [] if state is None else [kind for _moment, kind in state.last_errors]
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await wait_until(lambda: "LoxoneInvalidCredentialsError" in kinds())  # the row, a class name only
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert mock_config_entry.runtime_data.connected
+    reauth = [
+        f
+        for f in hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+        if f["context"].get("source") == SOURCE_REAUTH
+    ]
+    assert reauth == []
+    assert [i.issue_id for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN] == []
+
+
 async def test_a_broken_reply_is_recorded_as_an_error_row(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
