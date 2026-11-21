@@ -965,7 +965,7 @@
   },
   "issues": {
     "certificate_expired": {
-      "description": "The Miniserver reports that its HTTPS certificate has expired. Encrypted connections keep working only as long as clients accept the certificate; the browser and other clients will start warning.\n\nRenew the certificate in Loxone Config and reboot the Miniserver if the update does not apply by itself.\n\nEntry: `{entry_id}`",
+      "description": "The Miniserver reports that its HTTPS certificate has expired. Encrypted connections keep working only as long as clients accept the certificate.\n\nRenew the certificate in Loxone Config.\n\nEntry: `{entry_id}`",
       "title": "The Miniserver's HTTPS certificate is expired ({entry_id})"
     },
     "event_slots_exhausted": {
@@ -973,7 +973,7 @@
       "title": "No event slot free on the Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config (the Loxone Updater), then reload this integration entry.\n\nEntry: `{entry_id}`",
+      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config, then reload this integration entry.\n\nEntry: `{entry_id}`",
       "title": "The Miniserver firmware is too old ({entry_id})"
     },
     "legacy_field_device": {
