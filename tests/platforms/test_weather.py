@@ -327,6 +327,33 @@ async def test_the_entity_returns_with_the_tables_after_a_restart(
     assert _entity_id(hass) == entity_id, "the same registry entry, not a second weather entity"
 
 
+async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The watch belongs to the platform, not to the session (§1). ``entry.py`` unloads the
+    platforms before it closes the session and Home Assistant runs the entry's ``async_on_unload``
+    callbacks only after that returns, so a first table in that window used to add an entity to a
+    platform that no longer exists: it stayed in the state machine forever and the next setup then
+    found its unique id taken. Nothing is added once the platform is gone."""
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.WEATHER, Platform.SENSOR])
+    assert _registered_id(hass) is None, "the section alone adds nothing (§1)"
+
+    assert await hass.config_entries.async_unload_platforms(mock_config_entry, [Platform.WEATHER])
+    await hass.async_block_till_done()
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)  # same socket: this table is behind it
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+    for _ in range(3):  # let any add-entities task started by the table run
+        await hass.async_block_till_done()
+
+    assert _registered_id(hass) is None, "a table for a platform that is gone adds no entity"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == []
+
+
 # The ``not serial`` arm of :func:`async_watch_first_table` is deliberately untested: an
 # empty-probe-serial fake never reaches platform setup at all (the entry stops at
 # ConfigEntryNotReady — "Could not connect to the Miniserver"), so the arm has no

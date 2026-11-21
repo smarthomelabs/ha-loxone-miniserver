@@ -149,10 +149,12 @@ from homeassistant.components.weather import (
     WeatherEntity,
     WeatherEntityFeature,
 )
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform, UnitOfPrecipitationDepth, UnitOfPressure, UnitOfTemperature
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback, async_get_platforms
 
 from . import platform_setup, unique_ids
 from .const import DOMAIN
@@ -164,8 +166,6 @@ if TYPE_CHECKING:
     from typing import Any
 
     from aioloxone.structure import MsInfo
-    from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .registry import ControlSchema
     from .runtime import LoxoneConfigEntry
@@ -534,7 +534,28 @@ class LoxoneWeather(WeatherEntity):
         return forecast
 
 
+def _weather_platform_live(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
+    """Whether this entry's weather platform can still receive entities.
+
+    Two signals, both required. The entry's state alone is not enough: unloading
+    one platform (``async_unload_platforms``, what a reload and the dynamic pass
+    do before re-adding) leaves the entry ``LOADED`` while its platform object is
+    already gone — an ``async_add_entities`` on that reset platform registers an
+    entity into the state machine that nothing owns any more, and the next setup
+    then finds the unique id taken. The state side covers the mirror case: a
+    table landing while the entry is unloading as a whole
+    (``UNLOAD_IN_PROGRESS``) or a failed setup tears the platforms back down.
+    """
+    if entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS):
+        return False  # tables may still arrive while ``entry.py`` closes the session
+    return any(
+        platform.domain == Platform.WEATHER and platform.config_entry is entry
+        for platform in async_get_platforms(hass, DOMAIN)
+    )
+
+
 def async_watch_first_table(
+    hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
@@ -549,7 +570,9 @@ def async_watch_first_table(
     table — library ``LC-A.5-2`` keeps open when a Miniserver pushes one on a new connection).
 
     The watch ends with the entry's unload; after the entity exists the callback is a no-op,
-    because the entity owns its own subscription from ``async_added_to_hass`` on (§2).
+    because the entity owns its own subscription from ``async_added_to_hass`` on (§2). A table
+    that lands once this entry's weather platform is gone is dropped, not added to a dead
+    platform (:func:`_weather_platform_live`).
     """
     runtime = entry.runtime_data
     weather = WeatherServer.from_info(runtime.structure.weather_server)
@@ -570,6 +593,8 @@ def async_watch_first_table(
         )
         if snapshot.kind not in (STREAM_ACTUAL, STREAM_FORECAST):
             return  # a weather table on another uuid is not this service's (§2)
+        if not _weather_platform_live(hass, entry):
+            return  # the platform this watch belongs to is gone; the next setup arms a fresh watch
         added = True
         async_add_entities([LoxoneWeather(entry, unique_id, weather, initial=snapshot)])
 
@@ -581,4 +606,4 @@ async def async_setup_entry(
 ) -> None:
     """Build this platform's entities from the registry, then watch for the first weather table."""
     await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.WEATHER)
-    async_watch_first_table(entry, async_add_entities)
+    async_watch_first_table(hass, entry, async_add_entities)
