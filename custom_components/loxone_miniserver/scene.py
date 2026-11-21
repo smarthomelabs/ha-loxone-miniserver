@@ -389,19 +389,21 @@ def is_mood_scene_served(entry: LoxoneConfigEntry, unique_id: str | None) -> boo
     ``takeover/adopt.py``'s "not continued" report runs once, before the first
     state push, while a mood scene exists only from the first pushed mood list
     on — neither the plan nor the added entities can see it there. The report
-    asks this instead: ``True`` — a unique id of the mood-scene shape
-    ``<uuidAction>-<token>`` of a controller this entry serves (imported,
-    writable) with ``generate_scenes`` on, so the scene entity arrives with
-    that first list and the record continues; ``False`` — the same record of
-    such a controller whose option is off, so it survived the sweeps only
-    through the takeover-review gate and reads ``option_disabled`` to the
-    owner; ``None`` — not a mood scene this entry serves: ids of other control
-    types and the registered ``-scene`` id never match the shape, controllers
-    the entry excludes or may not write are the review's other rows, never
-    dressed up as a mood scene. A controller without a ``moodList`` state
-    builds no scenes at all (``scene.md`` §1) and is left to the report's own
-    reasons. Case follows the sweeps of this module: the shape is judged
-    lower-cased, the token verbatim.
+    asks this instead: ``False`` — any id of the mood-scene shape
+    ``<uuidAction>-<token>`` of a lighting controller in the structure whose
+    ``generate_scenes`` option is off: after the review that row retires on
+    the option alone (:func:`async_remove_retired_mood_scenes`), whatever the
+    selection or the controller's ``moodList``, so the owner's real fate is
+    named for them too (WP-B.7 review r4, finding 4: report and retire pass
+    judge by the same rule); ``True`` — such a record of a controller this
+    entry serves (imported, writable, carrying a ``moodList``) with the option
+    on: the scene entity arrives with that first list and the record
+    continues; ``None`` — not a mood scene this entry serves with the option
+    on: ids of other control types never match the shape, controllers the
+    entry excludes or may not write are the review's other rows, and a
+    controller without a ``moodList`` state builds no scenes at all
+    (``scene.md`` §1) — all keep C.3's own reasons. Case follows the sweeps of
+    this module: the shape is judged lower-cased, the token verbatim.
     """
     if not unique_id:
         return None
@@ -409,11 +411,13 @@ def is_mood_scene_served(entry: LoxoneConfigEntry, unique_id: str | None) -> boo
     for control in entry.runtime_data.structure.all_controls.values():
         if control.type != CONTROLLER_TYPE or not lowered.startswith(f"{control.uuid_action}-".lower()):
             continue
+        if not wants_scenes(control, None, entry.options):
+            return False  # the option ends this row after the review, whatever else is true of it
         if lowered.endswith("-scene") or _MOOD_LIST not in control.states:
             return None  # the registered id, or a controller whose list can never arrive
         if selective.control_excluded(entry.options, control, None) or not is_writable(control, UNLOCKED):
             return None  # excluded or read-only: another row of the review, not this predicate's
-        return wants_scenes(control, None, entry.options)
+        return True
     return None
 
 

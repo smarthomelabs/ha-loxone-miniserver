@@ -285,3 +285,46 @@ async def test_an_adopted_mood_scene_of_an_excluded_controller_reads_no_plan_row
     assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {
         f"{SCENE_ENTITY_ID}: no_plan_row"
     }
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+@pytest.mark.parametrize(
+    ("unique_id", "object_id", "options"),
+    [
+        pytest.param(
+            SCENE_UID,
+            "kitchen_bright",
+            {CONF_EXCLUDED: {"rooms": [], "types": [], "controls": [KITCHEN]}},
+            id="excluded-kitchen",
+        ),
+        pytest.param(f"{CELLAR}-777", "cellar_bright", {}, id="read-only-cellar"),
+    ],
+)
+async def test_a_mood_shaped_adopted_row_with_the_option_off_reads_option_disabled_whatever_the_selection(  # noqa: PLR0913 - the parametrised case travels as three fields
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    unique_id: str,
+    object_id: str,
+    options: dict[str, Any],
+) -> None:
+    """Report and retire pass judge a row's fate by the same rule (WP-B.7 review r4, finding 4).
+
+    Excluded or read-only does not save a mood row from the flipped option:
+    the retire pass ends it on the option alone once the review closes, so
+    the review names it ``option_disabled`` - the owner's real fate - instead
+    of the generic ``no_plan_row``. With the option on, the same records read
+    ``no_plan_row`` (the parametrised guard test above): selection still
+    decides the served/not-served question, the option decides the fate.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    entity_id = _adopt_record(hass, "legacy-v5", Platform.SCENE, unique_id, object_id)
+    hass.config_entries.async_update_entry(entry, options={CONF_GENERATE_SCENES: False, **options})
+
+    await _load(hass, entry)
+
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {
+        f"{entity_id}: option_disabled"
+    }
