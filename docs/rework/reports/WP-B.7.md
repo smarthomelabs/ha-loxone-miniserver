@@ -283,10 +283,15 @@ option off: it is listed `option_disabled`, the record survives (the retire
 pass waits for the review, K-17) and no entity serves it
 (`entity_sources`, core's own added-entity registry — a bare state check
 would match the *restored* `unavailable` state a moved record carries from
-boot; waiting on that state is also what first left the 10 s device-cleanup
-debounce armed past teardown, so the wait is on `entity_sources`, the real
-add — the cause, not a silenced symptom). Failing lines before the fix
-(defect: `mood_scene = None`, foreground):
+boot). Correction per review r4, finding 6: the teardown error's fix is
+`flush_registry_cleanup(hass)` (`test_adopt_scenes.py:118`, the existing
+helper from `tests/takeover/test_steps.py`, 18 call sites), which fires the
+10 s device-registry cleanup debounce the four new scene registrations arm
+— a real drain, not a suppression (removing it reproduces the teardown
+error). The `entity_sources` wait matters for a different reason: it waits
+for the real add rather than that restored state, which is also what makes
+the "live after the first list" assertion non-vacuous. Failing lines before
+the fix (defect: `mood_scene = None`, foreground):
 
 ```
 E  AssertionError: assert {'scene.kitch… no_plan_row'} == {'switch.inte… no_plan_row'}
