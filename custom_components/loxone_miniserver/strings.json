@@ -1053,8 +1053,8 @@
       "title": "Review the taken-over Loxone configuration"
     },
     "takeover_shims_deprecated": {
-      "description": "This entry took over an old Loxone configuration, and the compatibility shims that kept its automations running are reaching their end: the loxone.* service calls, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands will stop working in Home Assistant {breaks_in_ha_version}. Rename every loxone.* service call to its loxone_miniserver replacement and trigger automations on the new event entities. The migration guide lists every old name and its replacement: {migration_url}.",
-      "title": "The legacy Loxone compatibility shims are being removed"
+      "description": "This entry took over an old Loxone configuration, and the compatibility window of one Home Assistant release after the takeover is now past. The loxone.* service calls, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands still work — nothing stops them and they are not tied to any Home Assistant version — but a future release of the Loxone Miniserver integration will remove them. Rename every loxone.* service call to its loxone_miniserver replacement and trigger automations on the new event entities, then switch legacy compatibility off in the integration options; that also closes this message. The migration guide lists every old name and its replacement: {migration_url}.",
+      "title": "The legacy Loxone compatibility window has ended"
     },
     "weak_password": {
       "description": "The Miniserver flagged the password this integration authenticates with as unsecure (`unsecurePass` in the token data).\n\nChoose **Submit** to re-authenticate: set a better password for this user in Loxone Config first, then enter it in the re-authentication form.\n\nEntry: `{entry_id}`",

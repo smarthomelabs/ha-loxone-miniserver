@@ -46,11 +46,14 @@ Three surfaces, three gates:
 The deprecation issue: the takeover record's Home Assistant release
 (:data:`TAKEOVER_KEY_HA_VERSION`) is compared to the running **minor
 release** (K-49 — never a day count); once the running release is further
-than the takeover's, ``takeover_shims_deprecated`` appears with
-``breaks_in_ha_version`` set to the next release and a link to the migration
-guide. C.3 writes ``adopted_at`` but no version today, so C.6 records the
+than the takeover's, ``takeover_shims_deprecated`` appears and the
+migration guide is linked. The issue **is** the window's end (owner
+decision, review M3): nothing here switches the shims off and no Home
+Assistant version is named as a break — removal comes later, in an
+integration release — and switching ``legacy_compat`` off deletes the
+issue. C.3 writes ``adopted_at`` but no version, so C.6 records the
 running release in the takeover record on the first compat boot when the key
-is missing; a record with no version yet gets **no** issue — the shim
+is missing; a record still without a version gets **no** issue — the shim
 outlives its window rather than the owner getting a premature removal
 warning (deviation and proposed C.3 write-side patch: WP-C.6 report).
 """
@@ -659,11 +662,15 @@ async def async_setup_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConf
     """Start (or restart) one entry's legacy compat: version record, deprecation issue, bridge.
 
     Called from the entry setup after the runtime exists. Does nothing for a
-    fresh entry or an entry whose option is off; a stale bridge of a previous
-    setup is torn down first, so a reload never doubles the events.
+    fresh entry or an entry whose option is off — and *closes* a stale
+    deprecation issue in that case, because the owner who switches compat off
+    has ended the window and must not keep being told about it (review M3,
+    probe P4). A stale bridge of a previous setup is torn down first, so a
+    reload never doubles the events.
     """
     record = _takeover_record(entry)
     if record is None or not _legacy_compat_enabled(entry):
+        ir.async_delete_issue(hass, DOMAIN, _deprecation_issue_id(entry))
         return
     async_remove_legacy_event_bridge(hass, entry)
     if not str(record.get(TAKEOVER_KEY_HA_VERSION, "")):
@@ -687,16 +694,16 @@ def async_remove_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConfigEnt
 
 # ------------------------------------------------------------------------- deprecation
 
-#: The last minor release of a Home Assistant year: the next one rolls the year.
-_LAST_MINOR: Final = 12
-
 
 def _minor(version: str) -> tuple[int, int] | None:
     """``(year, minor)`` of a Home Assistant version string, or ``None`` when it is not one.
 
     K-49 counts **minor releases**, not days: ``2026.11.0`` and a ``2026.11b0``
     floor both read as ``(2026, 11)``; anything else is not a release a
-    deprecation may be timed on.
+    deprecation may be timed on. The tuple ordering follows Home Assistant's
+    calendar (``2027.1`` is past ``2026.12``), which is what the comparison
+    below needs — there is nothing to compute about the *next* release,
+    because removal is not tied to a Home Assistant version (owner decision).
     """
     parts = version.split(".")
     if len(parts) < 2:  # noqa: PLR2004 - a release is <year>.<minor>[.<patch>]
@@ -707,10 +714,9 @@ def _minor(version: str) -> tuple[int, int] | None:
         return None
 
 
-def _next_minor(minor: tuple[int, int]) -> str:
-    """Return the release after ``(year, minor)``: December rolls the year (Home Assistant's calendar)."""
-    year, number = minor
-    return f"{year + 1}.1" if number == _LAST_MINOR else f"{year}.{number + 1}"
+def _deprecation_issue_id(entry: LoxoneConfigEntry) -> str:
+    """One issue per entry: several Miniservers can be taken over on different releases."""
+    return f"takeover_shims_deprecated_{entry.entry_id}"
 
 
 @callback
@@ -720,24 +726,29 @@ def _async_raise_shims_deprecated(hass: HomeAssistant, entry: LoxoneConfigEntry,
     The takeover's release is read from the record, never inferred from a day
     count (K-49; ``services-and-events.md`` §2: "no day-count variant of this
     rule anywhere"). Missing or unreadable → no issue: the shim may outlive
-    its window, the owner must not be told it ends before it does. The issue
-    id carries the entry id — several Miniservers can be taken over on
-    different releases — and Home Assistant deletes it with the entry
-    (``services-and-events.md`` §4).
+    its window, the owner must not be told it ends before it does.
+
+    The issue **is** the window's end (owner decision, review M3): this
+    integration never switches the shims off by itself and never removes
+    them on a Home Assistant version, so the issue names no
+    ``breaks_in_ha_version`` and its text promises removal "in a future
+    release of this integration" only — round 1 claimed a break in the
+    release after the takeover even while running two releases past it
+    (probe P4: ``breaks_in 2026.12`` shown on 2027.2). Home Assistant
+    deletes the issue with the entry; the compat switch deletes it when
+    the owner closes the window themselves.
     """
     recorded = _minor(str(record.get(TAKEOVER_KEY_HA_VERSION, "")))
     running = _minor(ha_version)
     if recorded is None or running is None or running <= recorded:
         return
-    breaks_in = _next_minor(recorded)
     ir.async_create_issue(
         hass,
         DOMAIN,
-        f"takeover_shims_deprecated_{entry.entry_id}",
+        _deprecation_issue_id(entry),
         config_entry_id=entry.entry_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key="takeover_shims_deprecated",
-        translation_placeholders={"breaks_in_ha_version": breaks_in, "migration_url": MIGRATION_URL},
-        breaks_in_ha_version=breaks_in,
+        translation_placeholders={"migration_url": MIGRATION_URL},
     )

@@ -81,8 +81,8 @@
       "description": "This entry did not take over anything: the old Loxone entities it was about to move are already registered under another Loxone Miniserver entry (unique id {unique_id}). The takeover keeps entity ids unchanged, so two entries cannot share them, and it stopped before moving a single record - nothing was changed. This is what a second Miniserver running a copy of the same project looks like. Remove or reconfigure the other entry, then reload this one; the takeover retries on the next start."
     },
     "takeover_shims_deprecated": {
-      "description": "This entry took over an old Loxone configuration, and the compatibility shims that kept its automations running are reaching their end: the loxone.* service calls, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands will stop working in Home Assistant {breaks_in_ha_version}. Rename every loxone.* service call to its loxone_miniserver replacement and trigger automations on the new event entities. The migration guide lists every old name and its replacement: {migration_url}.",
-      "title": "The legacy Loxone compatibility shims are being removed"
+      "description": "This entry took over an old Loxone configuration, and the compatibility window of one Home Assistant release after the takeover is now past. The loxone.* service calls, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands still work — nothing stops them and they are not tied to any Home Assistant version — but a future release of the Loxone Miniserver integration will remove them. Rename every loxone.* service call to its loxone_miniserver replacement and trigger automations on the new event entities, then switch legacy compatibility off in the integration options; that also closes this message. The migration guide lists every old name and its replacement: {migration_url}.",
+      "title": "The legacy Loxone compatibility window has ended"
     }
   }
 }

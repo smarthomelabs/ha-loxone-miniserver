@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT
-from custom_components.loxone_miniserver.options_flow import OPTION_STEP_COMPAT
 from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from custom_components.loxone_miniserver.takeover.shims import async_remove_legacy_aliases
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState, UnknownEntry
@@ -28,6 +27,7 @@ from tests.takeover.shims_helpers import (  # noqa: F401
     LEGACY_ID,
     TEST_CODE,
     loxone_fake_config,
+    save_compat,
     taken_over_entry,
 )
 
@@ -76,16 +76,6 @@ def add_legacy_entry(hass: HomeAssistant, *, disabled_by: ConfigEntryDisabler | 
 async def fire_started(hass: HomeAssistant) -> None:
     """Run the ``homeassistant_started`` alias re-check (the test harness booted already)."""
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
-    await hass.async_block_till_done()
-
-
-async def save_compat(hass: HomeAssistant, entry: MockConfigEntry, *, value: bool) -> None:
-    """Drive the real options flow (menu → compat → save); the flow reloads the entry itself."""
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        str(result["flow_id"]), {"next_step_id": OPTION_STEP_COMPAT}
-    )
-    await hass.config_entries.options.async_configure(str(result["flow_id"]), {CONF_LEGACY_COMPAT: value})
     await hass.async_block_till_done()
 
 

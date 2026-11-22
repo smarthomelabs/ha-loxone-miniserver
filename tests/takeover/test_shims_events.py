@@ -32,6 +32,7 @@ from custom_components.loxone_miniserver.takeover.shims import (
     LEGACY_EVENT_SEND,
     LEGACY_EVENT_SEND_SECURED,
     LEGACY_EVENT_STATE,
+    MIGRATION_URL,
     TAKEOVER_KEY_HA_VERSION,
     async_remove_legacy_event_bridge,
 )
@@ -53,6 +54,7 @@ from tests.takeover.shims_helpers import (  # noqa: F401 - loxone_fake_config re
     LEGACY_ID,
     TEST_CODE,
     loxone_fake_config,
+    save_compat,
     shim_document,
     taken_over_entry,
 )
@@ -493,15 +495,19 @@ async def test_no_issue_while_the_running_minor_is_the_recorded_one(
     assert issues_for(hass, entry) == []
 
 
-async def test_the_issue_appears_one_minor_past_the_recorded_release(
+@pytest.mark.parametrize("running", ["2026.12.0", "2027.2.0"])  # the next minor, and far past it (review P4)
+async def test_the_issue_appears_past_the_recorded_release_and_promises_no_break(  # noqa: PLR0913 - fixtures plus the parametrised running version
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
     loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
     monkeypatch: pytest.MonkeyPatch,
+    running: str,
 ) -> None:
-    """Running past the recorded minor: the deprecation issue, ``breaks_in`` the release after it (§2)."""
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", "2026.12.0")
+    """Owner decision (review M3): past the recorded minor the issue is raised — and it names no
+    HA version as the break, because the integration itself never stops the shims.
+    """
+    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", running)
     entry = await set_up(
         hass,
         loxone_harness,
@@ -511,10 +517,11 @@ async def test_the_issue_appears_one_minor_past_the_recorded_release(
     )
     issues = issues_for(hass, entry)
     assert len(issues) == 1
-    assert issues[0].breaks_in_ha_version == "2026.12"
+    assert issues[0].breaks_in_ha_version is None  # P4: 2026.12 shown as a future break while 2027.2 ran
     assert issues[0].translation_key == "takeover_shims_deprecated"
-    assert issues[0].translation_placeholders is not None
-    assert issues[0].translation_placeholders["breaks_in_ha_version"] == "2026.12"
+    placeholders = issues[0].translation_placeholders or {}
+    assert "breaks_in_ha_version" not in placeholders
+    assert placeholders["migration_url"] == MIGRATION_URL
     assert issues[0].config_entry_id == entry.entry_id
 
 
@@ -525,7 +532,7 @@ async def test_a_december_record_rolls_the_year(
     setup_integration: SetupIntegration,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``2026.12`` + one minor is ``2027.1`` — Home Assistant's calendar, not a decimal counter."""
+    """``2026.12`` is past at ``2027.1`` — Home Assistant's calendar, not a decimal counter."""
     monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", "2027.1.0")
     entry = await set_up(
         hass,
@@ -535,7 +542,31 @@ async def test_a_december_record_rolls_the_year(
         record_overrides={TAKEOVER_KEY_HA_VERSION: "2026.12.0"},
     )
     issues = issues_for(hass, entry)
-    assert [issue.breaks_in_ha_version for issue in issues] == ["2027.1"]
+    assert len(issues) == 1
+    assert issues[0].breaks_in_ha_version is None
+
+
+async def test_switching_compat_off_removes_the_deprecation_issue(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Owner decision (review M3): the issue is the owner's to close — compat off (real options
+    flow, reload) deletes it.
+    """
+    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", "2026.12.0")
+    entry = await set_up(
+        hass,
+        loxone_harness,
+        loxone_entry_factory,
+        setup_integration,
+        record_overrides={TAKEOVER_KEY_HA_VERSION: "2026.11.0"},
+    )
+    assert len(issues_for(hass, entry)) == 1
+    await save_compat(hass, entry, value=False)
+    assert issues_for(hass, entry) == []  # P4: the issue survived the switch-off and the reload
 
 
 @pytest.mark.parametrize("recorded", ["dev-build", "2026.1x.0"])  # no second part, and a non-numeric one
