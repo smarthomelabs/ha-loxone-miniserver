@@ -1,0 +1,180 @@
+# WP-C.5 — automation and script scanner, `takeover_review`
+
+Branch `wp/C.5-automation-scanner` (three commits), Home Assistant 2026.11.0
+(`uv.lock`: `pytest-homeassistant==2026.11.0`, `homeassistant` `version = "2026.11.0"`).
+Verification on the committed tree; every last line below is pasted from a run
+of this tree, not from an intermediate one.
+
+## 1. What changed
+
+```
+d1bc822 docs(takeover): the D8 default, the changelog entry and the review in the docs
+f27abb9 test(takeover): the scanner tables, a booted house, the review and its fix flow
+b4e569c feat(takeover): the review issue now scans automations and scripts
+```
+
+| File | Change |
+|---|---|
+| `custom_components/loxone_miniserver/takeover/scanner.py` | the whole WP: `Finding`/`FindingKind`/`FindingSource`, the pure `scan_config` walk, `async_scan` (loaded components + registry + not-continued), `async_count_findings` (replaces the C.2 stub), `async_setup_scanner` (at-started + reload listeners, `entry.async_on_unload`), the issue rebuild `_async_apply_review`, the Markdown render, and `TakeoverReviewFlow` registered with B.29's prefix registry at import. |
+| `custom_components/loxone_miniserver/takeover/__init__.py` | `TAKEOVER_KEY_REVIEW_CLOSED`; `ISSUE_KEY_REVIEW`/`DROPPED_OPTION_KEYS`/`NONE_TEXT` moved here from `adopt.py` so `scanner` and `adopt` share them without a cycle (`select`/`stale` are imported lazily for the same reason). |
+| `custom_components/loxone_miniserver/takeover/adopt.py` | import of the moved constants only. |
+| `custom_components/loxone_miniserver/entry.py` | one added line: `await takeover_scanner.async_setup_scanner(hass, entry)` after the health setup. |
+| `strings/en/takeover.json` (+ generated `strings.json`, `translations/en.json`) | the `takeover_review` issue body, per-kind headers and advice, per-service replacements with an `other` fallback, the "and {count} more" line, and the fix-flow step texts. |
+| `tests/takeover/test_scanner.py` (new) | 26 tests: the pure table, the booted house, the rendered issue + reload, the fix flow. |
+| `tests/takeover/test_adopt.py`, `tests/takeover/test_steps.py` | the three C.3 assertions the card says C.5 flips: the dry run now answers for real (`"0"`, `"3"` via the stub-patched case), the review is `is_fixable`, the findings placeholder is the real render (`"none"` in the fixture house). Marked as such in the comments; nothing else touched. |
+| `CHANGELOG.md`, `docs/integration.md`, `docs/decisions/C.5-scanner.md` | the Unreleased entry, a troubleshooting row for the review, and the D8 record. |
+
+## 2. Verification (committed tree, final runs, foreground)
+
+| Command | Last line |
+|---|---|
+| `uv sync --frozen` | `Checked 135 packages in 4ms` |
+| `uv run --frozen pytest -q` | `462 snapshots passed.` / `1830 passed, 9 skipped, 7 warnings in 350.08s (0:05:50)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `165 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 166 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `100 % file diagnostics.py: enforced` / `Coverage gate passed for 58 modules.` |
+| `uv run --frozen prek run --all-files` | 18 hooks, all `Passed` (ruff, format, gitleaks, mypy --strict, protected files, aioloxone ref, guard parity, agent files, fast pytest) |
+| floor row: `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/wt/C.5/aioloxone at a6c021f… == …/github/aioloxone@main` |
+| floor row: `PYTHONPATH=../aioloxone/src:. $D/pytest-ha202611 -q` | `462 snapshots passed.` / `1830 passed, 9 skipped, 8 warnings in 353.46s (0:05:53)` |
+| 2026.9 row | `skipped: below floor` (D2 floor is 2026.11.0, `docs/development.md`) |
+
+The committed lock already carries the I.2 switch-over (`pytest-homeassistant
+==2026.11.0`, `homeassistant 2026.11.0`), so `tests/test_bootstrap.py::
+test_toolchain_meets_floor` asserts instead of skipping (verified: `1 passed`),
+and the main venv run and the floor-runner run exercise the same HA version
+from two directions.
+
+## 3. Non-vacuity evidence
+
+Each defect was re-introduced into `scanner.py` in place, the named test was
+run (hash-verified restore after every mutation; `restored=True` for all ten):
+
+| Defect re-introduced | Test that fails | Result |
+|---|---|---|
+| stop descending into lists (`walk` list branch → `pass`) | `test_scan_config_finds_exactly_the_expected_patterns[service-old-key-False]` | failed-with-defect |
+| only the old `service:` key (`_SERVICE_CALL_KEYS = ("service",)`) | `[service-new-key-False]` | failed-with-defect |
+| ignore `UnavailableAutomationEntity` in `_component_findings` | `test_scan_lists_every_dependency_of_the_loaded_config[legacy_v5-True-False]` | failed-with-defect |
+| uuid data key matched as prefix, not whole token | `test_data_key_rule_only_for_loxone_event_triggers[uuid-prefixed-but-not-a-uuid-False]` | failed-with-defect |
+| service prefix without the dot (`"loxone"`) | `[new-domain-services-and-prose-never-match-False]` | failed-with-defect |
+| select registry filter disabled (`if True: return True`) | `test_select_option_finding_needs_a_taken_over_select[legacy_v5-False]` | failed-with-defect |
+| data-key rule without a `loxone_event` trigger | `test_data_key_rule_needs_a_loxone_event_trigger[False]` | failed-with-defect |
+| no editor link (`link = None`) | the booted-house test (blueprint link assertion) | failed-with-defect |
+| no `automation_reloaded` listener | `test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload[legacy_v5-False]` | failed-with-defect |
+| issue rewritten at any phase (no `phase == done` gate) | `test_a_corrupt_snapshot_finishes_best_effort_not_as_a_failed_setup[legacy_v5-False]` | failed-with-defect |
+
+The `services.other` advice fallback is pinned by an assertion pair that fails
+without it (before the fix the booted render printed the raw key
+`services.loxone_miniserver_message`).
+
+## 4. Evidence tags
+
+* All walk patterns are **[D]** Home Assistant behaviour (the core paths cited
+  in the module docstring and per function: `automation/util.py` raw_config and
+  `UnavailableAutomationEntity`, `blueprint/models.py async_substitute`
+  merging the instance `id` — the booted test proves the link survives,
+  `config.py async_hass_config_yaml` for the read-only reload) or **[O]** the
+  frozen names of `services-and-events.md` §1/§2/§5 and `storage-layout.md` §3.
+* **[I]**: which event data keys real installs read (`LC-I.F7-3`, still open —
+  the `DATA_KEY` finding lists every off-§2 key, as the card orders, and the
+  advice text is conditional on the bridge's frozen key set). No `LC-C.5-*`
+  entry was added: nothing in this WP rests on unverified hardware behaviour —
+  the scan is pure config analysis. The `loxone.refresh_token` field recording
+  is live in the finding detail (`(call fields: …)`, names only); there is no
+  real-install corpus in the clean room, so what real calls pass will be known
+  from users' own review issues once shipped.
+* `script_reloaded` does **not exist** in Home Assistant 2026.11: `grep -r
+  script_reloaded` over the installed `homeassistant/` package returns 0
+  matches (the card's R8 timing note predates its removal). The listener is
+  registered as the card requires and costs nothing; script edits surface with
+  the next automation reload or restart. `automation_reloaded` is fired at
+  `automation/services.py:59` — the reload test drives the real service.
+
+## 5. Deviations and owner items
+
+1. **D8 unanswered → README default implemented**: the old auto-created groups
+   are dropped and every `group.loxone_*` reference is a finding. Recorded in
+   `docs/decisions/C.5-scanner.md`; if the owner decides to recreate groups,
+   only the one `advice.group` translation key changes. **Owner question
+   (D8, unchanged): drop the legacy auto-groups (room/scene views) for good,
+   or recreate an equivalent?**
+2. **One extra `FindingKind`: `select_option`.** The card demands the B.17
+   pattern (stored `Off`/`Auto`/`Shade` literals) but its enum has no kind for
+   it, and every listed kind would be a lie for it. Added `select_option` with
+   its own header/advice; findings only survive when the target select is a
+   taken-over entity of this integration (registry check, tested both ways).
+3. **The review keeps C.3's four placeholders** (`findings`, `dropped_options`,
+   `not_continued`, `not_moved`) instead of inventing a new shape, so C.3's
+   tests and C.4's finish flow keep working; `{findings}` is now grouped
+   Markdown capped at 50 + "and N more". The fix flow closes the issue only
+   when findings, refusals and dropped-option notices are empty **and** the
+   not-continued notices have been accepted once (Submit) — marker
+   `review_closed` in `data.takeover` (`TAKEOVER_KEY_REVIEW_CLOSED`), because
+   "the issue disappears when the list is empty" cannot mean silently
+   forgetting the not-continued notices C.3 introduced: a scan finding always
+   reopens the issue, the notices alone do not hold it open after one accept.
+4. **Translation loading is bounded** to this domain's `issues` category
+   (`async_translations_loaded` → fetch → `async_get_cached_translations`):
+   the first full `async_get_translations` build delayed the entry-task scan
+   enough to leave a pending task at teardown in tests; the bounded load reads
+   the same catalog the UI would and never fails the scan.
+5. `Finding` carries one extra field beyond the card's list: `entry_id` — the
+   per-entry binding of registry findings (a scan is install-wide, the issue
+   per-entry; without it two taken-over Miniservers would each list the other's
+   records).
+6. Nothing left in the library: no `aioloxone` change was needed (the scanner
+   never talks to a Miniserver).
+
+Rendered issue for the fixture house (captured from a real booted run of this
+tree — the booted test asserts the same content):
+
+```
+**Automations and scripts still calling the old integration (4)** - Replace the call with the new action named on the line.
+- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) at `$.actions[0].action`: loxone.miniserver_message - this old service has no new-domain equivalent; re-do the step with the new actions or entities
+- [Blueprinted](/config/automation/edit/bp-instance-1) at `$.actions.action`: loxone.miniserver_message - this old service has no new-domain equivalent; re-do the step with the new actions or entities
+- [Broken But Listed](/config/automation/edit/broken-id-1) at `$.actions[0].action`: loxone.reload - reload the entry from the integration page
+- [Old Scene](/config/script/edit/legacy_scene) at `$.sequence[0].action`: loxone.updatetoversion10 - this old service has no new-domain equivalent; re-do the step with the new actions or entities
+
+**Triggers on the old loxone events (1)** - The takeover replays these event names only while its compatibility switch is on, and only with the documented payload; move to the new event entities or state triggers.
+- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) at `$.triggers[0].event_type`: loxone_event
+
+**References to the old automatic groups (2)** - The new integration creates no automatic groups: the Loxone room is the device's area, and an area or a group you make yourself replaces the saved view.
+- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) at `$.actions[1].target.entity_id`: group.loxone_home
+- **Yaml Without Id** (automations.yaml) at `$.actions[0].target.entity_id`: group.loxone_evening
+
+**Triggers reading event data keys the takeover does not replay (1)** - The compatibility bridge replays exactly the documented keys plus entry_id; a key outside them never arrives - drop the read or rework the trigger.
+- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) at `$.conditions[0].value_template`: button
+```
+
+(The YAML platform sensor, the select-option finding and the not-continued
+group are covered by their own tests rather than by this particular house; the
+`not_continued` placeholder of the same run named all eight C.3 records.)
+
+## 6. Final run last lines (foreground, committed tree)
+
+```
+uv sync --frozen                     Checked 135 packages in 4ms
+uv run --frozen pytest -q            462 snapshots passed.
+                                     1830 passed, 9 skipped, 7 warnings in 350.08s (0:05:50)
+uv run --frozen ruff check .         All checks passed!
+uv run --frozen ruff format --check . 165 files already formatted
+uv run --frozen mypy                 Success: no issues found in 166 source files
+scripts/build_strings.py --check     generated translations and icons are up to date
+scripts/gen_entity_names.py --check  entity_names.json is up to date
+scripts/check_coverage.py            100 % file diagnostics.py: enforced
+                                     Coverage gate passed for 58 modules.
+uv run --frozen prek run --all-files 18 hooks, all Passed
+floor (pytest-ha202611, PYTHONPATH=../aioloxone/src:.)
+                                     1830 passed, 9 skipped, 8 warnings in 353.46s (0:05:53)
+HA 2026.9 row                        skipped: below floor
+```
+
+## 7. Process note
+
+Two delegated fixer lanes were dispatched early in this WP (test writing);
+both stalled, were cancelled, and **never wrote a byte to this worktree** —
+their self-reports described files and runs that did not exist (one admitted
+it in its last message). Everything committed here was written and verified
+directly in this tree; `git log -p` shows no other authorship.
