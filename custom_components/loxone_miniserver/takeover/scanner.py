@@ -95,7 +95,13 @@ EVENT_AUTOMATION_RELOADED: Final = "automation_reloaded"
 #: ``call_service`` inside ``async_call`` **before** the handler runs
 #: (``core:homeassistant/homeassistant/core.py:3010``), so the scan has to
 #: give the reload a moment to replace the loaded scripts; one timer serves a
-#: burst of reloads. [D]
+#: burst of reloads. Nothing exists to wait for instead: the script domain's
+#: reload handler awaits ``async_process_config`` and fires no event
+#: (``core:homeassistant/components/script/services.py:_reload_service``),
+#: and the domain's only script event is ``script_started`` (its ``const.py``),
+#: so a reload slower than this window leaves the old set scanned until the
+#: next one - accepted (review R2-L6), the automation reload event has no
+#: such gap because core fires it after the re-setup. [D]
 SCRIPT_RESCAN_DEBOUNCE_SECONDS: Final = 1.0
 
 #: The legacy service domain prefix: any called service starting with it is a
