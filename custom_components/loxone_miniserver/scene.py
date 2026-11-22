@@ -357,11 +357,17 @@ class _MoodScenes:
         rows are reported to it instead of waiting unnamed (WP-B.7 review r4,
         finding 1); :func:`.takeover.adopt.report_late_not_continued` owns the
         record and the issue, and names them ``no_plan_row``, C.3's own reason
-        for a record no §3a row claims.
+        for a record no §3a row claims. A record the owner disabled is never
+        named - the standing opt-out the report itself honours (finding D).
         """
         unbacked = self._rows_outside_the_list(registry, tokens)
         if stale.takeover_review_open(self._hass, self._entry):
             for registered in unbacked:
+                if registered.disabled_by is not None:
+                    # C.3's rule for the report, quoted (adopt._async_finish): "an unserved
+                    # disabled record is a standing opt-out, not a silent removal - the
+                    # review lists surprises" - so the owner's own choice never becomes ours to name.
+                    continue
                 adopt.report_late_not_continued(
                     self._hass, self._entry, registered.entity_id, NOT_CONTINUED_NO_PLAN_ROW
                 )

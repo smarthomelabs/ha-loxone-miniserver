@@ -222,6 +222,41 @@ async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_late_row_the_owner_disabled_stays_out_of_the_review(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The late path honours C.3's standing opt-out: a disabled record is never named (finding D).
+
+    ``_async_finish`` skips a moved record the owner switched off - "an
+    unserved disabled record is a standing opt-out, not a silent removal" -
+    so the first-list report must not list one either. The list does not
+    carry ``-5``, the owner has disabled it, and the review stays as the
+    finish wrote it; the record itself is untouched while the review is open.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    gone_id = _adopt_scene_record(hass, "legacy-v5", "5", "kitchen_loft")
+    _adopt_scene_record(hass, "legacy-v5")
+
+    await _load(hass, entry)
+    er.async_get(hass).async_update_entity(gone_id, disabled_by=er.RegistryEntryDisabler.USER)
+
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)
+    await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
+    await flush_registry_cleanup(hass)
+
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert gone_id not in (review.translation_placeholders or {}).get("not_continued", "")
+    moved = er.async_get(hass).async_get(gone_id)
+    assert moved is not None  # the owner's row waits like every other adopted surprise
+    assert moved.disabled_by is er.RegistryEntryDisabler.USER
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
