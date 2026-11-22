@@ -1834,6 +1834,26 @@ library's own. Check the repository before reading an id.
   structure-file details without any consumer rule. Filed as a spec owner question
   (`docs/rework/reports/WP-LF.1.md`); no rule invented, no code changed. `-99` as a
   no-reading sentinel is documented nowhere either → same owner question.
+- **WP-LF.2 (2026-11-20, refined 2026-11-21):** the `has*` half shipped. Every §2.8 row whose
+  feature the library's spec names a detail for is now dropped only when the block's `details`
+  *name* that detail and answer `false`: the presence binary sensor on `hasPresence`, indoor
+  humidity on `hasIndorHumidity` (the corrected spelling counts too), the humidity limit on
+  `hasHumidityMax` and the four limit sensors on `hasPresenceMin/Max` and `hasAbsenceMin/Max`
+  — the detail list of `LIB ventilation` §States; key presence read from `control.details`,
+  the value through the library's `Ventilation.typed_details`. A detail the block does not
+  name keeps its entity — owner decision 2026-11-21: silence is not a refusal, and hiding on
+  a missing detail would drop working cards on installs the flag was never written for.
+  `airQualityIndoor`, `airQualityMax` and the rest of §2.8 name no such detail, so they keep
+  the state-only gate. The block observed here therefore loses the always-off presence card,
+  the 0 % humidity card and the 0 % limit cards; at the next setup those refusals also remove the
+  registry records an existing install holds for the refused rows (unplanned-row sweep, reason
+  ``not_advertised``, this entry only, and never while the entry's ``takeover_review`` issue is
+  open). `-99` on `temperatureIndoor` shipped
+  in round 2 as the owner decision WP-LF.1 filed: the streamed `-99` is **this block's**
+  observed value on that state (live observation, quoted above — not a spec rule), and only
+  that exact number on that exact state publishes no reading; `-99` elsewhere stays a
+  number. Whether the integration specs must *require* the `has*` gate is still open as the
+  spec-owner question above; what shipped is the rule the library's detail list supports.
 
 ### LC-I.F9-6. sensor: energy prices — what a price format actually carries
 
@@ -3133,11 +3153,15 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **Why it matters:** shading, ventilation and watering automations read this
   entity; a wrong condition word or a wrong clock is a wrong automation much
   later.
-- **Result:** open (2026-11-20, owner's house, coordinator-run). The structure carries a
-  `weatherServer` section (actual and forecast states), but no weather table arrived
-  after connect — the owner most likely has no weather subscription (unconfirmed) — so
-  the condition-word, bearing and cadence questions cannot be answered at this house and
-  need an install with a configured weather service.
+- **Result:** the owner has no weather subscription (owner, 2026-11-20); section present
+  without one → no entity until a table arrives. That closes the "most likely …
+  (unconfirmed)" note of the coordinator run: the structure does carry the
+  `weatherServer` section, and no table ever arrives because there is nothing behind it.
+  Shipped the same day: the weather entity is created by the first `actual` or `forecast`
+  table for the entry and never by the section alone, and an entity a table once created is
+  never removed by that rule. Steps 1-4 (condition words, bearing, cadence and epoch, field
+  units) stay **open** — they need an install that really has a weather service — and
+  `weather.md` §1's "section present = subscription" is filed as a spec-owner question.
 
 ---
 

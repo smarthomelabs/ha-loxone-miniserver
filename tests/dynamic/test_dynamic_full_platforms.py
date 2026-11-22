@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -21,6 +21,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from tests.conftest import FAKE_SERIAL
 from tests.dynamic.conftest import HALL, Deployer, settle, watch
 from tests.helpers import wait_until
 
@@ -49,6 +50,14 @@ async def loaded_all(
     await setup_integration(hass, mock_config_entry)
     return mock_config_entry
 
+
+#: What each section adds to the registry when it arrives with a deploy and no other payload:
+#: the ``notifications`` state its hub sensor and event, the weather section nothing — its entity
+#: waits for the first weather table (``weather.md`` §1, ``LC-B.23-1``, owner 2026-11-20).
+SECTION_ROWS: Final = {
+    "weatherServer": frozenset(),
+    "notifications": frozenset({NOTIFICATIONS_STATE, f"{FAKE_SERIAL}-loxone_notifications"}),
+}
 
 #: One entity row of the comparison: ``(entity id, unique id, platform, owning device's loxone uuids)``.
 type _EntityRow = tuple[str, str, str, tuple[str, ...] | None]
@@ -125,11 +134,22 @@ async def test_a_deployed_structure_section_lands_exactly_what_a_reload_builds(
 ) -> None:
     """Review r2-1: sections no control and no plan row carries move the same reload trigger.
 
-    ``weatherServer`` is what the weather platform's ``extra_entities`` builds
-    from; the ``notifications`` global state is what the sensor and event
+    ``weatherServer`` is what arms the weather platform's watch (the entity
+    itself waits for the first table, ``weather.md`` §1); the ``notifications``
+    global state is what the sensor and event
     platforms build their hub rows from. Both arrive with a deploy, not with a
     control, and must land live exactly as a reload builds them.
+
+    B.29's health pass adds its hub rows after the first ``/jdev/sys/info`` reply, which can
+    land at any moment around this test; the baseline is taken only once they exist, so
+    ``grown`` compares what the deploy brought and nothing else.
     """
+    await wait_until(
+        lambda: any(
+            unique_id.startswith(f"{FAKE_SERIAL}-health_")
+            for _, unique_id, _, _ in _registry_state(hass, loaded_all)[0]
+        )
+    )
     before = _registry_state(hass, loaded_all)
     watch_before = watch(loaded_all, hass)
 
@@ -150,12 +170,11 @@ async def test_a_deployed_structure_section_lands_exactly_what_a_reload_builds(
     await hass.async_block_till_done()
     assert live == _registry_state(hass, loaded_all)
 
-    # The section really arrived: the row the platform builds for it is there.
-    assert len(live[0]) > len(before[0])
-    if section == "weatherServer":
-        assert any(unique_id.endswith("-loxone_weather") for _, unique_id, _, _ in live[0])
-    else:
-        assert any(unique_id == NOTIFICATIONS_STATE for _, unique_id, _, _ in live[0])
+    # The section really arrived (the reload trigger above); what rows follow is each platform's
+    # own rule, not this gate's: the notifications state its hub rows, the weather section none,
+    # because its entity waits for the first weather table (§1, ``LC-B.23-1``, owner 2026-11-20).
+    grown = {unique_id for _, unique_id, _, _ in live[0]} - {unique_id for _, unique_id, _, _ in before[0]}
+    assert grown == SECTION_ROWS[section]
 
 
 async def test_a_kept_control_whose_type_changed_is_reconciled(

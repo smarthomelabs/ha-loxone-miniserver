@@ -1,0 +1,538 @@
+"""The optional ventilation entities are the block's own features (WP-LF.2, ``LC-I.F9-5``).
+
+Real ``hass``, the library's fake, the fixture house plus ``tests/fixtures/controls/LF.2.json``:
+three ``Ventilation`` blocks with the same reading states and different capability details.
+"Quiet Handler" carries every documented ``has*`` detail as ``false`` — the block the owner's
+house reported on 2026-11-20, whose details `LC-I.F9-5` records as "the features absent:
+``hasPresence``, ``hasIndoorHumidity`` and ``hasAirQuality`` are all ``false`` (likewise
+``hasHumidityMax``, ``hasAbsenceMin/Max``, ``hasPresenceMin/Max`` and ``hasHeatExchanger``)"
+— "Full Handler" carries each documented one as ``true``, and "Flagged Handler" carries the
+flags without the states.
+
+The rule `LC-I.F9-5` asked for and WP-LF.2 applies (owner decision 2026-11-21): an optional
+ventilation entity is hidden only when the block *names* its capability detail and answers
+``false``; a detail the block does not name keeps the entity, the behaviour legacy and main
+ship. The mapping is the library's, never an invented one — ``aioloxone/docs/spec/controls/ventilation.md``
+§States: "Details: ``hasPresence``, ``hasAbsenceMin/Max``, ``hasPresenceMin/Max``,
+``hasHumidityMax``, ``hasIndorHumidity`` — accept the documented misspelling **and** a
+corrected spelling if one appears" — and the attribute is the library's parse
+(:class:`aioloxone.controls.climate.VentilationDetails`: ``has_presence``,
+``has_indoor_humidity``, ``has_humidity_max``, ``has_presence_min``, ``has_presence_max``,
+``has_absence_min``, ``has_absence_max``). ``hasAirQuality`` and ``hasHeatExchanger`` appear in
+no spec line and in no library detail, so the air-quality sensors keep their old gate — which is
+why the "Quiet Handler", with ``hasAirQuality: false``, must still get its air-quality sensors.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Final
+
+import pytest
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.platform_setup import Unplanned
+from homeassistant.const import STATE_UNKNOWN, Platform
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from tests.helpers import wait_until
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from aioloxone.testing import MiniserverHarness
+    from homeassistant.core import HomeAssistant, State
+    from pytest_homeassistant.common import MockConfigEntry
+    from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory, Loxapp3With, SetupIntegration
+
+P: Final = "00000000-0000-0000-000000000000"
+
+QUIET, FULL, FLAGGED = P + "e201", P + "e211", P + "e221"
+
+#: The optional readings and the presence sensor, per block: the state uuid is the entity's unique id.
+QUIET_HUMIDITY, QUIET_HUMIDITY_MAX = P + "e204", P + "e205"
+QUIET_PRESENCE_MIN, QUIET_PRESENCE_MAX = P + "e208", P + "e209"
+QUIET_ABSENCE_MIN, QUIET_ABSENCE_MAX = P + "e20a", P + "e20b"
+QUIET_PRESENCE, QUIET_INDOOR = P + "e20e", P + "e202"
+QUIET_OUTDOOR, QUIET_QUALITY, QUIET_QUALITY_MAX = P + "e203", P + "e206", P + "e207"
+
+FULL_HUMIDITY, FULL_HUMIDITY_MAX = P + "e214", P + "e215"
+FULL_PRESENCE_MIN, FULL_PRESENCE_MAX = P + "e218", P + "e219"
+FULL_ABSENCE_MIN, FULL_ABSENCE_MAX = P + "e21a", P + "e21b"
+FULL_PRESENCE, FULL_INDOOR = P + "e21e", P + "e212"
+
+#: The flagged block's two optional states: it names every feature and reports two of the states.
+FLAGGED_HUMIDITY, FLAGGED_PRESENCE = P + "e222", P + "e223"
+
+#: The optional entities of a block that advertises every documented feature, as (domain, id).
+FULL_OPTIONAL: Final = (
+    (str(Platform.SENSOR), FULL_HUMIDITY),
+    (str(Platform.SENSOR), FULL_HUMIDITY_MAX),
+    (str(Platform.SENSOR), FULL_PRESENCE_MIN),
+    (str(Platform.SENSOR), FULL_PRESENCE_MAX),
+    (str(Platform.SENSOR), FULL_ABSENCE_MIN),
+    (str(Platform.SENSOR), FULL_ABSENCE_MAX),
+    (str(Platform.BINARY_SENSOR), FULL_PRESENCE),
+)
+
+#: The flagged block's two: a feature the block names *and* reports a state for.
+FLAGGED_OPTIONAL: Final = (
+    (str(Platform.SENSOR), FLAGGED_HUMIDITY),
+    (str(Platform.BINARY_SENSOR), FLAGGED_PRESENCE),
+)
+
+#: Every optional id of the three blocks, so one scan shows what each block lacks.
+_OPTIONAL_UIDS: Final = (
+    QUIET_HUMIDITY,
+    QUIET_HUMIDITY_MAX,
+    QUIET_PRESENCE_MIN,
+    QUIET_PRESENCE_MAX,
+    QUIET_ABSENCE_MIN,
+    QUIET_ABSENCE_MAX,
+    QUIET_PRESENCE,
+    FULL_HUMIDITY,
+    FULL_HUMIDITY_MAX,
+    FULL_PRESENCE_MIN,
+    FULL_PRESENCE_MAX,
+    FULL_ABSENCE_MIN,
+    FULL_ABSENCE_MAX,
+    FULL_PRESENCE,
+    FLAGGED_HUMIDITY,
+    FLAGGED_PRESENCE,
+)
+
+#: One case per documented detail: the wire spelling, the domain of its entity, that entity's state
+#: uuid. ``hasIndoorHumidity`` is the corrected spelling the spec tells the library to accept.
+DETAIL_CASES: Final = (
+    pytest.param("hasPresence", Platform.BINARY_SENSOR, FULL_PRESENCE, id="hasPresence"),
+    pytest.param("hasIndorHumidity", Platform.SENSOR, FULL_HUMIDITY, id="hasIndorHumidity"),
+    pytest.param("hasIndoorHumidity", Platform.SENSOR, FULL_HUMIDITY, id="hasIndoorHumidity"),
+    pytest.param("hasHumidityMax", Platform.SENSOR, FULL_HUMIDITY_MAX, id="hasHumidityMax"),
+    pytest.param("hasPresenceMin", Platform.SENSOR, FULL_PRESENCE_MIN, id="hasPresenceMin"),
+    pytest.param("hasPresenceMax", Platform.SENSOR, FULL_PRESENCE_MAX, id="hasPresenceMax"),
+    pytest.param("hasAbsenceMin", Platform.SENSOR, FULL_ABSENCE_MIN, id="hasAbsenceMin"),
+    pytest.param("hasAbsenceMax", Platform.SENSOR, FULL_ABSENCE_MAX, id="hasAbsenceMax"),
+)
+
+#: Every documented capability detail answered ``false`` (``hasIndorHumidity`` carrying the
+#: documented misspelling); a case flips just its own detail to ``true``, so the other rows
+#: meet the hiding arm of the rule and only the tested one meets the keeping arm.
+_DETAILS_FALSE: Final = {
+    "hasPresence": False,
+    "hasIndorHumidity": False,
+    "hasHumidityMax": False,
+    "hasPresenceMin": False,
+    "hasPresenceMax": False,
+    "hasAbsenceMin": False,
+    "hasAbsenceMax": False,
+}
+
+_PLATFORMS: Final = [Platform.SENSOR, Platform.BINARY_SENSOR]
+
+
+def _document(
+    loxapp3_with: Loxapp3With,
+    *,
+    details: Mapping[str, bool] | None = None,
+    without: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """The fixture house with the three ventilation blocks.
+
+    ``details`` replaces the full block's whole ``details`` object (``None``: leave the fixture's
+    own, which names every documented feature); ``without`` drops the named blocks, so a case is
+    answered by the block under test and by nothing else.
+    """
+    document = loxapp3_with("LF.2")
+    if details is not None:
+        document["controls"][FULL]["details"] = {"type": 0, **details}
+    for control in without:
+        document["controls"].pop(control)
+    return document
+
+
+def _entity_id(hass: HomeAssistant, platform: Platform, uid: str) -> str | None:
+    """The registry's entity id for one unique id in one domain (``None``: never registered)."""
+    return er.async_get(hass).async_get_entity_id(str(platform), DOMAIN, uid)
+
+
+def _state(hass: HomeAssistant, platform: Platform, uid: str) -> State | None:
+    """The state of one optional entity, or ``None`` when no such entity is registered."""
+    entity_id = _entity_id(hass, platform, uid)
+    return None if entity_id is None else hass.states.get(entity_id)
+
+
+def _value(hass: HomeAssistant, platform: Platform, uid: str) -> str | None:
+    """The state string of one optional entity, or ``None`` when it does not exist."""
+    state = _state(hass, platform, uid)
+    return None if state is None else state.state
+
+
+def _built_optional(hass: HomeAssistant) -> list[tuple[str, str]]:
+    """Every optional ventilation entity the registry holds, as (domain, unique id) pairs."""
+    return [
+        (str(platform), uid)
+        for uid in _OPTIONAL_UIDS
+        for platform in (Platform.SENSOR, Platform.BINARY_SENSOR)
+        if _entity_id(hass, platform, uid) is not None
+    ]
+
+
+async def _set_up(  # noqa: PLR0913 - a fake and the entry that points at it
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    document: dict[str, Any],
+) -> MiniserverHarness:
+    """Run a fake serving ``document`` and load the entry on the two platforms that own these rows."""
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    await setup_integration(hass, loxone_entry_factory(harness), platforms=_PLATFORMS)
+    return harness
+
+
+# ------------------------------------------------------- §2.8/§1 both ways, in one structure
+
+
+async def test_a_block_that_advertises_no_feature_builds_none_of_them(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The observed block, next to its opposite: every documented ``has*`` is ``false``, so none of
+    its seven optional entities exists, while the sibling block that advertises them keeps all
+    seven — and the readings no capability detail covers stay on both (§2.8, ``LC-I.F9-5``)."""
+    harness = await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with),
+    )
+
+    assert _built_optional(hass) == [*FULL_OPTIONAL, *FLAGGED_OPTIONAL]
+    # no documented detail covers the air-quality row, so ``hasAirQuality: false`` keeps those sensors
+    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY) is not None
+    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY_MAX) is not None
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is not None
+
+    # the readings the observed block does stream, pushed: nothing appears late either
+    harness.push(QUIET_HUMIDITY, 45.0)
+    harness.push(QUIET_PRESENCE, 1.0)
+    harness.push(FULL_HUMIDITY, 55.0)  # sentinel on the same socket: its landing proves both landed
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "55.0")
+
+    assert _built_optional(hass) == [*FULL_OPTIONAL, *FLAGGED_OPTIONAL]
+
+
+# ------------------------------------------------------------------ one detail, one entity
+
+
+@pytest.mark.parametrize(("detail", "platform", "state_uuid"), DETAIL_CASES)
+async def test_one_detail_builds_only_its_own_entity(  # noqa: PLR0913 - a fake, its entry and the case
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+    detail: str,
+    platform: Platform,
+    state_uuid: str,
+) -> None:
+    """A block answering every detail ``false`` except one keeps exactly that one entity: each
+    documented detail maps to its own row, no other optional row reads it, and both spellings of
+    the indoor-humidity detail count (§2.8, ``LC-I.F9-5``)."""
+    await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, details={**_DETAILS_FALSE, detail: True}, without=(FLAGGED,)),
+    )
+
+    assert _built_optional(hass) == [(str(platform), state_uuid)]
+
+
+async def test_a_missing_detail_keeps_the_entity(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The owner's rule, the third arm of it: a feature is hidden only when the block *names* its
+    detail and answers ``false``. A ``details`` object that names none — older firmware, blocks
+    the library's parser has no flag for — keeps every entity, exactly the behaviour main ships:
+    silence is not a refusal. The other two arms live beside it here: named ``false`` hides
+    (:func:`test_a_block_that_advertises_no_feature_builds_none_of_them`), named ``true`` keeps
+    (the "Full Handler" of the same test) (§2.8, ``LC-I.F9-5``, owner decision 2026-11-21)."""
+    await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, details={}, without=(QUIET, FLAGGED)),
+    )
+
+    assert _built_optional(hass) == list(FULL_OPTIONAL), "a detail that is not there is no refusal"
+
+
+@pytest.mark.parametrize(
+    ("details", "absent"),
+    [
+        pytest.param(
+            {"hasIndoorHumidity": False},
+            (str(Platform.SENSOR), FULL_HUMIDITY),
+            id="corrected-spelling-answer-false-hides",
+        ),
+        pytest.param(
+            {"hasPresence": False},
+            (str(Platform.BINARY_SENSOR), FULL_PRESENCE),
+            id="spelling-absent-keeps-humidity",
+        ),
+    ],
+)
+async def test_the_corrected_humidity_spelling_counts_as_a_refusal_too(  # noqa: PLR0913 - a fake, its entry and the case
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+    details: Mapping[str, bool],
+    absent: tuple[str, str],
+) -> None:
+    """The refused spelling is the corrected ``hasIndoorHumidity``, not only the misspelling the
+    fixture house usually carries (``LIB ventilation`` §States: "accept the documented misspelling
+    **and** a corrected spelling if one appears"): a block naming only that spelling ``false``
+    loses the humidity sensor, and a block that does not name it at all — here, naming only
+    ``hasPresence`` ``false`` — keeps it."""
+    await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, details=details, without=(QUIET, FLAGGED)),
+    )
+
+    assert _built_optional(hass) == [item for item in FULL_OPTIONAL if item != absent]
+
+
+# ------------------------------------------------------ a feature the block does not report
+
+
+async def test_a_detail_without_its_state_builds_nothing(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The third block names every documented feature and reports two of these states, so it gets
+    exactly those two and no invented id for the rest: the row needs its state *and* its detail
+    ("Flagged Handler"; §2.8's state-uuid rule, ``storage-layout.md`` §3)."""
+    await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(QUIET, FULL)),
+    )
+
+    assert _built_optional(hass) == list(FLAGGED_OPTIONAL)
+
+
+# ---------------------------------------------------------- no-indoor-sensor sentinel
+
+
+async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The owner's decision on the live observation (``LC-I.F9-5``, 2026-11-20): a block with no
+    indoor sensor streams ``-99`` on ``temperatureIndoor``, so that exact value publishes nothing
+    — a block with a sensor streams real readings and keeps showing them, in both directions.
+    "That exact value on that sensor" is pinned too: ``-99.5`` and ``-98`` keep their value on
+    the indoor sensor, and ``-99`` on the outdoor sensor is a reading like any other."""
+    harness = await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FULL, FLAGGED)),
+    )
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is not None
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+
+    harness.push(QUIET_INDOOR, -99.0)
+    harness.push(QUIET_QUALITY, 400.0)  # sentinel on the same socket: -99 has landed behind it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "400.0")
+    assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == STATE_UNKNOWN, "-99 on this sensor is no sensor"
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+
+    harness.push(QUIET_INDOOR, -99.5)
+    harness.push(QUIET_QUALITY, 401.0)  # sentinel on the same socket: -99.5 has landed behind it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "401.0")
+    assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "-99.5", "-99.5 is a reading, not the sentinel"
+
+    harness.push(QUIET_INDOOR, -98.0)
+    harness.push(QUIET_QUALITY, 402.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "402.0")
+    assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "-98.0", "-98 is a reading too"
+
+    harness.push(QUIET_OUTDOOR, -99.0)
+    harness.push(QUIET_QUALITY, 403.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "403.0")
+    assert _value(hass, Platform.SENSOR, QUIET_OUTDOOR) == "-99.0", "-99 on the outdoor sensor is a reading"
+
+
+# ------------------------------------------------- an existing install's stale records
+
+
+def _pre_register(hass: HomeAssistant, entry: MockConfigEntry, platform: Platform, uid: str) -> None:
+    """One registry record of an install that shipped these entities before the gate existed.
+
+    Built straight on the registry before the entry loads, the way an old ``.storage``
+    restore presents them — the same shape the stale sweep of ``foundation.md`` §1.3
+    judges at setup.
+    """
+    if hass.config_entries.async_get_entry(entry.entry_id) is None:
+        entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        str(platform), DOMAIN, uid, config_entry=entry, suggested_object_id=f"pre_{uid[-4:]}"
+    )
+
+
+async def _set_up_with_records(  # noqa: PLR0913 - a fake, its entry and the pre-registered ids
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    document: dict[str, Any],
+    records: tuple[tuple[Platform, str], ...],
+    *,
+    takeover_review: bool = False,
+) -> None:
+    """Load the entry on the two platforms with ``records`` already on the registry."""
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    entry = loxone_entry_factory(harness)
+    for platform, uid in records:
+        _pre_register(hass, entry, platform, uid)
+    if takeover_review:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            f"takeover_review_{entry.entry_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="takeover_review",
+            config_entry_id=entry.entry_id,
+        )
+    await setup_integration(hass, entry, platforms=_PLATFORMS)
+
+
+async def test_a_detail_answered_false_removes_what_an_existing_install_recorded(  # noqa: PLR0913
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The sweep's turn (owner decision on ``LC-I.F9-5``): the gate alone would leave an existing
+    install's records *unavailable* forever, so a row the block answers ``false`` also removes the
+    registry record of this entry at setup — through the unplanned-row sweep (``NOT_WANTED``'s
+    path), labelled with its own reason. The record of a block that names no detail stays, and so
+    does every entity the plan still builds."""
+    await _set_up_with_records(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, details={}, without=(FLAGGED,)),
+        (
+            (Platform.SENSOR, QUIET_HUMIDITY),
+            (Platform.BINARY_SENSOR, QUIET_PRESENCE),
+            (Platform.SENSOR, FULL_HUMIDITY),
+        ),
+    )
+
+    assert _entity_id(hass, Platform.SENSOR, QUIET_HUMIDITY) is None, "named false: the record is gone"
+    assert _entity_id(hass, Platform.BINARY_SENSOR, QUIET_PRESENCE) is None, "the same for the presence card"
+    assert _entity_id(hass, Platform.SENSOR, FULL_HUMIDITY) is not None, "no detail named: the record stays"
+
+
+async def test_a_refused_row_is_planned_as_not_advertised(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The removal rides the existing unplanned-row path, under its own reason: the row applies
+    (the block streams the state) but the block's named detail refuses it, and only
+    ``NOT_WANTED`` and this reason are what the sweep may remove for."""
+    await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FLAGGED,)),
+    )
+
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    reasons = {(str(item.schema.platform), item.unique_id): item.reason for item in entry.runtime_data.plan.unplanned}
+    assert reasons[(str(Platform.SENSOR), QUIET_HUMIDITY)] is Unplanned.NOT_ADVERTISED
+    assert reasons[(str(Platform.BINARY_SENSOR), QUIET_PRESENCE)] is Unplanned.NOT_ADVERTISED
+    assert (str(Platform.SENSOR), QUIET_QUALITY) not in reasons, "a row without a detail is never refused"
+
+
+async def test_an_open_takeover_review_removes_nothing(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """K-17 also covers this sweep: while the entry's ``takeover_review`` issue is open a moved
+    record may be exactly what the owner is comparing — nothing goes until the review is
+    resolved."""
+    await _set_up_with_records(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FLAGGED,)),
+        (
+            (Platform.SENSOR, QUIET_HUMIDITY),
+            (Platform.BINARY_SENSOR, QUIET_PRESENCE),
+        ),
+        takeover_review=True,
+    )
+
+    assert _entity_id(hass, Platform.SENSOR, QUIET_HUMIDITY) is not None, "the review comes first"
+    assert _entity_id(hass, Platform.BINARY_SENSOR, QUIET_PRESENCE) is not None

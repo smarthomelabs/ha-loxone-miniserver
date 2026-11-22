@@ -17,12 +17,18 @@ same raw stamp lands on a different wall clock (the open epoch is library
 ``LC-A.12-5``, never re-derived here). And the current reading is the *first
 entry of the ``actual`` table*: a forecast delivery that arrives after it must
 not move it (§2).
+
+Because the section alone builds nothing (§1, ``LC-B.23-1``), an entity only
+exists once a table has arrived: the tests that want the entity object itself
+push one table first, and a helper asked for the entity or its rows answers
+"nothing yet" instead of failing while a wait is still running.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -42,10 +48,12 @@ from homeassistant.components.weather import (
     DOMAIN as WEATHER_DOMAIN,
 )
 from homeassistant.components.weather.const import DATA_COMPONENT as WEATHER_COMPONENT
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_STATE_REPORTED, STATE_UNKNOWN, Platform
-from homeassistant.core import Event, callback
+from homeassistant.core import Event, State, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_platform import async_get_platforms
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import FAKE_SERIAL
 from tests.helpers import wait_for_connection, wait_until
@@ -54,7 +62,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
-    from homeassistant.core import HomeAssistant, State
+    from homeassistant.core import HomeAssistant
     from pytest_homeassistant.common import MockConfigEntry
     from syrupy.assertion import SnapshotAssertion
     from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory, Loxapp3With, SetupIntegration
@@ -66,6 +74,15 @@ UNRELATED_UUID: Final = P + "b239"  # a weather table on this uuid is not ours (
 
 #: The hub entity's unique id (``weather.md`` §1, ``storage-layout.md`` §3).
 WEATHER_UID: Final = f"{FAKE_SERIAL}-loxone_weather"
+
+#: The fixture house's own ``InfoOnlyAnalog`` ("Outdoor Temperature"): its landing is the delivery
+#: sentinel of the test that waits for a weather table that never comes (§1).
+SENTINEL_UID: Final = P + "3001"
+SENTINEL_STATE: Final = P + "3002"
+
+#: What a weather entity that does not exist yet reports (§1): a state value the platform can
+#: never produce, so a wait keeps polling and an assertion against it fails rather than passes.
+NO_WEATHER_ENTITY: Final = "loxone-no-weather-entity"
 
 #: Raw int32 stamps (epoch unverified, library ``LC-A.12-5``): the tests read no
 #: wall clock out of them, they compare entries to each other and against the
@@ -120,32 +137,70 @@ def _table(uuid: str, *entries: WeatherEntry, stamp: int = STAMP) -> WeatherTabl
     return WeatherTableEntry(uuid=uuid, last_update=weather_entry_time(stamp), forecasts=tuple(entries))
 
 
-async def _set_up(hass: HomeAssistant, entry: MockConfigEntry, setup_integration: SetupIntegration) -> None:
-    await setup_integration(hass, entry, platforms=[Platform.WEATHER])
+async def _set_up(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    *,
+    platforms: list[Platform] | None = None,
+) -> None:
+    await setup_integration(hass, entry, platforms=platforms or [Platform.WEATHER])
+
+
+def _registered_id(hass: HomeAssistant) -> str | None:
+    """The registry's entity id for the weather entity (``None``: it was never created)."""
+    return er.async_get(hass).async_get_entity_id(WEATHER_DOMAIN, DOMAIN, WEATHER_UID)
 
 
 def _entity_id(hass: HomeAssistant) -> str:
-    entity_id = er.async_get(hass).async_get_entity_id(WEATHER_DOMAIN, DOMAIN, WEATHER_UID)
+    entity_id = _registered_id(hass)
     assert entity_id is not None
     return entity_id
 
 
 def _state(hass: HomeAssistant) -> State:
-    state = hass.states.get(_entity_id(hass))
-    assert state is not None
-    return state
+    """The weather entity's state.
+
+    While §1 has not created the entity there is no state to read, so this returns
+    :data:`NO_WEATHER_ENTITY`: a value the weather platform cannot produce, which keeps a
+    ``wait_until`` polling and makes an assertion on it fail instead of pass quietly.
+    """
+    entity_id = _registered_id(hass)
+    state = None if entity_id is None else hass.states.get(entity_id)
+    return State("weather.none", NO_WEATHER_ENTITY) if state is None else state
+
+
+def _condition(hass: HomeAssistant) -> str | None:
+    """The weather entity's state, or ``None`` while no weather entity exists (§1)."""
+    entity_id = _registered_id(hass)
+    state = None if entity_id is None else hass.states.get(entity_id)
+    return None if state is None else state.state
+
+
+def _sentinel(hass: HomeAssistant) -> str | None:
+    """The house sensor's state: proof that everything pushed before it reached the session."""
+    entity_id = er.async_get(hass).async_get_entity_id(str(Platform.SENSOR), DOMAIN, SENTINEL_UID)
+    state = None if entity_id is None else hass.states.get(entity_id)
+    return None if state is None else state.state
 
 
 async def _forecast_rows(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """The offered hourly forecast, through the documented service (keyed per entity)."""
+    """The offered hourly forecast, through the documented service (keyed per entity).
+
+    No rows while §1 has not created the entity: there is nothing to ask, and a wait for
+    rows keeps polling until the table that creates the entity arrives.
+    """
+    entity_id = _registered_id(hass)
+    if entity_id is None:
+        return []
     response: Any = await hass.services.async_call(
         WEATHER_DOMAIN,
         "get_forecasts",
-        {"entity_id": _entity_id(hass), "type": "hourly"},
+        {"entity_id": entity_id, "type": "hourly"},
         blocking=True,
         return_response=True,
     )
-    per_entity: Any = response[_entity_id(hass)]  # the service answers per entity
+    per_entity: Any = response[entity_id]  # the service answers per entity
     raw_rows: Any = per_entity.get("forecast")  # absent/None until the first forecast table
     rows: list[dict[str, Any]] = raw_rows if isinstance(raw_rows, list) else []
     return rows
@@ -180,29 +235,195 @@ async def test_no_weather_section_means_no_entity(  # noqa: PLR0913 - a second f
     assert er.async_get(hass).async_get_entity_id(WEATHER_DOMAIN, DOMAIN, WEATHER_UID) is None
 
 
-async def test_entity_appears_from_the_section_on_the_hub(
+async def test_a_section_without_a_weather_table_builds_no_entity(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
 ) -> None:
-    """One hub-level entity from the section, predicted unique id, enabled; unknown
-    because the snapshot carries no weather data — only pushes do (§1/§2)."""
+    """The owner's case, and the reason the section alone is not enough (§1, ``LC-B.23-1``): the
+    Miniserver carries a ``weatherServer`` section with **no** weather subscription, so no table
+    ever arrives and an entity built from the section would sit *unknown* forever. A weather table
+    on a stream the section does not name is not evidence either."""
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.WEATHER, Platform.SENSOR])
+
+    loxone_harness.push_weather(_table(UNRELATED_UUID, _entry(STAMP, temperature=1.0)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)  # sentinel on the same socket: tables flowed past it
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+
+    assert _registered_id(hass) is None, "no table on the section's streams, so no weather entity (§1)"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == []
+
+
+async def test_the_first_actual_table_adds_the_entity_on_the_hub(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The first table is the evidence that a weather service delivers: it adds the hub-level
+    entity, enabled, with the frozen unique id, and it already carries that table's values (§1/§2)."""
     await _set_up(hass, mock_config_entry, setup_integration)
-    registry = er.async_get(hass)
+    assert _registered_id(hass) is None, "the section alone adds nothing (§1)"
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
+
     entity_id = _entity_id(hass)
-    entry = registry.async_get(entity_id)
-    assert entry is not None
-    assert entry.unique_id == WEATHER_UID
-    assert entry.disabled_by is None
+    registry_entry = er.async_get(hass).async_get(entity_id)
+    assert registry_entry is not None
+    assert registry_entry.unique_id == WEATHER_UID
+    assert registry_entry.disabled_by is None
 
     hub = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, FAKE_SERIAL), mock_config_entry.entry_id)
     assert hub is not None
-    assert entry.device_id == hub.id
+    assert registry_entry.device_id == hub.id
 
-    assert _state(hass).state == STATE_UNKNOWN, "unknown until the first pushed table (§2)"
+    assert _state(hass).attributes["temperature"] == 21.3, "the table that created the entity is not lost"
 
 
-# The ``not serial`` arm of ``extra_entities`` is deliberately untested: an
+async def test_the_first_forecast_table_adds_the_entity_with_the_forecast(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A forecast table is a first weather table too (§1): it adds the entity, whose current
+    conditions stay *unknown* because no ``actual`` table has arrived (§2)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    loxone_harness.push_weather(
+        _table(FORECAST_UUID, _entry(STAMP, temperature=3.0), _entry(STAMP + HOUR, temperature=2.0))
+    )
+    await wait_until(lambda: _condition(hass) == STATE_UNKNOWN)
+
+    rows = await _rows_until(hass, lambda rows: len(rows) == 2)
+    assert [row["temperature"] for row in rows] == [3.0, 2.0]
+
+
+async def test_the_entity_returns_with_the_tables_after_a_restart(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A restart with tables flowing keeps the entity: the registry record restores it at setup
+    (unknown until a table arrives on the new connection), and the first table returns it under
+    the same entity id with its values (§1/§2). Never a duplicate: the restore is the only
+    creation path on this run — one entity on the platform, and no unique-id error logged."""
+    caplog.set_level(logging.ERROR)
+    await _set_up(hass, mock_config_entry, setup_integration)
+    actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
+    loxone_harness.push_weather(actual)
+    await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
+    entity_id = _entity_id(hass)
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    # the entity is back the moment the entry is: the registry record for this entry's serial
+    # exists, so the platform re-adds it at setup, unknown until a table arrives on the new
+    # connection (the old *unavailable* meant the entity object itself was missing)
+    assert _state(hass).state == STATE_UNKNOWN, "the record restores the entity at setup"
+
+    loxone_harness.push_weather(actual)
+    await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
+    assert _entity_id(hass) == entity_id, "the same registry entry, not a second weather entity"
+
+    weather_platforms = [p for p in async_get_platforms(hass, DOMAIN) if p.domain == WEATHER_DOMAIN]
+    assert len(weather_platforms) == 1
+    assert len(weather_platforms[0].entities) == 1, "the restore armed no second creation path"
+    assert [record.getMessage() for record in caplog.records] == [], "no duplicate-add error logged"
+
+
+async def test_a_reload_with_a_registry_record_restores_the_entity_without_a_table(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A reload of an install whose entity the first table once created never waits for the next
+    table (§1): the registry record belongs to this entry (the unique id carries the serial), so
+    the entity comes back at setup, *unknown* — the honest state without values, weather values
+    never ride the state tables (§2) — and never as a second entity. An install that has never
+    seen a table has no record and still gets no entity at all: that is
+    :func:`test_a_section_without_a_weather_table_builds_no_entity`, and the watch it leaves
+    armed stays the only creation path."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
+    loxone_harness.push_weather(actual)
+    await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
+    entity_id = _entity_id(hass)
+
+    await hass.config_entries.async_reload(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert _registered_id(hass) == entity_id, "the record of this entry restores the entity at setup"
+    state = _state(hass)
+    assert state.state == STATE_UNKNOWN, "restored without values: unknown, not unavailable"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == [entity_id], "never a duplicate"
+
+
+async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The watch belongs to the platform, not to the session (§1). ``entry.py`` unloads the
+    platforms before it closes the session and Home Assistant runs the entry's ``async_on_unload``
+    callbacks only after that returns, so a first table in that window used to add an entity to a
+    platform that no longer exists: it stayed in the state machine forever and the next setup then
+    found its unique id taken. Nothing is added once the platform is gone."""
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.WEATHER, Platform.SENSOR])
+    assert _registered_id(hass) is None, "the section alone adds nothing (§1)"
+
+    assert await hass.config_entries.async_unload_platforms(mock_config_entry, [Platform.WEATHER])
+    await hass.async_block_till_done()
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)  # same socket: this table is behind it
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+    for _ in range(3):  # let any add-entities task started by the table run
+        await hass.async_block_till_done()
+
+    assert _registered_id(hass) is None, "a table for a platform that is gone adds no entity"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == []
+
+
+async def test_a_second_table_after_creation_adds_the_entity_only_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The watch stays subscribed after it has added the entity, so its ``added`` latch is what
+    keeps every later table off ``async_add_entities``: a second add of the same unique id makes
+    Home Assistant log *does not generate unique IDs* and ignore the entity — with a weather
+    entity that never recovers its registry entry, one table per reload was one step closer.
+    After a second table the platform still holds exactly one entity and no error was logged."""
+    caplog.set_level(logging.ERROR)
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.WEATHER, Platform.SENSOR])
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
+    entity_id = _entity_id(hass)
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP + 3600, weather_type=1, temperature=18.0)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)  # same socket: the second table is behind it
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+    for _ in range(3):  # let any add-entities task the table started run to its end
+        await hass.async_block_till_done()
+
+    weather_platforms = [p for p in async_get_platforms(hass, DOMAIN) if p.domain == WEATHER_DOMAIN]
+    assert len(weather_platforms) == 1
+    assert len(weather_platforms[0].entities) == 1, "the watch added the entity once, not per table"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == [entity_id]
+    assert [record.getMessage() for record in caplog.records] == [], "no duplicate-add error logged"
+
+
+# The ``not serial`` arm of :func:`async_watch_first_table` is deliberately untested: an
 # empty-probe-serial fake never reaches platform setup at all (the entry stops at
 # ConfigEntryNotReady — "Could not connect to the Miniserver"), so the arm has no
 # externally observable behaviour to pin. It stays as the last guard before an id
@@ -651,6 +872,8 @@ async def test_new_forecast_replaces_the_old_one_and_pushes_listeners(
     listeners through ``async_update_listeners``, or a forecast card keeps stale
     rows forever. The subscription uses the entity's public forecast API."""
     await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=3.0)))
+    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)  # the first table creates it (§1)
     entity = hass.data[WEATHER_COMPONENT].get_entity(_entity_id(hass))
     assert entity is not None
 
@@ -683,6 +906,8 @@ async def test_the_same_forecast_table_twice_pushes_the_listeners_once(
     different table pushed after the duplicate is the barrier: once its rows are
     the last ones received, the duplicate has been processed too."""
     await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=3.0)))
+    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)  # the first table creates it (§1)
     entity = hass.data[WEATHER_COMPONENT].get_entity(_entity_id(hass))
     assert entity is not None
 
@@ -781,15 +1006,15 @@ async def test_unavailable_while_down_and_reading_again_after_the_reconnect(
     — until the Miniserver pushes a table again."""
     await _set_up(hass, mock_config_entry, setup_integration)
     runtime = mock_config_entry.runtime_data
+    actual = _table(ACTUAL_UUID, _entry(STAMP, temperature=21.3))
+    loxone_harness.push_weather(actual)  # the first table is what creates the entity (§1)
+    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
     entity = hass.data[WEATHER_COMPONENT].get_entity(_entity_id(hass))
     assert entity is not None
     received: list[Any] = []
     unsubscribe = entity.async_subscribe_forecast("hourly", received.append)
     try:
-        actual = _table(ACTUAL_UUID, _entry(STAMP, temperature=21.3))
-        loxone_harness.push_weather(actual)
         loxone_harness.push_weather(_table(FORECAST_UUID, _entry(STAMP, temperature=10.0)))
-        await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
         await wait_until(lambda: bool(received) and bool(received[-1]))
 
         loxone_harness.inject(Fault.DROP_TCP)

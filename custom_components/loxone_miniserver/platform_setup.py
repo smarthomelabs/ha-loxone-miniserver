@@ -72,8 +72,11 @@ class Unplanned(StrEnum):
 
     #: The spec never builds it through this row (``ControlSchema.exclude``, a controller's master).
     EXCLUDED = "excluded"
-    #: The entry's options switched it off (``ControlSchema.wanted``) — the only reason the sweep acts on.
+    #: The entry's options switched it off (``ControlSchema.wanted``).
     NOT_WANTED = "not_wanted"
+    #: The control's own named capability detail answers ``false`` (the ventilation ``has*``
+    #: details, ``LC-I.F9-5``) — the second reason the sweep acts, gated on the takeover review.
+    NOT_ADVERTISED = "not_advertised"
     #: A writing row on a control the structure marks read-only.
     READ_ONLY = "read_only"
     #: The duplicate-uuid hook refused the id (C.4).
@@ -113,7 +116,7 @@ class EntryPlan:
         unplanned: The rows that apply to a control but build nothing on this
             entry, each with its :class:`Unplanned` reason. The sweep
             (:func:`async_remove_unplanned`) acts only on
-            :attr:`Unplanned.NOT_WANTED`.
+            :attr:`Unplanned.NOT_WANTED` and :attr:`Unplanned.NOT_ADVERTISED`.
         unmatched: Every visualised control no row applies to (B.26's input;
             :func:`.registry.unmatched_controls`, same rule).
     """
@@ -201,7 +204,7 @@ def _plan(  # noqa: PLR0913 - the planner's inputs, keyword-only beyond the firs
     return EntryPlan(tuple(planned), tuple(unplanned), tuple(unmatched))
 
 
-def _unplanned_reason(
+def _unplanned_reason(  # noqa: PLR0911 - one return per Unplanned reason, the enum is the point
     item: PlannedEntity,
     parent: Control | None,
     options: Mapping[str, Any],
@@ -217,6 +220,10 @@ def _unplanned_reason(
         # The selective-import option (WP-B.26, D18): an entry option switched it
         # off, so the sweep below removes the entities and emptied devices.
         return Unplanned.NOT_WANTED
+    if item.schema.refused_by(item.control):
+        # The control's own named capability detail answers false (the ventilation has*
+        # details, LC-I.F9-5): the block refuses the feature on itself.
+        return Unplanned.NOT_ADVERTISED
     if item.schema.description.writes and not is_writable(item.control, UNLOCKED):
         return Unplanned.READ_ONLY
     refused = (
@@ -239,37 +246,45 @@ def device_controls(planned: Iterable[PlannedEntity]) -> list[Control]:
 
 @callback
 def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: EntryPlan) -> None:
-    """Remove the registry entries of rows an entry option switched off, then their emptied devices.
+    """Remove the registry entries of rows not built on this entry, then their emptied devices.
 
     The stale-devices pattern for an entry option turned off (``foundation.md``
     §1.3 covers controls gone from the structure; WP-B.25 owns that sweep).
-    Only :attr:`Unplanned.NOT_WANTED` rows are judged — never an excluded row,
-    a read-only control or a refused id: those are structural or another
-    entry's, and a takeover may have moved such an entry here before its
-    review (K-17, ``foundation.md`` §1.3). An entity goes when its (platform,
-    unique id) is such a row's and no planned row's; a device goes when it is
-    such a row's device control, no planned entity rides it, and it carries no
-    entity at all, disabled ones included (``remove_config_entry_id``: the
-    device belongs to this entry alone). An entity or device made by any other
-    path is never touched.
+    Two reasons are judged: :attr:`Unplanned.NOT_WANTED` (the entry's options)
+    and :attr:`Unplanned.NOT_ADVERTISED` (the control's own named detail answers
+    ``false``, ``LC-I.F9-5``) — never an excluded row, a read-only control or a
+    refused id: those are structural or another entry's, and a takeover may have
+    moved such an entry here before its review (K-17, ``foundation.md`` §1.3).
+    An entity goes when its (platform, unique id) is such a row's and no planned
+    row's; a device goes when it is such a row's device control, no planned
+    entity rides it, and it carries no entity at all, disabled ones included
+    (``remove_config_entry_id``: the device belongs to this entry alone). An
+    entity or device made by any other path is never touched.
 
     While the entry's takeover review is unresolved the sweep skips the entry
     entirely — the same shared gate as :func:`.stale.async_remove_stale`,
     because an *adopted* record of an option-disabled row is the owner's
     history, not an integration leftover: it reaches the review as
     ``option_disabled`` and only the closed review lets it be removed
-    (review 1; the order is adopt → review → cleanup).
+    (review 1; the order is adopt → review → cleanup). The detail-refused rows
+    wait for that same gate: a moved record may be exactly what the owner is
+    comparing.
     """
     if takeover_review_open(hass, entry):
         return
     switched_off = [item for item in plan.unplanned if item.reason is Unplanned.NOT_WANTED]
-    drop = plan.option_disabled_keys()
+    refused = [item for item in plan.unplanned if item.reason is Unplanned.NOT_ADVERTISED]
+    planned = {item.registry_key for item in plan.entities}
+    # option_disabled_keys() stays NOT_WANTED-only: the takeover's report labels the records
+    # among its keys ``option_disabled``, and a detail-refused row is no option's doing.
+    drop = plan.option_disabled_keys() | ({item.registry_key for item in refused} - planned)
+    removable = [*switched_off, *refused]
     entities = er.async_get(hass)
     for registered in er.async_entries_for_config_entry(entities, entry.entry_id):
         if registered.platform == DOMAIN and (registered.domain, registered.unique_id) in drop:
             entities.async_remove(registered.entity_id)
     kept = {control.uuid_action for control in plan.device_controls()}
-    emptied = {item.device_control.uuid_action for item in switched_off} - kept
+    emptied = {item.device_control.uuid_action for item in removable} - kept
     devices = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
         if not any(domain == DOMAIN and value in emptied for domain, value in device.identifiers):

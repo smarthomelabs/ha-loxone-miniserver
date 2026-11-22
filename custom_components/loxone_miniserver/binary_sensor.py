@@ -346,6 +346,23 @@ def _has_state(name: str) -> Callable[[Control], bool]:
     return lambda control: bool(control.states.get(name))
 
 
+def _refuses_presence(control: Control) -> bool:
+    """Refuse the presence card only when the block *names* ``hasPresence`` and answers ``false``.
+
+    ``LIB ventilation`` §States lists ``hasPresence`` among the block's capability details, and
+    the library's parse answers it (:attr:`~aioloxone.controls.climate.Ventilation.typed_details`
+    → :attr:`~aioloxone.controls.climate.VentilationDetails.has_presence`). The owner's rule
+    (``LC-I.F9-5``, owner decision 2026-11-21): the card is dropped only when the block's
+    ``details`` *name* ``hasPresence`` and answer ``false`` — the always-off card the live check
+    reported from the owner's house on 2026-11-20. A block that does not name the detail keeps
+    the card: silence is not a refusal, and that is what legacy and main ship. A refusing row
+    still applies (:class:`~.registry.ControlSchema.refused`), so an existing install's record
+    for the card is removed at setup under the row's own reason.
+    """
+    ventilation = cast("Ventilation", control)
+    return "hasPresence" in ventilation.details and not ventilation.typed_details.has_presence
+
+
 def _presence_state_id(control: Control) -> str:
     """Return the ventilation block's ``presence`` **state uuid** (``storage-layout.md`` §3, frozen)."""
     return unique_ids.state(control.states[_PRESENCE])
@@ -593,7 +610,8 @@ SMOKE_ALARM: Final = LoxoneBinarySensorDescription(
     attrs_fn=_digital_sub_label("smoke", _alarm_causes, _alarm_attributes),
 )
 
-#: ``binary_sensor.md`` §1: the ventilation block's presence **input**, next to the fan entity.
+#: ``binary_sensor.md`` §1: the ventilation block's presence **input**, next to the fan entity,
+#: only for a block whose ``hasPresence`` detail says it has that input (§2, ``LC-I.F9-5``).
 VENTILATION_PRESENCE: Final = LoxoneBinarySensorDescription(
     key="ventilation_presence",
     translation_key="presence",
@@ -671,6 +689,7 @@ _OWN: tuple[ControlSchema, ...] = (
         description=VENTILATION_PRESENCE,
         entity_cls=LoxoneBinarySensor,
         predicate=_has_state(_PRESENCE),
+        refused=_refuses_presence,
     ),
 )
 

@@ -224,8 +224,10 @@ def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
 def _extras_signature(structure: Structure) -> tuple[bool, bool, frozenset[str], frozenset[str]]:
     """Return what the platform extras of ``structure`` depend on beyond controls and plan rows (review r2-1).
 
-    The full list, from every platform's setup: ``weather.extra_entities``
-    builds its one weather entity from the ``weatherServer`` section;
+    The full list, from every platform's setup: ``weather`` arms its weather-entity
+    watch from the ``weatherServer`` section (the entity itself waits for the first
+    weather table — ``weather.md`` §1), so the section still decides what the
+    platform can build;
     ``sensor.extra_entities`` and ``event.extra_entities`` build the hub
     notification sensor and event from the ``notifications`` global state,
     and the message-centre sensors from the ``MessageCenter`` blocks;

@@ -872,6 +872,36 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- The ventilation cards follow the block's own features (WP-LF.2, `LC-I.F9-5`).
+  A `Ventilation` block whose details answer a feature as `false` no longer gets
+  the card for it: the presence input, the indoor humidity reading, the humidity
+  limit and the four presence/absence limit readings are dropped only when the
+  block's `details` name `hasPresence`, `hasIndorHumidity` (the corrected spelling
+  counts as well), `hasHumidityMax`, `hasPresenceMin/Max` or `hasAbsenceMin/Max`
+  and answer it `false` — the detail list the library's ventilation spec gives,
+  the value its parser answers. A block that does not name the detail keeps the
+  card: silence is not a refusal, and that is what the legacy integration and
+  main ship. On a block that reports them absent, as in the live check, the
+  always-off presence card, the 0 % humidity card and the 0 % limit cards are
+  gone, and an existing install's registry records for those refused rows are
+  removed at the next setup — this entry's records only, and never while the
+  entry's takeover review is open. The air-quality reading and its limit keep their old
+  rule: no spec line and no library detail names a flag for them, so none was
+  invented. `-99` on `temperatureIndoor` — the value the live check saw from a block
+  with no indoor sensor — publishes no reading; that exact number on any other state
+  stays the number the block streams.
+
+- The weather entity waits for the first weather table (WP-LF.2, `LC-B.23-1`).
+  A Miniserver can carry the weather-service setting with no weather
+  subscription behind it, and the entity built from that setting alone sat
+  *unknown* forever with no way to tell "no subscription" from "broken
+  integration". The entity now appears when the Miniserver's first
+  current-conditions or forecast table arrives, already carrying that table. An install
+  whose entity a table once created gets it back at setup after a restart or reload —
+  *unknown* until the first table on the new connection, never *unavailable* and never
+  a duplicate; only an install that has never seen a table waits for one. A Miniserver
+  whose configuration has no weather service at all still gets no weather entity.
+
 - The intercom camera needs the `aioloxone` parser fix merged on library
   `main` at b7215eb: `parse_secured_details` refused the read-only mapping
   `secured_details()` returns, so no consumer could ever parse a real reply;
