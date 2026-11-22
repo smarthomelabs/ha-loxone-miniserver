@@ -27,6 +27,7 @@ from custom_components.loxone_miniserver import (
     light,
     media_player,
     number,
+    scene,
     select,
     sensor,
     switch,
@@ -222,3 +223,4 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(media_player, "SCHEMAS", ())  # WP-B.21's audio-zone row stays out too
     monkeypatch.setattr(camera, "SCHEMAS", ())  # WP-B.22's intercom-camera rows stay out too
     monkeypatch.setattr(weather, "SCHEMAS", ())  # WP-B.23's weather row is hub-level, never a registry row
+    monkeypatch.setattr(scene, "SCHEMAS", ())  # WP-B.7's scene rows stay out too

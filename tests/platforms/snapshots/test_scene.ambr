@@ -1,0 +1,276 @@
+# serializer version: 1
+# name: test_every_scene_entity[scene.living_room_kitchen_all_off-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e701')]>,
+    'disabled_by': None,
+    'domain': 'scene',
+    'entity_category': None,
+    'entity_id': 'scene.living_room_kitchen_all_off',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'All off',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'All off',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e701-778',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_kitchen_all_off-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen All off',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000e701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'scene.living_room_kitchen_all_off',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_kitchen_bright-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e701')]>,
+    'disabled_by': None,
+    'domain': 'scene',
+    'entity_category': None,
+    'entity_id': 'scene.living_room_kitchen_bright',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Bright',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Bright',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e701-777',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_kitchen_bright-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Bright',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000e701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'scene.living_room_kitchen_bright',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_kitchen_cosy-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e701')]>,
+    'disabled_by': None,
+    'domain': 'scene',
+    'entity_category': None,
+    'entity_id': 'scene.living_room_kitchen_cosy',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Cosy',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Cosy',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e701-3',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_kitchen_cosy-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Cosy',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000e701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'scene.living_room_kitchen_cosy',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_kitchen_off-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e701')]>,
+    'disabled_by': None,
+    'domain': 'scene',
+    'entity_category': None,
+    'entity_id': 'scene.living_room_kitchen_off',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Off',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Off',
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e701-0',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_kitchen_off-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'LightControllerV2',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Off',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000e701',
+    }),
+    'context': <ANY>,
+    'entity_id': 'scene.living_room_kitchen_off',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_movie_scene-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('loxone_miniserver', '00000000-0000-0000-000000000000e731')]>,
+    'disabled_by': None,
+    'domain': 'scene',
+    'entity_category': None,
+    'entity_id': 'scene.living_room_movie_scene',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': None,
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': None,
+    'platform': 'loxone_miniserver',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': None,
+    'unique_id': '00000000-0000-0000-000000000000e731-scene',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_every_scene_entity[scene.living_room_movie_scene-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'category': 'Lighting',
+      'device_type': 'Pushbutton',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Movie Scene',
+      'locked': False,
+      'room': 'Living Room',
+      'uuid': '00000000-0000-0000-000000000000e731',
+    }),
+    'context': <ANY>,
+    'entity_id': 'scene.living_room_movie_scene',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---

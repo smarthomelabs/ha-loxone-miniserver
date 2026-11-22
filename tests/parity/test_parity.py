@@ -10,7 +10,6 @@ from __future__ import annotations
 import dataclasses
 import importlib
 import importlib.util
-import shutil
 import subprocess
 import sys
 from typing import TYPE_CHECKING, Any
@@ -90,9 +89,11 @@ async def test_the_scaffold_catches_a_produced_but_pending_id(
 
     WP-B.14 delivered every switch record and deleted ``pending/switch.txt``; the
     dummy row replaces the production switch rows, so the test restores the
-    switch records as pending in a copy of the lists.
+    switch records as pending in a seeded copy of the lists. WP-B.7 delivered
+    the last pending list, so the seed starts from an empty directory: the
+    scaffold must not need a pending file to exist in the tree.
     """
-    shutil.copytree(checks.PENDING, tmp_path / "pending")
+    (tmp_path / "pending").mkdir()
     switch_ids = sorted(record["unique_id"] for record in checks.records() if record["domain"] == "switch")
     (tmp_path / "pending" / "switch.txt").write_text("\n".join(switch_ids) + "\n", encoding="utf-8")
     monkeypatch.setattr(checks, "PENDING", tmp_path / "pending")
