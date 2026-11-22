@@ -52,7 +52,7 @@ QUIET_HUMIDITY, QUIET_HUMIDITY_MAX = P + "e204", P + "e205"
 QUIET_PRESENCE_MIN, QUIET_PRESENCE_MAX = P + "e208", P + "e209"
 QUIET_ABSENCE_MIN, QUIET_ABSENCE_MAX = P + "e20a", P + "e20b"
 QUIET_PRESENCE, QUIET_INDOOR = P + "e20e", P + "e202"
-QUIET_QUALITY, QUIET_QUALITY_MAX = P + "e206", P + "e207"
+QUIET_OUTDOOR, QUIET_QUALITY, QUIET_QUALITY_MAX = P + "e203", P + "e206", P + "e207"
 
 FULL_HUMIDITY, FULL_HUMIDITY_MAX = P + "e214", P + "e215"
 FULL_PRESENCE_MIN, FULL_PRESENCE_MAX = P + "e218", P + "e219"
@@ -322,7 +322,9 @@ async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noq
 ) -> None:
     """The owner's decision on the live observation (``LC-I.F9-5``, 2026-11-20): a block with no
     indoor sensor streams ``-99`` on ``temperatureIndoor``, so that exact value publishes nothing
-    — a block with a sensor streams real readings and keeps showing them, in both directions."""
+    — a block with a sensor streams real readings and keeps showing them, in both directions.
+    "That exact value on that sensor" is pinned too: ``-99.5`` and ``-98`` keep their value on
+    the indoor sensor, and ``-99`` on the outdoor sensor is a reading like any other."""
     harness = await _set_up(
         hass,
         loxone_harness_factory,
@@ -343,6 +345,21 @@ async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noq
 
     harness.push(QUIET_INDOOR, 21.5)
     await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+
+    harness.push(QUIET_INDOOR, -99.5)
+    harness.push(QUIET_QUALITY, 401.0)  # sentinel on the same socket: -99.5 has landed behind it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "401.0")
+    assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "-99.5", "-99.5 is a reading, not the sentinel"
+
+    harness.push(QUIET_INDOOR, -98.0)
+    harness.push(QUIET_QUALITY, 402.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "402.0")
+    assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "-98.0", "-98 is a reading too"
+
+    harness.push(QUIET_OUTDOOR, -99.0)
+    harness.push(QUIET_QUALITY, 403.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "403.0")
+    assert _value(hass, Platform.SENSOR, QUIET_OUTDOOR) == "-99.0", "-99 on the outdoor sensor is a reading"
 
 
 # ------------------------------------------------- an existing install's stale records
