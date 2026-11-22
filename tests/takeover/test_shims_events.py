@@ -34,6 +34,7 @@ from custom_components.loxone_miniserver.takeover.shims import (
     LEGACY_EVENT_STATE,
     MIGRATION_URL,
     TAKEOVER_KEY_HA_VERSION,
+    _value_streams,
     async_remove_legacy_event_bridge,
 )
 from homeassistant import const as ha_const
@@ -50,6 +51,7 @@ from tests.takeover.shims_helpers import (  # noqa: F401 - loxone_fake_config re
     DEVICE_STATE,
     HISTORY_DATE,
     KEYPAD,
+    LAST_CODE,
     LAST_USER,
     LEGACY_ID,
     TEST_CODE,
@@ -300,6 +302,34 @@ async def test_loxone_send_secured_with_a_wrong_code_sends_nothing_and_reaches_t
     assert "loxone_send_secured command for uuid" in caplog.text
     assert "rejected the visualisation password" in caplog.text  # translated, and no credential
     assert "wrong-code-ab13" not in caplog.text
+
+
+async def test_an_upper_case_credential_uuid_is_dropped_before_subscription(  # noqa: PLR0913 - the fixture set of one custom-document test
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxapp3_with: Loxapp3With,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The SR-7.1 index is lower-cased by the library; a structure file may not be (review L2, probe P9).
+
+    The drop-before-subscription guarantee must not rest on the structure
+    file's spelling: the credential uuid is excluded whatever case it
+    arrives in, exactly as ``sensor.py`` compares it.
+    """
+    document = shim_document(loxapp3_with)
+    document["controls"][KEYPAD]["states"]["lastcode"] = LAST_CODE.upper()
+    config = loxone_fake_config_factory(document, states=initial_states(document), visu_code=TEST_CODE)
+    harness = await loxone_harness_factory(config)
+    entry = await set_up(hass, harness, loxone_entry_factory, setup_integration)
+    streams = _value_streams(entry.runtime_data.structure)
+    assert LAST_CODE.upper() not in streams  # P9: the shim subscribed the upper-case state
+    assert LAST_CODE.lower() not in streams
+    events = capture(hass, LEGACY_EVENT_STATE)
+    harness.push(LAST_CODE.upper(), "0123456789abcdef")
+    await silent(hass)
+    assert events == []  # nothing on the bus in any case either (rule 2)
 
 
 async def test_the_compat_events_stay_silent_while_a_legacy_entry_is_loaded(

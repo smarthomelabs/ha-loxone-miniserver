@@ -672,12 +672,17 @@ def _value_streams(structure: Structure) -> list[str]:
 
     The one credential list is the library's SR-7.1 index — this filter
     consults it and carries no names of its own (``foundation.md`` §10: one
-    list, and the shim may not lean on a shorter one).
+    list, and the shim may not lean on a shorter one). The index is
+    lower-cased, a structure file may not be, so the comparison is made
+    case-insensitive exactly as ``sensor.py`` does (review L2, probe P9):
+    the guarantee is that a credential state is never subscribed **in any
+    spelling**.
     """
     uuids: set[str] = set(structure.global_states.states.values())
     for control in structure.all_controls.values():
         uuids.update(control.states.values())
-    return sorted(uuids - set(structure.index.credential_state_uuids))
+    credentials = set(structure.index.credential_state_uuids)
+    return sorted(uuid for uuid in uuids if uuid.lower() not in credentials)
 
 
 async def async_setup_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
