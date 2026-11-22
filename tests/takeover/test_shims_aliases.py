@@ -14,7 +14,7 @@ import pytest
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT
 from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from custom_components.loxone_miniserver.takeover.shims import async_remove_legacy_aliases
-from homeassistant.config_entries import ConfigEntryState, UnknownEntry
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState, UnknownEntry
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import Context, Event, HomeAssistant, ServiceCall
 from homeassistant.helpers import area_registry as ar
@@ -65,9 +65,9 @@ async def set_up(
     return entry
 
 
-def add_legacy_entry(hass: HomeAssistant) -> MockConfigEntry:
+def add_legacy_entry(hass: HomeAssistant, *, disabled_by: ConfigEntryDisabler | None = None) -> MockConfigEntry:
     """A ``loxone``-domain config entry, added but not set up (that domain has no code here)."""
-    legacy = MockConfigEntry(domain="loxone", entry_id="legacy-live", title="PyLoxone")
+    legacy = MockConfigEntry(domain="loxone", entry_id="legacy-live", title="PyLoxone", disabled_by=disabled_by)
     legacy.add_to_hass(hass)
     return legacy
 
@@ -125,21 +125,54 @@ async def test_no_alias_while_a_loxone_entry_is_loaded(
     assert "loxone" not in hass.services.async_services()
 
 
-async def test_alias_registered_at_startup_for_a_disabled_legacy_entry(
+async def test_no_alias_for_a_fresh_entry_beside_a_disabled_legacy_entry(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
     loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
 ) -> None:
-    """A ``loxone`` entry that exists but does not run is the taken-over state: the names are ours (§1)."""
+    """Owner decision (review round 1): a fresh entry beside a disabled legacy entry gets none."""
     entry = loxone_entry_factory(loxone_harness)
     await setup_integration(hass, entry, platforms=[Platform.COVER])
     assert "loxone" not in hass.services.async_services()
-    add_legacy_entry(hass)
+    add_legacy_entry(hass, disabled_by=ConfigEntryDisabler.USER)
     await fire_started(hass)
-    registered = set(hass.services.async_services().get("loxone", set()))
-    assert registered >= SPEC_ALIASES
+    assert "loxone" not in hass.services.async_services()
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_no_alias_while_a_legacy_entry_is_enabled_but_not_loaded(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The startup race (review H1): an enabled, not-yet-loaded legacy entry owns its namespace."""
+    add_legacy_entry(hass)  # enabled (disabled_by is None), NOT_LOADED: our setup can win the race today
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    await fire_started(hass)
+    assert "loxone" not in hass.services.async_services()
+
+
+async def test_removal_leaves_a_foreign_handler_in_place(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The reclaim removes only a service whose handler is still ours (review H1, R8 §2.5 step 1)."""
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    seen: list[ServiceCall] = []
+
+    async def foreign(call: ServiceCall) -> None:  # the legacy integration took its own name back
+        seen.append(call)
+
+    hass.services.async_register("loxone", "event_websocket_command", foreign)
+    async_remove_legacy_aliases(hass)
+    assert hass.services.has_service("loxone", "event_websocket_command")
+    assert not hass.services.has_service("loxone", "sync_areas")  # ours are gone
+    await hass.services.async_call("loxone", "event_websocket_command", {}, blocking=True)
+    assert len(seen) == 1  # and the survivor is the foreign handler, not a ghost of ours
 
 
 async def test_alias_reaches_the_fake_miniserver_as_the_right_io_command(

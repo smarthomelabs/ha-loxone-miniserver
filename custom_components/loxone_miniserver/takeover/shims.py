@@ -13,11 +13,13 @@ aliases by :func:`async_remove_legacy_aliases` (the rollback's first step, R8
 Three surfaces, three gates:
 
 * **Service aliases** (``services-and-events.md`` §1): ``loxone.<name>``
-  forwarding to the new actions, registered only while **no ``loxone`` entry
-  is loaded** and the service name is **free** (``hass.services.has_service``)
-  — the collision guard the legacy integration's own ``has_service`` check
-  existed for. The alias table is B.28's :data:`~.services.LEGACY_SERVICE_MAP`
-  and its field renames; this module registers from it and owns no second
+  forwarding to the new actions, registered only while a taken-over entry
+  exists and **no ``loxone`` entry could claim its own namespace** — none
+  loaded, none enabled-and-about-to-load (the startup race, review H1) — and
+  per name while the name is **free** (``hass.services.has_service``); the
+  reclaim removes only names whose handler is still ours. The alias table is
+  B.28's :data:`~.services.LEGACY_SERVICE_MAP` and its field renames; this
+  module registers from it and owns no second
   copy. The forwarder calls the target with ``blocking=True`` and the
   caller's ``context`` (R8 §4.1).
 * **Legacy events** (``services-and-events.md`` §2, E-25): the same event
@@ -93,7 +95,7 @@ from . import TAKEOVER_DATA_KEY, TAKEOVER_KEY_LEGACY_ENTRY_ID
 from .legacy import LEGACY_DOMAIN
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from aioloxone import Snapshot, StateValue
     from aioloxone.structure import Structure
@@ -147,9 +149,10 @@ _NFC_HISTORY_DATE_STATE: Final = "historyDate"
 
 # ----------------------------------------------------------------------- tracked state
 
-#: The aliases this module registered, so :func:`async_remove_legacy_aliases`
-#: removes only what it owns.
-LEGACY_ALIASES: HassKey[set[str]] = HassKey(f"{DOMAIN}_legacy_aliases")
+#: The aliases this module registered, name to the very handler it registered,
+#: so :func:`async_remove_legacy_aliases` removes only what it still owns —
+#: a name a legacy integration took back survives (review H1).
+LEGACY_ALIASES: HassKey[dict[str, Callable[[ServiceCall], Any]]] = HassKey(f"{DOMAIN}_legacy_aliases")
 
 #: The running per-entry legacy event bridges, keyed by entry id.
 LEGACY_BRIDGES: HassKey[dict[str, LegacyEventBridge]] = HassKey(f"{DOMAIN}_legacy_bridges")
@@ -361,49 +364,66 @@ def _build_forwarder(service: str) -> Any:
 
 
 @callback
-def async_register_legacy_aliases(hass: HomeAssistant) -> None:
-    """Register the ``loxone.*`` aliases (called in ``async_setup``, on entry setup and at start).
+def async_reassess_legacy_aliases(hass: HomeAssistant) -> None:
+    """Register or remove the ``loxone.*`` aliases (owner decision, review round 1).
 
-    Registered only when there is a reason (spec §1: a takeover record on one of
-    our entries, or a ``loxone`` config entry exists), skipped **entirely** while
-    a ``loxone`` entry is loaded — the legacy integration owns that namespace
-    when it runs, so a live one always wins and a disabled one (the taken-over
-    state) is ours — and per service while somebody else already registered the
-    name (R8 §4.1's two guards; the config-entry state of a foreign domain
-    cannot be watched, so the re-checks are our own entry setup and
-    ``homeassistant_started``). Idempotent: a re-check adds what became free and
-    never doubles what is registered.
+    Registered only while a reason of the *owner's install* exists — in this
+    commit a takeover record on one of our entries; the ``legacy_compat``
+    half follows with H2 — and never while a ``loxone`` entry could claim
+    its own namespace: **loaded now, or enabled and about to load**. The
+    second half is the startup race (review H1): a merely-not-yet-loaded
+    enabled entry's integration registers its names moments later, and a
+    forwarder of ours parked there would take over its interface — so the
+    "a legacy entry exists" branch of round 1 is gone, and every state that
+    does not qualify now *removes* what we registered (the re-checks at
+    ``homeassistant_started`` and our entry setups run this same function,
+    so an alias set from an earlier, emptier moment does not linger).
+    Idempotent both directions: adds what became free, never doubles, never
+    touches a foreign registration.
     """
-    legacy_entries = hass.config_entries.async_entries(LEGACY_DOMAIN)
-    if any(entry.state is ConfigEntryState.LOADED for entry in legacy_entries):
-        return
+    legacy_owns_namespace = any(
+        entry.state is ConfigEntryState.LOADED or entry.disabled_by is None
+        for entry in hass.config_entries.async_entries(LEGACY_DOMAIN)
+    )
     taken_over = any(
         _takeover_record(cast("LoxoneConfigEntry", entry)) is not None
         for entry in hass.config_entries.async_entries(DOMAIN)
     )
-    if not (taken_over or legacy_entries):
+    if legacy_owns_namespace or not taken_over:
+        async_remove_legacy_aliases(hass)
         return
-    tracked: set[str] = hass.data.setdefault(LEGACY_ALIASES, set())
+    tracked: dict[str, Callable[[ServiceCall], Any]] = hass.data.setdefault(LEGACY_ALIASES, {})
     for service in LEGACY_SERVICE_MAP:
         if service in tracked or hass.services.has_service(LEGACY_DOMAIN, service):
             continue
+        handler = _build_forwarder(service)
         hass.services.async_register(
             LEGACY_DOMAIN,
             service,
-            _build_forwarder(service),
+            handler,
             supports_response=SupportsResponse.OPTIONAL if service == "sync_areas" else SupportsResponse.NONE,
         )
         service_helpers.async_set_service_schema(hass, LEGACY_DOMAIN, service, _ALIAS_DESCRIPTIONS[service])
-        tracked.add(service)
+        tracked[service] = handler
 
 
 @callback
 def async_remove_legacy_aliases(hass: HomeAssistant) -> None:
-    """Remove exactly the aliases this module registered; anything else stays (R8 §2.5 step 1)."""
-    tracked: set[str] = hass.data.setdefault(LEGACY_ALIASES, set())
-    for service in list(tracked):
-        hass.services.async_remove(LEGACY_DOMAIN, service)
-        tracked.discard(service)
+    """Remove exactly the aliases this module registered; anything else stays (R8 §2.5 step 1).
+
+    A name is removed only while the registered handler is still the one this
+    module handed over: if the legacy integration took its name back, that
+    service is *its* interface and this reclaim must leave it running
+    (review H1 — the old tracked-name set deleted whatever answer stood
+    there, including the legacy integration's own).
+    """
+    tracked: dict[str, Callable[[ServiceCall], Any]] = hass.data.setdefault(LEGACY_ALIASES, {})
+    registered = hass.services.async_services_for_domain(LEGACY_DOMAIN)
+    for service, handler in list(tracked.items()):
+        current = registered.get(service)
+        if current is not None and current.job.target is handler:
+            hass.services.async_remove(LEGACY_DOMAIN, service)
+        tracked.pop(service, None)
 
 
 # ------------------------------------------------------------------- the legacy event bridge
