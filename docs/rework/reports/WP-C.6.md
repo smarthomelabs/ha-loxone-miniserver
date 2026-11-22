@@ -187,7 +187,7 @@ $ uv run --frozen prek run --all-files
                                             # agent files/protected files/aioloxone ref/guard parity
 
 $ scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q
-OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/C.6/aioloxone at a6c021f2a6afff9303f864f77782b7f6ca0bf959 == /Users/alexandergeeraerts/github/aioloxone@main
+OK: aioloxone resolves to ~/github/wt/C.6/aioloxone at a6c021f2a6afff9303f864f77782b7f6ca0bf959 == ~/github/aioloxone@main
 472 snapshots passed.
 1889 passed, 9 skipped, 8 warnings in 377.23s (0:06:17)   # the 2026.11.0 floor row
 ```

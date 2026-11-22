@@ -302,7 +302,8 @@ actions:
 
 The legacy `loxone.reload`, `loxone.sync_areas` and `loxone.refresh_token`
 services have **no** new-domain equivalent: reload is Home Assistant's own
-*Reload* on the integration page, area creation happens at setup and is an
+`homeassistant.reload_config_entry` action (the *Reload* on the integration
+page), area creation happens at setup and is an
 option, and the access token refreshes itself. The compatibility aliases that
 keep those old names answering are not shipped yet either — they arrive with
 the takeover's compatibility work; until then a call to an old name reports
@@ -350,7 +351,7 @@ Miniserver → Configure → *Legacy compatibility*). While it is on:
   | `loxone.event_websocket_command` | `loxone_miniserver.send_command` |
   | `loxone.event_secured_websocket_command` | `loxone_miniserver.send_secured_command` |
   | `loxone.enable_sun_automation` / `loxone.disable_sun_automation` / `loxone.quick_shade` | the same-named `loxone_miniserver` actions, or the sun-automation select entity |
-  | `loxone.reload` | the **Reload** button on the integration page (the alias resolves the old entry id while the switch is on) |
+  | `loxone.reload` | Home Assistant's `homeassistant.reload_config_entry` action (or the **Reload** button on the integration page); the alias itself is callable too and resolves the old entry id while the switch is on |
   | `loxone.sync_areas` | the *create areas* option — areas already follow the Loxone rooms on every setup and reload |
   | `loxone.refresh_token` | nothing: the session renews its own token, the alias just answers |
 

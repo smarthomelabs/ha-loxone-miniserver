@@ -1046,7 +1046,7 @@
         "loxone_event_websocket_command": "replace with loxone_miniserver.send_command",
         "loxone_quick_shade": "use loxone_miniserver.quick_shade, or the sun-automation select entity",
         "loxone_refresh_token": "nothing to call any more: the new session refreshes its own token, and the compatibility alias only answers",
-        "loxone_reload": "reload the entry from the integration page",
+        "loxone_reload": "call homeassistant.reload_config_entry, or the Reload button on the integration page",
         "loxone_sync_areas": "rooms become areas automatically; the entry's options say whether to create them",
         "other": "this old service has no new-domain equivalent; re-do the step with the new actions or entities"
       },

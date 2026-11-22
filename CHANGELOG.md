@@ -932,11 +932,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    the new validation: unknown uuid, a uuid living on two Miniservers at once
    (sent to neither), or a malformed value sends nothing and logs why, and the
    visualisation password appears in no log line. Fresh entries never see any
-   of it. The window is timed in releases, not days (K-49): the takeover's
-   Home Assistant release is recorded beside the takeover data (C.6 records it
-   for entries adopted by a build that did not — a C.3 follow-up is proposed),
-   and the first boot past that minor raises the `takeover_shims_deprecated`
-   repair naming `breaks_in_ha_version` and the migration section of the docs.
+   of it. The window is timed in releases, not days (K-49): the adoption
+   records its Home Assistant release beside the takeover data (C.6 backfills
+   it for entries adopted by a build that did not), and the first boot past
+   that minor raises the `takeover_shims_deprecated` repair and the migration
+   section of the docs — the integration never switches the shims off itself
+   and names no Home Assistant version as the break: only a later
+   integration release removes them, and switching the option off closes the
+   repair.
    Alias registration, timing and wording decisions: `docs/decisions/C.6-shims.md`;
    the payload samples still owed by `LC-I.F7-3` and `LC-C.6-1` may correct the
    envelope before the window ever runs on a real house.

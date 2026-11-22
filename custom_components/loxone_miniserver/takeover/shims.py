@@ -378,7 +378,8 @@ def async_reassess_legacy_aliases(hass: HomeAssistant, *, unloading_entry_id: st
     second half is the startup race (review H1): a merely-not-yet-loaded
     enabled entry's integration registers its names moments later, and a
     forwarder of ours parked there would take over its interface — so the
-    "a legacy entry exists" branch of round 1 is gone, and every state that
+    "a legacy entry exists" branch of round 1 (from a quote of §1 this
+    package invented, decision doc §2) is gone, and every state that
     does not qualify now *removes* what we registered (the re-checks at
     ``homeassistant_started`` and our entry setups run this same function,
     so an alias set from an earlier, emptier moment does not linger; the

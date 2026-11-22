@@ -49,7 +49,7 @@
         "loxone_event_websocket_command": "replace with loxone_miniserver.send_command",
         "loxone_event_secured_websocket_command": "replace with loxone_miniserver.send_secured_command; the code is never logged",
         "loxone_sync_areas": "rooms become areas automatically; the entry's options say whether to create them",
-        "loxone_reload": "reload the entry from the integration page",
+        "loxone_reload": "call homeassistant.reload_config_entry, or the Reload button on the integration page",
         "loxone_refresh_token": "nothing to call any more: the new session refreshes its own token, and the compatibility alias only answers",
         "loxone_enable_sun_automation": "use loxone_miniserver.enable_sun_automation, or the sun-automation select entity",
         "loxone_disable_sun_automation": "use loxone_miniserver.disable_sun_automation, or the sun-automation select entity",
