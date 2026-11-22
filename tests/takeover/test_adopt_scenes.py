@@ -14,6 +14,7 @@ record carries.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
@@ -203,6 +204,51 @@ async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_
     assert moved is not None  # the row waits for the review like every other adopted surprise
     assert moved.platform == DOMAIN
     assert gone_id not in entity_sources(hass)  # and no entity serves it
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The review survives restarts; the late line then rebuilds every placeholder (r4 review, finding A).
+
+    ``takeover_review`` is not persistent, so core restores it after a
+    restart inactive and with ``translation_placeholders=None``
+    (``issue_registry.py:527-543``). Merging the new line into what the
+    registry then holds would re-create the repair with ``not_continued``
+    alone - ``findings``, ``dropped_options`` and ``not_moved`` gone, the
+    text rendering with holes. The late line therefore rebuilds all four
+    from the takeover record and the legacy entry, the sources the finish
+    itself wrote, and the review stays as readable as before the restart.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    gone_id = _adopt_scene_record(hass, "legacy-v5", "5", "kitchen_loft")
+
+    await _load(hass, entry)
+
+    issue_key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    fresh = ir.async_get(hass).issues[issue_key]
+    assert fresh.translation_placeholders is not None  # the finish wrote all four
+    # a restart has come and gone: core's restored form, verbatim in shape
+    ir.async_get(hass).issues[issue_key] = dataclasses.replace(fresh, active=False, translation_placeholders=None)
+
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)
+    late = f"{gone_id}: no_plan_row"
+    await wait_until(lambda: late in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED])
+    await flush_registry_cleanup(hass)
+
+    rebuilt = ir.async_get(hass).issues[issue_key]
+    placeholders = rebuilt.translation_placeholders
+    assert placeholders is not None
+    assert set(placeholders) == {"findings", "dropped_options", "not_continued", "not_moved"}
+    # the three the owner must not lose, unchanged from before the restart
+    for key in ("findings", "dropped_options", "not_moved"):
+        assert placeholders[key] == fresh.translation_placeholders[key]
+    assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
 
 
 def _adopt_record(hass: HomeAssistant, legacy_entry_id: str, domain: Platform, unique_id: str, object_id: str) -> str:

@@ -971,25 +971,36 @@ def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, ent
 
     Only a ``done`` takeover with an open review issue is written to —
     otherwise this does nothing and the sweeps keep ownership of the row.
-    Idempotent: every (re)subscribe re-arms the first-list sweep, and a line
-    is listed once. The line format is C.3's own, :func:`_async_finish`'s
-    ``<entity_id>: <reason>``.
+    The review issue is rebuilt from the takeover record and the legacy entry,
+    exactly the sources :func:`_async_finish` wrote it from: the registry's own
+    placeholders cannot be trusted, because core restores this non-persistent
+    issue after a restart with ``translation_placeholders=None`` (WP-B.7
+    review r4, finding A). Idempotent: every (re)subscribe re-arms the
+    first-list sweep, and a line is listed once. The line format is C.3's own,
+    :func:`_async_finish`'s ``<entity_id>: <reason>``.
     """
     record = _takeover_record(entry)
     if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
-        return  # not finished (or never taken over): the report above owns everything
+        # Not finished (or never taken over): the report above owns everything.
+        # Unreachable from the scene path either way — entry.py runs
+        # async_finish_after_platforms before session.start_updates(), so no
+        # list can be reported here before the phase is done (review r4, D).
+        return
     line = f"{entity_id}: {reason}"
     lines = list(record.get(TAKEOVER_KEY_NOT_CONTINUED, ()))
     if line in lines:
         return
     review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
-    issue = ir.async_get(hass).issues.get((DOMAIN, review_id))
-    if issue is None:
+    if (DOMAIN, review_id) not in ir.async_get(hass).issues:
         return  # the review is resolved: the takeover closed and the sweep owns the row again
     lines.append(line)
     _set_phase(hass, entry, {TAKEOVER_KEY_NOT_CONTINUED: lines})
-    _replace_review_issue(
+    legacy_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
+    _create_review_issue(
         hass,
         entry,
-        {**(issue.translation_placeholders or {}), "not_continued": ", ".join(lines)},
+        findings=None,  # C.5's scanner: "unknown" until the real scan ships (FINDINGS_UNKNOWN)
+        dropped_options=_dropped_options(hass.config_entries.async_get_entry(legacy_id)),
+        not_continued=lines,
+        not_moved=[*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])],
     )
