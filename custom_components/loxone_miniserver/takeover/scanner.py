@@ -339,9 +339,15 @@ async def async_count_findings(hass: HomeAssistant) -> int:
 
     Replaces the WP-C.2 stub the confirm step calls as a dry run; the real
     scan always answers, so the "unknown" text of the stub era is retired
-    with ``findings=None`` (WP-C.5 review H2).
+    with ``findings=None`` (WP-C.5 review H2). Only AUTOMATION- and
+    SCRIPT-source findings count: the question on the confirm card is how
+    many configs still call the old integration, so another entry's
+    "not continued" notices and the registry leftovers are not an answer
+    (review L5; a select can never count here either - nothing is taken
+    over yet at confirm time).
     """
-    return len(await async_scan(hass))
+    scan = await async_scan(hass)
+    return sum(finding.source in (FindingSource.AUTOMATION, FindingSource.SCRIPT) for finding in scan)
 
 
 class _ConfigScanner:

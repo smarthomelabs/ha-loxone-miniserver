@@ -37,6 +37,7 @@ from custom_components.loxone_miniserver.takeover.scanner import (
     FindingSource,
     _render_findings,
     _source_file,
+    async_count_findings,
     async_scan,
     async_schedule_review,
     scan_config,
@@ -946,6 +947,28 @@ async def test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is
     rebuilt = ir.async_get(hass).issues[key]
     assert rebuilt.translation_placeholders is not None
     assert rebuilt.translation_placeholders["dropped_options"] == "generate_groups"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_confirm_dry_run_counts_only_automation_and_script_references(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The dry run answers what this takeover strands in configs - not other entries' notices (review L5).
+
+    ``async_count_findings`` fed the whole ``async_scan`` into the count, and
+    the scan names every taken-over entry's "not continued" records and
+    registry leftovers. The confirm card asks how many *automations and
+    scripts* still call the old integration; only AUTOMATION- and
+    SCRIPT-source findings answer that. (A select can never count here
+    either: nothing is taken over yet at confirm time.)
+    """
+    await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    # the fixture house: one "not continued" record, no YAML leftovers, no automations
+    assert V5_NOT_CONTINUED  # the scan names it; the dry-run count must not
+    assert await async_count_findings(hass) == 0
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
