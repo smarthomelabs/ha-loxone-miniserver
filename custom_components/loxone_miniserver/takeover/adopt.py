@@ -792,7 +792,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             # the release the takeover itself ran on (review L4): the K-49
             # compatibility window counts minors from here, whether or not
             # legacy_compat was ever switched on.
-            TAKEOVER_KEY_HA_VERSION: ha_version,
+            TAKEOVER_KEY_HA_VERSION: record.get(TAKEOVER_KEY_HA_VERSION) or ha_version,
             TAKEOVER_KEY_NOT_MOVED: not_moved,
             TAKEOVER_KEY_COLLISIONS: collisions,
             # stored once while the legacy entry is still here: the finish
