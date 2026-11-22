@@ -519,11 +519,13 @@ async def test_a_december_record_rolls_the_year(
     assert [issue.breaks_in_ha_version for issue in issues] == ["2027.1"]
 
 
+@pytest.mark.parametrize("recorded", ["dev-build", "2026.1x.0"])  # no second part, and a non-numeric one
 async def test_a_version_that_cannot_be_read_raises_no_issue(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
     loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
+    recorded: str,
 ) -> None:
     """An unreadable recorded version: no issue — the owner is never told of a window that may have passed."""
     entry = await set_up(
@@ -531,6 +533,6 @@ async def test_a_version_that_cannot_be_read_raises_no_issue(
         loxone_harness,
         loxone_entry_factory,
         setup_integration,
-        record_overrides={TAKEOVER_KEY_HA_VERSION: "dev-build"},
+        record_overrides={TAKEOVER_KEY_HA_VERSION: recorded},
     )
     assert issues_for(hass, entry) == []
