@@ -112,6 +112,11 @@ LEGACY_FIRED_EVENTS: Final = frozenset({"loxone_send", "loxone_send_secured"})
 #: ``entry_id`` is the one key that is not a state uuid (§2, E-25; the open
 #: question stays ``LC-I.F7-3``). [O]
 COMPAT_EVENT_KEY_ENTRY_ID: Final = "entry_id"
+#: The ``loxone_nfc_auth`` payload keys of §2's second table (the reader's
+#: action uuid, its name, the who and the code-change instant). An automation
+#: with an ``loxone_nfc_auth`` trigger reading them reads what the bridge
+#: really replays - no finding (review L3). [O]
+NFC_EVENT_KEYS: Final = frozenset({"uuid", "name", "user", "code_date"})
 
 #: The select entity service whose ``option`` argument carries the value.
 SELECT_OPTION_SERVICE: Final = "select.select_option"
@@ -350,6 +355,7 @@ class _ConfigScanner:
         self._link = link
         self._data_reads: set[tuple[str, str]] = set()
         self._has_loxone_event_trigger = False
+        self._has_nfc_trigger = False
 
     def emit(self, kind: FindingKind, path: str | None, detail: str) -> None:
         """Record one finding of *kind* at *path*."""
@@ -382,11 +388,15 @@ class _ConfigScanner:
         compat bridge replays exactly the `services-and-events.md` §2 keys -
         one state-uuid key and ``entry_id`` - so any other literal key an
         ``loxone_event`` trigger reads never arrives (``LC-I.F7-3`` open).
+        An automation that also holds a ``loxone_nfc_auth`` trigger may read
+        that event's four documented keys as well (review L3).
         """
         if not self._has_loxone_event_trigger:
             return
         for path, key in sorted(self._data_reads):
             if key == COMPAT_EVENT_KEY_ENTRY_ID or _is_state_uuid_key(key):
+                continue
+            if self._has_nfc_trigger and key in NFC_EVENT_KEYS:
                 continue
             self.emit(FindingKind.DATA_KEY, path, key)
 
@@ -423,6 +433,7 @@ class _ConfigScanner:
             if event_type in LEGACY_EVENT_TYPES:
                 self.emit(FindingKind.EVENT_TRIGGER, f"{path}.event_type", event_type)
         self._has_loxone_event_trigger = self._has_loxone_event_trigger or "loxone_event" in event_types
+        self._has_nfc_trigger = self._has_nfc_trigger or "loxone_nfc_auth" in event_types
 
     def _select_option_call(self, node: dict[Any, Any], path: str) -> None:
         fields: dict[str, Any] = {}

@@ -334,6 +334,27 @@ def test_data_key_rule_needs_a_loxone_event_trigger() -> None:
     assert [f for f in scan_config(config) if f.kind is FindingKind.DATA_KEY] == []
 
 
+def test_documented_nfc_payload_keys_are_no_findings_under_an_nfc_trigger() -> None:
+    """``user`` and friends are the documented ``loxone_nfc_auth`` payload (§2): an automation
+    with both legacy triggers reading them is not stranded (review L3)."""
+    config = {
+        "triggers": [
+            {"trigger": "event", "event_type": "loxone_event"},
+            {"trigger": "event", "event_type": "loxone_nfc_auth"},
+        ],
+        "actions": [
+            {
+                "conditions": "{{ trigger.event.data['user'] or trigger.event.data.name or "
+                "trigger.event.data['code_date'] or trigger.event.data.get('uuid') }}"
+            }
+        ],
+    }
+    assert [f for f in scan_config(config) if f.kind is FindingKind.DATA_KEY] == []
+    # the rule itself survives: a key outside both payload tables is still a finding
+    config["actions"][0]["conditions"] = "{{ trigger.event.data['reader_mode'] }}"
+    assert [f.detail for f in scan_config(config) if f.kind is FindingKind.DATA_KEY] == ["reader_mode"]
+
+
 def test_refresh_token_call_records_its_field_names() -> None:
     """``loxone.refresh_token`` becomes a no-op alias; §1 says the scanner records what real calls pass.
 
