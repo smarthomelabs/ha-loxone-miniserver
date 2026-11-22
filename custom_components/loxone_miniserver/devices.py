@@ -309,13 +309,16 @@ async def _async_apply_area_pass(
     record = ((await store.async_load()) or {}).get("applied", {})
     create = entry.options.get(CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS) if create_areas is None else create_areas
     areas_before = len(list(ar.async_get(hass).async_list_areas()))
-    changed = False
-    for device, control in pairs:
-        changed |= _apply_room_area(hass, entry, registry, device, control, record, create_areas=create)
-    if changed:
+    # One count per device the pass moved (review L1, probe P5: round 1 reported
+    # int(changed) — a 1 no matter whether one device or twenty-five moved).
+    moved = sum(
+        _apply_room_area(hass, entry, registry, device, control, record, create_areas=create)
+        for device, control in pairs
+    )
+    if moved:
         await store.async_save({"applied": record})
     areas_after = len(list(ar.async_get(hass).async_list_areas()))
-    return {"devices_moved": int(changed), "areas_created": max(areas_after - areas_before, 0)}
+    return {"devices_moved": moved, "areas_created": max(areas_after - areas_before, 0)}
 
 
 def area_store_key(entry_id: str) -> str:

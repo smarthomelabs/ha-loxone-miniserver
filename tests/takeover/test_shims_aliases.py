@@ -405,9 +405,10 @@ async def test_sync_areas_creates_areas_for_this_run_only(
     )
     assert ar.async_get(hass).async_get_area_by_name(LIVING_ROOM) is not None
     assert response is not None
-    created = response["areas_created"]
-    assert isinstance(created, int)
-    assert created >= 1
+    # Review L1, probe P5: the response must name the real numbers — the fixture
+    # house has 25 room-backed devices and 2 rooms — not the 1 that round 1's
+    # int(changed) reported however many devices moved.
+    assert response == {"devices_moved": 25, "areas_created": 2}
 
 
 async def test_sync_areas_honours_create_areas_false(
