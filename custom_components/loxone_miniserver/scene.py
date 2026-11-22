@@ -375,24 +375,22 @@ class _MoodScenes:
         # list, and an adopted row must never die unseen.
         judged_first = adopt.judge_first_mood_list(self._hass, self._entry, self._control.uuid_action)
         if judged_first or stale.takeover_review_open(self._hass, self._entry):
-            unlisted: list[er.RegistryEntry] = []
             for registered in unbacked:
                 if registered.disabled_by is not None:
                     # C.3's rule for the report, quoted (adopt._async_finish): "an unserved
                     # disabled record is a standing opt-out, not a silent removal - the
                     # review lists surprises" - so the owner's own choice never becomes ours to name.
                     continue
-                if not adopt.report_late_not_continued(
-                    self._hass, self._entry, registered.entity_id, NOT_CONTINUED_NO_PLAN_ROW
-                ):
-                    unlisted.append(registered)
-            # The report declines only the shapes that own the row elsewhere:
-            # a review resolved over a list that was empty (never reopens -
-            # there the plain rule stands and the sweep retires), or a
-            # takeover that has not finished (adoption owns the rows).
-            if unlisted and not stale.takeover_review_open(self._hass, self._entry):
-                for registered in unlisted:
-                    registry.async_remove(registered.entity_id)
+                # The first list is reported whatever became of the review (R3-H1);
+                # a row the report declines (an unfinished takeover) stays where
+                # it is - the adoption's sweeps own it, never this list.
+                adopt.report_late_not_continued(
+                    self._hass,
+                    self._entry,
+                    registered.entity_id,
+                    NOT_CONTINUED_NO_PLAN_ROW,
+                    first_list=judged_first,
+                )
             return
         for registered in unbacked:
             registry.async_remove(registered.entity_id)

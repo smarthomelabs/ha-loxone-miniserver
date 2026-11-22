@@ -991,13 +991,24 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
     return result
 
 
-def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, entity_id: str, reason: str) -> bool:
+def report_late_not_continued(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    entity_id: str,
+    reason: str,
+    *,
+    first_list: bool = False,
+) -> bool:
     """Append one late-found line to the closed report and refresh ``takeover_review``.
 
     Return whether the line **will be listed** (newly appended, or already
     there): ``False`` answers only the two shapes that own the row elsewhere -
-    a takeover that has not finished, and a review the owner resolved with a
-    list that was empty (no accept marker, no issue), which does not reopen.
+    a takeover that has not finished, and (outside a controller's first list
+    after the takeover) a review the owner resolved with a list that was empty
+    (no accept marker, no issue), which does not reopen. ``first_list`` is the
+    controller's first mood list after the takeover: that one is always
+    reported, whatever became of the review (owner decision R2-H1 (a), review
+    R3-H1: a clean takeover's review closes at the first scan, before any list).
     WP-B.7 review r4, finding 1: the report above runs before the first state
     push, so a mood scene the first real list does not back (the installer
     deleted the mood) was hidden from it by the scene platform's answer and
@@ -1031,7 +1042,7 @@ def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, ent
         return True  # listed already: the row is the review's, not the sweep's
     review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
     accepted = record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
-    if (DOMAIN, review_id) not in ir.async_get(hass).issues and not accepted:
+    if (DOMAIN, review_id) not in ir.async_get(hass).issues and not accepted and not first_list:
         return False  # the review is resolved for real: the takeover closed and the sweep owns the row again
     lines.append(line)
     # A standing accept covered the list as it stood; this line was not in it,

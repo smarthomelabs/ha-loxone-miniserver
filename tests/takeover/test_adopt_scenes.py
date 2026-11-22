@@ -36,6 +36,7 @@ from pytest_homeassistant.components.repairs import process_repair_fix_flow, sta
 from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.helpers import wait_until
 from tests.takeover.test_adopt import (
+    INTERCOM_MUTE_ENTITY,
     NOTIFICATIONS_UID,
     V5_NOT_CONTINUED,
     _confirm_takeover,
@@ -370,6 +371,40 @@ async def test_the_first_mood_list_after_a_submit_reports_its_row_and_reopens_th
     assert er.async_get(hass).async_get(gone_id) is None  # retired now that the owner has seen the line
     assert _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED].count(late) == 1  # and still listed exactly once
     assert key not in ir.async_get(hass).issues
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_clean_takeover_whose_review_closed_by_itself_still_reports_the_first_list(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Owner decision R2-H1 (a), review R3-H1: the first list is reported whatever became of the review.
+
+    A clean takeover (nothing "not continued", no findings) loses its review at
+    the first scan without any Submit, so no accept marker exists. The first
+    mood list that then arrives without the adopted ``-5`` mood must still
+    report the row and reopen the review - never delete it unseen.
+    """
+    await boot(legacy_storage)
+    er.async_get(hass).async_remove(INTERCOM_MUTE_ENTITY)  # a clean house: nothing "not continued"
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    gone_id = _adopt_scene_record(hass, "legacy-v5", "5", "kitchen_loft")
+    _adopt_scene_record(hass, "legacy-v5")
+    await _load(hass, entry)
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert key not in ir.async_get(hass).issues  # resolved by itself, no Submit
+    assert _takeover_data(entry).get(TAKEOVER_KEY_REVIEW_CLOSED) is not True
+
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)  # the first list, without 5
+    await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
+    await flush_registry_cleanup(hass)
+    await hass.async_block_till_done()
+
+    assert f"{gone_id}: no_plan_row" in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]
+    assert key in ir.async_get(hass).issues  # the review reopened with the line
+    assert er.async_get(hass).async_get(gone_id) is not None  # nothing deleted unseen
 
 
 def _adopt_record(hass: HomeAssistant, legacy_entry_id: str, domain: Platform, unique_id: str, object_id: str) -> str:
