@@ -265,6 +265,13 @@ async def test_a_broken_reply_is_recorded_as_an_error_row(
     await setup_integration(hass, mock_config_entry)
     await wait_until(lambda: _reads(loxone_harness) == 1)
     await hass.async_block_till_done()
+    # Do not move the clock before the first reply was served and parsed
+    # (review R2-L3): a reply still in flight at the jump takes the read's own
+    # timeout and notes LoxoneTimeoutError where this test asserts the
+    # protocol kind (observed 3 of 3 with a 50 ms reply delay in the fake).
+    await wait_until(
+        lambda: (state := health.health_state(mock_config_entry.entry_id)) is not None and state.sys_info is not None
+    )
 
     loxone_harness.fake.set_sys_info("this is not xml")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
