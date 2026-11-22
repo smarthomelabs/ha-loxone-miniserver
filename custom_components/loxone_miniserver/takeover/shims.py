@@ -87,6 +87,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import service as service_helpers
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -612,6 +613,13 @@ class LegacyEventBridge:
             return
         try:
             command = Command(uuid=control.uuid_action, action=validate_command_value(value))
+        except HomeAssistantError as err:
+            # §2: the value is "validated exactly as §1's raw-command actions are" — this is
+            # B.28's translated ServiceValidationError, refused before the wire (review M1).
+            # A fired event has no caller to raise to, so it lands as the refusal warning.
+            _LOGGER.warning("A %s command for uuid %s was refused: %s", event.event_type, uuid, str(err))
+            return
+        try:
             if code is not None:
                 await self._entry.runtime_data.session.secured_command(command, code)
             else:

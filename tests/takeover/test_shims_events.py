@@ -300,6 +300,25 @@ async def test_loxone_send_secured_with_a_wrong_code_sends_nothing_and_reaches_t
     assert "wrong-code-ab13" not in caplog.text
 
 
+async def test_a_malformed_send_value_is_refused_with_the_translated_error(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Spec §2: the value is validated "exactly as §1's raw-command actions are" — B.28's translated
+    ServiceValidationError lands as a warning, never as an unretrieved task exception (review M1).
+    """
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    hass.bus.async_fire(LEGACY_EVENT_SEND, {"uuid": BLIND, "value": "../x"})
+    await silent(hass)
+    assert writes(loxone_harness) == []
+    assert "was refused" in caplog.text
+    assert "well-formed command path" in caplog.text  # B.28's translated message, unchanged
+    assert "Error doing job" not in caplog.text  # the outcome ac7b56c exists to prevent
+
+
 async def test_loxone_send_commands_a_known_uuid(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
