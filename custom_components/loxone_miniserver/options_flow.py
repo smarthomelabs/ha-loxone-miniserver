@@ -48,6 +48,7 @@ from .const import (
     CONF_FAN_OVERRIDE_DURATION,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     CONF_GENERATE_SCENES,
+    CONF_LEGACY_COMPAT,
     DEFAULT_ALARM_CODE_FORMAT,
     DEFAULT_CLIMATE_AUTO_MODE,
     DEFAULT_CREATE_AREAS,
@@ -58,6 +59,7 @@ from .const import (
     FAN_OVERRIDE_MIN,
 )
 from .selective import control_options, excluded_count, preview, select_options, stored_parts
+from .takeover import TAKEOVER_DATA_KEY
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -66,8 +68,14 @@ if TYPE_CHECKING:
 
 #: The options steps, in menu order (extension point for WP-B.26 and WP-C.6; the
 #: ``import`` step is WP-B.26's, registered per its card — B.4 declared the step and
-#: the ``excluded`` key and hands both over here).
-OPTION_STEPS: list[str] = ["entities", "areas", "import"]
+#: the ``excluded`` key and hands both over here; the ``compat`` step is WP-C.6's,
+#: shown only to entries that carry takeover data).
+OPTION_STEPS: list[str] = ["entities", "areas", "import", "compat"]
+
+#: The WP-C.6 step: the legacy-event switch, unavailable for fresh entries
+#: (``services-and-events.md`` §2 — "Fresh entries never see the option or the
+#: event"), so it is hidden from their menu and aborts if reached anyway.
+OPTION_STEP_COMPAT: Final = "compat"
 
 _DURATION = NumberSelector(
     NumberSelectorConfig(
@@ -108,10 +116,11 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002 - the menu takes no input
         """Open the menu of :data:`OPTION_STEPS`, or the only step when there is one."""
-        if len(OPTION_STEPS) == 1:
-            step: ConfigFlowResult = await getattr(self, f"async_step_{OPTION_STEPS[0]}")()
+        steps = self._visible_steps()
+        if len(steps) == 1:
+            step: ConfigFlowResult = await getattr(self, f"async_step_{steps[0]}")()
             return step
-        return self.async_show_menu(step_id="init", menu_options=list(OPTION_STEPS))
+        return self.async_show_menu(step_id="init", menu_options=steps)
 
     async def async_step_entities(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Which entities the entry creates and how a few of them behave."""
@@ -258,6 +267,36 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
             data_schema=schema,
             description_placeholders={"offered": str(len(options)), "left": str(left)},
         )
+
+    # ------------------------------------------------------------- WP-C.6: legacy compatibility
+
+    async def async_step_compat(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Whether a taken-over entry keeps firing the legacy events (WP-C.6, D11).
+
+        Default **on** (owner decision D11): the switch exists to buy one Home
+        Assistant minor release of automation compatibility and then go away —
+        the step's help text says exactly that (``services-and-events.md`` §2).
+        A fresh entry cannot reach this step (the menu hides it); if a flow
+        opened the step anyway, it aborts rather than offering a switch that
+        does nothing there.
+        """
+        if not self._is_taken_over():
+            return self.async_abort(reason="not_taken_over")
+        if user_input is not None:
+            return self._save({CONF_LEGACY_COMPAT: bool(user_input[CONF_LEGACY_COMPAT])})
+        default = bool(self.config_entry.options.get(CONF_LEGACY_COMPAT, True))
+        schema = probatio.Schema({probatio.Required(CONF_LEGACY_COMPAT, default=default): BooleanSelector()})
+        return self.async_show_form(step_id=OPTION_STEP_COMPAT, data_schema=schema)
+
+    def _is_taken_over(self) -> bool:
+        """Whether this entry carries the takeover record (the only entries compat exists for)."""
+        return isinstance(self.config_entry.data.get(TAKEOVER_DATA_KEY), dict)
+
+    def _visible_steps(self) -> list[str]:
+        """Return the menu steps for this entry: every one but ``compat`` on a fresh entry."""
+        if self._is_taken_over():
+            return list(OPTION_STEPS)
+        return [step for step in OPTION_STEPS if step != OPTION_STEP_COMPAT]
 
     def _structure(self) -> Structure | None:
         """Return the entry's live structure, or ``None`` while the entry is not loaded."""

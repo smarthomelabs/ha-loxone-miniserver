@@ -5,7 +5,8 @@
         "title": "Miniserver options",
         "menu_options": {
           "entities": "Entities",
-          "areas": "Areas"
+          "areas": "Areas",
+          "compat": "Legacy compatibility"
         }
       },
       "entities": {
@@ -35,7 +36,20 @@
         "data_description": {
           "create_areas": "Create a Home Assistant area for a Loxone room that has none. When this is off, devices only join areas that already exist."
         }
+      },
+      "compat": {
+        "title": "Legacy compatibility",
+        "description": "Keep the interface of the old Loxone integration alive for automations this entry took over: the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands. Events never carry NFC codes, tags or other credential states. This switch exists to buy time: it goes away one Home Assistant minor release after the takeover.",
+        "data": {
+          "legacy_compat": "Also fire legacy Loxone events"
+        },
+        "data_description": {
+          "legacy_compat": "Fire loxone_event and loxone_nfc_auth for this Miniserver and honour loxone_send / loxone_send_secured events. Turn it off as soon as your automations use the new entities and actions."
+        }
       }
+    },
+    "abort": {
+      "not_taken_over": "Legacy compatibility options exist only for a configuration taken over from the old Loxone integration."
     }
   },
   "selector": {

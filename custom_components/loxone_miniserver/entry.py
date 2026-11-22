@@ -96,6 +96,7 @@ from .runtime import (
 )
 from .structure_cache import StructureFileStore, async_remove_structure_store
 from .takeover import scanner as takeover_scanner
+from .takeover.shims import async_register_legacy_aliases, async_setup_legacy_event_bridge
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -167,6 +168,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         # WP-C.5: the takeover scan (no-op on a plain entry); its first pass
         # waits for Home Assistant to be started, so no config is read yet.
         await takeover_scanner.async_setup_scanner(hass, entry)
+        # WP-C.6 compat shims last (nothing after them may fail the setup): the
+        # alias re-check covers a foreign `loxone` entry that unloaded since the
+        # last check, and the bridge starts the legacy events / inbound
+        # listeners for a taken-over entry whose option is on.
+        async_register_legacy_aliases(hass)
+        await async_setup_legacy_event_bridge(hass, entry)
     except LoxoneError as err:
         if forwarded:
             # A retry forwards again; platforms left loaded would refuse that.
