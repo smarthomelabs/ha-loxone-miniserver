@@ -282,11 +282,12 @@ async def async_scan(hass: HomeAssistant) -> list[Finding]:
     return [finding for finding in findings if _select_target_is_taken_over(hass, finding)]
 
 
-async def async_count_findings(hass: HomeAssistant) -> int | None:
+async def async_count_findings(hass: HomeAssistant) -> int:
     """Return how many automation and script references a takeover would strand.
 
     Replaces the WP-C.2 stub the confirm step calls as a dry run; the real
-    scan always answers, so ``None`` ("unknown") is no longer produced.
+    scan always answers, so the "unknown" text of the stub era is retired
+    with ``findings=None`` (WP-C.5 review H2).
     """
     return len(await async_scan(hass))
 
@@ -610,11 +611,7 @@ async def async_setup_scanner(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
 
     @callback
     def _rescan(_event: Event | None = None) -> None:
-        entry.async_create_task(
-            hass,
-            _async_apply_review(hass, entry),
-            name=f"{DOMAIN} takeover review {entry.entry_id}",
-        )
+        async_schedule_review(hass, entry)
 
     @callback
     def _at_started(_hass: HomeAssistant) -> None:
@@ -625,6 +622,21 @@ async def async_setup_scanner(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     entry.async_on_unload(start.async_at_started(hass, _at_started))
     entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, _rescan))
     entry.async_on_unload(hass.bus.async_listen(EVENT_SCRIPT_RELOADED, _rescan))
+
+
+def async_schedule_review(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Rebuild this entry's review as an entry task - the one way to ask C.5 for a fresh list.
+
+    From the moment the takeover is ``done`` the scanner owns ``takeover_review``:
+    reloads, restarts and B.7's late "not continued" line all go through here,
+    so the issue never returns as C.3's unfixable placeholder behind the
+    scanner's back (review H2).
+    """
+    entry.async_create_task(
+        hass,
+        _async_apply_review(hass, entry),
+        name=f"{DOMAIN} takeover review {entry.entry_id}",
+    )
 
 
 async def _async_apply_review(

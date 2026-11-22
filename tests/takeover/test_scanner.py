@@ -20,9 +20,11 @@ from aioloxone.testing import MiniserverHarness
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_REVIEW_CLOSED,
     TAKEOVER_PHASE_DONE,
+    adopt,
 )
 from custom_components.loxone_miniserver.takeover.scanner import (
     MAX_LISTED_FINDINGS,
@@ -586,6 +588,71 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
     assert _body(hass, entry) == "none"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_late_not_continued_line_rebuilds_the_real_review(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """B.7's late line goes through the scanner: the review stays fixable, with data and the real list.
+
+    C.5 owns ``takeover_review`` once the takeover is done (review H2): the
+    late path appends its line to the record and schedules the scanner's own
+    rebuild, so ``findings`` never falls back to "unknown" and the Submit
+    button - C.5's ``data`` - survives.
+    """
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    before = _review(hass, entry)
+    assert before.is_fixable
+    assert before.data is not None
+
+    adopt.report_late_not_continued(hass, entry, "scene.probe_mood", "mood_gone")
+    await hass.async_block_till_done()
+
+    after = _review(hass, entry)
+    assert after.is_fixable  # the Submit button survives the late line
+    assert after.data == before.data
+    placeholders = after.translation_placeholders or {}
+    assert placeholders["findings"] == "none"  # the real scan, never "unknown"
+    late = "scene.probe_mood: mood_gone"
+    assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
+    assert late in entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_NOT_CONTINUED]
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_late_not_continued_line_after_submit_reopens_the_review(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+) -> None:
+    """Owner decision (review Q4): a late line after Submit clears the accept and reopens the review.
+
+    The accepted notices alone stay listed as accepted (the review stays
+    closed); a **new** line changes what was accepted, so the writer clears
+    the marker and the scanner reopens the review with the line on it.
+    """
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    result = await process_repair_fix_flow(client, result["flow_id"], {})  # Submit
+    assert result["type"] == "create_entry"
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert key not in ir.async_get(hass).issues
+
+    adopt.report_late_not_continued(hass, entry, "scene.probe_mood", "mood_gone")
+    await hass.async_block_till_done()
+
+    assert key in ir.async_get(hass).issues  # reopened with the new line
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_REVIEW_CLOSED] is not True
+    late = "scene.probe_mood: mood_gone"
+    placeholders = ir.async_get(hass).issues[key].translation_placeholders or {}
+    assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)

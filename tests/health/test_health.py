@@ -75,6 +75,11 @@ async def test_reported_children_grow_frozen_key_sensors(
     """A reported known child grows its frozen-key entity; an unreported or unknown one grows none."""
     await setup_integration(hass, mock_config_entry)
     await wait_until(lambda: _reads(loxone_harness) >= 1)
+    # the reply is a device read (library L.1): its arrival on the socket is not
+    # implied by the request count, so wait for the children it must have grown.
+    await wait_until(
+        lambda: all(_entity_id(hass, key) is not None for key in ("reboot_reason", "watchdog_warnings", "sd_errors"))
+    )
     await hass.async_block_till_done()
     registry = er.async_get(hass)
 
@@ -150,6 +155,9 @@ async def test_a_moving_counter_writes_to_its_sensor(
     """A pass that reports a new value updates the sensor; an unchanged one writes nothing new."""
     await setup_integration(hass, mock_config_entry)
     await wait_until(lambda: _reads(loxone_harness) == 1)
+    # wait for the first reply to be served, not just for its request (L.1 made
+    # ``/jdev/sys/info`` a device read whose answer comes back asynchronously).
+    await wait_until(lambda: _entity_id(hass, "reboot_reason") is not None)
     await hass.async_block_till_done()
     reboot = _sensor_id(hass, "reboot_reason")
 
@@ -263,6 +271,9 @@ async def test_a_broken_reply_is_recorded_as_an_error_row(
     await wait_until(lambda: _reads(loxone_harness) == 2)
 
     state = health.health_state(mock_config_entry.entry_id)
+    # the second reply is parsed when it arrives, not when it was requested
+    # (library L.1 made the read asynchronous): wait for the noted refusal.
+    await wait_until(lambda: bool((state := health.health_state(mock_config_entry.entry_id)) and state.last_errors))
     assert state is not None
     assert state.last_errors, "the pass must note the refusal"
     kind = state.last_errors[-1][1]

@@ -96,11 +96,12 @@ from . import (
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
+    TAKEOVER_KEY_REVIEW_CLOSED,
     TAKEOVER_PHASE_ADOPTED,
     TAKEOVER_PHASE_DONE,
 )
 from .legacy import LEGACY_DOMAIN
-from .scanner import async_count_findings
+from .scanner import async_count_findings, async_schedule_review
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records
 
 if TYPE_CHECKING:
@@ -157,10 +158,6 @@ NOT_CONTINUED_DOMAIN_CHANGE: Final = "domain_change"
 NOT_CONTINUED_TEXT_DUPLICATE: Final = "text_sensor_duplicate"
 NOT_CONTINUED_NO_PLAN_ROW: Final = "no_plan_row"
 NOT_CONTINUED_OPTION_DISABLED: Final = "option_disabled"
-
-#: The placeholder text while the scanner stub answers ``None`` (WP-C.5 owns
-#: the real count; the takeover flow shows the same word).
-FINDINGS_UNKNOWN: Final = "unknown"
 
 
 class DeviceMoveError(Exception):
@@ -257,7 +254,7 @@ def _create_review_issue(  # noqa: PLR0913 - the review's five content fields tr
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     *,
-    findings: int | None,
+    findings: int,
     dropped_options: str,
     not_continued: Iterable[str],
     not_moved: Iterable[str] = (),
@@ -265,16 +262,18 @@ def _create_review_issue(  # noqa: PLR0913 - the review's five content fields tr
     """Create or replace ``takeover_review`` bound to the **new** entry.
 
     C.5 owns the finding list and the fix flow; C.3 creates the issue with the
-    placeholders it can answer: the scanner stub's count, the dropped options
-    (``storage-layout.md`` §1), the not-continued records (step 7) and what
-    the adoption refused or had to remove to finish (K-50/K-12 collisions and
-    the devices/entities that stayed behind - §4: never a silent event).
+    placeholders it can answer: the scanner's dry-run count (it always
+    answers - ``findings=None`` and its "unknown" text retired with the real
+    scan), the dropped options (``storage-layout.md`` §1), the not-continued
+    records (step 7) and what the adoption refused or had to remove to finish
+    (K-50/K-12 collisions and the devices/entities that stayed behind - §4:
+    never a silent event).
     """
     _replace_review_issue(
         hass,
         entry,
         {
-            "findings": FINDINGS_UNKNOWN if findings is None else str(findings),
+            "findings": str(findings),
             "dropped_options": dropped_options,
             "not_continued": ", ".join(not_continued) or NONE_TEXT,
             "not_moved": ", ".join(not_moved) or NONE_TEXT,
@@ -963,15 +962,15 @@ def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, ent
     that review is open the scene platform therefore reports here, and the
     owner sees the row in ``takeover_review`` like every other one.
 
-    Only a ``done`` takeover with an open review issue is written to —
-    otherwise this does nothing and the sweeps keep ownership of the row.
-    The review issue is rebuilt from the takeover record and the legacy entry,
-    exactly the sources :func:`_async_finish` wrote it from: the registry's own
-    placeholders cannot be trusted, because core restores this non-persistent
-    issue after a restart with ``translation_placeholders=None`` (WP-B.7
-    review r4, finding A). Idempotent: every (re)subscribe re-arms the
-    first-list sweep, and a line is listed once. The line format is C.3's own,
-    :func:`_async_finish`'s ``<entity_id>: <reason>``.
+    Only a ``done`` takeover is written to — while it has not finished this
+    does nothing and the sweeps keep ownership of the row. The issue is
+    rebuilt by C.5's scanner (:func:`.scanner.async_schedule_review`), which
+    owns ``takeover_review`` from ``done`` on: the real scan list, C.5's
+    fixability and ``data`` survive the late line (review H2). An accepted
+    review (marker set, issue already gone) reopens for the new line; a review
+    the owner resolved with an empty list does not. Idempotent: every
+    (re)subscribe re-arms the first-list sweep, and a line is listed once. The
+    line format is C.3's own, :func:`_async_finish`'s ``<entity_id>: <reason>``.
     """
     record = _takeover_record(entry)
     if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
@@ -985,16 +984,18 @@ def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, ent
     if line in lines:
         return
     review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
-    if (DOMAIN, review_id) not in ir.async_get(hass).issues:
-        return  # the review is resolved: the takeover closed and the sweep owns the row again
+    accepted = record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
+    if (DOMAIN, review_id) not in ir.async_get(hass).issues and not accepted:
+        return  # the review is resolved for real: the takeover closed and the sweep owns the row again
     lines.append(line)
-    _set_phase(hass, entry, {TAKEOVER_KEY_NOT_CONTINUED: lines})
-    legacy_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
-    _create_review_issue(
-        hass,
-        entry,
-        findings=None,  # C.5's scanner: "unknown" until the real scan ships (FINDINGS_UNKNOWN)
-        dropped_options=_dropped_options(hass.config_entries.async_get_entry(legacy_id)),
-        not_continued=lines,
-        not_moved=[*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])],
-    )
+    # A standing accept covered the list as it stood; this line was not in it,
+    # so the accept no longer covers the review and the review reopens with the
+    # new line (owner decision, WP-C.5 review round 1, question Q4).
+    changes: dict[str, Any] = {TAKEOVER_KEY_NOT_CONTINUED: lines}
+    if accepted:
+        changes[TAKEOVER_KEY_REVIEW_CLOSED] = False
+    _set_phase(hass, entry, changes)
+    # C.5 owns the issue from ``done`` on: ask the scanner to rebuild it - the
+    # real findings, C.5's fixability and data, never C.3's placeholder shape
+    # (review H2: findings "unknown" and a lost Submit button must not survive).
+    async_schedule_review(hass, entry)
