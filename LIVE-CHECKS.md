@@ -3329,6 +3329,48 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   sits in the list (revisit the claim table before release).
 - **Result:** open.
 
+### LC-C.5-1. scanner: do the dropped auto-groups really sit in a room the review could name?
+
+- **Owned by:** WP-C.5 (decision D8, the review's group lines), consumed by
+  any later package that wants to *replace* a group rather than list it.
+- **The doubt:** [I] `services-and-events.md` §5 promises the review lists
+  "the affected group names **and the area that replaces each**", but no
+  documented rule maps a legacy `group.loxone_<name>` to an area: the group
+  name comes from the Loxone group's name, which may be a room, part of a
+  room, or something the owner typed in Config. The owner decision for
+  review round 1 is to name **no** area (§5 names none for any specific
+  group, and a guessed room would send the owner to the wrong place), and
+  the group lines therefore stop at "the Loxone room is the device's area".
+  Whether a real install's group names really are its room names — which
+  would make a name-equality mapping safe — has never been observed. The
+  leftover half is [D→O]: core keeps service-built groups in no registry and
+  persists none (report WP-C.5, checked in `components/group`), so the review
+  can only list groups still served as *states* - the boot the legacy
+  integration last ran - and whether a real taken-over house shows any there
+  is unobserved.
+- **Test (owner runs it, on the boot that ran the takeover, before removing
+  the old entry):** (1) open the takeover review issue: do the group lines
+  list every group the old integration created (compare with the old
+  install's entity list or the Loxone Config group names)? (2) For each
+  listed `group.loxone_<name>`, is `<name>` really one of the house's room
+  names - yes for all, some, or none? (3) Restart Home Assistant once and
+  re-open the review: the unreferenced group lines are expected to be gone
+  (states are not restored); confirm the *referenced* lines (automations)
+  survive. No Miniserver action needed; nothing is written.
+- **Pass:** every created group is listed on the takeover boot (referenced
+  ones with their automation, unreferenced ones named plainly), group names
+  are recorded as room / partly-room / free-text, and the restart behaviour
+  matches "states only".
+- **Fail:** a created group is missing from the list (the state read misses
+  the legacy naming scheme - widen it with the observed spelling), or every
+  group name really is a room name and the owner wants the §5 wording back
+  (then implement the name-equality mapping here, with the area on the
+  line).
+- **Settles:** whether the group lines can name an area (§5's promise), and
+  whether `_leftover_group_findings` reads the right thing on real installs;
+  recorded in `docs/decisions/C.5-scanner.md`.
+- **Result:** open.
+
 ---
 
 ## WP-B.25 — dynamic devices, the stale sweep and the structure cache

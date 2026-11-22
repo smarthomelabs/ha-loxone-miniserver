@@ -36,6 +36,7 @@ from custom_components.loxone_miniserver.takeover.scanner import (
     FindingKind,
     FindingSource,
     _render_findings,
+    _source_file,
     async_scan,
     async_schedule_review,
     scan_config,
@@ -153,6 +154,18 @@ SUN_SELECT = "select.living_room_sun_automation"
             {"actions": [{"service": "homeassistant.turn_on", "target": {"entity_id": "group.loxone_home"}}]},
             [("group", "group.loxone_home")],
             id="auto-group-reference-decision-D8",
+        ),
+        pytest.param(
+            {
+                "actions": [
+                    {
+                        "service": "notify.mobile",
+                        "data": {"message": "{{ states('group.loxone_alpha') }} + {{ states('group.loxone_beta') }}"},
+                    }
+                ]
+            },
+            [("group", "group.loxone_alpha"), ("group", "group.loxone_beta")],
+            id="two-groups-in-one-template-are-two-findings",
         ),
         pytest.param(
             {
@@ -564,6 +577,40 @@ async def test_select_option_finding_needs_a_taken_over_select(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_groups_no_automation_references_are_listed_too(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """``services-and-events.md`` §5 names every affected group, referenced or not (review M6, D8).
+
+    The automatic groups live only as states - service-created groups are in
+    no registry and survive no restart - so the leftover check reads
+    ``hass.states``. A group nobody references is still the owner's data the
+    takeover drops; a referenced one is listed once, by its automation; the
+    §5 advice names no specific area because §5 gives none (owner decision).
+    """
+    await _write_config_dir(config_house, AUTOMATION_YAML)  # its target is group.loxone_home
+    await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    await _setup_automations_and_scripts(hass)
+    hass.states.async_set("group.loxone_attic", "on")  # the legacy integration still serves it
+    hass.states.async_set("group.loxonehelper", "on")  # not the loxone_ naming: nobody's group
+    await hass.async_block_till_done()
+
+    groups = {f.detail: f for f in await async_scan(hass) if f.kind is FindingKind.GROUP}
+    assert "group.loxone_attic" in groups
+    leftover = groups["group.loxone_attic"]
+    assert leftover.source is FindingSource.REGISTRY
+    assert leftover.link is None
+    assert _source_file(leftover) == "Home Assistant groups"
+    assert groups["group.loxone_home"].source is FindingSource.AUTOMATION  # referenced: its own line
+    assert "group.loxonehelper" not in groups
+    assert sum(f.detail == "group.loxone_home" for f in await async_scan(hass)) == 1
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
@@ -595,7 +642,7 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     assert "this old service has no new-domain equivalent" in body
     assert "services.loxone_miniserver_message" not in body
     assert "**Triggers on the old loxone events (1)**" in body
-    assert "**References to the old automatic groups (1)**" in body
+    assert "**The old automatic groups (1)**" in body
     assert "Triggers reading event data keys the takeover does not replay (1)" in body
 
     # fix the automation in its file and reload: the rebuilt issue no longer names it

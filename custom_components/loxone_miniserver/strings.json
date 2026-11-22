@@ -1031,7 +1031,7 @@
         "device_automation": "Device automations on the old Loxone devices",
         "event_fire": "Events fired for the old integration",
         "event_trigger": "Triggers on the old loxone events",
-        "group": "References to the old automatic groups",
+        "group": "The old automatic groups",
         "select_option": "Sun-automation selects using the old option values",
         "service": "Automations and scripts still calling the old integration",
         "template": "Templates reading facts of the old integration",

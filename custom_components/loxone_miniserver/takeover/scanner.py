@@ -293,7 +293,37 @@ async def async_scan(hass: HomeAssistant) -> list[Finding]:
     findings += _component_findings(hass, "script", FindingSource.SCRIPT, _script_identity)
     findings += _yaml_sensor_findings(hass)
     findings += _not_continued_findings(hass)
+    referenced = {finding.detail for finding in findings if finding.kind is FindingKind.GROUP}
+    findings += _leftover_group_findings(hass, referenced)
     return [finding for finding in findings if _select_target_is_taken_over(hass, finding)]
+
+
+def _leftover_group_findings(hass: HomeAssistant, referenced: set[str]) -> list[Finding]:
+    """Automatic groups still served by the install that no config references (D8, §5, review M6).
+
+    §5 lists **every** affected group: an unreferenced one is owner data the
+    takeover drops just the same ("deleting an owner's automation silently is
+    not an upgrade" cuts both ways). Groups are states only - core creates
+    service-built groups in no registry and persists none (report WP-C.5) -
+    so the live states are the only place they can still be seen: the boot
+    the legacy integration ran, before its entry is removed. Like the
+    references, no area is named for any group: §5 promises "the area that
+    replaces each", but no rule maps a group name to an area and guessing one
+    would be worse than naming none (owner decision, Q1; ``LC-C.5-1``).
+    """
+    return [
+        Finding(
+            kind=FindingKind.GROUP,
+            source=FindingSource.REGISTRY,
+            item_id=entity_id,
+            alias=entity_id,
+            path=None,
+            detail=entity_id,
+            link=None,
+        )
+        for entity_id in hass.states.async_entity_ids("group")
+        if entity_id.partition(".")[2].startswith(f"{LEGACY_DOMAIN}_") and entity_id not in referenced
+    ]
 
 
 async def async_count_findings(hass: HomeAssistant) -> int:
@@ -423,8 +453,8 @@ class _ConfigScanner:
                 )
 
     def _walk_string(self, text: str, path: str) -> None:
-        if (group := _GROUP_REF.search(text)) is not None:
-            self.emit(FindingKind.GROUP, path, group.group(0))
+        for group in dict.fromkeys(_GROUP_REF.findall(text)):  # every group, in order, once per string
+            self.emit(FindingKind.GROUP, path, group)
         if _INTEGRATION_ENTITIES.search(text) is not None:
             self.emit(FindingKind.TEMPLATE, path, "integration_entities('loxone')")
         if any(pattern.search(text) is not None for pattern in _PLATFORM_READS):
@@ -841,6 +871,8 @@ def _source_file(finding: Finding) -> str:
         return _AUTOMATION_FILE
     if finding.source is FindingSource.SCRIPT:
         return _SCRIPT_FILE
+    if finding.kind is FindingKind.GROUP:
+        return "Home Assistant groups"  # live group states: no registry, no file (review M6)
     return "entity registry"
 
 

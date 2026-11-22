@@ -28,7 +28,7 @@
         "event_fire": "Events fired for the old integration",
         "device_automation": "Device automations on the old Loxone devices",
         "template": "Templates reading facts of the old integration",
-        "group": "References to the old automatic groups",
+        "group": "The old automatic groups",
         "data_key": "Triggers reading event data keys the takeover does not replay",
         "select_option": "Sun-automation selects using the old option values",
         "yaml_sensor": "Entities configured in configuration.yaml for the old integration"
