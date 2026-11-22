@@ -14,6 +14,7 @@ keep their bytes and mtimes (hard rule: the scan is read-only).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -36,6 +37,7 @@ from custom_components.loxone_miniserver.takeover.scanner import (
     FindingSource,
     _render_findings,
     async_scan,
+    async_schedule_review,
     scan_config,
 )
 from freezegun import freeze_time
@@ -816,6 +818,45 @@ async def test_a_script_reload_rebuilds_the_review(  # noqa: PLR0913 - the fixtu
     body = _body(hass, entry)
     assert "loxone.updatetoversion10" in body  # the edited script is on the list now
     assert "[Old Scene](/config/script/edit/legacy_scene)" in body
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is_gone(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The dropped-options text lives in the takeover record, written at adoption (review M4).
+
+    Core restores a non-persistent issue after a restart with
+    ``translation_placeholders=None`` (``helpers/issue_registry.py``), and
+    ``takeover_finish`` removes the legacy entry, so after both there is
+    nothing left to recompute from. Adoption therefore stores the text it
+    computed once into ``data.takeover`` and every rebuild reads it back
+    (the same pattern WP-B.7 review r5 used for the late lines).
+    """
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    hass.config_entries.async_update_entry(legacy, options={"generate_groups": True})
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    fresh = ir.async_get(hass).issues[key]
+    assert fresh.translation_placeholders is not None
+    assert fresh.translation_placeholders["dropped_options"] == "generate_groups"
+
+    # What takeover_finish and a restart together do to this issue.
+    await hass.config_entries.async_remove("legacy-v5")
+    ir.async_get(hass).issues[key] = dataclasses.replace(fresh, active=False, translation_placeholders=None)
+    async_schedule_review(hass, cast("LoxoneConfigEntry", entry))
+    await hass.async_block_till_done()
+
+    rebuilt = ir.async_get(hass).issues[key]
+    assert rebuilt.translation_placeholders is not None
+    assert rebuilt.translation_placeholders["dropped_options"] == "generate_groups"
 
 
 def _review(hass: HomeAssistant, entry: ConfigEntry) -> ir.IssueEntry:

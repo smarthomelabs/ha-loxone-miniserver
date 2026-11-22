@@ -39,6 +39,12 @@ TAKEOVER_KEY_COLLISIONS: Final = "collisions"
 #: continued" notices; those records then no longer hold the review open
 #: (scan findings and unmoved records still do).
 TAKEOVER_KEY_REVIEW_CLOSED: Final = "review_closed"
+#: The stored options the takeover did not carry over (``storage-layout.md``
+#: §1), written once by the adoption while the legacy entry still exists so
+#: the review can still name them after the finish removed it and a restart
+#: cleared the issue's placeholders (WP-C.5 review M4; the late-line record
+#: of WP-B.7 review r5 is the same pattern).
+TAKEOVER_KEY_DROPPED_OPTIONS: Final = "dropped_options"
 #: Written by the flow (WP-C.2); read by the adoption engine (WP-C.3).
 TAKEOVER_PHASE_PENDING: Final = "pending"
 #: Written by the adoption (WP-C.3) before the platforms set up; the "not
@@ -71,6 +77,7 @@ __all__ = [
     "TAKEOVER_DATA_KEY",
     "TAKEOVER_KEY_ADOPTED_AT",
     "TAKEOVER_KEY_COLLISIONS",
+    "TAKEOVER_KEY_DROPPED_OPTIONS",
     "TAKEOVER_KEY_LEGACY_ENTRY_ID",
     "TAKEOVER_KEY_NOT_CONTINUED",
     "TAKEOVER_KEY_NOT_MOVED",

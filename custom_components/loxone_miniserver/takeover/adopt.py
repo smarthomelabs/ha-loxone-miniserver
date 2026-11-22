@@ -92,6 +92,7 @@ from . import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_DROPPED_OPTIONS,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
@@ -761,6 +762,10 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             TAKEOVER_KEY_ADOPTED_AT: dt_util.utcnow().isoformat(),
             TAKEOVER_KEY_NOT_MOVED: not_moved,
             TAKEOVER_KEY_COLLISIONS: collisions,
+            # stored once while the legacy entry is still here: the finish
+            # removes it and a restart clears the issue's placeholders, the
+            # review still has to name the options (review M4).
+            TAKEOVER_KEY_DROPPED_OPTIONS: _dropped_options(legacy),
         },
     )
     _create_review_issue(

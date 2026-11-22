@@ -65,6 +65,7 @@ from . import (
     NONE_TEXT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_DROPPED_OPTIONS,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
@@ -734,7 +735,6 @@ async def _async_apply_review(
     if not open_items and not not_moved and (not not_continued or accepted):
         ir.async_delete_issue(hass, DOMAIN, _issue_id(entry.entry_id))
         return (0, len(not_moved))
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id))
     translations = await _async_issue_translations(hass)
     ir.async_create_issue(
         hass,
@@ -746,7 +746,7 @@ async def _async_apply_review(
         translation_key=ISSUE_KEY_REVIEW,
         translation_placeholders={
             "findings": _render_findings(open_items, translations) or NONE_TEXT,
-            "dropped_options": _dropped_options(hass, entry, issue),
+            "dropped_options": _dropped_options(hass, entry),
             "not_continued": ", ".join(not_continued) or NONE_TEXT,
             "not_moved": ", ".join(not_moved) or NONE_TEXT,
         },
@@ -762,18 +762,22 @@ def _mark_review_closed(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     hass.config_entries.async_update_entry(entry, data={**entry.data, TAKEOVER_DATA_KEY: record})
 
 
-def _dropped_options(hass: HomeAssistant, entry: LoxoneConfigEntry, issue: ir.IssueEntry | None) -> str:
+def _dropped_options(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
     """Return the dropped stored options the review names (``storage-layout.md`` §1, as C.3 lists them).
 
-    Recomputed from the legacy entry while it exists; once C.4's finish has
-    removed it, the text the review already showed is kept rather than lost.
+    Recomputed from the legacy entry while it exists; afterwards the text the
+    adoption stored in the takeover record (review M4) is used - the issue's
+    own placeholders cannot be trusted, because core restores this
+    non-persistent issue after a restart with ``translation_placeholders=None``
+    (the same trap WP-B.7 review r4, finding A hit).
     """
-    legacy_id = (_takeover_record(entry) or {}).get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
+    record = _takeover_record(entry) or {}
+    legacy_id = record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
     legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
     if legacy is not None:
         return ", ".join(key for key in DROPPED_OPTION_KEYS if key in legacy.options) or NONE_TEXT
-    kept = (issue.translation_placeholders or {}).get("dropped_options") if issue else None
-    return kept if isinstance(kept, str) and kept else NONE_TEXT
+    stored = record.get(TAKEOVER_KEY_DROPPED_OPTIONS)
+    return stored if isinstance(stored, str) and stored else NONE_TEXT
 
 
 def _render_findings(findings: list[Finding], translations: Mapping[str, str]) -> str:
