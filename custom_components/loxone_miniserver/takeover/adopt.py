@@ -86,6 +86,9 @@ from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 
 from . import (
+    DROPPED_OPTION_KEYS,
+    ISSUE_KEY_REVIEW,
+    NONE_TEXT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
@@ -117,7 +120,9 @@ _LOGGER = logging.getLogger(__name__)
 #: legacy entry would be hidden from Repairs.
 ISSUE_KEY_BLOCKED: Final = "takeover_blocked"
 ISSUE_KEY_CONFLICT: Final = "takeover_conflict"
-ISSUE_KEY_REVIEW: Final = "takeover_review"
+#: ``takeover_review`` is C.5's issue; the key lives in the package so the
+#: scanner and this module can both name it without importing each other's
+#: constants (the scanner owns the issue from C.5 on, and C.3 calls into it).
 ISSUE_KEY_FINISH: Final = "takeover_finish"
 ISSUE_KEY_YAML: Final = "yaml_config_present"
 
@@ -126,14 +131,6 @@ ISSUE_KEY_YAML: Final = "yaml_config_present"
 #: adoption like every other legacy issue). Adoption never sweeps the legacy
 #: domain's issue list — those issues belong to another integration's namespace.
 LEGACY_AUTH_FAILED_ISSUE: Final = "auth_failed"
-
-#: The stored options the takeover drops (``storage-layout.md`` §1 "Dropped
-#: keys"): ``generate_groups`` (with its group names, a scanner job),
-#: ``generate_scenes_delay``, ``hvac_auto_mode`` and ``verify_ssl`` -as-option.
-#: C.2 copies only the carry-over table, so the review names what was dropped.
-#: An entry that predates ``generate_groups`` has no key — §1 reads that as
-#: "on", but the review lists the keys the entry actually stores.
-DROPPED_OPTION_KEYS: Final = ("generate_groups", "generate_scenes_delay", "hvac_auto_mode", "verify_ssl")
 
 #: The "not continued" reasons. Each maps to a row of the ``storage-layout.md``
 #: §3a takeover table, the integration's declared-exceptions list (owned by
@@ -164,9 +161,6 @@ NOT_CONTINUED_OPTION_DISABLED: Final = "option_disabled"
 #: The placeholder text while the scanner stub answers ``None`` (WP-C.5 owns
 #: the real count; the takeover flow shows the same word).
 FINDINGS_UNKNOWN: Final = "unknown"
-
-#: Shown for a review placeholder with nothing to name.
-NONE_TEXT: Final = "none"
 
 
 class DeviceMoveError(Exception):

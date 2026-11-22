@@ -1,27 +1,804 @@
-"""The read-only automation and script scanner (WP-C.5 implements this module).
+"""The read-only automation and script scanner and the ``takeover_review`` issue (WP-C.5).
 
-The takeover confirm step (WP-C.2) shows a dry-run count of the references the
-scanner finds in automations and scripts (R8 §2.3 "Warn about …", R8 §4.3).
-C.5 owns the scan and the ``takeover_review`` issue it fills; until it lands,
-:func:`async_count_findings` answers ``None`` and the flow renders "unknown"
-(WP-C.2 deliverable: the stub, never a guessed count). The scanner stays
-read-only: it never writes to ``automations.yaml``, ``scripts.yaml`` or any
-user configuration (skill takeover-migration, hard rule 6).
+After a takeover this scan lists every automation, script and template that
+still depends on the old ``loxone`` integration, one fixable repair issue per
+entry, each finding a Markdown link to the editor that can fix it. The scan is
+read-only: it walks the configs Home Assistant has already loaded, never the
+YAML files on disk (packages and ``!include`` make file parsing unreliable),
+and writes nothing to user configuration (R8 §4.3 "Read the loaded components,
+not files"; hard rule 6).
+
+The pattern list is `services-and-events.md` §1, §2 and §5 and
+``storage-layout.md`` §3 - the legacy service names, the four event types, the
+group and attribute references and the YAML platform sensors - plus the two
+additions the card names: an ``loxone_event`` trigger reading an event data key
+§2 does not list (:data:`FindingKind.DATA_KEY`, the open question of
+``LC-I.F7-3``) and the Jalousie sun-automation select whose stored
+``Off``/``Auto``/``Shade`` options became the translated ``off``/``auto``/
+``shade`` (B.17, ``select.md`` §3). Auto-created groups are findings: decision
+D8 drops them (prompts README §5, `docs/decisions/C.5-scanner.md`).
+
+Everything here is [D] Home Assistant behaviour (the core paths cited on each
+pattern) or [O] the interface names frozen in the spec; the one [I] rule -
+which payload keys an install's automations really read - waits on
+``LC-I.F7-3``, and until it is recorded every off-§2 data key is listed.
+
+Timing (R8 §4.3): the scan runs when Home Assistant has finished starting and
+again whenever the automations or scripts reload. On 2026.11 core fires
+``automation_reloaded`` (``core:homeassistant/components/automation/services.py:59``)
+but no longer fires any ``script_reloaded`` event (report WP-C.5); the listener
+for that name stays, so a script edit is picked up by the next automation
+reload or restart.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import functools
+import re
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any, Final
+
+import probatio
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
+from custom_components.loxone_miniserver.repairs import IssueData, register_fix_flow
+from homeassistant.components.repairs import RepairsFlow
+from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import start
+from homeassistant.helpers.translation import (
+    async_get_cached_translations,
+    async_get_translations,
+    async_translations_loaded,
+)
+
+from . import (
+    DROPPED_OPTION_KEYS,
+    ISSUE_KEY_REVIEW,
+    NONE_TEXT,
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_NOT_MOVED,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_KEY_REVIEW_CLOSED,
+    TAKEOVER_PHASE_DONE,
+)
+from .legacy import LEGACY_DOMAIN
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+    from collections.abc import Callable, Iterable, Mapping
+
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
+    from homeassistant.components.repairs.models import RepairsFlowResult
+    from homeassistant.core import Event, HomeAssistant
+    from homeassistant.helpers.typing import ConfigType
+
+#: The bus event Home Assistant fires after the automations reloaded
+#: (``core:homeassistant/components/automation/const.py:17``, fired at
+#: ``automation/services.py:59``). [D]
+EVENT_AUTOMATION_RELOADED: Final = "automation_reloaded"
+#: The same for scripts, per R8 §4.3. Home Assistant 2026.11 fires no such
+#: event any more (report WP-C.5): the listener is kept as the card requires
+#: and costs nothing; script edits surface with the next automation reload.
+EVENT_SCRIPT_RELOADED: Final = "script_reloaded"
+
+#: The legacy service domain prefix: any called service starting with it is a
+#: finding, and ``loxone_miniserver.*`` never contains this substring
+#: (`services-and-events.md` §1, R8 §4.3). [O]
+LEGACY_SERVICE_PREFIX: Final = "loxone."
+
+#: The bus events of the old interface (`services-and-events.md` §2). [O]
+LEGACY_EVENT_TYPES: Final = frozenset({"loxone_event", "loxone_nfc_auth", "loxone_send", "loxone_send_secured"})
+#: The two of those that automations *fire* as inbound commands; the shim
+#: listens for them while ``legacy_compat`` is on (§2 "Inbound events"). [O]
+LEGACY_FIRED_EVENTS: Final = frozenset({"loxone_send", "loxone_send_secured"})
+#: The compat bridge replays exactly the `services-and-events.md` §2 keys, and
+#: ``entry_id`` is the one key that is not a state uuid (§2, E-25; the open
+#: question stays ``LC-I.F7-3``). [O]
+COMPAT_EVENT_KEY_ENTRY_ID: Final = "entry_id"
+
+#: The select entity service whose ``option`` argument carries the value.
+SELECT_OPTION_SERVICE: Final = "select.select_option"
 
 
-async def async_count_findings(hass: HomeAssistant) -> int | None:  # noqa: ARG001 - C.5 reads the registries from hass
+@functools.cache
+def _sun_option_map() -> dict[str, str]:
+    """Old sun-automation option values -> the B.17 option keys.
+
+    ``select.md`` §3: the stored ``Off``/``Auto``/``Shade`` became the
+    translated ``off``/``auto``/``shade``; the new side is B.17's own
+    constants. Imported lazily on purpose: ``select`` pulls in
+    ``platform_setup``, which pulls in ``stale``, which pulls in the takeover
+    package that owns this module - a module-level import would deadlock the
+    very first import of the integration. Cached, so the map is built once.
+    """
+    from custom_components.loxone_miniserver.select import (  # noqa: PLC0415 - cycle guard (see docstring)
+        OPTION_AUTO,
+        OPTION_OFF,
+        OPTION_SHADE,
+    )
+
+    return {"Off": OPTION_OFF, "Auto": OPTION_AUTO, "Shade": OPTION_SHADE}
+
+
+#: The keys of a service-call action under the old and the new automation
+#: syntax (R8 §4.3 "the old ``service:`` key and the new ``action:`` key"). [D]
+_SERVICE_CALL_KEYS: Final = ("service", "action")
+#: Target/field containers of an action, both syntaxes. [D]
+_TARGET_KEYS: Final = ("service_data", "data", "target")
+#: Keys naming a trigger/condition type, old and new spelling. [D]
+_KIND_KEYS: Final = ("trigger", "platform", "condition")
+
+_GROUP_REF = re.compile(r"group\.loxone_\w*")
+_INTEGRATION_ENTITIES = re.compile(r"integration_entities\(\s*['\"]loxone['\"]\s*\)")
+#: Reads of the legacy ``platform`` state attribute, whose one rule is
+#: `foundation.md` §8 (the attribute is the single one not reproduced): any
+#: template reading it is listed, because on a taken-over entity the read
+#: silently stops answering. [O]
+_PLATFORM_READS: Final = (
+    re.compile(r"attributes\[\s*['\"]platform['\"]\s*\]"),
+    re.compile(r"attributes\.platform\b"),
+    re.compile(r"state_attr\([^)]*['\"]platform['\"]"),
+    re.compile(r"is_state_attr\([^)]*['\"]platform['\"]"),
+)
+#: Reads of one event's data keys by a trigger template (``trigger.data['k']``,
+#: ``trigger.data.get('k')`` and the ``trigger.event.data`` spellings). Only
+#: literal keys are judged; a computed key cannot be, and is not reported. [D]
+_TRIGGER_DATA_READS: Final = (
+    re.compile(r"trigger\.data\[\s*['\"]([^'\"]+)['\"]"),
+    re.compile(r"trigger\.data\.get\(\s*['\"]([^'\"]+)['\"]"),
+    re.compile(r"trigger\.event\.data\[\s*['\"]([^'\"]+)['\"]"),
+    re.compile(r"trigger\.event\.data\.get\(\s*['\"]([^'\"]+)['\"]"),
+)
+
+#: How many findings one issue lists before it says "and N more" (card: the
+#: cap keeps the issue page readable; the count in the abort text stays exact).
+MAX_LISTED_FINDINGS: Final = 50
+
+#: The file the config panel reads and writes (R8 §4.3; UI and hand-written
+#: automations live in the same file, so a finding without an ``id`` - the
+#: only mark of a not-UI-configured automation - is named by alias and this
+#: file; an automation loaded through a package shares the label and is
+#: identified by its alias and path). [D]
+_AUTOMATION_FILE: Final = "automations.yaml"
+_SCRIPT_FILE: Final = "scripts.yaml"
+
+
+class FindingKind(StrEnum):
+    """What kind of dependency on the old integration one finding is."""
+
+    SERVICE = "service"
+    EVENT_TRIGGER = "event_trigger"
+    EVENT_FIRE = "event_fire"
+    DEVICE_AUTOMATION = "device_automation"
+    TEMPLATE = "template"
+    GROUP = "group"
+    YAML_SENSOR = "yaml_sensor"
+    NOT_CONTINUED = "not_continued"
+    DATA_KEY = "data_key"
+    SELECT_OPTION = "select_option"
+
+
+class FindingSource(StrEnum):
+    """Where a finding was found."""
+
+    AUTOMATION = "automation"
+    SCRIPT = "script"
+    REGISTRY = "registry"
+
+
+#: The fixed group order of the issue list: services first (they break the
+#: moment the alias window closes), registry leftovers last.
+KIND_ORDER: Final = (
+    FindingKind.SERVICE,
+    FindingKind.EVENT_TRIGGER,
+    FindingKind.EVENT_FIRE,
+    FindingKind.DEVICE_AUTOMATION,
+    FindingKind.TEMPLATE,
+    FindingKind.GROUP,
+    FindingKind.DATA_KEY,
+    FindingKind.SELECT_OPTION,
+    FindingKind.YAML_SENSOR,
+)
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One dependency on the old integration, with the link that fixes it.
+
+    ``path`` is the JSON path inside the item's ``raw_config`` (``None`` for a
+    registry record); ``link`` is ``None`` for YAML-only items, which the
+    issue then shows by alias and file. ``entry_id`` names the takeover entry
+    a record finding belongs to; a config finding is install-wide and leaves
+    it empty.
+    """
+
+    kind: FindingKind
+    source: FindingSource
+    item_id: str
+    alias: str
+    path: str | None
+    detail: str
+    link: str | None
+    entry_id: str = ""
+
+
+def scan_config(
+    raw_config: ConfigType,
+    *,
+    source: FindingSource = FindingSource.AUTOMATION,
+    item_id: str = "",
+    alias: str = "",
+    link: str | None = None,
+) -> list[Finding]:
+    """Return every old-integration dependency inside one loaded ``raw_config``.
+
+    Pure: a recursive walk over dicts, lists and strings with no ``hass`` and
+    no registry - ``async_scan`` adds the identity fields and the two checks
+    that need the registry (the taken-over select entities; the §2 data-key
+    rule is decided here because it is a property of the config alone).
+    Patterns, all of R8 §4.3 plus the card's two additions:
+
+    * a ``service:``/``action:`` value containing ``loxone.`` - templated
+      service names included, and ``loxone_miniserver.…`` never matches;
+    * an event trigger with ``event_type`` among :data:`LEGACY_EVENT_TYPES`;
+    * an ``event:`` action firing ``loxone_send[_secured]``;
+    * any ``domain: loxone`` key (device automations; neither legacy variant
+      ships them, kept for third-party forks);
+    * templates with ``integration_entities('loxone')`` or a ``platform``
+      attribute read (`services-and-events.md` §5);
+    * references to ``group.loxone_*`` (decision D8);
+    * a ``loxone_event`` trigger whose config reads ``trigger.data`` keys
+      §2 does not list (:data:`FindingKind.DATA_KEY`);
+    * ``select.select_option`` calls and state triggers/conditions on
+      ``select.*`` with a stored ``Off``/``Auto``/``Shade`` literal (B.17;
+      filtered to taken-over selects by :func:`async_scan`).
+    """
+    scanner = _ConfigScanner(source, item_id, alias, link)
+    scanner.walk(raw_config, "$")
+    scanner.finish_event_data_keys()
+    return scanner.findings
+
+
+async def async_scan(hass: HomeAssistant) -> list[Finding]:
+    """Return every finding across the whole install: automations, scripts, YAML records, "not continued".
+
+    Read-only. The loaded components answer, not the files:
+    ``hass.data[automation.DATA_COMPONENT].entities`` and
+    ``hass.data["script"].entities`` (R8 §4.3; ``DATA_COMPONENT`` is the
+    ``"automation"`` key, ``core:homeassistant/components/automation/const.py:20``).
+    Automations that failed validation are in there as
+    ``UnavailableAutomationEntity`` with their ``raw_config``, so they are
+    scanned like any other.
+    """
+    findings = _component_findings(hass, "automation", FindingSource.AUTOMATION, _automation_identity)
+    findings += _component_findings(hass, "script", FindingSource.SCRIPT, _script_identity)
+    findings += _yaml_sensor_findings(hass)
+    findings += _not_continued_findings(hass)
+    return [finding for finding in findings if _select_target_is_taken_over(hass, finding)]
+
+
+async def async_count_findings(hass: HomeAssistant) -> int | None:
     """Return how many automation and script references a takeover would strand.
 
-    ``None`` means "no answer yet" and the flow shows "unknown" instead of a
-    number. WP-C.5 replaces this stub with the real scan; the flow keeps
-    calling it unchanged.
+    Replaces the WP-C.2 stub the confirm step calls as a dry run; the real
+    scan always answers, so ``None`` ("unknown") is no longer produced.
     """
-    return None
+    return len(await async_scan(hass))
+
+
+class _ConfigScanner:
+    """One config's walk: collects findings, the §2 data-key evidence at the end."""
+
+    def __init__(self, source: FindingSource, item_id: str, alias: str, link: str | None) -> None:
+        self.findings: list[Finding] = []
+        self._source = source
+        self._item_id = item_id
+        self._alias = alias
+        self._link = link
+        self._data_reads: set[tuple[str, str]] = set()
+        self._has_loxone_event_trigger = False
+
+    def emit(self, kind: FindingKind, path: str | None, detail: str) -> None:
+        """Record one finding of *kind* at *path*."""
+        self.findings.append(
+            Finding(
+                kind=kind,
+                source=self._source,
+                item_id=self._item_id,
+                alias=self._alias,
+                path=path,
+                detail=detail,
+                link=self._link,
+            )
+        )
+
+    def walk(self, node: Any, path: str) -> None:
+        """Descend one dict/list/string of the config."""
+        if isinstance(node, dict):
+            self._walk_dict(node, path)
+        elif isinstance(node, (list, tuple)):
+            for index, item in enumerate(node):
+                self.walk(item, f"{path}[{index}]")
+        elif isinstance(node, str):
+            self._walk_string(node, path)
+
+    def finish_event_data_keys(self) -> None:
+        """Emit the :data:`FindingKind.DATA_KEY` findings the walk collected.
+
+        Only an automation with a ``loxone_event`` trigger is judged: the
+        compat bridge replays exactly the `services-and-events.md` §2 keys -
+        one state-uuid key and ``entry_id`` - so any other literal key an
+        ``loxone_event`` trigger reads never arrives (``LC-I.F7-3`` open).
+        """
+        if not self._has_loxone_event_trigger:
+            return
+        for path, key in sorted(self._data_reads):
+            if key == COMPAT_EVENT_KEY_ENTRY_ID or _is_state_uuid_key(key):
+                continue
+            self.emit(FindingKind.DATA_KEY, path, key)
+
+    def _walk_dict(self, node: dict[Any, Any], path: str) -> None:
+        kind = next((node[key] for key in _KIND_KEYS if key in node), None)
+        if kind == "event":
+            self._event_trigger(node, path)
+        elif kind == "state":
+            self._state_node(node, path)
+        for key, value in node.items():
+            self._dict_entry(key, value, node, path)
+            self.walk(value, f"{path}.{key}")
+
+    def _dict_entry(self, key: Any, value: Any, node: dict[Any, Any], path: str) -> None:
+        """Judge one ``key: value`` pair of a dict node."""
+        if not isinstance(key, str) or not isinstance(value, str):
+            return
+        if key in _SERVICE_CALL_KEYS:
+            if value == SELECT_OPTION_SERVICE:
+                self._select_option_call(node, path)
+            elif LEGACY_SERVICE_PREFIX in value:
+                self.emit(FindingKind.SERVICE, f"{path}.{key}", _service_detail(value, node))
+        elif key == "event" and value in LEGACY_FIRED_EVENTS:
+            self.emit(FindingKind.EVENT_FIRE, f"{path}.event", value)
+        elif key == "domain" and value == LEGACY_DOMAIN:
+            self.emit(FindingKind.DEVICE_AUTOMATION, f"{path}.domain", value)
+
+    def _event_trigger(self, node: dict[Any, Any], path: str) -> None:
+        event_type = node.get("event_type")
+        if not isinstance(event_type, str) or event_type not in LEGACY_EVENT_TYPES:
+            return
+        self.emit(FindingKind.EVENT_TRIGGER, f"{path}.event_type", event_type)
+        self._has_loxone_event_trigger = self._has_loxone_event_trigger or event_type == "loxone_event"
+
+    def _select_option_call(self, node: dict[Any, Any], path: str) -> None:
+        fields: dict[str, Any] = {}
+        for container in _TARGET_KEYS:
+            value = node.get(container)
+            if isinstance(value, dict):
+                fields.update(value)
+        option = fields.get("option")
+        if not isinstance(option, str) or option not in _sun_option_map():
+            return
+        for entity_id in _as_names(fields.get("entity_id")):
+            if entity_id.startswith("select."):
+                self.emit(
+                    FindingKind.SELECT_OPTION, path, f"{entity_id}: option {option} -> {_sun_option_map()[option]}"
+                )
+
+    def _state_node(self, node: dict[Any, Any], path: str) -> None:
+        literals: list[str] = []
+        for key in ("to", "state"):
+            literals += [item for item in _as_names(node.get(key)) if item in _sun_option_map()]
+        if not literals:
+            return
+        for entity_id in _as_names(node.get("entity_id")):
+            if not entity_id.startswith("select."):
+                continue
+            for literal in literals:
+                self.emit(
+                    FindingKind.SELECT_OPTION,
+                    path,
+                    f"{entity_id}: state {literal} -> {_sun_option_map()[literal]}",
+                )
+
+    def _walk_string(self, text: str, path: str) -> None:
+        if (group := _GROUP_REF.search(text)) is not None:
+            self.emit(FindingKind.GROUP, path, group.group(0))
+        if _INTEGRATION_ENTITIES.search(text) is not None:
+            self.emit(FindingKind.TEMPLATE, path, "integration_entities('loxone')")
+        if any(pattern.search(text) is not None for pattern in _PLATFORM_READS):
+            self.emit(FindingKind.TEMPLATE, path, f"reads the legacy '{LEGACY_DOMAIN}' platform attribute")
+        for pattern in _TRIGGER_DATA_READS:
+            for match in pattern.finditer(text):
+                self._data_reads.add((path, match.group(1)))
+
+
+def _as_names(value: Any) -> list[str]:
+    """Return the string name(s) of a field that may hold one name or a list."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [item for item in value if isinstance(item, str)]
+    return []
+
+
+def _is_state_uuid_key(key: str) -> bool:
+    """Whether *key* is a whole Loxone uuid, i.e. a §2 per-value payload key.
+
+    Same token rule as the stale sweep (:func:`..stale.leading_uuid`,
+    ``foundation.md`` §1.3), imported lazily for the same cycle reason as
+    :func:`_sun_option_map`.
+    """
+    from custom_components.loxone_miniserver.stale import (  # noqa: PLC0415 - cycle guard (see _sun_option_map)
+        leading_uuid,
+    )
+
+    token = leading_uuid(key)
+    return token is not None and token == key.lower()
+
+
+def _service_detail(value: str, node: dict[Any, Any]) -> str:
+    """Name the service finding; for ``loxone.refresh_token`` the detail names the call's own fields.
+
+    `services-and-events.md` §1: the token refresh becomes a no-op alias whose
+    only news is that the new session refreshes its own token - and "C.5's
+    scanner records what real calls pass", so the field *names* (never values)
+    of the call ride along for that one service.
+    """
+    if value != "loxone.refresh_token":
+        return value
+    fields: list[str] = []
+    for container in _TARGET_KEYS:
+        payload = node.get(container)
+        if isinstance(payload, dict):
+            fields += sorted(str(name) for name in payload)
+    return f"{value} (call fields: {', '.join(fields)})" if fields else f"{value} (no fields)"
+
+
+def _automation_identity(entity: Any, raw: dict[str, Any]) -> tuple[str, str, str | None]:
+    """``(item_id, alias, link)`` of one loaded automation.
+
+    The edit link exists for automations with an ``id`` - the mark of a config
+    the UI manages (blueprint instances carry their ``id`` through the
+    substitution, ``core:homeassistant/components/blueprint/models.py``
+    ``async_substitute`` merges the instance keys); YAML-only items show alias
+    and file instead (card deliverable 1).
+    """
+    entity_id = str(getattr(entity, "entity_id", "") or "")
+    automation_id = raw.get("id")
+    item_id = automation_id if isinstance(automation_id, str) and automation_id else entity_id
+    alias = raw.get("alias") if isinstance(raw.get("alias"), str) else ""
+    link = f"/config/automation/edit/{automation_id}" if isinstance(automation_id, str) and automation_id else None
+    return item_id, alias or entity_id, link
+
+
+def _script_identity(entity: Any, raw: dict[str, Any]) -> tuple[str, str, str | None]:
+    """``(item_id, alias, link)`` of one loaded script: scripts always carry the edit link."""
+    entity_id = str(getattr(entity, "entity_id", "") or "")
+    object_id = entity_id.partition(".")[2] or entity_id
+    alias = raw.get("alias") if isinstance(raw.get("alias"), str) else ""
+    return object_id, alias or object_id, f"/config/script/edit/{object_id}"
+
+
+def _component_findings(
+    hass: HomeAssistant,
+    component_key: str,
+    source: FindingSource,
+    identity: Callable[[Any, dict[str, Any]], tuple[str, str, str | None]],
+) -> list[Finding]:
+    """Scan every loaded entity of one script/automation component that is loaded."""
+    component = hass.data.get(component_key)
+    entities: Iterable[Any] = getattr(component, "entities", ())
+    findings: list[Finding] = []
+    for entity in entities:
+        raw = getattr(entity, "raw_config", None)
+        if not isinstance(raw, dict):
+            continue
+        item_id, alias, link = identity(entity, raw)
+        findings += scan_config(raw, source=source, item_id=item_id, alias=alias, link=link)
+    return findings
+
+
+def _yaml_sensor_findings(hass: HomeAssistant) -> list[Finding]:
+    """Registry records of the legacy YAML platform: ``platform == loxone``, no config entry.
+
+    They are outside the takeover by definition - a config entry move cannot
+    reach them (``storage-layout.md`` §3, R8 §2.4) - so each is listed.
+    """
+    return [
+        Finding(
+            kind=FindingKind.YAML_SENSOR,
+            source=FindingSource.REGISTRY,
+            item_id=record.entity_id,
+            alias=record.entity_id,
+            path=None,
+            detail=f"{LEGACY_DOMAIN} YAML {record.domain} entity",
+            link=None,
+        )
+        for record in er.async_get(hass).entities.values()
+        if record.platform == LEGACY_DOMAIN and record.config_entry_id is None
+    ]
+
+
+def _not_continued_findings(hass: HomeAssistant) -> list[Finding]:
+    """C.3's "not continued" records of every taken-over entry (``adopt.py``, §3a)."""
+    findings: list[Finding] = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        record = entry.data.get(TAKEOVER_DATA_KEY)
+        if not isinstance(record, dict):
+            continue
+        stored = record.get(TAKEOVER_KEY_NOT_CONTINUED)
+        if not isinstance(stored, list):
+            continue
+        for item in stored:
+            if not isinstance(item, str) or ": " not in item:
+                continue
+            entity_id, reason = item.split(": ", 1)
+            findings.append(
+                Finding(
+                    kind=FindingKind.NOT_CONTINUED,
+                    source=FindingSource.REGISTRY,
+                    item_id=entity_id,
+                    alias=entity_id,
+                    path=None,
+                    detail=reason,
+                    link=None,
+                    entry_id=entry.entry_id,
+                )
+            )
+    return findings
+
+
+def _select_target_is_taken_over(hass: HomeAssistant, finding: Finding) -> bool:
+    """Whether this finding survives the registry check (everything but ``select_option`` always does).
+
+    The B.17 rename only bites on a select entity taken over from the old
+    integration: same platform here and a takeover record on its config entry
+    (``adopt.py``); a select of any other integration never had the old
+    capitalised options.
+    """
+    if finding.kind is not FindingKind.SELECT_OPTION:
+        return True
+    entity_id = finding.detail.partition(":")[0]
+    record = er.async_get(hass).async_get(entity_id)
+    if record is None or record.platform != DOMAIN or record.config_entry_id is None:
+        return False
+    entry = hass.config_entries.async_get_entry(record.config_entry_id)
+    return entry is not None and isinstance(entry.data.get(TAKEOVER_DATA_KEY), dict)
+
+
+# --------------------------------------------------------------------- the issue
+
+
+def _takeover_record(entry: LoxoneConfigEntry) -> Mapping[str, Any] | None:
+    """Return the entry's ``data.takeover`` record, or ``None`` on a plain entry."""
+    record = entry.data.get(TAKEOVER_DATA_KEY)
+    return record if isinstance(record, dict) else None
+
+
+def _issue_id(entry_id: str) -> str:
+    """Return the entry-scoped review issue id (``services-and-events.md`` §4)."""
+    return f"{ISSUE_KEY_REVIEW}_{entry_id}"
+
+
+async def _async_issue_translations(hass: HomeAssistant) -> Mapping[str, str]:
+    """Return this language's ``issues`` translations for the domain.
+
+    Only this integration's own ``issues`` category is needed; the fetch is
+    bounded to the domain so it never pulls the full component catalog. A
+    failure to load is never fatal: an empty catalog falls back to the keys.
+    """
+    if not async_translations_loaded(hass, {DOMAIN}):
+        await async_get_translations(hass, hass.config.language, "issues", {DOMAIN})
+    return async_get_cached_translations(hass, hass.config.language, "issues", DOMAIN)
+
+
+async def async_setup_scanner(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Watch for reloads and re-scan - takeover entries only, and never writing anything.
+
+    Registered during entry setup; the first scan runs when Home Assistant has
+    finished starting (the automation and script components may not be loaded
+    yet at integration setup, R8 §4.3), then again on every
+    ``automation_reloaded`` / ``script_reloaded``. Subscriptions end with the
+    entry through ``entry.async_on_unload``.
+    """
+    if _takeover_record(entry) is None:
+        return
+
+    @callback
+    def _rescan(_event: Event | None = None) -> None:
+        entry.async_create_task(
+            hass,
+            _async_apply_review(hass, entry),
+            name=f"{DOMAIN} takeover review {entry.entry_id}",
+        )
+
+    @callback
+    def _at_started(_hass: HomeAssistant) -> None:
+        # ``async_at_started`` awaits what its callback returns; the scan itself
+        # is its own entry task, so the start hook completes immediately.
+        _rescan()
+
+    entry.async_on_unload(start.async_at_started(hass, _at_started))
+    entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, _rescan))
+    entry.async_on_unload(hass.bus.async_listen(EVENT_SCRIPT_RELOADED, _rescan))
+
+
+async def _async_apply_review(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    *,
+    accept_not_continued: bool = False,
+) -> tuple[int, int]:
+    """Rebuild or remove this entry's ``takeover_review`` issue; return ``(open items, not moved)``.
+
+    The issue exists while the owner has something open: a scan finding, a
+    record the adoption could not move (or had to remove - the collisions, so
+    the review keeps saying "keep the old entry"), or a "not continued" record
+    that has not been accepted yet. *accept_not_continued* is the fix flow's
+    "I have read these": it marks the record so those notices stop holding the
+    issue open - the scan findings are decided by the scan, never here.
+    Before adoption finishes the issue is C.3's placeholder and stays as it is.
+    """
+    record = _takeover_record(entry)
+    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+        return (0, 0)
+    scan = await async_scan(hass)
+    open_items = [
+        finding
+        for finding in scan
+        if finding.kind is not FindingKind.NOT_CONTINUED and finding.entry_id in ("", entry.entry_id)
+    ]
+    not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
+    not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
+    if accept_not_continued and not open_items and not not_moved and not_continued:
+        _mark_review_closed(hass, entry)
+    if not open_items and not not_moved and (not not_continued or accept_not_continued):
+        ir.async_delete_issue(hass, DOMAIN, _issue_id(entry.entry_id))
+        return (0, len(not_moved))
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id))
+    translations = await _async_issue_translations(hass)
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(entry.entry_id),
+        config_entry_id=entry.entry_id,
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_KEY_REVIEW,
+        translation_placeholders={
+            "findings": _render_findings(open_items, translations) or NONE_TEXT,
+            "dropped_options": _dropped_options(hass, entry, issue),
+            "not_continued": ", ".join(not_continued) or NONE_TEXT,
+            "not_moved": ", ".join(not_moved) or NONE_TEXT,
+        },
+        data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
+    )
+    return (len(open_items), len(not_moved))
+
+
+def _mark_review_closed(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Remember that the owner accepted the "not continued" notices (fix flow only)."""
+    record: dict[str, Any] = dict(_takeover_record(entry) or {})
+    record[TAKEOVER_KEY_REVIEW_CLOSED] = True
+    hass.config_entries.async_update_entry(entry, data={**entry.data, TAKEOVER_DATA_KEY: record})
+
+
+def _dropped_options(hass: HomeAssistant, entry: LoxoneConfigEntry, issue: ir.IssueEntry | None) -> str:
+    """Return the dropped stored options the review names (``storage-layout.md`` §1, as C.3 lists them).
+
+    Recomputed from the legacy entry while it exists; once C.4's finish has
+    removed it, the text the review already showed is kept rather than lost.
+    """
+    legacy_id = (_takeover_record(entry) or {}).get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
+    legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
+    if legacy is not None:
+        return ", ".join(key for key in DROPPED_OPTION_KEYS if key in legacy.options) or NONE_TEXT
+    kept = (issue.translation_placeholders or {}).get("dropped_options") if issue else None
+    return kept if isinstance(kept, str) and kept else NONE_TEXT
+
+
+def _render_findings(findings: list[Finding], translations: Mapping[str, str]) -> str:
+    """Render the findings as Markdown, grouped by kind and capped at :data:`MAX_LISTED_FINDINGS`."""
+    lines: list[str] = []
+    listed = 0
+    for kind in KIND_ORDER:
+        group = [finding for finding in findings if finding.kind is kind]
+        if not group or listed >= MAX_LISTED_FINDINGS:
+            continue
+        take = group[: MAX_LISTED_FINDINGS - listed]
+        listed += len(take)
+        lines.append(f"**{_t(translations, f'kind.{kind}')} ({len(group)})** - {_t(translations, f'advice.{kind}')}")
+        lines += [f"- {_render_line(finding, translations)}" for finding in take]
+        lines.append("")
+    if len(findings) > MAX_LISTED_FINDINGS:
+        lines.append(_t(translations, "more").format(count=len(findings) - MAX_LISTED_FINDINGS))
+    return "\n".join(lines).strip()
+
+
+def _render_line(finding: Finding, translations: Mapping[str, str]) -> str:
+    """One finding as a Markdown item: link or alias and file, plus the replacement."""
+    if finding.link is not None:
+        head = f"[{finding.alias}]({finding.link})"
+    else:
+        head = f"**{finding.alias}** ({_source_file(finding)})"
+    location = f" at `{finding.path}`" if finding.path else ""
+    if finding.kind is FindingKind.SERVICE:
+        key = f"services.{finding.detail.partition(' ')[0].replace('.', '_')}"
+        advice = _t(translations, key)
+        if advice == key:  # no replacement named for this service: the honest general advice
+            advice = _t(translations, "services.other")
+    else:
+        advice = ""
+    joined = f"{head}{location}: {finding.detail}"
+    return f"{joined} - {advice}" if advice else joined
+
+
+def _source_file(finding: Finding) -> str:
+    """Return the file or store the issue names for a finding without an edit link."""
+    if finding.source is FindingSource.AUTOMATION:
+        return _AUTOMATION_FILE
+    if finding.source is FindingSource.SCRIPT:
+        return _SCRIPT_FILE
+    return "entity registry"
+
+
+def _t(translations: Mapping[str, str], key: str) -> str:
+    """One short explanation of the review, with the key itself as the safety net."""
+    return translations.get(f"component.{DOMAIN}.issues.{ISSUE_KEY_REVIEW}.{key}", key)
+
+
+# ---------------------------------------------------------------------- fix flow
+
+
+class TakeoverReviewFlow(RepairsFlow):
+    """Re-scan and close ``takeover_review`` when nothing is open; otherwise show what remains."""
+
+    async def async_step_init(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
+        """Re-scan and either close the issue or list what is still open."""
+        return await self._review(submitted=False)
+
+    async def async_step_takeover_review(self, user_input: dict[str, Any] | None = None) -> RepairsFlowResult:
+        """On submit: re-scan again; an owner pressing Submit accepts the "not continued" notices."""
+        return await self._review(submitted=user_input is not None)
+
+    def _entry(self) -> LoxoneConfigEntry | None:
+        data = self.data or {}
+        entry_id = data.get(ISSUE_DATA_ENTRY_ID)
+        if not isinstance(entry_id, str):
+            return None
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        return entry if entry is not None and _takeover_record(entry) is not None else None
+
+    async def _review(self, *, submitted: bool) -> RepairsFlowResult:
+        entry = self._entry()
+        if entry is None:
+            return self.async_abort(reason="entry_not_found")
+        open_items, _ = await _async_apply_review(self.hass, entry, accept_not_continued=submitted)
+        issue = ir.async_get(self.hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id))
+        if open_items == 0 and issue is None:
+            # Nothing open: the issue is gone and Home Assistant ends the flow
+            # for us (``repairs.issue_handler`` deletes the issue on a flow
+            # result that is not an abort).
+            return self.async_create_entry(title="", data={})
+        if issue is None:  # pragma: no cover - apply always recreates an open issue
+            return self.async_abort(reason="entry_not_found")
+        return self.async_show_form(
+            step_id="takeover_review",
+            data_schema=probatio.Schema({}),
+            description_placeholders=issue.translation_placeholders,
+        )
+
+
+def _review_flow(_hass: HomeAssistant, _issue_id_: str, _data: IssueData) -> RepairsFlow:  # noqa: ARG001 - the registry's factory shape
+    """Return the review fix flow; the manager supplies ``hass``, context and data."""
+    return TakeoverReviewFlow()
+
+
+#: The review is fixable from the moment C.5 owns it; B.29's prefix registry
+#: dispatches ``takeover_review_<entry>`` here (registered at import like
+#: B.29's own key, so the flow answers whenever the issue does).
+register_fix_flow(ISSUE_KEY_REVIEW, _review_flow)

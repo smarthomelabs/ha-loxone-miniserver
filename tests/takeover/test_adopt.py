@@ -364,11 +364,11 @@ async def test_adoption_completes_the_takeover(
     issues = ir.async_get(hass).issues
     review = issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
     assert review.config_entry_id == entry.entry_id
-    assert not review.is_fixable
+    assert review.is_fixable  # C.5 owns the review now: Submit re-scans and closes it
     assert review.severity is ir.IssueSeverity.WARNING
     placeholders = review.translation_placeholders or {}
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED
-    assert placeholders["findings"] == "unknown"  # until WP-C.5
+    assert placeholders["findings"] == "none"  # C.5 replaced the stub; this fixture house has no automations
     assert placeholders["dropped_options"] == "none"  # v5 stores neither dropped key
     assert placeholders["not_moved"] == "none"  # nothing refused, nothing removed
     finish = issues[(DOMAIN, f"takeover_finish_{entry.entry_id}")]

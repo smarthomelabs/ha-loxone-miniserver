@@ -95,6 +95,7 @@ from .runtime import (
     signal_connection,
 )
 from .structure_cache import StructureFileStore, async_remove_structure_store
+from .takeover import scanner as takeover_scanner
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -163,6 +164,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         await value_links.async_setup_value_links(hass, entry)
         await unsupported.async_setup_unsupported(hass, entry)
         await health.async_setup_health(hass, entry)
+        # WP-C.5: the takeover scan (no-op on a plain entry); its first pass
+        # waits for Home Assistant to be started, so no config is read yet.
+        await takeover_scanner.async_setup_scanner(hass, entry)
     except LoxoneError as err:
         if forwarded:
             # A retry forwards again; platforms left loaded would refuse that.
