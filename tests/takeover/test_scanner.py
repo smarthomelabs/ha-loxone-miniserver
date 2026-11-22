@@ -126,6 +126,17 @@ SUN_SELECT = "select.living_room_sun_automation"
             id="firing-an-inbound-command-event",
         ),
         pytest.param(
+            {
+                "actions": [
+                    {"service": "myloxone.do_it"},
+                    {"service": "notifies.loxone.too"},
+                    {"action": "loxone_miniserver.send_command", "data": {"command": "j:rooms"}},
+                ]
+            },
+            [("service", "notifies.loxone.too")],
+            id="the-prefix-must-start-a-word-only-loxone-dots",
+        ),
+        pytest.param(
             {"triggers": [{"trigger": "device", "domain": "loxone", "device_id": "abc"}]},
             [("device_automation", "loxone")],
             id="device-automation-on-the-legacy-domain",

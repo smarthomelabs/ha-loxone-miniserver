@@ -96,9 +96,12 @@ EVENT_AUTOMATION_RELOADED: Final = "automation_reloaded"
 SCRIPT_RESCAN_DEBOUNCE_SECONDS: Final = 1.0
 
 #: The legacy service domain prefix: any called service starting with it is a
-#: finding, and ``loxone_miniserver.*`` never contains this substring
-#: (`services-and-events.md` §1, R8 §4.3). [O]
-LEGACY_SERVICE_PREFIX: Final = "loxone."
+#: finding, and ``loxone_miniserver.*`` never matches it: the card names
+#: services "starting with ``loxone.`` (also inside template text)", so the
+#: prefix must open a word - ``myloxone.do_it`` is somebody else's service
+#: (review L2) - while a templated ``loxone.{{ s }}`` and a dotted path still
+#: hit (`services-and-events.md` §1, R8 §4.3). [O]
+_LEGACY_SERVICE_CALL: Final = re.compile(r"(^|[^\w])loxone\.")
 
 #: The bus events of the old interface (`services-and-events.md` §2). [O]
 LEGACY_EVENT_TYPES: Final = frozenset({"loxone_event", "loxone_nfc_auth", "loxone_send", "loxone_send_secured"})
@@ -404,7 +407,7 @@ class _ConfigScanner:
         if key in _SERVICE_CALL_KEYS:
             if value == SELECT_OPTION_SERVICE:
                 self._select_option_call(node, path)
-            elif LEGACY_SERVICE_PREFIX in value:
+            elif _LEGACY_SERVICE_CALL.search(value) is not None:
                 self.emit(FindingKind.SERVICE, f"{path}.{key}", _service_detail(value, node))
         elif key == "event" and value in LEGACY_FIRED_EVENTS:
             self.emit(FindingKind.EVENT_FIRE, f"{path}.event", value)
