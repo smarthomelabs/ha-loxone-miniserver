@@ -254,3 +254,54 @@ floor (pytest-ha202611, PYTHONPATH=../aioloxone/src:.)
                                      1885 passed, 9 skipped, 8 warnings in 358.91s (0:05:58)
 HA 2026.9 row                        skipped: below floor
 ```
+
+## 9. Review round 3 (fixes for review `C.5-review-r2.md`, 2026-11-22)
+
+Branch at `a8a17d9` (round 2 tip), review verdict MERGE-WITH-FIXES: one new
+finding (R2-H1) and seven low items. One small commit per item, each preceded
+by a test that failed without the fix; every failing line below is the real
+first failure (defect probes were made by editing the fix away and back, never
+by touching the committed tests).
+
+| Item | Change | Commit | Red first (real failing line) |
+|---|---|---|---|
+| R2-H1 | owner decision (a): `adopt.judge_first_mood_list` marks each controller's first post-takeover list in the new persisted `data.takeover` key `mood_lists_judged`; until then the scene sweep reports unbacked adopted rows whatever the gate says, so Submit can no longer beat the first list into a silent delete | `abc52e8` | `test_the_first_mood_list_after_a_submit_reports_its_row_and_reopens_the_review`: `AssertionError: assert {'switch.inte…no_plan_row'} == {'scene.kitch…no_plan_row'}` - extra in the expected set: `'scene.kitchen_loft: no_plan_row'` (test_adopt_scenes.py:350, the reviewer's exact silent-delete shape, now driven through the real Submit → first-list path) |
+| R2-L1 | new test pins the M1 mechanism: 200 unrelated service calls and a `script.turn_on` schedule no rescan; three `script.reload` calls fold into one rebuild; unload cancels the pending debounce | `7c6e679` | by mutation: filter returning `True` → `assert ['01M82AJ54K1TEHJBGHRCMFQ9R4'] == []`; debounce not restarted → `Left contains 2 more items, first extra item: '01M82AJC0DEPSB9YMW1X9S363B'` |
+| R2-L2 | the accept test now also drives the debounced script rebuild and a simulated whole-HA restart (scan waits for STARTED, marker and closed review survive) | `706ed10` | by mutation: round-1's unread-marker defect → `assert ('loxone_miniserver', 'takeover_review_01M82AWZ9A0R5RQDW5F5K5CJHY') not in {…}` at the script-reload step; scanning at setup instead of at started → `assert ['scan'] == []` |
+| R2-L3 | the broken-reply health test waits for the first reply to be **parsed** (`state.sys_info`) before serving the broken one and jumping the clock - the reviewer's remedy, all assertions kept | `b95dc19` | reviewer environment only: 3 of 3 fail `AssertionError: assert 'LoxoneTimeoutError' == 'LoxoneProtocolError'` with a 50 ms reply delay in the fake (the jump fires the in-flight read's timeout). On the work machine the in-flight timer never fired (both shapes green with a 300 ms injected delay), so the red line quoted is the review's reproduction, honestly marked as not locally re-failable |
+| R2-L4 + WP-C.6 wording | description, fix-flow step and `docs/integration.md` say what Submit actually accepts (the "not continued" records **and the dropped groups** while the scan list is empty), and the shim window is worded as C.6 decided: never switched off by the integration, a repair issue at the window's end, removal only in a later integration release, events replayed only while the *legacy compatibility* option is on | `9cd3a41` | wording, no behaviour test; translations sync guards it |
+| R2-L5 + R2-L8 | adoption snapshots `group.loxone_* → members` into `data.takeover` (`dropped_groups`); the review lists from it (live states still add missed spellings), the lines are an accepted notice Submit clears, and a line names the replacing area only when every member device shares one (§5's exact rule; `LC-C.5-1` closed without a hardware run); new `dropped_groups` placeholder + `group_area` string | `6956d5f` | by mutation: old accept rule → `assert 'form' == 'create_entry'` (Submit could not clear); snapshot ignored → `assert 'group.loxone_attic' in 'none'` after the states go away; lenient area rule → `assert 'group.loxone_mixed (area' not in 'group.loxon…ea: Kitchen)'` |
+| R2-L7 | dot reads exclude the dict's own members (`get`, `keys`, `items`, `values`, `pop`, `popitem`, `update`, `setdefault`, `clear`, `copy`, `fromkeys`) and dunder reads | `c9cf0bb` | by mutation (filter removed): `assert ['__str__', 'items', 'keys'] == []` |
+| R2-L6 | the debounce comment names why there is nothing to wait for: `script/services.py:_reload_service` fires no event after `async_process_config` and `script_started` is the domain's only script event; automation's event has no such gap (fires after re-setup, `automation/services.py:59`) | `6da5e44` | comment only |
+
+### Owner decisions recorded (also in `docs/decisions/C.5-scanner.md`)
+
+1. **R2-H1 option (a):** a per-controller "first mood list judged" marker in
+   `data.takeover` gates the report-before-delete rule; until set, unbacked
+   adopted rows are reported regardless of the review's shape (the late line
+   reopens; nothing is deleted unseen); once set, normal behaviour.
+2. **R2-L8:** name a replacement area for a dropped group **only** when all
+   its member devices share one area (quote: §5 "the Loxone room becomes the
+   device's **area**"); otherwise name none; `LC-C.5-1` updated accordingly.
+3. **R2-L4:** describe the exact acceptance window rather than accepting
+   findings on Submit (an unread finding must not be accepted by a click
+   meant for the notices).
+
+### Deviations of this round
+
+- The `TAKEOVER_KEY_DROPPED_GROUPS` constant rode in the **R2-H1 commit**
+  `abc52e8` (both new `data.takeover` keys were added to `takeover/__init__.py`
+  in one edit; the constant was inert until `6956d5f`).
+- The R2-L4 wording and the WP-C.6 alignment edit the **same sentences** of
+  one description string and landed as one commit (`9cd3a41`); R2-L5 and
+  R2-L8 share the snapshot format and the renderer and landed as one commit
+  (`6956d5f`), each item still carrying its own mutation proof above.
+- R2-L3's red is the reviewer's, not a local one: the injected-delay race
+  never fires the in-flight aiohttp timer on this machine (verified by probe);
+  the added wait removes the window by construction.
+
+### Final runs, round 3 (foreground, committed tree)
+
+```
+FINALRUNS
+```

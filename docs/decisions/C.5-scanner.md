@@ -2,8 +2,9 @@
 
 Status: implemented on `wp/C.5-automation-scanner`; the owner answered D8 and
 the three review-round questions on 2026-11-22 (report `WP-C.5.md`, "Review
-round 2"). What was built under the default, and what the answers changed, are
-below.
+round 2"), and answered the round-2 review's owner-facing points the same day
+("Review round 3"). Where round 3 changed what is written below, the
+round-3 section states the current rule.
 
 ## The question
 
@@ -60,3 +61,45 @@ Whether to recreate groups at all, in the takeover or as a config option, is
 not on the table for this release; D8 settled the takeover's behaviour only.
 C.5 guarantees the scan surfaces the references and the leftovers either way,
 and that no code path silently creates or destroys a group.
+
+## Review-round-3 decisions (2026-11-22)
+
+1. **The first mood list after the takeover is always judged (R2-H1, option
+   a).** "A late B.7 line after Submit reopens the review" must not depend on
+   the review still existing when the controller's first mood list arrives -
+   Submit can beat the list (unreachable Miniserver on the takeover boot, a
+   quick Submit), and the old order then deleted the adopted row unseen.
+   Until a controller's lower-cased `uuidAction` stands in the new
+   `data.takeover` key `mood_lists_judged`, the scene sweep reports its
+   unbacked adopted rows whatever the K-17 gate says; the marker is persisted
+   (survives restarts), and once set the plain rule - open review reports,
+   resolved review retires - stands again. The rule only ever applies to a
+   `done` takeover; a plain entry's first-list sweep retires as always.
+2. **The dropped groups are snapshotted at adoption, and Submit accepts them
+   (R2-L5).** Service-built `group.loxone_*` states survive no restart, so
+   reading live states made the review's group list appear and vanish by
+   accident. The adoption stores `group -> members` in `data.takeover`
+   (`dropped_groups`, next to `dropped_options`); the review lists from the
+   snapshot (live states still add any spelling it missed) and the lines are
+   an accepted notice like the "not continued" records: one Submit clears
+   them and the review closes deterministically.
+3. **A group names its replacing area only when the members agree (R2-L8).**
+   This *replaces* round 2's "no area is named for any group" for the
+   review's dropped-group lines: §5 gives one rule - "the Loxone room becomes
+   the device's **area**" - and when every member device of a group already
+   shares one area, that area is named without guessing; every weaker shape
+   (a member without a registry row or area, several areas) names none. The
+   group's own name is never consulted, so `LC-C.5-1` closed without a
+   hardware run.
+4. **Submit's window is described, not widened (R2-L4).** Submit still marks
+   accepted only while the scan list is empty (an unread finding must not be
+   accepted by a click meant for the notices); the issue text and
+   `docs/integration.md` now say exactly that instead of promising a close
+   that the scan can refuse.
+5. **Compatibility wording aligned with WP-C.6.** The old service names are
+   never switched off by the integration: one Home Assistant minor release
+   after the takeover the end of the window brings a repair issue, and only
+   a later integration release removes the aliases; the old events replay
+   only while the entry's *legacy compatibility* option is on. C.6's own
+   `takeover_shims_deprecated` text should name the same deadline (noted for
+   its fix round in the report).
