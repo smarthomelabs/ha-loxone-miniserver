@@ -651,13 +651,18 @@ async def _async_apply_review(
     record the adoption could not move (or had to remove - the collisions, so
     the review keeps saying "keep the old entry"), or a "not continued" record
     that has not been accepted yet. *accept_not_continued* is the fix flow's
-    "I have read these": it marks the record so those notices stop holding the
-    issue open - the scan findings are decided by the scan, never here.
+    "I have read these"; the marker it writes (``review_closed``) makes every
+    later rebuild treat the notices as accepted too, so reloads and restarts
+    never undo it - the scan findings are decided by the scan, never here.
     Before adoption finishes the issue is C.3's placeholder and stays as it is.
     """
     record = _takeover_record(entry)
     if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
         return (0, 0)
+    # the fix flow's Submit and the marker it wrote are the same decision:
+    # once read, the "not continued" notices never hold the review open again
+    # (the marker is cleared only when that list changes, in B.7's late path).
+    accepted = accept_not_continued or record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
     scan = await async_scan(hass)
     open_items = [
         finding
@@ -668,7 +673,7 @@ async def _async_apply_review(
     not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
     if accept_not_continued and not open_items and not not_moved and not_continued:
         _mark_review_closed(hass, entry)
-    if not open_items and not not_moved and (not not_continued or accept_not_continued):
+    if not open_items and not not_moved and (not not_continued or accepted):
         ir.async_delete_issue(hass, DOMAIN, _issue_id(entry.entry_id))
         return (0, len(not_moved))
     issue = ir.async_get(hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id))

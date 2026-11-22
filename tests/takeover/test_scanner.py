@@ -13,11 +13,12 @@ keep their bytes and mtimes (hard rule: the scan is read-only).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from aioloxone.testing import MiniserverHarness
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.stale import takeover_review_open
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_NOT_CONTINUED,
@@ -52,6 +53,8 @@ from tests.takeover.test_adopt import (  # noqa: F401 - the fake-config override
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
+
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
 pytestmark = pytest.mark.parametrize("load_registries", [False])
 
@@ -588,6 +591,48 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
     assert _body(hass, entry) == "none"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_an_accepted_review_stays_closed_through_reloads_and_restarts(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+) -> None:
+    """Submit holds: reloads and an entry restart keep an accepted review closed (review H1).
+
+    The accept marker is read by every rebuild, so an ``automation_reloaded``,
+    a rescan at restart and an entry reload do not undo the owner's decision,
+    and the K-17 cleanup gate opened by the accept stays open. Only new scan
+    findings (or a late "not continued" line, cleared by the writer itself)
+    reopen the review.
+    """
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert result["type"] == "form"
+    result = await process_repair_fix_flow(client, result["flow_id"], {})  # Submit
+    assert result["type"] == "create_entry"
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert key not in ir.async_get(hass).issues
+
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    assert key not in ir.async_get(hass).issues  # the marker is read: no reopen
+
+    await hass.config_entries.async_reload(entry.entry_id)  # the entry's restart
+    await hass.async_block_till_done()
+    assert key not in ir.async_get(hass).issues
+    assert takeover_review_open(hass, cast("LoxoneConfigEntry", entry)) is False  # the gate stays open
+
+    # ... and a new scan finding reopens the review regardless of the marker
+    er.async_get(hass).async_get_or_create("sensor", "loxone", "h1-accepted-but-a-finding-appears")
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    assert key in ir.async_get(hass).issues
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
