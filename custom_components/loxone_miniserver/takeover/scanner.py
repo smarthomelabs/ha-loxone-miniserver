@@ -23,12 +23,15 @@ pattern) or [O] the interface names frozen in the spec; the one [I] rule -
 which payload keys an install's automations really read - waits on
 ``LC-I.F7-3``, and until it is recorded every off-§2 data key is listed.
 
-Timing (R8 §4.3): the scan runs when Home Assistant has finished starting and
-again whenever the automations or scripts reload. On 2026.11 core fires
-``automation_reloaded`` (``core:homeassistant/components/automation/services.py:59``)
-but no longer fires any ``script_reloaded`` event (report WP-C.5); the listener
-for that name stays, so a script edit is picked up by the next automation
-reload or restart.
+Timing (R8 §4.3): the scan runs when Home Assistant has finished starting,
+again whenever the automations reload (``automation_reloaded``,
+``core:homeassistant/components/automation/services.py:59``), and about a
+second after a ``script.reload`` service call. Core 2026.11 fires no
+``script_reloaded`` event - the script component's reload handler
+(``core:homeassistant/components/script/services.py:24``) fires nothing - so
+the call itself is the signal: the ``call_service`` event filtered to
+``script.reload`` (``core:homeassistant/core.py:3010``), debounced because
+core fires that event *before* the handler runs (owner decision, review Q3).
 """
 
 from __future__ import annotations
@@ -37,17 +40,19 @@ import functools
 import re
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import probatio
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from custom_components.loxone_miniserver.repairs import IssueData, register_fix_flow
 from homeassistant.components.repairs import RepairsFlow
+from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import start
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.translation import (
     async_get_cached_translations,
     async_get_translations,
@@ -71,6 +76,7 @@ from .legacy import LEGACY_DOMAIN
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+    from datetime import datetime
 
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
     from homeassistant.components.repairs.models import RepairsFlowResult
@@ -81,10 +87,12 @@ if TYPE_CHECKING:
 #: (``core:homeassistant/components/automation/const.py:17``, fired at
 #: ``automation/services.py:59``). [D]
 EVENT_AUTOMATION_RELOADED: Final = "automation_reloaded"
-#: The same for scripts, per R8 §4.3. Home Assistant 2026.11 fires no such
-#: event any more (report WP-C.5): the listener is kept as the card requires
-#: and costs nothing; script edits surface with the next automation reload.
-EVENT_SCRIPT_RELOADED: Final = "script_reloaded"
+#: How long after a ``script.reload`` call the rebuild waits: core fires
+#: ``call_service`` inside ``async_call`` **before** the handler runs
+#: (``core:homeassistant/homeassistant/core.py:3010``), so the scan has to
+#: give the reload a moment to replace the loaded scripts; one timer serves a
+#: burst of reloads. [D]
+SCRIPT_RESCAN_DEBOUNCE_SECONDS: Final = 1.0
 
 #: The legacy service domain prefix: any called service starting with it is a
 #: finding, and ``loxone_miniserver.*`` never contains this substring
@@ -603,8 +611,9 @@ async def async_setup_scanner(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     Registered during entry setup; the first scan runs when Home Assistant has
     finished starting (the automation and script components may not be loaded
     yet at integration setup, R8 §4.3), then again on every
-    ``automation_reloaded`` / ``script_reloaded``. Subscriptions end with the
-    entry through ``entry.async_on_unload``.
+    ``automation_reloaded`` and a short moment after every ``script.reload``
+    call service call (module docstring). Subscriptions end with the entry
+    through ``entry.async_on_unload``.
     """
     if _takeover_record(entry) is None:
         return
@@ -619,9 +628,39 @@ async def async_setup_scanner(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
         # is its own entry task, so the start hook completes immediately.
         _rescan()
 
+    cancel_debounce: list[Callable[[], None]] = []
+
+    @callback
+    def _delayed_rescan(_now: datetime) -> None:
+        cancel_debounce.clear()
+        async_schedule_review(hass, entry)
+
+    @callback
+    def _script_reload_called(_event: Event[Any]) -> None:
+        # 2026.11 has no ``script_reloaded`` event (module docstring): the
+        # filtered call_service event is the signal. A pending debounce is
+        # restarted, so a burst of reloads rebuilds the list once.
+        for cancel in cancel_debounce:
+            cancel()
+        cancel_debounce.append(async_call_later(hass, SCRIPT_RESCAN_DEBOUNCE_SECONDS, _delayed_rescan))
+
+    @callback
+    def _is_script_reload(data: Mapping[str, Any]) -> bool:
+        # core calls the filter with the event **data** dict (core.py:1724).
+        return cast("bool", data["domain"] == "script" and data["service"] == "reload")
+
+    @callback
+    def _cancel_pending_debounce() -> None:
+        for cancel in cancel_debounce:
+            cancel()
+        cancel_debounce.clear()
+
     entry.async_on_unload(start.async_at_started(hass, _at_started))
     entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, _rescan))
-    entry.async_on_unload(hass.bus.async_listen(EVENT_SCRIPT_RELOADED, _rescan))
+    entry.async_on_unload(
+        hass.bus.async_listen(EVENT_CALL_SERVICE, _script_reload_called, event_filter=_is_script_reload)
+    )
+    entry.async_on_unload(_cancel_pending_debounce)
 
 
 def async_schedule_review(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

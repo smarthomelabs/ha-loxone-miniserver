@@ -759,8 +759,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   reason, nothing is half-moved, and the next start retries.
 - The takeover review is now the automation and script scanner (WP-C.5). The
   review issue a finished takeover leaves behind no longer says "unknown":
-  once Home Assistant has started, and again on every automation reload, the
-  install is scanned - read-only, from the configs Home Assistant has already
+  once Home Assistant has started, again on every automation reload and a
+  short moment after every `script.reload`, the install is scanned -
+  read-only, from the configs Home Assistant has already
   loaded, never from the YAML files - and the issue lists what still depends
   on the old integration, each item a link to the editor that fixes it: calls
   of the old service names (with the new action named on the line), triggers

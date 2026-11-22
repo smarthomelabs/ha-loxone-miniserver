@@ -13,6 +13,7 @@ keep their bytes and mtimes (hard rule: the scan is read-only).
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -29,6 +30,7 @@ from custom_components.loxone_miniserver.takeover import (
 )
 from custom_components.loxone_miniserver.takeover.scanner import (
     MAX_LISTED_FINDINGS,
+    SCRIPT_RESCAN_DEBOUNCE_SECONDS,
     Finding,
     FindingKind,
     FindingSource,
@@ -36,6 +38,8 @@ from custom_components.loxone_miniserver.takeover.scanner import (
     async_scan,
     scan_config,
 )
+from freezegun import freeze_time
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config as conf_util
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -52,7 +56,7 @@ from tests.takeover.test_adopt import (  # noqa: F401 - the fake-config override
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Iterator
 
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
@@ -731,6 +735,68 @@ async def test_the_fix_flow_lists_accepts_and_closes(
     assert result["type"] == "create_entry"
     assert (DOMAIN, f"takeover_review_{entry.entry_id}") not in ir.async_get(hass).issues
     assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_REVIEW_CLOSED] is True
+
+
+@pytest.fixture
+def freezer() -> Iterator[FrozenDateTimeFactory]:
+    """Freeze the wall clock with ``tick=True`` (``tests/platforms`` pattern).
+
+    The script-reload debounce is a loop timer, not a datetime listener, so
+    ``async_fire_time_changed`` cannot reach it; freezegun owns the clock and
+    ``tick=True`` keeps monotonic moving (the event loop captures it when it
+    is created after this fixture).
+    """
+    with freeze_time(tick=True) as frozen_clock:
+        yield cast("FrozenDateTimeFactory", frozen_clock)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_script_reload_rebuilds_the_review(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Home Assistant 2026.11 fires no ``script_reloaded``, so the ``script.reload`` call is the signal.
+
+    Owner decision (review M1): listen for the ``call_service`` bus event
+    filtered to ``script.reload`` — ``core:homeassistant/core.py`` fires that
+    event inside ``async_call`` (line 3010), while the script component's
+    ``_reload_service`` (``core:homeassistant/components/script/services.py:24``)
+    fires nothing of its own (``automation/services.py:59`` is the only
+    ``*_reloaded``). The rebuild is debounced a second after the call, because
+    core fires ``call_service`` **before** the handler runs, so the scan reads
+    the reloaded scripts; an edit and a reload are all the owner does.
+    """
+    await _write_config_dir(
+        config_house,
+        "- id: quiet-id-1\n  alias: Quiet Watcher\n  triggers:\n    - trigger: event\n"
+        "      event_type: manual\n  actions: []\n",
+    )
+    (config_house / "scripts.yaml").write_text(
+        "quiet_scene:\n  alias: Quiet Scene\n  sequence:\n    - service: scene.turn_on\n"
+        "      target:\n        entity_id: scene.gone\n",
+        encoding="utf-8",
+    )
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    await _setup_automations_and_scripts(hass)
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert _body(hass, entry) == "none"
+
+    (config_house / "scripts.yaml").write_text(SCRIPT_YAML, encoding="utf-8")
+    await hass.services.async_call("script", "reload", {}, blocking=True)
+    # The debounce is a loop timer (``helpers/event.py:1458``): freezegun moves
+    # the loop clock, one selector pass delivers it.
+    freezer.tick(SCRIPT_RESCAN_DEBOUNCE_SECONDS + 1)
+    await asyncio.sleep(0.05)
+    await hass.async_block_till_done()
+
+    body = _body(hass, entry)
+    assert "loxone.updatetoversion10" in body  # the edited script is on the list now
+    assert "[Old Scene](/config/script/edit/legacy_scene)" in body
 
 
 def _review(hass: HomeAssistant, entry: ConfigEntry) -> ir.IssueEntry:
