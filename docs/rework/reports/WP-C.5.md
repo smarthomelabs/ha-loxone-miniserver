@@ -178,3 +178,79 @@ both stalled, were cancelled, and **never wrote a byte to this worktree** —
 their self-reports described files and runs that did not exist (one admitted
 it in its last message). Everything committed here was written and verified
 directly in this tree; `git log -p` shows no other authorship.
+
+## 8. Review round 2 (fixes for review `C.5-review.md`, 2026-11-22)
+
+Rebased onto main `b81f9d0` first (B.7); the post-rebase full suite showed
+exactly the predicted merge regression -
+`test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue` failed
+`AssertionError: assert 'unknown' == 'none'` (H2). One small commit per item,
+each preceded by a test that failed on the previous commit; every failing line
+below is the real first failure, not a paraphrase.
+
+| Item | Change | Commit | Red first (real failing line) |
+|---|---|---|---|
+| H1 | every rebuild reads the `review_closed` marker: `accepted = accept_not_continued or record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True` | `ad6725b` | `test_an_accepted_review_stays_closed_through_reloads_and_restarts`: `AssertionError: assert ('loxone_miniserver', 'takeover_review_01M81T8MG3E…') not in {…}` |
+| H2 | the late line goes through `scanner.async_schedule_review` (record append, rebuild, `findings=None`/"unknown" retired); a late line clears a standing accept | `b4adb5e` | `test_a_late_not_continued_line_rebuilds_the_real_review`: `AssertionError: assert False` on `after.is_fixable`; reopen case: `assert ('loxone_miniserver', 'takeover_review_01M81THKDWRV…') in {…}` (issue absent) |
+| M1 | no `script_reloaded` exists on 2026.11: listen for `call_service` filtered to `script.reload` (callback filter on the event **data**, `core.py:1724`), rebuild one second later (restarting debounce) | `50666fa` | `test_a_script_reload_rebuilds_the_review`: `AssertionError: assert 'loxone.updatetoversion10' in 'none'` |
+| M2 | the select finding also requires `translation_key == sun_automation` (exported from `select.py`) - a taken-over radio output named `Off` is the owner's word | `e94cb77` | `test_select_option_finding_needs_a_taken_over_select`: `Left contains one more item: 'select.loxone_miniserver_scanner_test_radio: option Off -> off'` |
+| M3 | `event_type` lists judged per item via `_as_names`; dot reads `trigger.event.data.<key>` matched (`get` excluded); the two `trigger.data.…` patterns retire - the trigger variable has no `data` key (`triggers/event.py:251`); tests retargeted and the dead spelling pinned | `847fb06` | list row: `AssertionError: [] != [('event_trigger', 'loxone_event')]`; dot row: `assert [] == ['button']`; pin row: `assert ['button'] == []` |
+| M4 | adoption stores the dropped-options text in `data.takeover` (`TAKEOVER_KEY_DROPPED_OPTIONS`); the scanner falls back to the record, never the issue's placeholders | `4875683` | `test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is_gone`: `AssertionError: assert 'none' == 'generate_groups'` |
+| M5 | `_create_review_issue` takes the rendered text; C.3's two writes go through `scanner.async_render_findings` - one owner of the body | `18f4c11` | `test_the_adoption_writes_the_rendered_findings_text_never_a_bare_count`: `AssertionError: bare count in the findings paragraph: '0'` |
+| M6 | group references use `finditer` (two groups in one string are two findings); unreferenced live `group.loxone_*` states become GROUP findings (source REGISTRY, "Home Assistant groups"); owner decision: **no area named** - §5 promises one but gives no rule (`LC-C.5-1`) | `c28f79d` | `AssertionError: [('group', 'group.loxone_alpha')] != [('group', 'group.loxone_alpha'), ('group', 'group.loxone_beta')]`; `assert 'group.loxone_attic' in {…}` |
+| L1 | `domain: loxone` only counts on a device node (carries `device_id` or is typed `device`) | `2474ef0` | `AssertionError: [('device_automation', 'loxone')] != []` |
+| L2 | service match is a word-opening prefix `(^|[^\w])loxone\.` - `myloxone.do_it` is somebody else's | `83fe012` | `[('service', 'myloxone.do_it'), ('service', 'notifies.loxone.too')] != [('service', 'notifies.loxone.too')]` |
+| L3 | under a `loxone_nfc_auth` trigger the four documented §2 keys (`uuid`, `name`, `user`, `code_date`) are not data-key findings | `40d81f5` | `Left contains 4 more items, first extra item: Finding(kind=<FindingKind.DATA_KEY: 'data_key'>, … detail='code_date' …)` |
+| L4 | `advice.event_trigger` split: only `loxone_event`/`loxone_nfc_auth` are replayed; `loxone_send[_secured]` are inbound commands - point at the send actions | `c2bd98f` | text change, no failing test (the old wording was asserted nowhere; translations-sync check guards it) |
+| L5 | `async_count_findings` counts AUTOMATION/SCRIPT sources only - another entry's notices and registry leftovers no longer inflate the dry-run number | `9691234` | `test_the_confirm_dry_run_counts_only_automation_and_script_references`: `assert 1 == 0` |
+| L6 | `[`, `]`, `*` and backtick escaped in aliases before the Markdown line | `dbd2389` | `test_owner_aliases_are_escaped_before_the_markdown_line`: the assertion for the escaped link head failed - the raw owner alias `[Alarm ] [ * `hot`]` reached the rendered line |
+| L7 | decision doc quotes `advice.group` as shipped | `afc7dd8` | docs only |
+| L8 | troubleshooting row: install-wide findings repeat per taken-over entry | `fc7d078` | docs only |
+
+### Owner decisions recorded (also in `docs/decisions/C.5-scanner.md`)
+
+1. **D8 settled:** drop the auto-groups; every `group.loxone_*` reference is a
+   finding, and unreferenced groups still served are listed too. No area is
+   named for any group - §5's sentence promises "the area that replaces
+   each", but §5 names none for any specific group and no rule maps one
+   ("name no area §5 does not give", Q1; `LC-C.5-1` records what real
+   installs would have to show).
+2. **Submit holds** even while the accepted "not continued" lines are still
+   listed, and keeps the K-17 cleanup gate open (H1).
+3. **Script re-scan** rides the `call_service` event filtered to
+   `script.reload`, debounced one second (Q3, chosen over weakening the text).
+4. **A late B.7 line after Submit reopens** the review: the accept covered the
+   list as it stood (Q4, implemented in H2).
+
+### Deviations of this round
+
+- The health-test flake fix (wait for the `/jdev/sys/info` reply, not the
+  request) **rode in the H2 commit** `b4adb5e`: on the merged tree the hook's
+  fast suite was red with either change alone, so neither could land first
+  (stated in the commit body).
+- M2's test extension changed one existing expectation (`ours` now carries the
+  `sun_automation` translation key) because the review itself showed the old
+  expectation was the false positive; nothing else was loosened.
+- L4/L7/L8 change wording and docs; no behavior test exists to fail first, so
+  they are honest no-test rows above.
+- Machine load during this session (a local model benchmark) produced three
+  unrelated timing flakes in hook runs (`test_a_switch_link_sends_on_and_off`,
+  two health tests); each was proven pre-existing or fixed properly above, and
+  the commits were re-run to green.
+
+### Final runs, round 2 (foreground, committed tree)
+
+```
+uv run --frozen pytest -q            472 snapshots passed.
+                                     1885 passed, 9 skipped, 7 warnings in 493.57s (0:08:13)
+scripts/gen_entity_names.py --check  entity_names.json is up to date
+scripts/gen_supported.py --check     docs/supported-controls.md is up to date
+scripts/build_strings.py --check     generated translations and icons are up to date
+scripts/check_coverage.py            Coverage gate passed for 58 modules.
+uv run --frozen prek run --all-files 18 hooks, all Passed
+scripts/check-aioloxone-ref.sh       OK: aioloxone resolves to … at a6c021f… == …/aioloxone@main
+floor (pytest-ha202611, PYTHONPATH=../aioloxone/src:.)
+                                     472 snapshots passed.
+                                     1885 passed, 9 skipped, 8 warnings in 358.91s (0:05:58)
+HA 2026.9 row                        skipped: below floor
+```
