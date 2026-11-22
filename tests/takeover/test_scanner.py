@@ -113,6 +113,11 @@ SUN_SELECT = "select.living_room_sun_automation"
             id="all-four-legacy-event-types",
         ),
         pytest.param(
+            {"triggers": [{"trigger": "event", "event_type": ["loxone_event", "someone_elses_event"]}]},
+            [("event_trigger", "loxone_event")],
+            id="event-type-list-form-the-event-trigger-schema-takes-a-list-too",
+        ),
+        pytest.param(
             {"actions": [{"service": "event.fire", "data": {"event": "loxone_send", "event_data": {}}}]},
             [("event_fire", "loxone_send")],
             id="firing-an-inbound-command-event",
@@ -256,14 +261,22 @@ def test_scan_config_reports_the_path_of_every_finding() -> None:
 @pytest.mark.parametrize(
     ("reads", "expected_keys"),
     [
-        pytest.param(["trigger.data['button']"], ["button"], id="bracket-read"),
-        pytest.param(["trigger.data.get('mode')"], ["mode"], id="get-read"),
+        pytest.param(["trigger.event.data['button']"], ["button"], id="bracket-read"),
+        pytest.param(["trigger.event.data.get('mode')"], ["mode"], id="get-read"),
+        pytest.param(["trigger.event.data.button"], ["button"], id="dot-read-the-common-jinja-spelling"),
         pytest.param(
-            [f"trigger.data['{STATE_UUID}']", "trigger.data['entry_id']"],
+            [f"trigger.event.data['{STATE_UUID}']", "trigger.event.data['entry_id']"],
             [],
             id="documented-keys-are-not-findings",
         ),
-        pytest.param([f"trigger.data['{NOT_A_STATE_UUID}']"], [NOT_A_STATE_UUID], id="uuid-prefixed-but-not-a-uuid"),
+        pytest.param(
+            [f"trigger.event.data['{NOT_A_STATE_UUID}']"], [NOT_A_STATE_UUID], id="uuid-prefixed-but-not-a-uuid"
+        ),
+        pytest.param(
+            ["trigger.data['button']", "trigger.data.button"],
+            [],
+            id="trigger-data-is-not-an-event-trigger-variable-core-event-py-251-has-no-data-key",
+        ),
     ],
 )
 def test_data_key_rule_only_for_loxone_event_triggers(reads: list[str], expected_keys: list[str]) -> None:
@@ -280,7 +293,7 @@ def test_data_key_rule_needs_a_loxone_event_trigger() -> None:
     """The same read under a foreign event trigger is nobody's business: no legacy trigger, no judgement."""
     config = {
         "triggers": [{"trigger": "event", "event_type": "someone_elses_event"}],
-        "actions": [{"conditions": "{{ trigger.data['button'] }}"}],
+        "actions": [{"conditions": "{{ trigger.event.data['button'] }}"}],
     }
     assert [f for f in scan_config(config) if f.kind is FindingKind.DATA_KEY] == []
 
@@ -329,7 +342,7 @@ AUTOMATION_YAML = """\
       event_type: loxone_event
   conditions:
     - condition: template
-      value_template: "{{ trigger.data['button'] == 1 }}"
+      value_template: "{{ trigger.event.data['button'] == 1 }}"
   actions:
     - service: loxone.miniserver_message
       data:

@@ -153,14 +153,19 @@ _PLATFORM_READS: Final = (
     re.compile(r"state_attr\([^)]*['\"]platform['\"]"),
     re.compile(r"is_state_attr\([^)]*['\"]platform['\"]"),
 )
-#: Reads of one event's data keys by a trigger template (``trigger.data['k']``,
-#: ``trigger.data.get('k')`` and the ``trigger.event.data`` spellings). Only
-#: literal keys are judged; a computed key cannot be, and is not reported. [D]
+#: Reads of one event's data keys by a trigger template: the three
+#: ``trigger.event.data`` spellings (bracket, ``.get()``, and dot access, the
+#: common Jinja spelling - whose ``get`` is the method, not a key). The event
+#: trigger's own variable dict is ``{**trigger_data, "platform", "event",
+#: "description"}`` (``core:homeassistant/components/homeassistant/triggers/
+#: event.py:251``): it carries **no** ``data`` key, so a ``trigger.data.…``
+#: read is dead template code, not a dependency, and is deliberately not
+#: matched. Only literal keys are judged; a computed key cannot be, and is not
+#: reported. [D]
 _TRIGGER_DATA_READS: Final = (
-    re.compile(r"trigger\.data\[\s*['\"]([^'\"]+)['\"]"),
-    re.compile(r"trigger\.data\.get\(\s*['\"]([^'\"]+)['\"]"),
     re.compile(r"trigger\.event\.data\[\s*['\"]([^'\"]+)['\"]"),
     re.compile(r"trigger\.event\.data\.get\(\s*['\"]([^'\"]+)['\"]"),
+    re.compile(r"trigger\.event\.data\.(?!\s*get\b)([A-Za-z_]\w*)"),
 )
 
 #: How many findings one issue lists before it says "and N more" (card: the
@@ -260,8 +265,8 @@ def scan_config(
     * templates with ``integration_entities('loxone')`` or a ``platform``
       attribute read (`services-and-events.md` §5);
     * references to ``group.loxone_*`` (decision D8);
-    * a ``loxone_event`` trigger whose config reads ``trigger.data`` keys
-      §2 does not list (:data:`FindingKind.DATA_KEY`);
+    * a ``loxone_event`` trigger whose config reads ``trigger.event.data``
+      keys §2 does not list (:data:`FindingKind.DATA_KEY`);
     * ``select.select_option`` calls and state triggers/conditions on
       ``select.*`` with a stored ``Off``/``Auto``/``Shade`` literal (B.17;
       filtered to taken-over selects by :func:`async_scan`).
@@ -376,11 +381,14 @@ class _ConfigScanner:
             self.emit(FindingKind.DEVICE_AUTOMATION, f"{path}.domain", value)
 
     def _event_trigger(self, node: dict[Any, Any], path: str) -> None:
-        event_type = node.get("event_type")
-        if not isinstance(event_type, str) or event_type not in LEGACY_EVENT_TYPES:
-            return
-        self.emit(FindingKind.EVENT_TRIGGER, f"{path}.event_type", event_type)
-        self._has_loxone_event_trigger = self._has_loxone_event_trigger or event_type == "loxone_event"
+        # HA's event trigger takes one event type **or a list** of them
+        # (``core:.../triggers/event.py`` EVENT_TRIGGER_SCHEMA,
+        # ``cv.event_types``); every legacy name in the list is its own finding.
+        event_types = _as_names(node.get("event_type"))
+        for event_type in event_types:
+            if event_type in LEGACY_EVENT_TYPES:
+                self.emit(FindingKind.EVENT_TRIGGER, f"{path}.event_type", event_type)
+        self._has_loxone_event_trigger = self._has_loxone_event_trigger or "loxone_event" in event_types
 
     def _select_option_call(self, node: dict[Any, Any], path: str) -> None:
         fields: dict[str, Any] = {}
