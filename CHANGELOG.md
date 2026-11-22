@@ -766,8 +766,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   on the old integration, each item a link to the editor that fixes it: calls
   of the old service names (with the new action named on the line), triggers
   on the four old events, events fired for the old listener, templates that
-  read facts of the old interface, references to the old auto-created groups
-  (the new integration makes none: the room is the area), triggers reading
+  read facts of the old interface, the old auto-created groups - referenced
+  from a config or still served and unreferenced (the new integration makes
+  none: the room is the area, and no specific area is claimed to replace a
+  group), triggers reading
   event data keys the compatibility bridge does not replay, sun-automation
   selects still carrying the stored `Off`/`Auto`/`Shade` values (renamed to
   `off`/`auto`/`shade`, taken-over selects only), leftover `platform: loxone`
@@ -777,7 +779,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   and file. The issue now has a Submit button: it re-scans, and closes when
   the list, the "could not move" refusals and the accepted "not continued"
   notices are all empty - the notices alone hold it open until the owner has
-  read them once. Nothing is ever renamed or rewritten: the scanner only
+  read them once, and that read survives reloads and restarts; only a newly
+  found "not continued" record brings the review back. Nothing is ever renamed or rewritten: the scanner only
   reads, and the bytes of `automations.yaml`, `scripts.yaml` and
   `configuration.yaml` are proven untouched.
 
