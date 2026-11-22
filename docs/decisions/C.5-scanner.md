@@ -23,8 +23,11 @@ Consequence for the scanner, and the reason C.5 cares at all: an automation
 that still references `group.loxone_home` now targets a group that no longer
 exists (the legacy entry is disabled and the group entity is gone with it), so
 **every `group.loxone_*` reference is a finding** (`FindingKind.GROUP`), with
-the advice to replace it with the entities themselves, a helper group, or a
-B.11 text sensor. The advice line is one translation key; if D8 comes back
+the shipped advice: the new integration creates no automatic groups, the
+Loxone room is the device's area, and an area or a group the owner makes
+themselves replaces the saved view (the wording of `advice.group`; B.11's
+text-sensor groups are a different, unrelated feature, as below).
+The advice line is one translation key; if D8 comes back
 "recreate equivalent groups", the finding stays (the name is still worth
 naming: the group is not recreated *yet*) and only `advice.group` in
 `strings/en/takeover.json` changes. Nothing else in the scanner depends on the
