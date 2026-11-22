@@ -176,6 +176,24 @@ async def test_removal_leaves_a_foreign_handler_in_place(
     assert len(seen) == 1  # and the survivor is the foreign handler, not a ghost of ours
 
 
+async def test_removing_the_entry_removes_the_aliases(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Review L5: the last taken-over entry leaving the install ends the window —
+    after ``async_remove`` no ``loxone`` service of the map answers anymore.
+    """
+    entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    assert hass.services.has_service("loxone", "quick_shade")
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    assert not any(hass.services.has_service("loxone", name) for name in LEGACY_SERVICE_MAP), (
+        "the entry is gone, yet a loxone.* alias still answers"
+    )
+
+
 async def test_the_aliases_follow_the_compat_option_both_directions(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
@@ -457,22 +475,28 @@ async def test_a_foreign_service_registration_is_left_alone(
     assert entry.state is ConfigEntryState.LOADED
 
 
-async def test_removal_leaves_no_alias_and_a_second_removal_is_a_no_op(
+async def test_a_reload_rides_the_alias_and_removal_leaves_none(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
     loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
 ) -> None:
-    """The aliases belong to the domain, not one entry; the removal API is idempotent (§1).
+    """The aliases exist while the taken-over entry runs (owner decision, review L5).
 
-    A reload of the only entry rides these very names (``loxone.reload``), so an
-    entry unload keeps them; :func:`async_remove_legacy_aliases` (the rollback's
-    first step, R8 §2.5) is what takes them away, twice in a row if asked.
+    A reload of the only entry rides these very names (``loxone.reload``) and
+    reloads unload-and-set-up as one operation, so the reassessment's removal
+    in its unload is unobservable: the alias still answers. An entry that
+    stays **unloaded** keeps none — the window belongs to the running entry —
+    and :func:`async_remove_legacy_aliases` (the rollback's first step,
+    R8 §2.5) stays idempotent on top of that.
     """
     entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    assert await async_setup_component(hass, "homeassistant", {})  # for homeassistant.reload_config_entry
     assert "reload" in hass.services.async_services().get("loxone", set())
+    # the alias answers across a reload of the only entry:
+    await hass.services.async_call("loxone", "reload", {}, blocking=True)
+    assert entry.state is ConfigEntryState.LOADED
     await hass.config_entries.async_unload(entry.entry_id)
-    assert "reload" in hass.services.async_services().get("loxone", set())  # domain-level, kept
-    async_remove_legacy_aliases(hass)
+    assert "reload" not in hass.services.async_services().get("loxone", set())  # L5: no running entry, no window
+    async_remove_legacy_aliases(hass)  # idempotent on top of the reassessment
     assert "reload" not in hass.services.async_services().get("loxone", set())
-    async_remove_legacy_aliases(hass)  # second removal: silent

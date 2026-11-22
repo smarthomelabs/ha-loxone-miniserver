@@ -198,6 +198,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     await runtime.session.close()
     for unsub in runtime.unsubs:
         unsub()
+    # WP-C.6, review L5: unloading can end the compatibility window — the
+    # removed entry is unloaded before removal completes, and an options-
+    # reload's unload may drop the last compat-wanting entry — so the alias
+    # reassessment runs here too (idempotent: it keeps what another loaded
+    # entry still wants). The bridge itself goes with the entry's own unload
+    # callbacks (shims.py).
+    async_reassess_legacy_aliases(hass, unloading_entry_id=entry.entry_id)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

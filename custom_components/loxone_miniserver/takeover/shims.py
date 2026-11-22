@@ -367,7 +367,7 @@ def _build_forwarder(service: str) -> Any:
 
 
 @callback
-def async_reassess_legacy_aliases(hass: HomeAssistant) -> None:
+def async_reassess_legacy_aliases(hass: HomeAssistant, *, unloading_entry_id: str | None = None) -> None:
     """Register or remove the ``loxone.*`` aliases (owner decision, review round 1).
 
     Registered only while at least one **taken-over** entry keeps its
@@ -382,7 +382,11 @@ def async_reassess_legacy_aliases(hass: HomeAssistant) -> None:
     does not qualify now *removes* what we registered (the re-checks at
     ``homeassistant_started`` and our entry setups run this same function,
     so an alias set from an earlier, emptier moment does not linger; the
-    options flow reloads the entry, so switching the option off lands here).
+    options flow reloads the entry, so switching the option off lands here,
+    and an unload lands here too — removal unloads before it finishes, and
+    during the unload hook the entry still stands LOADED in the list, so
+    `unloading_entry_id` names it and the last taken-over entry leaving the
+    install takes the aliases with it (review L5).
     Idempotent both directions: adds what became free, never doubles, never
     touches a foreign registration.
     """
@@ -391,7 +395,10 @@ def async_reassess_legacy_aliases(hass: HomeAssistant) -> None:
         for entry in hass.config_entries.async_entries(LEGACY_DOMAIN)
     )
     compat_wanted = any(
-        _legacy_compat_enabled(cast("LoxoneConfigEntry", entry)) for entry in hass.config_entries.async_entries(DOMAIN)
+        candidate.entry_id != unloading_entry_id
+        and candidate.state is not ConfigEntryState.NOT_LOADED
+        and _legacy_compat_enabled(cast("LoxoneConfigEntry", candidate))
+        for candidate in hass.config_entries.async_entries(DOMAIN)
     )
     if legacy_owns_namespace or not compat_wanted:
         async_remove_legacy_aliases(hass)
