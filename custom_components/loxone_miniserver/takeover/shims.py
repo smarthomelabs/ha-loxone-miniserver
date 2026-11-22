@@ -53,9 +53,10 @@ migration guide is linked. The issue **is** the window's end (owner
 decision, review M3): nothing here switches the shims off and no Home
 Assistant version is named as a break — removal comes later, in an
 integration release — and switching ``legacy_compat`` off deletes the
-issue. C.3 writes ``adopted_at`` but no version, so C.6 records the
-running release in the takeover record on the first compat boot when the key
-is missing; a record still without a version gets **no** issue — the shim
+issue. The adoption records the running release itself
+(:data:`TAKEOVER_KEY_HA_VERSION`, review L4) and the compat boot backfills
+it for records adopted by a build that did not; a record still without a
+version gets **no** issue — the shim
 outlives its window rather than the owner getting a premature removal
 warning (deviation and proposed C.3 write-side patch: WP-C.6 report).
 """
@@ -98,7 +99,7 @@ from homeassistant.helpers import service as service_helpers
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util.hass_dict import HassKey
 
-from . import TAKEOVER_DATA_KEY, TAKEOVER_KEY_LEGACY_ENTRY_ID
+from . import TAKEOVER_DATA_KEY, TAKEOVER_KEY_HA_VERSION, TAKEOVER_KEY_LEGACY_ENTRY_ID
 from .legacy import LEGACY_DOMAIN
 
 if TYPE_CHECKING:
@@ -136,11 +137,6 @@ ATTR_UUID: Final = "uuid"
 ATTR_NAME: Final = "name"
 ATTR_USER: Final = "user"
 ATTR_CODE_DATE: Final = "code_date"
-
-#: The takeover-record key of the Home Assistant release the takeover ran on,
-#: stored beside ``adopted_at`` (module docstring: C.6 records it when the
-#: adopting C.3 build did not).
-TAKEOVER_KEY_HA_VERSION: Final = "ha_version"
 
 #: The migration guide the deprecation issue links to (the manifest's
 #: ``documentation`` URL plus the section anchor this package adds).

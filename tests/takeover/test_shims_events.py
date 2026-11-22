@@ -20,6 +20,7 @@ from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT, DOMAIN
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
+    TAKEOVER_KEY_HA_VERSION,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
 )
 from custom_components.loxone_miniserver.takeover.shims import (
@@ -34,7 +35,6 @@ from custom_components.loxone_miniserver.takeover.shims import (
     LEGACY_EVENT_SEND_SECURED,
     LEGACY_EVENT_STATE,
     MIGRATION_URL,
-    TAKEOVER_KEY_HA_VERSION,
     _value_streams,
     async_remove_legacy_event_bridge,
 )
@@ -559,8 +559,8 @@ async def test_the_record_keeps_the_running_version_and_no_issue_is_raised_yet(
 ) -> None:
     """A record without ``ha_version`` gets the running version written into it — and no issue (§2).
 
-    C.3 as merged does not write a version beside ``adopted_at``; the compat
-    boot records it the first time it sees a version-less record (report §deviations).
+    The adoption writes the key since review L4; this backfill is what covers
+    records adopted by an older build (report §deviations).
     """
     entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
     record = entry.data[TAKEOVER_DATA_KEY]

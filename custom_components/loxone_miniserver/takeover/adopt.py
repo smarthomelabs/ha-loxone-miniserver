@@ -76,6 +76,7 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
 from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError, TakeoverConflictError
 from homeassistant.const import ATTR_ENTITY_ID, Platform
+from homeassistant.const import __version__ as ha_version
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -94,6 +95,7 @@ from . import (
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_GROUPS,
     TAKEOVER_KEY_DROPPED_OPTIONS,
+    TAKEOVER_KEY_HA_VERSION,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_MOOD_LISTS_JUDGED,
     TAKEOVER_KEY_NOT_CONTINUED,
@@ -787,6 +789,10 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
         {
             TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED,
             TAKEOVER_KEY_ADOPTED_AT: dt_util.utcnow().isoformat(),
+            # the release the takeover itself ran on (review L4): the K-49
+            # compatibility window counts minors from here, whether or not
+            # legacy_compat was ever switched on.
+            TAKEOVER_KEY_HA_VERSION: ha_version,
             TAKEOVER_KEY_NOT_MOVED: not_moved,
             TAKEOVER_KEY_COLLISIONS: collisions,
             # stored once while the legacy entry is still here: the finish
