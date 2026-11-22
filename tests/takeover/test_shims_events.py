@@ -302,6 +302,37 @@ async def test_loxone_send_secured_with_a_wrong_code_sends_nothing_and_reaches_t
     assert "wrong-code-ab13" not in caplog.text
 
 
+async def test_the_compat_events_stay_silent_while_a_legacy_entry_is_loaded(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """docs/integration.md: "While the old loxone integration is still installed and loaded, it
+    keeps its own name space: ... the compat events stay silent" (review M4, probe P3).
+    """
+    legacy = MockConfigEntry(domain="loxone", entry_id="legacy-live", title="PyLoxone")
+    legacy.add_to_hass(hass)
+    legacy.mock_state(hass, ConfigEntryState.LOADED)
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    states = capture(hass, LEGACY_EVENT_STATE)
+    auths = capture(hass, LEGACY_EVENT_NFC_AUTH)
+    loxone_harness.push(DEVICE_STATE, 3.0)
+    loxone_harness.push(HISTORY_DATE, TAP_MS)
+    loxone_harness.push(HISTORY_DATE, TAP_MS + 1000)  # an edge: would be an authentication
+    await silent(hass)
+    assert states == []  # P3: one loxone_event fired with the legacy entry loaded
+    assert auths == []
+    legacy.mock_state(hass, ConfigEntryState.NOT_LOADED)  # the legacy integration stops: ours resumes
+    loxone_harness.push(DEVICE_STATE, 4.0)
+    await settled(hass, lambda: len(states) == 1)
+    loxone_harness.push(HISTORY_DATE, TAP_MS + 2000)  # first value after the silence: the new baseline
+    await silent(hass)
+    assert auths == []
+    loxone_harness.push(HISTORY_DATE, TAP_MS + 3000)  # the next edge is an authentication again
+    await settled(hass, lambda: len(auths) == 1)
+
+
 async def test_a_malformed_send_value_is_refused_with_the_translated_error(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,

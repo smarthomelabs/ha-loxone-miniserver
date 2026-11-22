@@ -27,7 +27,9 @@ Three surfaces, three gates:
   *types* ``loxone_event`` and ``loxone_nfc_auth`` — users' ``recorder:
   exclude: event_types:`` lines keep working (R8 §4.2) — fired only for a
   taken-over entry whose ``legacy_compat`` option is on (default on, D11;
-  fresh entries never see the option or the events). The payload is the
+  fresh entries never see the option or the events), and silent while a
+  ``loxone`` entry is loaded (the legacy integration owns the bus then,
+  review M4). The payload is the
   frozen table of §2: exactly one uuid key per event, and ``entry_id``
   carrying the **legacy** entry's id (K-14) — automations filtered on the id
   they saw, not on ours. NFC credential states are dropped **before any
@@ -494,11 +496,24 @@ class LegacyEventBridge:
 
     # ------------------------------------------------------------------ loxone_event
 
+    def _legacy_is_loaded(self) -> bool:
+        """Whether a ``loxone`` entry is loaded — then the compat events stay silent (review M4).
+
+        ``docs/integration.md`` states it as promised behaviour: while the old
+        integration is installed **and loaded** it keeps its own name space,
+        and it fires ``loxone_event`` itself — ours beside it would trigger
+        every legacy-id-filtered automation twice. Checked per value, not at
+        setup: the silence ends the moment the legacy integration stops.
+        """
+        return bool(self._hass.config_entries.async_loaded_entries(LEGACY_DOMAIN))
+
     def _state_handler(self, uuid: str) -> Any:
         """Build the subscriber of one uuid: fire §2's payload — exactly one uuid key plus ``entry_id``."""
 
         @callback
         def fire(value: StateValue) -> None:
+            if self._legacy_is_loaded():
+                return
             self._hass.bus.async_fire(LEGACY_EVENT_STATE, {uuid: value.value, ATTR_ENTRY_ID_KEY: self._legacy_entry_id})
 
         return fire
@@ -541,6 +556,13 @@ class LegacyEventBridge:
 
         @callback
         def on_history(value: StateValue) -> None:
+            if self._legacy_is_loaded():
+                # The silence rule of _on_connection: values heard while the legacy
+                # integration owns the bus are no auth material — the first value
+                # after it stops rebaselines instead of firing (review M4).
+                reader.armed = False
+                reader.baseline = None
+                return
             if not reader.armed:
                 reader.baseline = value.value
                 reader.armed = True
@@ -589,7 +611,7 @@ class LegacyEventBridge:
         §deviations on spec §2's "raises into the firing automation's
         context, logged"). The visualisation password is in no log line.
         """
-        if self._hass.config_entries.async_loaded_entries(LEGACY_DOMAIN):
+        if self._legacy_is_loaded():
             _LOGGER.debug("Ignoring a %s event: a legacy loxone entry is loaded", event.event_type)
             return
         data: Mapping[str, Any] = event.data or {}
