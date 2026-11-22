@@ -501,17 +501,22 @@ async def test_select_option_finding_needs_a_taken_over_select(
     loxone_harness: MiniserverHarness,
     config_house: Any,
 ) -> None:
-    """B.17 renamed the stored options of *taken-over* selects only; a stranger's select is never a finding.
+    """Only the taken-over *sun-automation* select is a finding; a radio's "Off" is the owner's word.
 
-    The walk alone cannot know who owns what (the pure table proves that); one
-    real automation targets a taken-over select and a foreign one with the old
-    ``Off`` literal, and only the taken-over line survives ``async_scan``.
+    The card names the pattern for "the Jalousie sun-automation select", a
+    ``select.*`` entity "taken over from ``loxone`` whose option/state literal
+    is one of the old capitalised values"; B.17 renamed that entity alone (its
+    ``sun_automation`` translation key in ``select.py``), so a taken-over radio
+    select with an output called ``Off``, and a foreign select, both stay out.
     """
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
     await _load(hass, entry)
     registry = er.async_get(hass)
-    ours = registry.async_get_or_create("select", DOMAIN, "scanner-test-sun", config_entry=entry)
+    ours = registry.async_get_or_create(
+        "select", DOMAIN, "scanner-test-sun", config_entry=entry, translation_key="sun_automation"
+    )
+    radio = registry.async_get_or_create("select", DOMAIN, "scanner-test-radio", config_entry=entry)
     theirs = registry.async_get_or_create("select", "demo", "scanner-test-sun-foreign")
     (config_house / "configuration.yaml").write_text("automation: !include automations.yaml\n", encoding="utf-8")
     (config_house / "automations.yaml").write_text(
@@ -526,6 +531,7 @@ async def test_select_option_finding_needs_a_taken_over_select(
       target:
         entity_id:
           - {ours.entity_id}
+          - {radio.entity_id}
           - {theirs.entity_id}
       data:
         option: "Off"  # quoted: bare YAML 1.1 Off is the boolean False, which is not a stored option

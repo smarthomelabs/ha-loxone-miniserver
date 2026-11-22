@@ -564,16 +564,27 @@ def _not_continued_findings(hass: HomeAssistant) -> list[Finding]:
 def _select_target_is_taken_over(hass: HomeAssistant, finding: Finding) -> bool:
     """Whether this finding survives the registry check (everything but ``select_option`` always does).
 
-    The B.17 rename only bites on a select entity taken over from the old
-    integration: same platform here and a takeover record on its config entry
-    (``adopt.py``); a select of any other integration never had the old
-    capitalised options.
+    The B.17 rename only bites on the *sun-automation* select taken over from
+    the old integration: same platform, a takeover record on its config entry
+    (``adopt.py``) and the ``sun_automation`` translation key (``select.py``).
+    A radio or lightscene select keeps the owner's own option names - an
+    output called ``Off`` is a valid option B.17 did not rename - and a select
+    of any other integration never had the old capitalised values.
     """
     if finding.kind is not FindingKind.SELECT_OPTION:
         return True
+    from custom_components.loxone_miniserver.select import (  # noqa: PLC0415 - cycle guard (see _sun_option_map)
+        SUN_AUTOMATION_TRANSLATION_KEY,
+    )
+
     entity_id = finding.detail.partition(":")[0]
     record = er.async_get(hass).async_get(entity_id)
-    if record is None or record.platform != DOMAIN or record.config_entry_id is None:
+    if (
+        record is None
+        or record.platform != DOMAIN
+        or record.config_entry_id is None
+        or record.translation_key != SUN_AUTOMATION_TRANSLATION_KEY
+    ):
         return False
     entry = hass.config_entries.async_get_entry(record.config_entry_id)
     return entry is not None and isinstance(entry.data.get(TAKEOVER_DATA_KEY), dict)

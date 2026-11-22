@@ -68,6 +68,12 @@ OPTION_OFF: Final = "off"
 OPTION_AUTO: Final = "auto"
 OPTION_SHADE: Final = "shade"
 
+#: The registry translation key of the sun-automation select (the B.17
+#: description key). It names the one select whose stored option values were
+#: renamed, so the takeover scanner (``takeover/scanner.py``) judges only
+#: entities carrying it: a taken-over radio's ``Off`` is the owner's own word.
+SUN_AUTOMATION_TRANSLATION_KEY: Final = "sun_automation"
+
 #: The one-shot ``shade`` is an action rendered as an option because a select has no action vocabulary.
 _SUN_AUTOMATION_OPTIONS: Final = (OPTION_OFF, OPTION_AUTO, OPTION_SHADE)
 
@@ -390,7 +396,7 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         platform=Platform.SELECT,
         description=LoxoneSelectDescription(
             key="sun_automation",
-            translation_key="sun_automation",
+            translation_key=SUN_AUTOMATION_TRANSLATION_KEY,
             entity_category=EntityCategory.CONFIG,
             # The entity base subscribes to whichever of the two names the control advertises.
             state_keys=_SUN_AUTOMATION_STATES,
