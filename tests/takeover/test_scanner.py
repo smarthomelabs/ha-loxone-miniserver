@@ -47,7 +47,8 @@ from freezegun import freeze_time
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config as conf_util
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
@@ -733,22 +734,29 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_an_accepted_review_stays_closed_through_reloads_and_restarts(
+async def test_an_accepted_review_stays_closed_through_reloads_and_restarts(  # noqa: PLR0913 - the fixture set of one booted-house test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
     hass_client: Any,
+    config_house: Any,
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Submit holds: reloads and an entry restart keep an accepted review closed (review H1).
+    """Submit holds through every reload and a whole restart: script reload included (review H1, R2-L2).
 
-    The accept marker is read by every rebuild, so an ``automation_reloaded``,
-    a rescan at restart and an entry reload do not undo the owner's decision,
-    and the K-17 cleanup gate opened by the accept stays open. Only new scan
-    findings (or a late "not continued" line, cleared by the writer itself)
-    reopen the review.
+    The accept marker is read by every rebuild, so a debounced
+    ``script.reload`` rebuild, an ``automation_reloaded``, a rescan at
+    restart and an entry reload do not undo the owner's decision, and the
+    K-17 cleanup gate opened by the accept stays open through all of them.
+    Only new scan findings (or a late "not continued" line, which clears the
+    marker at the writer) reopen the review.
     """
+    await _write_config_dir(config_house, QUIET_AUTOMATION_YAML)
+    (config_house / "scripts.yaml").write_text(QUIET_SCRIPT_YAML, encoding="utf-8")
     entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    await _setup_automations_and_scripts(hass)
     assert await async_setup_component(hass, "repairs", {})
     client = await hass_client()
     result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
@@ -758,6 +766,14 @@ async def test_an_accepted_review_stays_closed_through_reloads_and_restarts(
     key = (DOMAIN, f"takeover_review_{entry.entry_id}")
     assert key not in ir.async_get(hass).issues
 
+    # The debounced script rebuild first: a scan that runs a second after a
+    # service call is still just a scan and must read the marker (R2-L2).
+    await hass.services.async_call("script", "reload", {}, blocking=True)
+    freezer.tick(SCRIPT_RESCAN_DEBOUNCE_SECONDS + 1)
+    await asyncio.sleep(0.05)  # the debounce is a loop timer (the test above says how to wake it)
+    await hass.async_block_till_done()
+    assert key not in ir.async_get(hass).issues  # the marker is read: no reopen
+
     hass.bus.async_fire("automation_reloaded")
     await hass.async_block_till_done()
     assert key not in ir.async_get(hass).issues  # the marker is read: no reopen
@@ -766,6 +782,28 @@ async def test_an_accepted_review_stays_closed_through_reloads_and_restarts(
     await hass.async_block_till_done()
     assert key not in ir.async_get(hass).issues
     assert takeover_review_open(hass, cast("LoxoneConfigEntry", entry)) is False  # the gate stays open
+
+    # A full Home Assistant restart: the entry set up while starting, the
+    # scanner waiting for startup to finish and rebuilding the review there
+    # - which must still not undo the accept (R2-L2, "Test each of the three").
+    scans: list[str] = []
+    real_apply = sc._async_apply_review  # noqa: SLF001 - the spy proves when a rebuild runs
+
+    async def spy(*args: Any, **kwargs: Any) -> Any:
+        scans.append("scan")
+        return await real_apply(*args, **kwargs)
+
+    monkeypatch.setattr(sc, "_async_apply_review", spy)
+    hass.set_state(CoreState.starting)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert scans == []  # the scan waits for Home Assistant to finish starting
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    assert scans  # and rebuilds exactly when it has started
+    assert key not in ir.async_get(hass).issues
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_REVIEW_CLOSED] is True  # the marker survived it all
 
     # ... and a new scan finding reopens the review regardless of the marker
     er.async_get(hass).async_get_or_create("sensor", "loxone", "h1-accepted-but-a-finding-appears")
