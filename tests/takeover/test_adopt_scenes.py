@@ -179,7 +179,9 @@ async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_
     K-17 keeps the sweep from deleting it — without the late report it would
     sit unnamed while the review is open and be deleted silently after it
     (WP-B.7 review r4, finding 1). The backed ``-777`` in the same boot shows
-    the other side: it never enters the list.
+    the other side: it never enters the list. The reload at the end covers the
+    dedup: a reload re-arms the first-list sweep, and the same line must be
+    listed once (finding C).
     """
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
@@ -204,6 +206,19 @@ async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_
     assert moved is not None  # the row waits for the review like every other adopted surprise
     assert moved.platform == DOMAIN
     assert gone_id not in entity_sources(hass)  # and no entity serves it
+
+    # A reload re-arms the first-list sweep, so the same line is reported a
+    # second time - the dedup of ``report_late_not_continued`` keeps it listed
+    # exactly once in the record and in the issue (WP-B.7 review r4, finding C;
+    # without the dedup both counts below come back as 2).
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)
+    await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
+    await flush_registry_cleanup(hass)
+    assert _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED].count(late) == 1
+    rebuilt = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert (rebuilt.translation_placeholders or {})["not_continued"].split(", ").count(late) == 1
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
