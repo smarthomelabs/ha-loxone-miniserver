@@ -878,12 +878,15 @@ def _render_findings(findings: list[Finding], translations: Mapping[str, str]) -
     return "\n".join(lines).strip()
 
 
+#: Characters that would break the Markdown line an owner's alias is placed
+#: into (an alias ``Alarm ] [ * `hot``` is free text the owner chose). [D]
+_MD_ESCAPE = str.maketrans({"[": r"\[", "]": r"\]", "*": r"\*", "`": r"\`"})
+
+
 def _render_line(finding: Finding, translations: Mapping[str, str]) -> str:
     """One finding as a Markdown item: link or alias and file, plus the replacement."""
-    if finding.link is not None:
-        head = f"[{finding.alias}]({finding.link})"
-    else:
-        head = f"**{finding.alias}** ({_source_file(finding)})"
+    alias = finding.alias.translate(_MD_ESCAPE)
+    head = f"[{alias}]({finding.link})" if finding.link is not None else f"**{alias}** ({_source_file(finding)})"
     location = f" at `{finding.path}`" if finding.path else ""
     if finding.kind is FindingKind.SERVICE:
         key = f"services.{finding.detail.partition(' ')[0].replace('.', '_')}"

@@ -388,6 +388,29 @@ def test_render_groups_names_and_caps_the_issue_body() -> None:
     assert "use the new action" in rendered  # per-service advice renders for the known service
 
 
+def test_owner_aliases_are_escaped_before_the_markdown_line() -> None:
+    """An alias is owner text: brackets, stars and backticks may not break the link (review L6)."""
+    prefix = f"component.{DOMAIN}.issues.takeover_review"
+    catalog = {
+        f"{prefix}.kind.service": "Old calls",
+        f"{prefix}.advice.service": "fix them",
+        f"{prefix}.services.loxone_x": "use the new action",
+    }
+    linked = Finding(
+        FindingKind.SERVICE,
+        FindingSource.AUTOMATION,
+        "id-1",
+        "Alarm ] [ * `hot`",
+        "$.a",
+        "loxone.x",
+        "/config/automation/edit/id-1",
+    )
+    unlinked = Finding(FindingKind.SERVICE, FindingSource.AUTOMATION, "", "Loud ] * one", "$.a", "loxone.x", None)
+    rendered = _render_findings([linked, unlinked], catalog)
+    assert r"[Alarm \] \[ \* \`hot\`](/config/automation/edit/id-1)" in rendered
+    assert r"**Loud \] \* one**" in rendered
+
+
 # ----------------------------------------------------------- a booted install
 
 #: The YAML automation used by the reload test: one service, one group, one
