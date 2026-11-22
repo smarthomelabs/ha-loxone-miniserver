@@ -306,10 +306,13 @@ async def test_the_entity_returns_with_the_tables_after_a_restart(
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A restart with tables flowing keeps the entity: the registry record restores it at setup
     (unknown until a table arrives on the new connection), and the first table returns it under
-    the same entity id with its values (§1/§2)."""
+    the same entity id with its values (§1/§2). Never a duplicate: the restore is the only
+    creation path on this run — one entity on the platform, and no unique-id error logged."""
+    caplog.set_level(logging.ERROR)
     await _set_up(hass, mock_config_entry, setup_integration)
     actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
     loxone_harness.push_weather(actual)
@@ -327,6 +330,11 @@ async def test_the_entity_returns_with_the_tables_after_a_restart(
     loxone_harness.push_weather(actual)
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
     assert _entity_id(hass) == entity_id, "the same registry entry, not a second weather entity"
+
+    weather_platforms = [p for p in async_get_platforms(hass, DOMAIN) if p.domain == WEATHER_DOMAIN]
+    assert len(weather_platforms) == 1
+    assert len(weather_platforms[0].entities) == 1, "the restore armed no second creation path"
+    assert [record.getMessage() for record in caplog.records] == [], "no duplicate-add error logged"
 
 
 async def test_a_reload_with_a_registry_record_restores_the_entity_without_a_table(
