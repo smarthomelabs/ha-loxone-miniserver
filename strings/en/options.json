@@ -39,9 +39,9 @@
       },
       "compat": {
         "title": "Legacy compatibility",
-        "description": "Keep the interface of the old Loxone integration alive for automations this entry took over: the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands. Events never carry NFC codes, tags or other credential states. This switch exists to buy time: it goes away one Home Assistant minor release after the takeover.",
+        "description": "Keep the interface of the old Loxone integration alive for automations this entry took over: the old loxone.* actions, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands. Events never carry NFC codes, tags or other credential states. This switch exists to buy time: one Home Assistant minor release after the takeover a repair issue asks you to rename your automations; the integration never switches it off by itself.",
         "data": {
-          "legacy_compat": "Also fire legacy Loxone events"
+          "legacy_compat": "Keep the old Loxone actions and events"
         },
         "data_description": {
           "legacy_compat": "Keep the old Loxone integration's interface for this Miniserver: the loxone.* actions answer as forwarding aliases, loxone_event and loxone_nfc_auth fire, and loxone_send / loxone_send_secured events are honoured. Turn it off as soon as your automations use the new entities and actions — everything compatibility-related disappears with it."

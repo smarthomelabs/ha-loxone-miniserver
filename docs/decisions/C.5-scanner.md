@@ -99,7 +99,8 @@ and that no code path silently creates or destroys a group.
 5. **Compatibility wording aligned with WP-C.6.** The old service names are
    never switched off by the integration: one Home Assistant minor release
    after the takeover the end of the window brings a repair issue, and only
-   a later integration release removes the aliases; the old events replay
-   only while the entry's *legacy compatibility* option is on. C.6's own
+   a later integration release removes the aliases; the old names answer
+   and the old events replay only while the entry's *legacy compatibility*
+   option is on (WP-C.6 review round 1, H2). C.6's own
    `takeover_shims_deprecated` text should name the same deadline (noted for
    its fix round in the report).

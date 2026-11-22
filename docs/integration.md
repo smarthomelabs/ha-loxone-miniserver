@@ -304,15 +304,14 @@ The legacy `loxone.reload`, `loxone.sync_areas` and `loxone.refresh_token`
 services have **no** new-domain equivalent: reload is Home Assistant's own
 `homeassistant.reload_config_entry` action (the *Reload* on the integration
 page), area creation happens at setup and is an
-option, and the access token refreshes itself. The compatibility aliases that
-keep those old names answering are not shipped yet either — they arrive with
-the takeover's compatibility work; until then a call to an old name reports
-that the action does not exist. Once shipped, an alias is never switched off
-silently: it keeps answering through the compatibility window (one Home
-Assistant minor release after the takeover), the end of that window brings a
-repair issue, and only a later integration release removes the aliases. The
-old `loxone_event` and `loxone_nfc_auth` events replay only while the entry's
-*legacy compatibility* option is on.
+option, and the access token refreshes itself. For an entry that took over
+the old integration, compatibility aliases keep those old names answering
+while the entry's *legacy compatibility* option is on; a fresh installation
+never has them. The integration never switches the aliases off by itself: one
+Home Assistant minor release after the takeover a repair issue asks you to
+rename the calls, and only a later integration release removes the aliases.
+The old `loxone_event` and `loxone_nfc_auth` events replay under the same
+option.
 
 ## Examples
 
@@ -365,11 +364,11 @@ Miniserver → Configure → *Legacy compatibility*). While it is on:
 
 While the old `loxone` integration is still installed and loaded, it keeps its
 own name space: the aliases do not register beside it, and the compat events
-stay silent. Turn the switch off as soon as your automations are renamed — the
-shim lives for **one Home Assistant minor release after the takeover**, then a
-repair issue names the release it breaks in, and it goes away. There is no day
-count and no way to extend the window; the switch itself disappears with it.
-Fresh installations never see any of this.
+stay silent. Turn the switch off as soon as your automations are renamed:
+switching it off removes the aliases and the compat events at once. One Home
+Assistant minor release after the takeover a repair issue reminds you; the
+integration never switches the shim off by itself, and only a later integration
+release removes it. Fresh installations never see any of this.
 
 ## Troubleshooting
 

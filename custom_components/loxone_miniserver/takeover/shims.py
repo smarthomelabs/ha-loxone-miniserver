@@ -191,7 +191,7 @@ _ALIAS_DESCRIPTIONS: Final[dict[str, dict[str, Any]]] = {
         "name": "Send a raw websocket command (deprecated)",
         "description": (
             "Deprecated compatibility alias for loxone_miniserver.send_command. It forwards the call "
-            "unchanged and exists only until one Home Assistant minor release after the takeover; "
+            "unchanged and stays while the entry's legacy compatibility option is on; "
             "rename the call to loxone_miniserver.send_command."
         ),
         "fields": {
@@ -204,8 +204,8 @@ _ALIAS_DESCRIPTIONS: Final[dict[str, dict[str, Any]]] = {
         "name": "Send a secured raw websocket command (deprecated)",
         "description": (
             "Deprecated compatibility alias for loxone_miniserver.send_secured_command. It forwards "
-            "the call unchanged and exists only until one Home Assistant minor release after the "
-            "takeover; rename the call to loxone_miniserver.send_secured_command."
+            "the call unchanged and stays while the entry's legacy compatibility option is on; "
+            "rename the call to loxone_miniserver.send_secured_command."
         ),
         "fields": {
             "uuid": {"description": "The control's uuid."},
@@ -218,8 +218,8 @@ _ALIAS_DESCRIPTIONS: Final[dict[str, dict[str, Any]]] = {
         "name": "Enable the sun automation (deprecated)",
         "description": (
             "Deprecated compatibility alias for loxone_miniserver.enable_sun_automation, forwarded "
-            "unchanged. The sun-automation select entity is the primary control; the alias exists "
-            "only until one Home Assistant minor release after the takeover."
+            "unchanged. The sun-automation select entity is the primary control; the alias stays "
+            "while the entry's legacy compatibility option is on."
         ),
         "target": {"entity": {"domain": "cover", "integration": DOMAIN}},
     },
@@ -227,8 +227,8 @@ _ALIAS_DESCRIPTIONS: Final[dict[str, dict[str, Any]]] = {
         "name": "Disable the sun automation (deprecated)",
         "description": (
             "Deprecated compatibility alias for loxone_miniserver.disable_sun_automation, forwarded "
-            "unchanged. The sun-automation select entity is the primary control; the alias exists "
-            "only until one Home Assistant minor release after the takeover."
+            "unchanged. The sun-automation select entity is the primary control; the alias stays "
+            "while the entry's legacy compatibility option is on."
         ),
         "target": {"entity": {"domain": "cover", "integration": DOMAIN}},
     },
@@ -236,7 +236,7 @@ _ALIAS_DESCRIPTIONS: Final[dict[str, dict[str, Any]]] = {
         "name": "Quick shade (deprecated)",
         "description": (
             "Deprecated compatibility alias for loxone_miniserver.quick_shade, forwarded unchanged. "
-            "It exists only until one Home Assistant minor release after the takeover."
+            "It stays while the entry's legacy compatibility option is on."
         ),
         "target": {"entity": {"domain": "cover", "integration": DOMAIN}},
     },
@@ -246,7 +246,7 @@ _ALIAS_DESCRIPTIONS: Final[dict[str, dict[str, Any]]] = {
             "Deprecated compatibility alias for Home Assistant's own entry reload. While the legacy "
             "compatibility option is on, entry_id may name the old Loxone config entry; it resolves "
             "to the entry that took it over. Omit it to reload every Loxone Miniserver entry. The "
-            "alias exists only until one Home Assistant minor release after the takeover."
+            "alias stays while the entry's legacy compatibility option is on."
         ),
         "fields": {"entry_id": {"description": "The old or the new config entry id; omit for all."}},
     },
@@ -255,8 +255,7 @@ _ALIAS_DESCRIPTIONS: Final[dict[str, dict[str, Any]]] = {
         "description": (
             "Deprecated compatibility alias for the areas option: it runs the room-to-area pass once, "
             "now, honouring create_areas for this run only. Areas follow the Loxone rooms on every "
-            "setup and reload anyway; the alias exists only until one Home Assistant minor release "
-            "after the takeover."
+            "setup and reload anyway; the alias stays while the entry's legacy compatibility option is on."
         ),
         "fields": {"create_areas": {"description": "Create areas for rooms that have none (this run only)."}},
     },
