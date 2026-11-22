@@ -306,7 +306,12 @@ services have **no** new-domain equivalent: reload is Home Assistant's own
 option, and the access token refreshes itself. The compatibility aliases that
 keep those old names answering are not shipped yet either — they arrive with
 the takeover's compatibility work; until then a call to an old name reports
-that the action does not exist.
+that the action does not exist. Once shipped, an alias is never switched off
+silently: it keeps answering through the compatibility window (one Home
+Assistant minor release after the takeover), the end of that window brings a
+repair issue, and only a later integration release removes the aliases. The
+old `loxone_event` and `loxone_nfc_auth` events replay only while the entry's
+*legacy compatibility* option is on.
 
 ## Examples
 
@@ -339,7 +344,7 @@ Common problems in symptom → description → resolution form.
 | "The Miniserver password is considered unsecure" repair | The token was issued for a password the Miniserver flags as unsecure (`unsecurePass`) | Choose **Submit** on the repair: set a better password for the user in Loxone Config first, then reauthenticate in the form that opens |
 | "HTTPS certificate is expired" repair | The Miniserver reports its HTTPS certificate expired (`httpsStatus` 2) | Renew the certificate in Loxone Config; the repair clears after the next connection that sees a valid certificate |
 | A Message Center entry shows as a repair issue | The Miniserver's Message Center holds an open error or critical entry (the per-block sensor shows the counts) | Resolve it in the Message Center (Loxone Config or the Loxone app); the issue disappears once the entry no longer shows as open |
-| A "takeover review" repair lists automations and scripts | After a takeover, automations still call old `loxone.*` actions, trigger on the old `loxone_*` events, reference the old auto-created groups or read event data keys the compatibility bridge does not replay; each line links to the editor that fixes it. Automations and scripts belong to the install, not to one Miniserver: a house with two taken-over entries lists the same automation on both reviews, and fixing it once clears it from both | Fix the items in the automation and script editors (reloads rebuild the list automatically); choose **Submit** on the repair to re-check - it closes when every list on it runs empty |
+| A "takeover review" repair lists automations and scripts | After a takeover, automations still call old `loxone.*` actions, trigger on the old `loxone_*` events, reference the old auto-created groups or read event data keys the compatibility bridge does not replay; each line links to the editor that fixes it. Automations and scripts belong to the install, not to one Miniserver: a house with two taken-over entries lists the same automation on both reviews, and fixing it once clears it from both. The old service names keep answering through the compatibility window - one Home Assistant minor release after the takeover - and are never switched off by the integration itself: the end of the window brings a repair issue, and only a later integration release removes them; the old events replay only while the entry's legacy compatibility option is on | Fix the items in the automation and script editors (reloads rebuild the list automatically), then choose **Submit** on the repair: Submit accepts the "not continued" records while the scan list is empty, and the report closes once every list on it runs empty |
 | Want to report a problem or check the box | Entry diagnostics (Settings → Devices → the Miniserver → Download diagnostics) carry versions, connection counters, the token's remaining validity as a relative time, a structure summary and the last `/jdev/sys/info` health pass — serial, names, rooms, credentials and NFC codes are redacted or left out | Attach the download to the report; System Health shows per-entry reachable/connected/firmware without any personal data |
 | TODO (WP-C.9) | | |
 
