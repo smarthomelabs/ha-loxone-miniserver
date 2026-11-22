@@ -1007,7 +1007,7 @@
         "data_key": "The compatibility bridge replays exactly the documented keys plus entry_id; a key outside them never arrives - drop the read or rework the trigger.",
         "device_automation": "Re-pick the device in the automation editor; the new devices carry the same controls, rooms and names.",
         "event_fire": "The old integration listened for these command events; call loxone_miniserver.send_command or loxone_miniserver.send_secured_command directly instead.",
-        "event_trigger": "The takeover replays these event names only while its compatibility switch is on, and only with the documented payload; move to the new event entities or state triggers.",
+        "event_trigger": "Two kinds are here: loxone_event and loxone_nfc_auth are replayed by the takeover only while its compatibility switch is on, and only with the documented payload - move to the new event entities or state triggers. loxone_send and loxone_send_secured are inbound commands you fired yourself, not state the takeover replays - call loxone_miniserver.send_command or loxone_miniserver.send_secured_command instead.",
         "group": "The new integration creates no automatic groups: the Loxone room is the device's area, and an area or a group you make yourself replaces the saved view.",
         "select_option": "The sun-automation select now uses the option values off, auto and shade.",
         "service": "Replace the call with the new action named on the line.",
