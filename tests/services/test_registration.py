@@ -79,8 +79,10 @@ def _integration_handlers(target: Any) -> list[Any]:
 def test_the_legacy_service_map_is_c6_whole_table() -> None:
     """C.6 builds every alias from this table — rows, targets and field renames included (§1)."""
     assert LEGACY_SERVICE_MAP == {
-        "event_websocket_command": ("loxone_miniserver", "send_command", {"device": "device_id"}),
-        "event_secured_websocket_command": ("loxone_miniserver", "send_secured_command", {"device": "device_id"}),
+        # device -> entity_id: the legacy field held an entity id (owner decision, review M2/Q1);
+        # the rename is the one _LEGACY_FIELD_RENAMES table, referenced here, not restated.
+        "event_websocket_command": ("loxone_miniserver", "send_command", {"device": "entity_id"}),
+        "event_secured_websocket_command": ("loxone_miniserver", "send_secured_command", {"device": "entity_id"}),
         "enable_sun_automation": ("loxone_miniserver", "enable_sun_automation", {}),
         "disable_sun_automation": ("loxone_miniserver", "disable_sun_automation", {}),
         "quick_shade": ("loxone_miniserver", "quick_shade", {}),

@@ -8,7 +8,7 @@ created area. Nothing inspects the shim internals for behaviour.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT
@@ -254,12 +254,27 @@ async def test_device_field_renames_to_the_target_the_new_action_reads(
     loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
 ) -> None:
-    """The legacy ``device`` field (an entity id) arrives as ``device_id`` and still lands (§1)."""
+    """The legacy ``device`` field held an **entity id** (owner decision, review M2).
+
+    The forwarded call must carry it as ``entity_id`` — not left as
+    ``device``, and not renamed to ``device_id`` as round 1 did.
+    """
     await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    forwarded_data: list[dict[str, Any]] = []
+
+    def capture(event: Event) -> None:
+        if event.data.get("domain") == "loxone_miniserver" and event.data.get("service") == "send_command":
+            forwarded_data.append(dict(event.data.get("service_data") or {}))
+
+    unsub = hass.bus.async_listen(EVENT_CALL_SERVICE, capture)
     cover = entity_id(hass, Platform.COVER, BLIND)
     before = len(writes(loxone_harness))
     await hass.services.async_call("loxone", "event_websocket_command", {"device": cover, "value": "on"}, blocking=True)
+    unsub()
     assert new_writes(loxone_harness, before) == [f"{BLIND}/on"]
+    assert forwarded_data, "the shim never forwarded to loxone_miniserver.send_command"
+    assert forwarded_data[-1].get(ATTR_ENTITY_ID) == cover  # renamed to the field the new action reads
+    assert "device" not in forwarded_data[-1]  # the legacy name is not left in the call
 
 
 async def test_secured_alias_forwards_the_code(

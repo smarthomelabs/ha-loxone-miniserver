@@ -663,8 +663,12 @@ async def async_setup_services(hass: HomeAssistant) -> None:
 #: the entity target itself. There is no ``play_favorite`` row: favourites
 #: play through ``media_player.play_media`` (``media_player.md`` §5).
 LEGACY_SERVICE_MAP: Final[_Mapping[str, tuple[str | None, str | None, _Mapping[str, str]]]] = {
-    "event_websocket_command": (DOMAIN, "send_command", {FIELD_DEVICE: ATTR_DEVICE_ID}),
-    "event_secured_websocket_command": (DOMAIN, "send_secured_command", {FIELD_DEVICE: ATTR_DEVICE_ID}),
+    # The rename column is the one _LEGACY_FIELD_RENAMES table (owner decision,
+    # review M2/Q1): the legacy ``device`` field held an entity id, so both the
+    # repair and the forwarded call say ``entity_id`` — two tables stating the
+    # same rename drifted apart (this row said device_id), so there is one now.
+    "event_websocket_command": (DOMAIN, "send_command", _LEGACY_FIELD_RENAMES),
+    "event_secured_websocket_command": (DOMAIN, "send_secured_command", _LEGACY_FIELD_RENAMES),
     "enable_sun_automation": (DOMAIN, "enable_sun_automation", {}),
     "disable_sun_automation": (DOMAIN, "disable_sun_automation", {}),
     "quick_shade": (DOMAIN, "quick_shade", {}),
