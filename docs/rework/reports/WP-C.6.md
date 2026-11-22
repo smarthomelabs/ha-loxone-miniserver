@@ -201,6 +201,7 @@ tree (24 event runs verified by collection).
 ## 7. Owner requests
 
 Nothing below was changed by the agent; each file named is owner-owned.
+(Item 1 was since implemented on the owner's L4 call — see §8.)
 
 1. **`adopt.py` one-line `ha_version` write** (decision doc §1): start the
    K-49 clock at adoption instead of first compat boot. The C.6 read side is
@@ -216,3 +217,70 @@ Nothing below was changed by the agent; each file named is owner-owned.
    automation's context, logged" describes a caller a fired event does not
    have; either the spec gains the fired-event case or it points at the
    warning behaviour implemented (deviation §5.1).
+
+## 8. Review round 2 (review of `67e2380`, verdict merge-with-fixes)
+
+Rebased onto main `314ee81` (WP-C.5); the one `entry.py` conflict kept both
+sides — the scanner first, the shims last. Full suite on the rebased tree:
+`1937 passed, 9 skipped, 7 warnings in 320.74s`. The reviewer's targeted-subset
+failure `test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue[legacy_v5-False]`
+(C.5's test) never appeared in three full runs here — an ordering observation
+for the C.5 owner, not touched by this branch.
+
+### Owner decisions (recorded in `docs/decisions/C.6-shims.md` §5)
+
+1. The legacy `device` field holds an **entity id** → rename to `entity_id`,
+   ONE table (decision doc §5.1).
+2. K-49: past the recorded release the issue is **raised** and nothing else —
+   the integration never switches the shims off, removal comes in a later
+   integration release, no version is named as a break; compat off deletes
+   the issue (§5.2).
+3. Aliases exist only for a taken-over entry with `legacy_compat` on; a fresh
+   entry beside a disabled legacy entry gets none (§5.3).
+
+### Fixes, one commit each, with the real failing line seen before the fix
+
+| Item | Change | Commit | Failing line (before the fix) |
+|---|---|---|---|
+| H1 | reassessment both directions; gate = compat-wanting entry and no legacy entry that can claim its namespace (loaded **or** enabled-and-about-to-load); tracked name→handler map, a name removed only while the handler is still ours | `074a4fb` | `assert 'loxone' not in {'cover': {...}}` (fresh entry beside a disabled legacy entry; and the enabled-not-loaded race), and the foreign-handler test losing `has_service('loxone','event_websocket_command')` |
+| H2 | the reassessment's reason is `_legacy_compat_enabled`; options-flow reload lands it; option help text names all three surfaces | `5a137c3` | `AssertionError: legacy_compat is off, yet a loxone.* alias still answers` |
+| M1 | `validate_command_value` gets its own `except HomeAssistantError`, lands as the refusal warning (a fired event has no caller) | `663f650` | `Error doing job: Task exception was never retrieved … ServiceValidationError: The command is not a well-formed command path …` |
+| M2 | `LEGACY_SERVICE_MAP`'s rename column references `_LEGACY_FIELD_RENAMES` (`device → entity_id`); rename test asserts the forwarded field | `feb44d1` | `assert None == 'cover.living_room_living_blind'` with `{'device_id': …}` forwarded; probe with the row emptied: same assert with `{'device': …}` |
+| M3 | no `breaks_in_ha_version`, no break claim, text = the owner's semantics; compat-off early return calls `ir.async_delete_issue` | `ec18f15` | `assert '2026.12' is None` (×2, at 2026.12 and 2027.2 running), `assert '2027.1' is None`, and `Left contains one more item: IssueEntry(…)` after switch-off |
+| M4 | `_legacy_is_loaded` consulted per value; `loxone_event` unheard, history reader disarmed during the silence (rebaseline on resume) | `6ba0a20` | `Left contains 3 more items, first extra item: <Event loxone_event[L]: 00000000-0000-0000-000000000000e003=3.0, entry_id=legacy01>` |
+| L1 | the area pass sums one true per device moved; test pins the fixture house's real numbers | `988ed7b` | `assert {'areas_created': 2, 'devices_moved': 1} == {'areas_created': 2, 'devices_moved': 25}` |
+| L2 | `_value_streams` compares `uuid.lower()` against the credential set (sensor.py's pattern) | `ecb9ec7` | `assert '00000000-0000-0000-000000000000E211' not in […]` |
+| L3 | `_resolve_target`: a uuid another loaded entry owns is debug-routed, not warned; unknown still warns, ambiguous still refuses | `f7eb081` | `assert ['A loxone_send event named uuid 00000000-0000-0000-000000000000d801, which this Miniserver does not have'] == []` |
+| L4 | the adoption writes `TAKEOVER_KEY_HA_VERSION` (key moved to `takeover/__init__.py`) beside `adopted_at`; compat backfill kept for old records | `d201a54` | `KeyError: 'ha_version'` (adopt test takes over with compat off, so only the adoption's write can fill the key) |
+| L5 | `async_unload_entry` reassesses with the unloading entry named; the last taken-over entry leaving ends the window; the round-1 unload test follows the new semantics (alias still answers across a real reload) | `51a710f` | `AssertionError: the entry is gone, yet a loxone.* alias still answers` |
+| L6–L8 | `~/github/…` in this report; decision doc §2 quotes the real sources (the §1 quote was invented — §5.3 of the decision doc records it); reload advice names `homeassistant.reload_config_entry` in docs and the scanner string; CHANGELOG and decision doc §1 follow the owner's window semantics | `4ee6a14` | docs only |
+
+Full suite on the final tree, every check re-run there (the report edit
+itself is the only file dirty at the moment of the run):
+
+```
+$ uv run --frozen pytest -q
+472 snapshots passed.
+1948 passed, 9 skipped, 7 warnings in 306.31s (0:05:06)
+
+$ uv run --frozen python scripts/check_coverage.py
+100 % file diagnostics.py: enforced
+Coverage gate passed for 59 modules.
+
+$ uv run --frozen python scripts/build_strings.py --check
+generated translations and icons are up to date
+
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+
+$ uv run --frozen prek run --all-files
+(all 18 hooks Passed; 0 lines Failed)
+
+$ scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q
+OK: aioloxone resolves to ~/github/wt/C.6/aioloxone at a6c021f2a6afff9303f864f77782b7f6ca0bf959 == ~/github/aioloxone@main
+472 snapshots passed.
+1948 passed, 9 skipped, 8 warnings in 305.30s (0:05:05)   # the 2026.11.0 floor row
+```
