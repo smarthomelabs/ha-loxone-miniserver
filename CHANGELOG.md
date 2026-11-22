@@ -910,6 +910,37 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   write-back — that counter lives in the health pass and the log — nor for
   user rights until `LC-I.G10-1` records a decodable rights source.
 
+ - The takeover's compatibility shims (WP-C.6). A taken-over entry starts with
+   the new *Legacy compatibility* option **on** (owner decision D11; the option
+   is offered on taken-over entries only) and while it is on: the eight
+   `loxone.*` actions of the compatibility table answer under their old names,
+   each
+   one a guarded forwarder to the new equivalent — the caller's context rides
+   the forwarded call, the legacy field names keep working, `loxone.reload`
+   resolves a passed **legacy** entry id to the entry that took it over,
+   `loxone.sync_areas` runs the room-to-area pass once honouring the call's own
+   `create_areas`, and `loxone.refresh_token` is the documented no-op that
+   answers success. They never register while a legacy `loxone` entry is loaded
+   (that integration owns its namespace while it runs) and never over a name
+   somebody else registered. The `loxone_event` bus event fires again per
+   pushed value — payload exactly that one uuid's value plus the legacy entry id
+   — with the five NFC credential states dropped **before** any payload is
+   built, and `loxone_nfc_auth` fires on a `historyDate` edge (the same stream
+   the new NFC event entity rides, F#21), carrying `uuid`, `name`, the latest
+   `user`, `code_date` as ISO-8601 and the legacy `entry_id`. Events the owner
+   fires — `loxone_send` and `loxone_send_secured` — are honoured again, with
+   the new validation: unknown uuid, a uuid living on two Miniservers at once
+   (sent to neither), or a malformed value sends nothing and logs why, and the
+   visualisation password appears in no log line. Fresh entries never see any
+   of it. The window is timed in releases, not days (K-49): the takeover's
+   Home Assistant release is recorded beside the takeover data (C.6 records it
+   for entries adopted by a build that did not — a C.3 follow-up is proposed),
+   and the first boot past that minor raises the `takeover_shims_deprecated`
+   repair naming `breaks_in_ha_version` and the migration section of the docs.
+   Alias registration, timing and wording decisions: `docs/decisions/C.6-shims.md`;
+   the payload samples still owed by `LC-I.F7-3` and `LC-C.6-1` may correct the
+   envelope before the window ever runs on a real house.
+
 ### Changed
 
 - The ventilation cards follow the block's own features (WP-LF.2, `LC-I.F9-5`).

@@ -333,6 +333,43 @@ Current limitations of the integration and anything a user should not expect fro
 
 TODO (WP-C.9): known limitations.
 
+## Legacy compatibility
+
+What keeps working for an installation that was taken over from the old `loxone`
+integration, and for how long.
+
+A taken-over entry starts with the compatibility switch **on** (configuration →
+Miniserver → Configure → *Legacy compatibility*). While it is on:
+
+* The old `loxone.*` actions still answer, one by one forwarding to the new
+  equivalents; they exist so existing YAML and automations keep running while
+  you rename them.
+
+  | Old action | Use instead |
+  |---|---|
+  | `loxone.event_websocket_command` | `loxone_miniserver.send_command` |
+  | `loxone.event_secured_websocket_command` | `loxone_miniserver.send_secured_command` |
+  | `loxone.enable_sun_automation` / `loxone.disable_sun_automation` / `loxone.quick_shade` | the same-named `loxone_miniserver` actions, or the sun-automation select entity |
+  | `loxone.reload` | the **Reload** button on the integration page (the alias resolves the old entry id while the switch is on) |
+  | `loxone.sync_areas` | the *create areas* option — areas already follow the Loxone rooms on every setup and reload |
+  | `loxone.refresh_token` | nothing: the session renews its own token, the alias just answers |
+
+* The `loxone_event` bus event fires again per pushed value (payload: that one
+  value's uuid plus the old entry id) and `loxone_nfc_auth` fires per reader
+  authentication. NFC codes, tags and history states are never in any payload.
+  Automations that trigger on these should move to the named event entities.
+* Events you fire yourself — `loxone_send` and `loxone_send_secured` — are
+  honoured again, with the new validation: an unknown uuid, an ambiguous uuid
+  (present on two Miniservers) or a malformed value sends nothing and says so.
+
+While the old `loxone` integration is still installed and loaded, it keeps its
+own name space: the aliases do not register beside it, and the compat events
+stay silent. Turn the switch off as soon as your automations are renamed — the
+shim lives for **one Home Assistant minor release after the takeover**, then a
+repair issue names the release it breaks in, and it goes away. There is no day
+count and no way to extend the window; the switch itself disappears with it.
+Fresh installations never see any of this.
+
 ## Troubleshooting
 
 Common problems in symptom → description → resolution form.
