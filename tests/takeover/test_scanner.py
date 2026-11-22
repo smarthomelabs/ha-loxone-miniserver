@@ -133,6 +133,16 @@ SUN_SELECT = "select.living_room_sun_automation"
         pytest.param(
             {
                 "actions": [
+                    {"action": "logbook.log", "data": {"name": "done", "domain": "loxone", "message": "hi"}},
+                    {"conditions": [{"condition": "template", "value": "{{ 'the domain is loxone today' }}"}]},
+                ]
+            },
+            [],
+            id="a-domain-key-that-is-not-a-device-node-is-no-device-automation",
+        ),
+        pytest.param(
+            {
+                "actions": [
                     {
                         "service": "notify.mobile",
                         "data": {

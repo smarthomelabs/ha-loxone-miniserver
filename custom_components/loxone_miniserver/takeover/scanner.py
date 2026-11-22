@@ -408,7 +408,7 @@ class _ConfigScanner:
                 self.emit(FindingKind.SERVICE, f"{path}.{key}", _service_detail(value, node))
         elif key == "event" and value in LEGACY_FIRED_EVENTS:
             self.emit(FindingKind.EVENT_FIRE, f"{path}.event", value)
-        elif key == "domain" and value == LEGACY_DOMAIN:
+        elif key == "domain" and value == LEGACY_DOMAIN and _is_device_node(node):
             self.emit(FindingKind.DEVICE_AUTOMATION, f"{path}.domain", value)
 
     def _event_trigger(self, node: dict[Any, Any], path: str) -> None:
@@ -462,6 +462,17 @@ class _ConfigScanner:
         for pattern in _TRIGGER_DATA_READS:
             for match in pattern.finditer(text):
                 self._data_reads.add((path, match.group(1)))
+
+
+def _is_device_node(node: dict[Any, Any]) -> bool:
+    """Whether this dict is a device automation node: it names a device or is typed ``device``.
+
+    A bare ``domain: loxone`` pair is nothing - ``logbook.log`` takes a
+    ``domain`` field and UI device nodes always carry ``device_id`` (or are
+    the ``condition: device`` form). Without this the whole config's string
+    pairs would be judged as device automations (review L1).
+    """
+    return "device_id" in node or any(node.get(key) == "device" for key in _KIND_KEYS)
 
 
 def _as_names(value: Any) -> list[str]:
