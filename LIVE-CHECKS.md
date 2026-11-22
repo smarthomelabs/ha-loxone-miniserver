@@ -3369,7 +3369,20 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **Settles:** whether the group lines can name an area (§5's promise), and
   whether `_leftover_group_findings` reads the right thing on real installs;
   recorded in `docs/decisions/C.5-scanner.md`.
-- **Result:** open.
+- **Result:** closed without a hardware run (owner decision, WP-C.5 review
+  round 2, 2026-11-22). The area half is settled by a rule that needs no
+  observation: a dropped group names an area **only** when every member
+  device already shares one area - the exact reading of §5's "the Loxone
+  room becomes the device's **area**" - and none otherwise, so the group's
+  own name is never consulted and the name-equality question (step 2) is
+  moot. The leftover half is settled in code: the adoption snapshots the
+  `group.loxone_*` states with their members into `data.takeover`
+  (WP-C.5 review R2-L5), so step 1's completeness no longer depends on the
+  review catching a live boot and step 3's restart behaviour is implemented
+  and tested (`tests/takeover/test_scanner.py::test_dropped_groups_come_from_the_adoption_snapshot_and_submit_clears_them`,
+  `test_a_dropped_group_names_the_area_its_members_all_share_and_only_then`).
+  Nothing remains for hardware to answer: what groups an install had is
+  owner data, and the review lists exactly the ones the adoption saw.
 
 ---
 

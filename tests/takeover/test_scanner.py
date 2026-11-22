@@ -23,6 +23,7 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.stale import takeover_review_open
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_DROPPED_GROUPS,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_REVIEW_CLOSED,
@@ -49,6 +50,8 @@ from homeassistant import config as conf_util
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
@@ -655,10 +658,11 @@ async def test_groups_no_automation_references_are_listed_too(
     """``services-and-events.md`` §5 names every affected group, referenced or not (review M6, D8).
 
     The automatic groups live only as states - service-created groups are in
-    no registry and survive no restart - so the leftover check reads
-    ``hass.states``. A group nobody references is still the owner's data the
-    takeover drops; a referenced one is listed once, by its automation; the
-    §5 advice names no specific area because §5 gives none (owner decision).
+    no registry and survive no restart - so besides the adoption snapshot a
+    live ``group.loxone_*`` state is scanned too. A group nobody references
+    is still the owner's data the takeover drops; a referenced one is listed
+    once, by its automation; the line names an area only under R2-L8's
+    unanimous-member rule (here the bare state has none).
     """
     await _write_config_dir(config_house, AUTOMATION_YAML)  # its target is group.loxone_home
     await _takeover_of(boot, hass, legacy_storage, loxone_harness)
@@ -676,6 +680,94 @@ async def test_groups_no_automation_references_are_listed_too(
     assert groups["group.loxone_home"].source is FindingSource.AUTOMATION  # referenced: its own line
     assert "group.loxonehelper" not in groups
     assert sum(f.detail == "group.loxone_home" for f in await async_scan(hass)) == 1
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_dropped_groups_come_from_the_adoption_snapshot_and_submit_clears_them(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+    config_house: Any,
+) -> None:
+    """Review R2-L5: the group list is snapshotted at adoption - it neither dies with the states nor outlives Submit.
+
+    Service-built groups survive no restart, so reading live states let the
+    list appear and vanish by accident: it held the K-17 gate shut for a
+    boot and Submit could clear none of it. The adoption now stores group
+    and members in ``data.takeover`` (next to the dropped options, M4), the
+    review lists from that snapshot once the states are gone, and one Submit
+    accepts the notices and closes for good.
+    """
+    await _write_config_dir(config_house, QUIET_AUTOMATION_YAML)
+    await boot(legacy_storage)
+    hass.states.async_set("group.loxone_attic", "on", {"entity_id": ["switch.intercom_mute"]})
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+
+    snapshot = entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_DROPPED_GROUPS]
+    assert snapshot == {"group.loxone_attic": ["switch.intercom_mute"]}
+    assert "group.loxone_attic" in _dropped(hass, entry)
+
+    # the boot that served the group is over: the state dissolves exactly as
+    # the restart would, and the review still names the group it dropped.
+    hass.states.async_remove("group.loxone_attic")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "group.loxone_attic" in _dropped(hass, entry)
+
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert result["type"] == "form"
+    result = await process_repair_fix_flow(client, result["flow_id"], {})  # a dropped group has nothing to fix
+    assert result["type"] == "create_entry"
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert key not in ir.async_get(hass).issues  # Submit clears what no fix can
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    assert key not in ir.async_get(hass).issues  # the accept covers it: no second Submit ever
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_dropped_group_names_the_area_its_members_all_share_and_only_then(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """Review R2-L8 (owner decision): a dropped group names an area only when every member device shares it.
+
+    ``services-and-events.md`` §5's one rule - "the Loxone room becomes the
+    device's **area**" - is exact only when the members agree: the unanimous
+    kitchen group gets *Kitchen* as its replacing area; the group with a
+    member that has no area of its own gets none - a guessed room would send
+    the owner to the wrong place, which is what ``LC-C.5-1`` was kept open
+    for.
+    """
+    await _write_config_dir(config_house, QUIET_AUTOMATION_YAML)
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    registry = er.async_get(hass)
+    areas = ar.async_get(hass)
+    kitchen = areas.async_get_area_by_name("Kitchen") or areas.async_create("Kitchen")
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "group-dev-1")}
+    )
+    dr.async_get(hass).async_update_device(device.id, area_id=kitchen.id)
+    registry.async_get_or_create("light", DOMAIN, "group-m-1", device_id=device.id, suggested_object_id="group_m_1")
+    registry.async_get_or_create("light", DOMAIN, "group-m-2", device_id=device.id, suggested_object_id="group_m_2")
+    unplaced = registry.async_get_or_create("light", DOMAIN, "group-m-3", suggested_object_id="group_m_3")
+    hass.states.async_set("group.loxone_kitchen", "on", {"entity_id": ["light.group_m_1", "light.group_m_2"]})
+    hass.states.async_set("group.loxone_mixed", "on", {"entity_id": ["light.group_m_1", unplaced.entity_id]})
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+
+    dropped = _dropped(hass, entry)
+    assert "group.loxone_kitchen (area: Kitchen)" in dropped
+    assert "group.loxone_mixed" in dropped
+    assert "group.loxone_mixed (area" not in dropped
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1152,6 +1244,12 @@ def _body(hass: HomeAssistant, entry: ConfigEntry) -> str:
     """The rendered findings list of *entry*'s review issue."""
     placeholders = _review(hass, entry).translation_placeholders or {}
     return str(placeholders["findings"])
+
+
+def _dropped(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """The dropped-groups text of *entry*'s review issue (the snapshot the review lists from)."""
+    placeholders = _review(hass, entry).translation_placeholders or {}
+    return str(placeholders["dropped_groups"])
 
 
 async def _takeover_of(

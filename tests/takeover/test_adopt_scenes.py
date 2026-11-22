@@ -275,10 +275,11 @@ async def test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue(
     restart inactive and with ``translation_placeholders=None``
     (``issue_registry.py:527-543``). Merging the new line into what the
     registry then holds would re-create the repair with ``not_continued``
-    alone - ``findings``, ``dropped_options`` and ``not_moved`` gone, the
-    text rendering with holes. The late line therefore rebuilds all four
-    from the takeover record and the legacy entry, the sources the finish
-    itself wrote, and the review stays as readable as before the restart.
+    alone - ``findings``, ``dropped_options``, ``dropped_groups`` and
+    ``not_moved`` gone, the text rendering with holes. The late line
+    therefore rebuilds all five from the takeover record and the legacy
+    entry, the sources the finish itself wrote, and the review stays as
+    readable as before the restart.
     """
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
@@ -300,9 +301,9 @@ async def test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue(
     rebuilt = ir.async_get(hass).issues[issue_key]
     placeholders = rebuilt.translation_placeholders
     assert placeholders is not None
-    assert set(placeholders) == {"findings", "dropped_options", "not_continued", "not_moved"}
-    # the three the owner must not lose, unchanged from before the restart
-    for key in ("findings", "dropped_options", "not_moved"):
+    assert set(placeholders) == {"findings", "dropped_options", "dropped_groups", "not_continued", "not_moved"}
+    # the four the owner must not lose, unchanged from before the restart
+    for key in ("findings", "dropped_options", "dropped_groups", "not_moved"):
         assert placeholders[key] == fresh.translation_placeholders[key]
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
 

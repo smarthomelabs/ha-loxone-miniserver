@@ -75,7 +75,7 @@ import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
 from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError, TakeoverConflictError
-from homeassistant.const import Platform
+from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -92,6 +92,7 @@ from . import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_DROPPED_GROUPS,
     TAKEOVER_KEY_DROPPED_OPTIONS,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_MOOD_LISTS_JUDGED,
@@ -103,7 +104,7 @@ from . import (
     TAKEOVER_PHASE_DONE,
 )
 from .legacy import LEGACY_DOMAIN
-from .scanner import async_render_findings, async_schedule_review
+from .scanner import async_render_dropped_groups, async_render_findings, async_schedule_review
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records
 
 if TYPE_CHECKING:
@@ -252,24 +253,48 @@ def _dropped_options(legacy: ConfigEntry | None) -> str:
     return ", ".join(dropped) or NONE_TEXT
 
 
-def _create_review_issue(  # noqa: PLR0913 - the review's five content fields travel together
+def _dropped_groups_snapshot(hass: HomeAssistant) -> dict[str, list[str]]:
+    """Snapshot the ``group.loxone_*`` states this boot still serves, with their members (review R2-L5).
+
+    Service-built groups are states only: core keeps them in no registry and
+    persists none (report WP-C.5), so the adoption boot is the last moment
+    the full set can be seen. The member ids are the frozen taken-over ones
+    (the takeover keeps entity ids), which lets the review still derive each
+    group's replacing area from the members' devices after a restart has
+    dissolved the states (review R2-L8, ``services-and-events.md`` §5).
+    """
+    snapshot: dict[str, list[str]] = {}
+    for entity_id in hass.states.async_entity_ids("group"):
+        if not entity_id.partition(".")[2].startswith(f"{LEGACY_DOMAIN}_"):
+            continue
+        state = hass.states.get(entity_id)
+        raw = state.attributes.get(ATTR_ENTITY_ID) if state is not None else None
+        members = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+        snapshot[entity_id] = [member for member in members if isinstance(member, str)]
+    return snapshot
+
+
+def _create_review_issue(  # noqa: PLR0913 - the review's content fields travel together
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     *,
     findings: str,
     dropped_options: str,
+    dropped_groups: str,
     not_continued: Iterable[str],
     not_moved: Iterable[str] = (),
 ) -> None:
     """Create or replace ``takeover_review`` bound to the **new** entry.
 
     C.5 owns the finding list and the fix flow; every writer of the body
-    passes the scanner's rendered text (``async_render_findings`` - review
-    M5, the paragraph shows a list, never a count) alongside the placeholders
-    C.3 answers itself: the dropped options (``storage-layout.md`` §1), the
-    not-continued records (step 7) and what the adoption refused or had to
-    remove to finish (K-50/K-12 collisions and the devices/entities that
-    stayed behind - §4: never a silent event).
+    passes the scanner's rendered text (``async_render_findings`` and
+    ``async_render_dropped_groups`` - review M5, the paragraph shows a list,
+    never a count) alongside the placeholders C.3 answers itself: the
+    dropped options (``storage-layout.md`` §1), the dropped groups (the
+    adoption snapshot, §5, review R2-L5), the not-continued records (step 7)
+    and what the adoption refused or had to remove to finish (K-50/K-12
+    collisions and the devices/entities that stayed behind - §4: never a
+    silent event).
     """
     _replace_review_issue(
         hass,
@@ -277,6 +302,7 @@ def _create_review_issue(  # noqa: PLR0913 - the review's five content fields tr
         {
             "findings": findings,
             "dropped_options": dropped_options,
+            "dropped_groups": dropped_groups,
             "not_continued": ", ".join(not_continued) or NONE_TEXT,
             "not_moved": ", ".join(not_moved) or NONE_TEXT,
         },
@@ -767,6 +793,12 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             # removes it and a restart clears the issue's placeholders, the
             # review still has to name the options (review M4).
             TAKEOVER_KEY_DROPPED_OPTIONS: _dropped_options(legacy),
+            # the same for the auto-created groups: service-built states are
+            # in no registry and survive no restart, so this boot is the last
+            # moment they can all still be seen (review R2-L5); the members
+            # are stored so the review can still derive a replacing area
+            # after the states are gone (review R2-L8).
+            TAKEOVER_KEY_DROPPED_GROUPS: _dropped_groups_snapshot(hass),
         },
     )
     _create_review_issue(
@@ -774,6 +806,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
         entry,
         findings=await async_render_findings(hass, entry),
         dropped_options=_dropped_options(legacy),
+        dropped_groups=await async_render_dropped_groups(hass, entry),
         not_continued=(),
         not_moved=[*not_moved, *collisions],
     )
@@ -949,6 +982,7 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
             entry,
             findings=await async_render_findings(hass, entry),
             dropped_options=_dropped_options(legacy),
+            dropped_groups=await async_render_dropped_groups(hass, entry),
             not_continued=result.not_continued,
             not_moved=not_moved,
         )

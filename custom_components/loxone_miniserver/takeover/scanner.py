@@ -47,8 +47,10 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from custom_components.loxone_miniserver.repairs import IssueData, register_fix_flow
 from homeassistant.components.repairs import RepairsFlow
-from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE
 from homeassistant.core import callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import start
@@ -65,6 +67,7 @@ from . import (
     NONE_TEXT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_DROPPED_GROUPS,
     TAKEOVER_KEY_DROPPED_OPTIONS,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_NOT_CONTINUED,
@@ -307,31 +310,122 @@ async def async_scan(hass: HomeAssistant) -> list[Finding]:
 
 
 def _leftover_group_findings(hass: HomeAssistant, referenced: set[str]) -> list[Finding]:
-    """Automatic groups still served by the install that no config references (D8, §5, review M6).
+    """Automatic groups the takeover dropped that no config references (D8, §5, reviews M6 and R2-L5).
 
     §5 lists **every** affected group: an unreferenced one is owner data the
     takeover drops just the same ("deleting an owner's automation silently is
-    not an upgrade" cuts both ways). Groups are states only - core creates
-    service-built groups in no registry and persists none (report WP-C.5) -
-    so the live states are the only place they can still be seen: the boot
-    the legacy integration ran, before its entry is removed. Like the
-    references, no area is named for any group: §5 promises "the area that
-    replaces each", but no rule maps a group name to an area and guessing one
-    would be worse than naming none (owner decision, Q1; ``LC-C.5-1``).
+    not an upgrade" cuts both ways). The source is the snapshot the adoption
+    wrote into ``data.takeover`` - service-built groups are in no registry
+    and survive no restart (report WP-C.5), so the adoption boot is the last
+    moment they can all still be seen and the live states alone would let
+    the list die or live by accident (review R2-L5). A live ``group.loxone_*``
+    state outside the snapshot is listed too, by what it still serves; each
+    line names the area replacing the group when every member device shares
+    one (:func:`_shared_area_of_members`, owner decision on review R2-L8).
     """
-    return [
-        Finding(
-            kind=FindingKind.GROUP,
-            source=FindingSource.REGISTRY,
-            item_id=entity_id,
-            alias=entity_id,
-            path=None,
-            detail=entity_id,
-            link=None,
+    findings: list[Finding] = []
+    seen: set[str] = set()
+
+    def add(entity_id: str, entry_id: str) -> None:
+        if entity_id in referenced or entity_id in seen:
+            return
+        seen.add(entity_id)
+        findings.append(
+            Finding(
+                kind=FindingKind.GROUP,
+                source=FindingSource.REGISTRY,
+                item_id=entity_id,
+                alias=entity_id,
+                path=None,
+                detail=entity_id,
+                link=None,
+                entry_id=entry_id,
+            )
         )
-        for entity_id in hass.states.async_entity_ids("group")
-        if entity_id.partition(".")[2].startswith(f"{LEGACY_DOMAIN}_") and entity_id not in referenced
-    ]
+
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        record = entry.data.get(TAKEOVER_DATA_KEY)
+        stored = record.get(TAKEOVER_KEY_DROPPED_GROUPS) if isinstance(record, dict) else None
+        if isinstance(stored, dict):
+            for entity_id in stored:
+                if isinstance(entity_id, str):
+                    add(entity_id, entry.entry_id)
+    for entity_id in hass.states.async_entity_ids("group"):
+        if entity_id.partition(".")[2].startswith(f"{LEGACY_DOMAIN}_"):
+            add(entity_id, "")
+    return findings
+
+
+def _group_members(hass: HomeAssistant, entity_id: str) -> list[str]:
+    """Return the group's members: what its state serves now, else what the adoption snapshot stored."""
+    state = hass.states.get(entity_id)
+    raw = state.attributes.get(ATTR_ENTITY_ID) if state is not None else None
+    if isinstance(raw, str):
+        return [raw]
+    if isinstance(raw, list):
+        return [item for item in raw if isinstance(item, str)]
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        record = entry.data.get(TAKEOVER_DATA_KEY)
+        stored = record.get(TAKEOVER_KEY_DROPPED_GROUPS) if isinstance(record, dict) else None
+        members = stored.get(entity_id) if isinstance(stored, dict) else None
+        if isinstance(members, list):
+            return [item for item in members if isinstance(item, str)]
+    return []
+
+
+def _shared_area_of_members(hass: HomeAssistant, members: list[str]) -> str | None:
+    """Return the one area every member device shares - §5's only mapping rule - or ``None`` (review R2-L8).
+
+    ``services-and-events.md`` §5: "the Loxone room becomes the device's
+    **area**". When all of a dropped group's members sit on devices of one
+    area, that area replaces the group without any guessing and the review
+    can name it; every weaker shape - a member without a registry row, a
+    device without an area, several areas - names none, because a guessed
+    room would send the owner to the wrong place (``LC-C.5-1``).
+    """
+    if not members:
+        return None
+    registry = er.async_get(hass)
+    devices = dr.async_get(hass)
+    area_ids: set[str] = set()
+    for member in members:
+        registered = registry.async_get(member)
+        device = devices.async_get(registered.device_id) if registered is not None and registered.device_id else None
+        if device is None or device.area_id is None:
+            return None
+        area_ids.add(device.area_id)
+    if len(area_ids) != 1:
+        return None
+    area = ar.async_get(hass).async_get_area(area_ids.pop())
+    return area.name if area is not None else None
+
+
+def _dropped_group_lines(
+    hass: HomeAssistant, scan: list[Finding], entry: LoxoneConfigEntry, translations: Mapping[str, str]
+) -> list[str]:
+    """One line per group this review lists as dropped: the id, plus its replacing area when one is derived."""
+    lines: list[str] = []
+    for finding in scan:
+        if finding.kind is not FindingKind.GROUP or finding.source is not FindingSource.REGISTRY:
+            continue
+        if finding.entry_id not in ("", entry.entry_id):
+            continue
+        area = _shared_area_of_members(hass, _group_members(hass, finding.detail))
+        lines.append(_t(translations, "group_area").format(group=finding.detail, area=area) if area else finding.detail)
+    return lines
+
+
+async def async_render_dropped_groups(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
+    """Return the dropped-group text for the review's ``dropped_groups`` placeholder.
+
+    The one renderer behind every writer (adopt.py's C.3 writers included,
+    like :func:`async_render_findings`): scan, leftovers, areas, translated
+    shape - the writers pass this through and never format group lines
+    themselves.
+    """
+    scan = await async_scan(hass)
+    translations = await _async_issue_translations(hass)
+    return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or NONE_TEXT
 
 
 async def async_count_findings(hass: HomeAssistant) -> int:
@@ -774,11 +868,18 @@ async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -
 
 
 def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Finding]:
-    """Return the scan items that hold this entry's review open (install-wide and own ones)."""
+    """Return the scan items that hold this entry's review open (install-wide and own ones).
+
+    The dropped-group leftovers are not among them: with nothing to fix they
+    are an accepted notice, not a finding - the ``{dropped_groups}`` bullet
+    lists them and Submit clears them (review R2-L5).
+    """
     return [
         finding
         for finding in scan
-        if finding.kind is not FindingKind.NOT_CONTINUED and finding.entry_id in ("", entry.entry_id)
+        if finding.kind is not FindingKind.NOT_CONTINUED
+        and not (finding.kind is FindingKind.GROUP and finding.source is FindingSource.REGISTRY)
+        and finding.entry_id in ("", entry.entry_id)
     ]
 
 
@@ -792,30 +893,33 @@ async def _async_apply_review(
 
     The issue exists while the owner has something open: a scan finding, a
     record the adoption could not move (or had to remove - the collisions, so
-    the review keeps saying "keep the old entry"), or a "not continued" record
-    that has not been accepted yet. *accept_not_continued* is the fix flow's
-    "I have read these"; the marker it writes (``review_closed``) makes every
-    later rebuild treat the notices as accepted too, so reloads and restarts
-    never undo it - the scan findings are decided by the scan, never here.
-    Before adoption finishes the issue is C.3's placeholder and stays as it is.
+    the review keeps saying "keep the old entry"), or an accepted notice not
+    yet read once - a "not continued" record or the dropped groups.
+    *accept_not_continued* is the fix flow's "I have read these"; the marker
+    it writes (``review_closed``) covers both notice kinds, so reloads and
+    restarts never undo it and Submit closes the review over them (review
+    R2-L5) - the scan findings are decided by the scan, never here. Before
+    adoption finishes the issue is C.3's placeholder and stays as it is.
     """
     record = _takeover_record(entry)
     if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
         return (0, 0)
     # the fix flow's Submit and the marker it wrote are the same decision:
-    # once read, the "not continued" notices never hold the review open again
-    # (the marker is cleared only when that list changes, in B.7's late path).
+    # once read, the notices never hold the review open again (the marker is
+    # cleared only when the "not continued" list changes, in B.7's late path).
     accepted = accept_not_continued or record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
     scan = await async_scan(hass)
     open_items = _open_findings(scan, entry)
+    translations = await _async_issue_translations(hass)
+    dropped_groups = _dropped_group_lines(hass, scan, entry, translations)
     not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
     not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
-    if accept_not_continued and not open_items and not not_moved and not_continued:
+    notices = bool(not_continued) or bool(dropped_groups)
+    if accept_not_continued and not open_items and not not_moved and notices:
         _mark_review_closed(hass, entry)
-    if not open_items and not not_moved and (not not_continued or accepted):
+    if not open_items and not not_moved and (not notices or accepted):
         ir.async_delete_issue(hass, DOMAIN, _issue_id(entry.entry_id))
         return (0, len(not_moved))
-    translations = await _async_issue_translations(hass)
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -827,6 +931,7 @@ async def _async_apply_review(
         translation_placeholders={
             "findings": _render_findings(open_items, translations) or NONE_TEXT,
             "dropped_options": _dropped_options(hass, entry),
+            "dropped_groups": ", ".join(dropped_groups) or NONE_TEXT,
             "not_continued": ", ".join(not_continued) or NONE_TEXT,
             "not_moved": ", ".join(not_moved) or NONE_TEXT,
         },
