@@ -1,19 +1,22 @@
 # WP-B.7 — Scene platform
 
-Branch `wp/B.7-scene`, rebased onto `4072d32` (WP-B.29; round 3 rebased onto
-`2e7594b`, §9) in round 4; final state = 15 commits: round 1's three, round
-2's four fixes and report, round 3's fix and report, round 4's four fixes
-and tests and this report; listed below.
+Branch `wp/B.7-scene`, rebased onto `6aa4111` (WP-LF.2; round 3 onto
+`2e7594b`, §9, round 4 onto `4072d32`, §11) in round 5; final state = 20
+commits: round 1's three, round 2's four fixes and report, round 3's fix
+and report, round 4's four fixes and report, round 5's four fixes and
+tests and this report; listed below.
 Library `../aioloxone` untouched, detached at main. Nothing pushed; merge and
 PR are the owner's. Home Assistant pinned `2026.11.0` (`uv.lock`).
 
-> **Review round 1 ran (MERGE-WITH-FIXES); this state is round 4.** Where
+> **Review round 1 ran (MERGE-WITH-FIXES); this state is round 5.** Where
 > §1–§6 describe the round 1 tree, §7 is the truth on the retire scope, the
 > first-list sweep, the dropped-control test and the bus listener; the
 > header and §1's retire row are already corrected. Round 3 (the WP-C.3
 > review r3 finding r2-1 and the base change to `2e7594b`) is §9; round 4
 > (WP-B.7 review r3's findings 1, 3, 4 and 6 and the base change to
-> `4072d32`) is §11.
+> `4072d32`) is §11; round 5 (WP-B.7 review r4's findings A–E and the base
+> change to `6aa4111`) is §13. Evidence line numbers cited anywhere in this
+> report were re-derived against this final tree (finding E).
 
 ## 1. What changed
 
@@ -300,14 +303,14 @@ the fix (defect: `mood_scene = None`, foreground):
 E  AssertionError: assert {'scene.kitch… no_plan_row'} == {'switch.inte… no_plan_row'}
 E  Extra items in the left set:
 E  'scene.kitchen_bright: no_plan_row'
-tests/takeover/test_adopt_scenes.py:111: AssertionError
+tests/takeover/test_adopt_scenes.py:124: AssertionError
 
 E  AssertionError: assert {'scene.kitch… no_plan_row'} == {'scene.kitch… no_plan_row'}
 E  Extra items in the left set:
 E  'scene.kitchen_bright: no_plan_row'
 E  Extra items in the right set:
 E  'scene.kitchen_bright: option_disabled'
-tests/takeover/test_adopt_scenes.py:143: AssertionError
+tests/takeover/test_adopt_scenes.py:158: AssertionError
 ```
 
 **Verification** (final tree, all `uv run --frozen`, each last line
@@ -378,7 +381,7 @@ review is open. Proof — late report removed:
 E  AssertionError: assert {'switch.inte… no_plan_row'} == {'scene.kitch… no_plan_row'}
 E  Extra items in the right set:
 E  'scene.kitchen_loft: no_plan_row'
-tests/takeover/test_adopt_scenes.py:198: AssertionError
+tests/takeover/test_adopt_scenes.py:201: AssertionError
 ```
 
 **Finding 3 (Low) — commit `dd3278b`: every guard has its test.** Five
@@ -387,22 +390,27 @@ kitchen in its own test; each guard removed on its own fails its line:
 
 | Guard removed | Failing case (line) |
 | --- | --- |
-| excluded half of `scene.py:391` | `scene.kitchen_bright` (`:285`) |
-| read-only half of `scene.py:391` | `scene.cellar_bright` (`:256`) |
-| `-scene` half of `scene.py:389` | `scene.kitchen_registered` (`:256`) |
-| `moodList` half of `scene.py:389` | `scene.attic_bright` (`:256`) |
-| adopt's `moved.domain == SCENE` gate | `switch.kitchen_mood` (`:256`) |
+| excluded half of `scene.py:424` | `scene.kitchen_bright` (`:381`) |
+| read-only half of `scene.py:424` | `scene.cellar_bright` (`:352`) |
+| `-scene` half of `scene.py:422` | `scene.kitchen_registered` (`:352`) |
+| `moodList` half of `scene.py:422` | `scene.attic_bright` (`:352`) |
+| adopt's `moved.domain == SCENE` gate | `switch.kitchen_mood` (`:352`) |
 
 Each failed as `Extra items in the right set: '<entity>: no_plan_row'`.
-The type check (`scene.py:387`) is honest-table material: **removing it
-alone survives**, because no realistic non-light controller carries a
-`moodList` — in the library only `LightControllerV2.typed_states` reads
-that state (`../aioloxone/src/aioloxone/controls/lighting.py:912`;
-`CentralLightController` models none, `:1368`) and no fixture gives
-one to anything else — so the `moodList` guard catches the pushbutton-uuid
-case on its own. Removing **both** guards together hides the record and the
-case fails: `Extra items in the right set: 'scene.movie_bright:
-no_plan_row'` (`:256`). The two are deliberately redundant, not dead.
+The type check (`scene.py:418`) was written up here as redundant with the
+`moodList` guard — true **with the option on**, because no realistic
+non-light controller carries a `moodList`: in the library only
+`LightControllerV2.typed_states` reads that state
+(`../aioloxone/src/aioloxone/controls/lighting.py:912`;
+`CentralLightController` models none, `:1368`) and no fixture gives one to
+anything else, so removing the type check alone left the option-on cases
+green (removing **both** guards together failed: `Extra items in the right
+set: 'scene.movie_bright: no_plan_row'`, `:352`). **Correction per review
+r4 finding B: it is not redundant.** Finding 4 moved the option check ahead
+of the `moodList` guard, so with the option off the type check is the only
+thing between the prefix match and `option_disabled` — a fate the retire
+pass, filtered by that same type, would never carry out. It now has its own
+test, and removing it alone fails (`§13`, item 2).
 
 **Finding 4 (Nit) — commit `02e1d50`: the report now says `option_disabled`,
 whichever selection the controller is in.** Of the two allowed fixes the
@@ -424,7 +432,7 @@ E  Extra items in the left set:
 E  'scene.kitchen_bright: no_plan_row'
 E  Extra items in the right set:
 E  'scene.kitchen_bright: option_disabled'
-tests/takeover/test_adopt_scenes.py:328: AssertionError
+tests/takeover/test_adopt_scenes.py:424: AssertionError
 ```
 
 (and the `scene.cellar_bright` equivalent; 2 failed).
@@ -463,3 +471,125 @@ nothing in round 4 touches `tests/snapshots/entity_names.json`,
 `unique_ids.py`, `sensor.py`, `AGENTS.md` (inherited from main by the
 rebase, not written), the library or the spec; no guard was removed and no
 test was loosened.
+
+## 13. Review round 5 (review round 4 verdict: MERGE-WITH-FIXES)
+
+**Base: rebased onto main `6aa4111` (WP-LF.2), as in rounds 3 and 4.** No
+conflicts — LF.2 touches nothing this branch edits. Full suite once after
+the rebase: `1840 passed, 9 skipped` (472 snapshots) — again no scene test
+needed adapting.
+
+**Finding A (Low/borderline Medium) — commit `97077fa`: the late line
+rebuilds the whole review issue from the record.** `takeover_review` is
+non-persistent, so core restores it after any restart inactive and with
+`translation_placeholders=None` (`issue_registry.py:527-543`) while the
+review is meant to stay open for days; merging the new line into the
+registry's empty placeholders re-created the repair with `not_continued`
+alone — `findings`, `dropped_options` and `not_moved` gone, the owner's
+text rendering with holes. `report_late_not_continued` now takes every
+placeholder from the sources `_async_finish` itself used — `not_moved` and
+`collisions` from the takeover record, `dropped_options` from the legacy
+entry (`_dropped_options`, `none` when it is gone), `findings` from C.5's
+"no answer yet" (`FINDINGS_UNKNOWN`, the scanner stub's answer) — and calls
+`_create_review_issue`, no copy. The new test restores the issue to core's
+restored shape (via `dataclasses.replace`, the frozen entry) and delivers
+the late line; with the old merge it failed, re-derived on the final tree:
+
+```
+E  AssertionError: assert {'not_continued'} == {'dropped_opt…, 'not_moved'}
+tests/takeover/test_adopt_scenes.py:297: AssertionError
+```
+
+The review's pre-observation stands as C.3/C.5's, not ours: a restored
+issue is inactive (hidden in Repairs) yet still holds the K-17 gate.
+
+**Finding B (Low) — commit `a9d586a`: the type check has its option-off
+test, and §11 is corrected.** With the option off, the type check is the
+only guard between the prefix match and `option_disabled`, and the retire
+pass — filtered by that same type — would never carry that fate out. A new
+test adopts `<pushbutton>-777` with the option off and holds
+`no_plan_row`; reducing the type check to the prefix test fails it
+(re-derived):
+
+```
+E  Extra items in the left set:
+E  'scene.movie_bright: option_disabled'
+E  Extra items in the right set:
+E  'scene.movie_bright: no_plan_row'
+tests/takeover/test_adopt_scenes.py:453: AssertionError
+```
+
+§11's "deliberately redundant" paragraph is rewritten in place: redundant
+with the `moodList` guard only with the option on, load-bearing with it
+off.
+
+**Finding C (Nit) — commit `e178594`: the dedup has a shipped test.** The
+joins-the-review test now reloads the entry (which re-arms the first-list
+sweep, the one reachable path) and pushes again, pinning the line exactly
+once in the record and once in the issue; removing the dedup fails it
+(re-derived), the review's own probe result:
+
+```
+E  AssertionError: assert 2 == 1
+E   +  where 2 = [..., 'scene.kitchen_loft: no_plan_row', 'scene.kitchen_loft: no_plan_row'].count
+tests/takeover/test_adopt_scenes.py:219: AssertionError
+```
+
+The phase and issue gates stay defensive and unreachable, as the review
+found (D5/D4 survived), and are commented as such.
+
+**Finding D (Nit) — commit `35e9d5d`: the late path honours the standing
+opt-out.** `_async_finish` never lists a record the owner switched off —
+"an unserved disabled record is a standing opt-out, not a silent removal —
+the review lists surprises" — the reporting loop now skips `disabled_by`
+rows the same way, the rule quoted at the skip; the delete path after the
+review is untouched. New test: an owner-disabled `-5` stays out of record
+and issue; removing the skip lists it (re-derived):
+
+```
+E  Extra items in the left set:
+E  'scene.kitchen_loft: no_plan_row'
+tests/takeover/test_adopt_scenes.py:251: AssertionError
+```
+
+The ordering comment (finish runs before `session.start_updates()`, so no
+list can precede the report) went into `report_late_not_continued` with
+`97077fa`. The review's other two D observations stand as accepted: a row
+this integration itself created during the review is harmlessly listed
+under the same reason, and a returning mood keeps its line — the review is
+a snapshot.
+
+**Finding E (Nit) — this commit: no stale line references.** The flush
+reference in §9 had already lost its line number in the round-4 rewording;
+§11's guard references now name the current lines (`scene.py:418/422/424`)
+and **every** evidence line number in §9 and §11 was re-derived by
+re-running that defect against this final tree (`:124`, `:158`, `:201`,
+`:381`, `:352`, `:424`), which is also what produced the quoted lines
+above. The header states the rule: all cited numbers hold for the final
+tree.
+
+**Verification** (final tree, all `uv run --frozen`, each last line
+pasted): see §14.
+
+## 14. Verification (final tree, round 5)
+
+| Command | Last line |
+| --- | --- |
+| `uv run --frozen pytest` | `1843 passed, 9 skipped, 7 warnings in 298.69s (0:04:58)` (472 snapshots passed; +3 tests over the rebase) |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `166 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 167 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 58 modules.` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen prek run --all-files` | all 18 hooks `Passed` |
+| floor row `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/aioloxone at a6c021f… == …/aioloxone@main` |
+| floor row `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `1843 passed, 9 skipped, 8 warnings in 344.77s (0:05:44)` |
+
+`CHANGELOG.md` is unchanged again: round 5 fixes the review's own reporting
+surface, no user-visible feature. The parity `-scene` owner question (§6
+item 4) still stands; nothing in round 5 touches
+`tests/snapshots/entity_names.json`, `unique_ids.py`, `sensor.py`,
+`AGENTS.md` (inherited from main by the rebase, not written), the library
+or the spec; no guard was removed and no test was loosened.
