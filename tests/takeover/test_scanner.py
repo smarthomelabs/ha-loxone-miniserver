@@ -29,6 +29,7 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     adopt,
 )
+from custom_components.loxone_miniserver.takeover import scanner as sc
 from custom_components.loxone_miniserver.takeover.scanner import (
     MAX_LISTED_FINDINGS,
     SCRIPT_RESCAN_DEBOUNCE_SECONDS,
@@ -936,6 +937,78 @@ async def test_a_script_reload_rebuilds_the_review(  # noqa: PLR0913 - the fixtu
     body = _body(hass, entry)
     assert "loxone.updatetoversion10" in body  # the edited script is on the list now
     assert "[Old Scene](/config/script/edit/legacy_scene)" in body
+
+
+#: A quiet automation and script: nothing for the review until a test edits them.
+QUIET_AUTOMATION_YAML = (
+    "- id: quiet-id-1\n  alias: Quiet Watcher\n  triggers:\n    - trigger: event\n"
+    "      event_type: manual\n  actions: []\n"
+)
+QUIET_SCRIPT_YAML = "quiet_scene:\n  alias: Quiet Scene\n  sequence: []\n"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_only_script_reload_calls_schedule_a_rescan_and_one_debounce_serves_a_burst(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What the ``call_service`` listener costs and what it folds: the M1 mechanism pinned (review R2-L1).
+
+    Core runs the event filter on the raw data dict **before** building the
+    ``Event`` (``core:homeassistant/core.py:1724``), so the filter's two dict
+    lookups are all an unrelated call ever pays: 200 of them and a
+    ``script.turn_on`` schedule no rescan at all. Three ``script.reload``
+    calls are one rebuild, because the pending timer is restarted rather than
+    added to, and an unload cancels the pending timer - no rescan ever
+    outlives the entry. Both halves survive every mutation the review round 2
+    tried, which is what this test is for.
+    """
+    await _write_config_dir(config_house, QUIET_AUTOMATION_YAML)
+    (config_house / "scripts.yaml").write_text(QUIET_SCRIPT_YAML, encoding="utf-8")
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    await _setup_automations_and_scripts(hass)
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+
+    scheduled: list[str] = []
+    real_schedule = sc.async_schedule_review
+
+    def spy(hass_: HomeAssistant, entry_: LoxoneConfigEntry) -> None:
+        scheduled.append(entry_.entry_id)
+        real_schedule(hass_, entry_)
+
+    monkeypatch.setattr(sc, "async_schedule_review", spy)
+
+    async def _tick() -> None:
+        freezer.tick(SCRIPT_RESCAN_DEBOUNCE_SECONDS + 1)
+        await asyncio.sleep(0.05)  # the debounce is a loop timer (the test above says how to wake it)
+        await hass.async_block_till_done()
+
+    hass.services.async_register("probe", "noop", lambda _call: None)
+    for _ in range(200):
+        await hass.services.async_call("probe", "noop", {}, blocking=True)
+    await hass.services.async_call("script", "turn_on", {"entity_id": "script.quiet_scene"}, blocking=True)
+    await _tick()
+    assert scheduled == []  # neither another domain nor another script service passes the filter
+
+    (config_house / "scripts.yaml").write_text(SCRIPT_YAML, encoding="utf-8")
+    for _ in range(3):
+        await hass.services.async_call("script", "reload", {}, blocking=True)
+    assert scheduled == []  # nothing before the debounce: core fires call_service before the handler
+    await _tick()
+    assert scheduled == [entry.entry_id]  # and a burst of three reloads is still exactly one rebuild
+    assert "loxone.updatetoversion10" in _body(hass, entry)  # the rebuild saw the reloaded scripts
+
+    await hass.services.async_call("script", "reload", {}, blocking=True)
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    await _tick()
+    assert scheduled == [entry.entry_id]  # the unload cancelled the pending timer
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
