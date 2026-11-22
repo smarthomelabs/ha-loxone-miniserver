@@ -16,15 +16,28 @@ untouched (last commit touching it: `a03afa7`).
 
 ## Commits
 
+Round 1, on the pre-rebase base `714f9a7`; the hashes are the post-rebase ones
+(review round 3 rebased the branch onto `main` `4072d32`, so every hash here
+moved — the pre-rebase hashes `f847757`, `30cbaac`, `3e3b434`, `ffe7d96`,
+`fef52c4` no longer exist on this branch). The round 1 sections below still
+cite the pre-rebase hashes in their headings and proof commands, as executed
+at the time; the round 2 table's commit column was updated to the post-rebase
+hashes. The mapping is `f847757`→`181d3e6`, `30cbaac`→`7290d25`,
+`3e3b434`→`064c4f4`, `ffe7d96`→`cdcbebc`, `fef52c4`→`dc18402`, and for round 2
+`2249292`→`b947244`, `ef789af`→`d8f457a`, `0c0da9d`→`f5fca0b`,
+`fef3e00`→`9f48b39`, `c9c04dd`→`2ddc63b`, `5be8f3f`→`c8c81bf`,
+`e74bd92`→`dd96e04`, `966ce62`→`acdad04`:
+
 | Commit | Subject |
 |---|---|
-| `f847757` | `fix(ventilation): build optional entities only for advertised features` |
-| `30cbaac` | `fix(weather): create the entity when the first weather table arrives` |
-| `3e3b434` | `docs(ventilation): the capability gate cites the live check, not a ruling` |
-| `ffe7d96` | `docs(live-checks): close the weather half of LC-B.23-1 and ship the gate` |
-| (this file) | `docs(rework): report the WP-LF.2 capability gate and weather first table` |
+| `181d3e6` | `fix(ventilation): build optional entities only for advertised features` |
+| `7290d25` | `fix(weather): create the entity when the first weather table arrives` |
+| `064c4f4` | `docs(ventilation): the capability gate cites the live check, not a ruling` |
+| `cdcbebc` | `docs(live-checks): close the weather half of LC-B.23-1 and ship the gate` |
+| `dc18402` | `docs(rework): report the WP-LF.2 capability gate and weather first table` |
 
-`main..HEAD` is exactly these commits; the report is the fifth.
+Round 2 adds seven commits and round 3 the rebase plus four more; their tables
+are in their own sections below.
 
 ## 1. Ventilation: optional entities only for advertised features (commit `f847757`, cited `3e3b434`)
 
@@ -245,11 +258,11 @@ proposed `VentilationDetails` patch still unapplied.
    whether the specs must name it is the open spec-owner question WP-LF.1 filed,
    unchanged. `docs/integration.md` is updated, the specs are not.
 
-## Verification (final tree, after the last commit; every uv command `--frozen`)
+## Verification (round 1 tree — kept for history; the final-tree table is in "Review round 3")
 
-Run one at a time in the foreground on the final tree (this report file present,
-working tree otherwise clean). Home Assistant is `2026.11.0` per `uv.lock`; the
-last line of each command, verbatim:
+Run one at a time in the foreground on the round 1 tree (this report file
+present, working tree otherwise clean). Home Assistant is `2026.11.0` per
+`uv.lock`; the last line of each command, verbatim:
 
 | Command | Last line(s) printed |
 |---|---|
@@ -294,13 +307,13 @@ foreground proof run ("docs only" where an item touches no code).
 
 | # | Finding (review grade) | Change | Commit | Real failing line before the fix |
 |---|---|---|---|---|
-| 1 | The weather watch outlives its platform (Medium) | The first-table watch adds nothing unless the entry is `LOADED`/`SETUP_IN_PROGRESS` **and** this entry's weather platform is still registered (`async_get_platforms`); a state guard alone is not enough — `async_unload_platforms` leaves the entry `LOADED` with the platform gone | `2249292` | `AssertionError: a table for a platform that is gone adds no entity` / `assert 'weather.test_miniserver_weather' is None` |
-| 2 | Restart left the entity `unavailable` (Medium) | A registry record under the entry's serial-bearing unique id re-adds the entity at setup, *unknown* until a table; the watch is armed only with no record; the restart test got stricter (`unknown`, not `unavailable`) and a reload-without-table test pins it | `ef789af` | `AssertionError: the record restores the entity at setup` / `assert 'unavailable' == 'unknown'` |
-| 3 | A missing detail hid the entity (Medium, owner decision) | A feature is hidden only when its detail is *present* and `false`; key presence read from `control.details` under both spellings (`hasIndorHumidity`/`hasIndoorHumidity`, library `LIB ventilation` §States), the value still `typed_details`; `parity.json`, `B.11.json`, `B.13.json` restored to their main content (no added `true` flags) | `0c0da9d` | `AssertionError: a detail that is not there is no refusal` / `assert [] == [('sensor', '00000000-0000-0000-000000000000e214'), ...]` |
-| 4 | Existing installs kept refused cards as orphans (Low/Medium, owner decision) | A named-`false` detail is now a row *refusal*: the row applies and is unplanned under a new reason `Unplanned.NOT_ADVERTISED`, the second reason the existing `async_remove_unplanned` sweep removes for (no copy of it); this entry only, never while the `takeover_review_<entry>` issue is open | `fef3e00` | `AssertionError: named false: the record is gone` / `assert 'sensor.pre_e204' is None` |
-| 5 | `-99` on `temperatureIndoor` shown as a reading (owner decision) | The value fn for exactly that state publishes exactly `-99` as no reading; the code comment quotes the live observation (`LC-I.F9-5`, owner's house 2026-11-20) as an observation, not a spec rule; every other number and every other state unchanged | `c9c04dd` | `AssertionError: -99 on this sensor is no sensor` / `assert '-99.0' == 'unknown'` |
-| 6 | The `added` latch had no test (Low) | New weather test: a second table after creation leaves one platform entity, one weather state and no error log line | `5be8f3f` | proven by hand with the latch removed: `AssertionError: no duplicate-add error logged` / `assert ['Platform lo...rver_weather'] == []` (`Platform … does not generate unique IDs. ID … already exists`) |
-| 7 | Home path in the committed report (Low) | the floor-row line now reads `~/github/...` and `../aioloxone`; `git diff main...HEAD \| grep /Users/` is empty | `e74bd92` | docs only |
+| 1 | The weather watch outlives its platform (Medium) | The first-table watch adds nothing unless the entry is `LOADED`/`SETUP_IN_PROGRESS` **and** this entry's weather platform is still registered (`async_get_platforms`); a state guard alone is not enough — `async_unload_platforms` leaves the entry `LOADED` with the platform gone | `b947244` | `AssertionError: a table for a platform that is gone adds no entity` / `assert 'weather.test_miniserver_weather' is None` |
+| 2 | Restart left the entity `unavailable` (Medium) | A registry record under the entry's serial-bearing unique id re-adds the entity at setup, *unknown* until a table; the watch is armed only with no record; the restart test got stricter (`unknown`, not `unavailable`) and a reload-without-table test pins it | `d8f457a` | `AssertionError: the record restores the entity at setup` / `assert 'unavailable' == 'unknown'` |
+| 3 | A missing detail hid the entity (Medium, owner decision) | A feature is hidden only when its detail is *present* and `false`; key presence read from `control.details` under both spellings (`hasIndorHumidity`/`hasIndoorHumidity`, library `LIB ventilation` §States), the value still `typed_details`; `parity.json`, `B.11.json`, `B.13.json` restored to their main content (no added `true` flags) | `f5fca0b` | `AssertionError: a detail that is not there is no refusal` / `assert [] == [('sensor', '00000000-0000-0000-000000000000e214'), ...]` |
+| 4 | Existing installs kept refused cards as orphans (Low/Medium, owner decision) | A named-`false` detail is now a row *refusal*: the row applies and is unplanned under a new reason `Unplanned.NOT_ADVERTISED`, the second reason the existing `async_remove_unplanned` sweep removes for (no copy of it); this entry only, never while the `takeover_review_<entry>` issue is open | `9f48b39` | `AssertionError: named false: the record is gone` / `assert 'sensor.pre_e204' is None` |
+| 5 | `-99` on `temperatureIndoor` shown as a reading (owner decision) | The value fn for exactly that state publishes exactly `-99` as no reading; the code comment quotes the live observation (`LC-I.F9-5`, owner's house 2026-11-20) as an observation, not a spec rule; every other number and every other state unchanged | `2ddc63b` | `AssertionError: -99 on this sensor is no sensor` / `assert '-99.0' == 'unknown'` |
+| 6 | The `added` latch had no test (Low) | New weather test: a second table after creation leaves one platform entity, one weather state and no error log line | `c8c81bf` | proven by hand with the latch removed: `AssertionError: no duplicate-add error logged` / `assert ['Platform lo...rver_weather'] == []` (`Platform … does not generate unique IDs. ID … already exists`) |
+| 7 | Home path in the committed report (Low) | the floor-row line now reads `~/github/...` and `../aioloxone`; a grep of the branch diff for home paths and the owner name comes back empty | `dd96e04` | docs only |
 
 Notes:
 
@@ -321,3 +334,92 @@ Notes:
   follows; the labelling fix itself belongs to the C line, not here.
 * The air-quality sensor stayed out of this round (no documented detail flag
   exists; owner decides) — unchanged from round 1.
+
+## Review round 3
+
+Review verdict MERGE-WITH-FIXES again: all seven round-2 fixes verified
+FIXED, three LOW test gaps and one docs finding left, plus the merge
+requirement (M1). Round 3 is the rebase and four small commits.
+
+### Rebase onto main and the `platform_setup.py` conflict (M1)
+
+The branch was cut before C.3 merged (`git merge-base main HEAD` was
+`714f9a7`); `git merge-tree` conflicted in `platform_setup.py`. The branch
+was rebased onto `main` `4072d32` (which carries C.3's takeover adoption,
+B.29's health pass and the later merges). Twelve commits were replayed; only
+the sweep commit conflicted, resolved exactly as the review's M1 describes and
+landed as `9f48b39`: main's docstring paragraphs (plus a sentence naming the
+second reason and saying the refused rows wait for the same gate) and main's
+early `if takeover_review_open(hass, entry): return` are kept, then
+
+```python
+switched_off = [item for item in plan.unplanned if item.reason is Unplanned.NOT_WANTED]
+refused = [item for item in plan.unplanned if item.reason is Unplanned.NOT_ADVERTISED]
+planned = {item.registry_key for item in plan.entities}
+drop = plan.option_disabled_keys() | ({item.registry_key for item in refused} - planned)
+removable = [*switched_off, *refused]
+```
+
+with `emptied` computed over `removable` (both reasons) and `drop` driving the
+entity removal. `option_disabled_keys()` stays NOT_WANTED-only, so the
+takeover never labels a detail-refused record `option_disabled`. The branch's
+round-2 comment about options behaving ungated "before this reason existed"
+is gone: with C.3 in, the whole sweep waits for the review.
+
+After the rebase the full suite ran once. One test failed — a semantic, not
+textual, conflict: round 1 had tightened
+`test_a_deployed_structure_section_lands_exactly_what_a_reload_builds` to an
+exact growth-set comparison (correct on the old base), and B.29's health
+poller now lands its two hub rows between the two snapshots. Fixed by taking
+the baseline only once the first health pass has added them, keeping the
+exact comparison (`b51c200`). `tests/takeover/test_adopt_sweep.py` passes
+unchanged — the M1 failure scenario (option-disabled record deleted during an
+open review) does not reproduce on this tree.
+
+### Fix items
+
+| # | Finding (review grade) | Change | Commit | Real failing line |
+|---|---|---|---|---|
+| 0 | Rebase + conflict resolution (Medium, M1) | Rebase onto `4072d32`, M1 resolution in `9f48b39`; health-pass baseline for the section-growth test | rebase + `b51c200` | on the rebased tree before `b51c200`: `AssertionError: assert {'504F9400000...dog_warnings'} == frozenset()` / `Extra items in the left set: '504F94000001-health_auth_errors', '504F94000001-health_watchdog_warnings'` |
+| L1 | "-99 only, on that sensor" unpinned (Low) | The sentinel test keeps `-99.5` and `-98` as indoor readings and `-99` on the outdoor sensor as a reading | `0a5b656` | proven against the defects: broadened to `<= -99` → `AssertionError: -99.5 is a reading, not the sentinel` / `assert 'unknown' == '-99.5'`; sentinel on outdoor → `AssertionError: -99 on the outdoor sensor is a reading` / `assert 'unknown' == '-99.0'` |
+| L2 | Corrected spelling present-and-false untested (Low) | Parametrized test: a block naming only `hasIndoorHumidity` `false` hides the humidity sensor; one not naming it (only `hasPresence` `false`) keeps it | `b073ac6` | proven against the defect: with only the misspelling in the `_Capability` names → `AssertionError: assert [('sensor', '...00e21b'), ...] == [('sensor', '...0000000e21e')]` / `At index 0 diff: ('sensor', '...00e214') != ('sensor', '...00e215')` |
+| L3 | Restore path "never a duplicate" unpinned (Low) | The restart test ends with one entity on the weather platform and no error record, as the latch test does | `d29a668` | proven against the defect (restore's `return` removed, watch armed too): `AssertionError: no duplicate-add error logged` / `assert ['Platform lo...rver_weather'] == []` (`Platform loxone_miniserver does not generate unique IDs. ID … already exists`) |
+| L4 | Verification table not from the final tree (docs) | Round 1's table is labelled as the round 1 tree; this section carries the final-tree table below; hashes remapped after the rebase | (this file) | docs only |
+
+### Verification (final tree; every uv command `--frozen`, all foreground)
+
+Run after the last code commit (`d29a668`); the only later commit is this
+docs-only report update, which no check below can observe differently.
+Home Assistant is `2026.11.0` per `uv.lock`; last line of each, verbatim:
+
+| Command | Last line(s) printed |
+|---|---|
+| `uv run --frozen pytest -q` | `462 snapshots passed.` / `1804 passed, 9 skipped, 7 warnings in 329.63s (0:05:29)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `164 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 165 source files` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 58 modules.` |
+| `uv run --frozen prek run --all-files` | every hook `Passed` |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `OK: aioloxone resolves to ~/github/wt/LF.2/aioloxone at a6c021f2a6afff9303f864f77782b7f6ca0bf959 == ~/github/aioloxone@main` / `462 snapshots passed.` / `1804 passed, 9 skipped, 8 warnings in 335.70s (0:05:35)` |
+
+Per-module coverage of the files this package touched: `binary_sensor.py`
+99.3 %, `sensor.py` 98.12 %, `weather.py` 98.81 %, `registry.py` 100 %,
+`platform_setup.py` 100 %, `config_flow.py` and `diagnostics.py` at their
+enforced 100 %.
+
+Notes:
+
+* The counts moved from round 2 (`1627 passed, 10 skipped`) because `main`
+  brought its own tests (takeover, health, diagnostics) and round 3 added two
+  parametrized cases; the two round-2 tests that changed (L1, L3) grew
+  assertions, not counts.
+* Round-2 notes stand except where the rebase superseded them: the sweep is
+  no longer "options' removals ungated, refused rows gated" — with C.3 the
+  whole sweep waits for the review, and the round-2 sentence describing the
+  half-gate is history of the pre-rebase commits.
+* The review's I1 (watch identity, not entry liveness) and I2 (a present-but-
+  unreadable flag counts as false) are info, not fix items; neither was
+  changed here.
