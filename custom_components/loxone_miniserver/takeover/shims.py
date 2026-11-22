@@ -105,7 +105,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from aioloxone import Snapshot, StateValue
-    from aioloxone.structure import Structure
+    from aioloxone.structure import Control, Structure
     from aioloxone.transport import MiniserverClient
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
@@ -601,9 +601,10 @@ class LegacyEventBridge:
 
         Refused, in order: while a ``loxone`` entry is loaded (that
         integration listens to these itself), when the payload does not carry
-        the strings the event names, when the uuid is not a control of this
-        entry or sits in another loaded entry too (logged ambiguity, never
-        sent to both), and when the value fails B.28's validation. A command
+        the strings the event names, when the uuid is not sent **here**
+        (:meth:`_resolve_target`: unknown, routed to another entry's bridge,
+        or ambiguous across two), and when the value fails B.28's
+        validation. A command
         the Miniserver refuses is awaited (the legacy fire-and-forget is not
         reproduced) and lands as a translated warning naming the uuid — a
         fired event has no caller to raise to, and an unretrieved task
@@ -629,12 +630,8 @@ class LegacyEventBridge:
                 _LOGGER.warning("A loxone_send_secured event carried no string code and was ignored")
                 return
             code = raw_code
-        control = _control_by_uuid(self._entry, uuid)
+        control = self._resolve_target(uuid)
         if control is None:
-            _LOGGER.warning("A loxone_send event named uuid %s, which this Miniserver does not have", uuid)
-            return
-        if self._uuid_is_ambiguous(uuid):
-            _LOGGER.warning("Uuid %s lives in more than one Miniserver; the command was sent to neither", uuid)
             return
         try:
             command = Command(uuid=control.uuid_action, action=validate_command_value(value))
@@ -657,8 +654,35 @@ class LegacyEventBridge:
                 str(_translate_service_error(err)),  # translated; the code is never in it
             )
 
-    def _uuid_is_ambiguous(self, uuid: str) -> bool:
-        """Whether another loaded entry of this domain has this uuid too (K-13: refuse, never double)."""
+    def _resolve_target(self, uuid: str) -> Control | None:
+        """Return the control of *this* entry to send to, after §2's routing refusals (logged there).
+
+        Refused with a log line: a uuid no loaded entry of this domain owns
+        (warning — the caller named something unknown), a uuid that lives in
+        **another** loaded entry only (debug: routed to that entry's bridge,
+        review L3 — every bridge hears every event, and a routed send is not
+        a refusal), and a uuid two entries own (warning, K-13: sent to
+        neither).
+        """
+        control = _control_by_uuid(self._entry, uuid)
+        if control is None:
+            if self._another_entry_owns(uuid):
+                _LOGGER.debug("Uuid %s belongs to another Miniserver entry; not this bridge's to send", uuid)
+            else:
+                _LOGGER.warning("A loxone_send event named uuid %s, which this Miniserver does not have", uuid)
+            return None
+        if self._another_entry_owns(uuid):
+            _LOGGER.warning("Uuid %s lives in more than one Miniserver; the command was sent to neither", uuid)
+            return None
+        return control
+
+    def _another_entry_owns(self, uuid: str) -> bool:
+        """Whether another loaded entry of this domain has this uuid (K-13 and the L3 routing rule).
+
+        With this entry owning it too the uuid is ambiguous — refuse, never
+        double; with this entry *not* owning it the uuid is simply routed to
+        that other entry's bridge, which is not a warning from here.
+        """
         return any(
             other.entry_id != self._entry.entry_id
             and other.state is ConfigEntryState.LOADED

@@ -11,6 +11,7 @@ traffic settles with ``wait_until``, silence is proven by a wall-clock pause.
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -42,7 +43,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry
-from tests.conftest import initial_states
+from tests.conftest import initial_states, shift_uuids
 from tests.helpers import wait_until
 from tests.services.conftest import BLIND, VAULT, writes
 from tests.takeover.shims_helpers import (  # noqa: F401 - loxone_fake_config registers the fixture override
@@ -330,6 +331,39 @@ async def test_an_upper_case_credential_uuid_is_dropped_before_subscription(  # 
     harness.push(LAST_CODE.upper(), "0123456789abcdef")
     await silent(hass)
     assert events == []  # nothing on the bus in any case either (rule 2)
+
+
+async def test_a_send_to_another_entries_uuid_is_routed_quietly_not_warned(  # noqa: PLR0913 - the fixture set of one two-device test
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxapp3_with: Loxapp3With,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Two taken-over entries: a send aimed at entry A must not make entry B warn (review L3)."""
+    shifted = shift_uuids(shim_document(loxapp3_with), 1)  # a house with its own uuids
+    second_config = loxone_fake_config_factory(
+        shifted, serial="504F94000002", states=initial_states(shifted), visu_code=TEST_CODE
+    )
+    second = await loxone_harness_factory(second_config)
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    await set_up(
+        hass,
+        second,
+        loxone_entry_factory,
+        setup_integration,
+        record_overrides={TAKEOVER_KEY_LEGACY_ENTRY_ID: "legacy02"},
+    )
+    hass.bus.async_fire(LEGACY_EVENT_SEND, {"uuid": BLIND, "value": "on"})  # BLIND lives in the first house only
+    await settled(hass, lambda: writes(loxone_harness) == [f"{BLIND}/on"])
+    assert writes(second) == []
+    loud = [
+        r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING and "does not have" in r.getMessage()
+    ]
+    assert loud == []  # L3: the second entry logged every routed send as a refusal
 
 
 async def test_the_compat_events_stay_silent_while_a_legacy_entry_is_loaded(
