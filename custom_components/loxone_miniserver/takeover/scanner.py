@@ -698,6 +698,29 @@ def async_schedule_review(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None
     )
 
 
+async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
+    """Return the Markdown finding list this entry's review shows right now.
+
+    The one renderer of the ``findings`` placeholder (review M5): the C.3
+    adoption and finish paths write the issue before the at-started scan has
+    run, and a bare count no longer fits the description - every writer of
+    the body passes through here, so the issue never shows the owner a
+    number where the list belongs.
+    """
+    scan = await async_scan(hass)
+    translations = await _async_issue_translations(hass)
+    return _render_findings(_open_findings(scan, entry), translations) or NONE_TEXT
+
+
+def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Finding]:
+    """Return the scan items that hold this entry's review open (install-wide and own ones)."""
+    return [
+        finding
+        for finding in scan
+        if finding.kind is not FindingKind.NOT_CONTINUED and finding.entry_id in ("", entry.entry_id)
+    ]
+
+
 async def _async_apply_review(
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
@@ -723,11 +746,7 @@ async def _async_apply_review(
     # (the marker is cleared only when that list changes, in B.7's late path).
     accepted = accept_not_continued or record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
     scan = await async_scan(hass)
-    open_items = [
-        finding
-        for finding in scan
-        if finding.kind is not FindingKind.NOT_CONTINUED and finding.entry_id in ("", entry.entry_id)
-    ]
+    open_items = _open_findings(scan, entry)
     not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
     not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
     if accept_not_continued and not open_items and not not_moved and not_continued:

@@ -102,7 +102,7 @@ from . import (
     TAKEOVER_PHASE_DONE,
 )
 from .legacy import LEGACY_DOMAIN
-from .scanner import async_count_findings, async_schedule_review
+from .scanner import async_render_findings, async_schedule_review
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records
 
 if TYPE_CHECKING:
@@ -255,26 +255,26 @@ def _create_review_issue(  # noqa: PLR0913 - the review's five content fields tr
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     *,
-    findings: int,
+    findings: str,
     dropped_options: str,
     not_continued: Iterable[str],
     not_moved: Iterable[str] = (),
 ) -> None:
     """Create or replace ``takeover_review`` bound to the **new** entry.
 
-    C.5 owns the finding list and the fix flow; C.3 creates the issue with the
-    placeholders it can answer: the scanner's dry-run count (it always
-    answers - ``findings=None`` and its "unknown" text retired with the real
-    scan), the dropped options (``storage-layout.md`` §1), the not-continued
-    records (step 7) and what the adoption refused or had to remove to finish
-    (K-50/K-12 collisions and the devices/entities that stayed behind - §4:
-    never a silent event).
+    C.5 owns the finding list and the fix flow; every writer of the body
+    passes the scanner's rendered text (``async_render_findings`` - review
+    M5, the paragraph shows a list, never a count) alongside the placeholders
+    C.3 answers itself: the dropped options (``storage-layout.md`` §1), the
+    not-continued records (step 7) and what the adoption refused or had to
+    remove to finish (K-50/K-12 collisions and the devices/entities that
+    stayed behind - §4: never a silent event).
     """
     _replace_review_issue(
         hass,
         entry,
         {
-            "findings": str(findings),
+            "findings": findings,
             "dropped_options": dropped_options,
             "not_continued": ", ".join(not_continued) or NONE_TEXT,
             "not_moved": ", ".join(not_moved) or NONE_TEXT,
@@ -771,7 +771,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     _create_review_issue(
         hass,
         entry,
-        findings=await async_count_findings(hass),
+        findings=await async_render_findings(hass, entry),
         dropped_options=_dropped_options(legacy),
         not_continued=(),
         not_moved=[*not_moved, *collisions],
@@ -946,7 +946,7 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
         _create_review_issue(
             hass,
             entry,
-            findings=await async_count_findings(hass),
+            findings=await async_render_findings(hass, entry),
             dropped_options=_dropped_options(legacy),
             not_continued=result.not_continued,
             not_moved=not_moved,

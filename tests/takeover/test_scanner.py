@@ -859,6 +859,39 @@ async def test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is
     assert rebuilt.translation_placeholders["dropped_options"] == "generate_groups"
 
 
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_adoption_writes_the_rendered_findings_text_never_a_bare_count(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One owner of the issue body: C.3's adoption writes the scanner's render (review M5).
+
+    The description puts ``{findings}`` in its own paragraph under "What
+    still needs doing"; the adoption used to write the dry-run *count* there,
+    so until the at-started scan replaced it the owner saw a bare "0". Every
+    write of the placeholder passes through the scanner's renderer.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    captured: list[dict[str, str]] = []
+    real = adopt._replace_review_issue  # noqa: SLF001 - the spy proves every write site's shape
+
+    def spy(hass_: HomeAssistant, entry_: ConfigEntry, placeholders: dict[str, str]) -> None:
+        captured.append(placeholders)
+        real(hass_, entry_, placeholders)
+
+    monkeypatch.setattr(adopt, "_replace_review_issue", spy)
+    await _load(hass, entry)
+    assert captured  # the adoption and the finish each wrote the review
+    for placeholders in captured:
+        findings = placeholders["findings"]
+        assert not findings.isdigit(), f"bare count in the findings paragraph: {findings!r}"
+        assert findings != "unknown"
+
+
 def _review(hass: HomeAssistant, entry: ConfigEntry) -> ir.IssueEntry:
     """The live review issue of *entry*."""
     return ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
