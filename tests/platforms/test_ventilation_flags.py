@@ -283,6 +283,48 @@ async def test_a_missing_detail_keeps_the_entity(  # noqa: PLR0913 - a fake and 
     assert _built_optional(hass) == list(FULL_OPTIONAL), "a detail that is not there is no refusal"
 
 
+@pytest.mark.parametrize(
+    ("details", "absent"),
+    [
+        pytest.param(
+            {"hasIndoorHumidity": False},
+            (str(Platform.SENSOR), FULL_HUMIDITY),
+            id="corrected-spelling-answer-false-hides",
+        ),
+        pytest.param(
+            {"hasPresence": False},
+            (str(Platform.BINARY_SENSOR), FULL_PRESENCE),
+            id="spelling-absent-keeps-humidity",
+        ),
+    ],
+)
+async def test_the_corrected_humidity_spelling_counts_as_a_refusal_too(  # noqa: PLR0913 - a fake, its entry and the case
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+    details: Mapping[str, bool],
+    absent: tuple[str, str],
+) -> None:
+    """The refused spelling is the corrected ``hasIndoorHumidity``, not only the misspelling the
+    fixture house usually carries (``LIB ventilation`` §States: "accept the documented misspelling
+    **and** a corrected spelling if one appears"): a block naming only that spelling ``false``
+    loses the humidity sensor, and a block that does not name it at all — here, naming only
+    ``hasPresence`` ``false`` — keeps it."""
+    await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, details=details, without=(QUIET, FLAGGED)),
+    )
+
+    assert _built_optional(hass) == [item for item in FULL_OPTIONAL if item != absent]
+
+
 # ------------------------------------------------------ a feature the block does not report
 
 
