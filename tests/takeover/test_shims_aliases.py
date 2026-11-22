@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT
+from custom_components.loxone_miniserver.options_flow import OPTION_STEP_COMPAT
 from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from custom_components.loxone_miniserver.takeover.shims import async_remove_legacy_aliases
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState, UnknownEntry
@@ -75,6 +76,16 @@ def add_legacy_entry(hass: HomeAssistant, *, disabled_by: ConfigEntryDisabler | 
 async def fire_started(hass: HomeAssistant) -> None:
     """Run the ``homeassistant_started`` alias re-check (the test harness booted already)."""
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+
+
+async def save_compat(hass: HomeAssistant, entry: MockConfigEntry, *, value: bool) -> None:
+    """Drive the real options flow (menu → compat → save); the flow reloads the entry itself."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        str(result["flow_id"]), {"next_step_id": OPTION_STEP_COMPAT}
+    )
+    await hass.config_entries.options.async_configure(str(result["flow_id"]), {CONF_LEGACY_COMPAT: value})
     await hass.async_block_till_done()
 
 
@@ -173,6 +184,23 @@ async def test_removal_leaves_a_foreign_handler_in_place(
     assert not hass.services.has_service("loxone", "sync_areas")  # ours are gone
     await hass.services.async_call("loxone", "event_websocket_command", {}, blocking=True)
     assert len(seen) == 1  # and the survivor is the foreign handler, not a ghost of ours
+
+
+async def test_the_aliases_follow_the_compat_option_both_directions(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Owner decision (review H2/Q3): option off removes all eight, on registers them, through the real flow."""
+    entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    assert hass.services.has_service("loxone", "quick_shade")
+    await save_compat(hass, entry, value=False)
+    assert not any(hass.services.has_service("loxone", name) for name in LEGACY_SERVICE_MAP), (
+        "legacy_compat is off, yet a loxone.* alias still answers"
+    )
+    await save_compat(hass, entry, value=True)
+    assert set(hass.services.async_services().get("loxone", set())) == set(LEGACY_SERVICE_MAP)
 
 
 async def test_alias_reaches_the_fake_miniserver_as_the_right_io_command(

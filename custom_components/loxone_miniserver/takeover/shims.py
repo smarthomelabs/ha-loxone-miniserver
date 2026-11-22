@@ -14,10 +14,11 @@ Three surfaces, three gates:
 
 * **Service aliases** (``services-and-events.md`` §1): ``loxone.<name>``
   forwarding to the new actions, registered only while a taken-over entry
-  exists and **no ``loxone`` entry could claim its own namespace** — none
-  loaded, none enabled-and-about-to-load (the startup race, review H1) — and
-  per name while the name is **free** (``hass.services.has_service``); the
-  reclaim removes only names whose handler is still ours. The alias table is
+  with its ``legacy_compat`` option on exists, and **never while a
+  ``loxone`` entry could claim its own namespace** — none loaded, none
+  enabled-and-about-to-load (the startup race, review H1); per name the
+  name must be **free** (``hass.services.has_service``) and the reclaim
+  removes only names whose handler is still ours. The alias table is
   B.28's :data:`~.services.LEGACY_SERVICE_MAP` and its field renames; this
   module registers from it and owns no second
   copy. The forwarder calls the target with ``blocking=True`` and the
@@ -367,9 +368,10 @@ def _build_forwarder(service: str) -> Any:
 def async_reassess_legacy_aliases(hass: HomeAssistant) -> None:
     """Register or remove the ``loxone.*`` aliases (owner decision, review round 1).
 
-    Registered only while a reason of the *owner's install* exists — in this
-    commit a takeover record on one of our entries; the ``legacy_compat``
-    half follows with H2 — and never while a ``loxone`` entry could claim
+    Registered only while at least one **taken-over** entry keeps its
+    ``legacy_compat`` option on (owner decision, review H2/Q3 — the CHANGELOG
+    and ``docs/integration.md`` already said the aliases answer "while it is
+    on"; the code now does), and never while a ``loxone`` entry could claim
     its own namespace: **loaded now, or enabled and about to load**. The
     second half is the startup race (review H1): a merely-not-yet-loaded
     enabled entry's integration registers its names moments later, and a
@@ -377,7 +379,8 @@ def async_reassess_legacy_aliases(hass: HomeAssistant) -> None:
     "a legacy entry exists" branch of round 1 is gone, and every state that
     does not qualify now *removes* what we registered (the re-checks at
     ``homeassistant_started`` and our entry setups run this same function,
-    so an alias set from an earlier, emptier moment does not linger).
+    so an alias set from an earlier, emptier moment does not linger; the
+    options flow reloads the entry, so switching the option off lands here).
     Idempotent both directions: adds what became free, never doubles, never
     touches a foreign registration.
     """
@@ -385,11 +388,10 @@ def async_reassess_legacy_aliases(hass: HomeAssistant) -> None:
         entry.state is ConfigEntryState.LOADED or entry.disabled_by is None
         for entry in hass.config_entries.async_entries(LEGACY_DOMAIN)
     )
-    taken_over = any(
-        _takeover_record(cast("LoxoneConfigEntry", entry)) is not None
-        for entry in hass.config_entries.async_entries(DOMAIN)
+    compat_wanted = any(
+        _legacy_compat_enabled(cast("LoxoneConfigEntry", entry)) for entry in hass.config_entries.async_entries(DOMAIN)
     )
-    if legacy_owns_namespace or not taken_over:
+    if legacy_owns_namespace or not compat_wanted:
         async_remove_legacy_aliases(hass)
         return
     tracked: dict[str, Callable[[ServiceCall], Any]] = hass.data.setdefault(LEGACY_ALIASES, {})

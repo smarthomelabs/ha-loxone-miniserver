@@ -44,7 +44,7 @@
           "legacy_compat": "Also fire legacy Loxone events"
         },
         "data_description": {
-          "legacy_compat": "Fire loxone_event and loxone_nfc_auth for this Miniserver and honour loxone_send / loxone_send_secured events. Turn it off as soon as your automations use the new entities and actions."
+          "legacy_compat": "Keep the old Loxone integration's interface for this Miniserver: the loxone.* actions answer as forwarding aliases, loxone_event and loxone_nfc_auth fire, and loxone_send / loxone_send_secured events are honoured. Turn it off as soon as your automations use the new entities and actions — everything compatibility-related disappears with it."
         }
       }
     },
