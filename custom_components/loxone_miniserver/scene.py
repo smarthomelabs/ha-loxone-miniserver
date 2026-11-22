@@ -220,7 +220,10 @@ class _MoodScenes:
     state behind. The first real list after a (re)subscribe also sweeps this
     controller's registry rows the list no longer carries — moods deleted
     while Home Assistant was down have no entity for the diff to remove —
-    skipped, like the retire pass, while the takeover review is open (K-17).
+    reported while the takeover review is open (K-17) **and** while this
+    controller's first list after the takeover is still unjudged (R2-H1:
+    Submit may have beaten that list), retired like the option pass only
+    after both.
     """
 
     def __init__(
@@ -357,19 +360,36 @@ class _MoodScenes:
         rows are reported to it instead of waiting unnamed (WP-B.7 review r4,
         finding 1); :func:`.takeover.adopt.report_late_not_continued` owns the
         record and the issue, and names them ``no_plan_row``, C.3's own reason
-        for a record no §3a row claims. A record the owner disabled is never
-        named - the standing opt-out the report itself honours (finding D).
+        for a record no §3a row claims. Reporting also covers the shape the
+        gate cannot: a review **already accepted** when the controller's first
+        list after the takeover arrives (Submit beat the list) still gets its
+        line and reopens — :func:`.takeover.adopt.judge_first_mood_list` marks
+        the judged controller so every later list follows the plain rule
+        again (WP-C.5 review R2-H1, owner decision a: nothing an adopted row
+        dies over goes unseen). A record the owner disabled is never named -
+        the standing opt-out the report itself honours (finding D).
         """
         unbacked = self._rows_outside_the_list(registry, tokens)
-        if stale.takeover_review_open(self._hass, self._entry):
+        # The controller's first list after the takeover is judged by report,
+        # never by delete (R2-H1, owner decision a): Submit can beat that
+        # list, and an adopted row must never die unseen.
+        judged_first = adopt.judge_first_mood_list(self._hass, self._entry, self._control.uuid_action)
+        if judged_first or stale.takeover_review_open(self._hass, self._entry):
             for registered in unbacked:
                 if registered.disabled_by is not None:
                     # C.3's rule for the report, quoted (adopt._async_finish): "an unserved
                     # disabled record is a standing opt-out, not a silent removal - the
                     # review lists surprises" - so the owner's own choice never becomes ours to name.
                     continue
+                # The first list is reported whatever became of the review (R3-H1);
+                # a row the report declines (an unfinished takeover) stays where
+                # it is - the adoption's sweeps own it, never this list.
                 adopt.report_late_not_continued(
-                    self._hass, self._entry, registered.entity_id, NOT_CONTINUED_NO_PLAN_ROW
+                    self._hass,
+                    self._entry,
+                    registered.entity_id,
+                    NOT_CONTINUED_NO_PLAN_ROW,
+                    first_list=judged_first,
                 )
             return
         for registered in unbacked:

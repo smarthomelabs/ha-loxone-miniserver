@@ -75,7 +75,7 @@ import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
 from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError, TakeoverConflictError
-from homeassistant.const import Platform
+from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -86,18 +86,25 @@ from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 
 from . import (
+    DROPPED_OPTION_KEYS,
+    ISSUE_KEY_REVIEW,
+    NONE_TEXT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_DROPPED_GROUPS,
+    TAKEOVER_KEY_DROPPED_OPTIONS,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_MOOD_LISTS_JUDGED,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
+    TAKEOVER_KEY_REVIEW_CLOSED,
     TAKEOVER_PHASE_ADOPTED,
     TAKEOVER_PHASE_DONE,
 )
 from .legacy import LEGACY_DOMAIN
-from .scanner import async_count_findings
+from .scanner import async_render_dropped_groups, async_render_findings, async_schedule_review
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records
 
 if TYPE_CHECKING:
@@ -117,7 +124,9 @@ _LOGGER = logging.getLogger(__name__)
 #: legacy entry would be hidden from Repairs.
 ISSUE_KEY_BLOCKED: Final = "takeover_blocked"
 ISSUE_KEY_CONFLICT: Final = "takeover_conflict"
-ISSUE_KEY_REVIEW: Final = "takeover_review"
+#: ``takeover_review`` is C.5's issue; the key lives in the package so the
+#: scanner and this module can both name it without importing each other's
+#: constants (the scanner owns the issue from C.5 on, and C.3 calls into it).
 ISSUE_KEY_FINISH: Final = "takeover_finish"
 ISSUE_KEY_YAML: Final = "yaml_config_present"
 
@@ -126,14 +135,6 @@ ISSUE_KEY_YAML: Final = "yaml_config_present"
 #: adoption like every other legacy issue). Adoption never sweeps the legacy
 #: domain's issue list — those issues belong to another integration's namespace.
 LEGACY_AUTH_FAILED_ISSUE: Final = "auth_failed"
-
-#: The stored options the takeover drops (``storage-layout.md`` §1 "Dropped
-#: keys"): ``generate_groups`` (with its group names, a scanner job),
-#: ``generate_scenes_delay``, ``hvac_auto_mode`` and ``verify_ssl`` -as-option.
-#: C.2 copies only the carry-over table, so the review names what was dropped.
-#: An entry that predates ``generate_groups`` has no key — §1 reads that as
-#: "on", but the review lists the keys the entry actually stores.
-DROPPED_OPTION_KEYS: Final = ("generate_groups", "generate_scenes_delay", "hvac_auto_mode", "verify_ssl")
 
 #: The "not continued" reasons. Each maps to a row of the ``storage-layout.md``
 #: §3a takeover table, the integration's declared-exceptions list (owned by
@@ -160,13 +161,6 @@ NOT_CONTINUED_DOMAIN_CHANGE: Final = "domain_change"
 NOT_CONTINUED_TEXT_DUPLICATE: Final = "text_sensor_duplicate"
 NOT_CONTINUED_NO_PLAN_ROW: Final = "no_plan_row"
 NOT_CONTINUED_OPTION_DISABLED: Final = "option_disabled"
-
-#: The placeholder text while the scanner stub answers ``None`` (WP-C.5 owns
-#: the real count; the takeover flow shows the same word).
-FINDINGS_UNKNOWN: Final = "unknown"
-
-#: Shown for a review placeholder with nothing to name.
-NONE_TEXT: Final = "none"
 
 
 class DeviceMoveError(Exception):
@@ -259,29 +253,56 @@ def _dropped_options(legacy: ConfigEntry | None) -> str:
     return ", ".join(dropped) or NONE_TEXT
 
 
-def _create_review_issue(  # noqa: PLR0913 - the review's five content fields travel together
+def _dropped_groups_snapshot(hass: HomeAssistant) -> dict[str, list[str]]:
+    """Snapshot the ``group.loxone_*`` states this boot still serves, with their members (review R2-L5).
+
+    Service-built groups are states only: core keeps them in no registry and
+    persists none (report WP-C.5), so the adoption boot is the last moment
+    the full set can be seen. The member ids are the frozen taken-over ones
+    (the takeover keeps entity ids), which lets the review still derive each
+    group's replacing area from the members' devices after a restart has
+    dissolved the states (review R2-L8, ``services-and-events.md`` §5).
+    """
+    snapshot: dict[str, list[str]] = {}
+    for entity_id in hass.states.async_entity_ids("group"):
+        if not entity_id.partition(".")[2].startswith(f"{LEGACY_DOMAIN}_"):
+            continue
+        state = hass.states.get(entity_id)
+        raw = state.attributes.get(ATTR_ENTITY_ID) if state is not None else None
+        members = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+        snapshot[entity_id] = [member for member in members if isinstance(member, str)]
+    return snapshot
+
+
+def _create_review_issue(  # noqa: PLR0913 - the review's content fields travel together
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     *,
-    findings: int | None,
+    findings: str,
     dropped_options: str,
+    dropped_groups: str,
     not_continued: Iterable[str],
     not_moved: Iterable[str] = (),
 ) -> None:
     """Create or replace ``takeover_review`` bound to the **new** entry.
 
-    C.5 owns the finding list and the fix flow; C.3 creates the issue with the
-    placeholders it can answer: the scanner stub's count, the dropped options
-    (``storage-layout.md`` §1), the not-continued records (step 7) and what
-    the adoption refused or had to remove to finish (K-50/K-12 collisions and
-    the devices/entities that stayed behind - §4: never a silent event).
+    C.5 owns the finding list and the fix flow; every writer of the body
+    passes the scanner's rendered text (``async_render_findings`` and
+    ``async_render_dropped_groups`` - review M5, the paragraph shows a list,
+    never a count) alongside the placeholders C.3 answers itself: the
+    dropped options (``storage-layout.md`` §1), the dropped groups (the
+    adoption snapshot, §5, review R2-L5), the not-continued records (step 7)
+    and what the adoption refused or had to remove to finish (K-50/K-12
+    collisions and the devices/entities that stayed behind - §4: never a
+    silent event).
     """
     _replace_review_issue(
         hass,
         entry,
         {
-            "findings": FINDINGS_UNKNOWN if findings is None else str(findings),
+            "findings": findings,
             "dropped_options": dropped_options,
+            "dropped_groups": dropped_groups,
             "not_continued": ", ".join(not_continued) or NONE_TEXT,
             "not_moved": ", ".join(not_moved) or NONE_TEXT,
         },
@@ -768,13 +789,24 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             TAKEOVER_KEY_ADOPTED_AT: dt_util.utcnow().isoformat(),
             TAKEOVER_KEY_NOT_MOVED: not_moved,
             TAKEOVER_KEY_COLLISIONS: collisions,
+            # stored once while the legacy entry is still here: the finish
+            # removes it and a restart clears the issue's placeholders, the
+            # review still has to name the options (review M4).
+            TAKEOVER_KEY_DROPPED_OPTIONS: _dropped_options(legacy),
+            # the same for the auto-created groups: service-built states are
+            # in no registry and survive no restart, so this boot is the last
+            # moment they can all still be seen (review R2-L5); the members
+            # are stored so the review can still derive a replacing area
+            # after the states are gone (review R2-L8).
+            TAKEOVER_KEY_DROPPED_GROUPS: _dropped_groups_snapshot(hass),
         },
     )
     _create_review_issue(
         hass,
         entry,
-        findings=await async_count_findings(hass),
+        findings=await async_render_findings(hass, entry),
         dropped_options=_dropped_options(legacy),
+        dropped_groups=await async_render_dropped_groups(hass, entry),
         not_continued=(),
         not_moved=[*not_moved, *collisions],
     )
@@ -948,8 +980,9 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
         _create_review_issue(
             hass,
             entry,
-            findings=await async_count_findings(hass),
+            findings=await async_render_findings(hass, entry),
             dropped_options=_dropped_options(legacy),
+            dropped_groups=await async_render_dropped_groups(hass, entry),
             not_continued=result.not_continued,
             not_moved=not_moved,
         )
@@ -958,26 +991,43 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
     return result
 
 
-def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, entity_id: str, reason: str) -> None:
+def report_late_not_continued(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    entity_id: str,
+    reason: str,
+    *,
+    first_list: bool = False,
+) -> bool:
     """Append one late-found line to the closed report and refresh ``takeover_review``.
 
+    Return whether the line **will be listed** (newly appended, or already
+    there): ``False`` answers only the two shapes that own the row elsewhere -
+    a takeover that has not finished, and (outside a controller's first list
+    after the takeover) a review the owner resolved with a list that was empty
+    (no accept marker, no issue), which does not reopen. ``first_list`` is the
+    controller's first mood list after the takeover: that one is always
+    reported, whatever became of the review (owner decision R2-H1 (a), review
+    R3-H1: a clean takeover's review closes at the first scan, before any list).
     WP-B.7 review r4, finding 1: the report above runs before the first state
     push, so a mood scene the first real list does not back (the installer
     deleted the mood) was hidden from it by the scene platform's answer and
     would sit unnamed while the review is open (K-17 keeps the sweep off these
     rows), then be deleted silently once the owner resolves the review. While
-    that review is open the scene platform therefore reports here, and the
-    owner sees the row in ``takeover_review`` like every other one.
+    that review is open - and for every controller whose first list after the
+    takeover is still unjudged (review R2-H1, :func:`judge_first_mood_list`) -
+    the scene platform therefore reports here, and the owner sees the row in
+    ``takeover_review`` like every other one.
 
-    Only a ``done`` takeover with an open review issue is written to —
-    otherwise this does nothing and the sweeps keep ownership of the row.
-    The review issue is rebuilt from the takeover record and the legacy entry,
-    exactly the sources :func:`_async_finish` wrote it from: the registry's own
-    placeholders cannot be trusted, because core restores this non-persistent
-    issue after a restart with ``translation_placeholders=None`` (WP-B.7
-    review r4, finding A). Idempotent: every (re)subscribe re-arms the
-    first-list sweep, and a line is listed once. The line format is C.3's own,
-    :func:`_async_finish`'s ``<entity_id>: <reason>``.
+    Only a ``done`` takeover is written to - while it has not finished this
+    does nothing and the sweeps keep ownership of the row. The issue is
+    rebuilt by C.5's scanner (:func:`.scanner.async_schedule_review`), which
+    owns ``takeover_review`` from ``done`` on: the real scan list, C.5's
+    fixability and ``data`` survive the late line (review H2). An accepted
+    review (marker set, issue already gone) reopens for the new line; a review
+    the owner resolved with an empty list does not. Idempotent: every
+    (re)subscribe re-arms the first-list sweep, and a line is listed once. The
+    line format is C.3's own, :func:`_async_finish`'s ``<entity_id>: <reason>``.
     """
     record = _takeover_record(entry)
     if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
@@ -985,22 +1035,54 @@ def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, ent
         # Unreachable from the scene path either way — entry.py runs
         # async_finish_after_platforms before session.start_updates(), so no
         # list can be reported here before the phase is done (review r4, D).
-        return
+        return False
     line = f"{entity_id}: {reason}"
     lines = list(record.get(TAKEOVER_KEY_NOT_CONTINUED, ()))
     if line in lines:
-        return
+        return True  # listed already: the row is the review's, not the sweep's
     review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
-    if (DOMAIN, review_id) not in ir.async_get(hass).issues:
-        return  # the review is resolved: the takeover closed and the sweep owns the row again
+    accepted = record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
+    if (DOMAIN, review_id) not in ir.async_get(hass).issues and not accepted and not first_list:
+        return False  # the review is resolved for real: the takeover closed and the sweep owns the row again
     lines.append(line)
-    _set_phase(hass, entry, {TAKEOVER_KEY_NOT_CONTINUED: lines})
-    legacy_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
-    _create_review_issue(
-        hass,
-        entry,
-        findings=None,  # C.5's scanner: "unknown" until the real scan ships (FINDINGS_UNKNOWN)
-        dropped_options=_dropped_options(hass.config_entries.async_get_entry(legacy_id)),
-        not_continued=lines,
-        not_moved=[*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])],
-    )
+    # A standing accept covered the list as it stood; this line was not in it,
+    # so the accept no longer covers the review and the review reopens with the
+    # new line (owner decision, WP-C.5 review round 1, question Q4).
+    changes: dict[str, Any] = {TAKEOVER_KEY_NOT_CONTINUED: lines}
+    if accepted:
+        changes[TAKEOVER_KEY_REVIEW_CLOSED] = False
+    _set_phase(hass, entry, changes)
+    # C.5 owns the issue from ``done`` on: ask the scanner to rebuild it - the
+    # real findings, C.5's fixability and data, never C.3's placeholder shape
+    # (review H2: findings "unknown" and a lost Submit button must not survive).
+    async_schedule_review(hass, entry)
+    return True
+
+
+def judge_first_mood_list(hass: HomeAssistant, entry: LoxoneConfigEntry, uuid_action: str) -> bool:
+    """Whether this controller's first mood list after the takeover is judged now - and remember it.
+
+    WP-C.5 review R2-H1, owner decision (a): the decision "a late line after
+    Submit reopens the review" must not depend on the review still existing
+    when the **first** list arrives - Submit can simply beat the list (the
+    Miniserver unreachable on the takeover boot, the owner opening the repair
+    quickly). Until a controller's marker is in ``data.takeover`` the scene
+    platform therefore reports its unbacked adopted rows to
+    :func:`report_late_not_continued` whatever the gate says - nothing an
+    adopted row is deleted over goes unseen. Once the marker is set the
+    normal rules stand again (open review: report; resolved: retire the row),
+    so a list after a reload neither re-reports nor hides. ``done`` is the
+    phase this answers for: before it the sweeps of the adoption own the rows
+    and the marker is not consumed (the phase guard of
+    :func:`report_late_not_continued` is the same line).
+    """
+    record = _takeover_record(entry)
+    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+        return False  # plain entry, or the takeover has not finished: nothing to judge
+    stored = record.get(TAKEOVER_KEY_MOOD_LISTS_JUDGED)
+    judged = [item for item in stored if isinstance(item, str)] if isinstance(stored, list) else []
+    token = uuid_action.lower()
+    if token in judged:
+        return False
+    _set_phase(hass, entry, {TAKEOVER_KEY_MOOD_LISTS_JUDGED: [*judged, token]})
+    return True

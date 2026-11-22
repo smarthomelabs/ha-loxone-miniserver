@@ -35,6 +35,30 @@ TAKEOVER_KEY_NOT_MOVED: Final = "not_moved"
 #: naming the removed fresh record; history - the removal stands even after
 #: the boot that resolved it (``storage-layout.md`` §4: a review finding).
 TAKEOVER_KEY_COLLISIONS: Final = "collisions"
+#: Written by C.5's review fix flow when the owner accepted the "not
+#: continued" notices; those records then no longer hold the review open
+#: (scan findings and unmoved records still do).
+TAKEOVER_KEY_REVIEW_CLOSED: Final = "review_closed"
+#: The stored options the takeover did not carry over (``storage-layout.md``
+#: §1), written once by the adoption while the legacy entry still exists so
+#: the review can still name them after the finish removed it and a restart
+#: cleared the issue's placeholders (WP-C.5 review M4; the late-line record
+#: of WP-B.7 review r5 is the same pattern).
+TAKEOVER_KEY_DROPPED_OPTIONS: Final = "dropped_options"
+#: The lower-cased ``uuidAction`` of every lighting controller whose **first
+#: mood list after the takeover** the scene platform has judged (WP-C.5 review
+#: R2-H1, owner decision option a): until a controller is in here the first
+#: list reports its unbacked adopted rows to the review instead of deleting
+#: them, whatever the review's shape; written by ``scene`` through
+#: :func:`.adopt.judge_first_mood_list` and read from ``data.takeover``,
+#: so it survives restarts.
+TAKEOVER_KEY_MOOD_LISTS_JUDGED: Final = "mood_lists_judged"
+#: The ``group.loxone_*`` states the adoption found live when it ran
+#: (``services-and-events.md`` §5, D8), written once next to
+#: :data:`TAKEOVER_KEY_DROPPED_OPTIONS` (WP-C.5 review R2-L5): service-built
+#: groups live in no registry and persist no state, so without this snapshot
+#: their lines die with the boot the legacy integration last served them.
+TAKEOVER_KEY_DROPPED_GROUPS: Final = "dropped_groups"
 #: Written by the flow (WP-C.2); read by the adoption engine (WP-C.3).
 TAKEOVER_PHASE_PENDING: Final = "pending"
 #: Written by the adoption (WP-C.3) before the platforms set up; the "not
@@ -46,16 +70,35 @@ TAKEOVER_PHASE_ADOPTED: Final = "adopted"
 #: entry points returns on it, so a second boot changes nothing (R8 §2.3).
 TAKEOVER_PHASE_DONE: Final = "done"
 
+#: The review issue C.3 opens and C.5 fills and resolves, entry-suffixed by
+#: both (``services-and-events.md`` §4: several Miniservers can raise it).
+#: Defined here, not in :mod:`.adopt`: :mod:`.scanner` owns the issue from C.5
+#: on and :mod:`.adopt` calls into the scanner, so the constant in either
+#: module would make the other a circular import.
+ISSUE_KEY_REVIEW: Final = "takeover_review"
+#: The stored options the takeover drops (``storage-layout.md`` §1 "Dropped
+#: keys"); the review names the ones the legacy entry actually stores.
+DROPPED_OPTION_KEYS: Final = ("generate_groups", "generate_scenes_delay", "hvac_auto_mode", "verify_ssl")
+#: Shown for a review list with nothing to name.
+NONE_TEXT: Final = "none"
+
 from .adopt import AdoptionResult, async_adopt_if_needed, async_finish_after_platforms  # noqa: E402
 
 __all__ = [
+    "DROPPED_OPTION_KEYS",
+    "ISSUE_KEY_REVIEW",
+    "NONE_TEXT",
     "TAKEOVER_DATA_KEY",
     "TAKEOVER_KEY_ADOPTED_AT",
     "TAKEOVER_KEY_COLLISIONS",
+    "TAKEOVER_KEY_DROPPED_GROUPS",
+    "TAKEOVER_KEY_DROPPED_OPTIONS",
     "TAKEOVER_KEY_LEGACY_ENTRY_ID",
+    "TAKEOVER_KEY_MOOD_LISTS_JUDGED",
     "TAKEOVER_KEY_NOT_CONTINUED",
     "TAKEOVER_KEY_NOT_MOVED",
     "TAKEOVER_KEY_PHASE",
+    "TAKEOVER_KEY_REVIEW_CLOSED",
     "TAKEOVER_KEY_VARIANT",
     "TAKEOVER_PHASE_ADOPTED",
     "TAKEOVER_PHASE_DONE",

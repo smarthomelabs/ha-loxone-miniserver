@@ -757,6 +757,33 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   And while the old entry is still enabled the takeover refuses to run
   rather than race it for the same Miniserver: setup aborts with a named
   reason, nothing is half-moved, and the next start retries.
+- The takeover review is now the automation and script scanner (WP-C.5). The
+  review issue a finished takeover leaves behind no longer says "unknown":
+  once Home Assistant has started, again on every automation reload and a
+  short moment after every `script.reload`, the install is scanned -
+  read-only, from the configs Home Assistant has already
+  loaded, never from the YAML files - and the issue lists what still depends
+  on the old integration, each item a link to the editor that fixes it: calls
+  of the old service names (with the new action named on the line), triggers
+  on the four old events, events fired for the old listener, templates that
+  read facts of the old interface, the old auto-created groups - referenced
+  from a config or dropped by the takeover (the new integration makes none:
+  the room is the area, and a dropped group names that area on its line only
+  when all its member devices share one), triggers reading
+  event data keys the compatibility bridge does not replay, sun-automation
+  selects still carrying the stored `Off`/`Auto`/`Shade` values (renamed to
+  `off`/`auto`/`shade`, taken-over selects only), leftover `platform: loxone`
+  YAML entities, and the records the takeover did not continue. Automations
+  that fail validation are scanned too, blueprint instances keep their edit
+  link through the substitution, and items without an id are named by alias
+  and file. The issue now has a Submit button: it re-scans, and closes when
+  the list, the "could not move" refusals and the accepted notices - the
+  "not continued" records and the dropped groups, listed from a snapshot the
+  adoption takes - are all empty; the notices alone hold it open until the
+  owner has read them once, and that read survives reloads and restarts;
+  only a newly found "not continued" record brings the review back. Nothing is ever renamed or rewritten: the scanner only
+  reads, and the bytes of `automations.yaml`, `scripts.yaml` and
+  `configuration.yaml` are proven untouched.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even

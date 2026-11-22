@@ -283,7 +283,7 @@ async def test_takeover_creates_the_entry_and_disables_the_legacy_one(
     assert placeholders["variant"] == _VARIANT_LABELS[Variant(variant)]
     assert placeholders["entities"] == str(EXPECTED[variant]["entities"])
     assert placeholders["devices"] == str(EXPECTED[variant]["devices"])
-    assert placeholders["findings"] == "unknown"  # the scanner stub answers None until WP-C.5
+    assert placeholders["findings"] == "0"  # C.5 replaced the stub: the dry run answers for real
 
     disabled_at_claim: list[Any] = []
     real_claim = TakeoverFlowMixin._async_takeover_claim  # noqa: SLF001 - the order is only observable inside the step
@@ -1623,13 +1623,13 @@ async def test_the_scanner_answer_shows_up_once_c5_answers(
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """The confirm form renders the scanner dry-run count; ``None`` (the stub) renders "unknown"."""
+    """The confirm form renders the scanner dry-run count; since C.5 that is a number, never "unknown"."""
     await boot(legacy_storage)
     legacy = hass.config_entries.async_get_entry("legacy-v5")
     assert legacy is not None
     retarget(hass, legacy, loxone_harness)
     result = await to_select(hass, "legacy-v5")
-    assert result["description_placeholders"]["findings"] == "unknown"
+    assert result["description_placeholders"]["findings"] == "0"  # real scan, empty fixture house
     flow_id = result["flow_id"]
 
     with patch(
