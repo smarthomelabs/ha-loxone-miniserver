@@ -319,6 +319,11 @@ def test_scan_config_reports_the_path_of_every_finding() -> None:
             [],
             id="trigger-data-is-not-an-event-trigger-variable-core-event-py-251-has-no-data-key",
         ),
+        pytest.param(
+            ["trigger.event.data.items()", "trigger.event.data.keys()", "trigger.event.data.__str__()"],
+            [],
+            id="dict-methods-and-dunders-are-not-data-keys-review-r2-l7",
+        ),
     ],
 )
 def test_data_key_rule_only_for_loxone_event_triggers(reads: list[str], expected_keys: list[str]) -> None:

@@ -167,17 +167,25 @@ _PLATFORM_READS: Final = (
 )
 #: Reads of one event's data keys by a trigger template: the three
 #: ``trigger.event.data`` spellings (bracket, ``.get()``, and dot access, the
-#: common Jinja spelling - whose ``get`` is the method, not a key). The event
+#: common Jinja spelling - whose method names are not keys: ``data.items``
+#: reads the dict method, and a real event data key is never spelled like
+#: one, so :data:`_DICT_MEMBERS` never reports them - review R2-L7). The event
 #: trigger's own variable dict is ``{**trigger_data, "platform", "event",
 #: "description"}`` (``core:homeassistant/components/homeassistant/triggers/
 #: event.py:251``): it carries **no** ``data`` key, so a ``trigger.data.…``
 #: read is dead template code, not a dependency, and is deliberately not
 #: matched. Only literal keys are judged; a computed key cannot be, and is not
 #: reported. [D]
+_DICT_MEMBERS: Final = frozenset(
+    {"get", "keys", "items", "values", "pop", "popitem", "update", "setdefault", "clear", "copy", "fromkeys"}
+)
+#: The bare dot spelling, singled out: a name it captures is a key only when
+#: it is not a dict member (:data:`_DICT_MEMBERS`, review R2-L7).
+_DOT_DATA_READ: Final = re.compile(r"trigger\.event\.data\.([A-Za-z_]\w*)")
 _TRIGGER_DATA_READS: Final = (
     re.compile(r"trigger\.event\.data\[\s*['\"]([^'\"]+)['\"]"),
     re.compile(r"trigger\.event\.data\.get\(\s*['\"]([^'\"]+)['\"]"),
-    re.compile(r"trigger\.event\.data\.(?!\s*get\b)([A-Za-z_]\w*)"),
+    _DOT_DATA_READ,
 )
 
 #: How many findings one issue lists before it says "and N more" (card: the
@@ -575,7 +583,10 @@ class _ConfigScanner:
             self.emit(FindingKind.TEMPLATE, path, f"reads the legacy '{LEGACY_DOMAIN}' platform attribute")
         for pattern in _TRIGGER_DATA_READS:
             for match in pattern.finditer(text):
-                self._data_reads.add((path, match.group(1)))
+                key = match.group(1)
+                if pattern is _DOT_DATA_READ and (key in _DICT_MEMBERS or key.startswith("__")):
+                    continue  # dict access, not a data key (review R2-L7)
+                self._data_reads.add((path, key))
 
 
 def _is_device_node(node: dict[Any, Any]) -> bool:
