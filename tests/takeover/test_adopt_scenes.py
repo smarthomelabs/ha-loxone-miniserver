@@ -374,3 +374,30 @@ async def test_a_mood_shaped_adopted_row_with_the_option_off_reads_option_disabl
     assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {
         f"{entity_id}: option_disabled"
     }
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_mood_shaped_adopted_row_of_a_non_light_controller_with_the_option_off_still_reads_no_plan_row(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The type check is the only guard once the option is off, and it must hold (WP-B.7 review r4, finding B).
+
+    ``wants_scenes`` answers for any prefixed id, so without the controller
+    type check a ``<pushbutton>-777`` would read ``option_disabled`` under a
+    flipped option - a fate that never happens: the retire pass filters by
+    the same type and would never end this row. The option labels fates the
+    retire pass can actually carry out; a non-light controller's row is not
+    one of them, and the type check is what says so. Without the check this
+    case reads ``option_disabled`` (the review's probe, and the proof run here).
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    entity_id = _adopt_record(hass, "legacy-v5", Platform.SCENE, f"{MOVIE_BUTTON}-777", "movie_bright")
+    hass.config_entries.async_update_entry(entry, options={CONF_GENERATE_SCENES: False})
+
+    await _load(hass, entry)
+
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {f"{entity_id}: no_plan_row"}
