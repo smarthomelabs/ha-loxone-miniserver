@@ -14,7 +14,7 @@ import pytest
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT
 from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from custom_components.loxone_miniserver.takeover.shims import async_remove_legacy_aliases
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState, UnknownEntry
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import Context, Event, HomeAssistant, ServiceCall
 from homeassistant.helpers import area_registry as ar
@@ -280,6 +280,39 @@ async def test_reload_without_an_id_reloads_every_entry(
     assert loxone_harness.fake.connections_opened > opened
 
 
+async def test_reload_forwards_an_unrelated_id_to_home_assistant(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """An id that is nobody's legacy id passes through: Home Assistant reports the unknown entry (K-14)."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    opened = loxone_harness.fake.connections_opened
+    with pytest.raises(UnknownEntry):
+        await hass.services.async_call("loxone", "reload", {"entry_id": "no-such-entry"}, blocking=True)
+    assert loxone_harness.fake.connections_opened == opened  # nothing was reloaded
+
+
+async def test_reload_without_an_id_ignores_entries_that_are_not_loaded(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The all-entries loop reloads the loaded ones and passes an unloaded entry by (§1)."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    dormant = taken_over_entry(loxone_harness, loxone_entry_factory)
+    dormant.add_to_hass(hass)
+    opened = loxone_harness.fake.connections_opened
+    await hass.services.async_call("loxone", "reload", {}, blocking=True)
+    assert entry.state is ConfigEntryState.LOADED
+    assert dormant.state is not ConfigEntryState.LOADED
+    assert loxone_harness.fake.connections_opened > opened
+
+
 async def test_sync_areas_creates_areas_for_this_run_only(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
@@ -294,6 +327,8 @@ async def test_sync_areas_creates_areas_for_this_run_only(
         setup_integration,
         options={CONF_CREATE_AREAS: False},
     )
+    dormant = taken_over_entry(loxone_harness, loxone_entry_factory)
+    dormant.add_to_hass(hass)  # an entry of the domain that is not loaded: the pass skips it
     assert ar.async_get(hass).async_get_area_by_name(LIVING_ROOM) is None
     response = await hass.services.async_call(
         "loxone",

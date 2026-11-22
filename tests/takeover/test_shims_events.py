@@ -244,6 +244,62 @@ async def test_nfc_auth_carries_the_latest_user_and_falls_back_to_the_raw_stamp(
     assert events[1].data[ATTR_CODE_DATE] == "not-a-stamp-at-all"
 
 
+async def test_the_first_value_after_a_connection_loss_is_a_baseline(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Reconnect semantics (\u00a72): the signal arms and disarms; after a loss the first value rebaselines."""
+    from custom_components.loxone_miniserver.runtime import signal_connection
+    from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+    entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    events = capture(hass, LEGACY_EVENT_NFC_AUTH)
+    connected, lost = True, False  # the dispatcher's positional payload (shims._on_connection)
+    async_dispatcher_send(hass, signal_connection(entry.entry_id), connected)  # a connect changes nothing
+    async_dispatcher_send(hass, signal_connection(entry.entry_id), lost)  # a loss unarms every reader
+    await hass.async_block_till_done()
+    loxone_harness.push(HISTORY_DATE, TAP_MS)  # first value after the loss: the new baseline
+    await silent(hass)
+    assert events == []
+    loxone_harness.push(HISTORY_DATE, TAP_MS + 1000)  # the next edge is an authentication
+    await settled(hass, lambda: len(events) == 1)
+
+
+async def test_loxone_send_without_uuid_or_value_is_ignored(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A payload without the strings the event names sends nothing and says so (\u00a72)."""
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    hass.bus.async_fire(LEGACY_EVENT_SEND, {"value": "on"})
+    await silent(hass)
+    assert writes(loxone_harness) == []
+    assert "no usable uuid/value" in caplog.text
+
+
+async def test_loxone_send_secured_with_a_wrong_code_sends_nothing_and_reaches_the_log_without_the_code(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The awaited refusal raises out of the handler (logged, \u00a72) \u2014 and the code is in no line."""
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    hass.bus.async_fire(LEGACY_EVENT_SEND_SECURED, {"uuid": VAULT, "value": "arm", "code": "wrong-code-ab13"})
+    await silent(hass)
+    assert writes(loxone_harness) == []
+    assert all(sent.secured is False or TEST_CODE not in sent.command for sent in loxone_harness.sent)
+    assert "loxone_send_secured command for uuid" in caplog.text
+    assert "rejected the visualisation password" in caplog.text  # translated, and no credential
+    assert "wrong-code-ab13" not in caplog.text
+
+
 async def test_loxone_send_commands_a_known_uuid(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,

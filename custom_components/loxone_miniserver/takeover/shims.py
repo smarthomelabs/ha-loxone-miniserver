@@ -556,11 +556,12 @@ class LegacyEventBridge:
         the strings the event names, when the uuid is not a control of this
         entry or sits in another loaded entry too (logged ambiguity, never
         sent to both), and when the value fails B.28's validation. A command
-        the Miniserver refuses raises the translated error from this handler,
-        which Home Assistant logs — the legacy fire-and-forget is not
-        reproduced (§2: the awaited reply's failure "raises into the firing
-        automation's context, logged"). The visualisation password is in no
-        log line.
+        the Miniserver refuses is awaited (the legacy fire-and-forget is not
+        reproduced) and lands as a translated warning naming the uuid — a
+        fired event has no caller to raise to, and an unretrieved task
+        exception is the one outcome Home Assistant must never show (report
+        §deviations on spec §2's "raises into the firing automation's
+        context, logged"). The visualisation password is in no log line.
         """
         if self._hass.config_entries.async_loaded_entries(LEGACY_DOMAIN):
             _LOGGER.debug("Ignoring a %s event: a legacy loxone entry is loaded", event.event_type)
@@ -594,7 +595,12 @@ class LegacyEventBridge:
             else:
                 await self._entry.runtime_data.session.command(command)
         except LoxoneError as err:
-            raise _translate_service_error(err) from err
+            _LOGGER.warning(
+                "A %s command for uuid %s failed: %s",
+                event.event_type,
+                uuid,
+                str(_translate_service_error(err)),  # translated; the code is never in it
+            )
 
     def _uuid_is_ambiguous(self, uuid: str) -> bool:
         """Whether another loaded entry of this domain has this uuid too (K-13: refuse, never double)."""
