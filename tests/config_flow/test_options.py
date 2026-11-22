@@ -18,6 +18,11 @@ from custom_components.loxone_miniserver.const import (
     CONF_LEGACY_COMPAT,
     DOMAIN,
 )
+from custom_components.loxone_miniserver.takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_PHASE,
+)
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 from tests.config_flow.conftest import marker, submit_options
@@ -132,3 +137,74 @@ async def test_a_change_reloads_the_entry(
         await submit_options(hass, result["flow_id"], {CONF_CREATE_AREAS: False})
         await hass.async_block_till_done()
         assert setups.await_count == 3
+
+
+# --------------------------------------------------------------- WP-C.6: the compat step
+
+
+def _taken_over(hass: HomeAssistant, options: dict[str, Any] | None = None) -> MockConfigEntry:
+    """An entry carrying a takeover record — the only entries the compat step exists for."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="504F94000001",
+        data={TAKEOVER_DATA_KEY: {TAKEOVER_KEY_LEGACY_ENTRY_ID: "legacy01", TAKEOVER_KEY_PHASE: "done"}},
+        options=options or {},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def _open_compat(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, Any]:
+    result = dict(await hass.config_entries.options.async_init(entry.entry_id))
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["entities", "areas", "import", "compat"]
+    return await submit_options(hass, str(result["flow_id"]), {"next_step_id": "compat"})
+
+
+async def test_a_taken_over_entry_offers_compat_default_on(hass: HomeAssistant) -> None:
+    """The menu grows the fourth step, and the switch defaults on (D11: taken over with it on)."""
+    entry = _taken_over(hass)
+
+    result = await _open_compat(hass, entry)
+
+    assert result["step_id"] == "compat"
+    assert marker(result, CONF_LEGACY_COMPAT).default() is True
+
+
+async def test_compat_shows_the_stored_answer(hass: HomeAssistant) -> None:
+    """An owner who turned it off sees off, not the fresh-takeover default."""
+    entry = _taken_over(hass, {CONF_LEGACY_COMPAT: False})
+
+    result = await _open_compat(hass, entry)
+
+    assert marker(result, CONF_LEGACY_COMPAT).default() is False
+
+
+async def test_saving_compat_keeps_every_other_option(hass: HomeAssistant) -> None:
+    """The step saves one key; everything stored before it stays verbatim."""
+    entry = _taken_over(hass, STORED)
+
+    result = await _open_compat(hass, entry)
+    result = await submit_options(hass, result["flow_id"], {CONF_LEGACY_COMPAT: False})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert dict(entry.options) == {**STORED, CONF_LEGACY_COMPAT: False}
+
+
+async def test_a_fresh_entry_that_reaches_the_step_aborts(hass: HomeAssistant) -> None:
+    """Fresh entries do not get a switch that does nothing: the step itself refuses (menu or not).
+
+    The menu filter is ``_visible_steps`` comparing against ``OPTION_STEP_COMPAT``;
+    renaming the constant simulates a future step list that offers ``compat``
+    anyway — the abort is the guard behind the filter.
+    """
+    entry = _entry(hass)
+    with patch.object(options_flow, "OPTION_STEP_COMPAT", "compatx"):
+        result = dict(await hass.config_entries.options.async_init(entry.entry_id))
+        menu = result["menu_options"]
+        assert isinstance(menu, list)
+        assert "compat" in menu
+        result = await submit_options(hass, str(result["flow_id"]), {"next_step_id": "compat"})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_taken_over"

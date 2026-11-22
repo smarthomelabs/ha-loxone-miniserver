@@ -1014,7 +1014,7 @@
         "template": "integration_entities('loxone') answers nothing after the takeover - name the new integration, and read the entity's own domain instead of the platform attribute.",
         "yaml_sensor": "Remove the platform: loxone block from configuration.yaml and delete the leftover entity once its history is no longer needed."
       },
-      "description": "This entry took over your previous Loxone configuration; every moved entity kept its entity id, and its history continues unless it is listed below as having changed type or stayed behind. What still needs doing, rebuilt whenever the automations or scripts reload:\n\n{findings}\n\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move - they are still linked to the old Loxone entry, so keep that entry until this list is empty - or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n- The automatic groups the takeover dropped (it creates none: the Loxone room is the device's area; the area is named when all member devices of a group share one): {dropped_groups}.\n\nChoose Submit when you have read this: it accepts the \"not continued\" records and the dropped groups while the scan list above is empty, and this report closes itself once every list on it runs empty. The old service names keep answering through the compatibility window - one Home Assistant minor release after this takeover - and the integration never switches them off by itself: the end of the window brings a repair issue, and only a later integration release removes them. The old loxone events replay only while this entry's legacy compatibility option is on. Fix the lists above while that warning period still covers you. Nothing outside these lists was removed.",
+      "description": "This entry took over your previous Loxone configuration; every moved entity kept its entity id, and its history continues unless it is listed below as having changed type or stayed behind. What still needs doing, rebuilt whenever the automations or scripts reload:\n\n{findings}\n\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move - they are still linked to the old Loxone entry, so keep that entry until this list is empty - or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n- The automatic groups the takeover dropped (it creates none: the Loxone room is the device's area; the area is named when all member devices of a group share one): {dropped_groups}.\n\nChoose Submit when you have read this: it accepts the \"not continued\" records and the dropped groups while the scan list above is empty, and this report closes itself once every list on it runs empty. While this entry's legacy compatibility option is on, the old service names keep answering and the old loxone events replay; the integration never switches them off by itself: one Home Assistant minor release after this takeover a repair issue asks you to rename them, and only a later integration release removes them. Fix the lists above while that warning period still covers you. Nothing outside these lists was removed.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "This entry no longer exists, so there is nothing left to review."
@@ -1046,11 +1046,15 @@
         "loxone_event_websocket_command": "replace with loxone_miniserver.send_command",
         "loxone_quick_shade": "use loxone_miniserver.quick_shade, or the sun-automation select entity",
         "loxone_refresh_token": "nothing to call any more: the new session refreshes its own token, and the compatibility alias only answers",
-        "loxone_reload": "reload the entry from the integration page",
+        "loxone_reload": "call homeassistant.reload_config_entry, or the Reload button on the integration page",
         "loxone_sync_areas": "rooms become areas automatically; the entry's options say whether to create them",
         "other": "this old service has no new-domain equivalent; re-do the step with the new actions or entities"
       },
       "title": "Review the taken-over Loxone configuration"
+    },
+    "takeover_shims_deprecated": {
+      "description": "This entry took over an old Loxone configuration, and the compatibility window of one Home Assistant release after the takeover is now past. The loxone.* service calls, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands still work — nothing stops them and they are not tied to any Home Assistant version — but a future release of the Loxone Miniserver integration will remove them. Rename every loxone.* service call to its loxone_miniserver replacement and trigger automations on the new event entities, then switch legacy compatibility off in the integration options; that also closes this message. The migration guide lists every old name and its replacement: {migration_url}.",
+      "title": "The legacy Loxone compatibility window has ended"
     },
     "weak_password": {
       "description": "The Miniserver flagged the password this integration authenticates with as unsecure (`unsecurePass` in the token data).\n\nChoose **Submit** to re-authenticate: set a better password for this user in Loxone Config first, then enter it in the re-authentication form.\n\nEntry: `{entry_id}`",
@@ -1074,6 +1078,9 @@
     }
   },
   "options": {
+    "abort": {
+      "not_taken_over": "Legacy compatibility options exist only for a configuration taken over from the old Loxone integration."
+    },
     "step": {
       "areas": {
         "data": {
@@ -1084,6 +1091,16 @@
         },
         "description": "Devices follow their Loxone room into the matching Home Assistant area until you move them yourself.",
         "title": "Areas"
+      },
+      "compat": {
+        "data": {
+          "legacy_compat": "Keep the old Loxone actions and events"
+        },
+        "data_description": {
+          "legacy_compat": "Keep the old Loxone integration's interface for this Miniserver: the loxone.* actions answer as forwarding aliases, loxone_event and loxone_nfc_auth fire, and loxone_send / loxone_send_secured events are honoured. Turn it off as soon as your automations use the new entities and actions — everything compatibility-related disappears with it."
+        },
+        "description": "Keep the interface of the old Loxone integration alive for automations this entry took over: the old loxone.* actions, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands. Events never carry NFC codes, tags or other credential states. This switch exists to buy time: one Home Assistant minor release after the takeover a repair issue asks you to rename your automations; the integration never switches it off by itself.",
+        "title": "Legacy compatibility"
       },
       "entities": {
         "data": {
@@ -1128,6 +1145,7 @@
       "init": {
         "menu_options": {
           "areas": "Areas",
+          "compat": "Legacy compatibility",
           "entities": "Entities",
           "import": "Controls to import"
         },

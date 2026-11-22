@@ -53,6 +53,13 @@ TAKEOVER_KEY_DROPPED_OPTIONS: Final = "dropped_options"
 #: :func:`.adopt.judge_first_mood_list` and read from ``data.takeover``,
 #: so it survives restarts.
 TAKEOVER_KEY_MOOD_LISTS_JUDGED: Final = "mood_lists_judged"
+#: The Home Assistant release the adoption ran on, written by the adoption
+#: beside ``adopted_at`` (WP-C.6 review L4, owner call on report §7.1): the
+#: K-49 compatibility window counts minor releases from the takeover, so the
+#: clock starts whether or not ``legacy_compat`` was ever on. C.6's compat
+#: boot still fills it in for records adopted by older builds, and a record
+#: without it gets no deprecation issue.
+TAKEOVER_KEY_HA_VERSION: Final = "ha_version"
 #: The ``group.loxone_*`` states the adoption found live when it ran
 #: (``services-and-events.md`` §5, D8), written once next to
 #: :data:`TAKEOVER_KEY_DROPPED_OPTIONS` (WP-C.5 review R2-L5): service-built
@@ -93,6 +100,7 @@ __all__ = [
     "TAKEOVER_KEY_COLLISIONS",
     "TAKEOVER_KEY_DROPPED_GROUPS",
     "TAKEOVER_KEY_DROPPED_OPTIONS",
+    "TAKEOVER_KEY_HA_VERSION",
     "TAKEOVER_KEY_LEGACY_ENTRY_ID",
     "TAKEOVER_KEY_MOOD_LISTS_JUDGED",
     "TAKEOVER_KEY_NOT_CONTINUED",

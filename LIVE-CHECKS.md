@@ -3566,3 +3566,36 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   Pushbutton row of `docs/supported-controls.md` and the `live_checks`
   reference on the scene registry row.
 - **Result:** open.
+
+## WP-C.6 — compatibility shims
+
+### LC-C.6-1. compat: does one real authentication move `historyDate` exactly once, and what did the legacy auth event's `code_date` look like?
+
+- Owned by: WP-C.6 (compatibility shims) · **Complements:** `LC-I.F7-3`
+  (that one captures the payload envelope; this one settles the *stream*
+  semantics the compat `loxone_nfc_auth` rides).
+- **Helper:** `LegacyEventBridge._history_handler` (`takeover/shims.py`) —
+  the one function this entry judges: a `historyDate` change *is* the
+  authentication, and `code_date` carries the stamp as ISO-8601 UTC.
+- **The doubt:** [D→O] the trigger choice (`historyDate`, not `codeDate`)
+  follows F#21 as settled by WP-B.16 for the new event entity, and the
+  millisecond epoch follows `event.md` §2 — but nobody has read back on real
+  firmware that one tap or code moves `historyDate` exactly once (double
+  moves would double the compat events), nor what the legacy integration's
+  `loxone_nfc_auth` payload put in `code_date` (raw milliseconds, a local-time
+  string, or ISO). Automations that string-compare that field are exactly the
+  compat window's problem.
+- **Observe first (read-only):** on a taken-over install with
+  `legacy_compat` on, watch `historyDate` (diagnostics or the NFC event
+  entity) while tapping a tag once and entering a code once; with the legacy
+  integration still installed side by side (a second box or before the
+  move), capture one legacy `loxone_nfc_auth` payload. **Redact after
+  capture:** the code, tag id and user name; keep the shape of `code_date`.
+- **Pass:** one authentication moves `historyDate` once; one compat
+  `loxone_nfc_auth` fires per tap with an ISO `code_date` whose instant
+  matches the tap.
+- **Fail:** a tap moves `historyDate` more than once, or not at all, or the
+  legacy `code_date` carried another shape an automation parses → the shim's
+  trigger or the `code_date` rendering changes in `shims.py` (§2 corrects
+  itself with it), and the takeover review text names the difference.
+- **Result:** open.

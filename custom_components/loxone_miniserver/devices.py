@@ -225,14 +225,23 @@ def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id:
 
 
 async def async_setup_control_devices(
-    hass: HomeAssistant, entry: LoxoneConfigEntry, controls: Iterable[Control]
-) -> None:
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    controls: Iterable[Control],
+    *,
+    create_areas: bool | None = None,
+) -> dict[str, int]:
     """Create the device of every control that gets an entity, then run the area pass.
 
     Runs once per setup, after the hub device and before the platforms are
     forwarded (``foundation.md`` §1.2/§3 order), so every entity names a device
     that already exists and a riding entity can never create, rename or re-model
     one. ``controls`` are device-owning controls (:func:`device_control`).
+
+    ``create_areas`` overrides the entry's ``areas`` option for **this run
+    only** (the C.6 ``loxone.sync_areas`` alias, ``services-and-events.md``
+    §1); ``None`` keeps the option as the rule. The return reports what the
+    area pass applied, which is what that alias answers with.
     """
     runtime = entry.runtime_data
     registry = dr.async_get(hass)
@@ -242,7 +251,7 @@ async def async_setup_control_devices(
             config_entry_id=entry.entry_id, device_info=control_device_info(control, runtime)
         )
         pairs.append((device, control))
-    await _async_apply_area_pass(hass, entry, registry, pairs)
+    return await _async_apply_area_pass(hass, entry, registry, pairs, create_areas=create_areas)
 
 
 async def async_apply_room_areas(hass: HomeAssistant, entry: LoxoneConfigEntry, controls: Iterable[Control]) -> None:
@@ -286,15 +295,30 @@ async def _async_apply_area_pass(
     entry: LoxoneConfigEntry,
     registry: dr.DeviceRegistry,
     pairs: list[tuple[dr.DeviceEntry, Control]],
-) -> None:
-    """One ``foundation.md`` §1.4 pass over (device, control) pairs, persisting the record when it moved."""
+    *,
+    create_areas: bool | None = None,
+) -> dict[str, int]:
+    """One ``foundation.md`` §1.4 pass over (device, control) pairs, persisting the record when it moved.
+
+    ``create_areas`` (when not ``None``) overrides the entry's option for this
+    run only — the C.6 alias (§1) honours the call's own ``create_areas``
+    field; the automatic pass never passes it. The returned dict reports what
+    the pass applied: how many devices moved and how many areas it created.
+    """
     store: Store[dict[str, dict[str, str]]] = Store(hass, AREA_STORE_VERSION, area_store_key(entry.entry_id))
     record = ((await store.async_load()) or {}).get("applied", {})
-    changed = False
-    for device, control in pairs:
-        changed |= _apply_room_area(hass, entry, registry, device, control, record)
-    if changed:
+    create = entry.options.get(CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS) if create_areas is None else create_areas
+    areas_before = len(list(ar.async_get(hass).async_list_areas()))
+    # One count per device the pass moved (review L1, probe P5: round 1 reported
+    # int(changed) — a 1 no matter whether one device or twenty-five moved).
+    moved = sum(
+        _apply_room_area(hass, entry, registry, device, control, record, create_areas=create)
+        for device, control in pairs
+    )
+    if moved:
         await store.async_save({"applied": record})
+    areas_after = len(list(ar.async_get(hass).async_list_areas()))
+    return {"devices_moved": moved, "areas_created": max(areas_after - areas_before, 0)}
 
 
 def area_store_key(entry_id: str) -> str:
@@ -304,15 +328,19 @@ def area_store_key(entry_id: str) -> str:
 
 def _apply_room_area(  # noqa: PLR0913 - the registries and the record travel together
     hass: HomeAssistant,
-    entry: LoxoneConfigEntry,
+    entry: LoxoneConfigEntry,  # noqa: ARG001 - kept for the pass's uniform call shape (C.6 review)
     registry: dr.DeviceRegistry,
     device: dr.DeviceEntry,
     control: Control,
     record: dict[str, str],
+    *,
+    create_areas: bool,
 ) -> bool:
     """``foundation.md`` §1.4 for one device; return whether the record changed.
 
-    * no area → the room's area (created only when the ``create_areas`` option allows);
+    * no area → the room's area (created only when ``create_areas`` allows —
+    the entry's option for the automatic pass, the call's field for the C.6
+    alias run);
     * exactly what was last applied → the room is the truth again;
     * anything else → an owner placed the device: never touched again.
     """
@@ -323,7 +351,7 @@ def _apply_room_area(  # noqa: PLR0913 - the registries and the record travel to
     areas = ar.async_get(hass)
     area = areas.async_get_area_by_name(control.room.name)
     if area is None:
-        if not entry.options.get(CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS):
+        if not create_areas:
             return False
         area = areas.async_create(control.room.name)
     if device.area_id == area.id and record.get(device.id) == area.id:

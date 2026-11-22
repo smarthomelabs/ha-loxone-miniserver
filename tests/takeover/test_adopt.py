@@ -17,12 +17,13 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
-from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, DOMAIN
+from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT, DOMAIN
 from custom_components.loxone_miniserver.devices import area_store_key
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_HA_VERSION,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
@@ -37,6 +38,7 @@ from custom_components.loxone_miniserver.takeover.store import (
     async_load_snapshot,
     snapshot_key,
 )
+from homeassistant import const as ha_const
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryDisabler,
@@ -374,6 +376,24 @@ async def test_adoption_completes_the_takeover(
     finish = issues[(DOMAIN, f"takeover_finish_{entry.entry_id}")]
     assert finish.config_entry_id == entry.entry_id
     assert not finish.is_fixable
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_adoption_records_the_running_release(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Review L4, owner call on report §7.1: the adoption itself stores the running
+    release, so the K-49 window counts from the takeover even if compat is never switched on.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    # compat off before the first setup: only the adoption's own write can fill the key in
+    hass.config_entries.async_update_entry(entry, options={CONF_LEGACY_COMPAT: False})
+    await _load(hass, entry)
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_HA_VERSION] == ha_const.__version__
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
