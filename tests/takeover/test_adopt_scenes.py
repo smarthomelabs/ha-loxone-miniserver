@@ -20,13 +20,19 @@ from typing import TYPE_CHECKING, Any, Final
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
 from custom_components.loxone_miniserver.const import CONF_EXCLUDED, CONF_GENERATE_SCENES, DOMAIN
-from custom_components.loxone_miniserver.takeover import TAKEOVER_KEY_NOT_CONTINUED
+from custom_components.loxone_miniserver.takeover import (
+    TAKEOVER_KEY_MOOD_LISTS_JUDGED,
+    TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_REVIEW_CLOSED,
+)
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity import entity_sources
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
 from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.helpers import wait_until
 from tests.takeover.test_adopt import (
@@ -299,6 +305,70 @@ async def test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue(
     for key in ("findings", "dropped_options", "not_moved"):
         assert placeholders[key] == fresh.translation_placeholders[key]
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_first_mood_list_after_a_submit_reports_its_row_and_reopens_the_review(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+) -> None:
+    """Owner decision (WP-C.5 review R2-H1, option a): Submit cannot beat the first list into a silent delete.
+
+    The late-line decision ("a late line after Submit reopens the review")
+    must hold on the **real** path, not only when the writer is called
+    directly: the owner resolves the review before the Miniserver has pushed
+    this controller's first mood list (unreachable on the takeover boot, or a
+    quick Submit), the list then arrives without the adopted ``-5`` mood, and
+    the row is reported anyway - the ``mood_lists_judged`` marker is read
+    before the K-17 gate, so nothing an adopted row is deleted over goes
+    unseen. After the line is accepted afresh the marker stands and the plain
+    rule applies again: the next (re)subscribe's sweep retires the row like
+    any mood scene its list stopped backing, and the line is listed once.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    gone_id = _adopt_scene_record(hass, "legacy-v5", "5", "kitchen_loft")
+    _adopt_scene_record(hass, "legacy-v5")
+    await _load(hass, entry)
+
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    result = await process_repair_fix_flow(client, result["flow_id"], {})  # Submit, no list yet
+    assert result["type"] == "create_entry"
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert key not in ir.async_get(hass).issues
+
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)  # the first list, after the Submit, without 5
+    await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
+    await flush_registry_cleanup(hass)
+
+    late = f"{gone_id}: no_plan_row"
+    assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {late}
+    assert key in ir.async_get(hass).issues  # the review reopened with the line
+    assert _takeover_data(entry)[TAKEOVER_KEY_REVIEW_CLOSED] is not True
+    moved = er.async_get(hass).async_get(gone_id)
+    assert moved is not None  # the row waits for its owner: unseen rows are never deleted
+    assert _takeover_data(entry)[TAKEOVER_KEY_MOOD_LISTS_JUDGED] == [KITCHEN]  # survives restarts: data.takeover
+
+    # Once judged, the normal behaviour stands: accept the line, then a
+    # (re)subscribe sweeps by the plain rule - open review reports, resolved
+    # review retires - so the accepted row dies in the open, not unseen.
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    result = await process_repair_fix_flow(client, result["flow_id"], {})  # Submit again
+    assert result["type"] == "create_entry"
+    await hass.config_entries.async_reload(entry.entry_id)  # re-arms the first-list sweep
+    await hass.async_block_till_done()
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)
+    await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
+    await flush_registry_cleanup(hass)
+
+    assert er.async_get(hass).async_get(gone_id) is None  # retired now that the owner has seen the line
+    assert _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED].count(late) == 1  # and still listed exactly once
+    assert key not in ir.async_get(hass).issues
 
 
 def _adopt_record(hass: HomeAssistant, legacy_entry_id: str, domain: Platform, unique_id: str, object_id: str) -> str:

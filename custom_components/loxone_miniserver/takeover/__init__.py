@@ -45,6 +45,20 @@ TAKEOVER_KEY_REVIEW_CLOSED: Final = "review_closed"
 #: cleared the issue's placeholders (WP-C.5 review M4; the late-line record
 #: of WP-B.7 review r5 is the same pattern).
 TAKEOVER_KEY_DROPPED_OPTIONS: Final = "dropped_options"
+#: The lower-cased ``uuidAction`` of every lighting controller whose **first
+#: mood list after the takeover** the scene platform has judged (WP-C.5 review
+#: R2-H1, owner decision option a): until a controller is in here the first
+#: list reports its unbacked adopted rows to the review instead of deleting
+#: them, whatever the review's shape; written by ``scene`` through
+#: :func:`.adopt.judge_first_mood_list` and read from ``data.takeover``,
+#: so it survives restarts.
+TAKEOVER_KEY_MOOD_LISTS_JUDGED: Final = "mood_lists_judged"
+#: The ``group.loxone_*`` states the adoption found live when it ran
+#: (``services-and-events.md`` §5, D8), written once next to
+#: :data:`TAKEOVER_KEY_DROPPED_OPTIONS` (WP-C.5 review R2-L5): service-built
+#: groups live in no registry and persist no state, so without this snapshot
+#: their lines die with the boot the legacy integration last served them.
+TAKEOVER_KEY_DROPPED_GROUPS: Final = "dropped_groups"
 #: Written by the flow (WP-C.2); read by the adoption engine (WP-C.3).
 TAKEOVER_PHASE_PENDING: Final = "pending"
 #: Written by the adoption (WP-C.3) before the platforms set up; the "not
@@ -77,8 +91,10 @@ __all__ = [
     "TAKEOVER_DATA_KEY",
     "TAKEOVER_KEY_ADOPTED_AT",
     "TAKEOVER_KEY_COLLISIONS",
+    "TAKEOVER_KEY_DROPPED_GROUPS",
     "TAKEOVER_KEY_DROPPED_OPTIONS",
     "TAKEOVER_KEY_LEGACY_ENTRY_ID",
+    "TAKEOVER_KEY_MOOD_LISTS_JUDGED",
     "TAKEOVER_KEY_NOT_CONTINUED",
     "TAKEOVER_KEY_NOT_MOVED",
     "TAKEOVER_KEY_PHASE",

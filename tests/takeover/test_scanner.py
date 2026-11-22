@@ -813,11 +813,16 @@ async def test_a_late_not_continued_line_after_submit_reopens_the_review(
     loxone_harness: MiniserverHarness,
     hass_client: Any,
 ) -> None:
-    """Owner decision (review Q4): a late line after Submit clears the accept and reopens the review.
+    """The writer's contract behind the owner decision (review Q4): a new line clears the accept.
 
-    The accepted notices alone stay listed as accepted (the review stays
-    closed); a **new** line changes what was accepted, so the writer clears
-    the marker and the scanner reopens the review with the line on it.
+    This pins :func:`.adopt.report_late_not_continued`'s own rule - the
+    accepted notices alone stay accepted (the review stays closed); a **new**
+    line changes what was accepted, so the writer clears the marker and the
+    scanner reopens the review with the line on it. The decision's **real
+    path** - the scene platform driving a late line after Submit through the
+    first mood list - is proven end-to-end by
+    ``test_adopt_scenes.test_the_first_mood_list_after_a_submit_reports_its_row_and_reopens_the_review``
+    (WP-C.5 review R2-H1: this call alone is not what production does).
     """
     entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
     assert await async_setup_component(hass, "repairs", {})

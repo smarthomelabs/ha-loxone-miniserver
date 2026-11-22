@@ -94,6 +94,7 @@ from . import (
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_OPTIONS,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_MOOD_LISTS_JUDGED,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
@@ -956,18 +957,24 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
     return result
 
 
-def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, entity_id: str, reason: str) -> None:
+def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, entity_id: str, reason: str) -> bool:
     """Append one late-found line to the closed report and refresh ``takeover_review``.
 
+    Return whether the line **will be listed** (newly appended, or already
+    there): ``False`` answers only the two shapes that own the row elsewhere -
+    a takeover that has not finished, and a review the owner resolved with a
+    list that was empty (no accept marker, no issue), which does not reopen.
     WP-B.7 review r4, finding 1: the report above runs before the first state
     push, so a mood scene the first real list does not back (the installer
     deleted the mood) was hidden from it by the scene platform's answer and
     would sit unnamed while the review is open (K-17 keeps the sweep off these
     rows), then be deleted silently once the owner resolves the review. While
-    that review is open the scene platform therefore reports here, and the
-    owner sees the row in ``takeover_review`` like every other one.
+    that review is open - and for every controller whose first list after the
+    takeover is still unjudged (review R2-H1, :func:`judge_first_mood_list`) -
+    the scene platform therefore reports here, and the owner sees the row in
+    ``takeover_review`` like every other one.
 
-    Only a ``done`` takeover is written to — while it has not finished this
+    Only a ``done`` takeover is written to - while it has not finished this
     does nothing and the sweeps keep ownership of the row. The issue is
     rebuilt by C.5's scanner (:func:`.scanner.async_schedule_review`), which
     owns ``takeover_review`` from ``done`` on: the real scan list, C.5's
@@ -983,15 +990,15 @@ def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, ent
         # Unreachable from the scene path either way — entry.py runs
         # async_finish_after_platforms before session.start_updates(), so no
         # list can be reported here before the phase is done (review r4, D).
-        return
+        return False
     line = f"{entity_id}: {reason}"
     lines = list(record.get(TAKEOVER_KEY_NOT_CONTINUED, ()))
     if line in lines:
-        return
+        return True  # listed already: the row is the review's, not the sweep's
     review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
     accepted = record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
     if (DOMAIN, review_id) not in ir.async_get(hass).issues and not accepted:
-        return  # the review is resolved for real: the takeover closed and the sweep owns the row again
+        return False  # the review is resolved for real: the takeover closed and the sweep owns the row again
     lines.append(line)
     # A standing accept covered the list as it stood; this line was not in it,
     # so the accept no longer covers the review and the review reopens with the
@@ -1004,3 +1011,33 @@ def report_late_not_continued(hass: HomeAssistant, entry: LoxoneConfigEntry, ent
     # real findings, C.5's fixability and data, never C.3's placeholder shape
     # (review H2: findings "unknown" and a lost Submit button must not survive).
     async_schedule_review(hass, entry)
+    return True
+
+
+def judge_first_mood_list(hass: HomeAssistant, entry: LoxoneConfigEntry, uuid_action: str) -> bool:
+    """Whether this controller's first mood list after the takeover is judged now - and remember it.
+
+    WP-C.5 review R2-H1, owner decision (a): the decision "a late line after
+    Submit reopens the review" must not depend on the review still existing
+    when the **first** list arrives - Submit can simply beat the list (the
+    Miniserver unreachable on the takeover boot, the owner opening the repair
+    quickly). Until a controller's marker is in ``data.takeover`` the scene
+    platform therefore reports its unbacked adopted rows to
+    :func:`report_late_not_continued` whatever the gate says - nothing an
+    adopted row is deleted over goes unseen. Once the marker is set the
+    normal rules stand again (open review: report; resolved: retire the row),
+    so a list after a reload neither re-reports nor hides. ``done`` is the
+    phase this answers for: before it the sweeps of the adoption own the rows
+    and the marker is not consumed (the phase guard of
+    :func:`report_late_not_continued` is the same line).
+    """
+    record = _takeover_record(entry)
+    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+        return False  # plain entry, or the takeover has not finished: nothing to judge
+    stored = record.get(TAKEOVER_KEY_MOOD_LISTS_JUDGED)
+    judged = [item for item in stored if isinstance(item, str)] if isinstance(stored, list) else []
+    token = uuid_action.lower()
+    if token in judged:
+        return False
+    _set_phase(hass, entry, {TAKEOVER_KEY_MOOD_LISTS_JUDGED: [*judged, token]})
+    return True
