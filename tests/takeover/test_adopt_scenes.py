@@ -23,7 +23,9 @@ from custom_components.loxone_miniserver.const import CONF_EXCLUDED, CONF_GENERA
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_KEY_MOOD_LISTS_JUDGED,
     TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_REVIEW_CLOSED,
+    TAKEOVER_PHASE_FINISHED,
 )
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from homeassistant.const import Platform
@@ -43,6 +45,7 @@ from tests.takeover.test_adopt import (
     _load,
     _takeover_data,
 )
+from tests.takeover.test_finish import _drive_finish
 from tests.takeover.test_steps import flush_registry_cleanup
 
 if TYPE_CHECKING:
@@ -405,6 +408,46 @@ async def test_a_clean_takeover_whose_review_closed_by_itself_still_reports_the_
     assert f"{gone_id}: no_plan_row" in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]
     assert key in ir.async_get(hass).issues  # the review reopened with the line
     assert er.async_get(hass).async_get(gone_id) is not None  # nothing deleted unseen
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_first_mood_list_after_a_finish_is_still_judged_and_listed(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+) -> None:
+    """A finished takeover still judges its first mood list - the row never dies unseen (finding M4).
+
+    Four phase gates were switched to ``GATE_CLOSED_PHASES`` (``done`` **and**
+    ``finished``); the B.7 pair - :func:`.adopt.judge_first_mood_list` and
+    :func:`.adopt.report_late_not_continued` - still read ``== done``, so a
+    controller whose first list arrives after the owner finished (the Miniserver
+    was unreachable on the takeover boot) judged nothing and listed nothing: the
+    scene platform keeps the row while the gate is open, yet no line ever
+    reached the review, and the next list would delete it unseen (review r2,
+    finding M4, probe P8: ``done → true/true, finished → false/false``). Q2 made
+    this the remaining path: finish only runs over a closed review, so the
+    finished phase is exactly where a late first list now lands.
+    """
+    await boot(legacy_storage)
+    er.async_get(hass).async_remove(INTERCOM_MUTE_ENTITY)  # a clean house: the review closes by itself
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    gone_id = _adopt_scene_record(hass, "legacy-v5", "5", "kitchen_loft")
+    _adopt_scene_record(hass, "legacy-v5")
+    await _load(hass, entry)
+    await _drive_finish(hass, hass_client, entry, delete_snapshot=False)  # the real finish: legacy entry gone
+    assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_FINISHED
+    await flush_registry_cleanup(hass)
+
+    loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)  # the first list, after the finish, without 5
+    await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
+    await flush_registry_cleanup(hass)
+
+    assert f"{gone_id}: no_plan_row" in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]
+    assert (DOMAIN, f"takeover_review_{entry.entry_id}") in ir.async_get(hass).issues  # the review reopened
+    assert er.async_get(hass).async_get(gone_id) is not None  # the row waits for its owner, unseen never
 
 
 def _adopt_record(hass: HomeAssistant, legacy_entry_id: str, domain: Platform, unique_id: str, object_id: str) -> str:

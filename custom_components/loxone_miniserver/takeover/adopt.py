@@ -1049,8 +1049,9 @@ def report_late_not_continued(
     the scene platform therefore reports here, and the owner sees the row in
     ``takeover_review`` like every other one.
 
-    Only a ``done`` takeover is written to - while it has not finished this
-    does nothing and the sweeps keep ownership of the row. The issue is
+    Only a report-closing takeover (``done`` or ``finished``) is written to -
+    while it has not reported this does nothing and the sweeps keep ownership
+    of the row. The issue is
     rebuilt by C.5's scanner (:func:`.scanner.async_schedule_review`), which
     owns ``takeover_review`` from ``done`` on: the real scan list, C.5's
     fixability and ``data`` survive the late line (review H2). An accepted
@@ -1060,11 +1061,14 @@ def report_late_not_continued(
     line format is C.3's own, :func:`_async_finish`'s ``<entity_id>: <reason>``.
     """
     record = _takeover_record(entry)
-    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
-        # Not finished (or never taken over): the report above owns everything.
-        # Unreachable from the scene path either way — entry.py runs
-        # async_finish_after_platforms before session.start_updates(), so no
-        # list can be reported here before the phase is done (review r4, D).
+    if record is None or record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
+        # Not reported (never taken over, or mid-adoption): the report above
+        # owns everything. Unreachable from the scene path either way — entry.py
+        # runs async_finish_after_platforms before session.start_updates(), so
+        # no list can be reported here before the phase is done (review r4, D).
+        # ``finished`` is included (WP-C.4 review r2, finding M4): Q2 only
+        # offers finish over a closed review, so a first list that arrives
+        # after the owner finished is exactly what this gate must still list.
         return False
     line = f"{entity_id}: {reason}"
     lines = list(record.get(TAKEOVER_KEY_NOT_CONTINUED, ()))
@@ -1101,14 +1105,17 @@ def judge_first_mood_list(hass: HomeAssistant, entry: LoxoneConfigEntry, uuid_ac
     :func:`report_late_not_continued` whatever the gate says - nothing an
     adopted row is deleted over goes unseen. Once the marker is set the
     normal rules stand again (open review: report; resolved: retire the row),
-    so a list after a reload neither re-reports nor hides. ``done`` is the
-    phase this answers for: before it the sweeps of the adoption own the rows
-    and the marker is not consumed (the phase guard of
-    :func:`report_late_not_continued` is the same line).
+    so a list after a reload neither re-reports nor hides. A report-closing
+    phase (``done`` **or** ``finished``, :data:`.GATE_CLOSED_PHASES`) is what
+    this answers for (WP-C.4 review r2, finding M4: the gate read ``== done``,
+    so the first list after a finish judged nothing and its row died unseen);
+    before it the sweeps of the adoption own the rows and the marker is not
+    consumed (the phase guard of :func:`report_late_not_continued` is the
+    same line).
     """
     record = _takeover_record(entry)
-    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
-        return False  # plain entry, or the takeover has not finished: nothing to judge
+    if record is None or record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
+        return False  # plain entry, or the takeover has not reported: nothing to judge
     stored = record.get(TAKEOVER_KEY_MOOD_LISTS_JUDGED)
     judged = [item for item in stored if isinstance(item, str)] if isinstance(stored, list) else []
     token = uuid_action.lower()
