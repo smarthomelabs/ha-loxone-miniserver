@@ -473,12 +473,17 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         return result
 
     async def _async_remove_replaced_entry(self) -> None:
-        """Remove the gone Miniserver's entry exactly once; whoever gets there first does it."""
+        """Remove the gone Miniserver's entry if it is still there; run from both ends of the create.
+
+        :meth:`async_step_replace` runs it before the create (Q5) and
+        :meth:`async_on_create_entry` again after it: idempotency comes from
+        asking the registry, not from bookkeeping - the second pass finds the
+        entry gone and does nothing.
+        """
         if self._replaced_entry_id is None:
             return
         if self.hass.config_entries.async_get_entry(self._replaced_entry_id) is not None:
             await self.hass.config_entries.async_remove(self._replaced_entry_id)
-        self._replaced_entry_id = None
 
     # ------------------------------------------------------------------------- helpers
 
