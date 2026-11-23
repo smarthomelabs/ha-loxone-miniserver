@@ -114,7 +114,7 @@
         "title": "Change the Miniserver connection"
       },
       "replaced_confirm": {
-        "description": "A different Miniserver answered at the new address: {new_serial} instead of {old_serial}. If you replaced the hardware, Home Assistant sets up the new Miniserver as a new entry and removes the entry for \"{title}\". Entities of the old Miniserver are removed with it; their history stays in your recorder. Cancel to keep the entry as it is and fix the address instead.",
+        "description": "A different Miniserver answered at the new address: {new_serial} instead of {old_serial}. If you replaced the hardware, Home Assistant removes the entry for \"{title}\" and sets up the new Miniserver as a new entry. Controls of the same Loxone project come back under the same entity ids and their history continues; controls the new Miniserver does not report are removed with the old entry, their history stays in your recorder. Cancel to keep the entry as it is and fix the address instead.",
         "title": "Miniserver replaced?"
       },
       "setup": {

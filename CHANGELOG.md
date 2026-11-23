@@ -800,7 +800,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   cannot clear). Reconfiguring an entry to an address where a *different*
   Miniserver answers no longer dead-ends: a confirmation explains that the
   entry is replaced - the new Miniserver gets a fresh entry with the same
-  title and options, the old one and its data are removed - and nothing is
+  title and options, and the entry of the old one is removed *before* the
+  new one sets up, so the controls of a copied project come back under the
+  same entity ids and their history continues - and nothing is
   re-keyed anywhere, because ids that embed a serial belong to the hardware
   that wrote them (decision K-46); declining changes nothing. And when two
   Miniservers share one copied Loxone project, the second entry skips the

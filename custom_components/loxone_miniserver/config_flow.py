@@ -432,8 +432,16 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         assembled after a fresh validation: this flow logs in nowhere, it
         claims the already-earned identity (conflict: ``already_configured``)
         and creates the entry with the carried title and options, no takeover
-        record and no subentries. Core then runs :meth:`async_on_create_entry`,
-        which removes the entry of the Miniserver that is gone.
+        record and no subentries. **Before** the create it removes the entry
+        of the Miniserver that is gone (owner decision Q5): core schedules a
+        created entry's setup immediately [D core, ``config_entries.py``
+        ``async_add`` → ``_async_schedule_setup``, 2026.11.0], so a remove
+        that ran after the create would let the new setup plan its entities
+        while the old entry still held every uuid of the same project - each
+        control hitting the duplicate guard, being skipped and posting a card
+        that names an entry about to be gone (WP-C.4 review r2, finding M1,
+        probe P7). Removed first, the same project's controls come back under
+        the same entity ids and their history continues.
         """
         plan = user_input or {}
         serial = plan.get("serial")
@@ -442,7 +450,8 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         if not isinstance(serial, str) or not isinstance(title, str) or not isinstance(data, dict):
             raise AbortFlow(ALREADY_CONFIGURED)  # pragma: no cover - only the confirm step starts this flow
         self._replaced_entry_id = plan.get("replaced_entry_id")
-        await self._async_claim_serial(serial)
+        await self._async_claim_serial(serial)  # a taken serial aborts: the old entry stays
+        await self._async_remove_replaced_entry()
         return self.async_create_entry(
             title=title,
             data={**data, **plan.get("token", {})},
@@ -451,7 +460,7 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
 
     @override
     async def async_on_create_entry(self, result: ConfigFlowResult) -> ConfigFlowResult:
-        """Remove the replaced entry once core has added the new one (the core hook runs after the add).
+        """Safety net for the removal: :meth:`async_step_replace` normally ran it before the create.
 
         [D core, ``config_entries.py`` ``async_finish_flow``: the entry is
         constructed, ``async_add`` runs, and ``flow.async_on_create_entry`` is
@@ -460,10 +469,16 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         unloads it, clears its devices/entities and its repairs, which is the
         whole point: its Miniserver is gone.
         """
-        if self._replaced_entry_id is not None:
-            await self.hass.config_entries.async_remove(self._replaced_entry_id)
-            self._replaced_entry_id = None
+        await self._async_remove_replaced_entry()
         return result
+
+    async def _async_remove_replaced_entry(self) -> None:
+        """Remove the gone Miniserver's entry exactly once; whoever gets there first does it."""
+        if self._replaced_entry_id is None:
+            return
+        if self.hass.config_entries.async_get_entry(self._replaced_entry_id) is not None:
+            await self.hass.config_entries.async_remove(self._replaced_entry_id)
+        self._replaced_entry_id = None
 
     # ------------------------------------------------------------------------- helpers
 

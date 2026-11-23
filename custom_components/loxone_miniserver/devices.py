@@ -248,7 +248,10 @@ def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id:
     Idempotent (asked again on every re-plan, ``foundation.md`` §1.3 pass
     included): the issue is entry-scoped and replaced unchanged while the
     clash stands; when the id stops being held elsewhere, the stale card is
-    deleted. An id this entry already owns, or nobody owns, claims cleanly.
+    deleted. An id this entry already owns, or nobody owns, claims cleanly —
+    a removed entry's records are cleared by core as it goes, so the fresh
+    plan of a replacement finds them free and core reuses them, entity id and
+    history included.
     """
     registry = er.async_get(hass)
     holder_id = registry.async_get_entity_id(str(platform), DOMAIN, uid)

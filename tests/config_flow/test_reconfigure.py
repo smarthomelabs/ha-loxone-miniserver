@@ -15,15 +15,20 @@ from custom_components.loxone_miniserver.const import (
     DOMAIN,
 )
 from custom_components.loxone_miniserver.runtime import auth_failure_ledger
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from tests.config_flow.conftest import STALE_TOKEN, address, submit
+from tests.conftest import FAKE_SERIAL, FakeConfigFactory, HarnessFactory, SetupIntegration
+from tests.takeover.test_steps import flush_registry_cleanup
 
 if TYPE_CHECKING:
     from unittest.mock import AsyncMock
 
     from aioloxone.testing import MiniserverHarness
     from homeassistant.core import HomeAssistant
-    from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory
+    from tests.conftest import EntryFactory
 
 
 def _connection(harness: MiniserverHarness) -> dict[str, Any]:
@@ -223,3 +228,76 @@ async def test_reconfigure_login_uses_the_entry_401_ledger(
 
     assert result["reason"] == "reconfigure_successful"
     assert ledger.failures == 0
+
+
+async def test_reconfigure_replacement_of_a_copied_project_continues_the_entity_ids(  # noqa: PLR0913 - the fixture set of one two-device real-setup test
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Owner decision Q5: the old entry goes *before* the create, so a copied project keeps its entity ids.
+
+    The second fake serves the same structure file under a new serial — what a
+    replaced Miniserver on a copied Loxone project answers with: every uuid
+    repeats. Were the new entry to plan while the old one still held every
+    record, the duplicate guard would skip every control and post a card
+    naming an entry about to be gone (review r2, finding M1, probe P7).
+    Removed first, each record is orphaned for a moment, the guard lets the
+    claim through, and core reuses the record under the new entry: same entity
+    id, same registry id, history continues without a reload.
+    """
+    same_project = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry)
+
+    registry = er.async_get(hass)
+    before = {
+        record.entity_id: (record.id, record.unique_id or "")
+        for record in registry.entities.values()
+        if record.config_entry_id == entry.entry_id
+    }
+    assert before  # the fixture house really served entities on the old entry
+
+    result = dict(await entry.start_reconfigure_flow(hass))
+    result = await submit(hass, result["flow_id"], _connection(same_project))
+    assert result["step_id"] == "replaced_confirm"
+
+    result = await submit(hass, result["flow_id"], {})
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "replaced"
+    new = hass.config_entries.async_entries(DOMAIN)[0]
+    assert new.entry_id != entry.entry_id
+    assert new.state is ConfigEntryState.LOADED  # the create set it up on the new fake: no reload needed
+
+    issues = ir.async_get(hass).issues
+    clashes = [
+        issue for (issue_domain, issue) in issues if issue_domain == DOMAIN and issue.startswith("duplicate_uuid")
+    ]
+    assert clashes == []  # not one control was skipped on the way in (finding M1, probe P7)
+
+    moved = {
+        record.entity_id: record for record in registry.entities.values() if record.config_entry_id == new.entry_id
+    }
+    assert set(moved) == set(before)  # the same entity ids come back, none are new
+    # the four hub diagnostics key their id on the serial — "ids belong to the
+    # project, the serial to the hardware" (unique_ids.py §3) — so the new
+    # Miniserver legitimately starts its own rows; every *control* record is
+    # reused as it stands: same registry id, so the recorder's history follows.
+    controls = {entity_id: rid for entity_id, (rid, uid) in before.items() if not uid.startswith(f"{FAKE_SERIAL}-")}
+    assert controls
+    assert all(moved[entity_id].id == rid for entity_id, rid in controls.items())  # records reused, not recreated
+    # entities that never sit in the state machine (the event domain) and ones
+    # disabled by default cannot show a state on either entry; everything else
+    # serves from the new fake right away: no reload was needed.
+    served = [e for e, record in moved.items() if record.disabled_by is None and not e.startswith("event.")]
+    assert served
+    assert all(hass.states.get(entity_id) is not None for entity_id in served)
+
+    await flush_registry_cleanup(hass)  # drain the removed entry's debounced registry cleanup
+    still = {record.entity_id for record in registry.entities.values() if record.config_entry_id == new.entry_id}
+    assert still == set(before)  # the cleanup re-points at nothing of the old entry: every record moved
