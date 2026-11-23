@@ -1,1 +1,40 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "unsupported_control": {
+        "name": "Nicht unterstützt: {type}"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "import": {
+        "data": {
+          "rooms": "Auszuschließende Räume",
+          "types": "Auszuschließende Steuerungstypen"
+        },
+        "data_description": {
+          "rooms": "Steuerungen in einem abgehakten Raum erhalten keine Entitäten; ihre Geräte werden entfernt. Räume werden über ihre Identität gemerkt, ein Umbenennen eines Raums in Loxone importiert ihn also nicht stillschweigend wieder.",
+          "types": "Steuerungen eines abgehakten Typs erhalten keine Entitäten, egal wo sie sitzen."
+        },
+        "description": "Der Miniserver meldet {total} visualisierte Steuerungen; {imported} werden importiert. Hake die Räume oder Steuerungstypen ab, die du nicht in Home Assistant willst - jeder Eintrag zeigt, wie viele Steuerungen und Entitäten er enthält. Die nächste Seite bietet die einzelnen Steuerungen; standardmäßig wird nichts ausgeschlossen.",
+        "title": "Selektiver Import"
+      },
+      "import_controls": {
+        "data": {
+          "controls": "Auszuschließende Steuerungen"
+        },
+        "data_description": {
+          "controls": "Jede Steuerung zeigt die Entitäten, die sie anlegen würde. Die Entitäten und Geräte einer ausgeschlossenen Steuerung werden beim Neuladen dieses Schritts entfernt und kommen zurück, wenn sie wieder einbezogen wird."
+        },
+        "description": "Nach Räumen und Typen bleiben {offered} Steuerungen; {left} davon werden importiert. Hake die einzelnen Steuerungen ab, die du nicht willst; Speichern wendet beide Seiten auf einmal an und lädt die Integration neu.",
+        "title": "Einzelne Steuerungen"
+      },
+      "init": {
+        "menu_options": {
+          "import": "Zu importierende Steuerungen"
+        }
+      }
+    }
+  }
+}

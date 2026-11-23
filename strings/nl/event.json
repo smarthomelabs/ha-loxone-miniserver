@@ -1,1 +1,113 @@
-{}
+{
+  "entity": {
+    "event": {
+      "access": {
+        "name": "Toegang",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access": "Toegang",
+              "access_denied": "Toegang geweigerd",
+              "access_first_factor": "Eerste factor geaccepteerd",
+              "access_granted": "Toegang verleend"
+            }
+          },
+          "user": {
+            "name": "Gebruiker"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "cleared": "Opgeheven"
+            }
+          },
+          "level": {
+            "name": "Niveau",
+            "state": {
+              "1": "Stil",
+              "2": "Akoestisch",
+              "3": "Optisch",
+              "4": "Intern",
+              "5": "Extern",
+              "6": "Opvolging"
+            }
+          }
+        }
+      },
+      "doorbell": {
+        "name": "Deurbel",
+        "state_attributes": {
+          "device_state": {
+            "name": "Apparaattoestand",
+            "state": {
+              "initializing": "Initialiseren",
+              "ok": "OK",
+              "rebooting": "Herstarten",
+              "unknown": "Onbekend"
+            }
+          },
+          "event_type": {
+            "state": {
+              "ring": "Gaan"
+            }
+          }
+        }
+      },
+      "entries": {
+        "name": "Binnenkomsten",
+        "state_attributes": {
+          "entry": {
+            "name": "Binnenkomst"
+          },
+          "event_type": {
+            "state": {
+              "entry": "Binnenkomst"
+            }
+          }
+        }
+      },
+      "notifications": {
+        "name": "Meldingen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "notification": "Melding"
+            }
+          },
+          "level": {
+            "name": "Niveau",
+            "state": {
+              "1": "Info",
+              "2": "Fout",
+              "3": "Systeemfout"
+            }
+          },
+          "message": {
+            "name": "Bericht"
+          },
+          "title": {
+            "name": "Titel"
+          },
+          "uuid": {
+            "name": "Aansturing"
+          }
+        }
+      },
+      "press": {
+        "name": "Drukken",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Drukken"
+            }
+          }
+        }
+      }
+    }
+  }
+}

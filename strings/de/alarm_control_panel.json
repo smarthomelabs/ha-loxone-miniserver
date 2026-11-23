@@ -1,1 +1,10 @@
-{}
+{
+  "exceptions": {
+    "code_required": {
+      "message": "Dieser Alarm ist mit einem Visualisierungspasswort gesichert. Gib den Code ein, um ihn scharf- oder unscharf zu schalten."
+    },
+    "invalid_code": {
+      "message": "Der Miniserver hat das Visualisierungspasswort für diesen Alarm verworfen. Prüfe den Code und versuche es erneut."
+    }
+  }
+}

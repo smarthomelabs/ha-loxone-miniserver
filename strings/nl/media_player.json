@@ -1,1 +1,35 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "client_state": {
+        "name": "Clienttoestand",
+        "state": {
+          "initialising": "Initialiseren",
+          "not_reachable": "Niet bereikbaar",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Herstarten",
+          "updating": "Bijwerken"
+        }
+      },
+      "server_state": {
+        "name": "Servertoestand",
+        "state": {
+          "initialising": "Initialiseren",
+          "not_reachable": "Niet bereikbaar",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Herstarten"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "favorite_unknown": {
+      "message": "Een Loxone-audiozone speelt haar favorieten alleen op nummer door: geef het nummer van de favoriet op als media-inhoud-id met media-inhoudtype „favorite“. Favorietennamen zijn projectgegevens die deze integratie niet kan opzoeken."
+    },
+    "volume_absolute_unsupported": {
+      "message": "Het volume van deze zone wordt aangestuurd door externe op/neer-pulsen, een absoluut volume zou daarom stilzwijgend niets doen. Verhoog of verlaag het volume in plaats daarvan met één stap."
+    }
+  }
+}

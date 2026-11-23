@@ -1,1 +1,70 @@
-{}
+{
+  "options": {
+    "abort": {
+      "not_taken_over": "Volby kompatibility se starou integrací Loxone existují pouze pro konfiguraci převzatou ze staré integrace Loxone."
+    },
+    "step": {
+      "areas": {
+        "data": {
+          "create_areas": "Vytvářet chybějící oblasti"
+        },
+        "data_description": {
+          "create_areas": "Vytvořit oblast Home Assistant pro místnost Loxone, která žádnou oblast nemá. Když je toto vypnuto, zařízení se připojují pouze k oblastem, které již existují."
+        },
+        "description": "Zařízení následují svou místnost Loxone do odpovídající oblasti Home Assistant, dokud je nepřesunete sami.",
+        "title": "Oblasti"
+      },
+      "compat": {
+        "data": {
+          "legacy_compat": "Ponechat staré akce a události Loxone"
+        },
+        "data_description": {
+          "legacy_compat": "Ponechat rozhraní staré integrace Loxone pro tento Miniserver: akce loxone.* odpovídají jako přeposílající aliasy, generují se události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured se uplatňují. Vypněte jakmile vaše automaty používají nové entity a akce — vše spojené s kompatibilitou tím zmizí."
+        },
+        "description": "Udržet rozhraní staré integrace Loxone v chodu pro automaty, které tato položka převzala: staré akce loxone.*, události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured. Události nikdy nepřenášejí kódy NFC, tagy ani jiné stavy přihlášení. Tento přepínač existuje, aby vykoupil čas: jedno vedlejší vydání Home Assistant po převzetí vás výzva k opravě vyzve k přejmenování automatů; integrace jej nikdy nevypíná sama.",
+        "title": "Zpětná kompatibilita"
+      },
+      "entities": {
+        "data": {
+          "alarm_code_format": "Formát kódu zabezpečených alarmů",
+          "climate_auto_mode": "Provozní režim pro „auto“",
+          "fan_override_duration": "Doba přesazení ventilace",
+          "generate_lightcontroller_subcontrols": "Jedno světlo na každý výstup ovladače světel",
+          "generate_scenes": "Scény pro náladové stavy světel"
+        },
+        "data_description": {
+          "alarm_code_format": "Na co se zabezpečený alarm ptá při ozbrojení nebo odzbrojení: libovolný text, nebo pouze číslice.",
+          "climate_auto_mode": "Který automatický provozní režim si místní regulátor zvolí, když jej v Home Assistant nastavíte na „auto“.",
+          "fan_override_duration": "Jak dlouho vydrží rychlost ventilace nastavená z Home Assistant, než se ventilace vrátí do automatického režimu, v sekundách.",
+          "generate_lightcontroller_subcontrols": "Vytvořit světlo pro každý výstup ovladače světel, navíc k samotnému ovladači.",
+          "generate_scenes": "Vytvořit scénu pro každou náladu ovladače světel."
+        },
+        "description": "Které entity Miniserver vytváří a jak se některé z nich chovají. Změna integraci znovu načte.",
+        "title": "Entity"
+      },
+      "init": {
+        "menu_options": {
+          "areas": "Oblasti",
+          "compat": "Zpětná kompatibilita",
+          "entities": "Entity"
+        },
+        "title": "Volby Miniserveru"
+      }
+    }
+  },
+  "selector": {
+    "alarm_code_format": {
+      "options": {
+        "number": "Číslo",
+        "text": "Text"
+      }
+    },
+    "climate_auto_mode": {
+      "options": {
+        "0": "Automatický, vytápění a chlazení",
+        "1": "Automatický, pouze vytápění",
+        "2": "Automatický, pouze chlazení"
+      }
+    }
+  }
+}

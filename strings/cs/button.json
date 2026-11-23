@@ -1,1 +1,27 @@
-{}
+{
+  "entity": {
+    "button": {
+      "acknowledge_alarm": {
+        "name": "Kvitovat"
+      },
+      "acknowledge_filter": {
+        "name": "Kvitovat výměnu filtru"
+      },
+      "answer": {
+        "name": "Zvednout"
+      },
+      "confirm_smoke_alarm": {
+        "name": "Potvrdit alarm"
+      },
+      "down": {
+        "name": "Dolů"
+      },
+      "mute_smoke_alarm": {
+        "name": "Ztlumít sirénu"
+      },
+      "up": {
+        "name": "Nahoru"
+      }
+    }
+  }
+}

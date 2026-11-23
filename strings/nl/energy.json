@@ -1,1 +1,112 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "actual": {
+        "name": "Actueel",
+        "state_attributes": {
+          "session": {
+            "name": "Laadsessie"
+          }
+        }
+      },
+      "battery": {
+        "name": "Batterij"
+      },
+      "charge_power_1": {
+        "name": "Laadvermogen 1"
+      },
+      "charge_power_2": {
+        "name": "Laadvermogen 2"
+      },
+      "charge_power_3": {
+        "name": "Laadvermogen 3"
+      },
+      "charge_power_4": {
+        "name": "Laadvermogen 4"
+      },
+      "charge_power_5": {
+        "name": "Laadvermogen 5"
+      },
+      "charge_power_6": {
+        "name": "Laadvermogen 6"
+      },
+      "charge_power_7": {
+        "name": "Laadvermogen 7"
+      },
+      "charge_power_limit": {
+        "name": "Laadvermogengrens"
+      },
+      "consumed_power": {
+        "name": "Verbruikt vermogen"
+      },
+      "grid_power": {
+        "name": "Netvermogen"
+      },
+      "level": {
+        "name": "Peil"
+      },
+      "maximum_power": {
+        "name": "Maximaal vermogen"
+      },
+      "minimum_state_of_charge": {
+        "name": "Minimale laadstatus"
+      },
+      "output_power": {
+        "name": "Afgegeven vermogen",
+        "state_attributes": {
+          "device_info_flags": {
+            "name": "Apparaatinformatievlaggen"
+          },
+          "fuse_outputs": {
+            "name": "Zekeringuitgangen"
+          }
+        }
+      },
+      "price_per_hour": {
+        "name": "Prijs per uur"
+      },
+      "price_per_kwh": {
+        "name": "Prijs per kWh"
+      },
+      "provided_power": {
+        "name": "Geleverd vermogen"
+      },
+      "state_of_charge": {
+        "name": "Laadstatus"
+      },
+      "supply_time_remaining": {
+        "name": "Resterende levertijd"
+      },
+      "total": {
+        "name": "Totaal"
+      },
+      "total_day": {
+        "name": "Totaal dag"
+      },
+      "total_month": {
+        "name": "Totaal maand"
+      },
+      "total_neg": {
+        "name": "Totaal neg"
+      },
+      "total_neg_day": {
+        "name": "Totaal neg dag"
+      },
+      "total_neg_month": {
+        "name": "Totaal neg maand"
+      },
+      "total_neg_week": {
+        "name": "Totaal neg week"
+      },
+      "total_neg_year": {
+        "name": "Totaal neg jaar"
+      },
+      "total_week": {
+        "name": "Totaal week"
+      },
+      "total_year": {
+        "name": "Totaal jaar"
+      }
+    }
+  }
+}

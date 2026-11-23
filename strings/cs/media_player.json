@@ -1,1 +1,35 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "client_state": {
+        "name": "Stav klienta",
+        "state": {
+          "initialising": "Inicializace",
+          "not_reachable": "Nedostupný",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Restartování",
+          "updating": "Aktualizace"
+        }
+      },
+      "server_state": {
+        "name": "Stav serveru",
+        "state": {
+          "initialising": "Inicializace",
+          "not_reachable": "Nedostupný",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Restartování"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "favorite_unknown": {
+      "message": "Zóna Loxone audio přehrává své oblíbené pouze podle čísla: předejte číslo oblíbené položky jako ID média s typem média „favorite“. Názvy oblíbených jsou projektová data, která tato integrace nedokáže vyhledat."
+    },
+    "volume_absolute_unsupported": {
+      "message": "Hlasitost této zóny je řízena externími impulsy zvýšit a snížit, absolutní hlasitost by tedy tiše nic neudělala. Zvyšte nebo snižte hlasitost místo toho o jeden krok."
+    }
+  }
+}

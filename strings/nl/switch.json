@@ -1,1 +1,23 @@
-{}
+{
+  "entity": {
+    "switch": {
+      "comfort_override": {
+        "name": "Comfortoversturing"
+      },
+      "mute": {
+        "name": "Dempen"
+      },
+      "presence_detection": {
+        "name": "Aanwezigheid"
+      },
+      "presence_simulation": {
+        "name": "Aanwezigheid"
+      }
+    }
+  },
+  "exceptions": {
+    "timed_switch_kind_unknown": {
+      "message": "Deze tijdschakelaar publiceerde „{detail}“ niet, dus het is onbekend of het een trappenhuislicht of een comfortschakelaar is. Er is niets gestuurd: op een comfortschakelaar schakelt de trappenhuisopdracht het licht uit."
+    }
+  }
+}

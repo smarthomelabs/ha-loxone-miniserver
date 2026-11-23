@@ -1,1 +1,36 @@
-{}
+{
+  "issues": {
+    "certificate_expired": {
+      "description": "Miniserver hlásí, že jeho HTTPS certifikát vypršel. Šifrovaná připojení fungují dál, pouze dokud klienti certifikát přijímají.\n\nObnovte certifikát v Loxone Config.\n\nPoložka: `{entry_id}`",
+      "title": "HTTPS certifikát Miniserveru vypršel ({entry_id})"
+    },
+    "event_slots_exhausted": {
+      "description": "Miniserver uzavřel spojení událostí, protože všechny jeho sloty událostí jsou obsazené — obsluhuje nejvýše 31 klientů vizualizace. Tato integrace nedostává žádné aktualizace stavů, dokud se nějaký slot neuvolní; obnoví spojení sama.\n\nUzavřete klienty vizualizace, kteří již nejsou potřeba.\n\nPoložka: `{entry_id}`",
+      "title": "Žádný volný slot událostí na Miniserveru ({entry_id})"
+    },
+    "firmware_unsupported": {
+      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Config a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
+      "title": "Firmware Miniserveru je příliš starý ({entry_id})"
+    },
+    "message_center_entry": {
+      "description": "Miniserver hlásí otevřenou položku Centra závažnosti chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Config nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
+      "title": "Položka Centra zpráv na Miniserveru ({entry_id})"
+    },
+    "weak_password": {
+      "description": "Miniserver označil heslo, kterým se tato integrace přihlašuje, jako nezabezpečené (`unsecurePass` v datech tokenu).\n\nZvolte **Odeslat** pro opětovné ověření: nejprve nastavte v Loxone Config lepší heslo tohoto uživatele a pak jej zadejte ve formuláři opětovného ověření.\n\nPoložka: `{entry_id}`",
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "Tato položka již neexistuje, není tedy co znovu ověřovat.",
+          "reauth_started": "Formulář opětovného ověření je otevřen — zadejte nové heslo tam."
+        },
+        "step": {
+          "init": {
+            "description": "Nejprve nastavte v Loxone Config lepší heslo tohoto uživatele. Odeslání otevře formulář opětovného ověření položky `{entry_id}`, kde jej zadáte.",
+            "title": "Znovu se ověřit se zabezpečeným heslem"
+          }
+        }
+      },
+      "title": "Heslo Miniserveru je považováno za nezabezpečené ({entry_id})"
+    }
+  }
+}

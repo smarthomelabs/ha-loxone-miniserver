@@ -1,1 +1,112 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "actual": {
+        "name": "Aktuální",
+        "state_attributes": {
+          "session": {
+            "name": "Relace nabíjení"
+          }
+        }
+      },
+      "battery": {
+        "name": "Baterie"
+      },
+      "charge_power_1": {
+        "name": "Nabíjecí výkon 1"
+      },
+      "charge_power_2": {
+        "name": "Nabíjecí výkon 2"
+      },
+      "charge_power_3": {
+        "name": "Nabíjecí výkon 3"
+      },
+      "charge_power_4": {
+        "name": "Nabíjecí výkon 4"
+      },
+      "charge_power_5": {
+        "name": "Nabíjecí výkon 5"
+      },
+      "charge_power_6": {
+        "name": "Nabíjecí výkon 6"
+      },
+      "charge_power_7": {
+        "name": "Nabíjecí výkon 7"
+      },
+      "charge_power_limit": {
+        "name": "Limit nabíjecího výkonu"
+      },
+      "consumed_power": {
+        "name": "Odebíraný výkon"
+      },
+      "grid_power": {
+        "name": "Síťový výkon"
+      },
+      "level": {
+        "name": "Úroveň"
+      },
+      "maximum_power": {
+        "name": "Maximální výkon"
+      },
+      "minimum_state_of_charge": {
+        "name": "Minimální nabití"
+      },
+      "output_power": {
+        "name": "Výstupní výkon",
+        "state_attributes": {
+          "device_info_flags": {
+            "name": "Příznaky informací o zařízení"
+          },
+          "fuse_outputs": {
+            "name": "Výstupy pojistek"
+          }
+        }
+      },
+      "price_per_hour": {
+        "name": "Cena za hodinu"
+      },
+      "price_per_kwh": {
+        "name": "Cena za kWh"
+      },
+      "provided_power": {
+        "name": "Dodávaný výkon"
+      },
+      "state_of_charge": {
+        "name": "Stav nabití"
+      },
+      "supply_time_remaining": {
+        "name": "Zbývající doba zásobování"
+      },
+      "total": {
+        "name": "Celkem"
+      },
+      "total_day": {
+        "name": "Celkem den"
+      },
+      "total_month": {
+        "name": "Celkem měsíc"
+      },
+      "total_neg": {
+        "name": "Celkem neg"
+      },
+      "total_neg_day": {
+        "name": "Celkem neg den"
+      },
+      "total_neg_month": {
+        "name": "Celkem neg měsíc"
+      },
+      "total_neg_week": {
+        "name": "Celkem neg týden"
+      },
+      "total_neg_year": {
+        "name": "Celkem neg rok"
+      },
+      "total_week": {
+        "name": "Celkem týden"
+      },
+      "total_year": {
+        "name": "Celkem rok"
+      }
+    }
+  }
+}

@@ -81,3 +81,30 @@ def test_check_detects_drift(tmp_path: Path) -> None:
     edited = json.loads(english.read_text(encoding="utf-8")) | {"hand": "edit"}
     english.write_text(json.dumps(edited, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     assert builder.check(root) == [english]
+
+
+def _add_language(root: Path, lang: str, tree: dict[str, object]) -> None:
+    """One complete fragment for ``lang`` under strings/<lang>/."""
+    fragment = root / "strings" / lang / "config.json"
+    fragment.parent.mkdir(parents=True, exist_ok=True)
+    fragment.write_text(json.dumps(tree), encoding="utf-8")
+
+
+def test_incomplete_languages_names_every_missing_key(tmp_path: Path) -> None:
+    """--require-complete (WP-B.30): a language lacking an English key is named, key by key.
+
+    A fragment added in English alone must fail the release gate, not ship as
+    silent English text in a German UI; a language that carries every key passes.
+    """
+    root = _mini_repo(tmp_path, {"config": {"config": {"a": "Alpha", "b": "Beta"}}})
+    _add_language(root, "de", {"config": {"a": "Alpha-DE"}})  # "b" missing
+    _add_language(root, "nl", {"config": {"a": "Alpha-NL", "b": "Beta-NL"}})
+    _add_language(root, "cs", {"config": {"a": "Alpha-CS", "b": "Beta-CS"}})
+
+    incomplete = builder.incomplete_languages(root)
+
+    assert incomplete["de"] == ["config.b"]
+    assert "nl" not in incomplete
+
+    _add_language(root, "de", {"config": {"a": "Alpha-DE", "b": "Beta-DE"}})
+    assert builder.incomplete_languages(root) == {}

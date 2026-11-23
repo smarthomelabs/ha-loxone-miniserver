@@ -1,1 +1,20 @@
-{}
+{
+  "entity": {
+    "weather": {
+      "weather": {
+        "name": "Weer",
+        "state_attributes": {
+          "last_update": {
+            "name": "Laatste update"
+          },
+          "solar_radiation": {
+            "name": "Zonnestraling"
+          },
+          "weather_type": {
+            "name": "Weertype"
+          }
+        }
+      }
+    }
+  }
+}

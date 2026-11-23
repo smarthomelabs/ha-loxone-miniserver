@@ -1,1 +1,31 @@
-{}
+{
+  "entity": {
+    "binary_sensor": {
+      "cause_arc_fault": {
+        "name": "Oorzaak lichtboog"
+      },
+      "cause_smoke": {
+        "name": "Oorzaak rook"
+      },
+      "cause_temperature": {
+        "name": "Oorzaak temperatuur"
+      },
+      "cause_water": {
+        "name": "Oorzaak water"
+      },
+      "lock": {
+        "name": "Vergrendeling"
+      },
+      "presence": {
+        "name": "Aanwezigheid"
+      },
+      "smoke_alarm": {
+        "state_attributes": {
+          "alarm_cause": {
+            "name": "Alarmoorzaak"
+          }
+        }
+      }
+    }
+  }
+}

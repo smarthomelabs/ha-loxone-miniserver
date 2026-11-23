@@ -1,1 +1,13 @@
-{}
+{
+  "exceptions": {
+    "gate_position_unverified": {
+      "message": "Dieses Tor kann noch nicht zu einer Position gefahren werden: Der Positionsbefehl ist für Tore nicht bestätigt. Verwende Öffnen, Schließen oder Stop."
+    },
+    "quick_shade_unsupported": {
+      "message": "Schnellschattierung braucht eine Jalouse mit Lamellen; dieser Behang hat keine."
+    },
+    "sun_automation_unsupported": {
+      "message": "Dieser Behang hat keine Sonnenautomatik: Er ist in Loxone Config nicht als automatischer Beschattungsblock konfiguriert."
+    }
+  }
+}

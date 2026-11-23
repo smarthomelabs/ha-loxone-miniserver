@@ -1,1 +1,42 @@
-{}
+{
+  "entity": {
+    "climate": {
+      "room_controller": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "custom": "Benutzerdefiniert",
+              "schedule": "Zeitplan"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "building_protection_target_unverified": {
+      "message": "Die Objektschutztemperaturen können aus Home Assistant noch nicht geändert werden: Ihre Befehle sind auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; ändere sie in der Loxone App."
+    },
+    "custom_preset_read_only": {
+      "message": "„Custom“ ist eine Temperatur, die der Loxone-Zeitplan oder die App gesetzt hat; sie kann nicht gewählt werden. Wähle stattdessen einen Timer-Modus oder „Zeitplan“."
+    },
+    "economy_offset_unverified": {
+      "message": "Die Energiespartemperaturen können aus Home Assistant noch nicht geändert werden: Das Vorzeichen der Spar-Offsets ist auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; ändere sie in der Loxone App."
+    },
+    "heat_cool_write_unverified": {
+      "message": "Dieser Raumcontroller kann aus Home Assistant noch nicht auf „{mode}“ gesetzt werden: Welcher Betriebsart das entsprechen soll, ist auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; wähle es in der Loxone App oder verwende „auto“ oder „heat_cool“."
+    },
+    "legacy_room_controller_unverified": {
+      "message": "Dieser Raumcontroller (erste Generation) ist in Home Assistant schreibgeschützt: Seine Befehle sind auf einem Miniserver noch nicht bestätigt. Es wurde nichts gesendet."
+    },
+    "legacy_target_index_unknown": {
+      "message": "Der Raumcontroller hat noch nicht gemeldet, welche seiner Temperaturen aktiv ist, daher ist unklar, welche geändert werden soll. Es wurde nichts gesendet."
+    },
+    "mode_not_supported": {
+      "message": "Dieses Gerät kann nicht auf „{mode}“ gesetzt werden. Es wurde nichts gesendet."
+    },
+    "temperature_out_of_range": {
+      "message": "{temperature} liegt außerhalb des Bereichs dieses Geräts von {min_temp} bis {max_temp}. Es wurde nichts gesendet."
+    }
+  }
+}

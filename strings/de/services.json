@@ -1,1 +1,109 @@
-{}
+{
+  "exceptions": {
+    "ambiguous_target": {
+      "message": "Die uuid {uuid} gehört zu mehr als einem verbundenen Miniserver, daher ist unklar, welcher befohlen werden soll. Bestimme einen über das Feld Miniserver."
+    },
+    "command_value_invalid": {
+      "message": "Der Befehl ist kein wohlgeformter Befehlspfad: Verwende die Befehlswörter und Argumente so, wie die Loxone-Dokumente sie schreiben, ohne Leerzeichen oder Webadressen. Es wurde nichts gesendet."
+    },
+    "device_not_loxone": {
+      "message": "{device_id} adressiert kein Gerät des gewählten Loxone-Miniservers. Wähle ein Gerät oder eine Entität dieser Integration."
+    },
+    "entry_not_loaded": {
+      "message": "Der gewählte Miniserver ist gerade nicht eingerichtet, er kann daher nicht befohlen werden. Prüfe, ob sein Eintrag aktiviert und geladen ist, und versuche es erneut."
+    },
+    "one_target_only": {
+      "message": "Diese Aktion befiehlt eine Steuerung, aber es wurden mehrere angegeben. Nenne genau eine Entität oder ein Gerät. Es wurde nichts gesendet."
+    },
+    "secured_command_invalid_code": {
+      "message": "Der Miniserver hat das Visualisierungspasswort verworfen. Prüfe den Code und versuche es erneut."
+    },
+    "uuid_not_in_structure": {
+      "message": "{uuid} ist keine Steuerung des gewählten Miniservers, daher ist unklar, wohin der Befehl gehen würde. Es wurde nichts gesendet."
+    }
+  },
+  "issues": {
+    "legacy_field_device": {
+      "description": "Eine Automatisierung oder ein Skript rief eine Loxone-Miniserver-Aktion mit dem veralteten Feld `device` auf. Benenne es in `{new_field}` um; der alte Name funktioniert während des Kompatibilitätsfensters und wird mit ihm entfernt. Der Aufruf selbst ging weiterhin durch.",
+      "title": "Eine Loxone-Miniserver-Aktion verwendete einen veralteten Feldnamen"
+    }
+  },
+  "services": {
+    "disable_sun_automation": {
+      "description": "Schaltet die Sonnenautomatik der Jalouse aus. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "name": "Sonnenautomatik deaktivieren"
+    },
+    "enable_sun_automation": {
+      "description": "Schaltet die Sonnenautomatik der Jalouse ein. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "name": "Sonnenautomatik aktivieren"
+    },
+    "quick_shade": {
+      "description": "Fährt die Jalouse einmal in ihre Schattenposition, nur Jalusen mit Lamellen. Ein benannter Behang, der das nicht kann, wird mit einer Fehlermeldung abgelehnt, die den Grund nennt; Behänge, die nur mit einem Bereich, einem Gerät oder 'all' kamen, werden stillschweigend übersprungen.",
+      "name": "Schnellschattierung"
+    },
+    "send_command": {
+      "description": "Sendet einen Roh-Befehlspfad an eine Steuerung des Miniservers und wartet auf die Antwort. Der Notausgang für eine Steuerung, die diese Integration nicht abbildet: Das Ziel muss eine Steuerung des gewählten Miniservers sein, und der Befehl wird vor dem Senden geprüft. Der zurückgegebene Code ist die Quittung des Miniservers für die Anfrage, kein Beweis, dass der Befehl existiert oder gewirkt hat — Zustände folgen nur dem, was der Miniserver meldet. Nur Administratoren.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Welcher Miniserver befohlen wird. Optional, wenn das Ziel ein Gerät oder eine Entität dieser Integration ist; benennt den Eintrag, wenn eine uuid auf mehr als einem Miniserver existiert.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Veraltete Schreibweise, während der Veraltensfrist beibehalten; das alte Feld device nannte eine Entität der alten Integration, daher wird hier eine Entitäts-ID akzeptiert. Seine Nutzung erzeugt eine Reparaturmeldung, die auf entity_id verweist.",
+          "name": "Gerät (veraltetes Feld)"
+        },
+        "device_id": {
+          "description": "Ein Loxone-Miniserver-Gerät; der Befehl geht an die dahinterliegende Steuerung.",
+          "name": "Gerät"
+        },
+        "entity_id": {
+          "description": "Eine Entität dieser Integration; der Befehl geht an die dahinterliegende Steuerung.",
+          "name": "Entität"
+        },
+        "uuid": {
+          "description": "Die uuid der Steuerung (oder ihre Befehls-uuid) genau so, wie die Strukturdatei sie schreibt. Sie muss zum gewählten Miniserver gehören; eine unbekannte uuid wird abgelehnt und nichts gesendet.",
+          "name": "uuid der Steuerung"
+        },
+        "value": {
+          "description": "Der zu sendende Befehlspfad, zum Beispiel manualPosition/50. Pfadsegmente müssen wohlgeformt sein, Leerzeichen und Anmeldematerial werden abgelehnt, und ein numerisches Argument muss parsebar sein.",
+          "name": "Befehl"
+        }
+      },
+      "name": "Befehl senden"
+    },
+    "send_secured_command": {
+      "description": "Sendet einen Roh-Befehlspfad an eine Steuerung, die das Projekt mit dem Visualisierungspasswort sichert, und wartet auf die Antwort. Diese Integration protokolliert, gibt das Passwort nie zurück und speichert es nie: Es reitet nur auf der gesicherten Anfrage und erscheint in keinem Attribut und keinem Fehlertext, den diese Integration schreibt. Ein abgelehntes Passwort wird als falscher Code gemeldet. Der zurückgegebene Code ist eine Quittung, kein Beweis einer Wirkung. Nur Administratoren.",
+      "fields": {
+        "code": {
+          "description": "Das Visualisierungspasswort des Miniservers für diese Steuerung. Diese Integration protokolliert, gibt es nie zurück und speichert es nie. Home Assistant selbst ist weniger leise: ein fehlgeschlagener, ungeprüfter Aufruf wird mit seinen Daten debug-protokolliert, und jeder angenommene Aufruf mit seinen Daten auf den Ereignisbus gefeuert — verwende eine !secret-Referenz. Der Recorder kann nur alle Aktionsaufrufe auf einmal auslassen (den Ereignistyp call_service ausschließen); Automations-Traces behalten den Aufruf in jedem Fall.",
+          "name": "Visualisierungspasswort"
+        },
+        "config_entry_id": {
+          "description": "Welcher Miniserver befohlen wird. Optional, wenn das Ziel ein Gerät oder eine Entität dieser Integration ist; benennt den Eintrag, wenn eine uuid auf mehr als einem Miniserver existiert.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Veraltete Schreibweise, während der Veraltensfrist beibehalten; das alte Feld device nannte eine Entität der alten Integration, daher wird hier eine Entitäts-ID akzeptiert. Seine Nutzung erzeugt eine Reparaturmeldung, die auf entity_id verweist.",
+          "name": "Gerät (veraltetes Feld)"
+        },
+        "device_id": {
+          "description": "Ein Loxone-Miniserver-Gerät; der Befehl geht an die dahinterliegende Steuerung.",
+          "name": "Gerät"
+        },
+        "entity_id": {
+          "description": "Eine Entität dieser Integration; der Befehl geht an die dahinterliegende Steuerung.",
+          "name": "Entität"
+        },
+        "uuid": {
+          "description": "Die uuid der Steuerung (oder ihre Befehls-uuid) genau so, wie die Strukturdatei sie schreibt. Sie muss zum gewählten Miniserver gehören; eine unbekannte uuid wird abgelehnt und nichts gesendet.",
+          "name": "uuid der Steuerung"
+        },
+        "value": {
+          "description": "Der zu sendende Befehlspfad. Pfadsegmente müssen wohlgeformt sein, Leerzeichen und Anmeldematerial werden abgelehnt, und ein numerisches Argument muss parsebar sein.",
+          "name": "Befehl"
+        }
+      },
+      "name": "Gesicherten Befehl senden"
+    }
+  }
+}

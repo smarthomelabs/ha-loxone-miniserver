@@ -1,1 +1,195 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "absence_maximum": {
+        "name": "Afwezigheid maximum"
+      },
+      "absence_minimum": {
+        "name": "Afwezigheid minimum"
+      },
+      "air_quality": {
+        "name": "Luchtkwaliteit"
+      },
+      "air_quality_limit": {
+        "name": "Luchtkwaliteitengrens"
+      },
+      "airflow_mode": {
+        "name": "Luchtstroommodus"
+      },
+      "closed_count": {
+        "name": "Gesloten"
+      },
+      "code_date": {
+        "name": "Codes laatst gewijzigd"
+      },
+      "comfort_temperature": {
+        "name": "Comforttemperatuur"
+      },
+      "comfort_temperature_cool": {
+        "name": "Comforttemperatuur (koelen)"
+      },
+      "device_state": {
+        "name": "Apparaattoestand",
+        "state": {
+          "offline": "Offline",
+          "online": "Online"
+        },
+        "state_attributes": {
+          "flags": {
+            "name": "Vlaggen",
+            "state": {
+              "dummy": "Dummy",
+              "nfc_unavailable": "NFC niet beschikbaar"
+            }
+          }
+        }
+      },
+      "firmware_version": {
+        "name": "Firmwareversie"
+      },
+      "frost_protection": {
+        "name": "Vorstbescherming"
+      },
+      "history_date": {
+        "name": "Laatste toegang"
+      },
+      "humidity": {
+        "name": "Luchtvochtigheid"
+      },
+      "humidity_limit": {
+        "name": "Vochtigheidsgrens"
+      },
+      "illuminance": {
+        "name": "Verlichtingssterkte"
+      },
+      "indoor_temperature": {
+        "name": "Binnentemperatuur"
+      },
+      "last_state_message": {
+        "name": "Laatste statusmelding"
+      },
+      "locked_count": {
+        "name": "Vergrendeld"
+      },
+      "messages_in": {
+        "name": "Binnenkomende berichten"
+      },
+      "messages_out": {
+        "name": "Uitgaande berichten"
+      },
+      "noise": {
+        "name": "Geraas"
+      },
+      "notification": {
+        "name": "Melding"
+      },
+      "offline_count": {
+        "name": "Offline"
+      },
+      "open_count": {
+        "name": "Open"
+      },
+      "outdoor_temperature": {
+        "name": "Buitentemperatuur"
+      },
+      "override_end": {
+        "name": "Einde oversturing"
+      },
+      "override_reason": {
+        "name": "Reden oversturing",
+        "state": {
+          "comfort_override": "Comfortoversturing",
+          "cooling_forbidden": "Koelen verboden",
+          "device_offline": "Apparaat offline",
+          "different_from_central": "Modus wijkt af van de centrale",
+          "different_mode": "Andere modus",
+          "eco_override": "Eco-oversturing",
+          "eco_plus_override": "Eco+-oversturing",
+          "heating_forbidden": "Verwarmen verboden",
+          "load_shedding": "Lastafwerving",
+          "locked": "Vergrendeld",
+          "low_request": "Lage aanvraag",
+          "manual": "Handmatig",
+          "no_cooling": "Geen koeling beschikbaar",
+          "no_heating": "Geen verwarming beschikbaar",
+          "none": "Geen",
+          "overridden_by_source": "Vraag van de bron",
+          "pause_timer": "Pauzetijdregeling",
+          "prepare_cool": "Voorbereiden koelen",
+          "prepare_heat": "Voorbereiden verwarmen",
+          "presence_comfort": "Aanwezig: comfort",
+          "window_eco": "Raam open: eco+"
+        }
+      },
+      "presence_maximum": {
+        "name": "Aanwezigheid maximum"
+      },
+      "presence_minimum": {
+        "name": "Aanwezigheid minimum"
+      },
+      "service_message": {
+        "name": "Servicemelding",
+        "state": {
+          "error": "Fout",
+          "info": "Info",
+          "ok": "OK",
+          "warning": "Waarschuwing"
+        }
+      },
+      "system_status": {
+        "name": "Systeemstatus",
+        "state": {
+          "critical": "Kritiek",
+          "error": "Fout",
+          "info": "Info",
+          "warning": "Waarschuwing"
+        },
+        "state_attributes": {
+          "critical": {
+            "name": "Kritiek"
+          },
+          "error": {
+            "name": "Fouten"
+          },
+          "info": {
+            "name": "Info"
+          },
+          "warning": {
+            "name": "Waarschuwingen"
+          }
+        }
+      },
+      "target_temperature": {
+        "name": "Doeltemperatuur"
+      },
+      "tilted_count": {
+        "name": "Gekanteld"
+      },
+      "unlocked_count": {
+        "name": "Ontgrendeld"
+      },
+      "ventilation_reason": {
+        "name": "Ventilatiereden",
+        "state": {
+          "basic": "Basisventilatie",
+          "exhaust": "Afuigen",
+          "fall_asleep": "Inslapen",
+          "frost_protection": "Vorstbescherming",
+          "increased": "Verhoogde ventilatie",
+          "manual": "Handmatig",
+          "stop": "Stop",
+          "turbo": "Turbo",
+          "window_open": "Raam open"
+        }
+      },
+      "window_position": {
+        "name": "Positie",
+        "state": {
+          "closed": "Gesloten",
+          "open": "Open",
+          "tilted": "Gekanteld"
+        }
+      }
+    }
+  }
+}

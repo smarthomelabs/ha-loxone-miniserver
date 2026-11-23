@@ -1,1 +1,23 @@
-{}
+{
+  "entity": {
+    "switch": {
+      "comfort_override": {
+        "name": "Komfort-Übersteuerung"
+      },
+      "mute": {
+        "name": "Stummschalten"
+      },
+      "presence_detection": {
+        "name": "Anwesenheit"
+      },
+      "presence_simulation": {
+        "name": "Anwesenheit"
+      }
+    }
+  },
+  "exceptions": {
+    "timed_switch_kind_unknown": {
+      "message": "Dieser Zeitschalter veröffentlicht „{detail}“ nicht, daher ist unklar, ob er ein Treppenhauslicht oder ein Komfortschalter ist. Es wurde nichts gesendet: Bei einem Komfortschalter schaltet der Treppenhaus-Befehl das Licht aus."
+    }
+  }
+}

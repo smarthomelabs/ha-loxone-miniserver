@@ -1,1 +1,34 @@
-{}
+{
+  "exceptions": {
+    "command_argument_invalid": {
+      "message": "De Miniserver kan deze waarde voor de aansturing niet aannemen. Controleer de waarde en probeer het opnieuw."
+    },
+    "command_failed": {
+      "message": "De Miniserver weigerde de opdracht. Controleer de aansturing in Loxone Config en probeer het opnieuw."
+    },
+    "command_timeout": {
+      "message": "De Miniserver beantwoordde de opdracht niet op tijd. Controleer de verbinding met de Miniserver en probeer het opnieuw."
+    },
+    "control_locked": {
+      "message": "De aansturing is vergrendeld en neemt geen opdrachten aan. Ontgrendel haar in de Loxone-app of in het programma Loxone Config en probeer het opnieuw."
+    },
+    "control_locked_by_logic": {
+      "message": "De aansturing is vergrendeld door het programma in Loxone Config en neemt geen opdrachten aan (reden: {reason}). De vergrendeling wordt opgeheven door de logica van dat programma."
+    },
+    "control_locked_by_visualisation": {
+      "message": "De aansturing is vergrendeld in de Loxone-visualisatie en neemt geen opdrachten aan (reden: {reason}). Ontgrendel haar in de Loxone-app en probeer het opnieuw."
+    },
+    "control_read_only": {
+      "message": "De aansturing is alleen-lezen voor deze gebruiker. Sta opdrachten ervoor toe in Loxone Config en probeer het opnieuw."
+    },
+    "not_connected": {
+      "message": "Home Assistant is niet verbonden met de Miniserver. Wacht tot de verbinding terugkeert en probeer het opnieuw."
+    },
+    "secured_code_required": {
+      "message": "De aansturing is beveiligd met een visualisatiewachtwoord. Voer de code in om deze opdracht te sturen."
+    },
+    "secured_code_wrong": {
+      "message": "De Miniserver weigerde het visualisatiewachtwoord. Voer de juiste code in en probeer het opnieuw."
+    }
+  }
+}

@@ -1,1 +1,36 @@
-{}
+{
+  "issues": {
+    "certificate_expired": {
+      "description": "Der Miniserver meldet, dass sein HTTPS-Zertifikat abgelaufen ist. Verschlüsselte Verbindungen funktionieren nur weiter, solange Clients das Zertifikat akzeptieren.\n\nErneuere das Zertifikat in Loxone Config.\n\nEintrag: `{entry_id}`",
+      "title": "Das HTTPS-Zertifikat des Miniservers ist abgelaufen ({entry_id})"
+    },
+    "event_slots_exhausted": {
+      "description": "Der Miniserver hat die Ereignisverbindung geschlossen, weil alle seine Ereignisplätze belegt sind — er bedient höchstens 31 Visualisierungs-Clients. Diese Integration erhält keine Zustandsaktualisierungen, bis ein Platz frei wird; sie verbindet sich von selbst neu.\n\nSchließe Visualisierungs-Clients, die nicht mehr gebraucht werden.\n\nEintrag: `{entry_id}`",
+      "title": "Kein Ereignisplatz frei auf dem Miniserver ({entry_id})"
+    },
+    "firmware_unsupported": {
+      "description": "Dieser Miniserver verweigert Verbindungen, weil seine Firmware unter dem unterstützten Minimum von 10.2 liegt. Aktualisiere sie mit Loxone Config und lade diesen Integrations-Eintrag neu.\n\nEintrag: `{entry_id}`",
+      "title": "Die Miniserver-Firmware ist zu alt ({entry_id})"
+    },
+    "message_center_entry": {
+      "description": "Der Miniserver meldet einen offenen Message-Center-Eintrag der Schweregrade Fehler oder kritisch:\n\n`{message_uuid}`\n\nBehebe ihn im Message Center von Loxone Config oder der Loxone App — der zugehörige Sensor zeigt die Zählstände, und diese Meldung verschwindet, wenn der Eintrag nicht mehr als offen erscheint.\n\nEintrag: `{entry_id}`",
+      "title": "Message-Center-Eintrag auf dem Miniserver ({entry_id})"
+    },
+    "weak_password": {
+      "description": "Der Miniserver hat das Passwort, mit dem sich diese Integration anmeldet, als unsicher markiert (`unsecurePass` in den Token-Daten).\n\nWähle **Einreichen**, um sich neu anzumelden: Setze zuerst ein besseres Passwort für diesen Benutzer in Loxone Config und gib es dann im Neu-Anmelde-Formular ein.\n\nEintrag: `{entry_id}`",
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "Dieser Eintrag existiert nicht mehr, es gibt also nichts neu anzumelden.",
+          "reauth_started": "Das Neu-Anmelde-Formular ist offen — gib dort das neue Passwort ein."
+        },
+        "step": {
+          "init": {
+            "description": "Setze zuerst ein besseres Passwort für diesen Benutzer in Loxone Config. Einreichen öffnet das Neu-Anmelde-Formular des Eintrags `{entry_id}`, in dem du es eingibst.",
+            "title": "Mit einem sicheren Passwort neu anmelden"
+          }
+        }
+      },
+      "title": "Das Miniserver-Passwort gilt als unsicher ({entry_id})"
+    }
+  }
+}

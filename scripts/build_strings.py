@@ -16,6 +16,11 @@ English (WP-B.30 completes de/nl/cs).
 Fails when one key path is defined in two fragments: an accidental shadow is
 worse than a merge conflict. ``--check`` regenerates in memory and exits 1
 when any generated file on disk differs (CI and the prek hook run it).
+
+``--require-complete`` (with ``--check``) additionally exits 1 when a
+non-English language lacks any key of the English merge: the release gate
+(WP-B.30) ships ``de``, ``nl`` and ``cs`` complete, and CI runs the flag from
+now on so a fragment added in English alone fails the build.
 """
 
 from __future__ import annotations
@@ -142,10 +147,41 @@ def check(root: Path) -> list[Path]:
     return stale
 
 
+def _leaf_paths(tree: dict[str, Any], path: tuple[str, ...] = ()) -> set[str]:
+    """Every leaf key path of a merged tree, dotted."""
+    leaves: set[str] = set()
+    for key, value in tree.items():
+        where = (*path, key)
+        if isinstance(value, dict):
+            leaves |= _leaf_paths(value, where)
+        else:
+            leaves.add(".".join(where))
+    return leaves
+
+
+def incomplete_languages(root: Path) -> dict[str, list[str]]:
+    """Key paths of the English merge that a non-English language lacks (WP-B.30)."""
+    strings_dir = root / "strings"
+    english = _leaf_paths(merge_fragments(_load_fragments(strings_dir / "en")))
+    missing: dict[str, list[str]] = {}
+    for lang in LANGUAGES:
+        if lang == "en":
+            continue
+        language_keys = _leaf_paths(merge_fragments(_load_fragments(strings_dir / lang)))
+        if gaps := sorted(english - language_keys):
+            missing[lang] = gaps
+    return missing
+
+
 def main() -> int:
     """Run the build (default) or the drift check (``--check``)."""
     parser = argparse.ArgumentParser(description=__doc__ or None)
     parser.add_argument("--check", action="store_true", help="fail (exit 1) when a generated file drifts")
+    parser.add_argument(
+        "--require-complete",
+        action="store_true",
+        help="with --check, also fail when a non-English language lacks an English key",
+    )
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="repository root holding strings/ and icons/")
     args = parser.parse_args()
     try:
@@ -156,6 +192,15 @@ def main() -> int:
             if stale:
                 print("run `uv run python scripts/build_strings.py` and commit the result")
                 return 1
+            if args.require_complete:
+                incomplete = incomplete_languages(args.root)
+                for lang, gaps in incomplete.items():
+                    for key in gaps:
+                        print(f"{lang} lacks: {key}")
+                if incomplete:
+                    total = sum(len(gaps) for gaps in incomplete.values())
+                    print(f"{total} key(s) missing in {', '.join(sorted(incomplete))}")
+                    return 1
             print("generated translations and icons are up to date")
             return 0
         changed = generate(args.root)

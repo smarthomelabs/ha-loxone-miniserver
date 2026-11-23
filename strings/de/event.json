@@ -1,1 +1,113 @@
-{}
+{
+  "entity": {
+    "event": {
+      "access": {
+        "name": "Zutritt",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access": "Zutritt",
+              "access_denied": "Zutritt verweigert",
+              "access_first_factor": "Erster Faktor akzeptiert",
+              "access_granted": "Zutritt gewährt"
+            }
+          },
+          "user": {
+            "name": "Benutzer"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "cleared": "Aufgehoben"
+            }
+          },
+          "level": {
+            "name": "Stufe",
+            "state": {
+              "1": "Stumm",
+              "2": "Akustisch",
+              "3": "Optisch",
+              "4": "Intern",
+              "5": "Extern",
+              "6": "Aufschaltung"
+            }
+          }
+        }
+      },
+      "doorbell": {
+        "name": "Türklingel",
+        "state_attributes": {
+          "device_state": {
+            "name": "Gerätezustand",
+            "state": {
+              "initializing": "Initialisierung",
+              "ok": "OK",
+              "rebooting": "Neustart",
+              "unknown": "Unbekannt"
+            }
+          },
+          "event_type": {
+            "state": {
+              "ring": "Klingeln"
+            }
+          }
+        }
+      },
+      "entries": {
+        "name": "Einträge",
+        "state_attributes": {
+          "entry": {
+            "name": "Eintrag"
+          },
+          "event_type": {
+            "state": {
+              "entry": "Eintrag"
+            }
+          }
+        }
+      },
+      "notifications": {
+        "name": "Benachrichtigungen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "notification": "Benachrichtigung"
+            }
+          },
+          "level": {
+            "name": "Stufe",
+            "state": {
+              "1": "Info",
+              "2": "Fehler",
+              "3": "Systemfehler"
+            }
+          },
+          "message": {
+            "name": "Meldung"
+          },
+          "title": {
+            "name": "Titel"
+          },
+          "uuid": {
+            "name": "Steuerung"
+          }
+        }
+      },
+      "press": {
+        "name": "Drücken",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Drücken"
+            }
+          }
+        }
+      }
+    }
+  }
+}

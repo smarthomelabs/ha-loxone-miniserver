@@ -231,9 +231,14 @@ async def test_abort_reason_resolves(hass: HomeAssistant) -> None:
 
 
 def test_generated_files_are_current() -> None:
-    """``build_strings --check`` is clean (translations/icons not hand-edited)."""
+    """``build_strings --check --require-complete`` is clean (WP-B.30 release gate).
+
+    Translations and icons are generated, not hand-edited, and every
+    non-English language ships every English key - a fragment added in
+    English alone fails here, the same gate CI's translations step runs.
+    """
     proc = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "build_strings.py"), "--check"],
+        [sys.executable, str(REPO_ROOT / "scripts" / "build_strings.py"), "--check", "--require-complete"],
         capture_output=True,
         text=True,
         check=False,

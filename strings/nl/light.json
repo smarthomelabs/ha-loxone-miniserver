@@ -1,1 +1,7 @@
-{}
+{
+  "exceptions": {
+    "effect_unknown": {
+      "message": "De lichtregelaar heeft geen stemming genaamd „{effect}“. Kies een van de effecten die het licht toont."
+    }
+  }
+}

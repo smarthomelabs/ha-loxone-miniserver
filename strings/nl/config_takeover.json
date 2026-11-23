@@ -1,0 +1,49 @@
+{
+  "config": {
+    "abort": {
+      "legacy_entry_loaded_elsewhere": "Deze oude Loxone-configuratie staat al geregistreerd als overgenomen door een andere Loxone Miniserver-instelling. Er is niets gewijzigd.",
+      "legacy_entry_missing": "Er is geen oude Loxone-configuratie om over te nemen: die werd verwijderd terwijl dit venster open was, of het verzoek noemde geen opgeslagen configuratie. Er is niets gewijzigd.",
+      "takeover_merged": "De overname is geregistreerd op de Loxone Miniserver-instelling die deze Miniserver al bezit, en Home Assistant is verzocht die instelling opnieuw te laden; de oude configuratie is uitgeschakeld, niet verwijderd. Er is geen tweede instelling aangemaakt."
+    },
+    "error": {
+      "different_miniserver": "{host} antwoordde als een andere Miniserver dan waar de oude configuratie voor was. Verbeter het adres of kies een andere configuratie; er is niets overgenomen.",
+      "password_required": "Je hebt het adres gewijzigd, typ het wachtwoord opnieuw: het wachtwoord dat de oude configuratie opsloeg, wordt nooit naar een door jou getypt adres gestuurd."
+    },
+    "step": {
+      "takeover_confirm": {
+        "description": "Home Assistant heeft zich met de opgeslagen aanmeldgegevens aangemeld op {host} om ze te bevestigen en maakt nu een nieuwe Loxone Miniserver-instelling aan. De oude configuratie ({variant}) wordt uitgeschakeld, niet verwijderd; haar {entities} entiteiten op {devices} apparaten blijven zolang geregistreerd. Het oude sessietoken wordt nooit gekopieerd. Automatiseringen, scripts en dashboards die loxone-services aanroepen, loxone-events ontvangen of apparaattriggers van de oude apparaten gebruiken, moeten mogelijk worden aangepast. Bevindingen van de automatiserings- en scriptcontrole (droge run): {findings}.",
+        "title": "{title} overnemen"
+      },
+      "takeover_credentials": {
+        "data": {
+          "host": "Host",
+          "password": "Wachtwoord",
+          "port": "Poort",
+          "username": "Gebruikersnaam"
+        },
+        "data_description": {
+          "host": "Alleen zichtbaar als de Miniserver niet bereikbaar was: het adres dat de nieuwe instelling moet gebruiken.",
+          "password": "Het wachtwoord van die Miniserver-gebruiker. Laat leeg om het tot nu toe gebruikte wachtwoord te behouden: wat de oude configuratie opsloeg, tenzij je het in dit venster hebt vervangen. Na een wijziging van het adres moet het opnieuw worden getypt - het opgeslagen wachtwoord wordt nooit naar een door jou getypt adres gestuurd.",
+          "port": "Alleen zichtbaar als de Miniserver niet bereikbaar was: de poort die de nieuwe instelling moet gebruiken.",
+          "username": "Een in Loxone Config voor Home Assistant aangemaakte Miniserver-gebruiker. Gebruikersnamen zijn hoofdlettergevoelig: een verkeerd geschreven naam wordt geweigerd zoals een verkeerd wachtwoord."
+        },
+        "description": "Home Assistant kon de instellingen die de oude configuratie ({title}) voor {host} opsloeg niet gebruiken: dat adres was niet bereikbaar of de Miniserver weigerde de aanmelding - de fout hierboven zegt welke. Bevestig of verbeter de waarden hieronder. Het wachtwoordveld begint leeg en toont nooit het opgeslagen wachtwoord; leeg laten behoudt het tot nu toe gebruikte wachtwoord, maar na een wijziging van het adres moet het wachtwoord opnieuw worden getypt.",
+        "title": "Aanmeldgegevens controleren"
+      },
+      "takeover_merge": {
+        "description": "Een Loxone Miniserver-instelling voor deze Miniserver bestaat al: {entry_title}. Doorgaan maakt geen tweede instelling: het registreert deze overname op die instelling, schakelt de oude configuratie uit ({variant} op {host}, {entities} entiteiten op {devices} apparaten) zonder haar te verwijderen, en herlaadt de instelling. Het oude sessietoken wordt nooit gekopieerd. Automatiseringen, scripts en dashboards die loxone-services aanroepen, loxone-events ontvangen of apparaattriggers van de oude apparaten gebruiken, moeten mogelijk worden aangepast. Bevindingen van de automatiserings- en scriptcontrole (droge run): {findings}.",
+        "title": "Samenvoegen met de bestaande instelling"
+      },
+      "takeover_select": {
+        "data": {
+          "legacy_entry": "Bestaande configuratie"
+        },
+        "data_description": {
+          "legacy_entry": "Elke keuze toont de opgeslagen titel, het adres en de distributie die de configuratie schreef. Eén die een andere instelling al heeft overgenomen, zegt dat op haar label: die kiezen beëindigt dit venster zonder wijzigingen."
+        },
+        "description": "Kies de bestaande Loxone-configuratie om over te nemen. Home Assistant leest het adres, de gebruikersnaam en het wachtwoord dat de oude integratie opslaat; het kopieert nooit het oude sessietoken.",
+        "title": "Bestaande Loxone-configuratie overnemen"
+      }
+    }
+  }
+}

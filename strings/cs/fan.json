@@ -1,1 +1,26 @@
-{}
+{
+  "entity": {
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "automatic": "Automatický"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ventilation_mode_not_listed": {
+      "message": "Ventilace hlásí režim proudění {mode}, který není ani jedním z jejích nastavených režimů. Nic se neposlalo: přesazení rychlosti musí zachovat aktuální režim proudění."
+    },
+    "ventilation_mode_unknown": {
+      "message": "Ventilace zatím neoznámila svůj aktuální režim proudění. Nic se neposlalo: přesazení rychlosti musí zachovat aktuální režim proudění, zkuste to tedy znovu, až bude režim znám."
+    },
+    "ventilation_profile_incomplete": {
+      "message": "Ventilační profil „{profile}“ nemá ve svých nastaveních Loxone Config použitelné „{detail}“, nelze jej tedy z Home Assistant spustit. Nic se neposlalo."
+    }
+  }
+}

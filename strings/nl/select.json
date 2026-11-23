@@ -1,1 +1,25 @@
-{}
+{
+  "entity": {
+    "select": {
+      "scene": {
+        "name": "Scène"
+      },
+      "sun_automation": {
+        "name": "Zonautomatisering",
+        "state": {
+          "auto": "Auto",
+          "off": "Uit",
+          "shade": "Schaduwen"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "option_not_available": {
+      "message": "„{option}“ is geen van de opties die deze aansturing meldt. Er is niets gestuurd."
+    },
+    "scene_selection_read_only": {
+      "message": "De scènelijst van „{control}“ wordt vooralsnog alleen getoond, maar een scène kiezen wordt nog niet ondersteund: een live-controle moet bevestigen hoe een scènelicht de opdracht aanvaardt. Er is niets gestuurd."
+    }
+  }
+}

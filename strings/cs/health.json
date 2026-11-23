@@ -1,1 +1,84 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "auth_errors": {
+        "name": "Chyby ověření"
+      },
+      "boot_area_errors": {
+        "name": "Chyby boot oblasti"
+      },
+      "carrier_errors": {
+        "name": "Chyby nosiče"
+      },
+      "crashed_pico_c": {
+        "name": "Pád PicoC"
+      },
+      "filesystem_errors": {
+        "name": "Chyby souborového systému"
+      },
+      "lan": {
+        "name": "LAN"
+      },
+      "last_time_changed": {
+        "name": "Poslední změna času"
+      },
+      "link": {
+        "name": "Spojení"
+      },
+      "mail_errors": {
+        "name": "Chyby e-mailu"
+      },
+      "max_heap": {
+        "name": "Maximální halda"
+      },
+      "missing_file_errors": {
+        "name": "Chyby chybějícího souboru"
+      },
+      "ntp_errors": {
+        "name": "Chyby NTP"
+      },
+      "protocol_errors": {
+        "name": "Chyby protokolu"
+      },
+      "rd_perf": {
+        "name": "Rychlost čtení"
+      },
+      "reboot_reason": {
+        "name": "Důvod restartu"
+      },
+      "resolv_errors": {
+        "name": "Chyby rozlišení DNS"
+      },
+      "sd_errors": {
+        "name": "Chyby SD"
+      },
+      "sd_locks": {
+        "name": "Zámky SD"
+      },
+      "sd_usage": {
+        "name": "Využití SD karty"
+      },
+      "sia_errors": {
+        "name": "Chyby SIA"
+      },
+      "socket_errors": {
+        "name": "Chyby soketů"
+      },
+      "suspicious": {
+        "name": "Podezřelé události"
+      },
+      "too_less_memory_errors": {
+        "name": "Chyby nedostatu paměti"
+      },
+      "watchdog_warnings": {
+        "name": "Varování hlídače"
+      },
+      "weather_errors": {
+        "name": "Chyby počasí"
+      },
+      "wr_perf": {
+        "name": "Rychlost zápisu"
+      }
+    }
+  }
+}

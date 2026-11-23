@@ -1,1 +1,13 @@
-{}
+{
+  "exceptions": {
+    "gate_position_unverified": {
+      "message": "Tato vrata zatím nelze přesunout na pozici: příkaz pozice není u vrat potvrzen. Použijte otevřít, zavřít nebo stop."
+    },
+    "quick_shade_unsupported": {
+      "message": "Rychlý stín potřebuje žaluzie s lamelami; tento clonící prvek žádné nemá."
+    },
+    "sun_automation_unsupported": {
+      "message": "Tento clonící prvek nemá automatizaci slunce: není v Loxone Config nastaven jako automatický stínící blok."
+    }
+  }
+}

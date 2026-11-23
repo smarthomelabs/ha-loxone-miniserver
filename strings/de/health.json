@@ -1,1 +1,84 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "auth_errors": {
+        "name": "Authentifizierungsfehler"
+      },
+      "boot_area_errors": {
+        "name": "Bootbereich-Fehler"
+      },
+      "carrier_errors": {
+        "name": "Träger-Fehler"
+      },
+      "crashed_pico_c": {
+        "name": "Abgestürztes PicoC"
+      },
+      "filesystem_errors": {
+        "name": "Dateisystemfehler"
+      },
+      "lan": {
+        "name": "LAN"
+      },
+      "last_time_changed": {
+        "name": "Letzte Zeitänderung"
+      },
+      "link": {
+        "name": "Link"
+      },
+      "mail_errors": {
+        "name": "E-Mail-Fehler"
+      },
+      "max_heap": {
+        "name": "Maximaler Heap"
+      },
+      "missing_file_errors": {
+        "name": "Datei-fehlt-Fehler"
+      },
+      "ntp_errors": {
+        "name": "NTP-Fehler"
+      },
+      "protocol_errors": {
+        "name": "Protokollfehler"
+      },
+      "rd_perf": {
+        "name": "Lesepuffer"
+      },
+      "reboot_reason": {
+        "name": "Neustartgrund"
+      },
+      "resolv_errors": {
+        "name": "DNS-Auflösungsfehler"
+      },
+      "sd_errors": {
+        "name": "SD-Fehler"
+      },
+      "sd_locks": {
+        "name": "SD-Sperren"
+      },
+      "sd_usage": {
+        "name": "SD-Karten-Nutzung"
+      },
+      "sia_errors": {
+        "name": "SIA-Fehler"
+      },
+      "socket_errors": {
+        "name": "Socket-Fehler"
+      },
+      "suspicious": {
+        "name": "Verdächtige Ereignisse"
+      },
+      "too_less_memory_errors": {
+        "name": "Speicherknappheit-Fehler"
+      },
+      "watchdog_warnings": {
+        "name": "Watchdog-Warnungen"
+      },
+      "weather_errors": {
+        "name": "Wetterfehler"
+      },
+      "wr_perf": {
+        "name": "Schreibpuffer"
+      }
+    }
+  }
+}

@@ -1,1 +1,26 @@
-{}
+{
+  "entity": {
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "automatic": "Automatisch"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ventilation_mode_not_listed": {
+      "message": "De ventilatie meldt luchtstroommodus {mode}, die geen van haar geconfigureerde modi is. Er is niets gestuurd: een standoversturing moet de huidige luchtstroommodus behouden."
+    },
+    "ventilation_mode_unknown": {
+      "message": "De ventilatie heeft haar huidige luchtstroommodus nog niet gemeld. Er is niets gestuurd: een standoversturing moet de huidige luchtstroommodus behouden, probeer het opnieuw zodra de modus bekend is."
+    },
+    "ventilation_profile_incomplete": {
+      "message": "Het ventilatieprofiel „{profile}“ heeft in zijn Loxone-Config-instellingen geen bruikbaar „{detail}“, het kan daarom niet vanuit Home Assistant worden gestart. Er is niets gestuurd."
+    }
+  }
+}
