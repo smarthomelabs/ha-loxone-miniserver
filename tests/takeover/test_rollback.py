@@ -331,6 +331,108 @@ async def test_rollback_resumes_after_a_stop_halfway(  # noqa: PLR0913 - the fix
     await flush_registry_cleanup(hass)
 
 
+def _renamed_target(snapshot: Snapshot, registry: er.EntityRegistry, entry_id: str) -> str:
+    """The first snapshot entity the takeover really moved, or ``""`` when the snapshot moved none."""
+    for stored in snapshot["entities"]:
+        entity_id = str(stored["entity_id"])
+        live = registry.async_get(entity_id)
+        if live is not None and live.config_entry_id == entry_id:
+            return entity_id
+    return ""
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_rollback_finds_a_renamed_record_and_restores_its_snapshot_entity_id(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The owner renames a moved entity after the takeover: the rollback still finds it and gives the old id back.
+
+    Renaming entity ids after a takeover is normal owner behaviour, and the
+    review even invites edits. A lookup by the snapshot's ``entity_id`` would
+    miss the renamed record and step 6 would then delete it together with the
+    entry - registry id, customisations and the entity id the history hangs on
+    all gone (WP-C.4 review r2, finding H1). The rollback resolves the live
+    record by the snapshot's registry ``id`` (fallback: the unique id under
+    this domain), moves it back and restores the snapshot's entity id, so the
+    same registry record answers under the legacy entry with the id it had
+    before the takeover.
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    registry = er.async_get(hass)
+    snapshot_eid = _renamed_target(snapshot, registry, entry.entry_id)
+    assert snapshot_eid  # the fixture house moved at least one entity
+    renamed = f"{snapshot_eid.split('.', 1)[0]}.owner_renamed_after_takeover"
+    registry.async_update_entity(snapshot_eid, new_entity_id=renamed)
+    renamed_record = er.async_get(hass).async_get(renamed)
+    assert renamed_record is not None
+    registry_id = renamed_record.id
+
+    result = await _drive_rollback(hass, hass_client, entry)
+    await hass.async_block_till_done()
+
+    assert result["type"] == "create_entry"
+    restored = er.async_get(hass).async_get(snapshot_eid)
+    assert restored is not None, f"the renamed record was deleted instead of moved back: {renamed}"
+    assert restored.id == registry_id  # the same registry record: history and customisations survive
+    assert restored.platform == LEGACY_DOMAIN
+    assert restored.config_entry_id == LEGACY_ID
+    assert er.async_get(hass).async_get(renamed) is None  # the id the owner picked gave way to the snapshot's
+    await _assert_restored(hass, snapshot)
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_rollback_refuses_when_the_snapshot_entity_id_is_taken_by_now(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A renamed record whose snapshot id is taken by now: the rollback refuses instead of deleting or doubling.
+
+    Restoring the snapshot's entity id collides with whatever stands there
+    (here: a fresh record of this integration that took the freed id). The
+    rollback raises :class:`RollbackError` naming the id and stops - the
+    record keeps its renamed id under this entry, and step 6 never runs, so
+    nothing is deleted and nothing is silently ``_2``-duplicated (WP-C.4
+    review r2, finding H1: *"If the old id is taken, raise ``RollbackError``
+    naming it. Do not fall through to step 6."*).
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    registry = er.async_get(hass)
+    snapshot_eid = _renamed_target(snapshot, registry, entry.entry_id)
+    assert snapshot_eid
+    renamed = f"{snapshot_eid.split('.', 1)[0]}.owner_renamed_after_takeover"
+    registry.async_update_entity(snapshot_eid, new_entity_id=renamed)
+    taken = er.async_get(hass).async_get_or_create(
+        snapshot_eid.split(".", 1)[0],
+        DOMAIN,
+        "504F94000001-id-taken-by-a-fresh-record",
+        config_entry=entry,
+        suggested_object_id=snapshot_eid.split(".", 1)[1],
+    )
+    assert taken.entity_id == snapshot_eid  # the fresh record holds the id the snapshot wants back
+
+    result = await _drive_rollback(hass, hass_client, entry)
+    await hass.async_block_till_done()
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "rollback_failed"
+    assert hass.config_entries.async_get_entry(entry.entry_id) is not None  # step 6 never ran
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    assert legacy.disabled_by is not None  # step 5 never ran either
+    assert er.async_get(hass).async_get(renamed) is not None  # the renamed record was not deleted
+    await flush_registry_cleanup(hass)
+
+
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_rollback_flow_refuses_when_the_snapshot_is_gone(  # noqa: PLR0913 - the fixture set of one boot test
     boot: Callable[[dict[str, Any]], Awaitable[None]],

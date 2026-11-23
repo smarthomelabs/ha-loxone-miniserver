@@ -23,9 +23,14 @@ that fail.
    to release, so the step is a no-op.
 2. ``async_set_disabled_by(new_id, USER)``: unloads the new entry; its
    records leave ``entity_sources``.
-3. Entities back: ``async_update_entity_platform(eid, "loxone",
+3. Entities back: each live record is resolved by the snapshot's registry
+   ``id`` (fallback ``(domain, DOMAIN, unique_id)``), never by its
+   ``entity_id`` — the owner may have renamed it since; the record moves with
+   ``async_update_entity_platform(current_eid, "loxone",
    new_config_entry_id=old_id, new_unique_id=<snapshot uid> if it
-   differs)`` (decision A keeps ids verbatim, so it never differs today).
+   differs)`` (decision A keeps ids verbatim, so it never differs today),
+   and a renamed record gets its snapshot entity id back (WP-C.4 review r2,
+   finding H1).
 4. Devices back: ``new_identifiers`` is the **snapshot's full identifier set
    restored verbatim** — every identifier including foreign ones, not just
    the re-``loxone``-namespaced value (``storage-layout.md`` §4) — plus the
@@ -193,34 +198,68 @@ def _move_entity_back(
 ) -> None:
     """Move one snapshot entity record back under the legacy entry and restore its fields (steps 3+4).
 
-    A record already under *old_id* (never moved, or an earlier retry did it)
-    is left as it is; a record that is gone (removed after the snapshot) is
-    skipped. The unique id returns to the snapshot's value only when the live
-    record differs — under decision A it never does (R8 §3, verbatim ids).
+    The live record is resolved by the snapshot's registry ``id`` — never by
+    its ``entity_id``, which the owner can rename after the takeover (WP-C.4
+    review r2, finding H1: an ``entity_id`` lookup misses a renamed record and
+    step 6 then deletes it, history link and all), with a fallback to
+    ``(domain, DOMAIN, unique_id)`` for the one record whose registry id
+    changed (impossible through a move, cheap to cover). A record already
+    under *old_id* (never moved, or an earlier retry did it) or gone (removed
+    after the snapshot) is skipped. The unique id returns to the snapshot's
+    value only when the live record differs — under decision A it never does
+    (R8 §3, verbatim ids) — and the entity id returns from the snapshot when
+    the owner renamed it: same registry record, same history, the id it had
+    before the takeover. A snapshot id some other record took by now refuses
+    the whole rollback rather than delete or ``_2``-duplicate either record.
     """
-    entity_id = stored.get("entity_id")
-    if not isinstance(entity_id, str):
-        return
-    current = ent_reg.async_get(entity_id)
-    if current is None or current.config_entry_id != entry.entry_id:
-        return
+    registry_id = stored.get("id")
+    current: er.RegistryEntry | None = None
+    if isinstance(registry_id, str):
+        current = next(
+            (item for item in er.async_entries_for_config_entry(ent_reg, entry.entry_id) if item.id == registry_id),
+            None,
+        )
     snapshot_uid = stored.get("unique_id")
     uid = snapshot_uid if isinstance(snapshot_uid, str) else None
+    snapshot_eid = stored.get("entity_id")
+    if current is None and uid is not None and isinstance(snapshot_eid, str) and "." in snapshot_eid:
+        holder_id = ent_reg.async_get_entity_id(snapshot_eid.split(".", 1)[0], DOMAIN, uid)
+        holder = ent_reg.async_get(holder_id) if holder_id is not None else None
+        current = holder if holder is not None and holder.config_entry_id == entry.entry_id else None
+    if current is None:
+        return
     if uid is not None and uid != current.unique_id:
         # core checks a platform move against the old platform only [D core,
         # entity_registry.py:2147-2155], so the free slot is pre-checked here.
         held = ent_reg.async_get_entity_id(current.domain, LEGACY_DOMAIN, uid)
-        if held is not None and held != entity_id:
+        if held is not None and held != current.entity_id:
             msg = f"the legacy id {uid} is already held by {held}"
             raise RollbackError(msg)
+    wanted_eid = snapshot_eid if isinstance(snapshot_eid, str) else None
+    restored_eid: str | None = None
+    if wanted_eid is not None and wanted_eid != current.entity_id:
+        # The owner renamed the record: the snapshot's entity id must come
+        # back, and it must be free (narrowed to str in this branch).
+        blocker = ent_reg.async_get(wanted_eid)
+        if blocker is not None:
+            msg = (
+                f"the entity id {wanted_eid} is taken by a record of this integration, "
+                "so the entity cannot go back under its old id"
+            )
+            raise RollbackError(msg)
+        restored_eid = wanted_eid
     new_unique_id = UNDEFINED if uid is None or uid == current.unique_id else uid
     ent_reg.async_update_entity_platform(
-        entity_id, LEGACY_DOMAIN, new_config_entry_id=old_id, new_unique_id=new_unique_id
+        current.entity_id, LEGACY_DOMAIN, new_config_entry_id=old_id, new_unique_id=new_unique_id
     )
-    changes = _diff(_fragment(current), stored, _ENTITY_FIELDS)
-    if changes is not None:
-        ent_reg.async_update_entity(entity_id, **changes)
-    _restore_options(ent_reg, entity_id, stored, _fragment(current))
+    changes = _diff(_fragment(current), stored, _ENTITY_FIELDS) or {}
+    if restored_eid is not None:
+        changes["new_entity_id"] = restored_eid
+    if changes:
+        ent_reg.async_update_entity(current.entity_id, **changes)
+    _restore_options(
+        ent_reg, restored_eid if restored_eid is not None else current.entity_id, stored, _fragment(current)
+    )
 
 
 def _restore_options(
