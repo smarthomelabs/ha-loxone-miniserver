@@ -16,7 +16,9 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.stale import takeover_review_open
 from custom_components.loxone_miniserver.takeover import (
+    ISSUE_KEY_REVIEW,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_DISABLED_BY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
@@ -656,6 +658,8 @@ async def test_a_merged_takeover_rollback_keeps_the_entry_that_predates_it(  # n
     issues = ir.async_get(hass).issues
     assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, own.entry_id)) not in issues
     assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, own.entry_id)) not in issues  # the refresh, not an entry removal
+    assert (DOMAIN, issue_id(ISSUE_KEY_REVIEW, own.entry_id)) not in issues  # review r2 N1: C.5's card goes too
+    assert not takeover_review_open(hass, kept)  # so K-17's cleanup gate is open on the entry that stays
     assert await async_load_snapshot(hass, LEGACY_ID) is not None  # the snapshot survives: audit trail
     await flush_registry_cleanup(hass)
 

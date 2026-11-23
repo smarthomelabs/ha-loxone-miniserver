@@ -90,12 +90,14 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.typing import UNDEFINED
 
 if TYPE_CHECKING:
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
 from . import (
+    ISSUE_KEY_REVIEW,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_DISABLED_BY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
@@ -103,7 +105,7 @@ from . import (
     TAKEOVER_KEY_PHASE,
     TAKEOVER_PHASE_ROLLBACK,
 )
-from .adopt import _set_phase, _takeover_record
+from .adopt import _issue_id, _set_phase, _takeover_record
 from .issues import async_refresh_takeover_issues
 from .legacy import LEGACY_DOMAIN
 from .shims import async_remove_legacy_aliases, async_remove_legacy_event_bridge
@@ -400,6 +402,11 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
         hass.config_entries.async_update_entry(
             entry, data={key: value for key, value in entry.data.items() if key != TAKEOVER_DATA_KEY}
         )
+        # C.5's review card belongs to the takeover record just cleared: left
+        # behind it would hold K-17's cleanup gate shut on this entry for good
+        # (non-persistent issues come back inactive after a restart, and its
+        # fix flow aborts entry_not_found). WP-C.4 review r2, finding N1.
+        ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_REVIEW, entry.entry_id))
         await hass.config_entries.async_set_disabled_by(entry.entry_id, None)
         await async_refresh_takeover_issues(hass, entry)
         _LOGGER.info(
