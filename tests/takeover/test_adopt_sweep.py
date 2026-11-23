@@ -16,7 +16,13 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.takeover import TAKEOVER_KEY_NOT_CONTINUED
+from custom_components.loxone_miniserver.takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_ADOPTED,
+    TAKEOVER_PHASE_DONE,
+)
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -37,6 +43,8 @@ pytestmark = pytest.mark.parametrize("load_registries", [False])
 UUID_HALL = "00000000-0000-0000-000000000000c101"
 CIRCUIT_UID = f"{UUID_HALL}/AI1"
 CIRCUIT_ENTITY_ID = "light.hall_spots"
+CIRCUIT2_UID = f"{UUID_HALL}/AI2"
+CIRCUIT2_ENTITY_ID = "light.hall_wall"
 
 
 @pytest.fixture
@@ -90,3 +98,94 @@ async def test_a_record_of_an_option_disabled_row_survives_until_the_review_clos
     assert entry.state.name == "LOADED"
     assert registry.async_get(CIRCUIT_ENTITY_ID) is None  # the owner had the say; now it goes
     await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_an_owner_disabled_record_of_an_option_off_row_is_listed(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Finding 3 (WP-C.3 review r2): a disabled record of an option-off row is listed, not swept in silence.
+
+    The standing opt-out that excuses silence is a ``no_plan_row`` record -
+    nothing deletes those. An ``option_disabled`` record goes when the review
+    closes, disabled or not, so the review must name it: the owner had the
+    record switched off, which is exactly why the deletion would go unseen.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    registry = er.async_get(hass)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    # v5 stored the second circuit too; the owner had switched it off
+    circuit = registry.async_get_or_create(
+        Platform.LIGHT,
+        LEGACY_DOMAIN,
+        CIRCUIT2_UID,
+        config_entry=legacy,
+        suggested_object_id="hall_wall",
+    )
+    registry.async_update_entity(circuit.entity_id, disabled_by=er.RegistryEntryDisabler.USER)
+
+    await _load(hass, entry)
+
+    survivor = registry.async_get(CIRCUIT2_ENTITY_ID)
+    assert survivor is not None  # the sweep waits for the review
+    assert survivor.disabled_by is er.RegistryEntryDisabler.USER  # and the move keeps the owner's switch
+    assert f"{CIRCUIT2_ENTITY_ID}: option_disabled" in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert CIRCUIT2_ENTITY_ID in (review.translation_placeholders or {})["not_continued"]
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_restarted_adoption_without_the_legacy_entry_still_reports_and_lists(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Finding 2 (WP-C.3 review r2): crash mid-move + owner removes the legacy entry -> no silent sweep.
+
+    A boot that ends with phase ``adopted`` never ran the "not continued"
+    report; when the legacy entry is gone by the next boot, the guard closes
+    the phase only through :func:`async_finish_after_platforms` - the report
+    runs from the snapshot, the review opens with the option-off record on
+    it, and the sweep keeps its hands off until the owner has read it. The
+    old code set ``done`` straight away and deleted the record unlisted.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    registry = er.async_get(hass)
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    assert legacy is not None
+    registry.async_get_or_create(
+        Platform.LIGHT, LEGACY_DOMAIN, CIRCUIT_UID, config_entry=legacy, suggested_object_id="hall_spots"
+    )
+    await _load(hass, entry)
+    assert registry.async_get(CIRCUIT_ENTITY_ID) is not None
+
+    # rewind to the crashed boot: the moves are committed but the phase is
+    # ``adopted``, the report never ran (no lines, no review issue); then the
+    # owner removes the (now empty) legacy entry by hand.
+    record = {
+        **_takeover_data(entry),
+        TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED,
+        TAKEOVER_KEY_NOT_CONTINUED: [],
+    }
+    hass.config_entries.async_update_entry(entry, data={**entry.data, TAKEOVER_DATA_KEY: record})
+    ir.async_delete_issue(hass, DOMAIN, f"takeover_review_{entry.entry_id}")
+    await hass.config_entries.async_remove("legacy-v5")
+    await flush_registry_cleanup(hass)
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state.name == "LOADED"
+    survivor = registry.async_get(CIRCUIT_ENTITY_ID)
+    assert survivor is not None  # the sweep waited: the report ran first
+    assert f"{CIRCUIT_ENTITY_ID}: option_disabled" in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]
+    assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE  # closed, but only through the report
+    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert CIRCUIT_ENTITY_ID in (review.translation_placeholders or {})["not_continued"]

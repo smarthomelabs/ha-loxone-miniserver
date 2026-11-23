@@ -546,6 +546,13 @@ async def async_setup_entry(hass, entry):
 async def async_unload_entry(hass, entry):
     hass.services.async_remove(DOMAIN, 'x')
     return True
+
+async def async_remove_entry(hass, entry):
+    # removing a config entry or a Store is not removing a service (WP-C.4:
+    # finish and rollback remove entries; the rule is about services only)
+    await hass.config_entries.async_remove('other')
+    await Store(hass=hass, version=1, key='k').async_remove()
+    return True
 """
 
 
@@ -554,6 +561,7 @@ def test_action_setup_detection() -> None:
     assert any("async_setup does not call" in p for p in problems)
     assert any("in async_setup_entry" in p for p in problems)
     assert any("never be removed" in p for p in problems)
+    assert not any("async_remove_entry" in p for p in problems)  # entry/store removal is fine
     ok = _tree(
         init=(
             "async def async_setup(hass, config):\n"

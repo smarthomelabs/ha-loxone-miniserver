@@ -1,0 +1,8 @@
+{
+  "domain": "loxone",
+  "name": "Loxone (test stub)",
+  "version": "5.1.0",
+  "integration_type": "hub",
+  "config_flow": true,
+  "codeowners": ["@tests"]
+}

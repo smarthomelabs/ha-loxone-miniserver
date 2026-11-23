@@ -29,7 +29,9 @@ TAKEOVER_KEY_ADOPTED_AT: Final = "adopted_at"
 #: ``"<entity id>: <reason key>"``; also listed in ``takeover_review``.
 TAKEOVER_KEY_NOT_CONTINUED: Final = "not_continued"
 #: Records the adoption refused to move (guards, foreign owners), each
-#: ``"<record id>: <reason>"``; the current state - a later boot retries.
+#: ``"<record id>: <reason>"``; a ``done`` takeover never retries them —
+#: the next boot returns at the phase guard, so this list is what the last
+#: adoption decided and it never shrinks by itself (WP-C.3 review r2 finding 4).
 TAKEOVER_KEY_NOT_MOVED: Final = "not_moved"
 #: K-50/K-12 collisions settled in favour of the taken-over record, each
 #: naming the removed fresh record; history - the removal stands even after
@@ -66,6 +68,19 @@ TAKEOVER_KEY_HA_VERSION: Final = "ha_version"
 #: groups live in no registry and persist no state, so without this snapshot
 #: their lines die with the boot the legacy integration last served them.
 TAKEOVER_KEY_DROPPED_GROUPS: Final = "dropped_groups"
+#: ``"true"`` when the record was written onto an entry that existed **before**
+#: the takeover (the merge path): the rollback moves the legacy records back
+#: but keeps that entry — it was the owner's own before any takeover existed
+#: (WP-C.4 review r2, owner decision Q4). Absent = the entry is the takeover's
+#: own and the rollback removes it (step 6).
+TAKEOVER_KEY_MERGED_ENTRY: Final = "merged_entry"
+#: The legacy entry's ``disabled_by`` as the takeover flow found it, spelled
+#: like the config-entry disablers (``"user"``); only written when the entry
+#: was already disabled. The rollback restores it instead of switching the
+#: owner's old entry back on against their choice (WP-C.4 review r2, finding
+#: L6, owner decision Q4). Absent = the legacy entry was enabled and the
+#: rollback enables it again as before.
+TAKEOVER_KEY_LEGACY_DISABLED_BY: Final = "legacy_disabled_by"
 #: Written by the flow (WP-C.2); read by the adoption engine (WP-C.3).
 TAKEOVER_PHASE_PENDING: Final = "pending"
 #: Written by the adoption (WP-C.3) before the platforms set up; the "not
@@ -76,6 +91,23 @@ TAKEOVER_PHASE_ADOPTED: Final = "adopted"
 #: Written by :func:`async_finish_after_platforms` (WP-C.3); the guard of both
 #: entry points returns on it, so a second boot changes nothing (R8 §2.3).
 TAKEOVER_PHASE_DONE: Final = "done"
+#: Written by the finish fix flow (WP-C.4) after it removed the legacy entry.
+#: Terminal like ``done`` for every gate: the sweeps and the scanner treat it
+#: exactly like ``done`` — the takeover ran, the owner finished it (R8 §2.5).
+TAKEOVER_PHASE_FINISHED: Final = "finished"
+#: Written by the rollback (WP-C.4) on the **new** entry just before it
+#: re-enables the legacy entry. The exact string is a frozen interface: the
+#: bridge release 1.2.0 (WP-C.8) refuses to set up a legacy entry a taken-over
+#: ``loxone_miniserver`` entry points at unless that entry's phase is
+#: ``"rollback"`` (R8 §2.6 row 3); keep this spelling.
+TAKEOVER_PHASE_ROLLBACK: Final = "rollback"
+
+#: The phases that close every "the takeover is still in flight" gate:
+#: ``done`` (the report has run, :func:`async_finish_after_platforms`) and
+#: ``finished`` (WP-C.4's finish flow removed the legacy entry). Both live
+#: here because the stale sweep, the option sweep and C.5's scanner all read
+#: them, and each of those imports this module, not each other.
+GATE_CLOSED_PHASES: Final = frozenset({TAKEOVER_PHASE_DONE, TAKEOVER_PHASE_FINISHED})
 
 #: The review issue C.3 opens and C.5 fills and resolves, entry-suffixed by
 #: both (``services-and-events.md`` §4: several Miniservers can raise it).
@@ -93,6 +125,7 @@ from .adopt import AdoptionResult, async_adopt_if_needed, async_finish_after_pla
 
 __all__ = [
     "DROPPED_OPTION_KEYS",
+    "GATE_CLOSED_PHASES",
     "ISSUE_KEY_REVIEW",
     "NONE_TEXT",
     "TAKEOVER_DATA_KEY",
@@ -101,7 +134,9 @@ __all__ = [
     "TAKEOVER_KEY_DROPPED_GROUPS",
     "TAKEOVER_KEY_DROPPED_OPTIONS",
     "TAKEOVER_KEY_HA_VERSION",
+    "TAKEOVER_KEY_LEGACY_DISABLED_BY",
     "TAKEOVER_KEY_LEGACY_ENTRY_ID",
+    "TAKEOVER_KEY_MERGED_ENTRY",
     "TAKEOVER_KEY_MOOD_LISTS_JUDGED",
     "TAKEOVER_KEY_NOT_CONTINUED",
     "TAKEOVER_KEY_NOT_MOVED",
@@ -110,7 +145,9 @@ __all__ = [
     "TAKEOVER_KEY_VARIANT",
     "TAKEOVER_PHASE_ADOPTED",
     "TAKEOVER_PHASE_DONE",
+    "TAKEOVER_PHASE_FINISHED",
     "TAKEOVER_PHASE_PENDING",
+    "TAKEOVER_PHASE_ROLLBACK",
     "AdoptionResult",
     "async_adopt_if_needed",
     "async_finish_after_platforms",

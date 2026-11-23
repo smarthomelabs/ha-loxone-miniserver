@@ -63,6 +63,7 @@ from homeassistant.helpers.translation import (
 
 from . import (
     DROPPED_OPTION_KEYS,
+    GATE_CLOSED_PHASES,
     ISSUE_KEY_REVIEW,
     NONE_TEXT,
     TAKEOVER_DATA_KEY,
@@ -74,7 +75,6 @@ from . import (
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_REVIEW_CLOSED,
-    TAKEOVER_PHASE_DONE,
 )
 from .legacy import LEGACY_DOMAIN
 
@@ -900,6 +900,58 @@ def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Findin
     ]
 
 
+def _live_not_moved_lines(hass: HomeAssistant, record: Mapping[str, Any]) -> list[str]:
+    """Return the refusal lines still standing, plus the stored collisions untouched.
+
+    The refusal list (``TAKEOVER_KEY_NOT_MOVED``) is written once by the
+    adoption and never retried (WP-C.3 review r2, finding 4), so without this
+    the review could never close: its own text tells the owner to remove the
+    legacy entry, which deletes exactly those records, yet the stored list kept
+    naming them, C.5 kept the review open and with it the K-17 cleanup gate
+    (WP-C.4 review r2, finding M5, probe P11). Two prunings of the refusal
+    list only, both read from current registry state; the stored record is not
+    rewritten (this is the review's view, rebuilt fresh like the scan list
+    above it):
+
+    * the legacy entry is gone → every refusal is gone with it (core deletes
+      what is still linked when an entry leaves);
+    * otherwise a refusal names an entity id (before the first ``": "``, the
+      entity lines) or, for a device, the legacy identifier value the adoption
+      stored (``adopt._device_label``): it stands while that record still
+      lives under the legacy entry and drops once it is removed or moved off
+      it.
+
+    Collisions (``TAKEOVER_KEY_COLLISIONS``) are history - a fresh record the
+    adoption removed, with nothing still linked to the legacy entry - so the
+    adoption's own list is passed through unchanged (C.5 owns that gate).
+    """
+    legacy_id = record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
+    legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
+    collisions = [item for item in record.get(TAKEOVER_KEY_COLLISIONS, ()) if isinstance(item, str)]
+    if legacy is None:
+        return collisions
+    ent_reg = er.async_get(hass)
+    live_devices = {
+        value
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), legacy.entry_id)
+        for domain, value in device.identifiers
+        if domain == LEGACY_DOMAIN
+    }
+    refusals: list[str] = []
+    for raw in record.get(TAKEOVER_KEY_NOT_MOVED, ()):
+        if not isinstance(raw, str) or ": " not in raw:
+            continue  # a line that names no record cannot hold the review open either
+        subject = raw.split(": ", 1)[0]
+        if "." in subject:  # an entity id: the entity lines of adopt's result lists
+            holder = ent_reg.async_get(subject)
+            alive = holder is not None and holder.config_entry_id == legacy.entry_id
+        else:  # a device legacy identifier value: the device lines
+            alive = subject in live_devices
+        if alive:
+            refusals.append(raw)
+    return [*refusals, *collisions]
+
+
 async def _async_apply_review(
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
@@ -917,9 +969,13 @@ async def _async_apply_review(
     restarts never undo it and Submit closes the review over them (review
     R2-L5) - the scan findings are decided by the scan, never here. Before
     adoption finishes the issue is C.3's placeholder and stays as it is.
+    After WP-C.4's finish the phase is ``finished`` and the scan keeps
+    owning the review: finishing the takeover (removing the legacy entry)
+    does not answer an open scan finding, and an empty review must still
+    close itself.
     """
     record = _takeover_record(entry)
-    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+    if record is None or record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
         return (0, 0)
     # the fix flow's Submit and the marker it wrote are the same decision:
     # once read, the notices never hold the review open again (the marker is
@@ -929,7 +985,7 @@ async def _async_apply_review(
     open_items = _open_findings(scan, entry)
     translations = await _async_issue_translations(hass)
     dropped_groups = _dropped_group_lines(hass, scan, entry, translations)
-    not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
+    not_moved = _live_not_moved_lines(hass, record)
     not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
     notices = bool(not_continued) or bool(dropped_groups)
     if accept_not_continued and not open_items and not not_moved and notices:
@@ -1066,9 +1122,16 @@ class TakeoverReviewFlow(RepairsFlow):
         open_items, _ = await _async_apply_review(self.hass, entry, accept_not_continued=submitted)
         issue = ir.async_get(self.hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id))
         if open_items == 0 and issue is None:
-            # Nothing open: the issue is gone and Home Assistant ends the flow
-            # for us (``repairs.issue_handler`` deletes the issue on a flow
-            # result that is not an abort).
+            # Nothing open: the issue is gone. Let C.4 re-check its own cards
+            # now - closing the review is what offers ``takeover_finish``
+            # (owner decision Q2, :mod:`.issues`) - and Home Assistant ends
+            # the flow for us (``repairs.issue_handler`` deletes the issue on
+            # a flow result that is not an abort).
+            # Local import: ``issues`` pulls ``stale``, which pulls this
+            # package back in - the ring is broken here, as elsewhere in C.
+            from .issues import async_refresh_takeover_issues  # noqa: PLC0415 - scanner <-> issues ring
+
+            await async_refresh_takeover_issues(self.hass, entry)
             return self.async_create_entry(title="", data={})
         if issue is None:  # pragma: no cover - apply always recreates an open issue
             return self.async_abort(reason="entry_not_found")

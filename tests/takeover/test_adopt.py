@@ -12,6 +12,7 @@ contract (R8 section 6, card WP-C.3).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
@@ -31,6 +32,7 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_PENDING,
 )
+from custom_components.loxone_miniserver.takeover.adopt import async_finish_after_platforms
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.takeover.store import (
     SNAPSHOT_VERSION,
@@ -373,9 +375,10 @@ async def test_adoption_completes_the_takeover(
     assert placeholders["findings"] == "none"  # C.5 replaced the stub; this fixture house has no automations
     assert placeholders["dropped_options"] == "none"  # v5 stores neither dropped key
     assert placeholders["not_moved"] == "none"  # nothing refused, nothing removed
-    finish = issues[(DOMAIN, f"takeover_finish_{entry.entry_id}")]
-    assert finish.config_entry_id == entry.entry_id
-    assert not finish.is_fixable
+    # Owner decision Q2 (WP-C.4 review r2): no finish card while the review
+    # stands - finishing removes the rollback anchor, so it waits until the
+    # review is closed; the test_finish flow shows Submit offering it.
+    assert (DOMAIN, f"takeover_finish_{entry.entry_id}") not in issues
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1071,6 +1074,41 @@ async def test_a_crash_between_adopt_and_finish_recovers(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_first_report_itself_opens_the_review_before_any_scan(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Finding L3: a report that lists records opens the review itself - it does not wait for C.5's scanner.
+
+    Between the finish pass (which closes the phase to ``done``) and the
+    setup-end refresh that hands the review to the scanner, the K-17 cleanup
+    gate is held shut only by the review issue existing. So when this report
+    is the first one and it has lines, it creates the issue on the spot; the
+    test rewinds the house to exactly that moment and runs the pass directly,
+    with no scanner run in between.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+    record = {
+        **_takeover_data(entry),
+        TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED,
+        TAKEOVER_KEY_NOT_CONTINUED: [],
+    }
+    hass.config_entries.async_update_entry(entry, data={**entry.data, TAKEOVER_DATA_KEY: record})
+    ir.async_delete_issue(hass, DOMAIN, f"takeover_review_{entry.entry_id}")
+
+    await async_finish_after_platforms(hass, entry, entry.runtime_data.plan)
+
+    review_key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert review_key in ir.async_get(hass).issues  # opened by the report, not by a later scan
+    review = ir.async_get(hass).issues[review_key]
+    assert "intercom_mute" in (review.translation_placeholders or {})["not_continued"]
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_a_corrupt_snapshot_finishes_best_effort_not_as_a_failed_setup(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
@@ -1130,3 +1168,60 @@ async def test_a_second_legacy_entry_is_left_alone(
         assert _without(_fragment(item), "modified_at") == frozen, entity_id
     for device_id, frozen in two_before_d.items():
         assert _without(_fragment(_device(hass, device_id)), "modified_at") == frozen, device_id
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_refused_records_stay_across_a_second_boot(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Finding 4 (WP-C.3 review r2): refused records are **not** retried automatically.
+
+    The adoption runs once: a device with children that stayed behind stays,
+    its entity keeps being served by the fresh record of the new entry, and
+    the review's refusal list is what the owner acts on (removing the legacy
+    entry removes the stuck records with it). This test pins that behaviour,
+    which the review text now states as such; the next test pins the text.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    dr.async_get(hass).async_get_or_create_child(
+        config_entry_id="legacy-v5",
+        parent_device_id="dev-dimmer",
+        identifiers={(LEGACY_DOMAIN, "dimmer-1-part")},
+    )
+    await _load(hass, entry)
+    refusals = _takeover_data(entry)[TAKEOVER_KEY_NOT_MOVED]
+    assert refusals  # the refusal of ``test_devices_that_cannot_move_stay_and_are_reported``
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    stuck_parent = _device(hass, "dev-dimmer")
+    assert stuck_parent.config_entry_id == "legacy-v5"  # still not moved: no second attempt
+    stuck_entity = _entity(er.async_get(hass), "light.dimmer_1")
+    assert stuck_entity.platform == LEGACY_DOMAIN
+    assert stuck_entity.config_entry_id == "legacy-v5"
+    assert _takeover_data(entry)[TAKEOVER_KEY_NOT_MOVED] == refusals  # the same list, not a shrinking one
+    # the control keeps being served by the fresh record, and nothing invites
+    # removing the legacy entry while records still live under it
+    assert er.async_get(hass).async_get_entity_id(Platform.LIGHT, DOMAIN, UUID_DIMMER1) is not None
+    assert (DOMAIN, f"takeover_finish_{entry.entry_id}") not in ir.async_get(hass).issues
+
+
+def test_the_review_text_says_refusals_are_not_retried() -> None:
+    """Finding 4 (WP-C.3 review r2) text half: the review promises nothing that never runs.
+
+    The old text said "keep that entry until this list is empty", implying a
+    retry that never happens (the adoption stops at phase ``done``); it now
+    says the records are not retried and that removing the legacy entry
+    removes them while the fresh record keeps serving the control.
+    """
+    description = json.loads(
+        (Path(__file__).resolve().parents[2] / "strings/en/takeover.json").read_text(encoding="utf-8")
+    )["issues"]["takeover_review"]["description"]
+    assert "not retried automatically" in description
+    assert "keep that entry until this list is empty" not in description

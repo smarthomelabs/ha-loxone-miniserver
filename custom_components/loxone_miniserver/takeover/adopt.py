@@ -88,6 +88,7 @@ from homeassistant.util import dt as dt_util
 
 from . import (
     DROPPED_OPTION_KEYS,
+    GATE_CLOSED_PHASES,
     ISSUE_KEY_REVIEW,
     NONE_TEXT,
     TAKEOVER_DATA_KEY,
@@ -177,9 +178,10 @@ class EntityMoveError(Exception):
 class AdoptionResult:
     """What one adoption run did or refused to do — counts and registry ids only."""
 
-    #: ``"skipped"`` (no takeover record, or already done), ``"blocked"`` (the
-    #: legacy entry is loaded), ``"adopted"`` or ``"finished"`` (nothing left to
-    #: move, this call only closed the phase).
+    #: ``"skipped"`` (no takeover record, or the takeover is done/finished),
+    #: ``"blocked"`` (the legacy entry is enabled), ``"adopted"`` or
+    #: ``"finished"`` (nothing left to move - the legacy entry is gone; the
+    #: "not continued" report and the phase close run after the platforms).
     outcome: str = "skipped"
     devices_moved: int = 0
     entities_moved: int = 0
@@ -680,14 +682,22 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     second run finds nothing left to move and changes nothing.
     """
     record = _takeover_record(entry)
-    if record is None or record.get(TAKEOVER_KEY_PHASE) == TAKEOVER_PHASE_DONE:
+    if record is None or record.get(TAKEOVER_KEY_PHASE) in GATE_CLOSED_PHASES:
         return AdoptionResult()
     old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, ""))
     legacy = hass.config_entries.async_get_entry(old_id)
     if legacy is None:
-        # The owner removed the legacy entry by hand: nothing is left to move,
-        # and the takeover chain is closed (R8 §2.3 guard).
-        _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE})
+        # The owner removed the legacy entry by hand: nothing is left to move
+        # (core deletes every record still linked when an entry goes,
+        # ``config_entries._async_clean_up``). The phase advances to
+        # ``adopted``, **not** to ``done``: when the removal followed a crash
+        # mid-move the "not continued" report never ran, and setting ``done``
+        # here would let the sweeps delete the moved records that no platform
+        # serves without the review ever having listed them (WP-C.3 review r2,
+        # finding 2). :func:`async_finish_after_platforms` runs the report
+        # from the snapshot after the forward, opens the review when it lists
+        # anything, and closes the phase (R8 §2.3 guard).
+        _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED})
         return AdoptionResult(outcome="finished")
     if legacy.disabled_by is None:
         # Enabled again, loaded or not (review 4): on boot both entries are
@@ -776,8 +786,10 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     # and C.5 the review's finding list, so C.3 creates them unfixable and
     # with the placeholders it can answer itself - takeover_finish only when
     # the legacy entry is empty (review 5). Refusals are the **current**
-    # state (a later boot retries and may move them); collisions are history
-    # (the removed record is gone even after the boot that resolved it).
+    # state: the adoption runs once, so a boot that ends with phase ``done``
+    # never moves them after all (WP-C.3 review r2, finding 4 - the review
+    # text says the same). Collisions are history (the removed record is gone
+    # even after the boot that resolved it).
     await _yaml_repair(hass, entry)
     _legacy_auth_failed_gone(hass)
     not_moved = [*result.devices_not_moved, *result.entities_not_moved]
@@ -937,11 +949,6 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
             moved = ent_reg.async_get(entity_id) if isinstance(entity_id, str) else None
             if moved is None or moved.platform != DOMAIN:
                 continue
-            if moved.disabled_by is not None:
-                # The owner (or the legacy integration on the owner's behalf)
-                # switched it off: an unserved disabled record is a standing
-                # opt-out, not a silent removal - the review lists surprises.
-                continue
             # claimed per (domain, unique id), not per unique id: the
             # ``text_sensor_duplicate`` and ``domain_change`` rows below only
             # make sense for a record whose *domain* nothing built. A moved
@@ -953,6 +960,18 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
             reason = _report_reason(entry, moved, planned, option_disabled)
             if reason is None:
                 continue  # the scene platform's answer: the first mood list serves this record
+            if moved.disabled_by is not None and reason == NOT_CONTINUED_NO_PLAN_ROW:
+                # The owner (or the legacy integration on the owner's behalf)
+                # switched it off, and nothing deletes such a record: an
+                # unserved ``no_plan_row`` record is a standing opt-out, not a
+                # silent removal - the review lists surprises (WP-C.3 review
+                # r2, finding 2/3). The other reasons are **not** skipped when
+                # disabled: the sweep deletes an ``option_disabled`` record
+                # once the review closes whatever the owner had set on it, and
+                # a domain change or duplicate removes the record on its own -
+                # an unlisted record that goes later is exactly what the
+                # review's "nothing outside these lists was removed" forbids.
+                continue
             detail = ""
             if reason == NOT_CONTINUED_DOMAIN_CHANGE:
                 # Review 8: the owner gets the entity id that answers from now
@@ -981,7 +1000,12 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
     ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_BLOCKED, entry.entry_id))
     ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_CONFLICT, entry.entry_id))
     review_id = _issue_id(ISSUE_KEY_REVIEW, entry.entry_id)
-    if (DOMAIN, review_id) in ir.async_get(hass).issues:
+    # Fill the review in when it exists - and open it when this report is the
+    # first one (a crash mid-move followed by the owner removing the legacy
+    # entry reaches ``done`` through this pass only: without the issue the
+    # listed records would be swept unlisted, WP-C.3 review r2 finding 2).
+    # From ``done`` on C.5's scanner owns the issue and replaces this shape.
+    if (DOMAIN, review_id) in ir.async_get(hass).issues or result.not_continued:
         legacy = hass.config_entries.async_get_entry(old_id)
         _create_review_issue(
             hass,
@@ -1025,8 +1049,9 @@ def report_late_not_continued(
     the scene platform therefore reports here, and the owner sees the row in
     ``takeover_review`` like every other one.
 
-    Only a ``done`` takeover is written to - while it has not finished this
-    does nothing and the sweeps keep ownership of the row. The issue is
+    Only a report-closing takeover (``done`` or ``finished``) is written to -
+    while it has not reported this does nothing and the sweeps keep ownership
+    of the row. The issue is
     rebuilt by C.5's scanner (:func:`.scanner.async_schedule_review`), which
     owns ``takeover_review`` from ``done`` on: the real scan list, C.5's
     fixability and ``data`` survive the late line (review H2). An accepted
@@ -1036,11 +1061,14 @@ def report_late_not_continued(
     line format is C.3's own, :func:`_async_finish`'s ``<entity_id>: <reason>``.
     """
     record = _takeover_record(entry)
-    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
-        # Not finished (or never taken over): the report above owns everything.
-        # Unreachable from the scene path either way — entry.py runs
-        # async_finish_after_platforms before session.start_updates(), so no
-        # list can be reported here before the phase is done (review r4, D).
+    if record is None or record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
+        # Not reported (never taken over, or mid-adoption): the report above
+        # owns everything. Unreachable from the scene path either way — entry.py
+        # runs async_finish_after_platforms before session.start_updates(), so
+        # no list can be reported here before the phase is done (review r4, D).
+        # ``finished`` is included (WP-C.4 review r2, finding M4): Q2 only
+        # offers finish over a closed review, so a first list that arrives
+        # after the owner finished is exactly what this gate must still list.
         return False
     line = f"{entity_id}: {reason}"
     lines = list(record.get(TAKEOVER_KEY_NOT_CONTINUED, ()))
@@ -1077,14 +1105,17 @@ def judge_first_mood_list(hass: HomeAssistant, entry: LoxoneConfigEntry, uuid_ac
     :func:`report_late_not_continued` whatever the gate says - nothing an
     adopted row is deleted over goes unseen. Once the marker is set the
     normal rules stand again (open review: report; resolved: retire the row),
-    so a list after a reload neither re-reports nor hides. ``done`` is the
-    phase this answers for: before it the sweeps of the adoption own the rows
-    and the marker is not consumed (the phase guard of
-    :func:`report_late_not_continued` is the same line).
+    so a list after a reload neither re-reports nor hides. A report-closing
+    phase (``done`` **or** ``finished``, :data:`.GATE_CLOSED_PHASES`) is what
+    this answers for (WP-C.4 review r2, finding M4: the gate read ``== done``,
+    so the first list after a finish judged nothing and its row died unseen);
+    before it the sweeps of the adoption own the rows and the marker is not
+    consumed (the phase guard of :func:`report_late_not_continued` is the
+    same line).
     """
     record = _takeover_record(entry)
-    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
-        return False  # plain entry, or the takeover has not finished: nothing to judge
+    if record is None or record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
+        return False  # plain entry, or the takeover has not reported: nothing to judge
     stored = record.get(TAKEOVER_KEY_MOOD_LISTS_JUDGED)
     judged = [item for item in stored if isinstance(item, str)] if isinstance(stored, list) else []
     token = uuid_action.lower()

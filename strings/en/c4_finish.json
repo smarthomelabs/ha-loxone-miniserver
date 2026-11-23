@@ -1,0 +1,56 @@
+{
+  "issues": {
+    "takeover_rollback": {
+      "title": "The old Loxone entry is still there: you can roll the takeover back",
+      "description": "The takeover of your previous Loxone configuration is complete. While the old {legacy_domain} entry still exists, you can undo the takeover completely: every entity and device goes back under that entry with the ids and settings it had before, the takeover's own entry is removed - a takeover merged into an entry you had set up yourself keeps that entry - and the old integration serves your Miniserver again exactly as it did before the takeover. An old entry you had disabled yourself comes back still disabled, not switched on. The pre-takeover snapshot decides what goes back. Choose Fix on this repair to see the counts and confirm; anything you changed in the new integration since the takeover is lost. Once the old entry is removed, there is no rollback - a Home Assistant backup is the way back from there.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Roll the takeover back",
+            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one - unless this entry existed before the takeover (a merged takeover): it stays and continues without the moved records. An old entry you had disabled yourself comes back still disabled. Automations and scripts you pointed at loxone_miniserver since the takeover stop working; the old loxone names serve them again. Your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is."
+          }
+        },
+        "abort": {
+          "not_available": "This repair no longer applies: the takeover is not in a state to be rolled back.",
+          "legacy_not_found": "The old Loxone entry does not exist any more. A Home Assistant backup is the only way back from there.",
+          "legacy_code_missing": "The old Loxone integration is no longer installed, so a rollback would leave the moved entities with nothing to serve them. Install it again first, or remove the old entry and finish the takeover instead.",
+          "snapshot_missing": "The pre-takeover snapshot is gone, so the rollback would not know what to restore.",
+          "rollback_failed": "The rollback did not complete; some records may already be back under the old entry. Choose Fix on this repair again to complete it: every step picks up where the last attempt stopped. Check the Home Assistant log for the reason."
+        }
+      }
+    },
+    "takeover_finish": {
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Finish the takeover",
+            "description": "Nothing is linked to the old {legacy_domain} entry any more. This removes that entry - it holds no entities and no devices - and marks the takeover as finished; you can then uninstall the old Loxone integration in Settings under Devices & Services (Marketplace). Choose Submit to continue."
+          },
+          "delete_snapshot": {
+            "title": "Keep or delete the pre-takeover snapshot",
+            "description": "The old entry is gone with the step before, so rolling this takeover back is no longer possible: the snapshot is now only the audit trail of what was moved. Keeping it costs a little storage.",
+            "data": {
+              "delete_snapshot": "Delete the snapshot"
+            },
+            "data_description": {
+              "delete_snapshot": "Off (the default) keeps the snapshot as the audit trail. Turn it on to delete it now."
+            }
+          },
+          "uninstall": {
+            "title": "One thing is left for you",
+            "description": "The takeover is finished and the old entry is gone. To uninstall the old Loxone integration, remove it in Settings under Devices & Services (Marketplace). The old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed."
+          }
+        },
+        "abort": {
+          "not_available": "This repair no longer applies: the takeover was not completed, or it is already finished.",
+          "legacy_not_found": "The old Loxone entry does not exist any more; there is nothing left to remove.",
+          "still_linked": "Something is still linked to the old Loxone entry, so removing it would delete that too. Review the takeover report first."
+        }
+      }
+    },
+    "duplicate_uuid_across_miniservers": {
+      "title": "A control of this Miniserver is already served by another entry",
+      "description": "The control \"{control}\" (unique id {unique_id}) is already served by the entry {other_entry}, so this entry skips it: two Miniservers report the same control uuid, which happens when a Loxone project is copied to a second Miniserver. Whichever entry registered the id first serves it; this entry creates no entity and no device for it. Give the second Miniserver its own project (upload it from Loxone Config) to end this."
+    }
+  }
+}

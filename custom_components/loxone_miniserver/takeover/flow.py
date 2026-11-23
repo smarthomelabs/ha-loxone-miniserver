@@ -80,7 +80,9 @@ from homeassistant.helpers.selector import (
 
 from . import (
     TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_DISABLED_BY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_MERGED_ENTRY,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_VARIANT,
     TAKEOVER_PHASE_PENDING,
@@ -178,13 +180,29 @@ def _carried_options(stored: ConfigEntry) -> dict[str, Any]:
     }
 
 
-def _takeover_record(legacy: LegacyEntry) -> dict[str, str]:
-    """Return the ``data.takeover`` record: what C.3's adoption reads at setup (R8 §2.3)."""
-    return {
+def _takeover_record(
+    legacy: LegacyEntry, *, merged: bool = False, previous_disabler: str | None = None
+) -> dict[str, str]:
+    """Return the ``data.takeover`` record: what C.3's adoption reads at setup (R8 §2.3).
+
+    The two WP-C.4 keys tell the **rollback** what the pre-takeover shape was
+    (review r2, Q4/L6): ``merged_entry`` marks a record written onto the
+    owner's own pre-existing entry (the merge path — the rollback keeps that
+    entry), and ``legacy_disabled_by`` carries a legacy entry the owner had
+    disabled themselves (the rollback restores that state instead of
+    enabling). Both are absent on a plain takeover, which keeps C.4's
+    documented behaviour unchanged.
+    """
+    record = {
         TAKEOVER_KEY_LEGACY_ENTRY_ID: legacy.entry_id,
         TAKEOVER_KEY_VARIANT: legacy.variant.value,
         TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_PENDING,
     }
+    if merged:
+        record[TAKEOVER_KEY_MERGED_ENTRY] = "true"
+    if previous_disabler is not None:
+        record[TAKEOVER_KEY_LEGACY_DISABLED_BY] = str(previous_disabler)
+    return record
 
 
 class TakeoverFlowMixin(_TakeoverFlowBase):
@@ -643,6 +661,12 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             # merge offer, one with it still aborts ``already_configured``
             # (review r2-4).
             return await self._async_takeover_decide(legacy, existing)
+        #: What the legacy entry's ``disabled_by`` was before this flow touches
+        #: it — a user-disabled legacy entry stays disabled when the takeover
+        #: fails, instead of being switched back on against the user's choice;
+        #: and the rollback of a *succeeded* takeover restores it too (Q4/L6),
+        #: which is why the record carries it.
+        previous_disabler = stored.disabled_by
         if merge_entry is not None:
             # The merge path's order (R8 §2.3): record, disable, reload. There
             # is no update listener, so the update alone reloads nothing and
@@ -656,21 +680,24 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
                 dict(merge_entry.options),
             )
             self.hass.config_entries.async_update_entry(
-                merge_entry, data={**merge_entry.data, TAKEOVER_DATA_KEY: _takeover_record(legacy)}
+                merge_entry,
+                data={
+                    **merge_entry.data,
+                    TAKEOVER_DATA_KEY: _takeover_record(legacy, merged=True, previous_disabler=previous_disabler),
+                },
             )
         else:
             merge_previous = None
-        #: What the legacy entry's ``disabled_by`` was before this flow touched
-        #: it — a user-disabled legacy entry stays disabled when the takeover
-        #: fails, instead of being switched back on against the user's choice.
-        previous_disabler = stored.disabled_by
         try:
             await self.hass.config_entries.async_set_disabled_by(legacy.entry_id, ConfigEntryDisabler.USER)
             if merge_entry is None:
                 await self._async_takeover_claim()
                 return self.async_create_entry(
                     title=self._takeover_title or legacy.title,
-                    data={**self._async_takeover_data(legacy), TAKEOVER_DATA_KEY: _takeover_record(legacy)},
+                    data={
+                        **self._async_takeover_data(legacy),
+                        TAKEOVER_DATA_KEY: _takeover_record(legacy, previous_disabler=previous_disabler),
+                    },
                     options=_carried_options(stored),
                 )
             # A successful merge says so itself: "already configured" would read

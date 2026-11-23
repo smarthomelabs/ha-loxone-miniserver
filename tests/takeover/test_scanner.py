@@ -25,12 +25,14 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_DROPPED_GROUPS,
     TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_REVIEW_CLOSED,
     TAKEOVER_PHASE_DONE,
     adopt,
 )
 from custom_components.loxone_miniserver.takeover import scanner as sc
+from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.takeover.scanner import (
     MAX_LISTED_FINDINGS,
     SCRIPT_RESCAN_DEBOUNCE_SECONDS,
@@ -61,8 +63,10 @@ from tests.takeover.test_adopt import (  # noqa: F401 - the fake-config override
     V5_NOT_CONTINUED,
     _confirm_takeover,
     _load,
+    _takeover_data,
     loxone_fake_config,
 )
+from tests.takeover.test_steps import flush_registry_cleanup
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterator
@@ -1269,3 +1273,53 @@ async def _takeover_of(
     await _load(hass, entry)
     assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE
     return entry
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_refusals_leave_the_review_when_the_owner_removes_the_legacy_entry(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+) -> None:
+    """M5: the review closes over refusals that died with the legacy entry (probe P11).
+
+    The review text tells the owner that removing the old entry removes the
+    refused records - it does, core deletes what is still linked - yet the
+    stored ``not_moved`` list kept naming them: the review stayed open,
+    Submit could not close it (it accepts only over an empty refusal list)
+    and the K-17 cleanup gate stayed shut for good. The review now rebuilds
+    its refusal lines from the registries: after the removal and a reload the
+    lines are gone, Submit closes, and the gate opens again.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    dr.async_get(hass).async_get_or_create_child(
+        config_entry_id="legacy-v5",
+        parent_device_id="dev-dimmer",
+        identifiers={(LEGACY_DOMAIN, "dimmer-1-part")},
+    )
+    await _load(hass, entry)
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert _takeover_data(entry)[TAKEOVER_KEY_NOT_MOVED]  # the refused parent and its entity
+    assert key in ir.async_get(hass).issues
+    placeholders = _review(hass, entry).translation_placeholders or {}
+    assert "light.dimmer_1" in placeholders["not_moved"]
+    assert takeover_review_open(hass, cast("LoxoneConfigEntry", entry))
+
+    await hass.config_entries.async_remove("legacy-v5")  # the owner follows the review's own advice
+    await flush_registry_cleanup(hass)
+    await hass.config_entries.async_reload(entry.entry_id)  # the rebuild sees the emptied house
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+
+    assert (_review(hass, entry).translation_placeholders or {})["not_moved"] == "none"  # lines die with records
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert result["type"] == "form"
+    result = await process_repair_fix_flow(client, result["flow_id"], {})  # Submit - impossible before the fix
+    assert result["type"] == "create_entry"
+    assert key not in ir.async_get(hass).issues
+    assert not takeover_review_open(hass, cast("LoxoneConfigEntry", entry))  # the cleanup gate opens
