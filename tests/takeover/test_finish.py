@@ -19,7 +19,11 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.takeover import TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE, TAKEOVER_PHASE_FINISHED
-from custom_components.loxone_miniserver.takeover.issues import ISSUE_KEY_FINISH, issue_id
+from custom_components.loxone_miniserver.takeover.issues import (
+    ISSUE_KEY_FINISH,
+    ISSUE_KEY_ROLLBACK,
+    issue_id,
+)
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.takeover.store import async_load_snapshot
 from homeassistant.core import HomeAssistant
@@ -72,11 +76,12 @@ async def _drive_finish(hass: HomeAssistant, hass_client: Any, entry: ConfigEntr
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_finish_removes_the_legacy_entry_and_everything_moved_survives(
+async def test_finish_removes_the_legacy_entry_and_everything_moved_survives(  # noqa: PLR0913 - the fixture set of one booted-house test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     hass_client: Any,
     legacy_storage: dict[str, Any],
+    legacy_code: None,
     loxone_harness: MiniserverHarness,
 ) -> None:
     """Removing the empty legacy entry is safe: ids, devices and the snapshot all stay.
@@ -105,7 +110,8 @@ async def test_finish_removes_the_legacy_entry_and_everything_moved_survives(
         assert _fragment(dev_reg.async_get(device_id)) == frozen, device_id
     assert await async_load_snapshot(hass, LEGACY_ID) is not None  # default keep
     issues = ir.async_get(hass).issues
-    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id)) not in issues  # retired by the refresh
+    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id)) not in issues  # retired by the fix flow
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) not in issues  # retired by the refresh
     assert hass.config_entries.async_get_entry(entry.entry_id) is not None  # the new entry stays
     await flush_registry_cleanup(hass)  # the finish removed the legacy entry: drain its cleanup debounce
 

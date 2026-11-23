@@ -170,6 +170,45 @@ async def test_reconfigure_replacement_aborts_when_the_new_serial_is_taken(
 
 
 @pytest.mark.usefixtures("mock_setup_entry")
+async def test_reconfigure_replacement_shows_the_form_again_when_the_answer_is_stale(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+) -> None:
+    """The confirm re-probes: a refusal shows this form again and reaches nothing.
+
+    The page can sit open while the owner walks to the distribution board, so
+    the confirm never trusts the earlier probe — and a failed re-probe ends
+    nowhere near the registry: the old entry still stands at the old address,
+    and the device that refused the login earned no token.
+    """
+    other = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    old_port = address(loxone_harness).port
+    result = dict(await entry.start_reconfigure_flow(hass))
+    result = await submit(hass, result["flow_id"], _connection(other))
+    assert result["step_id"] == "replaced_confirm"
+
+    other.inject(Fault.HTTP_STATUS, code=500, path="/jdev/cfg/apiKey")
+    result = await submit(hass, result["flow_id"], {})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "replaced_confirm"
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert entry.data[CONF_PORT] == old_port  # nothing moved on a refusal
+
+    other.clear_faults()
+    result = await submit(hass, result["flow_id"], {})
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "replaced"
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
 async def test_reconfigure_login_uses_the_entry_401_ledger(
     hass: HomeAssistant, loxone_harness: MiniserverHarness, loxone_entry_factory: EntryFactory
 ) -> None:

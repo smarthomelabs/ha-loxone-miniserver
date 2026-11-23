@@ -401,6 +401,38 @@ async def test_no_rollback_card_without_the_legacy_code(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_rollback_by_hand_is_refused_once_the_legacy_code_is_gone(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Card written, code uninstalled since: the flow refuses, it does not trust its own card.
+
+    Deleting the card is the refresh's job; the owner can still race it —
+    repair open in one tab, uninstall in the other — and a rollback run now
+    would strand the registries under a domain nothing serves.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) in ir.async_get(hass).issues
+    assert await async_setup_component(hass, "repairs", {})  # before the patch: setting things up needs the loader
+    client = await hass_client()
+
+    async def _gone(*_args: Any, **_kwargs: Any) -> None:
+        raise IntegrationNotFound(LEGACY_DOMAIN)
+
+    monkeypatch.setattr("homeassistant.loader.async_get_integration", _gone)
+    result = await start_repair_fix_flow(client, DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id))
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "legacy_code_missing"
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE  # nothing moved
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_an_unanswerable_probe_keeps_the_standing_card(  # noqa: PLR0913 - the fixture set of one boot test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
