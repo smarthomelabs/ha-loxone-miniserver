@@ -44,7 +44,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN
-from .takeover import TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE, TAKEOVER_PHASE_DONE
+from .takeover import GATE_CLOSED_PHASES, TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE
 
 if TYPE_CHECKING:
     from aioloxone.structure import Structure
@@ -117,26 +117,31 @@ def leading_uuid(text: str) -> str | None:
 def takeover_review_open(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
     """Whether the entry's takeover review is unresolved (the K-17 gate).
 
-    Unresolved has two shapes, because the review **issue** exists only from
-    the moment :func:`.adopt.async_finish_after_platforms` writes it:
+    Unresolved has two shapes, and both must hold the gate because the review
+    **issue** exists from the end of :func:`.adopt.async_adopt_if_needed` on
+    (the adoption writes it together with the ``adopted`` phase; the finish
+    pass and C.5 only fill it in):
 
-    * the takeover has not reached ``done`` - after the confirm step the
-      record's phase is ``pending``, after the move it is ``adopted`` with
-      the records already under the new entry (the review issue may already
-      exist; the phase alone keeps the gate closed until ``done``), so a sweep
-      running before the first report must treat adoption as an open review
-      (review 1: the option sweep of ``platform_setup`` runs exactly
+    * the takeover has not reached a report-closing phase - after the confirm
+      step the record's phase is ``pending``, after the move it is
+      ``adopted``, and the finish pass of a takeover whose legacy entry was
+      removed by hand reports at that point too (WP-C.3 review r2 finding 2).
+      A record in ``pending`` or ``adopted`` has not been reported at all, so
+      the sweep must treat adoption as an open review even before the issue
+      exists (review 1: the option sweep of ``platform_setup`` runs exactly
       there, between the adoption and the forward);
     * the ``takeover_review`` issue itself is still there. "Resolved" is its
       absence: C.5 removes it when the review list is empty, and Home
       Assistant removes entry-scoped issues with the entry
       (``services-and-events.md`` §4).
 
-    A fresh (never taken-over) entry carries no takeover record and is never
-    gated.
+    ``finished`` (WP-C.4's finish flow) closes the phase arm like ``done``:
+    the takeover ran, its report exists, and the owner removed the legacy
+    entry; the issue arm still applies to it. A fresh (never taken-over)
+    entry carries no takeover record and is never gated.
     """
     record = entry.data.get(TAKEOVER_DATA_KEY)
-    if isinstance(record, dict) and record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+    if isinstance(record, dict) and record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
         return True
     return ir.async_get(hass).async_get_issue(DOMAIN, f"{TAKEOVER_REVIEW_ISSUE}_{entry.entry_id}") is not None
 

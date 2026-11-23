@@ -10,9 +10,12 @@ registry API patched.
 
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant import loader
 from pytest_homeassistant.common import load_json_object_fixture
 
 if TYPE_CHECKING:
@@ -108,3 +111,22 @@ def boot(hass: HomeAssistant, hass_storage: dict[str, Any]) -> Callable[[dict[st
         await hass.async_block_till_done()
 
     return boot
+
+
+@pytest.fixture
+def legacy_code(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Install the legacy stub as this run's ``loxone`` integration (rollback re-enables and loads it).
+
+    Core discovers custom components by scanning ``custom_components.__path__``
+    - every ``custom_components`` directory on ``sys.path`` [D core,
+    ``loader.py``, ``_get_custom_components`` (2026.11.0)]. The stub therefore
+    goes into a fresh ``custom_components`` package under the test's temp dir,
+    which ``syspath_prepend`` adds to the namespace path, and the loader's
+    custom-components cache is dropped so the scan happens after that. The
+    real PyLoxone is never installed or contacted: the stub loads entries
+    without a network (``tests/fixtures/legacy_stub/loxone``).
+    """
+    stub = Path(__file__).resolve().parents[1] / "fixtures" / "legacy_stub" / "loxone"
+    shutil.copytree(stub, tmp_path / "custom_components" / "loxone")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    hass.data.pop(loader.DATA_CUSTOM_COMPONENTS, None)

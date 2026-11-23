@@ -63,6 +63,7 @@ from homeassistant.helpers.translation import (
 
 from . import (
     DROPPED_OPTION_KEYS,
+    GATE_CLOSED_PHASES,
     ISSUE_KEY_REVIEW,
     NONE_TEXT,
     TAKEOVER_DATA_KEY,
@@ -74,7 +75,6 @@ from . import (
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_REVIEW_CLOSED,
-    TAKEOVER_PHASE_DONE,
 )
 from .legacy import LEGACY_DOMAIN
 
@@ -917,9 +917,13 @@ async def _async_apply_review(
     restarts never undo it and Submit closes the review over them (review
     R2-L5) - the scan findings are decided by the scan, never here. Before
     adoption finishes the issue is C.3's placeholder and stays as it is.
+    After WP-C.4's finish the phase is ``finished`` and the scan keeps
+    owning the review: finishing the takeover (removing the legacy entry)
+    does not answer an open scan finding, and an empty review must still
+    close itself.
     """
     record = _takeover_record(entry)
-    if record is None or record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+    if record is None or record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
         return (0, 0)
     # the fix flow's Submit and the marker it wrote are the same decision:
     # once read, the notices never hold the review open again (the marker is

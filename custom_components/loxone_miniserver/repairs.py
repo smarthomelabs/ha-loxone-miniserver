@@ -139,6 +139,14 @@ async def async_create_fix_flow(
     """Build the fix flow registered for the issue's prefix (the repairs platform entry point)."""
     prefix = _match_prefix(issue_id)
     if prefix is None:
+        # Make sure the takeover's own fix flows (``takeover_finish_…`` and
+        # ``takeover_rollback_…``, WP-C.4) are registered: a repair can be
+        # opened on a fresh Home Assistant before this integration's setup
+        # has imported them. The import registers into ``FIX_FLOWS``.
+        from .takeover import repairs as _takeover_repairs  # noqa: F401, PLC0415 - side effect: prefix registration
+
+        prefix = _match_prefix(issue_id)
+    if prefix is None:
         _LOGGER.debug("No fix flow is registered for issue %r", issue_id)
         return NoFixFlow()
     return FIX_FLOWS[prefix](hass, issue_id, data)

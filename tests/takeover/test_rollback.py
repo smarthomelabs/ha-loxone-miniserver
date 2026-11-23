@@ -1,0 +1,518 @@
+"""Rollback: the exact pre-takeover registries come back from the snapshot (WP-C.4).
+
+Every test here boots the frozen ``legacy_v5`` house, runs the real takeover
+to ``done`` (``test_adopt`` helpers, fake Miniserver serving the fixture
+uuids), and then drives the **real** ``takeover_rollback`` repair fix flow
+over the test client. The legacy domain is the stub of
+``tests/fixtures/legacy_stub`` - re-enabling the legacy entry loads it, and
+core refuses to do that without an integration behind the domain, so the
+stub is what proves the last step really runs.
+"""
+
+from __future__ import annotations
+
+import sys
+from types import ModuleType
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from aioloxone.testing import FakeMiniserverConfig
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_DONE,
+    TAKEOVER_PHASE_ROLLBACK,
+)
+from custom_components.loxone_miniserver.takeover.issues import (
+    ISSUE_KEY_FINISH,
+    ISSUE_KEY_ROLLBACK,
+    async_refresh_takeover_issues,
+    issue_id,
+)
+from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.takeover.rollback import (
+    RollbackError,
+    _move_device_back,
+    _move_entity_back,
+    async_rollback,
+)
+from custom_components.loxone_miniserver.takeover.store import (
+    SNAPSHOT_VERSION,
+    async_load_snapshot,
+    snapshot_key,
+)
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
+from homeassistant.loader import IntegrationNotFound
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
+from tests.conftest import FakeConfigFactory, Loxapp3With
+from tests.takeover.test_adopt import NOTIFICATIONS_UID, _confirm_takeover, _fragment, _load
+from tests.takeover.test_steps import flush_registry_cleanup
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from aioloxone.testing import MiniserverHarness
+    from custom_components.loxone_miniserver.takeover.store import Snapshot
+    from homeassistant.config_entries import ConfigEntry
+
+pytestmark = pytest.mark.parametrize("load_registries", [False])
+
+LEGACY_ID = "legacy-v5"
+
+#: Fields the rollback itself rewrites or core derives at load: every other
+#: field of a restored record must be byte for byte the snapshot's.
+#: ``object_id_base`` is core-owned: a platform re-registration re-derives it
+#: (``entity_registry.py`` ``async_get_or_create``, 2026.11.0 ``:1651``), the
+#: public ``async_update_entity`` has no way to clear it again, and the legacy
+#: integration re-derives the same value on its first load - see the note on
+#: ``rollback._ENTITY_FIELDS``.
+RESTORED_ENTITY_FIELDS: frozenset[str] = frozenset({"modified_at", "disabled_by", "object_id_base"})
+RESTORED_DEVICE_FIELDS: frozenset[str] = frozenset({"modified_at", "disabled_by", "primary_config_entry"})
+
+
+@pytest.fixture
+def loxone_fake_config(
+    loxone_fake_config_factory: FakeConfigFactory, loxapp3_with: Loxapp3With
+) -> FakeMiniserverConfig:
+    """The takeover house (the ``C.3`` overlay plus the notifications state)."""
+    document = loxapp3_with("C.3")
+    document.setdefault("globalStates", {})["notifications"] = NOTIFICATIONS_UID
+    return loxone_fake_config_factory(document)
+
+
+async def _takeover_done(
+    hass: HomeAssistant,
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    storage: dict[str, Any],
+    harness: MiniserverHarness,
+) -> tuple[ConfigEntry, Snapshot]:
+    """Boot the fixture house and run the takeover to ``done``; return the entry and its snapshot."""
+    await boot(storage)
+    entry = await _confirm_takeover(hass, harness, LEGACY_ID)
+    await _load(hass, entry)
+    snapshot = await async_load_snapshot(hass, LEGACY_ID)
+    assert snapshot is not None
+    return entry, snapshot
+
+
+async def _drive_rollback(hass: HomeAssistant, hass_client: Any, entry: ConfigEntry) -> dict[str, Any]:
+    """Open the rollback repair and submit its only step; return the final flow result."""
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id))
+    assert result["type"] == "form"
+    assert result["step_id"] == "confirm"
+    return dict(await process_repair_fix_flow(client, result["flow_id"], {}))
+
+
+def _json(value: Any) -> Any:
+    """Fold a live registry value into the JSON shape the snapshot round-trip stored.
+
+    Registry records keep sets, frozensets and tuples (identifiers, labels);
+    the snapshot is a ``Store`` document, so the same content arrives back as
+    lists. That difference is the serialiser's, not the rollback's, and must
+    not read as a changed field.
+    """
+    if isinstance(value, (set, frozenset)):
+        return sorted(_json(item) for item in value)
+    if isinstance(value, (list, tuple)):
+        return [_json(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _json(item) for key, item in value.items()}
+    return value
+
+
+def _diff(live: dict[str, Any], expected: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
+    """The fields that disagree, with the live and the snapshot value for each."""
+    return {
+        key: (live.get(key, _MISSING), expected.get(key, _MISSING))
+        for key in set(live) | set(expected)
+        if _json(live.get(key, _MISSING)) != _json(expected.get(key, _MISSING))
+    }
+
+
+_MISSING = object()
+
+
+async def _assert_restored(hass: HomeAssistant, snapshot: Snapshot) -> None:
+    """Every snapshot record answers under the legacy entry with its snapshot fields."""
+    registry = er.async_get(hass)
+    for stored in snapshot["entities"]:
+        entity_id = str(stored["entity_id"])
+        live = registry.async_get(entity_id)
+        assert live is not None, entity_id
+        assert live.platform == LEGACY_DOMAIN, entity_id
+        assert live.config_entry_id == LEGACY_ID, entity_id
+        fields = {key: value for key, value in _fragment(live).items() if key not in RESTORED_ENTITY_FIELDS}
+        expected = {key: value for key, value in dict(stored).items() if key not in RESTORED_ENTITY_FIELDS}
+        assert not _diff(fields, expected), f"entity {entity_id}: {_diff(fields, expected)}"
+    dev_reg = dr.async_get(hass)
+    for stored in snapshot["devices"]:
+        device_id = str(stored["id"])
+        device = dev_reg.async_get(device_id)
+        assert device is not None, device_id
+        assert device.config_entry_id == LEGACY_ID, device_id  # config_entries is deprecated 2027.10
+        fields = {key: value for key, value in _fragment(device).items() if key not in RESTORED_DEVICE_FIELDS}
+        expected = {key: value for key, value in dict(stored).items() if key not in RESTORED_DEVICE_FIELDS}
+        assert not _diff(fields, expected), f"device {device_id}: {_diff(fields, expected)}"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_rollback_flow_restores_the_pre_takeover_registries_exactly(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The whole circle: confirm the repair, and the house is exactly what it was before the takeover.
+
+    Every snapshot record answers under the legacy entry with its snapshot
+    fields, the legacy entry is loaded again, the new entry is gone with its
+    token revoked, and the rollback keeps the snapshot it restored from.
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) in issues  # the card offers the way back
+
+    result = await _drive_rollback(hass, hass_client, entry)
+
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    assert legacy.state is ConfigEntryState.LOADED  # the awaited enable really loaded the old domain
+    assert legacy.disabled_by is None
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None  # only what the takeover added goes
+    await _assert_restored(hass, snapshot)
+    # the takeover's own cards are gone with the entry they were bound to
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) not in issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id)) not in issues
+    # the snapshot survives its use: it is the audit trail, not scratch state
+    assert await async_load_snapshot(hass, LEGACY_ID) is not None
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_new_entry_says_rollback_before_the_legacy_entry_loads(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The C.8 bridge contract: the exact string ``rollback`` stands in the entry data when the legacy entry is enabled.
+
+    The release-1.2.0 bridge refuses to set up a legacy entry a taken-over
+    ``loxone_miniserver`` entry points at unless that entry says ``rollback``
+    (R8 §2.6 row 3); WP-C.8 matches this spelling. The spy only observes:
+    ``async_remove`` runs exactly what it would run anyway.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    seen: list[tuple[object, object]] = []
+    real_remove = hass.config_entries.async_remove
+
+    async def spy_remove(entry_id: str) -> None:
+        gone = hass.config_entries.async_get_known_entry(entry_id)
+        record = gone.data.get(TAKEOVER_DATA_KEY)
+        legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+        phase = record.get(TAKEOVER_KEY_PHASE) if isinstance(record, dict) else None
+        seen.append((phase, legacy.state if legacy is not None else None))
+        await real_remove(entry_id)
+
+    monkeypatch.setattr(hass.config_entries, "async_remove", spy_remove)
+
+    await _drive_rollback(hass, hass_client, entry)
+    await hass.async_block_till_done()
+
+    assert seen == [(TAKEOVER_PHASE_ROLLBACK, ConfigEntryState.LOADED)]
+    await flush_registry_cleanup(hass)  # step 6 arms the device-registry cleanup debouncer
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_release_of_the_compatibility_surface_happens_before_the_legacy_entry_loads(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R8 §2.5 step 1 first: the aliases go before the legacy entry can register its own handlers.
+
+    ``takeover/shims.py`` belongs to WP-C.6 and is not merged on this branch,
+    so this proves the release ORDER through a stand-in module injected into
+    ``sys.modules`` (the interpretation of "never stub" here: the rollback's
+    own lazy import resolves it unchanged; only the module behind it is a
+    recorder). Without any shims module the step is a no-op - the case a
+    shipped release without C.6 runs, pinned by the round-trip test above.
+    """
+    order: list[str] = []
+    shims = ModuleType("custom_components.loxone_miniserver.takeover.shims")
+
+    def _release_bridge(_hass: HomeAssistant, _entry: object) -> None:
+        order.append("bridge")
+
+    def _release_aliases(_hass: HomeAssistant) -> None:
+        order.append("aliases")
+
+    shims.async_remove_legacy_event_bridge = _release_bridge  # type: ignore[attr-defined]
+    shims.async_remove_legacy_aliases = _release_aliases  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "custom_components.loxone_miniserver.takeover.shims", shims)
+
+    real_set_disabled_by = hass.config_entries.async_set_disabled_by
+
+    async def spy_set_disabled_by(entry_id: str, disabled_by: ConfigEntryDisabler | None) -> bool:
+        if entry_id == LEGACY_ID and disabled_by is None:
+            order.append("legacy_on")
+        return await real_set_disabled_by(entry_id, disabled_by)
+
+    monkeypatch.setattr(hass.config_entries, "async_set_disabled_by", spy_set_disabled_by)
+
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _drive_rollback(hass, hass_client, entry)
+    await hass.async_block_till_done()
+
+    assert order[:3] == [
+        "bridge",
+        "aliases",
+        "legacy_on",
+    ]  # both releases before the legacy integration could register anything
+    await flush_registry_cleanup(hass)  # step 6 arms the device-registry cleanup debouncer
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_rollback_resumes_after_a_stop_halfway(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Every step reads current state: a stop between the moves and the enable resumes, it does not double-act.
+
+    The stop is simulated the way an owner would meet it: the entry is
+    already disabled and the records already back under the legacy entry -
+    the state a power cut after step 4 leaves - produced with the rollback
+    module's own per-record steps.
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    for stored in snapshot["entities"]:
+        _move_entity_back(ent_reg, stored, entry, LEGACY_ID)
+    for stored in snapshot["devices"]:
+        _move_device_back(dev_reg, stored, entry, LEGACY_ID)
+
+    await _drive_rollback(hass, hass_client, entry)
+    await hass.async_block_till_done()
+
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    assert legacy.state is ConfigEntryState.LOADED
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+    await _assert_restored(hass, snapshot)
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_rollback_flow_refuses_when_the_snapshot_is_gone(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """No snapshot, no rollback: the flow refuses before it touches a single record.
+
+    The refusal is at the flow's *start*: the ``confirm`` step lists the
+    counts the snapshot restores, and without the snapshot there are no
+    counts to show, so the card aborts with ``snapshot_missing`` instead of
+    offering a blind confirm.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await Store(hass=hass, version=SNAPSHOT_VERSION, key=snapshot_key(LEGACY_ID)).async_remove()
+
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id))
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "snapshot_missing"
+    assert hass.config_entries.async_get_entry(entry.entry_id) is not None  # nothing moved
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    assert legacy.disabled_by is not None  # still disabled: nothing moved
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_rollback_raises_when_the_legacy_entry_is_gone(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """After the legacy entry is removed there is no rollback - the HA backup is the way back (R6 §6.5)."""
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await hass.config_entries.async_remove(LEGACY_ID)
+    await flush_registry_cleanup(hass)
+
+    with pytest.raises(RollbackError, match="only available while it does"):
+        await async_rollback(hass, entry, snapshot)
+
+    assert hass.config_entries.async_get_entry(entry.entry_id) is not None  # refused, nothing touched
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_no_rollback_card_without_the_legacy_code(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The probe decides: no installed ``loxone`` code means no card, because a rollback would strand the registries.
+
+    No ``legacy_code`` fixture here - the domain has no integration at all,
+    which is exactly the uninstall-already case the finish flow addresses.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) not in issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id)) in issues  # finish is available regardless
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_an_unanswerable_probe_keeps_the_standing_card(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A probe that cannot answer is "unknown", not "not installed": the card stays rather than flicker away.
+
+    A custom install the loader chokes on (a broken manifest, not the clean
+    ``IntegrationNotFound``) must not delete the owner's way back.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) in ir.async_get(hass).issues
+
+    _break = "loader choked on a manifest"
+
+    async def _boom(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError(_break)
+
+    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.issues.async_get_integration", _boom)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) in ir.async_get(hass).issues
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_clean_probe_answer_deletes_the_standing_card(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other probe answer: the code is verifiably gone (``IntegrationNotFound``), so the refresh deletes the card.
+
+    The card stands before the refresh because the installed code answers;
+    it is deleted, not recreated, when the very next refresh can name the
+    absence - no delete loop anywhere (``services-and-events.md`` §4).
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await async_refresh_takeover_issues(hass, entry)  # control: the card stands while the code answers
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) in ir.async_get(hass).issues
+
+    async def _not_found(_hass: HomeAssistant, domain: str) -> None:
+        raise IntegrationNotFound(domain)
+
+    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.issues.async_get_integration", _not_found)
+    await async_refresh_takeover_issues(hass, entry)
+
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) not in ir.async_get(hass).issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id)) in ir.async_get(hass).issues  # the other stays
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_cards_of_two_entries_are_independent(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Entry-scoped ids and ``config_entry_id=`` binding (``services-and-events.md`` §4): two houses, two sets of cards.
+
+    The second entry is assembled as a ``done`` takeover record against a
+    second disabled legacy entry; the refresh of one entry can never delete
+    the other entry's cards, and removing the second legacy entry retires
+    only the second set.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    legacy_two = MockConfigEntry(
+        domain=LEGACY_DOMAIN,
+        title="second",
+        data={},
+        unique_id="504F94000002",
+        disabled_by=ConfigEntryDisabler.USER,
+    )
+    legacy_two.add_to_hass(hass)
+    entry_two = MockConfigEntry(
+        domain=DOMAIN,
+        title="second miniserver",
+        data={
+            "host": "second.invalid",
+            TAKEOVER_DATA_KEY: {
+                TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE,
+                TAKEOVER_KEY_LEGACY_ENTRY_ID: legacy_two.entry_id,
+            },
+        },
+        unique_id="504F94000002",
+    )
+    entry_two.add_to_hass(hass)
+
+    await async_refresh_takeover_issues(hass, entry_two)  # what setup calls for this entry
+
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry_two.entry_id)) in issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry_two.entry_id)) in issues
+    first = {
+        (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id)),
+        (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)),
+    }
+    assert first <= set(issues)  # the first entry's cards are untouched
+
+    await hass.config_entries.async_remove(legacy_two.entry_id)
+    await flush_registry_cleanup(hass)
+    await async_refresh_takeover_issues(hass, entry_two)
+
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry_two.entry_id)) not in issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry_two.entry_id)) not in issues
+    assert first <= set(issues)  # the first entry keeps its own cards

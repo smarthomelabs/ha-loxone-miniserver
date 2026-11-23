@@ -868,7 +868,10 @@ def check_action_setup(tree: Tree) -> list[str]:
         for found in iter_functions(tree)
         for call in calls_in(found.node)
         if call_name(call).rsplit(".", 1)[-1] in {"async_remove_service", "async_remove"}
-        and call_name(call).split(".", 1)[0] in {"hass", "self"}
+        # the services namespace on any receiver spelling (hass, self.hass): a
+        # bare ``async_remove`` is also how config entries and stores go away,
+        # which this rule is not about
+        and "services" in call_name(call).split(".")[:-1]
         # WP-C.6: the rollback (R8 §2.5 step 1) reclaims only the legacy-domain
         # aliases takeover/shims.py registered itself - the rule guards actions
         # of THIS domain, and those are indeed never removed.

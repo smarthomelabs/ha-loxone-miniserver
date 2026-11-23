@@ -95,6 +95,7 @@ from .runtime import (
     signal_connection,
 )
 from .structure_cache import StructureFileStore, async_remove_structure_store
+from .takeover import issues as takeover_issues
 from .takeover import scanner as takeover_scanner
 from .takeover.shims import async_reassess_legacy_aliases, async_setup_legacy_event_bridge
 
@@ -168,6 +169,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         # WP-C.5: the takeover scan (no-op on a plain entry); its first pass
         # waits for Home Assistant to be started, so no config is read yet.
         await takeover_scanner.async_setup_scanner(hass, entry)
+        # WP-C.4: the finish/rollback cards, re-checked on every setup inside
+        # their own issue refresh - the refresh wraps the check, never the
+        # platform forward above (services-and-events.md §4). No-op on a
+        # plain entry.
+        await takeover_issues.async_refresh_takeover_issues(hass, entry)
         # WP-C.6 compat shims last (nothing after them may fail the setup): the
         # alias re-check covers a foreign `loxone` entry that unloaded since the
         # last check, and the bridge starts the legacy events / inbound

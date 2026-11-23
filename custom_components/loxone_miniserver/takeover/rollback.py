@@ -1,0 +1,321 @@
+"""The rollback: restore the exact pre-takeover registries from the snapshot (WP-C.4).
+
+Held separate from the repair fix flow for testability (card deliverable 2).
+The six steps are R8 §2.5; the order inside the move is **entities before
+devices**, the same correction the adoption runs under (owner decision
+2026-11-20, skill ``takeover-migration`` hard rule 4, decision
+``C.3-adoption-order-and-conflicts.md`` §1): core's device-update handler
+removes every entity that still carries the device's **old** config entry
+when a device moves [D core, ``helpers/entity_registry.py``,
+``async_device_modified``, the ``"config_entry_id" in changes`` branch,
+2026.11.0 ``:1904-1913``] — a device-first rollback would therefore delete
+the very records it is restoring. R8 §2.5 predates that finding; the
+non-vacuity run in the WP-C.4 report flips the two loops and names the tests
+that fail.
+
+1. Release the compatibility surface (C.6's service aliases and legacy event
+   bridge) **before** anything else: the legacy integration registers its own
+   services behind an ``if not hass.services.has_service(...)`` guard
+   (R8 §2.5 step 1), so a lingering alias of ours would keep the old
+   integration from ever registering its real handlers. Both names belong to
+   :mod:`.shims` (WP-C.6), which this module imports lazily and never owns:
+   while that module is not installed there is no alias and no bridge of ours
+   to release, so the step is a no-op.
+2. ``async_set_disabled_by(new_id, USER)``: unloads the new entry; its
+   records leave ``entity_sources``.
+3. Entities back: ``async_update_entity_platform(eid, "loxone",
+   new_config_entry_id=old_id, new_unique_id=<snapshot uid> if it
+   differs)`` (decision A keeps ids verbatim, so it never differs today).
+4. Devices back: ``new_identifiers`` is the **snapshot's full identifier set
+   restored verbatim** — every identifier including foreign ones, not just
+   the re-``loxone``-namespaced value (``storage-layout.md`` §4) — plus the
+   changed device and entity fields (area, ``name_by_user``, labels, …)
+   restored from the snapshot, so the registries really are what they were.
+5. ``async_set_disabled_by(old_id, None)``, awaited: the legacy entry loads
+   and re-derives ``disabled_by``. Before this call the **new** entry's phase
+   becomes the exact string ``"rollback"`` (:data:`.TAKEOVER_PHASE_ROLLBACK`):
+   the bridge release 1.2.0 refuses to set up a legacy entry a taken-over
+   ``loxone_miniserver`` entry points at unless that entry says ``rollback``
+   (R8 §2.6 row 3) — keep the spelling, WP-C.8 matches it.
+6. ``async_remove(new_id)``: removes only what is new since the takeover.
+
+Idempotent on retry (R8 §2.3 "Idempotency" applies to every step here): each
+step is a function of the current registry and entry state — an already
+released alias, an already disabled entry, an already moved-back record and
+an already removed entry are all no-ops.
+
+After the legacy entry has been removed there is no rollback: the HA backup
+is the documented way back (R6 §6.5, R8 §2.5).
+"""
+
+from __future__ import annotations
+
+import importlib
+import logging
+from typing import TYPE_CHECKING, Any, cast
+
+from custom_components.loxone_miniserver.const import DOMAIN
+from homeassistant.config_entries import ConfigEntryDisabler
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.typing import UNDEFINED
+
+if TYPE_CHECKING:
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
+
+from . import TAKEOVER_KEY_LEGACY_ENTRY_ID, TAKEOVER_KEY_PHASE, TAKEOVER_PHASE_ROLLBACK
+from .adopt import _set_phase, _takeover_record
+from .legacy import LEGACY_DOMAIN
+from .store import SNAPSHOT_KEY_DEVICES, SNAPSHOT_KEY_ENTITIES, _fragment
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from homeassistant.core import HomeAssistant
+
+    from .store import Snapshot
+
+_LOGGER = logging.getLogger(__name__)
+
+#: Storage writes each device identifier as a ``[domain, value]`` pair.
+_IDENTIFIER_PAIR_LEN = 2
+
+#: Entity fields the rollback restores from the snapshot when the live record
+#: differs: everything the move itself preserves (core ``attr.evolve``s the
+#: record, [D core ``entity_registry`` ``async_update_entity_platform``) that
+#: an owner or a platform re-registration could have changed since. Field
+#: names are the registries' storage keys, which are also the update kwargs.
+#:
+#: Deliberately absent: ``object_id_base``, the entity-id stem core re-derives
+#: every time a platform re-registers an existing record [D core,
+#: ``entity_registry.py``, ``async_get_or_create`` passing ``object_id_base``
+#: into ``_async_update_entity``, 2026.11.0 ``:1651`` and ``:1726``]. Once our
+#: platform has set it during the takeover it is core-owned again and the
+#: public ``async_update_entity`` (2026.11.0 ``:2246``) exposes no way to
+#: clear it; the legacy integration re-derives the same value on its first
+#: load after the rollback. Only the private ``_async_update_entity`` could,
+#: and a custom integration does not reach into private core APIs.
+_ENTITY_FIELDS: frozenset[str] = frozenset(
+    {
+        "aliases",
+        "area_id",
+        "capabilities",
+        "categories",
+        "device_class",
+        "disabled_by",
+        "entity_category",
+        "has_entity_name",
+        "hidden_by",
+        "icon",
+        "labels",
+        "name",
+        "original_device_class",
+        "original_icon",
+        "original_name",
+        "supported_features",
+        "translation_key",
+        "unit_of_measurement",
+    }
+)
+
+#: Device fields the rollback restores from the snapshot, same rule. The
+#: legacy integration re-asserts ``name``/``manufacturer``/``model`` from its
+#: own ``DeviceInfo`` when it loads; until it does, the snapshot's values are
+#: what the owner sees, and the registry must equal the pre-takeover state.
+_DEVICE_FIELDS: frozenset[str] = frozenset(
+    {
+        "area_id",
+        "configuration_url",
+        "disabled_by",
+        "entry_type",
+        "hw_version",
+        "labels",
+        "manufacturer",
+        "model",
+        "model_id",
+        "name",
+        "name_by_user",
+        "serial_number",
+        "sw_version",
+        "via_device_id",
+    }
+)
+
+
+class RollbackError(Exception):
+    """The rollback stopped before it finished; the owner keeps both entries and may retry."""
+
+
+def _diff(live: Mapping[str, Any], stored: Mapping[str, Any], fields: frozenset[str]) -> dict[str, Any] | None:
+    """Return the fields from *fields* whose live value no longer matches *stored*, as update kwargs."""
+    changes: dict[str, Any] = {}
+    for field in fields:
+        if field not in stored:
+            continue
+        wanted = stored[field]
+        current = live.get(field)
+        if field == "labels":  # the fragment lists what the live record holds as a set
+            wanted = set(wanted) if isinstance(wanted, list) else wanted
+            current = set(current) if isinstance(current, (list, set, frozenset)) else current
+        if wanted != current:
+            changes[field] = wanted
+    return changes or None
+
+
+def _release_legacy_surface(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Step 1: remove C.6's aliases and this entry's legacy event bridge, if C.6's module is installed.
+
+    The removal functions belong to :mod:`.shims` (WP-C.6 owns that file);
+    this module only imports them. Without that module nothing here ever
+    registered a ``loxone``-domain service or event, so there is nothing for
+    the legacy integration's ``has_service`` guard to trip over and the step
+    does nothing (R8 §2.5 step 1).
+    """
+    # Resolved through importlib, not a static import: the module belongs to
+    # WP-C.6 and may legitimately be absent from an installed release, which
+    # mypy would otherwise flag as an unresolved import. The package, not
+    # __name__: a relative import resolves against the package, and passing
+    # this module's own name would look for rollback.shims and always miss.
+    try:
+        module = importlib.import_module(".shims", __package__)
+        release_bridge = module.async_remove_legacy_event_bridge
+        release_aliases = module.async_remove_legacy_aliases
+    except ImportError, AttributeError:
+        _LOGGER.debug("No compatibility shims module is installed; nothing to release before the rollback")
+        return
+    release_bridge(hass, entry)
+    release_aliases(hass)
+
+
+def _move_entity_back(
+    ent_reg: er.EntityRegistry, stored: Mapping[str, object], entry: LoxoneConfigEntry, old_id: str
+) -> None:
+    """Move one snapshot entity record back under the legacy entry and restore its fields (steps 3+4).
+
+    A record already under *old_id* (never moved, or an earlier retry did it)
+    is left as it is; a record that is gone (removed after the snapshot) is
+    skipped. The unique id returns to the snapshot's value only when the live
+    record differs — under decision A it never does (R8 §3, verbatim ids).
+    """
+    entity_id = stored.get("entity_id")
+    if not isinstance(entity_id, str):
+        return
+    current = ent_reg.async_get(entity_id)
+    if current is None or current.config_entry_id != entry.entry_id:
+        return
+    snapshot_uid = stored.get("unique_id")
+    uid = snapshot_uid if isinstance(snapshot_uid, str) else None
+    if uid is not None and uid != current.unique_id:
+        # core checks a platform move against the old platform only [D core,
+        # entity_registry.py:2147-2155], so the free slot is pre-checked here.
+        held = ent_reg.async_get_entity_id(current.domain, LEGACY_DOMAIN, uid)
+        if held is not None and held != entity_id:
+            msg = f"the legacy id {uid} is already held by {held}"
+            raise RollbackError(msg)
+    new_unique_id = UNDEFINED if uid is None or uid == current.unique_id else uid
+    ent_reg.async_update_entity_platform(
+        entity_id, LEGACY_DOMAIN, new_config_entry_id=old_id, new_unique_id=new_unique_id
+    )
+    changes = _diff(_fragment(current), stored, _ENTITY_FIELDS)
+    if changes is not None:
+        ent_reg.async_update_entity(entity_id, **changes)
+    _restore_options(ent_reg, entity_id, stored, _fragment(current))
+
+
+def _restore_options(
+    ent_reg: er.EntityRegistry,
+    entity_id: str,
+    stored: Mapping[str, object],
+    live: Mapping[str, object],
+) -> None:
+    """Bring the entity's options namespaces back to the snapshot's, one namespace at a time.
+
+    ``async_update_entity`` takes no ``options`` kwarg; core owns options per
+    namespace through ``async_update_entity_options`` [D core,
+    ``entity_registry.py``, 2026.11.0]. The namespace of a platform that was
+    re-registered during the takeover carries that platform's ``suggested_*``
+    proposals: the snapshot's value replaces them wholesale, and a namespace
+    the snapshot does not hold is dropped with ``None``.
+    """
+    raw_wanted = stored.get("options")
+    raw_current = live.get("options")
+    wanted = dict(raw_wanted) if isinstance(raw_wanted, dict) else {}
+    current = dict(raw_current) if isinstance(raw_current, dict) else {}
+    for namespace in set(wanted) | set(current):
+        if wanted.get(namespace) != current.get(namespace):
+            ent_reg.async_update_entity_options(entity_id, namespace, wanted.get(namespace))
+
+
+def _move_device_back(
+    dev_reg: dr.DeviceRegistry, stored: Mapping[str, object], entry: LoxoneConfigEntry, old_id: str
+) -> None:
+    """Move one snapshot device record back under the legacy entry and restore its fields (steps 3+4).
+
+    ``new_identifiers`` is the snapshot's full set **verbatim** — including
+    every foreign identifier (``storage-layout.md`` §4), not a rebuilt
+    ``{(loxone, x)}``-only set, which would drop them.
+    """
+    device_id = stored.get("id")
+    if not isinstance(device_id, str):
+        return
+    device = dev_reg.async_get(device_id)
+    if device is None or device.config_entry_id != entry.entry_id:
+        return
+    identifiers = stored.get("identifiers")
+    new_identifiers: set[tuple[str, str]] | None = None
+    if isinstance(identifiers, list):
+        # storage writes each identifier as a two-element [domain, value] pair
+        new_identifiers = {
+            (str(pair[0]), str(pair[1]))
+            for pair in identifiers
+            if isinstance(pair, (list, tuple)) and len(pair) == _IDENTIFIER_PAIR_LEN
+        }
+    changes = _diff(_fragment(cast("dr.DeviceEntry", device)), stored, _DEVICE_FIELDS) or {}
+    if new_identifiers is not None:
+        changes["new_identifiers"] = new_identifiers
+    try:
+        dev_reg.async_update_device(device_id, new_config_entry_id=old_id, **changes)
+    except Exception as err:
+        msg = f"device {device_id} could not move back: {err}"
+        raise RollbackError(msg) from err
+
+
+async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot: Snapshot) -> None:
+    """Run the six R8 §2.5 steps for *entry* from *snapshot*; raise :class:`RollbackError` when a step cannot complete.
+
+    On a raise the registries are left wherever the steps got to — every
+    step reads current state, so the owner (or the next attempt) simply runs
+    the flow again. Completing means the legacy entry is loaded and *entry*
+    no longer exists.
+    """
+    record = _takeover_record(entry)
+    old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, "")) if record else ""
+    legacy = hass.config_entries.async_get_entry(old_id)
+    if legacy is None:
+        msg = "the legacy entry does not exist any more; the rollback is only available while it does"
+        raise RollbackError(msg)
+
+    _release_legacy_surface(hass, entry)  # step 1
+
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)  # step 2
+
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    for stored in snapshot.get(SNAPSHOT_KEY_ENTITIES, ()):  # step 3 (before devices - module docstring)
+        _move_entity_back(ent_reg, stored, entry, old_id)
+    for stored in snapshot.get(SNAPSHOT_KEY_DEVICES, ()):  # step 4
+        _move_device_back(dev_reg, stored, entry, old_id)
+
+    _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ROLLBACK})  # the C.8 bridge contract, before step 5
+    await hass.config_entries.async_set_disabled_by(old_id, None)  # step 5, awaited: legacy loads
+
+    if hass.config_entries.async_get_entry(entry.entry_id) is not None:
+        await hass.config_entries.async_remove(entry.entry_id)  # step 6
+    _LOGGER.info(
+        "Rolled back the takeover of legacy entry %s: its registries are back under it and the %s entry is removed",
+        old_id,
+        DOMAIN,
+    )
+
+
+__all__ = ["RollbackError", "async_rollback"]

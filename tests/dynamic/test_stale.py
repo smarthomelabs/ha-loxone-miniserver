@@ -222,3 +222,52 @@ async def test_the_removal_gate_refuses_without_complaining_on_an_unloaded_entry
     assert loaded.state is not ConfigEntryState.LOADED
     hall = require_device(hass, loaded, HALL)  # registry objects survive the unload
     assert await async_remove_config_entry_device(hass, loaded, hall) is False
+
+
+async def test_the_gate_phase_arm_closes_for_done_and_finished_only(
+    hass: HomeAssistant,
+) -> None:
+    """Finding 2b (WP-C.3 review r2) + WP-C.4: the phase arm gates every pre-report phase and no more.
+
+    ``pending``/``adopted`` gate even without an issue - the report has not
+    run and the sweep must wait; ``done`` and ``finished`` do not gate on the
+    phase (C.4's finish flow writes ``finished``, and a finished takeover's
+    leftovers are exactly what the sweep is for). The issue arm applies to
+    every phase, ``finished`` included.
+    """
+    from custom_components.loxone_miniserver.stale import takeover_review_open
+    from custom_components.loxone_miniserver.takeover import (
+        TAKEOVER_DATA_KEY,
+        TAKEOVER_KEY_PHASE,
+        TAKEOVER_PHASE_ADOPTED,
+        TAKEOVER_PHASE_DONE,
+        TAKEOVER_PHASE_FINISHED,
+        TAKEOVER_PHASE_PENDING,
+    )
+    from pytest_homeassistant.common import MockConfigEntry as Entry
+
+    gated: list[tuple[str, bool]] = [
+        (TAKEOVER_PHASE_PENDING, True),
+        (TAKEOVER_PHASE_ADOPTED, True),
+        (TAKEOVER_PHASE_DONE, False),
+        (TAKEOVER_PHASE_FINISHED, False),
+    ]
+    for phase, expected in gated:
+        entry = Entry(domain=DOMAIN, title=phase, data={TAKEOVER_DATA_KEY: {TAKEOVER_KEY_PHASE: phase}})
+        entry.add_to_hass(hass)
+        assert takeover_review_open(hass, entry) is expected, phase
+
+    closed = Entry(
+        domain=DOMAIN, title="finished with review", data={TAKEOVER_DATA_KEY: {TAKEOVER_KEY_PHASE: "finished"}}
+    )
+    closed.add_to_hass(hass)
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"takeover_review_{closed.entry_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="takeover_review",
+        config_entry_id=closed.entry_id,
+    )
+    assert takeover_review_open(hass, closed) is True  # the issue arm still applies
