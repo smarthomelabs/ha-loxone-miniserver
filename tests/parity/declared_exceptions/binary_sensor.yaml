@@ -1,0 +1,19 @@
+# Declared exceptions of the binary_sensor platform (WP-B.30).
+#
+# No frozen binary_sensor record is retired: all ten are produced. The named
+# entry excuses an ATTRIBUTE claim of tests/parity/entity_contract.json: the
+# class of an inferred status input is never claimed, only explained.
+
+binary_sensor.info_only_inference:
+  reason: >-
+    An InfoOnlyDigital's device class is inferred from its on/off texts and
+    category keywords; the parity house's contact-shaped text matches
+    "opening", a household installation with different texts may match
+    differently, and a wrong class on a taken-over entity would rewrite the
+    card silently. The row therefore claims no class at all.
+  evidence: >-
+    [I] F#16 (the inference list, never observed on a Miniserver);
+    storage-layout.md §3a "digital status input" carries no class column.
+  owner: WP-B.30
+  decision: docs/rework/reports/WP-B.30.md; a class may be claimed again when
+    F#16 records how real installs label their status inputs.

@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "replaced_confirm": {
+        "title": "Výměna Miniserveru?",
+        "description": "Na nové adrese odpověděl jiný Miniserver: {new_serial} místo {old_serial}. Pokud jste hardware vyměnili, Home Assistant odstraní položku „{title}“ a nastaví nový Miniserver jako novou položku. Prvky stejného projektu Loxone se vrátí pod stejná ID entit a jejich historie pokračuje; prvky, které nový Miniserver nehlásí, jsou odebrány spolu se starou položkou, jejich historie zůstává ve vašem recorderu. Zrušením ponecháte položku tak, jak je, a místo toho opravíte adresu."
+      }
+    },
+    "abort": {
+      "replaced": "Nový Miniserver byl nastaven a položka starého Miniserveru byla odstraněna."
+    }
+  }
+}

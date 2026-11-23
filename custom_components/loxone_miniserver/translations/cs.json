@@ -6,6 +6,7 @@
       "legacy_entry_missing": "Neexistuje žádná stará konfigurace Loxone k převzetí: byla odstraněna, zatímco tento průvodce byl otevřen, nebo požadavec neuvedl žádnou uloženou. Nic se nezměnilo.",
       "no_serial": "Zařízení neoznámilo sériové číslo, nelze jej tedy přidat jako Miniserver.",
       "not_loxone_miniserver": "Nalezené zařízení Loxone není Miniserver.",
+      "replaced": "Nový Miniserver byl nastaven a položka starého Miniserveru byla odstraněna.",
       "smartmacherei_not_supported": "Tato konfigurace Loxone pochází z distribuce smartmacherei, která seskupuje entity podle hardwaru místo podle prvků. Její převzatí zatím není podporováno. Nastavte Miniserver raději jako novou položku Loxone Miniserver; převzetí pro tuto distribuci může přijít v pozdější verzi.",
       "takeover_merged": "Převzetí bylo zaznamenáno na položce Loxone Miniserver, která tento Miniserver již vlastní, a Home Assistant byl požádán o znovu načtení této položky; stará konfigurace byla zakázána, ne odstraněna. Nebyla vytvořena druhá položka.",
       "unique_id_mismatch": "Odpověděl jiný Miniserver. Použijte adresu Miniserveru, ke kterému tato položka patří.",
@@ -111,6 +112,10 @@
         },
         "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž.",
         "title": "Změnit připojení k Miniserveru"
+      },
+      "replaced_confirm": {
+        "description": "Na nové adrese odpověděl jiný Miniserver: {new_serial} místo {old_serial}. Pokud jste hardware vyměnili, Home Assistant odstraní položku „{title}“ a nastaví nový Miniserver jako novou položku. Prvky stejného projektu Loxone se vrátí pod stejná ID entit a jejich historie pokračuje; prvky, které nový Miniserver nehlásí, jsou odebrány spolu se starou položkou, jejich historie zůstává ve vašem recorderu. Zrušením ponecháte položku tak, jak je, a místo toho opravíte adresu.",
+        "title": "Výměna Miniserveru?"
       },
       "setup": {
         "data": {
@@ -974,6 +979,10 @@
       "description": "Miniserver hlásí, že jeho HTTPS certifikát vypršel. Šifrovaná připojení fungují dál, pouze dokud klienti certifikát přijímají.\n\nObnovte certifikát v Loxone Config.\n\nPoložka: `{entry_id}`",
       "title": "HTTPS certifikát Miniserveru vypršel ({entry_id})"
     },
+    "duplicate_uuid_across_miniservers": {
+      "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Minisery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte.",
+      "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka"
+    },
     "event_slots_exhausted": {
       "description": "Miniserver uzavřel spojení událostí, protože všechny jeho sloty událostí jsou obsazené — obsluhuje nejvýše 31 klientů vizualizace. Tato integrace nedostává žádné aktualizace stavů, dokud se nějaký slot neuvolní; obnoví spojení sama.\n\nUzavřete klienty vizualizace, kteří již nejsou potřeba.\n\nPoložka: `{entry_id}`",
       "title": "Žádný volný slot událostí na Miniserveru ({entry_id})"
@@ -1000,6 +1009,33 @@
     },
     "takeover_finish": {
       "description": "Převzetí je dokončeno a nic již není propojeno se starou položkou Loxone. Nyní můžete tuto položku odebrat z Home Assistant a odinstalovat starou integraci Loxone.\n\nToken relace staré integrace na Miniserveru stále existuje: tato integrace jej nikdy nezkopírovala a nedokáže jej smazat. V Loxone Config se uložené tokeny vizualizace vypisují a odebírají.",
+      "fix_flow": {
+        "abort": {
+          "legacy_not_found": "Stará položka Loxone již neexistuje; není co odstranit.",
+          "not_available": "Tato náprava se již nevztahuje: převzetí nebylo dokončeno, nebo je již uzavřeno.",
+          "still_linked": "Ke staré položce Loxone se ještě něco vztahuje, jejím odstraněním by se smazalo i to. Nejdřív zkontrolujte hlášení o převzetí."
+        },
+        "step": {
+          "confirm": {
+            "description": "Ke staré položce {legacy_domain} se již nic nevztahuje. Tím se tato položka odstraní – neobsahuje žádné entity ani zařízení – a převzetí se označí jako dokončené; poté můžete starou integraci Loxone odinstalovat v Nastavení v sekci Zařízení a služby (Marketplace). Zvolte Odeslat pro pokračování.",
+            "title": "Dokončit převzetí"
+          },
+          "delete_snapshot": {
+            "data": {
+              "delete_snapshot": "Smazat snímek"
+            },
+            "data_description": {
+              "delete_snapshot": "Vypnuto (výchozí) snímek ponechává jako doložení. Zapněte, abyste jej nyní smazali."
+            },
+            "description": "Stará položka byla odstraněna předchozím krokem, vrátit toto převzetí již nelze: snímek je nyní pouze doložením toho, co bylo přesunuto. Jeho ponechání stojí malé množství úložiště.",
+            "title": "Ponechat nebo smazat snímek z doby před převzetím"
+          },
+          "uninstall": {
+            "description": "Převzetí je dokončeno a stará položka je pryč. Odinstalaci staré integrace Loxone provedete jejím odebráním v Nastavení v sekci Zařízení a služby (Marketplace). Token relace staré integrace stále existuje na Miniserveru: tato integrace ho nikdy nekopírovala a nemůže ho smazat. Uložené tokeny vizualizace jsou uvedeny a odstraňují se v Loxone Configu.",
+            "title": "Ještě jedna věc zůstává na vás"
+          }
+        }
+      },
       "title": "Převzetí Loxone je dokončeno"
     },
     "takeover_review": {
@@ -1051,6 +1087,25 @@
         "other": "tato stará služba nemá v novém doméně equivalent; proveďte krok znovu s novými akcemi nebo entitami"
       },
       "title": "Zkontrolovat převzatou konfiguraci Loxone"
+    },
+    "takeover_rollback": {
+      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Upravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
+      "fix_flow": {
+        "abort": {
+          "legacy_code_missing": "Stará integrace Loxone již není nainstalována, návrat by ponechal přesunuté entity bez obsluhy. Nejdřív ji nainstalujte znovu, nebo starou položku odeberte a převzetí raději dokončete.",
+          "legacy_not_found": "Stará položka Loxone již neexistuje. Záloha Home Assistantu je od té chvíle jedinou cestou zpět.",
+          "not_available": "Tato náprava se již nevztahuje: převzetí není ve stavu, ve kterém lze návrat provést.",
+          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Upravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Důvod najděte v protokolu Home Assistantu.",
+          "snapshot_missing": "Snímek pořízený před převzetím zmizel, návrat by tedy nevěděl, co má obnovit."
+        },
+        "step": {
+          "confirm": {
+            "description": "Tento krok přesune {entity_count} entit a {device_count} zařízení zpět pod starou položku Loxone, znovu povolí tuto položku a odstraní tuto – pokud tato položka existovala už před převzetím (sloučené převzetí): ta zůstává a pokračuje bez přesunutých záznamů. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná. Automacie a skripty, které jste od převzetí zaměřili na loxone_miniserver, přestanou fungovat; staré názvy loxone je obslouží znovu. Vaše vlastní změny nových entit od převzetí budou ztraceny. Zvolte Odeslat, aby se krok provedl, nebo Zrušit, aby vše zůstalo jak je.",
+            "title": "Vrátit převzetí"
+          }
+        }
+      },
+      "title": "Stará položka Loxone stále existuje: převzetí lze vrátit"
     },
     "takeover_shims_deprecated": {
       "description": "Tato položka převzala starou konfiguraci Loxone, a okno kompatibility jednoho vydání Home Assistant po převzetí je nyní pryč. Volání služeb loxone.*, události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured stále fungují — nic je nezastavuje a nejsou svázány s žádnou verzí Home Assistant — ale budoucí vydání integrace Loxone Miniserver je odstraní. Přejmenujte každé volání služby loxone.* na jeho náhradu loxone_miniserver a spouštěče automatů přepněte na nové entity událostí, poté vypněte zpětnou kompatibilitu ve volbách integrace; tím se uzavře i tato zpráva. Příručka migrace vypisuje každé staré jméno a jeho náhradu: {migration_url}.",

@@ -1,7 +1,38 @@
-# Declared exceptions of the core sensor platform (WP-B.11): none.
+# Declared exceptions of the core sensor platform (WP-B.11, attribute exceptions WP-B.30).
 #
 # sensor.md §4 and §10 retire no frozen sensor id: every core sensor record of
 # tests/snapshots/entity_names.json is produced (the presence illuminance/noise
 # path is kept guarded, not retired, F#23). The energy registers' exceptions
 # (sensor.md §2.6) are WP-B.12's, in sensor_energy.yaml.
-{}
+#
+# The two named entries below excuse an ATTRIBUTE claim of
+# tests/parity/entity_contract.json, not an identity record: the row keeps its
+# claim as inferred [I], warns instead of rejecting, and points at the check
+# that could turn it into a fact (prompts README §4.6).
+
+sensor.reset_counter_state_class:
+  reason: >-
+    The window-monitor counters carry the §3a counter column's `measurement`
+    state class, which puts them into long-term statistics; whether the counters
+    behave like a resetting counter (and should not) is not documented and was
+    never observed on a Miniserver.
+  evidence: >-
+    [I] storage-layout.md §3a "window-monitor counters (num*)" carries no tag on
+    the state class; no [O] sweep row and no Structure File statement exists.
+  owner: WP-B.30
+  decision: docs/rework/reports/WP-B.30.md; the claim may be hardened or dropped
+    when LC-I.F7-2 records what a real install's counters hold and how they move.
+
+sensor.storage_level_model:
+  reason: >-
+    The storage register shows the fill level of a storage in percent; the new
+    integration ships % + battery + measurement (sensor.md §2.2) instead of the
+    legacy triple, which Home Assistant itself refuses for a percent sensor
+    (energy + measurement). That is a visible change for a taken-over entity.
+  evidence: >-
+    [D] sensor.md §2.2 storage_percent(raw, storageMax); the refusal of the
+    legacy triple is shown on a real entity by tests/test_entity_contract.py.
+    What an install's registry really holds for the Level row is LC-I.F7-2 [I].
+  owner: WP-B.30
+  decision: docs/decisions/B.12-energy-model.md, kept by the WP-B.30 release gate;
+    revisit when LC-I.F7-2 records the real triple.

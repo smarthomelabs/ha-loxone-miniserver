@@ -6,6 +6,7 @@
       "legacy_entry_missing": "Er is geen oude Loxone-configuratie om over te nemen: die werd verwijderd terwijl dit venster open was, of het verzoek noemde geen opgeslagen configuratie. Er is niets gewijzigd.",
       "no_serial": "Het apparaat meldde geen serienummer, het kan daarom niet als Miniserver worden toegevoegd.",
       "not_loxone_miniserver": "Het gevonden Loxone-apparaat is geen Miniserver.",
+      "replaced": "De nieuwe Miniserver is ingesteld en het item van de oude is verwijderd.",
       "smartmacherei_not_supported": "Deze Loxone-configuratie komt van de smartmacherei-distributie, die haar entiteiten per hardware in plaats van per aansturing groepeert. Overname wordt nog niet ondersteund. Stel de Miniserver in als een nieuwe Loxone Miniserver-instelling; overname voor deze distributie kan in een latere versie komen.",
       "takeover_merged": "De overname is geregistreerd op de Loxone Miniserver-instelling die deze Miniserver al bezit, en Home Assistant is verzocht die instelling opnieuw te laden; de oude configuratie is uitgeschakeld, niet verwijderd. Er is geen tweede instelling aangemaakt.",
       "unique_id_mismatch": "Een andere Miniserver antwoordde. Gebruik het adres van de Miniserver bij wie deze instelling hoort.",
@@ -111,6 +112,10 @@
         },
         "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn.",
         "title": "Miniserver-verbinding wijzigen"
+      },
+      "replaced_confirm": {
+        "description": "Op het nieuwe adres antwoordde een andere Miniserver: {new_serial} in plaats van {old_serial}. Als je de hardware hebt vervangen, verwijdert Home Assistant het item voor „{title}“ en stelt de nieuwe Miniserver als nieuw item in. Regelaars van hetzelfde Loxone-project keren terug onder dezelfde entiteits-IDs en hun geschiedenis gaat door; regelaars die de nieuwe Miniserver niet meldt, vallen weg met het oude item, hun geschiedenis blijft in je recorder. Annuleer om het item te laten zoals het is en in plaats daarvan het adres te herstellen.",
+        "title": "Miniserver vervangen?"
       },
       "setup": {
         "data": {
@@ -974,6 +979,10 @@
       "description": "De Miniserver meldt dat haar HTTPS-certificaat is verlopen. Versleutelde verbindingen werken alleen door zolang cliënten het certificaat accepteren.\n\nVernieuw het certificaat in Loxone Config.\n\nInstelling: `{entry_id}`",
       "title": "Het HTTPS-certificaat van de Miniserver is verlopen ({entry_id})"
     },
+    "duplicate_uuid_across_miniservers": {
+      "description": "De regelaar \"{control}\" (uniek ID {unique_id}) wordt al door item {other_entry} bediend, dus dit item laat hem over: twee Miniservers melden dezelfde regelaar-UUID, dat gebeurt als een Loxone-project naar een tweede Miniserver gekopieerd wordt. Welk item het ID als eerste registreerde, bedient het; dit item maakt ervoor geen entiteit en geen apparaat. Geef de tweede Miniserver een eigen project (upload het vanuit Loxone Config) om dit te beëindigen.",
+      "title": "Een regelaar van deze Miniserver wordt al door een ander item bediend"
+    },
     "event_slots_exhausted": {
       "description": "De Miniserver sloot de eventverbinding omdat al haar eventslots in gebruik zijn - zij bedient maximaal 31 visualisatie-cliënten. Deze integratie ontvangt geen toestandsupdates tot een slot vrijkomt; zij maakt zelf opnieuw verbinding.\n\nSluit visualisatie-cliënten die niet langer nodig zijn.\n\nInstelling: `{entry_id}`",
       "title": "Geen eventslot vrij op de Miniserver ({entry_id})"
@@ -1000,6 +1009,33 @@
     },
     "takeover_finish": {
       "description": "De overname is voltooid en niets is nog aan de oude Loxone-instelling gekoppeld. U kunt die instelling nu uit Home Assistant verwijderen en de oude Loxone-integratie verwijderen.\n\nHet sessietoken van de oude integratie bestaat nog op de Miniserver: deze integratie heeft het nooit gekopieerd en kan het niet verwijderen. In Loxone Config worden opgeslagen visualisatietokens vermeld en verwijderd.",
+      "fix_flow": {
+        "abort": {
+          "legacy_not_found": "Het oude Loxone-item bestaat niet meer; er valt niets meer te verwijderen.",
+          "not_available": "Deze reparatie is niet meer van toepassing: de overname is niet voltooid, of ze is al afgerond.",
+          "still_linked": "Er hangt nog iets aan het oude Loxone-item, dus het verwijderen zou dat ook wissen. Bekijk eerst het overname-rapport."
+        },
+        "step": {
+          "confirm": {
+            "description": "Er hangt niets meer aan het oude {legacy_domain}-item. Dit verwijdert dat item – het bevat geen entiteiten en geen apparaten – en markeert de overname als voltooid; daarna kun je de oude Loxone-integratie verwijderen via Instellingen → Apparaten en Services (Marktplaats). Kies Verzenden om verder te gaan.",
+            "title": "De overname afronden"
+          },
+          "delete_snapshot": {
+            "data": {
+              "delete_snapshot": "De snapshot verwijderen"
+            },
+            "data_description": {
+              "delete_snapshot": "Uit (de standaard) bewaart de snapshot als spoor. Zet het aan om hem nu te verwijderen."
+            },
+            "description": "Het oude item is met de vorige stap weg, deze overname terugdraaien kan daardoor niet meer: de snapshot is nu alleen nog het spoor van wat er verplaatst werd. Bewaren kost weinig opslag.",
+            "title": "De snapshot van vóór de overname bewaren of verwijderen"
+          },
+          "uninstall": {
+            "description": "De overname is afgerond en het oude item is weg. Om de oude Loxone-integratie te verwijderen, verwijder je hem via Instellingen → Apparaten en Services (Marktplaats). Het sessietoken van de oude integratie staat nog op de Miniserver: deze integratie heeft het nooit gekopieerd en kan het niet wissen. In Loxone Config staat welke visualisatietokens opgeslagen zijn en daar worden ze verwijderd.",
+            "title": "Eén ding blijft voor jou"
+          }
+        }
+      },
       "title": "De Loxone-overname is voltooid"
     },
     "takeover_review": {
@@ -1051,6 +1087,25 @@
         "other": "deze oude service heeft geen equivalent in het nieuwe domein; doe de stap opnieuw met de nieuwe acties of entiteiten"
       },
       "title": "De overgenomen Loxone-configuratie beoordelen"
+    },
+    "takeover_rollback": {
+      "description": "De overname van je vorige Loxone-configuratie is voltooid. Zolang het oude {legacy_domain}-item nog bestaat, kun je de overname volledig ongedaan maken: elke entiteit en elk apparaat gaat met de IDs en instellingen van tevoren terug onder dat item, het eigen item van de overname wordt verwijderd – een overname die samengevoegd werd in een item dat je zelf aangemaakt hebt, behoudt dat item – en de oude integratie bedient je Miniserver weer precies zoals voor de overname. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug, niet aan. De snapshot van vóór de overname bepaalt wat er teruggaat. Kies Repareren bij deze reparatie om de aantallen te zien en te bevestigen; alles wat je sinds de overname in de nieuwe integratie veranderde, gaat verloren. Is het oude item eenmaal verwijderd, dan is er geen terugdraaien meer – dan is alleen een Home Assistant-backup de weg terug.",
+      "fix_flow": {
+        "abort": {
+          "legacy_code_missing": "De oude Loxone-integratie is niet meer geïnstalleerd, dus een terugdraaien zou de verplaatste entiteiten zonder alles laten wat ze bedient. Installeer hem eerst opnieuw, of verwijder het oude item en rond in plaats daarvan de overname af.",
+          "legacy_not_found": "Het oude Loxone-item bestaat niet meer. Een Home Assistant-backup is van hier af de enige weg terug.",
+          "not_available": "Deze reparatie is niet meer van toepassing: de overname is niet in een staat om terug te draaien.",
+          "rollback_failed": "Het terugdraaien is niet afgemaakt; sommige records zijn misschien al terug onder het oude item. Kies Repareren bij deze reparatie opnieuw om het af te maken: elke stap gaat verder waar de vorige poging stopte. Bekijk het Home Assistant-logboek voor de reden.",
+          "snapshot_missing": "De snapshot van vóór de overname is weg, dus het terugdraaien zou niet weten wat het moet herstellen."
+        },
+        "step": {
+          "confirm": {
+            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automationen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is.",
+            "title": "De overname terugdraaien"
+          }
+        }
+      },
+      "title": "Het oude Loxone-item bestaat nog: je kunt de overname terugdraaien"
     },
     "takeover_shims_deprecated": {
       "description": "Deze instelling heeft een oude Loxone-configuratie overgenomen, en het compatibiliteitsvenster van één Home Assistant-versie na de overname is nu verstreken. De loxone.*-serviceaanroepen, de loxone_event- en loxone_nfc_auth-events en de inkomende opdrachten loxone_send / loxone_send_secured werken nog - niets stopt ze en ze zijn aan geen Home Assistant-versie gebonden - maar een toekomstige versie van de Loxone Miniserver-integratie zal ze verwijderen. Hernoem elke loxone.*-serviceaanroep naar zijn loxone_miniserver-vervanging en laat automatiseringen op de nieuwe event-entiteiten triggeren, zet daarna de verouderde compatibiliteit uit in de integratie-opties; dat sluit ook dit bericht. De migratieleidraad noemt elke oude naam en zijn vervanging: {migration_url}.",

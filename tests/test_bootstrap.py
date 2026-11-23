@@ -62,7 +62,10 @@ def test_manifest_keys_and_values() -> None:
     assert manifest["loggers"] == ["custom_components.loxone_miniserver", "aioloxone"]
     # exact pin, matching pyproject; the fork's group/websockets/pycryptodome stay dropped
     assert manifest["requirements"] == ["aioloxone==0.0.1"]
-    assert manifest["categories"] == ["hubs_protocols.building_automation"]
+    # decision I-D2 at the WP-B.30 release gate: two subcategories of hubs_protocols,
+    # building_automation first; CI's hassfest judges, and a refusal falls back to the
+    # single building_automation (recorded in docs/release-gate.md)
+    assert manifest["categories"] == ["hubs_protocols.building_automation", "hubs_protocols.smart_home_hubs"]
     assert manifest["version"] == "0.1.0"
     assert "dependencies" not in manifest
     # R7 §1: custom integrations cannot claim a tier; add "quality_scale" only via B.30
