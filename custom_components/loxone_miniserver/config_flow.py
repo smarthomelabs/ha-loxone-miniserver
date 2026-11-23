@@ -358,7 +358,9 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         the old entry's registries are not this device's to keep: the flow
         creates a fresh entry keyed by the new serial (title and options
         carried, no takeover record, no subentries) and removes the old one
-        once the new exists (:meth:`async_on_create_entry`), which is exactly
+        **before** the new one sets up (:meth:`async_step_replace`, with
+        :meth:`async_on_create_entry` as a safety net), so the controls of a
+        copied project come back under the same entity ids, which is exactly
         what a manual remove-and-add would do, in one deliberate step.
         Reauth never comes here — a reauth answers at the *stored* address, so
         a serial change there stays the ``unique_id_mismatch`` abort.
