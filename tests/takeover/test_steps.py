@@ -39,6 +39,7 @@ from custom_components.loxone_miniserver.const import (
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_MERGED_ENTRY,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_KEY_VARIANT,
     TAKEOVER_PHASE_PENDING,
@@ -868,6 +869,7 @@ async def test_merge_records_the_takeover_disables_the_legacy_entry_and_reloads(
         TAKEOVER_KEY_LEGACY_ENTRY_ID: "legacy-v5",
         TAKEOVER_KEY_VARIANT: "legacy_v5",
         TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_PENDING,
+        TAKEOVER_KEY_MERGED_ENTRY: "true",  # Q4: this entry predates the takeover, so a rollback keeps it
     }
     assert existing.data[CONF_HOST] == "192.0.2.9"  # the merge never touches the entry's own connection data
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1  # no second entry

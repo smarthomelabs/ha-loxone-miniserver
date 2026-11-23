@@ -1008,7 +1008,7 @@
       "title": "Another Miniserver entry already owns a taken-over entity"
     },
     "takeover_finish": {
-      "description": "The takeover is complete and nothing is linked to the old Loxone entry any more. You can now remove that entry from Home Assistant and uninstall the old Loxone integration.\n\nThe old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
+      "description": "The takeover is complete and nothing is linked to the old Loxone entry any more. Choose Fix on this repair to remove that entry from Home Assistant and mark the takeover as finished; you can then uninstall the old Loxone integration.\n\nThe old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
       "fix_flow": {
         "abort": {
           "legacy_not_found": "The old Loxone entry does not exist any more; there is nothing left to remove.",
@@ -1017,7 +1017,7 @@
         },
         "step": {
           "confirm": {
-            "description": "Nothing is linked to the old {legacy_domain} entry any more. This removes that entry - it holds no entities and no devices - and marks the takeover as finished; you can then uninstall the old Loxone integration in Settings under Devices & Services. Choose Submit to continue.",
+            "description": "Nothing is linked to the old {legacy_domain} entry any more. This removes that entry - it holds no entities and no devices - and marks the takeover as finished; you can then uninstall the old Loxone integration in Settings under Devices & Services (Marketplace). Choose Submit to continue.",
             "title": "Finish the takeover"
           },
           "delete_snapshot": {
@@ -1025,9 +1025,9 @@
               "delete_snapshot": "Delete the snapshot"
             },
             "data_description": {
-              "delete_snapshot": "Off (the default) keeps the snapshot. Turn it on only when you are sure you will never roll this takeover back."
+              "delete_snapshot": "Off (the default) keeps the snapshot as the audit trail. Turn it on to delete it now."
             },
-            "description": "The snapshot is the record the rollback restores from and the audit trail of what was moved. Keeping it costs a little storage; deleting it means the rollback is no longer possible.",
+            "description": "The old entry is gone with the step before, so rolling this takeover back is no longer possible: the snapshot is now only the audit trail of what was moved. Keeping it costs a little storage.",
             "title": "Keep or delete the pre-takeover snapshot"
           },
           "uninstall": {
@@ -1036,7 +1036,7 @@
           }
         }
       },
-      "title": "The Loxone takeover is finished"
+      "title": "The takeover is done: finish it by removing the old entry"
     },
     "takeover_review": {
       "advice": {
@@ -1089,7 +1089,7 @@
       "title": "Review the taken-over Loxone configuration"
     },
     "takeover_rollback": {
-      "description": "The takeover of your previous Loxone configuration is complete. While the old {legacy_domain} entry still exists, you can undo the takeover completely: every entity and device goes back under that entry with the ids and settings it had before, the new entry is removed, and the old integration serves your Miniserver again exactly as it did before the takeover. The pre-takeover snapshot decides what goes back. Choose Fix on this repair to see the counts and confirm; anything you changed in the new integration since the takeover is lost. Once the old entry is removed, there is no rollback - a Home Assistant backup is the way back from there.",
+      "description": "The takeover of your previous Loxone configuration is complete. While the old {legacy_domain} entry still exists, you can undo the takeover completely: every entity and device goes back under that entry with the ids and settings it had before, the takeover's own entry is removed - a takeover merged into an entry you had set up yourself keeps that entry - and the old integration serves your Miniserver again exactly as it did before the takeover. An old entry you had disabled yourself comes back still disabled, not switched on. The pre-takeover snapshot decides what goes back. Choose Fix on this repair to see the counts and confirm; anything you changed in the new integration since the takeover is lost. Once the old entry is removed, there is no rollback - a Home Assistant backup is the way back from there.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "The old Loxone integration is no longer installed, so a rollback would leave the moved entities with nothing to serve them. Install it again first, or remove the old entry and finish the takeover instead.",
@@ -1100,7 +1100,7 @@
         },
         "step": {
           "confirm": {
-            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one. The old Loxone integration serves them again; your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is.",
+            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one - unless this entry existed before the takeover (a merged takeover): it stays and continues without the moved records. An old entry you had disabled yourself comes back still disabled. Automations and scripts you pointed at loxone_miniserver since the takeover stop working; the old loxone names serve them again. Your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is.",
             "title": "Roll the takeover back"
           }
         }

@@ -785,8 +785,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   reads, and the bytes of `automations.yaml`, `scripts.yaml` and
   `configuration.yaml` are proven untouched.
 - The takeover can now be finished, rolled back, and it survives swapped
-  hardware and copied projects (WP-C.4). A finished takeover raises a
-  "takeover is finished" repair whose Fix flow removes the old, now-empty
+  hardware and copied projects (WP-C.4). Once the takeover review is closed,
+  the integration raises a "takeover is finished" repair whose Fix flow
+  removes the old, now-empty
   Loxone entry, asks separately - keep is the default - whether the
   pre-takeover snapshot may go with it, and then says the one thing Home
   Assistant cannot do itself: uninstall the old integration in Marketplace.
@@ -797,7 +798,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   and removes the new entry; the registries are then what they were, field
   for field (one core-owned field excepted: `object_id_base`, which core
   re-derives on every platform re-registration and the public registry API
-  cannot clear). Reconfiguring an entry to an address where a *different*
+  cannot clear). A takeover that ran onto an entry that already existed
+  before it rolls back differently: that entry stays - as a plain one, with
+  its takeover record cleared and the cards retired - and an old entry the
+  owner had disabled before the takeover is handed back disabled, never
+  switched on against the owner's choice. Reconfiguring an entry to an address where a *different*
   Miniserver answers no longer dead-ends: a confirmation explains that the
   entry is replaced - the new Miniserver gets a fresh entry with the same
   title and options, and the entry of the old one is removed *before* the

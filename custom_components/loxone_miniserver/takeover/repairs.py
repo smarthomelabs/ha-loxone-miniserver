@@ -130,6 +130,11 @@ class TakeoverFinishFlow(_TakeoverFixFlow):
             return self.async_abort(reason="still_linked")
         await self.hass.config_entries.async_remove(legacy.entry_id)
         _set_phase(self.hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_FINISHED})
+        # WP-C.4 review r2, finding L5: the legacy entry is gone with this
+        # step, so both cards' conditions are false from here on. Re-check
+        # them now instead of at the last step only: an owner who closes the
+        # dialog at the next form must not keep two dead cards until restart.
+        await async_refresh_takeover_issues(self.hass, entry)
         return self.async_show_form(
             step_id="delete_snapshot",
             data_schema=probatio.Schema(

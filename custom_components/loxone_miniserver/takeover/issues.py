@@ -13,11 +13,15 @@ legacy-domain ``auth_failed`` (another integration's namespace, no
 Conditions (R8 §2.5, the card):
 
 * ``takeover_finish`` exists while the takeover is ``done``, the legacy entry
-  still exists, and nothing is linked to it any more — the same "not one
+  still exists, nothing is linked to it any more — the same "not one
   refused device, not one entity riding it" rule C.3 applies to its
   placeholder (review 5), because removing an entry deletes everything still
   linked to it [D core, ``config_entries.py`` ``_async_clean_up``,
-  2026.11.0 ``:2421-2437``].
+  2026.11.0 ``:2421-2437``] — **and** the takeover review is closed
+  (:func:`.stale.takeover_review_open` false, owner decision Q2: finishing
+  removes the rollback anchor, so an owner who has not read the review list
+  is not offered the way to throw it away; closing the review re-runs this
+  refresh and offers the card).
 * ``takeover_rollback`` exists while the takeover is ``done``, the legacy
   entry exists, **and** the legacy code is installed:
   ``loader.async_get_integration(hass, "loxone")`` answers (the TrueNAS
@@ -47,6 +51,7 @@ from typing import TYPE_CHECKING, Final
 
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
+from custom_components.loxone_miniserver.stale import takeover_review_open
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -105,13 +110,16 @@ async def async_refresh_takeover_issues(hass: HomeAssistant, entry: LoxoneConfig
     """Re-check both C.4 issues for one taken-over entry inside one refresh.
 
     Called at the end of setup (``entry.py``), never around the platform
-    forward. On a plain (never taken-over) entry it does nothing at all.
+    forward. On a plain (never taken-over) entry it creates nothing; it does
+    still run the refresh, so the cards of a **merged rollback** — whose entry
+    stays and loses its takeover record (Q4) — leave with it and not only
+    with a restart.
     """
     record = entry.data.get(TAKEOVER_DATA_KEY)
-    if not isinstance(record, dict):
-        return
     refresh = ir.async_refresh_issues(hass, DOMAIN, issue_id_pattern=ISSUE_ID_PATTERN, config_entry_id=entry.entry_id)
     with refresh:
+        if not isinstance(record, dict):
+            return  # plain entry: the refresh deletes any standing card, nothing is re-checked
         if record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
             refresh.async_cancel()  # mid-adoption: C.3 owns its placeholder, nothing to re-check yet
             return
@@ -119,7 +127,13 @@ async def async_refresh_takeover_issues(hass: HomeAssistant, entry: LoxoneConfig
         legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
         if legacy is None:
             return  # both conditions are false: the refresh deletes any standing card
-        if not _legacy_holds_anything(hass, legacy.entry_id):
+        # Owner decision Q2 (WP-C.4 review r2): no finish card while the
+        # review stands - an owner who has not read the review list must not
+        # be able to throw away the rollback anchor by finishing. Submit
+        # *deletes* the review issue, so the next refresh (the review flow
+        # runs one when it closes) is what offers ``takeover_finish``.
+        review_open = takeover_review_open(hass, entry)
+        if not _legacy_holds_anything(hass, legacy.entry_id) and not review_open:
             ir.async_create_issue(
                 hass,
                 DOMAIN,

@@ -1122,9 +1122,16 @@ class TakeoverReviewFlow(RepairsFlow):
         open_items, _ = await _async_apply_review(self.hass, entry, accept_not_continued=submitted)
         issue = ir.async_get(self.hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id))
         if open_items == 0 and issue is None:
-            # Nothing open: the issue is gone and Home Assistant ends the flow
-            # for us (``repairs.issue_handler`` deletes the issue on a flow
-            # result that is not an abort).
+            # Nothing open: the issue is gone. Let C.4 re-check its own cards
+            # now - closing the review is what offers ``takeover_finish``
+            # (owner decision Q2, :mod:`.issues`) - and Home Assistant ends
+            # the flow for us (``repairs.issue_handler`` deletes the issue on
+            # a flow result that is not an abort).
+            # Local import: ``issues`` pulls ``stale``, which pulls this
+            # package back in - the ring is broken here, as elsewhere in C.
+            from .issues import async_refresh_takeover_issues  # noqa: PLC0415 - scanner <-> issues ring
+
+            await async_refresh_takeover_issues(self.hass, entry)
             return self.async_create_entry(title="", data={})
         if issue is None:  # pragma: no cover - apply always recreates an open issue
             return self.async_abort(reason="entry_not_found")

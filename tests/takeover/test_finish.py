@@ -1,7 +1,9 @@
 """Finish: the fix flow that removes the legacy entry and ends the takeover (WP-C.4).
 
-The ``takeover_finish`` card appears once the adoption is ``done`` and
-nothing is linked to the legacy entry any more; its fix flow removes that
+The ``takeover_finish`` card appears once the adoption is ``done``, nothing
+is linked to the legacy entry any more and the takeover review is closed
+(owner decision Q2: finishing removes the rollback anchor, so it waits for
+the owner to have read the list); its fix flow removes that
 entry (nothing user-visible rides on it: the move left it empty, and core
 deletes everything still linked [D core, ``config_entries.py``
 ``_async_clean_up``, 2026.11.0 ``:2421-2437``] - the last guard is why the
@@ -34,7 +36,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
 from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.takeover.test_adopt import NOTIFICATIONS_UID, _fragment, _takeover_data
-from tests.takeover.test_rollback import LEGACY_ID, _takeover_done
+from tests.takeover.test_rollback import LEGACY_ID, _close_review, _takeover_done
 from tests.takeover.test_steps import flush_registry_cleanup
 
 if TYPE_CHECKING:
@@ -92,6 +94,7 @@ async def test_finish_removes_the_legacy_entry_and_everything_moved_survives(  #
     be untouched. The default answer to the second confirmation is keep.
     """
     entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _close_review(hass, hass_client, entry)  # Q2: finish is offered only after the review closes
     registry = er.async_get(hass)
     before = {item.entity_id: _fragment(item) for item in er.async_entries_for_config_entry(registry, entry.entry_id)}
     dev_reg = dr.async_get(hass)
@@ -117,6 +120,41 @@ async def test_finish_removes_the_legacy_entry_and_everything_moved_survives(  #
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_confirming_the_finish_already_retires_both_cards(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Finding L5: an owner who closes the dialog at the second confirmation keeps no dead cards.
+
+    The legacy entry leaves with the first submit, so from that moment both
+    cards' conditions are false. The refresh runs right there - not only at
+    the flow's last step - so the abandoned dialog leaves neither the finish
+    card over its own dead precondition nor the rollback card over a legacy
+    entry that no longer exists.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _close_review(hass, hass_client, entry)  # Q2
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id))
+    assert result["step_id"] == "confirm"
+
+    shown = await process_repair_fix_flow(client, result["flow_id"], {})  # first confirm: the legacy entry goes
+
+    assert shown["step_id"] == "delete_snapshot"
+    issues = ir.async_get(hass).issues
+    assert hass.config_entries.async_get_entry(LEGACY_ID) is None
+    assert (DOMAIN, issue_id(ISSUE_KEY_FINISH, entry.entry_id)) not in issues  # retired at this step, not at restart
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) not in issues
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_FINISHED
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_finish_deletes_the_snapshot_only_when_the_owner_ticks_the_box(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
@@ -126,6 +164,7 @@ async def test_finish_deletes_the_snapshot_only_when_the_owner_ticks_the_box(
 ) -> None:
     """The second confirmation is real: a ticked box is the only way the snapshot goes."""
     entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _close_review(hass, hass_client, entry)  # Q2
 
     await _drive_finish(hass, hass_client, entry, delete_snapshot=True)
     await hass.async_block_till_done()
@@ -151,6 +190,7 @@ async def test_finish_refuses_while_a_record_still_lives_under_the_legacy_entry(
     ``still_linked`` - the record and the legacy entry both stay.
     """
     entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _close_review(hass, hass_client, entry)  # Q2
     rider = er.async_get(hass).async_get_or_create(
         "sensor",
         LEGACY_DOMAIN,
@@ -190,6 +230,7 @@ async def test_finish_is_not_offered_on_a_disabled_or_missing_legacy_entry_by_ha
     delete C.4 performs is through the refresh, never by hand.
     """
     entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _close_review(hass, hass_client, entry)  # Q2: the card only stands once the review is closed
     await hass.config_entries.async_remove(LEGACY_ID)
 
     assert await async_setup_component(hass, "repairs", {})

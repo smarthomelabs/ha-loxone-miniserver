@@ -69,8 +69,8 @@
       }
     },
     "takeover_finish": {
-      "description": "The takeover is complete and nothing is linked to the old Loxone entry any more. You can now remove that entry from Home Assistant and uninstall the old Loxone integration.\n\nThe old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
-      "title": "The Loxone takeover is finished"
+      "description": "The takeover is complete and nothing is linked to the old Loxone entry any more. Choose Fix on this repair to remove that entry from Home Assistant and mark the takeover as finished; you can then uninstall the old Loxone integration.\n\nThe old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
+      "title": "The takeover is done: finish it by removing the old entry"
     },
     "yaml_config_present": {
       "description": "Your configuration.yaml still configures a ``{legacy_domain}`` platform. The Loxone Miniserver integration has no YAML mode, and the takeover cannot move YAML entities (they belong to no config entry). Remove the ``platform: {legacy_domain}`` blocks from configuration.yaml and delete the entities they leave behind once you no longer need their history.",

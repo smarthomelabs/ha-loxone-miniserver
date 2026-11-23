@@ -52,12 +52,25 @@ that fail.
    changed device and entity fields (area, ``name_by_user``, labels, …)
    restored from the snapshot, so the registries really are what they were.
 5. ``async_set_disabled_by(old_id, None)``, awaited: the legacy entry loads
-   and re-derives ``disabled_by``. Before this call the **new** entry's phase
+   and re-derives ``disabled_by``. When the takeover record names a
+   ``legacy_disabled_by`` (the owner had disabled the legacy entry before the
+   takeover — Q4/L6) that disabler is restored instead: the rollback gives
+   back the pre-takeover state, including a deliberately switched-off entry,
+   and "completed" then means *loaded, or disabled exactly as it was*. Before
+   this call the **new** entry's phase
    becomes the exact string ``"rollback"`` (:data:`.TAKEOVER_PHASE_ROLLBACK`):
    the bridge release 1.2.0 refuses to set up a legacy entry a taken-over
    ``loxone_miniserver`` entry points at unless that entry says ``rollback``
    (R8 §2.6 row 3) — keep the spelling, WP-C.8 matches it.
 6. ``async_remove(new_id)``: removes only what is new since the takeover.
+   A **merged** takeover (record key ``merged_entry``: the record was written
+   onto an entry the owner had set up *before* the takeover) does not remove
+   that entry (owner decision Q4): the rollback has just moved the records
+   back under the legacy entry, and the entry itself predates the takeover
+   and stays. Its takeover record — the anchor it no longer needs — is
+   cleared, it is re-enabled (step 2 disabled it) and
+   :func:`.issues.async_refresh_takeover_issues` retires both cards, which
+   no entry removal would do for an entry that stays.
 
 Idempotent on retry (R8 §2.3 "Idempotency" applies to every step here): each
 step is a function of the current registry and entry state — an already
@@ -82,8 +95,16 @@ from homeassistant.helpers.typing import UNDEFINED
 if TYPE_CHECKING:
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
-from . import TAKEOVER_KEY_LEGACY_ENTRY_ID, TAKEOVER_KEY_PHASE, TAKEOVER_PHASE_ROLLBACK
+from . import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_DISABLED_BY,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_MERGED_ENTRY,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_ROLLBACK,
+)
 from .adopt import _set_phase, _takeover_record
+from .issues import async_refresh_takeover_issues
 from .legacy import LEGACY_DOMAIN
 from .shims import async_remove_legacy_aliases, async_remove_legacy_event_bridge
 from .store import SNAPSHOT_KEY_DEVICES, SNAPSHOT_KEY_ENTITIES, _fragment
@@ -328,8 +349,11 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
 
     On a raise the registries are left wherever the steps got to — every
     step reads current state, so the owner (or the next attempt) simply runs
-    the flow again. Completing means the legacy entry is loaded and *entry*
-    no longer exists.
+    the flow again. Completing means the legacy entry is back in the state
+    the takeover found it in (loaded, or still disabled by its owner) and
+    *entry* is gone — except for a merged takeover, where the entry existed
+    before the takeover, keeps existing, and continues as a plain
+    (record-less) entry (owner decision Q4).
     """
     record = _takeover_record(entry)
     old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, "")) if record else ""
@@ -337,6 +361,13 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
     if legacy is None:
         msg = "the legacy entry does not exist any more; the rollback is only available while it does"
         raise RollbackError(msg)
+    #: The legacy entry's own ``disabled_by`` from before the takeover, if the
+    #: owner had disabled it (Q4/L6); ``None`` means "enabled, enable it back".
+    recorded_disabler = record.get(TAKEOVER_KEY_LEGACY_DISABLED_BY) if record else None
+    legacy_disabler = ConfigEntryDisabler(recorded_disabler) if isinstance(recorded_disabler, str) else None
+    #: Whether the record was written onto the owner's pre-existing entry
+    #: (the merge path): step 6 keeps that entry instead of removing it.
+    merged_entry = record is not None and record.get(TAKEOVER_KEY_MERGED_ENTRY) == "true"
 
     _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ROLLBACK})  # before step 2, well before step 5
     _release_legacy_surface(hass, entry)  # step 1
@@ -356,8 +387,28 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
     # namespace back again right here, so the legacy entry's own setup finds
     # its names free and its has_service guard registers its real handlers.
     _release_legacy_surface(hass, entry)
-    await hass.config_entries.async_set_disabled_by(old_id, None)  # step 5, awaited: legacy loads
+    await hass.config_entries.async_set_disabled_by(
+        old_id, legacy_disabler
+    )  # step 5, awaited: legacy loads (or stays off)
 
+    if merged_entry:
+        # Owner decision Q4: the entry was the owner's own before the takeover
+        # and stays theirs. The takeover record has no anchor left to carry
+        # (its records are back under the legacy entry): clear it, re-enable
+        # what step 2 disabled, and retire both cards through the refresh —
+        # nothing here removes an entry, so no card would leave with one.
+        hass.config_entries.async_update_entry(
+            entry, data={key: value for key, value in entry.data.items() if key != TAKEOVER_DATA_KEY}
+        )
+        await hass.config_entries.async_set_disabled_by(entry.entry_id, None)
+        await async_refresh_takeover_issues(hass, entry)
+        _LOGGER.info(
+            "Rolled back the merged takeover of legacy entry %s: its registries are back under it and the"
+            " pre-existing %s entry continues without its takeover record",
+            old_id,
+            DOMAIN,
+        )
+        return
     if hass.config_entries.async_get_entry(entry.entry_id) is not None:
         await hass.config_entries.async_remove(entry.entry_id)  # step 6
     _LOGGER.info(

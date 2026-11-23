@@ -68,6 +68,19 @@ TAKEOVER_KEY_HA_VERSION: Final = "ha_version"
 #: groups live in no registry and persist no state, so without this snapshot
 #: their lines die with the boot the legacy integration last served them.
 TAKEOVER_KEY_DROPPED_GROUPS: Final = "dropped_groups"
+#: ``"true"`` when the record was written onto an entry that existed **before**
+#: the takeover (the merge path): the rollback moves the legacy records back
+#: but keeps that entry — it was the owner's own before any takeover existed
+#: (WP-C.4 review r2, owner decision Q4). Absent = the entry is the takeover's
+#: own and the rollback removes it (step 6).
+TAKEOVER_KEY_MERGED_ENTRY: Final = "merged_entry"
+#: The legacy entry's ``disabled_by`` as the takeover flow found it, spelled
+#: like the config-entry disablers (``"user"``); only written when the entry
+#: was already disabled. The rollback restores it instead of switching the
+#: owner's old entry back on against their choice (WP-C.4 review r2, finding
+#: L6, owner decision Q4). Absent = the legacy entry was enabled and the
+#: rollback enables it again as before.
+TAKEOVER_KEY_LEGACY_DISABLED_BY: Final = "legacy_disabled_by"
 #: Written by the flow (WP-C.2); read by the adoption engine (WP-C.3).
 TAKEOVER_PHASE_PENDING: Final = "pending"
 #: Written by the adoption (WP-C.3) before the platforms set up; the "not
@@ -121,7 +134,9 @@ __all__ = [
     "TAKEOVER_KEY_DROPPED_GROUPS",
     "TAKEOVER_KEY_DROPPED_OPTIONS",
     "TAKEOVER_KEY_HA_VERSION",
+    "TAKEOVER_KEY_LEGACY_DISABLED_BY",
     "TAKEOVER_KEY_LEGACY_ENTRY_ID",
+    "TAKEOVER_KEY_MERGED_ENTRY",
     "TAKEOVER_KEY_MOOD_LISTS_JUDGED",
     "TAKEOVER_KEY_NOT_CONTINUED",
     "TAKEOVER_KEY_NOT_MOVED",

@@ -32,6 +32,7 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_PENDING,
 )
+from custom_components.loxone_miniserver.takeover.adopt import async_finish_after_platforms
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.takeover.store import (
     SNAPSHOT_VERSION,
@@ -374,9 +375,10 @@ async def test_adoption_completes_the_takeover(
     assert placeholders["findings"] == "none"  # C.5 replaced the stub; this fixture house has no automations
     assert placeholders["dropped_options"] == "none"  # v5 stores neither dropped key
     assert placeholders["not_moved"] == "none"  # nothing refused, nothing removed
-    finish = issues[(DOMAIN, f"takeover_finish_{entry.entry_id}")]
-    assert finish.config_entry_id == entry.entry_id
-    assert finish.is_fixable  # C.4: the real card offers Fix (C.3's placeholder was not fixable)
+    # Owner decision Q2 (WP-C.4 review r2): no finish card while the review
+    # stands - finishing removes the rollback anchor, so it waits until the
+    # review is closed; the test_finish flow shows Submit offering it.
+    assert (DOMAIN, f"takeover_finish_{entry.entry_id}") not in issues
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1069,6 +1071,41 @@ async def test_a_crash_between_adopt_and_finish_recovers(
     # half-moved registry; it still shows every record under the legacy platform
     after = await async_load_snapshot(hass, "legacy-v5")
     assert after == snapshot
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_first_report_itself_opens_the_review_before_any_scan(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Finding L3: a report that lists records opens the review itself - it does not wait for C.5's scanner.
+
+    Between the finish pass (which closes the phase to ``done``) and the
+    setup-end refresh that hands the review to the scanner, the K-17 cleanup
+    gate is held shut only by the review issue existing. So when this report
+    is the first one and it has lines, it creates the issue on the spot; the
+    test rewinds the house to exactly that moment and runs the pass directly,
+    with no scanner run in between.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+    record = {
+        **_takeover_data(entry),
+        TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED,
+        TAKEOVER_KEY_NOT_CONTINUED: [],
+    }
+    hass.config_entries.async_update_entry(entry, data={**entry.data, TAKEOVER_DATA_KEY: record})
+    ir.async_delete_issue(hass, DOMAIN, f"takeover_review_{entry.entry_id}")
+
+    await async_finish_after_platforms(hass, entry, entry.runtime_data.plan)
+
+    review_key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert review_key in ir.async_get(hass).issues  # opened by the report, not by a later scan
+    review = ir.async_get(hass).issues[review_key]
+    assert "intercom_mute" in (review.translation_placeholders or {})["not_continued"]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
