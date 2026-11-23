@@ -90,11 +90,12 @@ _IDENTIFIER_PAIR_LEN = 2
 #: every time a platform re-registers an existing record [D core,
 #: ``entity_registry.py``, ``async_get_or_create`` passing ``object_id_base``
 #: into ``_async_update_entity``, 2026.11.0 ``:1651`` and ``:1726``]. Once our
-#: platform has set it during the takeover it is core-owned again and the
-#: public ``async_update_entity`` (2026.11.0 ``:2246``) exposes no way to
-#: clear it; the legacy integration re-derives the same value on its first
-#: load after the rollback. Only the private ``_async_update_entity`` could,
-#: and a custom integration does not reach into private core APIs.
+#: platform has set it during the takeover it belongs to core's derivation
+#: again, the public ``async_update_entity`` (2026.11.0 ``:2246``) exposes no
+#: way to clear it, and whichever platform registers next sets it from its
+#: own registration - the snapshot's ``None`` is only what pre-1.20 storage
+#: carried. Restoring it would mean the private ``_async_update_entity``, and
+#: a custom integration does not reach into private core APIs.
 _ENTITY_FIELDS: frozenset[str] = frozenset(
     {
         "aliases",

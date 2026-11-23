@@ -72,9 +72,9 @@ LEGACY_ID = "legacy-v5"
 #: field of a restored record must be byte for byte the snapshot's.
 #: ``object_id_base`` is core-owned: a platform re-registration re-derives it
 #: (``entity_registry.py`` ``async_get_or_create``, 2026.11.0 ``:1651``), the
-#: public ``async_update_entity`` has no way to clear it again, and the legacy
-#: integration re-derives the same value on its first load - see the note on
-#: ``rollback._ENTITY_FIELDS``.
+#: public ``async_update_entity`` has no way to clear it again, and the next
+#: platform that registers the record sets it from its own registration -
+#: see the note on ``rollback._ENTITY_FIELDS``.
 RESTORED_ENTITY_FIELDS: frozenset[str] = frozenset({"modified_at", "disabled_by", "object_id_base"})
 RESTORED_DEVICE_FIELDS: frozenset[str] = frozenset({"modified_at", "disabled_by", "primary_config_entry"})
 

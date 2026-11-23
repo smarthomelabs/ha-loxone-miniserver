@@ -784,6 +784,29 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   only a newly found "not continued" record brings the review back. Nothing is ever renamed or rewritten: the scanner only
   reads, and the bytes of `automations.yaml`, `scripts.yaml` and
   `configuration.yaml` are proven untouched.
+- The takeover can now be finished, rolled back, and it survives swapped
+  hardware and copied projects (WP-C.4). A finished takeover raises a
+  "takeover is finished" repair whose Fix flow removes the old, now-empty
+  Loxone entry, asks separately - keep is the default - whether the
+  pre-takeover snapshot may go with it, and then says the one thing Home
+  Assistant cannot do itself: uninstall the old integration in Marketplace.
+  As long as the old entry exists and its code is installed, a second
+  repair offers the way back: Fix lists the counts, and confirming moves
+  every entity and device back under the old entry exactly as the snapshot
+  recorded them - ids, settings and identifiers verbatim - re-enables it
+  and removes the new entry; the registries are then what they were, field
+  for field (one core-owned field excepted: `object_id_base`, which core
+  re-derives on every platform re-registration and the public registry API
+  cannot clear). Reconfiguring an entry to an address where a *different*
+  Miniserver answers no longer dead-ends: a confirmation explains that the
+  entry is replaced - the new Miniserver gets a fresh entry with the same
+  title and options, the old one and its data are removed - and nothing is
+  re-keyed anywhere, because ids that embed a serial belong to the hardware
+  that wrote them (decision K-46); declining changes nothing. And when two
+  Miniservers share one copied Loxone project, the second entry skips the
+  controls whose ids the first one already serves, says so once in the log
+  and in a repair naming the control and the other entry, instead of
+  quietly stealing the first Miniserver's entities.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even
