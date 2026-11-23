@@ -25,14 +25,18 @@ written in the same pass.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from aioloxone.controls.energy import Meter, MeterType
 from aioloxone.structure import MiniserverType, software_version_string
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.storage import Store
+from homeassistant.util.hass_dict import HassKey
 from yarl import URL
 
 from .const import (
@@ -55,6 +59,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .runtime import LoxoneConfigEntry, LoxoneRuntime
+
+_LOGGER = logging.getLogger(__name__)
 
 #: The area record's store (``foundation.md`` §1.4): ``{"applied": {device id: area id}}``.
 AREA_STORE_VERSION: Final = 1
@@ -209,18 +215,84 @@ def contact_device_info(contact: NamedPart, runtime: LoxoneRuntime, *, monitor: 
     )
 
 
-def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id: str) -> bool:  # noqa: ARG001
+#: Which ``(entry id, unique id)`` pairs of this install have already had the
+#: duplicate-uuid warning logged: once per pair, not once per plan pass.
+_DUPLICATE_LOGGED: HassKey[set[tuple[str, str]]] = HassKey(f"{DOMAIN}_duplicate_uuid_logged")
+
+
+def duplicate_issue_id(entry_id: str, uid: str) -> str:
+    """Return the issue id of one duplicate uuid on one entry (entry-scoped per ``services-and-events.md`` §4)."""
+    return f"duplicate_uuid_across_miniservers_{entry_id}_{uid}"
+
+
+def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id: str) -> bool:
     """Answer the duplicate-uuid guard: may this entry build ``uid`` on ``platform``.
 
-    True today. WP-C.4 implements the guard of R8 §3 (guard 1: an id already
-    registered to *another* entry of this domain is skipped and raises the
-    ``duplicate_uuid_across_miniservers`` issue — a copied project).
+    Guard 1 of R8 §3 (copied Loxone projects: the last block of a Loxone uuid
+    carries the MAC of the Miniserver the project was created on, so a copied
+    project repeats every uuid on the second Miniserver): when
+    ``(domain, loxone_miniserver, uid)`` is registered to **another** config
+    entry, this entry skips the entity — and creates no device for it either,
+    because the hook is asked during planning (:func:`.platform_setup.plan_entry`)
+    — and raises the ``duplicate_uuid_across_miniservers`` repair naming the
+    control and the other entry, once at warning in the log.
 
-    Asked while the entry is planned (:func:`.platform_setup.plan_entry`):
-    before any device exists, and again on every re-plan (each setup, and
-    WP-B.25's structure changes) — so the implementation, its repair issue
-    included, must be idempotent.
+    Skipping is the only safe direction (decision A, D16: ids stay verbatim,
+    so nothing here may rename the id to escape the clash); registering it
+    anyway would not duplicate the entity but **steal** it — core's
+    ``async_get_or_create`` reuses an existing ``(domain, platform, unique id)``
+    record and updates it to the requesting config entry [D core,
+    ``entity_registry.py:1640-1656`` (2026.11.0)], which would hand the other
+    Miniserver's history to this one on every boot.
+
+    Idempotent (asked again on every re-plan, ``foundation.md`` §1.3 pass
+    included): the issue is entry-scoped and replaced unchanged while the
+    clash stands; when the id stops being held elsewhere, the stale card is
+    deleted. An id this entry already owns, or nobody owns, claims cleanly.
     """
+    registry = er.async_get(hass)
+    holder_id = registry.async_get_entity_id(str(platform), DOMAIN, uid)
+    holder = registry.async_get(holder_id) if holder_id is not None else None
+    owner_id = holder.config_entry_id if holder is not None else None
+    if holder is not None and owner_id is not None and owner_id != entry_id:
+        other = hass.config_entries.async_get_entry(owner_id)
+        issue_key = duplicate_issue_id(entry_id, uid)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_key,
+            config_entry_id=entry_id,
+            is_fixable=False,
+            is_persistent=False,
+            issue_domain=DOMAIN,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="duplicate_uuid_across_miniservers",
+            translation_placeholders={
+                # The control's name as the first Miniserver reports it: a
+                # copied project names the same control, so the taken record's
+                # own name is the name of the control this entry skips.
+                "control": holder.name or holder.original_name or holder.entity_id,
+                "unique_id": uid,
+                "other_entry": other.title if other is not None else owner_id,
+            },
+        )
+        logged: set[tuple[str, str]] = hass.data.setdefault(_DUPLICATE_LOGGED, set())
+        if (entry_id, uid) not in logged:
+            logged.add((entry_id, uid))
+            _LOGGER.warning(
+                "Skipping %s %s of entry %s: the unique id %s is already served by %s of entry %r;"
+                " two Miniservers on a copied project cannot share one id (fix the repair for details)",
+                platform,
+                uid,
+                entry_id,
+                uid,
+                holder.entity_id,
+                owner_id,
+            )
+        return False
+    issue_key = duplicate_issue_id(entry_id, uid)
+    if (DOMAIN, issue_key) in ir.async_get(hass).issues:
+        ir.async_delete_issue(hass, DOMAIN, issue_key)  # the clash is gone: retire this package's card
     return True
 
 
