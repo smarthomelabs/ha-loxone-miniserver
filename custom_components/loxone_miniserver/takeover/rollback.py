@@ -14,13 +14,16 @@ non-vacuity run in the WP-C.4 report flips the two loops and names the tests
 that fail.
 
 1. Release the compatibility surface (C.6's service aliases and legacy event
-   bridge) **before** anything else: the legacy integration registers its own
-   services behind an ``if not hass.services.has_service(...)`` guard
-   (R8 §2.5 step 1), so a lingering alias of ours would keep the old
-   integration from ever registering its real handlers. Both names belong to
-   :mod:`.shims` (WP-C.6), which this module imports lazily and never owns:
-   while that module is not installed there is no alias and no bridge of ours
-   to release, so the step is a no-op.
+   bridge) **before** anything else, and **again right before step 5**: the
+   legacy integration registers its own services behind an
+   ``if not hass.services.has_service(...)`` guard (R8 §2.5 step 1), so a
+   lingering alias of ours would keep the old integration from ever
+   registering its real handlers. Step 2's unload re-runs C.6's alias
+   reassessment, and while another taken-over entry still wants the compat
+   surface that reassessment **re-registers** what step 1 removed — so step 1
+   alone is not enough once a second entry exists (WP-C.4 review r2, finding
+   H2, probe P10). Both names belong to :mod:`.shims` (WP-C.6 owns that
+   module); this module imports and calls them, never owns them.
 2. ``async_set_disabled_by(new_id, USER)``: unloads the new entry; its
    records leave ``entity_sources``. Before it, the new entry's phase becomes
    the exact string ``"rollback"`` (:data:`.TAKEOVER_PHASE_ROLLBACK`) — the
@@ -67,7 +70,6 @@ is the documented way back (R6 §6.5, R8 §2.5).
 
 from __future__ import annotations
 
-import importlib
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
@@ -83,6 +85,7 @@ if TYPE_CHECKING:
 from . import TAKEOVER_KEY_LEGACY_ENTRY_ID, TAKEOVER_KEY_PHASE, TAKEOVER_PHASE_ROLLBACK
 from .adopt import _set_phase, _takeover_record
 from .legacy import LEGACY_DOMAIN
+from .shims import async_remove_legacy_aliases, async_remove_legacy_event_bridge
 from .store import SNAPSHOT_KEY_DEVICES, SNAPSHOT_KEY_ENTITIES, _fragment
 
 if TYPE_CHECKING:
@@ -181,28 +184,16 @@ def _diff(live: Mapping[str, Any], stored: Mapping[str, Any], fields: frozenset[
 
 
 def _release_legacy_surface(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Step 1: remove C.6's aliases and this entry's legacy event bridge, if C.6's module is installed.
+    """Remove C.6's aliases and this entry's legacy event bridge (steps 1 and 4a).
 
     The removal functions belong to :mod:`.shims` (WP-C.6 owns that file);
-    this module only imports them. Without that module nothing here ever
-    registered a ``loxone``-domain service or event, so there is nothing for
-    the legacy integration's ``has_service`` guard to trip over and the step
-    does nothing (R8 §2.5 step 1).
+    this module only calls them. They are idempotent: names this module no
+    longer holds (already released, or taken back by the legacy integration)
+    stay where they are (R8 §2.5 step 1, WP-C.4 review §Merge: import them
+    statically - a silent importlib fallback would hide a renamed API).
     """
-    # Resolved through importlib, not a static import: the module belongs to
-    # WP-C.6 and may legitimately be absent from an installed release, which
-    # mypy would otherwise flag as an unresolved import. The package, not
-    # __name__: a relative import resolves against the package, and passing
-    # this module's own name would look for rollback.shims and always miss.
-    try:
-        module = importlib.import_module(".shims", __package__)
-        release_bridge = module.async_remove_legacy_event_bridge
-        release_aliases = module.async_remove_legacy_aliases
-    except ImportError, AttributeError:
-        _LOGGER.debug("No compatibility shims module is installed; nothing to release before the rollback")
-        return
-    release_bridge(hass, entry)
-    release_aliases(hass)
+    async_remove_legacy_event_bridge(hass, entry)
+    async_remove_legacy_aliases(hass)
 
 
 def _move_entity_back(
@@ -359,6 +350,12 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
     for stored in snapshot.get(SNAPSHOT_KEY_DEVICES, ()):  # step 4
         _move_device_back(dev_reg, stored, entry, old_id)
 
+    # Step 4a (WP-C.4 review r2, finding H2): step 2's unload re-ran C.6's
+    # alias reassessment, and a second taken-over entry with the compat
+    # option on makes it **re-register** what step 1 released. Hand the
+    # namespace back again right here, so the legacy entry's own setup finds
+    # its names free and its has_service guard registers its real handlers.
+    _release_legacy_surface(hass, entry)
     await hass.config_entries.async_set_disabled_by(old_id, None)  # step 5, awaited: legacy loads
 
     if hass.config_entries.async_get_entry(entry.entry_id) is not None:

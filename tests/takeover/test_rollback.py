@@ -11,8 +11,6 @@ stub is what proves the last step really runs.
 
 from __future__ import annotations
 
-import sys
-from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -38,6 +36,7 @@ from custom_components.loxone_miniserver.takeover.rollback import (
     _move_entity_back,
     async_rollback,
 )
+from custom_components.loxone_miniserver.takeover.shims import LEGACY_ALIASES
 from custom_components.loxone_miniserver.takeover.store import (
     SNAPSHOT_VERSION,
     async_load_snapshot,
@@ -242,8 +241,21 @@ async def test_the_new_entry_says_rollback_before_the_legacy_entry_loads(  # noq
     await flush_registry_cleanup(hass)  # step 6 arms the device-registry cleanup debouncer
 
 
+#: The one service ``tests/fixtures/legacy_stub`` registers behind the legacy
+#: integration's ``has_service`` guard - the same name C.6's aliases cover.
+LEGACY_EVENT_COMMAND = "event_websocket_command"
+
+
+def _alias_is_ours(hass: HomeAssistant) -> bool:
+    """Whether the registered ``loxone.event_websocket_command`` is still our tracked forwarder."""
+    service = hass.services.async_services_for_domain(LEGACY_DOMAIN).get(LEGACY_EVENT_COMMAND)
+    tracked: dict[str, Any] = hass.data.get(LEGACY_ALIASES, {})
+    return service is not None and service.job.target is tracked.get(LEGACY_EVENT_COMMAND)
+
+
+@pytest.mark.parametrize("second", [False, True])
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_release_of_the_compatibility_surface_happens_before_the_legacy_entry_loads(  # noqa: PLR0913 - the fixture set of one boot test
+async def test_the_rollback_hands_the_legacy_namespace_back_before_the_legacy_entry_loads(  # noqa: PLR0913 - the fixture set of one boot test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     hass_client: Any,
@@ -251,47 +263,67 @@ async def test_release_of_the_compatibility_surface_happens_before_the_legacy_en
     legacy_code: None,
     loxone_harness: MiniserverHarness,
     monkeypatch: pytest.MonkeyPatch,
+    *,
+    second: bool,
 ) -> None:
-    """R8 §2.5 step 1 first: the aliases go before the legacy entry can register its own handlers.
+    """R8 §2.5 step 1 against the real takeover/shims.py: after the rollback the legacy stub serves its own name.
 
-    ``takeover/shims.py`` belongs to WP-C.6 and is not merged on this branch,
-    so this proves the release ORDER through a stand-in module injected into
-    ``sys.modules`` (the interpretation of "never stub" here: the rollback's
-    own lazy import resolves it unchanged; only the module behind it is a
-    recorder). Without any shims module the step is a no-op - the case a
-    shipped release without C.6 runs, pinned by the round-trip test above.
+    C.4's first round could only watch calls through a stand-in module; C.6
+    has merged, so this drives the real aliases (WP-C.4 review r2, finding
+    H2, probe P10). Step 1 alone is not enough when a **second taken-over
+    entry** still wants the compat surface: step 2's unload re-runs C.6's
+    alias reassessment and that re-registers what step 1 released, and the
+    legacy integration's ``has_service`` guard then keeps its own handlers
+    from ever registering. The rollback therefore releases again right
+    before step 5. The stub registers ``loxone.event_websocket_command``
+    behind exactly that guard, so the handler identity answers who serves
+    the name: at the moment step 5 enables the legacy entry no alias of
+    ours may stand, and after the rollback the service is the stub's own.
     """
-    order: list[str] = []
-    shims = ModuleType("custom_components.loxone_miniserver.takeover.shims")
-
-    def _release_bridge(_hass: HomeAssistant, _entry: object) -> None:
-        order.append("bridge")
-
-    def _release_aliases(_hass: HomeAssistant) -> None:
-        order.append("aliases")
-
-    shims.async_remove_legacy_event_bridge = _release_bridge  # type: ignore[attr-defined]
-    shims.async_remove_legacy_aliases = _release_aliases  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "custom_components.loxone_miniserver.takeover.shims", shims)
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    assert _alias_is_ours(hass)  # C.6's reassessment at the end of setup registered the aliases
+    if second:  # a second house, taken over the same way, still loaded with compat on
+        legacy_two = MockConfigEntry(
+            domain=LEGACY_DOMAIN,
+            title="second",
+            data={},
+            unique_id="504F94000009",
+            disabled_by=ConfigEntryDisabler.USER,
+        )
+        legacy_two.add_to_hass(hass)
+        entry_two = MockConfigEntry(
+            domain=DOMAIN,
+            title="second miniserver",
+            unique_id="504F94000009",
+            data={
+                "host": "second.invalid",
+                TAKEOVER_DATA_KEY: {
+                    TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE,
+                    TAKEOVER_KEY_LEGACY_ENTRY_ID: legacy_two.entry_id,
+                },
+            },
+            state=ConfigEntryState.LOADED,
+        )
+        entry_two.add_to_hass(hass)
 
     real_set_disabled_by = hass.config_entries.async_set_disabled_by
+    ours_at_enable: list[bool] = []
 
     async def spy_set_disabled_by(entry_id: str, disabled_by: ConfigEntryDisabler | None) -> bool:
         if entry_id == LEGACY_ID and disabled_by is None:
-            order.append("legacy_on")
+            ours_at_enable.append(_alias_is_ours(hass))
         return await real_set_disabled_by(entry_id, disabled_by)
 
     monkeypatch.setattr(hass.config_entries, "async_set_disabled_by", spy_set_disabled_by)
 
-    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
-    await _drive_rollback(hass, hass_client, entry)
+    result = await _drive_rollback(hass, hass_client, entry)
     await hass.async_block_till_done()
 
-    assert order[:3] == [
-        "bridge",
-        "aliases",
-        "legacy_on",
-    ]  # both releases before the legacy integration could register anything
+    assert result["type"] == "create_entry"
+    assert ours_at_enable == [False]  # released immediately before the legacy integration could register
+    service = hass.services.async_services_for_domain(LEGACY_DOMAIN).get(LEGACY_EVENT_COMMAND)
+    assert service is not None  # the stub's setup registered its own handler...
+    assert service.job.target is not hass.data.get(LEGACY_ALIASES, {}).get(LEGACY_EVENT_COMMAND)  # ...not our forwarder
     await flush_registry_cleanup(hass)  # step 6 arms the device-registry cleanup debouncer
 
 
