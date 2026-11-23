@@ -6,6 +6,7 @@
       "legacy_entry_missing": "There is no old Loxone configuration to take over: it was removed while this flow was open, or the request did not name a stored one. Nothing was changed.",
       "no_serial": "The device did not report a serial number, so it cannot be added as a Miniserver.",
       "not_loxone_miniserver": "The discovered Loxone device is not a Miniserver.",
+      "replaced": "The new Miniserver was set up and the entry for the old one was removed.",
       "smartmacherei_not_supported": "This Loxone configuration comes from the smartmacherei distribution, which groups its entities by hardware instead of by control. Taking it over is not supported yet. Set the Miniserver up as a new Loxone Miniserver entry instead; a takeover for this distribution may come in a later version.",
       "takeover_merged": "The takeover was recorded on the Loxone Miniserver entry that already owns this Miniserver, and Home Assistant was asked to reload that entry; the old configuration was disabled, not removed. No second entry was created.",
       "unique_id_mismatch": "A different Miniserver answered. Use the address of the Miniserver this entry belongs to.",
@@ -109,8 +110,12 @@
           "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
         },
-        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one.",
+        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one; if a different Miniserver answers, you are asked before anything changes.",
         "title": "Change the Miniserver connection"
+      },
+      "replaced_confirm": {
+        "description": "A different Miniserver answered at the new address: {new_serial} instead of {old_serial}. If you replaced the hardware, Home Assistant sets up the new Miniserver as a new entry and removes the entry for \"{title}\". Entities of the old Miniserver are removed with it; their history stays in your recorder. Cancel to keep the entry as it is and fix the address instead.",
+        "title": "Miniserver replaced?"
       },
       "setup": {
         "data": {

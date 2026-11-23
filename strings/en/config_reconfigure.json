@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "replaced_confirm": {
+        "title": "Miniserver replaced?",
+        "description": "A different Miniserver answered at the new address: {new_serial} instead of {old_serial}. If you replaced the hardware, Home Assistant sets up the new Miniserver as a new entry and removes the entry for \"{title}\". Entities of the old Miniserver are removed with it; their history stays in your recorder. Cancel to keep the entry as it is and fix the address instead."
+      }
+    },
+    "abort": {
+      "replaced": "The new Miniserver was set up and the entry for the old one was removed."
+    }
+  }
+}
