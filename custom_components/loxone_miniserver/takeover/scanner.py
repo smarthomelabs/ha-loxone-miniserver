@@ -900,6 +900,58 @@ def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Findin
     ]
 
 
+def _live_not_moved_lines(hass: HomeAssistant, record: Mapping[str, Any]) -> list[str]:
+    """Return the refusal lines still standing, plus the stored collisions untouched.
+
+    The refusal list (``TAKEOVER_KEY_NOT_MOVED``) is written once by the
+    adoption and never retried (WP-C.3 review r2, finding 4), so without this
+    the review could never close: its own text tells the owner to remove the
+    legacy entry, which deletes exactly those records, yet the stored list kept
+    naming them, C.5 kept the review open and with it the K-17 cleanup gate
+    (WP-C.4 review r2, finding M5, probe P11). Two prunings of the refusal
+    list only, both read from current registry state; the stored record is not
+    rewritten (this is the review's view, rebuilt fresh like the scan list
+    above it):
+
+    * the legacy entry is gone → every refusal is gone with it (core deletes
+      what is still linked when an entry leaves);
+    * otherwise a refusal names an entity id (before the first ``": "``, the
+      entity lines) or, for a device, the legacy identifier value the adoption
+      stored (``adopt._device_label``): it stands while that record still
+      lives under the legacy entry and drops once it is removed or moved off
+      it.
+
+    Collisions (``TAKEOVER_KEY_COLLISIONS``) are history - a fresh record the
+    adoption removed, with nothing still linked to the legacy entry - so the
+    adoption's own list is passed through unchanged (C.5 owns that gate).
+    """
+    legacy_id = record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
+    legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
+    collisions = [item for item in record.get(TAKEOVER_KEY_COLLISIONS, ()) if isinstance(item, str)]
+    if legacy is None:
+        return collisions
+    ent_reg = er.async_get(hass)
+    live_devices = {
+        value
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), legacy.entry_id)
+        for domain, value in device.identifiers
+        if domain == LEGACY_DOMAIN
+    }
+    refusals: list[str] = []
+    for raw in record.get(TAKEOVER_KEY_NOT_MOVED, ()):
+        if not isinstance(raw, str) or ": " not in raw:
+            continue  # a line that names no record cannot hold the review open either
+        subject = raw.split(": ", 1)[0]
+        if "." in subject:  # an entity id: the entity lines of adopt's result lists
+            holder = ent_reg.async_get(subject)
+            alive = holder is not None and holder.config_entry_id == legacy.entry_id
+        else:  # a device legacy identifier value: the device lines
+            alive = subject in live_devices
+        if alive:
+            refusals.append(raw)
+    return [*refusals, *collisions]
+
+
 async def _async_apply_review(
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
@@ -933,7 +985,7 @@ async def _async_apply_review(
     open_items = _open_findings(scan, entry)
     translations = await _async_issue_translations(hass)
     dropped_groups = _dropped_group_lines(hass, scan, entry, translations)
-    not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
+    not_moved = _live_not_moved_lines(hass, record)
     not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
     notices = bool(not_continued) or bool(dropped_groups)
     if accept_not_continued and not open_items and not not_moved and notices:
