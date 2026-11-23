@@ -55,6 +55,7 @@ from . import (
     TAKEOVER_KEY_PHASE,
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_FINISHED,
+    TAKEOVER_PHASE_ROLLBACK,
 )
 from .adopt import _set_phase
 from .issues import ISSUE_KEY_FINISH, ISSUE_KEY_ROLLBACK, async_refresh_takeover_issues
@@ -159,17 +160,26 @@ class TakeoverFinishFlow(_TakeoverFixFlow):
 class TakeoverRollbackFlow(_TakeoverFixFlow):
     """Restore the exact pre-takeover registries while the legacy entry and its code exist."""
 
+    #: Phases the rollback flow acts on. ``rollback`` stands after an attempt
+    #: that stopped part-way (the phase is the rollback's first write, before
+    #: step 2, so any stop after it is marked): the records already back under
+    #: the legacy entry stay there and Submit again finishes the rest - every
+    #: step reads current state (R8 §2.3 "Idempotency", WP-C.4 review r2,
+    #: finding M2: refusing here left the owner with a marked-but-unfinished
+    #: rollback and an ``not_available`` abort over the card).
+    _OPEN_PHASES: frozenset[str] = frozenset({TAKEOVER_PHASE_DONE, TAKEOVER_PHASE_ROLLBACK})
+
     async def async_step_init(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
         """Show the counts the snapshot restores, or refuse with the reason rollback is unavailable."""
         entry = self._entry()
-        if entry is None or entry.data[TAKEOVER_DATA_KEY].get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+        if entry is None or entry.data[TAKEOVER_DATA_KEY].get(TAKEOVER_KEY_PHASE) not in self._OPEN_PHASES:
             return self.async_abort(reason="not_available")
         return await self._confirm_form(entry)
 
     async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> RepairsFlowResult:  # noqa: ARG002 - the submit carries no fields
         """Run the six-step rollback; it ends with the legacy entry loaded and this entry removed."""
         entry = self._entry()
-        if entry is None or entry.data[TAKEOVER_DATA_KEY].get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_DONE:
+        if entry is None or entry.data[TAKEOVER_DATA_KEY].get(TAKEOVER_KEY_PHASE) not in self._OPEN_PHASES:
             return self.async_abort(reason="not_available")
         refused = await self._refusal(entry)
         if refused is not None:

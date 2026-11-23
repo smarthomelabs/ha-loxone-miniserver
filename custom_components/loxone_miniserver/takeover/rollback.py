@@ -22,7 +22,19 @@ that fail.
    while that module is not installed there is no alias and no bridge of ours
    to release, so the step is a no-op.
 2. ``async_set_disabled_by(new_id, USER)``: unloads the new entry; its
-   records leave ``entity_sources``.
+   records leave ``entity_sources``. Before it, the new entry's phase becomes
+   the exact string ``"rollback"`` (:data:`.TAKEOVER_PHASE_ROLLBACK`) — the
+   rollback's **first** write. The C.8 bridge only needs it before step 5
+   (release 1.2.0 refuses to set up a legacy entry a taken-over
+   ``loxone_miniserver`` entry points at unless that entry says ``rollback``,
+   R8 §2.6 row 3 — keep the spelling, WP-C.8 matches it); writing it before
+   step 2 also marks every stop after it: the fix flow accepts ``rollback``
+   for a retry, and a setup of this entry in phase ``rollback`` (the owner
+   re-enabled it after a power cut) re-adopts forward instead of stranding
+   the records under the legacy entry — ``async_adopt_if_needed`` runs for
+   every phase outside ``GATE_CLOSED_PHASES``, and R8 §2.3 "Idempotency"
+   makes that forward re-adoption a no-op for whatever never moved
+   (WP-C.4 review r2, finding M3).
 3. Entities back: each live record is resolved by the snapshot's registry
    ``id`` (fallback ``(domain, DOMAIN, unique_id)``), never by its
    ``entity_id`` — the owner may have renamed it since; the record moves with
@@ -335,6 +347,7 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
         msg = "the legacy entry does not exist any more; the rollback is only available while it does"
         raise RollbackError(msg)
 
+    _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ROLLBACK})  # before step 2, well before step 5
     _release_legacy_surface(hass, entry)  # step 1
 
     await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)  # step 2
@@ -346,7 +359,6 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
     for stored in snapshot.get(SNAPSHOT_KEY_DEVICES, ()):  # step 4
         _move_device_back(dev_reg, stored, entry, old_id)
 
-    _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ROLLBACK})  # the C.8 bridge contract, before step 5
     await hass.config_entries.async_set_disabled_by(old_id, None)  # step 5, awaited: legacy loads
 
     if hass.config_entries.async_get_entry(entry.entry_id) is not None:

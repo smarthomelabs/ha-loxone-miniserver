@@ -434,6 +434,106 @@ async def test_rollback_refuses_when_the_snapshot_entity_id_is_taken_by_now(  # 
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_rollback_that_stopped_part_way_is_retried_through_the_card(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """M2: a rollback that fails after the phase write is retried, not refused (finding M2).
+
+    The phase ``rollback`` is the rollback's first write, so any stop after it
+    leaves the entry marked; the fix flow accepts that phase - the standing
+    card opens again, Submit again finishes the remaining steps, and every
+    step reads current state, so the records already back are not doubled.
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    real_set_disabled_by = hass.config_entries.async_set_disabled_by
+    failures = {"n": 0}
+
+    _refused = "the legacy entry refused to load once"  # what a power cut at step 5 looks like
+
+    async def flaky(entry_id: str, disabled_by: ConfigEntryDisabler | None) -> bool:
+        if entry_id == LEGACY_ID and disabled_by is None and failures["n"] == 0:
+            failures["n"] += 1
+            raise RuntimeError(_refused)
+        return await real_set_disabled_by(entry_id, disabled_by)
+
+    monkeypatch.setattr(hass.config_entries, "async_set_disabled_by", flaky)
+    with pytest.raises(RuntimeError, match=_refused):
+        await async_rollback(hass, entry, snapshot)
+    await hass.async_block_till_done()
+    monkeypatch.undo()
+
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_ROLLBACK  # marked before step 2
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) in ir.async_get(hass).issues  # card stands
+
+    result = await _drive_rollback(hass, hass_client, entry)  # the card opens again: rollback phase is accepted
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    assert legacy.state is ConfigEntryState.LOADED
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+    await _assert_restored(hass, snapshot)  # the records already back were picked up, not doubled
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_stopped_rollback_continues_forward_when_the_owner_re_enables_the_entry(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """M3: power cut mid-rollback, owner re-enables the new entry: no stranded records, no ``_2`` duplicates.
+
+    The stop lands after the entities moved back and before the devices did.
+    Because the phase was written before step 2, the setup of a re-enabled
+    entry re-adopts forward (R8 §2.3 "Idempotency": each step reads the
+    current registry) instead of letting the platforms build fresh ``_2``
+    records beside the ones under the legacy entry (finding M3, probe P5:
+    11 stranded, 9 ``_2``). The takeover ends ``done`` again and the rollback
+    card - reachable through the setup refresh - still offers the way back.
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    before = {item.entity_id for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+
+    _cut = "power cut between the entity moves and the device moves"
+
+    def _boom(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError(_cut)
+
+    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.rollback._move_device_back", _boom)
+    with pytest.raises(RuntimeError, match=_cut):
+        await async_rollback(hass, entry, snapshot)
+    await hass.async_block_till_done()
+    monkeypatch.undo()
+
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_ROLLBACK
+    assert hass.config_entries.async_get_entry(LEGACY_ID) is not None  # the stop never touched its disabled state
+
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, None)  # the owner re-enables it
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED  # setup ran and re-adopted forward
+    registry = er.async_get(hass)
+    under_new = {item.entity_id for item in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert (
+        under_new == before
+    )  # nothing stranded under the legacy entry, and no fresh ids either: the set is byte for byte what it was
+    assert not list(er.async_entries_for_config_entry(registry, LEGACY_ID))
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE  # done again, through the report
+    assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) in ir.async_get(hass).issues  # card rewritten
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_rollback_flow_refuses_when_the_snapshot_is_gone(  # noqa: PLR0913 - the fixture set of one boot test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
