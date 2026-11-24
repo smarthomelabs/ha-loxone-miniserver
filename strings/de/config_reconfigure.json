@@ -3,7 +3,7 @@
     "step": {
       "replaced_confirm": {
         "title": "Miniserver ersetzt?",
-        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entity-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse."
+        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entitäts-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse."
       }
     },
     "abort": {

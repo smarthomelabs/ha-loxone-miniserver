@@ -39,7 +39,7 @@
           "legacy_entry": "Vorhandene Konfiguration"
         },
         "data_description": {
-          "legacy_entry": "Jede Auswahl zeigt den gespeicherten Titel, die Adresse und die Verteilung, die die Konfiguration geschrieben hat. Eine, die ein anderer Eintrag bereits übernommen hat, sagt das in ihrer Beschriftung: Sie zu wählen beendet diesen Dialog ohne Änderungen."
+          "legacy_entry": "Jede Auswahl zeigt den gespeicherten Titel, die Adresse und die Distribution, die die Konfiguration geschrieben hat. Eine, die ein anderer Eintrag bereits übernommen hat, sagt das in ihrer Beschriftung: Sie zu wählen beendet diesen Dialog ohne Änderungen."
         },
         "description": "Wähle die bestehende Loxone-Konfiguration zur Übernahme. Home Assistant liest die von der alten Integration gespeicherte Adresse, den Benutzernamen und das Passwort; es kopiert nie das alte Sitzungstoken.",
         "title": "Bestehende Loxone-Konfiguration übernehmen"

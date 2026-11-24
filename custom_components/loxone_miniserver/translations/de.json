@@ -7,10 +7,10 @@
       "no_serial": "Das Gerät hat keine Seriennummer gemeldet, es kann daher nicht als Miniserver hinzugefügt werden.",
       "not_loxone_miniserver": "Das gefundene Loxone-Gerät ist kein Miniserver.",
       "replaced": "Der neue Miniserver wurde eingerichtet und der Eintrag für den alten wurde entfernt.",
-      "smartmacherei_not_supported": "Diese Loxone-Konfiguration stammt aus der smartmacherei-Verteilung, deren Entitäten nach Hardware statt nach Steuerung gruppiert sind. Eine Übernahme wird noch nicht unterstützt. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; eine Übernahme für diese Verteilung kann in einer späteren Version kommen.",
+      "smartmacherei_not_supported": "Diese Loxone-Konfiguration stammt aus der smartmacherei-Distribution, deren Entitäten nach Hardware statt nach Steuerung gruppiert sind. Eine Übernahme wird noch nicht unterstützt. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; eine Übernahme für diese Distribution kann in einer späteren Version kommen.",
       "takeover_merged": "Die Übernahme wurde auf dem Loxone-Miniserver-Eintrag vermerkt, dem dieser Miniserver bereits gehört, und Home Assistant wurde gebeten, diesen Eintrag neu zu laden; die alte Konfiguration wurde deaktiviert, nicht entfernt. Es wurde kein zweiter Eintrag angelegt.",
       "unique_id_mismatch": "Ein anderer Miniserver hat geantwortet. Verwende die Adresse des Miniservers, zu dem dieser Eintrag gehört.",
-      "unknown_variant_not_supported": "Diese Loxone-Konfiguration wurde von einer Version oder Verteilung geschrieben, die diese Übernahme nicht kennt. Es wurde nichts übernommen und nichts geändert. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; Unterstützung für diese Form kann in einer späteren Version kommen."
+      "unknown_variant_not_supported": "Diese Loxone-Konfiguration wurde von einer Version oder Distribution geschrieben, die diese Übernahme nicht kennt. Es wurde nichts übernommen und nichts geändert. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; Unterstützung für diese Form kann in einer späteren Version kommen."
     },
     "config_subentries": {
       "value_link": {
@@ -114,7 +114,7 @@
         "title": "Miniserver-Verbindung ändern"
       },
       "replaced_confirm": {
-        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entity-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse.",
+        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entitäts-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse.",
         "title": "Miniserver ersetzt?"
       },
       "setup": {
@@ -166,7 +166,7 @@
           "legacy_entry": "Vorhandene Konfiguration"
         },
         "data_description": {
-          "legacy_entry": "Jede Auswahl zeigt den gespeicherten Titel, die Adresse und die Verteilung, die die Konfiguration geschrieben hat. Eine, die ein anderer Eintrag bereits übernommen hat, sagt das in ihrer Beschriftung: Sie zu wählen beendet diesen Dialog ohne Änderungen."
+          "legacy_entry": "Jede Auswahl zeigt den gespeicherten Titel, die Adresse und die Distribution, die die Konfiguration geschrieben hat. Eine, die ein anderer Eintrag bereits übernommen hat, sagt das in ihrer Beschriftung: Sie zu wählen beendet diesen Dialog ohne Änderungen."
         },
         "description": "Wähle die bestehende Loxone-Konfiguration zur Übernahme. Home Assistant liest die von der alten Integration gespeicherte Adresse, den Benutzernamen und das Passwort; es kopiert nie das alte Sitzungstoken.",
         "title": "Bestehende Loxone-Konfiguration übernehmen"
@@ -878,7 +878,7 @@
       "message": "Die Energiespartemperaturen können aus Home Assistant noch nicht geändert werden: Das Vorzeichen der Spar-Offsets ist auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; ändere sie in der Loxone App."
     },
     "effect_unknown": {
-      "message": "Der Lichtsteuerer hat keine Stimmung namens „{effect}“. Wähle eine der Effekte, die das Licht auflistet."
+      "message": "Der Lichtsteuerer hat keine Stimmung namens „{effect}“. Wähle einen der Effekte, die das Licht auflistet."
     },
     "entry_not_loaded": {
       "message": "Der gewählte Miniserver ist gerade nicht eingerichtet, er kann daher nicht befohlen werden. Prüfe, ob sein Eintrag aktiviert und geladen ist, und versuche es erneut."
@@ -920,7 +920,7 @@
       "message": "„{option}“ ist keine der Optionen, die diese Steuerung meldet. Es wurde nichts gesendet."
     },
     "quick_shade_unsupported": {
-      "message": "Schnellschattierung braucht eine Jalouse mit Lamellen; dieser Behang hat keine."
+      "message": "Schnellschattierung braucht eine Jalousie mit Lamellen; dieser Behang hat keine."
     },
     "scene_selection_read_only": {
       "message": "Die Szenenliste von „{control}“ wird derzeit nur angezeigt, aber das Wählen einer Szene wird noch nicht unterstützt: Ein Live-Check muss bestätigen, wie ein Szenenlicht den Befehl annimmt. Es wurde nichts gesendet."
@@ -980,7 +980,7 @@
       "title": "Das HTTPS-Zertifikat des Miniservers ist abgelaufen ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
-      "description": "Die Steuerung \"{control}\" (eindeutige ID {unique_id}) wird schon vom Eintrag {other_entry} bedient, dieser Eintrag lässt sie also aus: Zwei Miniserver melden dieselbe Steuerungs-UUID, das passiert, wenn ein Loxone-Projekt auf einen zweiten Miniserver kopiert wird. Welcher Eintrag die ID zuerst registriert hat, bedient sie; dieser Eintrag legt dafür keine Entity und kein Gerät an. Gib dem zweiten Miniserver ein eigenes Projekt (hochladen aus Loxone Config), um das zu beenden.",
+      "description": "Die Steuerung \"{control}\" (eindeutige ID {unique_id}) wird schon vom Eintrag {other_entry} bedient, dieser Eintrag lässt sie also aus: Zwei Miniserver melden dieselbe Steuerungs-UUID, das passiert, wenn ein Loxone-Projekt auf einen zweiten Miniserver kopiert wird. Welcher Eintrag die ID zuerst registriert hat, bedient sie; dieser Eintrag legt dafür keine Entität und kein Gerät an. Gib dem zweiten Miniserver ein eigenes Projekt (hochladen aus Loxone Config), um das zu beenden.",
       "title": "Eine Steuerung dieses Miniservers wird schon von einem anderen Eintrag bedient"
     },
     "event_slots_exhausted": {
@@ -1017,7 +1017,7 @@
         },
         "step": {
           "confirm": {
-            "description": "An dem alten {legacy_domain}-Eintrag hängt nichts mehr. Das entfernt diesen Eintrag – er hält keine Entities und keine Geräte – und markiert die Übernahme als fertig; danach kannst du die alte Loxone-Integration unter Einstellungen → Geräte & Dienste (Marktplatz) deinstallieren. Wähle Absenden, um fortzufahren.",
+            "description": "An dem alten {legacy_domain}-Eintrag hängt nichts mehr. Das entfernt diesen Eintrag – er hält keine Entitäten und keine Geräte – und markiert die Übernahme als fertig; danach kannst du die alte Loxone-Integration unter Einstellungen → Geräte & Dienste (Marktplatz) deinstallieren. Wähle Absenden, um fortzufahren.",
             "title": "Die Übernahme abschließen"
           },
           "delete_snapshot": {
@@ -1025,7 +1025,7 @@
               "delete_snapshot": "Den Snapshot löschen"
             },
             "data_description": {
-              "delete_snapshot": "Aus (die Voreinstellung) behält den Snapshot als Audit-Spur. Schreib es an, um ihn jetzt zu löschen."
+              "delete_snapshot": "Aus (die Voreinstellung) behält den Snapshot als Audit-Spur. Schalte es ein, um ihn jetzt zu löschen."
             },
             "description": "Der alte Eintrag ist mit dem Schritt davor weg, diese Übernahme zurückzurollen geht damit nicht mehr: Der Snapshot ist jetzt nur noch die Audit-Spur davon, was verschoben wurde. Ihn zu behalten kostet wenig Speicher.",
             "title": "Den Snapshot vor der Übernahme behalten oder löschen"
@@ -1089,10 +1089,10 @@
       "title": "Übernommene Loxone-Konfiguration prüfen"
     },
     "takeover_rollback": {
-      "description": "Die Übernahme deiner bisherigen Loxone-Konfiguration ist fertig. Solange der alte {legacy_domain}-Eintrag noch existiert, kannst du die Übernahme vollständig rückgängig machen: Jede Entity und jedes Gerät geht mit den IDs und Einstellungen von vorher unter diesen Eintrag zurück, der eigene Eintrag der Übernahme wird entfernt – eine Übernahme, die in einen von dir selbst eingerichteten Eintrag zusammengeführt wurde, behält diesen Eintrag – und die alte Integration bedient deinen Miniserver wieder genau wie vor der Übernahme. Ein alten Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück, nicht eingeschaltet. Die Snapshot vor der Übernahme entscheidet, was zurückgeht. Wähle Reparieren an dieser Reparatur, um die Zahlen zu sehen und zu bestätigen; alles, was du seit der Übernahme in der neuen Integration geändert hast, geht verloren. Ist der alte Eintrag erst entfernt, gibt es kein Zurück mehr – dann ist nur noch ein Home-Assistant-Backup der Weg zurück.",
+      "description": "Die Übernahme deiner bisherigen Loxone-Konfiguration ist fertig. Solange der alte {legacy_domain}-Eintrag noch existiert, kannst du die Übernahme vollständig rückgängig machen: Jede Entität und jedes Gerät geht mit den IDs und Einstellungen von vorher unter diesen Eintrag zurück, der eigene Eintrag der Übernahme wird entfernt – eine Übernahme, die in einen von dir selbst eingerichteten Eintrag zusammengeführt wurde, behält diesen Eintrag – und die alte Integration bedient deinen Miniserver wieder genau wie vor der Übernahme. Einen alten Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück, nicht eingeschaltet. Der Snapshot vor der Übernahme entscheidet, was zurückgeht. Wähle Reparieren an dieser Reparatur, um die Zahlen zu sehen und zu bestätigen; alles, was du seit der Übernahme in der neuen Integration geändert hast, geht verloren. Ist der alte Eintrag erst entfernt, gibt es kein Zurück mehr – dann ist nur noch ein Home-Assistant-Backup der Weg zurück.",
       "fix_flow": {
         "abort": {
-          "legacy_code_missing": "Die alte Loxone-Integration ist nicht mehr installiert, eine Rücknahme liefe also die verschobenen Entities ohne alles, was sie bedient. Installiere sie zuerst erneut, oder entferne den alten Eintrag und schließe stattdessen die Übernahme ab.",
+          "legacy_code_missing": "Die alte Loxone-Integration ist nicht mehr installiert, eine Rücknahme würde die verschobenen Entitäten also ohne das zurücklassen, was sie bedient. Installiere sie zuerst erneut, oder entferne den alten Eintrag und schließe stattdessen die Übernahme ab.",
           "legacy_not_found": "Der alte Loxone-Eintrag existiert nicht mehr. Ein Home-Assistant-Backup ist von hier aus der einzige Weg zurück.",
           "not_available": "Diese Reparatur gilt nicht mehr: Die Übernahme ist nicht in einem Zustand, der sich zurückrollen lässt.",
           "rollback_failed": "Die Rücknahme ist nicht fertig geworden; manche Datensätze sind vielleicht schon zurück unter dem alten Eintrag. Wähle Reparieren an dieser Reparatur erneut, um sie zu Ende zu führen: Jeder Schritt setzt dort auf, wo der letzte Versuch stehen geblieben ist. Prüfe das Home-Assistant-Log auf den Grund.",
@@ -1100,7 +1100,7 @@
         },
         "step": {
           "confirm": {
-            "description": "Das verschiebt {entity_count} Entities und {device_count} Geräte zurück unter den alten Loxone-Eintrag, reaktiviert diesen Eintrag und entfernt diesen – außer dieser Eintrag existierte schon vor der Übernahme (eine zusammengeführte Übernahme): dann bleibt er und fährt ohne die verschobenen Datensätze fort. Ein alter Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück. Automationen und Skripte, die du seit der Übernahme auf loxone_miniserver gerichtet hast, funktionieren nicht mehr; die alten loxone-Namen bedienen sie wieder. Deine eigenen Änderungen an den neuen Entities seit der Übernahme gehen verloren. Wähle Absenden, um es zu tun, Abbrechen, um alles zu lassen wie es ist.",
+            "description": "Das verschiebt {entity_count} Entitäten und {device_count} Geräte zurück unter den alten Loxone-Eintrag, reaktiviert diesen Eintrag und entfernt diesen – außer dieser Eintrag existierte schon vor der Übernahme (eine zusammengeführte Übernahme): dann bleibt er und fährt ohne die verschobenen Datensätze fort. Ein alter Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück. Automationen und Skripte, die du seit der Übernahme auf loxone_miniserver gerichtet hast, funktionieren nicht mehr; die alten loxone-Namen bedienen sie wieder. Deine eigenen Änderungen an den neuen Entitäten seit der Übernahme gehen verloren. Wähle Absenden, um es zu tun, Abbrechen, um alles zu lassen wie es ist.",
             "title": "Die Übernahme zurückrollen"
           }
         }
@@ -1225,15 +1225,15 @@
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Schaltet die Sonnenautomatik der Jalouse aus. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "description": "Schaltet die Sonnenautomatik der Jalousie aus. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
       "name": "Sonnenautomatik deaktivieren"
     },
     "enable_sun_automation": {
-      "description": "Schaltet die Sonnenautomatik der Jalouse ein. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "description": "Schaltet die Sonnenautomatik der Jalousie ein. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
       "name": "Sonnenautomatik aktivieren"
     },
     "quick_shade": {
-      "description": "Fährt die Jalouse einmal in ihre Schattenposition, nur Jalusen mit Lamellen. Ein benannter Behang, der das nicht kann, wird mit einer Fehlermeldung abgelehnt, die den Grund nennt; Behänge, die nur mit einem Bereich, einem Gerät oder 'all' kamen, werden stillschweigend übersprungen.",
+      "description": "Fährt die Jalousie einmal in ihre Schattenposition, nur Jalousien mit Lamellen. Ein benannter Behang, der das nicht kann, wird mit einer Fehlermeldung abgelehnt, die den Grund nennt; Behänge, die nur mit einem Bereich, einem Gerät oder 'all' kamen, werden stillschweigend übersprungen.",
       "name": "Schnellschattierung"
     },
     "send_command": {

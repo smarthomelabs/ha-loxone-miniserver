@@ -30,15 +30,15 @@
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Schaltet die Sonnenautomatik der Jalouse aus. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "description": "Schaltet die Sonnenautomatik der Jalousie aus. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
       "name": "Sonnenautomatik deaktivieren"
     },
     "enable_sun_automation": {
-      "description": "Schaltet die Sonnenautomatik der Jalouse ein. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "description": "Schaltet die Sonnenautomatik der Jalousie ein. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
       "name": "Sonnenautomatik aktivieren"
     },
     "quick_shade": {
-      "description": "Fährt die Jalouse einmal in ihre Schattenposition, nur Jalusen mit Lamellen. Ein benannter Behang, der das nicht kann, wird mit einer Fehlermeldung abgelehnt, die den Grund nennt; Behänge, die nur mit einem Bereich, einem Gerät oder 'all' kamen, werden stillschweigend übersprungen.",
+      "description": "Fährt die Jalousie einmal in ihre Schattenposition, nur Jalousien mit Lamellen. Ein benannter Behang, der das nicht kann, wird mit einer Fehlermeldung abgelehnt, die den Grund nennt; Behänge, die nur mit einem Bereich, einem Gerät oder 'all' kamen, werden stillschweigend übersprungen.",
       "name": "Schnellschattierung"
     },
     "send_command": {

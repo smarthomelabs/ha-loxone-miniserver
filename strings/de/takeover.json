@@ -1,8 +1,8 @@
 {
   "config": {
     "abort": {
-      "smartmacherei_not_supported": "Diese Loxone-Konfiguration stammt aus der smartmacherei-Verteilung, deren Entitäten nach Hardware statt nach Steuerung gruppiert sind. Eine Übernahme wird noch nicht unterstützt. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; eine Übernahme für diese Verteilung kann in einer späteren Version kommen.",
-      "unknown_variant_not_supported": "Diese Loxone-Konfiguration wurde von einer Version oder Verteilung geschrieben, die diese Übernahme nicht kennt. Es wurde nichts übernommen und nichts geändert. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; Unterstützung für diese Form kann in einer späteren Version kommen."
+      "smartmacherei_not_supported": "Diese Loxone-Konfiguration stammt aus der smartmacherei-Distribution, deren Entitäten nach Hardware statt nach Steuerung gruppiert sind. Eine Übernahme wird noch nicht unterstützt. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; eine Übernahme für diese Distribution kann in einer späteren Version kommen.",
+      "unknown_variant_not_supported": "Diese Loxone-Konfiguration wurde von einer Version oder Distribution geschrieben, die diese Übernahme nicht kennt. Es wurde nichts übernommen und nichts geändert. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; Unterstützung für diese Form kann in einer späteren Version kommen."
     }
   },
   "exceptions": {
