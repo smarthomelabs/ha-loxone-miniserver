@@ -169,12 +169,12 @@ prove. The evidence node ids live in `ownership.json`.
 
 | Gate | Verdict |
 |---|---|
-| G1 prek --all-files | pass |
-| G2 pytest | pass — 1992 passed, 4 skipped (the 4: rules whose check is `todo`-skipped by design), 472 snapshots |
+| G1 prek --all-files | pass (re-recorded on the round-2 tree) |
+| G2 pytest | pass — 1998 passed, 4 skipped (the 4: rules whose check is `todo`-skipped by design), 472 snapshots |
 | G3 coverage | pass — gate green for 62 modules; flows and diagnostics 100 % |
 | G4 strings | pass — generated current, de/nl/cs complete |
 | G5 entity names | pass — generator output equals the frozen file |
 | G6 contract / supported | pass |
-| G7 floor row 2026.11.0 | pass — same 1992 against the floor HA and pinned `aioloxone` |
+| G7 floor row 2026.11.0 | pass — same 1998 against the floor HA and pinned `aioloxone` |
 | G8 CI matrix + hassfest | pending — owner reads the PR rows (categories slugs, latest/beta, `-X dev`) |
 | G9 meta + quality scale | pass — 27 passed, 4 skipped |

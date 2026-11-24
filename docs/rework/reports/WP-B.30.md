@@ -38,10 +38,13 @@ b53456f test(parity): freeze the attribute contract and retire the pending lists
 
 ## 2. Verification (each command, last lines, final tree)
 
+Recorded on the final tree of review round 2 (the §7 commits; round 1's
+record of 1992 is this file's history):
+
 ```
 $ uv run --frozen pytest -q
 472 snapshots passed.
-1992 passed, 4 skipped, 7 warnings in 321.42s (0:05:21)
+1998 passed, 4 skipped, 7 warnings in 320.86s (0:05:20)
 
 $ uv run --frozen python scripts/check_coverage.py
 100 % file diagnostics.py: enforced
@@ -49,7 +52,7 @@ Coverage gate passed for 62 modules.
 
 $ PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q   # floor 2026.11.0
 472 snapshots passed.
-1992 passed, 4 skipped, 8 warnings in 322.33s (0:05:22)
+1998 passed, 4 skipped, 8 warnings in 326.30s (0:05:26)
 
 $ uv run --frozen python scripts/build_strings.py --check --require-complete
 generated translations and icons are up to date
