@@ -252,6 +252,7 @@ async def test_every_frozen_record_continues_exactly_once(
             str(item["entity_id"]).split(".", 1)[0],
             str(item["unique_id"]),
             item["disabled_by"],
+            str(item["id"]),
         )
         for item in storage["core.entity_registry"]["data"]["entities"]
     }
@@ -265,10 +266,12 @@ async def test_every_frozen_record_continues_exactly_once(
     assert record[TAKEOVER_KEY_NOT_MOVED] == []
     assert record[TAKEOVER_KEY_COLLISIONS] == []
 
-    # every seeded record is one entity of the new entry, same entity_id, nothing renamed
-    for entity_id, domain, uid, disabled in seeded:
+    # every seeded record is one entity of the new entry, same entity_id and same
+    # registry id: the record was MOVED, never deleted and recreated by the platform
+    for entity_id, domain, uid, disabled, seeded_id in seeded:
         moved = registry.async_get(entity_id)
         assert moved is not None, f"unique id {uid} ({entity_id}) has no registry record after the takeover"
+        assert moved.id == seeded_id, f"{entity_id} was recreated, not moved (registry id {moved.id} != {seeded_id})"
         assert moved.domain == domain, entity_id
         assert moved.unique_id == uid, entity_id
         assert moved.platform == DOMAIN, entity_id
@@ -277,7 +280,7 @@ async def test_every_frozen_record_continues_exactly_once(
             assert moved.disabled_by is er.RegistryEntryDisabler.INTEGRATION, entity_id
         else:
             assert moved.disabled_by is None, entity_id
-    taken_over = {entity_id for entity_id, _, _, _ in seeded}
+    taken_over = {item[0] for item in seeded}
     built = er.async_entries_for_config_entry(registry, entry.entry_id)
     assert {item.entity_id for item in built} >= taken_over  # nothing was dropped
     # the five fresh-only rows are the only ids that were not seeded: no seeded id was
@@ -317,14 +320,14 @@ async def test_every_frozen_record_continues_exactly_once(
     await flush_registry_cleanup(hass)  # drain the cleanup debouncer the move armed
 
 
-def _assert_states_answer(hass: HomeAssistant, seeded: set[tuple[str, str, str, Any]]) -> None:
+def _assert_states_answer(hass: HomeAssistant, seeded: set[tuple[str, str, str, Any, str]]) -> None:
     """Every enabled seeded record answers with a state (scenes wait for their mood states below)."""
-    for entity_id, _domain, _uid, disabled in seeded:
+    for entity_id, _domain, _uid, disabled, _seeded_id in seeded:
         if disabled is None and entity_id.split(".")[0] != "scene":
             assert hass.states.get(entity_id) is not None, entity_id
 
 
-async def _assert_states_answer_and_scenes(hass: HomeAssistant, seeded: set[tuple[str, str, str, Any]]) -> None:
+async def _assert_states_answer_and_scenes(hass: HomeAssistant, seeded: set[tuple[str, str, str, Any, str]]) -> None:
     _assert_states_answer(hass, seeded)
     # scenes answer once the mood states have arrived (the platform's own timing)
     await wait_until(lambda: all(hass.states.get(scene) is not None for scene in MOOD_SCENES))
