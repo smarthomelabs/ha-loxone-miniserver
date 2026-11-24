@@ -42,6 +42,8 @@ checks on real Miniservers.
 
 ## Development
 
+User documentation: **[docs site](https://smarthomelabs.github.io/ha-loxone-miniserver/)**
+(source: [`docs/integration.md`](docs/integration.md), built with MkDocs Material).
 See [`docs/development.md`](docs/development.md) for setup, tests and the
 CI matrix, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the ground rules.
 Licensed under Apache-2.0 (see `LICENSE` and `NOTICE`).
