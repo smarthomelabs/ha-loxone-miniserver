@@ -16,7 +16,7 @@
       "message": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en voer de aanmeldgegevens opnieuw in."
     },
     "user_disabled": {
-      "message": "De Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel haar in Loxone Config in en voer de aanmeldgegevens opnieuw in."
+      "message": "De Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en voer de aanmeldgegevens opnieuw in."
     }
   }
 }

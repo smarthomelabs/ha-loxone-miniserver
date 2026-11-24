@@ -30,15 +30,15 @@
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemd behang zonder de automatisering wordt geweigerd; behangen die de actie niet kan, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
       "name": "Zonautomatisering uitschakelen"
     },
     "enable_sun_automation": {
-      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemd behang zonder de automatisering wordt geweigerd; behangen die de actie niet kan, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
       "name": "Zonautomatisering inschakelen"
     },
     "quick_shade": {
-      "description": "Beweegt de jaloezieën één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemd behang dat dat niet kan, wordt geweigerd met een fout die zegt waarom; behangen die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
+      "description": "Beweegt de jaloezieën één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
       "name": "Snelschaduw"
     },
     "send_command": {

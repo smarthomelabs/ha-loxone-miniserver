@@ -13,7 +13,7 @@
       "invalid_host": "Dit is geen geldige hostnaam of IP-adres.",
       "unknown": "Onverwachte fout. Het Home Assistant-logboek bevat de details.",
       "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",
-      "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel haar in Loxone Config in en probeer het opnieuw."
+      "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en probeer het opnieuw."
     },
     "flow_title": "Miniserver {serial} ({host})",
     "step": {

@@ -22,7 +22,7 @@
           "legacy_compat": "Behoud de interface van de oude Loxone-integratie voor deze Miniserver: de loxone.*-acties antwoorden als doorgevende aliassen, loxone_event en loxone_nfc_auth worden verzonden, en loxone_send / loxone_send_secured-events worden gehonoreerd. Zet dit uit zodra je automatiseringen de nieuwe entiteiten en acties gebruiken - alles wat met compatibiliteit te maken heeft verdwijnt ermee."
         },
         "description": "Houd de interface van de oude Loxone-integratie in stand voor automatiseringen die deze instelling heeft overgenomen: de oude loxone.*-acties, de loxone_event- en loxone_nfc_auth-events en de inkomende opdrachten loxone_send / loxone_send_secured. Events dragen nooit NFC-codes, tags of andere aanmeldtoestanden. Deze schakelaar bestaat om tijd te kopen: één Home Assistant-minorversie na de overname vraagt een reparatie-bericht je automatiseringen te hernoemen; de integratie zet haar nooit zelf uit.",
-        "title": "Verouderde compatibiliteit"
+        "title": "Terugwaartse compatibiliteit"
       },
       "entities": {
         "data": {
@@ -45,7 +45,7 @@
       "init": {
         "menu_options": {
           "areas": "Gebieden",
-          "compat": "Verouderde compatibiliteit",
+          "compat": "Terugwaartse compatibiliteit",
           "entities": "Entiteiten"
         },
         "title": "Miniserver-opties"

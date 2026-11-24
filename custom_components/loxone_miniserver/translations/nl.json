@@ -71,7 +71,7 @@
       "password_required": "Je hebt het adres gewijzigd, typ het wachtwoord opnieuw: het wachtwoord dat de oude configuratie opsloeg, wordt nooit naar een door jou getypt adres gestuurd.",
       "unknown": "Onverwachte fout. Het Home Assistant-logboek bevat de details.",
       "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",
-      "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel haar in Loxone Config in en probeer het opnieuw."
+      "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en probeer het opnieuw."
     },
     "flow_title": "Miniserver {serial} ({host})",
     "step": {
@@ -890,7 +890,7 @@
       "message": "De Miniserver draait firmware ouder dan 10.2, die deze integratie niet ondersteunt. Werk de Miniserver bij met Loxone Config en herlaad de integratie."
     },
     "gate_position_unverified": {
-      "message": "Dit poort kan nog niet naar een positie worden bewogen: de positieopdracht is voor poorten niet bevestigd. Gebruik open, sluit of stop."
+      "message": "Deze poort kan nog niet naar een positie worden bewogen: de positieopdracht is voor poorten niet bevestigd. Gebruik open, sluit of stop."
     },
     "heat_cool_write_unverified": {
       "message": "Deze kamercontroller kan vanuit Home Assistant nog niet op „{mode}“ worden gezet: welke bedrijfsmodus dat zou moeten sturen is op een Miniserver niet bevestigd. Er is niets gestuurd; kies het in de Loxone-app, of gebruik „auto“ of „heat_cool“."
@@ -920,7 +920,7 @@
       "message": "„{option}“ is geen van de opties die deze aansturing meldt. Er is niets gestuurd."
     },
     "quick_shade_unsupported": {
-      "message": "Snelschaduw heeft een jaloezieën met lamellen nodig; dit behang heeft er geen."
+      "message": "Snelschaduw heeft een jaloezie met lamellen nodig; deze jaloezie heeft er geen."
     },
     "scene_selection_read_only": {
       "message": "De scènelijst van „{control}“ wordt vooralsnog alleen getoond, maar een scène kiezen wordt nog niet ondersteund: een live-controle moet bevestigen hoe een scènelicht de opdracht aanvaardt. Er is niets gestuurd."
@@ -935,7 +935,7 @@
       "message": "De Miniserver verwierp het visualisatiewachtwoord. Controleer de code en probeer het opnieuw."
     },
     "sun_automation_unsupported": {
-      "message": "Dit behang heeft geen zonautomatisering: het is in Loxone Config niet als automatisch beschermingsblok geconfigureerd."
+      "message": "Deze zonwering heeft geen zonautomatisering: hij is in Loxone Config niet als automatisch beschermingsblok geconfigureerd."
     },
     "takeover_blocked": {
       "message": "De overname liep niet omdat de oude Loxone-integratie nog ingeschakeld is; twee integraties kunnen niet tegelijk dezelfde Miniserver bedienen. Schakel de oude Loxone-instelling uit en herlaad deze."
@@ -956,7 +956,7 @@
       "message": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en voer de aanmeldgegevens opnieuw in."
     },
     "user_disabled": {
-      "message": "De Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel haar in Loxone Config in en voer de aanmeldgegevens opnieuw in."
+      "message": "De Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en voer de aanmeldgegevens opnieuw in."
     },
     "uuid_not_in_structure": {
       "message": "{uuid} is geen aansturing van de gekozen Miniserver, dus het is onduidelijk waar de opdracht heen zou gaan. Er is niets gestuurd."
@@ -1000,7 +1000,7 @@
       "title": "Message Center-item op de Miniserver ({entry_id})"
     },
     "takeover_blocked": {
-      "description": "De oude Loxone-integratie is nog ingeschakeld, deze instelling is daarom niet gestart: twee integraties kunnen dezelfde Miniserver niet bedienen, en de overname weigert records te verplaatsen zolang de oude instelling ze nog zou kunnen laden. Het instellen faalt en wordt bij elke start opnieuw geprobeerd; er is niets gewijzigd en geen entiteit gedupliceerd. Schakel de oude Loxone-instelling uit en herlaad deze; de overname draait bij de volgende start en zet uw entiteiten voort waar ze zijn.",
+      "description": "De oude Loxone-integratie is nog ingeschakeld, deze instelling is daarom niet gestart: twee integraties kunnen dezelfde Miniserver niet bedienen, en de overname weigert records te verplaatsen zolang de oude instelling ze nog zou kunnen laden. Het instellen faalt en wordt bij elke start opnieuw geprobeerd; er is niets gewijzigd en geen entiteit gedupliceerd. Schakel de oude Loxone-instelling uit en herlaad deze; de overname draait bij de volgende start en zet je entiteiten voort waar ze zijn.",
       "title": "De oude Loxone-integratie is nog ingeschakeld"
     },
     "takeover_conflict": {
@@ -1043,14 +1043,14 @@
         "data_key": "De compatibiliteitsbrug speelt precies de gedocumenteerde sleutels plus entry_id na; een sleutel buiten die komt nooit aan - laat het lezen vallen of bouw de trigger om.",
         "device_automation": "Kies het apparaat opnieuw in de automatiseringseditor; de nieuwe apparaten dragen dezelfde aansturingen, ruimtes en namen.",
         "event_fire": "De oude integratie luisterde naar deze opdracht-events; roep in plaats daarvan direct loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
-        "event_trigger": "Hier staan twee soorten: loxone_event en loxone_nfc_auth worden door de overname alleen nagespeeld zolang de optie verouderde compatibiliteit van de instelling aan staat, en alleen met de gedocumenteerde inhoud - stap over naar de nieuwe event-entiteiten of toestands-triggers. loxone_send en loxone_send_secured zijn inkomende opdrachten die u zelf verzond, geen toestand die de overname naspelt - roep in plaats daarvan loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
+        "event_trigger": "Hier staan twee soorten: loxone_event en loxone_nfc_auth worden door de overname alleen nagespeeld zolang de optie terugwaartse compatibiliteit van de instelling aan staat, en alleen met de gedocumenteerde inhoud - stap over naar de nieuwe event-entiteiten of toestands-triggers. loxone_send en loxone_send_secured zijn inkomende opdrachten die u zelf verzond, geen toestand die de overname naspelt - roep in plaats daarvan loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
         "group": "De nieuwe integratie maakt geen automatische groepen: de Loxone-ruimte is het gebied van het apparaat, en een gebied of een groep die u zelf maakt vervangt de opgeslagen weergave.",
         "select_option": "De zonautomatisering-keuzelijst gebruikt nu de optiewaarden off, auto en shade.",
         "service": "Vervang de aanroep door de nieuwe actie die op de regel staat genoemd.",
         "template": "integration_entities('loxone') antwoordt na de overname met niets - noem de nieuwe integratie, en lees de eigen domein van de entiteit in plaats van het platformattribuut.",
         "yaml_sensor": "Verwijder het blok platform: loxone uit configuration.yaml en verwijder de achtergebleven entiteit zodra haar geschiedenis niet langer nodig is."
       },
-      "description": "Deze instelling heeft uw vorige Loxone-configuratie overgenomen; elke verplaatste entiteit behield haar entiteit-id, en haar geschiedenis gaat door tenzij ze hieronder staat vermeld als van type veranderd of achtergebleven. Wat er nog te doen is, opnieuw opgebouwd telkens als de automatiseringen of scripts herladen worden:\n\n{findings}\n\n- Opties die de overname niet overnam (ze zijn vervangen of met pensioen): {dropped_options}.\n- Records die de nieuwe integratie niet voortzet (ze zijn behouden, niet verwijderd; de reden van elk wordt vermeld): {not_continued}.\n- Records die de overname niet kon verplaatsen - ze zijn nog aan de oude Loxone-instelling gekoppeld, behoud die instelling dus tot deze lijst leeg is - of verse records die ze moest verwijderen zodat de overgenomen verder konden (wat u verliest is alleen de duplicaat, nooit de geschiedenis): {not_moved}.\n- De automatische groepen die de overname liet vallen (ze maakt er geen: de Loxone-ruimte is het gebied van het apparaat; het gebied wordt genoemd als alle lid-apparaten van een groep één delen): {dropped_groups}.\n\nKies Verzenden als u dit heeft gelezen: het accepteert de \"niet voortgezette\" records en de gevallen groepen zolang de scanlijst hierboven leeg is, en dit rapport sluit zichzelf zodra elke lijst erop leeg loopt. Terwijl de optie verouderde compatibiliteit van deze instelling aan staat, blijven de oude servicenamen antwoorden en worden de oude loxone-events nagespeeld; de integratie zet ze nooit zelf uit: één Home Assistant-minorversie na deze overname vraagt een reparatie-bericht ze te hernoemen, en pas een latere integratieversie verwijdert ze. Werk de lijsten hierboven af zolang die waarschuwingperiode u nog dekt. Buiten deze lijsten is er niets verwijderd.",
+      "description": "Deze instelling heeft uw vorige Loxone-configuratie overgenomen; elke verplaatste entiteit behield haar entiteit-id, en haar geschiedenis gaat door tenzij ze hieronder staat vermeld als van type veranderd of achtergebleven. Wat er nog te doen is, opnieuw opgebouwd telkens als de automatiseringen of scripts herladen worden:\n\n{findings}\n\n- Opties die de overname niet overnam (ze zijn vervangen of met pensioen): {dropped_options}.\n- Records die de nieuwe integratie niet voortzet (ze zijn behouden, niet verwijderd; de reden van elk wordt vermeld): {not_continued}.\n- Records die de overname niet kon verplaatsen - ze zijn nog aan de oude Loxone-instelling gekoppeld, behoud die instelling dus tot deze lijst leeg is - of verse records die ze moest verwijderen zodat de overgenomen verder konden (wat u verliest is alleen de duplicaat, nooit de geschiedenis): {not_moved}.\n- De automatische groepen die de overname liet vallen (ze maakt er geen: de Loxone-ruimte is het gebied van het apparaat; het gebied wordt genoemd als alle lid-apparaten van een groep één delen): {dropped_groups}.\n\nKies Verzenden als u dit heeft gelezen: het accepteert de \"niet voortgezette\" records en de gevallen groepen zolang de scanlijst hierboven leeg is, en dit rapport sluit zichzelf zodra elke lijst erop leeg loopt. Terwijl de optie terugwaartse compatibiliteit van deze instelling aan staat, blijven de oude servicenamen antwoorden en worden de oude loxone-events nagespeeld; de integratie zet ze nooit zelf uit: één Home Assistant-minorversie na deze overname vraagt een reparatie-bericht ze te hernoemen, en pas een latere integratieversie verwijdert ze. Werk de lijsten hierboven af zolang die waarschuwingperiode u nog dekt. Buiten deze lijsten is er niets verwijderd.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Deze instelling bestaat niet meer, er is dus niets meer te beoordelen."
@@ -1100,7 +1100,7 @@
         },
         "step": {
           "confirm": {
-            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automationen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is.",
+            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automatiseringen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is.",
             "title": "De overname terugdraaien"
           }
         }
@@ -1155,7 +1155,7 @@
           "legacy_compat": "Behoud de interface van de oude Loxone-integratie voor deze Miniserver: de loxone.*-acties antwoorden als doorgevende aliassen, loxone_event en loxone_nfc_auth worden verzonden, en loxone_send / loxone_send_secured-events worden gehonoreerd. Zet dit uit zodra je automatiseringen de nieuwe entiteiten en acties gebruiken - alles wat met compatibiliteit te maken heeft verdwijnt ermee."
         },
         "description": "Houd de interface van de oude Loxone-integratie in stand voor automatiseringen die deze instelling heeft overgenomen: de oude loxone.*-acties, de loxone_event- en loxone_nfc_auth-events en de inkomende opdrachten loxone_send / loxone_send_secured. Events dragen nooit NFC-codes, tags of andere aanmeldtoestanden. Deze schakelaar bestaat om tijd te kopen: één Home Assistant-minorversie na de overname vraagt een reparatie-bericht je automatiseringen te hernoemen; de integratie zet haar nooit zelf uit.",
-        "title": "Verouderde compatibiliteit"
+        "title": "Terugwaartse compatibiliteit"
       },
       "entities": {
         "data": {
@@ -1200,7 +1200,7 @@
       "init": {
         "menu_options": {
           "areas": "Gebieden",
-          "compat": "Verouderde compatibiliteit",
+          "compat": "Terugwaartse compatibiliteit",
           "entities": "Entiteiten",
           "import": "Te importeren aansturingen"
         },
@@ -1225,15 +1225,15 @@
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemd behang zonder de automatisering wordt geweigerd; behangen die de actie niet kan, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
       "name": "Zonautomatisering uitschakelen"
     },
     "enable_sun_automation": {
-      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemd behang zonder de automatisering wordt geweigerd; behangen die de actie niet kan, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
       "name": "Zonautomatisering inschakelen"
     },
     "quick_shade": {
-      "description": "Beweegt de jaloezieën één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemd behang dat dat niet kan, wordt geweigerd met een fout die zegt waarom; behangen die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
+      "description": "Beweegt de jaloezieën één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
       "name": "Snelschaduw"
     },
     "send_command": {
