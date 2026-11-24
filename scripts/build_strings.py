@@ -15,12 +15,17 @@ English (WP-B.30 completes de/nl/cs).
 
 Fails when one key path is defined in two fragments: an accidental shadow is
 worse than a merge conflict. ``--check`` regenerates in memory and exits 1
-when any generated file on disk differs (CI and the prek hook run it).
+when any generated file on disk differs (``tests/test_bootstrap.py`` runs it
+that way, which is what keeps the shipped files from drifting).
 
 ``--require-complete`` (with ``--check``) additionally exits 1 when a
-non-English language lacks any key of the English merge: the release gate
-(WP-B.30) ships ``de``, ``nl`` and ``cs`` complete, and CI runs the flag from
-now on so a fragment added in English alone fails the build.
+non-English language lacks any key of the English merge, and (review
+round 2, L3) when a language carries a key English does not have: dead
+weight no code can reference. The release gate (WP-B.30) ships ``de``,
+``nl`` and ``cs`` complete, and CI runs the flag from now on so a
+fragment added in English alone fails the build. Giving the flag
+without ``--check`` is an error rather than a silently ignored option:
+the plain build it triggers enforces nothing (L3).
 """
 
 from __future__ import annotations
@@ -173,17 +178,54 @@ def incomplete_languages(root: Path) -> dict[str, list[str]]:
     return missing
 
 
-def main() -> int:
+def orphan_languages(root: Path) -> dict[str, list[str]]:
+    """Key paths a non-English language carries but the English merge lacks (review round 2, L3).
+
+    Code references keys through ``strings.json``, so such a key renders in
+    that language's file forever and is read by nothing: dead weight that
+    no run reports while completeness only looks one way.
+    """
+    strings_dir = root / "strings"
+    english = _leaf_paths(merge_fragments(_load_fragments(strings_dir / "en")))
+    orphans: dict[str, list[str]] = {}
+    for lang in LANGUAGES:
+        if lang == "en":
+            continue
+        language_keys = _leaf_paths(merge_fragments(_load_fragments(strings_dir / lang)))
+        if extras := sorted(language_keys - english):
+            orphans[lang] = extras
+    return orphans
+
+
+def _report_completeness(root: Path) -> int:
+    """Print every missing and orphan key path per language; return how many there are."""
+    incomplete = incomplete_languages(root)
+    for lang, gaps in incomplete.items():
+        for key in gaps:
+            print(f"{lang} lacks: {key}")
+    orphans = orphan_languages(root)
+    for lang, extras in orphans.items():
+        for key in extras:
+            print(f"{lang} carries a key English does not have: {key}")
+    return sum(len(gaps) for gaps in incomplete.values()) + sum(len(extras) for extras in orphans.values())
+
+
+def main(argv: list[str] | None = None) -> int:
     """Run the build (default) or the drift check (``--check``)."""
     parser = argparse.ArgumentParser(description=__doc__ or None)
     parser.add_argument("--check", action="store_true", help="fail (exit 1) when a generated file drifts")
     parser.add_argument(
         "--require-complete",
         action="store_true",
-        help="with --check, also fail when a non-English language lacks an English key",
+        help="with --check, also fail when a non-English language lacks an English key"
+        " or carries a key English does not have",
     )
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="repository root holding strings/ and icons/")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.require_complete and not args.check:
+        # L3: without --check the build below regenerates and enforces nothing, so the
+        # flag would be silently ignored.
+        parser.error("--require-complete only has a meaning with --check")
     try:
         if args.check:
             stale = check(args.root)
@@ -193,13 +235,9 @@ def main() -> int:
                 print("run `uv run python scripts/build_strings.py` and commit the result")
                 return 1
             if args.require_complete:
-                incomplete = incomplete_languages(args.root)
-                for lang, gaps in incomplete.items():
-                    for key in gaps:
-                        print(f"{lang} lacks: {key}")
-                if incomplete:
-                    total = sum(len(gaps) for gaps in incomplete.values())
-                    print(f"{total} key(s) missing in {', '.join(sorted(incomplete))}")
+                total = _report_completeness(args.root)
+                if total:
+                    print(f"{total} key mismatch(es) in the non-English languages")
                     return 1
             print("generated translations and icons are up to date")
             return 0
