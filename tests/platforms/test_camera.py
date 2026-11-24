@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
 from aiohttp import web
-from aioloxone import ConnectionState, Target
+from aioloxone import ConnectionState, LoxoneConnectionError, Target
 from aioloxone.controls.intercom import (
     IntercomV2,
     SecuredDetails,
@@ -69,6 +69,7 @@ if TYPE_CHECKING:
 
     from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
     from aioloxone.testing.server import JSONValue
+    from aioloxone.transport import MiniserverClient
     from homeassistant.core import HomeAssistant, State
     from pytest_homeassistant.common import MockConfigEntry
     from pytest_homeassistant.typing import ClientSessionGenerator
@@ -226,6 +227,51 @@ class _IntercomVideo:
         self._record(request)
         return web.Response(body=ALERT_JPG, content_type="image/jpeg")
 
+    async def alert_denied(self, request: web.Request) -> web.Response:
+        """An ``alertImage`` path that answers 401 even to the stored pair (§3 surfacing)."""
+        self._record(request)
+        raise web.HTTPUnauthorized
+
+    async def mjpeg_eof(self, request: web.Request) -> web.StreamResponse:
+        """A stream that opens and ends without ever delivering a byte: no frame is no image (§4 step 3)."""
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frameboundary"})
+        await response.prepare(request)
+        await response.write_eof()
+        return response
+
+    async def mjpeg_junk_first(self, request: web.Request) -> web.StreamResponse:
+        """Garbage arrives before the first frame: the reader must skip it, not choke on it (§4 step 3)."""
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frameboundary"})
+        await response.prepare(request)
+        await response.write(b"#gateway-keepalive-no-jpeg#")
+        await asyncio.sleep(0.05)  # a separate arrival: the first read decides "no frame yet" on the junk alone
+        await response.write(_multipart_part(FRAME_ONE))
+        await response.write_eof()
+        return response
+
+    async def mjpeg_flood(self, request: web.Request) -> web.StreamResponse:
+        """A frameless flood past the (test-shortened) cap, with a frame offered only after it is crossed."""
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frameboundary"})
+        await response.prepare(request)
+        await response.write(b"x" * 2048)
+        await asyncio.sleep(0.05)  # a separate arrival: the cap is crossed with no frame in hand
+        await response.write(_multipart_part(FRAME_ONE))
+        await response.write_eof()
+        return response
+
+    async def truncated_still(self, request: web.Request) -> web.StreamResponse:
+        """A jpg answer whose connection dies mid body: the reader sees a ``ClientError``, not a partial image."""
+        self._record(request)
+        response = web.StreamResponse(headers={"Content-Type": "image/jpeg"})
+        await response.prepare(request)
+        await response.write(STILL_JPG[: len(STILL_JPG) // 2])
+        assert request.transport is not None
+        request.transport.close()  # no EOF, no terminator: the client's read raises
+        return response
+
     async def gone(self, request: web.Request) -> web.Response:
         """A stream path the device does not have: an answer, not a silence."""
         self._record(request)
@@ -242,11 +288,16 @@ class _IntercomVideo:
                 web.get("/mjpg/video.mjpg", self.mjpeg),
                 web.get("/split/mjpg/video.mjpg", self.mjpeg_split),
                 web.get("/mjpg/slow.mjpg", self.mjpeg_slow_first_frame),
+                web.get("/mjpg/eof.mjpg", self.mjpeg_eof),
+                web.get("/mjpg/junk.mjpg", self.mjpeg_junk_first),
+                web.get("/mjpg/flood.mjpg", self.mjpeg_flood),
                 web.get("/jpg/still.jpg", self.still),
                 web.get("/jpg/big.jpg", self.big_still),
                 web.get("/jpg/over.jpg", self.over_cap_still),
                 web.get("/jpg/empty.jpg", self.empty_still),
+                web.get("/jpg/truncated.jpg", self.truncated_still),
                 web.get("/alert.jpg", self.alert),
+                web.get("/denied.jpg", self.alert_denied),
                 web.get("/gone", self.gone),
             ]
         )
@@ -350,6 +401,16 @@ def _camera_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [record.getMessage() for record in caplog.records if record.name == camera_module.__name__]
 
 
+def _secured_reads(harness: MiniserverHarness) -> list[Any]:
+    """The ``securedDetails`` commands that reached the fake: reads counted on the wire, not assumed."""
+    return [sent for sent in harness.sent if sent.command.endswith("/securedDetails")]
+
+
+async def _read_is_over(camera: LoxoneIntercomCamera) -> None:
+    """The scheduled details read has finished — a still-pending one would absorb the next schedule (§3)."""
+    await wait_until(lambda: camera._task is not None and camera._task.done())  # noqa: SLF001 - the wire decides
+
+
 # --------------------------------------------------------------- §2 address parts
 
 
@@ -400,6 +461,9 @@ def test_a_surviving_placeholder_is_no_source() -> None:
     assert resolved_stream_url(SecuredDetails(stream_url=""), StreamAddressParts(resolved_ip="192.0.2.9")) is None
     whole = SecuredDetails(stream_url="http://192.0.2.9:9000/mjpg/video.mjpg")
     assert resolved_stream_url(whole, StreamAddressParts()) == "http://192.0.2.9:9000/mjpg/video.mjpg"
+    # and only something the shared aiohttp session can request is a source at all
+    assert resolved_stream_url(SecuredDetails(stream_url="rtsp://192.0.2.9/mjpg"), StreamAddressParts()) is None
+    assert resolved_stream_url(SecuredDetails(stream_url="http:///mjpg/video.mjpg"), StreamAddressParts()) is None
 
 
 def test_the_trust_address_is_a_non_empty_string_or_nothing() -> None:
@@ -1095,6 +1159,254 @@ async def test_nothing_credential_shaped_leaves_the_entity(  # noqa: PLR0913 - t
     others = "\n".join(record.getMessage() for record in caplog.records if record.name != "aiohttp.access")
     for secret in (CAM_USER, CAM_PASS, _BASIC_PAIR):
         assert secret not in others, secret
+
+
+class _SessionProxy:
+    """The real session behind a stand-in of the caller's choosing (§3's session rules as a knob).
+
+    ``swap`` runs inside every ``securedDetails`` call - that is the mid-flight
+    replacement §3 names: the reply (good or refused) belongs to the session it
+    was sent on and a replaced one must write no state. ``resolve_target=False``
+    answers ``target`` as an unresolved pass does, so the parts builder sees the
+    library's :class:`LoxoneConnectionError`.
+    """
+
+    def __init__(
+        self, real: MiniserverClient, *, swap: Callable[[], None] | None = None, resolve_target: bool = True
+    ) -> None:
+        self._real = real
+        self._swap = swap
+        self._resolve_target = resolve_target
+
+    def __getattr__(self, name: str) -> Any:
+        """Everything the test does not knob-ify is the real session's, teardown included."""
+        return getattr(self._real, name)
+
+    @property
+    def target(self) -> Target:
+        """The dialled target, or the library's refusal when no pass resolved one."""
+        if not self._resolve_target:
+            message = "no target has been resolved yet; await connect() first"
+            raise LoxoneConnectionError(message)
+        return self._real.target
+
+    async def secured_details(self, uuid: str) -> Any:
+        """Read through the real session, swapping this one out first when told to."""
+        if self._swap is not None:
+            self._swap()
+        return await self._real.secured_details(uuid)
+
+
+# ------------------------------------------------------- §3/§4 branches (WP-B.30 gate)
+
+
+async def test_a_stream_that_ends_without_a_byte_has_no_first_frame(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """A stream that opens and EOFs delivered no frame: §4 step 3 answers "no image"."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/mjpg/eof.mjpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() is None
+
+
+async def test_the_first_frame_survives_junk_before_it(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """Bytes without a JPEG before the frame are skipped, not fatal: the frame after them is the still."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/mjpg/junk.mjpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() == FRAME_ONE
+
+
+async def test_a_frameless_flood_past_the_cap_gives_no_first_frame(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The frame reader stops at the cap too: a flood with no frame is refused at the moment it is crossed."""
+    monkeypatch.setattr(camera_module, "_MAX_STILL_BYTES", 1024)
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/mjpg/flood.mjpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() is None
+    assert intercom_video.paths == ["/mjpg/flood.mjpg"]  # one attempt, no second guess
+
+
+async def test_a_still_that_dies_mid_body_is_no_image(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """A connection cut during the body is "no image" — §4 never serves a half JPEG."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/truncated.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() is None
+
+
+async def test_a_denied_alert_image_surfaces_once_and_the_order_holds(  # noqa: PLR0913 - the fixture set of one camera test
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """§3/§4: an ``alertImage`` that answers 401 is surfaced once, and the documented order moves to step 3."""
+    caplog.set_level(logging.WARNING)
+    _serve_secured_details(
+        loxone_harness,
+        stream_url=intercom_video.url("/mjpg/video.mjpg"),
+        alert_image="/denied.jpg",
+    )
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    assert await _camera(hass, V1).async_camera_image() == FRAME_ONE  # step 3 still answers
+    assert intercom_video.paths == ["/mjpg/video.mjpg", "/denied.jpg"]
+    assert len([line for line in _camera_lines(caplog) if "rejected the stored credentials" in line]) == 1
+
+
+async def test_a_relative_alert_without_a_resolved_host_reads_nothing(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """§3/§4: a relative ``alertImage`` with no resolved host resolves to nothing — and asks for nothing."""
+    _serve_secured_details(loxone_harness, stream_url="", alert_image="/alert.jpg")
+    await _set_up(hass, mock_config_entry, setup_integration)
+    camera = _camera(hass, V1)
+    await _read_is_over(camera)  # the details must have arrived: an absent alert would pass the guard vacuously
+    assert _state(hass, V1).state == STATE_UNAVAILABLE  # an empty streamUrl is no source
+
+    assert await camera._async_alert_image() is None  # noqa: SLF001 - the guard is the unit under test
+    assert intercom_video.paths == []  # a placeholder host is never dialed with the stored pair
+
+
+async def test_a_readded_camera_rereads_exactly_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """§3: a camera added again on a live session reads its details again; one read stays in flight."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+
+    def reads() -> list[Any]:
+        return [sent for sent in loxone_harness.sent if sent.command.endswith("/securedDetails")]
+
+    camera = _camera(hass, V1)
+    assert len(reads()) == 1
+
+    def read_finished() -> bool:
+        return camera._task is not None and camera._task.done()  # noqa: SLF001 - the read is over when the wire says
+
+    await wait_until(read_finished)
+
+    camera._schedule_fetch()  # noqa: SLF001 - the in-flight dedup is the unit under test
+    camera._schedule_fetch()  # noqa: SLF001 - the second schedule sees the first still running: no second read
+    await wait_until(lambda: len(reads()) == 2)
+    assert len(reads()) == 2  # the absorbed schedule added no third read
+
+    await camera.async_added_to_hass()  # a re-add on a connected session fetches through line 411's own check
+    await wait_until(lambda: len(reads()) == 3)
+
+
+async def test_a_refusal_from_a_replaced_session_writes_no_state(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """§3: details die with their session — a refusal that arrives after the session was replaced keeps its silence."""
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await wait_until(_shows(hass, V1, "idle"))
+    camera, runtime = _camera(hass, V1), mock_config_entry.runtime_data
+    real = runtime.session
+    await _read_is_over(camera)
+    loxone_harness.fake.add_handler(f"jdev/sps/io/{V1}/securedDetails".lower(), lambda command, args, _fake: "junk")
+
+    replacement = cast("MiniserverClient", _SessionProxy(real))
+    swap = cast("MiniserverClient", _SessionProxy(real, swap=lambda: setattr(runtime, "session", replacement)))
+    runtime.session = swap
+    camera._schedule_fetch()  # noqa: SLF001 - the session-identity guard is the unit under test
+    await wait_until(lambda: len(_secured_reads(loxone_harness)) == 2)  # the refusal arrived - on a gone session
+
+    assert camera._details is not None  # noqa: SLF001 - the kept details are the witness: nothing was written
+    assert _state(hass, V1).state == "idle"  # not "could not be fetched", not unavailable
+    assert await camera.async_camera_image() == STILL_JPG
+
+
+async def test_a_reply_from_a_replaced_session_is_dropped(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """§3: a good reply whose session was replaced mid-flight is never stored — the fresh session reads again."""
+    loxone_harness.fake.add_handler(f"jdev/sps/io/{V1}/securedDetails".lower(), lambda command, args, _fake: "junk")
+    await _set_up(hass, mock_config_entry, setup_integration)  # the first read is refused, and finishes refused
+    camera, runtime = _camera(hass, V1), mock_config_entry.runtime_data
+    await _read_is_over(camera)
+    real = runtime.session
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+
+    runtime.session = cast("MiniserverClient", _SessionProxy(real, swap=lambda: setattr(runtime, "session", real)))
+    camera._schedule_fetch()  # noqa: SLF001 - the session-identity guard is the unit under test
+    await wait_until(lambda: len(_secured_reads(loxone_harness)) == 2)  # the reply arrived - on a gone session
+
+    assert camera._details is None  # noqa: SLF001 - a stored reply would be the defect's witness
+    assert _state(hass, V1).state == STATE_UNAVAILABLE
+    assert await camera.async_camera_image() is None
+    assert intercom_video.paths == []  # nothing was ever stored, so nothing was ever dialed
+
+
+async def test_details_on_a_targetless_session_still_stream_a_whole_url(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+    intercom_video: _IntercomVideo,
+) -> None:
+    """No resolved target is no parts — but a whole stream URL needs no parts: it streams anyway (§2)."""
+    loxone_harness.fake.add_handler(f"jdev/sps/io/{V1}/securedDetails".lower(), lambda command, args, _fake: "junk")
+    await _set_up(hass, mock_config_entry, setup_integration)  # refused first read: no details yet
+    camera, runtime = _camera(hass, V1), mock_config_entry.runtime_data
+    await _read_is_over(camera)
+    runtime.session = cast("MiniserverClient", _SessionProxy(runtime.session, resolve_target=False))
+    _serve_secured_details(loxone_harness, stream_url=intercom_video.url("/jpg/still.jpg"))
+
+    camera._schedule_fetch()  # noqa: SLF001 - the parts refusal is what this read must swallow
+    await wait_until(_shows(hass, V1, "idle"))  # the target's LoxoneError was swallowed, the whole URL kept
+
+    assert await camera.async_camera_image() == STILL_JPG
 
 
 # ----------------------------------------------------------------------- snapshot

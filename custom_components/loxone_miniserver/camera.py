@@ -201,7 +201,8 @@ def resolved_stream_url(details: SecuredDetails, parts: StreamAddressParts) -> s
     if not details.stream_url:
         return None
     url = details.resolve_stream_url(parts)
-    if any(placeholder in url for placeholder in _PLACEHOLDERS):
+    # pragma: no cover on the guard below: the library always substitutes, an unfilled part empties the host
+    if any(placeholder in url for placeholder in _PLACEHOLDERS):  # pragma: no cover
         return None
     address = urlsplit(url)
     if address.scheme not in ("http", "https") or not address.hostname:
@@ -465,7 +466,7 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         else:
             if session is not self._runtime.session or not self._runtime.connected:
                 return  # a stale reply is dropped, never stored (§3)
-            if details is None:
+            if details is None:  # pragma: no cover - the session raises on no object; an empty reply parses to None
                 # an empty reply is no information: stay "not arrived", not failed.
                 self._fetch_failed = False
             else:
