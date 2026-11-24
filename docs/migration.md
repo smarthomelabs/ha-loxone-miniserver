@@ -87,20 +87,28 @@ editor. The scan finds:
 
 | It finds | What to do |
 |---|---|
-| calls to `loxone.*` services (also inside templates) | replace the call with the new action named on the line — see [the action map](integration.md#actions) |
-| `loxone_event` or `loxone_nfc_auth` event triggers | replayed by the compatibility bridge only while the switch below is on, and only with the documented payload — move to the new event entities or state triggers |
-| `loxone_send` and `loxone_send_secured` events you fire yourself | call `loxone_miniserver.send_command` or `loxone_miniserver.send_secured_command` instead |
-| device triggers of the old devices | re-pick the device in the automation editor; the new devices carry the same controls, rooms and names |
-| `integration_entities('loxone')` in templates | name the new integration (`loxone_miniserver`) |
-| templates reading the old `platform` state attribute | read the entity's own domain instead |
-| `group.loxone_…` automatic groups | the new integration creates none: the Loxone room is the device's area; make an area or your own group if you want the saved view back |
-| `platform: loxone` blocks in `configuration.yaml` | remove the block (a second repair issue, “*Old Loxone YAML configuration is still present*”, reminds you while it is there) |
-| automations triggering on `loxone_event` payloads **per value** | the bridge replays exactly one value per event, keyed by its state uuid, plus `entry_id` (the old entry's id); NFC credential states (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult`) are **never** in any payload. An automation reading a key outside that list never sees it arrive — rework the trigger |
-| sun-automation select values `Off`, `Auto`, `Shade` | the new select uses `off`, `auto` and `shade` |
-| a `logger:` key for `custom_components.loxone` | the new keys are `custom_components.loxone_miniserver` and `aioloxone` |
-| a `recorder:` exclusion for the `loxone_event` event type | the compatibility event only exists while the switch below is on, and never carries NFC credential states; once you turn the switch off the exclusion matches nothing — drop it. (The one exclusion still worth knowing: `recorder: exclude: event_types: [call_service]` hides every action call's data, which is where a visualisation password could otherwise land — it cannot single out one action.) |
+| calls to `loxone.*` services (also inside templates) <!-- kind:service --> | replace the call with the new action named on the line — see [the action map](integration.md#actions) |
+| `loxone_event` or `loxone_nfc_auth` event triggers <!-- kind:event_trigger --> | replayed by the compatibility bridge only while the switch below is on, and only with the documented payload — move to the new event entities or state triggers |
+| `loxone_send` and `loxone_send_secured` events you fire yourself <!-- kind:event_fire --> | call `loxone_miniserver.send_command` or `loxone_miniserver.send_secured_command` instead |
+| device triggers of the old devices <!-- kind:device_automation --> | re-pick the device in the automation editor; the new devices carry the same controls, rooms and names |
+| `integration_entities('loxone')` in templates <!-- kind:template --> | name the new integration (`loxone_miniserver`) |
+| templates reading the old `platform` state attribute <!-- kind:template --> | read the entity's own domain instead |
+| `group.loxone_…` automatic groups <!-- kind:group --> | the new integration creates none: the Loxone room is the device's area; make an area or your own group if you want the saved view back |
+| `platform: loxone` blocks in `configuration.yaml` <!-- kind:yaml_sensor --> | remove the block (a repair issue, “*Old Loxone YAML configuration is still present*”, is raised once at the takeover; the review issue keeps listing the leftover YAML entities until you remove them) |
+| automations triggering on `loxone_event` payloads **per value** <!-- kind:data_key --> | the bridge replays exactly one value per event, keyed by its state uuid, plus `entry_id` (the old entry's id); NFC credential states (`lastcode`, `lasttag`, `events`, `lastid`, `nfcLearnResult`) are **never** in any payload. An automation reading a key outside that list never sees it arrive — rework the trigger |
+| sun-automation select values `Off`, `Auto`, `Shade` <!-- kind:select_option --> | the new select uses `off`, `auto` and `shade` |
+| records the takeover could not continue (a text duplicate, a disabled option, a control with no plan row) <!-- kind:not_continued --> | each one is listed on the review issue with what serves the control now; **Submit** on the repair accepts them once you have read what each means |
 
 ![The takeover review repair listing the automations to fix](img/migration-04-review.png)
+
+### Also check yourself (the review issue does not list these)
+
+The scan does not read these parts of your configuration:
+
+| Check for | What to do |
+|---|---|
+| a `logger:` key for `custom_components.loxone` | the new keys are `custom_components.loxone_miniserver` and `aioloxone` |
+| a `recorder:` exclusion for the `loxone_event` event type | the compatibility event only exists while the switch below is on, and never carries NFC credential states; once you turn the switch off the exclusion matches nothing — drop it. (The one exclusion still worth knowing: `recorder: exclude: event_types: [call_service]` hides every action call's data, which is where a visualisation password could otherwise land — it cannot single out one action.) |
 
 ### Options the takeover carried and dropped
 

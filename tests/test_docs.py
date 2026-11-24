@@ -6,11 +6,11 @@ Four drift checks over `docs/`:
   ``docs/integration.md`` (``docs-actions``);
 * every option key of the options flow is documented, and the documented set
   equals the key list of ``docs/spec/entities/storage-layout.md`` §1 (its two
-  tables: carried-over keys and new keys) as realised on ``main`` — the
-  spec's ``areas`` is the flow's ``create_areas``, and
-  ``climate_override_duration`` is fixed, not a form key (owner decision O6,
-  ``docs/decisions/B.9-irc-override-until.md``), so the docs say so instead
-  of offering it;
+  tables: carried-over keys and new keys, parsed from the spec, never
+  retyped) as realised on ``main`` — the spec's ``areas`` is the flow's
+  ``create_areas``, and ``climate_override_duration`` is not a form key
+  (decision O6: the comfort override is sent without an end time), so the
+  docs say so instead of offering it;
 * ``docs/compat.yaml`` renders, every ``verified`` cell cites a live-check id
   that exists in ``LIVE-CHECKS.md``, and the committed page is current;
 * ``docs/migration.md`` names every legacy pattern the C.5 scanner scans for
@@ -58,9 +58,10 @@ SPEC_OPTION_KEYS = frozenset(
 )
 
 #: §1's ``areas`` is realised as this form key (``const.CONF_CREATE_AREAS``);
-#: ``climate_override_duration`` is no form key at all and stays documented
-#: as fixed (owner decision O6). These are the only two spellings the docs
-#: carry for the spec instead of repeating it 1:1.
+#: ``climate_override_duration`` is no form key at all — the comfort override
+#: is sent without an end time (decision O6) — and stays documented as fixed
+#: behaviour. These are the only two spellings the docs carry for the spec
+#: instead of repeating it 1:1.
 SPEC_TO_CODE_KEYS = {"areas": "create_areas"}
 
 #: Keys §1's "Dropped keys" table retires. They may appear in the docs — the

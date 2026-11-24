@@ -125,10 +125,11 @@ it again.
 |---|---|---|---|
 | Keep the old Loxone actions and events | `legacy_compat` | on for taken-over entries | Only entries that carry takeover data — a fresh installation never sees this step or its key. What the switch does and when it ends is in [Legacy compatibility](#legacy-compatibility). |
 
-Two spec-listed knobs are deliberately **not options**: the room controller's
-comfort-override duration (`climate_override_duration`) is fixed at 3600
-seconds (owner decision O6, `docs/decisions/B.9-irc-override-until.md`), and
-the old *generate groups* behaviour is gone — Home Assistant deprecates
+Two spec-listed knobs are deliberately **not options**: the room
+controller's comfort override (`climate_override_duration`) has no
+configurable duration — an override is sent without an end time and lasts
+until it is stopped or the schedule takes over (decision O6) — and the
+old *generate groups* behaviour is gone — Home Assistant deprecates
 auto-created groups and the Loxone room is the area now. The old
 "scene delay" option is dead weight in the new design and was dropped; the
 takeover's review issue lists what was not carried over.
@@ -236,7 +237,7 @@ Home Assistant — a template sensor is a fine source — and link *that*.
 
 The automation triggers, conditions and service actions the integration provides, with their fields and examples of each.
 
-**Triggers.** This integration ships no standalone triggers of its own; the automation building block is the **event entity**. In the automation editor pick the device and the event (in YAML, an event trigger on the entity's `event_type`). The event entities and the event types each one fires:
+**Triggers.** This integration ships no standalone triggers of its own; the automation building block is the **event entity**. In the automation editor pick the entity and choose *Event received*, then the event type (in YAML, a `trigger: event.received` that targets the entity). The event entities and the event types each one fires:
 
 | Event entity | Event types | Entity state |
 |---|---|---|
@@ -277,7 +278,7 @@ accepted too, several ids are refused — one call commands one control):
 | `device_id` | A device of this integration (a control device names its control). |
 | `entity_id` | An entity of this integration; its device names the control. |
 | `config_entry_id` | Optional with `uuid`: names *which* Miniserver to address. |
-| `device` | Deprecated spelling accepted during the compatibility window: a call using it works and leaves a repair issue pointing at `device_id`. |
+| `device` | Deprecated spelling accepted during the compatibility window: it holds an **entity id**; a call using it works and leaves a repair issue asking you to rename it to `entity_id`. |
 | `value` | The command, as Loxone documents it: `On`, `off`, `12.5`, `Stop`. A value that is not a well-formed command is refused before anything is sent. |
 
 The call returns the reply's LL `Code` as a response (`code: 200`) — a receipt,
@@ -366,15 +367,17 @@ UI-first automation examples (with YAML in collapsible blocks) showing typical f
 
 ### Doorbell → notification
 
-**In the UI:** New automation → *Trigger* → **Device** → choose the intercom device → *Doorbell rang* (`ring`). Add an *Action* → **Notifications: Send a notification** → pick your notify service, message "Doorbell at the front door".
+**In the UI:** New automation → *Trigger* → **Entity** → the doorbell event entity → *Event received* → event type *Ring*. Add an *Action* → **Notifications: Send a notification** → pick your notify service, message "Doorbell at the front door".
 
 ??? example "YAML (click to expand)"
 
     ```yaml
     triggers:
-      - trigger: event
-        entity_id: event.front_door_doorbell
-        event_type: ring
+      - trigger: event.received
+        target:
+          entity_id: event.front_door_doorbell
+        options:
+          event_type: [ring]
     actions:
       - action: notify.mobile_phone
         data:
@@ -525,6 +528,6 @@ How to remove the integration and clean up devices, and what happens to a taken-
 - after a takeover, the **old integration's session token**, which this integration never copied and therefore cannot delete — Loxone Config lists stored visualisation tokens, and tokens expire by themselves;
 - **value links** go with the entry: they stop sending as soon as the entry is unloaded.
 
-**A taken-over legacy `loxone` entry:** do not delete the new entry to "undo" a takeover — use the rollback repair while the old entry exists ([migration guide, §6](migration.md#6-roll-back)). And when you leave the integration for good, remove the old `loxone` entry via the finish repair first and uninstall the old integration afterwards ([migration guide, §5](migration.md#5-watch-then-finish)); deleting the *new* entry while the old one is still around would leave the old, disabled entry as the only owner of your entities — enable it again and everything serves as before.
+**A taken-over legacy `loxone` entry:** use the rollback repair while the old entry exists ([migration guide, §6](migration.md#6-roll-back)). And when you leave the integration for good, remove the old `loxone` entry via the finish repair first and uninstall the old integration afterwards ([migration guide, §5](migration.md#5-watch-then-finish)). **Do not delete the new entry to undo a takeover:** the takeover moved every entity onto it, so deleting it while the takeover is not finished deletes the taken-over entities together with your customisations of them — the old entry gets nothing back. Roll back instead.
 
 **All Miniservers gone, integration unused?** Uninstall it in the Marketplace (Settings → Devices & Services → Marketplace → Loxone Miniserver → Uninstall) after deleting its entries. Remove the two `logger:` keys and any `recorder:` exclusions you added for it.
