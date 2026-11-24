@@ -1,1 +1,195 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "absence_maximum": {
+        "name": "Abwesenheit Maximum"
+      },
+      "absence_minimum": {
+        "name": "Abwesenheit Minimum"
+      },
+      "air_quality": {
+        "name": "Luftqualität"
+      },
+      "air_quality_limit": {
+        "name": "Luftqualitäts-Limit"
+      },
+      "airflow_mode": {
+        "name": "Luftführungsmodus"
+      },
+      "closed_count": {
+        "name": "Geschlossen"
+      },
+      "code_date": {
+        "name": "Codes zuletzt geändert"
+      },
+      "comfort_temperature": {
+        "name": "Komforttemperatur"
+      },
+      "comfort_temperature_cool": {
+        "name": "Komforttemperatur (Kühlen)"
+      },
+      "device_state": {
+        "name": "Gerätezustand",
+        "state": {
+          "offline": "Offline",
+          "online": "Online"
+        },
+        "state_attributes": {
+          "flags": {
+            "name": "Marker",
+            "state": {
+              "dummy": "Attrappe",
+              "nfc_unavailable": "NFC nicht verfügbar"
+            }
+          }
+        }
+      },
+      "firmware_version": {
+        "name": "Firmware-Version"
+      },
+      "frost_protection": {
+        "name": "Frostschutz"
+      },
+      "history_date": {
+        "name": "Letzter Zugriff"
+      },
+      "humidity": {
+        "name": "Luftfeuchtigkeit"
+      },
+      "humidity_limit": {
+        "name": "Feuchte-Limit"
+      },
+      "illuminance": {
+        "name": "Beleuchtungsstärke"
+      },
+      "indoor_temperature": {
+        "name": "Innentemperatur"
+      },
+      "last_state_message": {
+        "name": "Letzte Statusmeldung"
+      },
+      "locked_count": {
+        "name": "Verriegelt"
+      },
+      "messages_in": {
+        "name": "Eingehende Meldungen"
+      },
+      "messages_out": {
+        "name": "Ausgehende Meldungen"
+      },
+      "noise": {
+        "name": "Geräusch"
+      },
+      "notification": {
+        "name": "Benachrichtigung"
+      },
+      "offline_count": {
+        "name": "Offline"
+      },
+      "open_count": {
+        "name": "Offen"
+      },
+      "outdoor_temperature": {
+        "name": "Außentemperatur"
+      },
+      "override_end": {
+        "name": "Ende der Übersteuerung"
+      },
+      "override_reason": {
+        "name": "Grund der Übersteuerung",
+        "state": {
+          "comfort_override": "Komfort-Übersteuerung",
+          "cooling_forbidden": "Kühlen verboten",
+          "device_offline": "Gerät offline",
+          "different_from_central": "Modus weicht vom zentralen ab",
+          "different_mode": "Anderer Modus",
+          "eco_override": "Eco-Übersteuerung",
+          "eco_plus_override": "Eco+-Übersteuerung",
+          "heating_forbidden": "Heizen verboten",
+          "load_shedding": "Lastabwurf",
+          "locked": "Gesperrt",
+          "low_request": "Niedrige Anfrage",
+          "manual": "Manuell",
+          "no_cooling": "Kein Kühlen verfügbar",
+          "no_heating": "Kein Heizen verfügbar",
+          "none": "Keine",
+          "overridden_by_source": "Quellenanforderung",
+          "pause_timer": "Pausenzeitschalter",
+          "prepare_cool": "Vorbereitung auf Kühlen",
+          "prepare_heat": "Vorbereitung auf Heizen",
+          "presence_comfort": "Anwesenheit: Komfort",
+          "window_eco": "Fenster offen: Eco+"
+        }
+      },
+      "presence_maximum": {
+        "name": "Anwesenheit Maximum"
+      },
+      "presence_minimum": {
+        "name": "Anwesenheit Minimum"
+      },
+      "service_message": {
+        "name": "Servicenachricht",
+        "state": {
+          "error": "Fehler",
+          "info": "Info",
+          "ok": "OK",
+          "warning": "Warnung"
+        }
+      },
+      "system_status": {
+        "name": "Systemstatus",
+        "state": {
+          "critical": "Kritisch",
+          "error": "Fehler",
+          "info": "Info",
+          "warning": "Warnung"
+        },
+        "state_attributes": {
+          "critical": {
+            "name": "Kritisch"
+          },
+          "error": {
+            "name": "Fehler"
+          },
+          "info": {
+            "name": "Info"
+          },
+          "warning": {
+            "name": "Warnungen"
+          }
+        }
+      },
+      "target_temperature": {
+        "name": "Zieltemperatur"
+      },
+      "tilted_count": {
+        "name": "Gekippt"
+      },
+      "unlocked_count": {
+        "name": "Entriegelt"
+      },
+      "ventilation_reason": {
+        "name": "Lüftungsgrund",
+        "state": {
+          "basic": "Grundlüftung",
+          "exhaust": "Abluft",
+          "fall_asleep": "Einschlafen",
+          "frost_protection": "Frostschutz",
+          "increased": "Erhöhte Lüftung",
+          "manual": "Manuell",
+          "stop": "Stopp",
+          "turbo": "Turbo",
+          "window_open": "Fenster offen"
+        }
+      },
+      "window_position": {
+        "name": "Position",
+        "state": {
+          "closed": "Geschlossen",
+          "open": "Offen",
+          "tilted": "Gekippt"
+        }
+      }
+    }
+  }
+}

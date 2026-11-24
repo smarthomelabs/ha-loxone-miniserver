@@ -190,19 +190,20 @@ def _is_ip_address(host: str) -> bool:
     return True
 
 
-def resolved_stream_url(details: SecuredDetails, parts: StreamAddressParts) -> str | None:
+def resolved_stream_url(details: SecuredDetails | None, parts: StreamAddressParts) -> str | None:
     """Resolve the stream URL through the library and refuse what the parts could not fill.
 
-    A surviving ``cloudDNS``/``remoteConnect`` word, or a placeholder that
-    became the empty string, means this connection had no part to give: the
-    URL is *no source* — never a request with real credentials to a
-    placeholder host or to no host at all.
+    ``None`` is the empty reply: no information, not a failure
+    (``parse_secured_details`` gives it only for a payload with nothing in
+    it). A part this connection could not give leaves the library's
+    substitution with an empty host — the URL is *no source*, never a
+    request with real credentials to no host at all; the library replaces
+    both placeholders unconditionally, so no placeholder *word* can survive
+    to be checked for (review finding L1 removed that dead guard).
     """
-    if not details.stream_url:
+    if details is None or not details.stream_url:
         return None
     url = details.resolve_stream_url(parts)
-    if any(placeholder in url for placeholder in _PLACEHOLDERS):
-        return None
     address = urlsplit(url)
     if address.scheme not in ("http", "https") or not address.hostname:
         return None
@@ -465,17 +466,16 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         else:
             if session is not self._runtime.session or not self._runtime.connected:
                 return  # a stale reply is dropped, never stored (§3)
-            if details is None:
-                # an empty reply is no information: stay "not arrived", not failed.
-                self._fetch_failed = False
-            else:
-                self._details = details
-                self._fetch_failed = False
-                try:
-                    parts = stream_address_parts(session.target)
-                except LoxoneError:  # no resolved target yet: nothing to resolve against
-                    parts = StreamAddressParts()
-                self._stream_url = resolved_stream_url(details, parts)
+            # an empty reply parses to None: no information, not a failure;
+            # the session contract answers with an object or raises, so the
+            # None case is the library's own "nothing in the payload" only.
+            self._details = details
+            self._fetch_failed = False
+            try:
+                parts = stream_address_parts(session.target)
+            except LoxoneError:  # no resolved target yet: nothing to resolve against
+                parts = StreamAddressParts()
+            self._stream_url = resolved_stream_url(details, parts)
         self._note_availability()
         self.async_write_ha_state()
 

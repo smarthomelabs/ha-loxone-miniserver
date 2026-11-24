@@ -1,1 +1,40 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "unsupported_control": {
+        "name": "Nepodporovaný {type}"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "import": {
+        "data": {
+          "rooms": "Vyloučené místnosti",
+          "types": "Vyloučené typy prvků"
+        },
+        "data_description": {
+          "rooms": "Prvky zaškrtnuté místnosti nedostanou žádné entity; jejich zařízení se odstraní. Místnosti se zapamatují podle identity, takže přejmenování místnosti v Loxone ji znovu tiše nezačne importovat.",
+          "types": "Prvky zaškrtnutého typu nedostanou žádné entity, kdekoliv se nacházejí."
+        },
+        "description": "Miniserver hlásí {total} vizualizovaných prvků; {imported} se importuje. Zaškrtněte místnosti nebo typy prvků, které v Home Assistant nechcete — každá položka ukazuje, kolik prvků a entit obsahuje. Další stránka nabízí jednotlivé prvky; ve výchozím stavu se nevylučuje nic.",
+        "title": "Výběrový import"
+      },
+      "import_controls": {
+        "data": {
+          "controls": "Vyloučené prvky"
+        },
+        "data_description": {
+          "controls": "Každý prvek ukazuje entity, které by vytvořil. Entity a zařízení vyloučeného prvku se odstraní při znovu načtení, které tento krok spustí, a vrátí se, když jej znovu zapojíte."
+        },
+        "description": "Po místnostech a typech zbývá {offered} prvků; {left} z nich se importuje. Zaškrtněte jednotlivé prvky, které nechcete; uložení aplikuje obě stránky najednou a integraci znovu načte.",
+        "title": "Jednotlivé prvky"
+      },
+      "init": {
+        "menu_options": {
+          "import": "Prvky k importu"
+        }
+      }
+    }
+  }
+}

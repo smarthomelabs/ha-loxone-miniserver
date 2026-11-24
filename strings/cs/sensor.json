@@ -1,1 +1,195 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "absence_maximum": {
+        "name": "Nepřítomnost maximum"
+      },
+      "absence_minimum": {
+        "name": "Nepřítomnost minimum"
+      },
+      "air_quality": {
+        "name": "Kvalita ovzduší"
+      },
+      "air_quality_limit": {
+        "name": "Limit kvality ovzduší"
+      },
+      "airflow_mode": {
+        "name": "Režim proudění"
+      },
+      "closed_count": {
+        "name": "Zavřeno"
+      },
+      "code_date": {
+        "name": "Kódy naposledy změněny"
+      },
+      "comfort_temperature": {
+        "name": "Komfortní teplota"
+      },
+      "comfort_temperature_cool": {
+        "name": "Komfortní teplota (chlazení)"
+      },
+      "device_state": {
+        "name": "Stav zařízení",
+        "state": {
+          "offline": "Offline",
+          "online": "Online"
+        },
+        "state_attributes": {
+          "flags": {
+            "name": "Příznaky",
+            "state": {
+              "dummy": "Falešný",
+              "nfc_unavailable": "NFC nedostupné"
+            }
+          }
+        }
+      },
+      "firmware_version": {
+        "name": "Verze firmwaru"
+      },
+      "frost_protection": {
+        "name": "Ochrana proti mrazu"
+      },
+      "history_date": {
+        "name": "Poslední přístup"
+      },
+      "humidity": {
+        "name": "Vlhkost"
+      },
+      "humidity_limit": {
+        "name": "Limit vlhkosti"
+      },
+      "illuminance": {
+        "name": "Osvětlení"
+      },
+      "indoor_temperature": {
+        "name": "Vnitřní teplota"
+      },
+      "last_state_message": {
+        "name": "Poslední stavová zpráva"
+      },
+      "locked_count": {
+        "name": "Uzamčeno"
+      },
+      "messages_in": {
+        "name": "Příchozí zprávy"
+      },
+      "messages_out": {
+        "name": "Odchozí zprávy"
+      },
+      "noise": {
+        "name": "Hluk"
+      },
+      "notification": {
+        "name": "Oznámení"
+      },
+      "offline_count": {
+        "name": "Offline"
+      },
+      "open_count": {
+        "name": "Otevřeno"
+      },
+      "outdoor_temperature": {
+        "name": "Venkovní teplota"
+      },
+      "override_end": {
+        "name": "Konec přepsání"
+      },
+      "override_reason": {
+        "name": "Důvod přepsání",
+        "state": {
+          "comfort_override": "Přepsání komfortu",
+          "cooling_forbidden": "Chlazení zakázáno",
+          "device_offline": "Zařízení offline",
+          "different_from_central": "Režim se liší od centrálního",
+          "different_mode": "Jiný režim",
+          "eco_override": "Přepsání eco",
+          "eco_plus_override": "Přepsání eco+",
+          "heating_forbidden": "Vytápění zakázáno",
+          "load_shedding": "Odloadování zátěže",
+          "locked": "Uzamčeno",
+          "low_request": "Nízký požadavek",
+          "manual": "Ruční",
+          "no_cooling": "Chlazení není k dispozici",
+          "no_heating": "Vytápění není k dispozici",
+          "none": "Žádný",
+          "overridden_by_source": "Požadavek zdroje",
+          "pause_timer": "Časovač pauzy",
+          "prepare_cool": "Příprava chlazení",
+          "prepare_heat": "Příprava vytápění",
+          "presence_comfort": "Přítomnost: komfort",
+          "window_eco": "Okno otevřeno: eco+"
+        }
+      },
+      "presence_maximum": {
+        "name": "Přítomnost maximum"
+      },
+      "presence_minimum": {
+        "name": "Přítomnost minimum"
+      },
+      "service_message": {
+        "name": "Servisní zpráva",
+        "state": {
+          "error": "Chyba",
+          "info": "Info",
+          "ok": "OK",
+          "warning": "Varování"
+        }
+      },
+      "system_status": {
+        "name": "Stav systému",
+        "state": {
+          "critical": "Kritická",
+          "error": "Chyba",
+          "info": "Info",
+          "warning": "Varování"
+        },
+        "state_attributes": {
+          "critical": {
+            "name": "Kritické"
+          },
+          "error": {
+            "name": "Chyby"
+          },
+          "info": {
+            "name": "Info"
+          },
+          "warning": {
+            "name": "Varování"
+          }
+        }
+      },
+      "target_temperature": {
+        "name": "Cílová teplota"
+      },
+      "tilted_count": {
+        "name": "Nakloněno"
+      },
+      "unlocked_count": {
+        "name": "Odemčeno"
+      },
+      "ventilation_reason": {
+        "name": "Důvod ventilace",
+        "state": {
+          "basic": "Základní ventilace",
+          "exhaust": "Odsávání",
+          "fall_asleep": "Zasypání",
+          "frost_protection": "Ochrana proti mrazu",
+          "increased": "Zvýšená ventilace",
+          "manual": "Ruční",
+          "stop": "Stop",
+          "turbo": "Turbo",
+          "window_open": "Okno otevřeno"
+        }
+      },
+      "window_position": {
+        "name": "Pozice",
+        "state": {
+          "closed": "Zavřeno",
+          "open": "Otevřeno",
+          "tilted": "Nakloněno"
+        }
+      }
+    }
+  }
+}

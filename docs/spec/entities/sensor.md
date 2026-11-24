@@ -148,7 +148,8 @@ advertises. [D] per-type state lists, `LIB energy`; [O] the emptiness above;
 `F#19` (which asked this question on a Miniserver without those four blocks)
 stays open for the four blocks and is **not** evidence for the shared table.
 
-`tests/parity/declared_exceptions/sensor_energy.yaml` (B.12, C.7) is where the
+`tests/parity/not_continued.yaml` (B.12's ids, moved by the release gate: owner
+decision Q2 — these are removals, not exceptions; C.7) is where the
 ids of §2.6 go; nothing else may retire a frozen id.
 
 ### 2.1 `Meter` — the one block with registers
@@ -334,9 +335,10 @@ push. This spec does not produce them (§2).
 * They are **not** adopted: an entity that can never receive a value is a
   permanently `unavailable` card. They go on the "not continued" list of the
   takeover (`storage-layout.md` §3a, C.3), each with the register name and the
-  control type, and B.12 writes the id set to
-  `tests/parity/declared_exceptions/sensor_energy.yaml` with the per-type
-  document section as its evidence.
+  control type; B.12 wrote the id set with the per-type document section as
+  its evidence, and the release gate keeps it in
+  `tests/parity/not_continued.yaml` (owner decision Q2: removals, not
+  exceptions).
 * The `Meter` rows themselves are **not** exceptions: they keep their frozen
   ids, units and classes verbatim (§2.1's first four rows are the parity
   rows).

@@ -1,1 +1,31 @@
-{}
+{
+  "entity": {
+    "binary_sensor": {
+      "cause_arc_fault": {
+        "name": "Příčina zkratu obloukem"
+      },
+      "cause_smoke": {
+        "name": "Příčina kouře"
+      },
+      "cause_temperature": {
+        "name": "Příčina teploty"
+      },
+      "cause_water": {
+        "name": "Příčina vody"
+      },
+      "lock": {
+        "name": "Uzamčení"
+      },
+      "presence": {
+        "name": "Přítomnost"
+      },
+      "smoke_alarm": {
+        "state_attributes": {
+          "alarm_cause": {
+            "name": "Příčina alarmu"
+          }
+        }
+      }
+    }
+  }
+}

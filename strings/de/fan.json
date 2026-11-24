@@ -1,1 +1,26 @@
-{}
+{
+  "entity": {
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "automatic": "Automatik"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ventilation_mode_not_listed": {
+      "message": "Die Lüftung meldet Luftführungsmodus {mode}, der keiner ihrer konfigurierten Modi ist. Es wurde nichts gesendet: Eine Stufen-Übersteuerung muss den aktuellen Luftführungsmodus beibehalten."
+    },
+    "ventilation_mode_unknown": {
+      "message": "Die Lüftung hat ihren aktuellen Luftführungsmodus noch nicht gemeldet. Es wurde nichts gesendet: Eine Stufen-Übersteuerung muss den aktuellen Luftführungsmodus beibehalten, versuche es also erneut, sobald der Modus bekannt ist."
+    },
+    "ventilation_profile_incomplete": {
+      "message": "Das Lüftungsprofil „{profile}“ hat in seinen Loxone-Config-Einstellungen kein brauchbares „{detail}“, es kann daher aus Home Assistant nicht gestartet werden. Es wurde nichts gesendet."
+    }
+  }
+}

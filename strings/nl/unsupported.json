@@ -1,1 +1,40 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "unsupported_control": {
+        "name": "Niet-ondersteund: {type}"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "import": {
+        "data": {
+          "rooms": "Uit te sluiten ruimtes",
+          "types": "Uit te sluiten aansturingstypen"
+        },
+        "data_description": {
+          "rooms": "Aansturingen in een afgevinkte ruimte krijgen geen entiteiten; hun apparaten worden verwijderd. Ruimtes worden op identiteit onthouden, dus een ruimte hernoemen in Loxone importeert haar niet stilletjes opnieuw.",
+          "types": "Aansturingen van een afgevinkt type krijgen geen entiteiten, waar ze ook staan."
+        },
+        "description": "De Miniserver meldt {total} gevisualiseerde aansturingen; {imported} worden geïmporteerd. Vink de ruimtes of aansturingstypen af die je niet in Home Assistant wilt - elk item toont hoeveel aansturingen en entiteiten het bevat. De volgende pagina biedt de individuele aansturingen; standaard wordt er niets uitgesloten.",
+        "title": "Selectieve import"
+      },
+      "import_controls": {
+        "data": {
+          "controls": "Uit te sluiten aansturingen"
+        },
+        "data_description": {
+          "controls": "Elke aansturing toont de entiteiten die ze zou aanmaken. De entiteiten en apparaten van een uitgesloten aansturing worden verwijderd bij de herlaad die deze stap uitvoert, en komen terug als ze weer wordt opgenomen."
+        },
+        "description": "Na de ruimtes en types blijven {offered} aansturingen over; {left} daarvan worden geïmporteerd. Vink de individuele aansturingen af die je niet wilt; opslaan past beide pagina's tegelijk toe en herlaadt de integratie.",
+        "title": "Individuele aansturingen"
+      },
+      "init": {
+        "menu_options": {
+          "import": "Te importeren aansturingen"
+        }
+      }
+    }
+  }
+}

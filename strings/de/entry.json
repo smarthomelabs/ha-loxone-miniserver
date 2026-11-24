@@ -1,1 +1,34 @@
-{}
+{
+  "exceptions": {
+    "command_argument_invalid": {
+      "message": "Der Miniserver kann diesen Wert für die Steuerung nicht annehmen. Prüfe den Wert und versuche es erneut."
+    },
+    "command_failed": {
+      "message": "Der Miniserver hat den Befehl abgelehnt. Prüfe die Steuerung in Loxone Config und versuche es erneut."
+    },
+    "command_timeout": {
+      "message": "Der Miniserver hat den Befehl nicht rechtzeitig beantwortet. Prüfe die Verbindung zum Miniserver und versuche es erneut."
+    },
+    "control_locked": {
+      "message": "Die Steuerung ist gesperrt und nimmt keine Befehle an. Entsperre sie in der Loxone App oder im Programm Loxone Config und versuche es erneut."
+    },
+    "control_locked_by_logic": {
+      "message": "Die Steuerung ist durch das Programm in Loxone Config gesperrt und nimmt keine Befehle an (Grund: {reason}). Die Sperre hebt die Logik dieses Programms auf."
+    },
+    "control_locked_by_visualisation": {
+      "message": "Die Steuerung ist in der Loxone-Visualisierung gesperrt und nimmt keine Befehle an (Grund: {reason}). Entsperre sie in der Loxone App und versuche es erneut."
+    },
+    "control_read_only": {
+      "message": "Die Steuerung ist für diesen Benutzer schreibgeschützt. Erlaube Befehle für sie in Loxone Config und versuche es erneut."
+    },
+    "not_connected": {
+      "message": "Home Assistant ist nicht mit dem Miniserver verbunden. Warte, bis die Verbindung zurückkehrt, und versuche es erneut."
+    },
+    "secured_code_required": {
+      "message": "Die Steuerung ist mit einem Visualisierungspasswort gesichert. Gib den Code ein, um diesen Befehl zu senden."
+    },
+    "secured_code_wrong": {
+      "message": "Der Miniserver hat das Visualisierungspasswort abgelehnt. Gib den richtigen Code ein und versuche es erneut."
+    }
+  }
+}

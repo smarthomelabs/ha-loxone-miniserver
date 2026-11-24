@@ -1,1 +1,10 @@
-{}
+{
+  "exceptions": {
+    "code_required": {
+      "message": "Tento alarm je zabezpečen vizualizačním heslem. Zadejte kód pro zabezpečení nebo odbezpečení."
+    },
+    "invalid_code": {
+      "message": "Miniserver zamítl vizualizační heslo tohoto alarmu. Zkontrolujte kód a zkuste to znovu."
+    }
+  }
+}

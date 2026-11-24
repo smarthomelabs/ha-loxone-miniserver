@@ -1,1 +1,27 @@
-{}
+{
+  "entity": {
+    "button": {
+      "acknowledge_alarm": {
+        "name": "Bevestigen"
+      },
+      "acknowledge_filter": {
+        "name": "Filterwijziging bevestigen"
+      },
+      "answer": {
+        "name": "Opnemen"
+      },
+      "confirm_smoke_alarm": {
+        "name": "Alarm bevestigen"
+      },
+      "down": {
+        "name": "Omlaag"
+      },
+      "mute_smoke_alarm": {
+        "name": "Sirene dempen"
+      },
+      "up": {
+        "name": "Omhoog"
+      }
+    }
+  }
+}

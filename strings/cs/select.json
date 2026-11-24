@@ -1,1 +1,25 @@
-{}
+{
+  "entity": {
+    "select": {
+      "scene": {
+        "name": "Scéna"
+      },
+      "sun_automation": {
+        "name": "Automatizace slunce",
+        "state": {
+          "auto": "Auto",
+          "off": "Vypnuto",
+          "shade": "Stínit"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "option_not_available": {
+      "message": "„{option}“ není jedna z voleb, které tento prvek hlásí. Nic se neposlalo."
+    },
+    "scene_selection_read_only": {
+      "message": "Seznam scén prvku „{control}“ se zatím pouze zobrazuje, ale výběr scény zatím podporován není: živá kontrola musí potvrdit, jak světelná scéna příkaz přijímá. Nic se neposlalo."
+    }
+  }
+}

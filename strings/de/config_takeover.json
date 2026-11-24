@@ -1,0 +1,49 @@
+{
+  "config": {
+    "abort": {
+      "legacy_entry_loaded_elsewhere": "Diese alte Loxone-Konfiguration ist bereits als von einem anderen Loxone-Miniserver-Eintrag übernommen vermerkt. Es wurde nichts geändert.",
+      "legacy_entry_missing": "Es gibt keine alte Loxone-Konfiguration zur Übernahme: Sie wurde entfernt, während dieser Dialog offen war, oder die Anfrage hat keine gespeicherte benannt. Es wurde nichts geändert.",
+      "takeover_merged": "Die Übernahme wurde auf dem Loxone-Miniserver-Eintrag vermerkt, dem dieser Miniserver bereits gehört, und Home Assistant wurde gebeten, diesen Eintrag neu zu laden; die alte Konfiguration wurde deaktiviert, nicht entfernt. Es wurde kein zweiter Eintrag angelegt."
+    },
+    "error": {
+      "different_miniserver": "{host} hat sich als anderer Miniserver gemeldet als der, für den die alte Konfiguration war. Korrigiere die Adresse oder wähle eine andere Konfiguration; es wurde nichts übernommen.",
+      "password_required": "Du hast die Adresse geändert, gib das Passwort erneut ein: Das in der alten Konfiguration gespeicherte Passwort wird nie an eine von dir eingegebene Adresse gesendet."
+    },
+    "step": {
+      "takeover_confirm": {
+        "description": "Home Assistant hat sich mit den gespeicherten Anmeldedaten bei {host} angemeldet, um sie zu bestätigen, und legt nun einen neuen Loxone-Miniserver-Eintrag an. Die alte Konfiguration ({variant}) wird deaktiviert, nicht entfernt; ihre {entities} Entitäten auf {devices} Geräten bleiben solange registriert. Das alte Sitzungstoken wird nie kopiert. Automationen, Skripte und Dashboards, die loxone-Dienste aufrufen, loxone-Ereignisse empfangen oder Geräte-Auslöser der alten Geräte nutzen, müssen möglicherweise angepasst werden. Ergebnisse der Automatisierungs- und Skriptprüfung (Testlauf): {findings}.",
+        "title": "{title} übernehmen"
+      },
+      "takeover_credentials": {
+        "data": {
+          "host": "Host",
+          "password": "Passwort",
+          "port": "Port",
+          "username": "Benutzername"
+        },
+        "data_description": {
+          "host": "Nur sichtbar, wenn der Miniserver nicht erreichbar war: die Adresse, die der neue Eintrag verwenden soll.",
+          "password": "Das Passwort dieses Miniserver-Benutzers. Leer lassen, um das bisher verwendete Passwort zu behalten: das in der alten Konfiguration gespeicherte, sofern du es in diesem Dialog nicht ersetzt hast. Nach einer Änderung der Adresse muss es erneut eingegeben werden - das gespeicherte Passwort wird nie an eine von dir eingegebene Adresse gesendet.",
+          "port": "Nur sichtbar, wenn der Miniserver nicht erreichbar war: der Port, den der neue Eintrag verwenden soll.",
+          "username": "Ein in Loxone Config für Home Assistant angelegter Miniserver-Benutzer. Benutzernamen unterscheiden Groß-/Kleinschreibung: ein falsch geschriebener Name wird wie ein falsches Passwort abgelehnt."
+        },
+        "description": "Home Assistant konnte die Einstellungen nicht verwenden, die die alte Konfiguration ({title}) für {host} gespeichert hat: Die Adresse war nicht erreichbar oder der Miniserver hat die Anmeldung abgelehnt - die Fehlermeldung oben sagt, was von beidem. Bestätige oder korrigiere die Werte unten. Das Passwortfeld beginnt leer und zeigt nie das gespeicherte Passwort; leer zu lassen behält das bisher verwendete Passwort bei, doch nach einer Änderung der Adresse muss das Passwort erneut eingegeben werden.",
+        "title": "Anmeldedaten prüfen"
+      },
+      "takeover_merge": {
+        "description": "Ein Loxone-Miniserver-Eintrag für diesen Miniserver existiert bereits: {entry_title}. Fortfahren legt keinen zweiten Eintrag an: Es vermerkt diese Übernahme auf diesem Eintrag, deaktiviert die alte Konfiguration ({variant} unter {host}, {entities} Entitäten auf {devices} Geräten), ohne sie zu entfernen, und lädt den Eintrag neu. Das alte Sitzungstoken wird nie kopiert. Automationen, Skripte und Dashboards, die loxone-Dienste aufrufen, loxone-Ereignisse empfangen oder Geräte-Auslöser der alten Geräte nutzen, müssen möglicherweise angepasst werden. Ergebnisse der Automatisierungs- und Skriptprüfung (Testlauf): {findings}.",
+        "title": "In den vorhandenen Eintrag zusammenführen"
+      },
+      "takeover_select": {
+        "data": {
+          "legacy_entry": "Vorhandene Konfiguration"
+        },
+        "data_description": {
+          "legacy_entry": "Jede Auswahl zeigt den gespeicherten Titel, die Adresse und die Distribution, die die Konfiguration geschrieben hat. Eine, die ein anderer Eintrag bereits übernommen hat, sagt das in ihrer Beschriftung: Sie zu wählen beendet diesen Dialog ohne Änderungen."
+        },
+        "description": "Wähle die bestehende Loxone-Konfiguration zur Übernahme. Home Assistant liest die von der alten Integration gespeicherte Adresse, den Benutzernamen und das Passwort; es kopiert nie das alte Sitzungstoken.",
+        "title": "Bestehende Loxone-Konfiguration übernehmen"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "00000000-0000-0000-000000000000d901": {
+    "name": "Roomless Helper",
+    "type": "StatusOnly",
+    "uuidAction": "00000000-0000-0000-000000000000d901",
+    "room": null,
+    "cat": null,
+    "defaultRating": 0,
+    "isSecured": false,
+    "states": {
+      "state": "00000000-0000-0000-000000000000d902"
+    }
+  }
+}

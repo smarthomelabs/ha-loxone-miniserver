@@ -1,1 +1,36 @@
-{}
+{
+  "issues": {
+    "certificate_expired": {
+      "description": "De Miniserver meldt dat haar HTTPS-certificaat is verlopen. Versleutelde verbindingen werken alleen door zolang cliënten het certificaat accepteren.\n\nVernieuw het certificaat in Loxone Config.\n\nInstelling: `{entry_id}`",
+      "title": "Het HTTPS-certificaat van de Miniserver is verlopen ({entry_id})"
+    },
+    "event_slots_exhausted": {
+      "description": "De Miniserver sloot de eventverbinding omdat al haar eventslots in gebruik zijn - zij bedient maximaal 31 visualisatie-cliënten. Deze integratie ontvangt geen toestandsupdates tot een slot vrijkomt; zij maakt zelf opnieuw verbinding.\n\nSluit visualisatie-cliënten die niet langer nodig zijn.\n\nInstelling: `{entry_id}`",
+      "title": "Geen eventslot vrij op de Miniserver ({entry_id})"
+    },
+    "firmware_unsupported": {
+      "description": "Deze Miniserver wijst verbindingen af omdat haar firmware onder het ondersteunde minimum van 10.2 ligt. Werk haar bij met Loxone Config en herlaad deze integratie-instelling.\n\nInstelling: `{entry_id}`",
+      "title": "De Miniserver-firmware is te oud ({entry_id})"
+    },
+    "message_center_entry": {
+      "description": "De Miniserver meldt een open Message Center-item van ernst fout of kritiek:\n\n`{message_uuid}`\n\nLos het op in het Message Center van Loxone Config of de Loxone-app - de bijbehorende sensor toont de aantallen, en deze melding verdwijnt als het item niet meer als open verschijnt.\n\nInstelling: `{entry_id}`",
+      "title": "Message Center-item op de Miniserver ({entry_id})"
+    },
+    "weak_password": {
+      "description": "De Miniserver markeerde het wachtwoord waarmee deze integratie zich aanmeldt als onveilig (`unsecurePass` in de tokendata).\n\nKies **Verzenden** om opnieuw te authenticeren: stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config en voer het daarna in in het formulier voor nieuwe authenticatie.\n\nInstelling: `{entry_id}`",
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "Deze instelling bestaat niet meer, er is dus niets om opnieuw te authenticeren.",
+          "reauth_started": "Het formulier voor nieuwe authenticatie is open - voer daar het nieuwe wachtwoord in."
+        },
+        "step": {
+          "init": {
+            "description": "Stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config. Verzenden opent het formulier voor nieuwe authenticatie van instelling `{entry_id}`, waar je het invoert.",
+            "title": "Opnieuw authenticeren met een veilig wachtwoord"
+          }
+        }
+      },
+      "title": "Het Miniserver-wachtwoord wordt als onveilig beschouwd ({entry_id})"
+    }
+  }
+}

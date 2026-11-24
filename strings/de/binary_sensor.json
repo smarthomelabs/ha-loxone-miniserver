@@ -1,1 +1,31 @@
-{}
+{
+  "entity": {
+    "binary_sensor": {
+      "cause_arc_fault": {
+        "name": "Lichtbogenschluss-Ursache"
+      },
+      "cause_smoke": {
+        "name": "Rauch-Ursache"
+      },
+      "cause_temperature": {
+        "name": "Temperatur-Ursache"
+      },
+      "cause_water": {
+        "name": "Wasser-Ursache"
+      },
+      "lock": {
+        "name": "Verriegelung"
+      },
+      "presence": {
+        "name": "Anwesenheit"
+      },
+      "smoke_alarm": {
+        "state_attributes": {
+          "alarm_cause": {
+            "name": "Alarmursache"
+          }
+        }
+      }
+    }
+  }
+}

@@ -6,16 +6,18 @@ Every user-visible error is a Home Assistant exception carrying a
 ``strings/<lang>/exceptions.json``.
 
 The entry setup raises these instead of the bare ``ConfigEntry*`` classes, so
-the key travels with the class and no call site can forget it. None of them is
-logged before it is raised: Home Assistant logs a setup failure itself (R7
-``test-before-setup``).
+the key travels with the class and no call site can forget it; an exception
+whose text names dynamic data is raised with the translated arguments at the
+raise site, and its class here only names the failure for a catcher that wants
+to catch it alone. None of them is logged before it is raised: Home Assistant
+logs a setup failure itself (R7 ``test-before-setup``).
 """
 
 from __future__ import annotations
 
 from typing import Literal
 
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 
 from .const import DOMAIN
 
@@ -32,14 +34,6 @@ class CannotConnectError(ConfigEntryNotReady):
         super().__init__(translation_domain=DOMAIN, translation_key="cannot_connect")
 
 
-class AuthFailedError(ConfigEntryAuthFailed):
-    """The Miniserver refused the stored credentials; Home Assistant starts a reauth flow."""
-
-    def __init__(self, key: AuthFailureKey) -> None:
-        """Point at the translated text for this kind of refusal."""
-        super().__init__(translation_domain=DOMAIN, translation_key=key)
-
-
 class FirmwareUnsupportedError(ConfigEntryError):
     """The Miniserver runs firmware below the library's floor; a retry cannot help."""
 
@@ -49,15 +43,11 @@ class FirmwareUnsupportedError(ConfigEntryError):
 
 
 class UnknownEntryVersionError(ConfigEntryError):
-    """The entry was written by a newer major version of this integration."""
+    """The entry was written by a newer major version of this integration.
 
-    def __init__(self, version: int) -> None:
-        """Point at the translated text, naming the version found."""
-        super().__init__(
-            translation_domain=DOMAIN,
-            translation_key="unknown_entry_version",
-            translation_placeholders={"version": str(version)},
-        )
+    The raise site carries the translated key and the version it found; the
+    class lets a catcher single out this failure (``tests/test_entry.py``).
+    """
 
 
 class TakeoverBlockedError(ConfigEntryError):
@@ -66,15 +56,3 @@ class TakeoverBlockedError(ConfigEntryError):
     def __init__(self) -> None:
         """Point at the translated exception text."""
         super().__init__(translation_domain=DOMAIN, translation_key="takeover_blocked")
-
-
-class TakeoverConflictError(ConfigEntryError):
-    """Another config entry already owns a unique id the takeover must move."""
-
-    def __init__(self, unique_id: str) -> None:
-        """Point at the translated exception text, naming the conflicting id."""
-        super().__init__(
-            translation_domain=DOMAIN,
-            translation_key="takeover_conflict",
-            translation_placeholders={"unique_id": unique_id},
-        )

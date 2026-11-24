@@ -1,1 +1,109 @@
-{}
+{
+  "exceptions": {
+    "ambiguous_target": {
+      "message": "De uuid {uuid} behoort tot meer dan één verbonden Miniserver, dus het is onduidelijk welke moet worden aangestuurd. Bepaal er een met het veld Miniserver."
+    },
+    "command_value_invalid": {
+      "message": "De opdracht is geen welgevormd commandopad: gebruik de commandowoorden en argumenten zoals de Loxone-documenten ze schrijven, zonder spaties of webadressen. Er is niets gestuurd."
+    },
+    "device_not_loxone": {
+      "message": "{device_id} adresseert geen apparaat van de gekozen Loxone Miniserver. Kies een apparaat of entiteit van deze integratie."
+    },
+    "entry_not_loaded": {
+      "message": "De gekozen Miniserver is nu niet ingesteld, hij kan daarom niet worden aangestuurd. Controleer of haar instelling is ingeschakeld en geladen, en probeer het opnieuw."
+    },
+    "one_target_only": {
+      "message": "Deze actie stuurt één aansturing aan, maar er werden er meerdere opgegeven. Noem één entiteit of apparaat. Er is niets gestuurd."
+    },
+    "secured_command_invalid_code": {
+      "message": "De Miniserver verwierp het visualisatiewachtwoord. Controleer de code en probeer het opnieuw."
+    },
+    "uuid_not_in_structure": {
+      "message": "{uuid} is geen aansturing van de gekozen Miniserver, dus het is onduidelijk waar de opdracht heen zou gaan. Er is niets gestuurd."
+    }
+  },
+  "issues": {
+    "legacy_field_device": {
+      "description": "Een automatisering of script riep een Loxone Miniserver-actie aan met het verouderde veld `device`. Hernoem het naar `{new_field}`; de oude naam werkt tijdens het compatibiliteitsvenster en wordt ermee verwijderd. De aanroep zelf kwam nog steeds door.",
+      "title": "Een Loxone Miniserver-actie gebruikte een verouderde veldnaam"
+    }
+  },
+  "services": {
+    "disable_sun_automation": {
+      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "name": "Zonautomatisering uitschakelen"
+    },
+    "enable_sun_automation": {
+      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "name": "Zonautomatisering inschakelen"
+    },
+    "quick_shade": {
+      "description": "Beweegt de jaloezieën één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
+      "name": "Snelschaduw"
+    },
+    "send_command": {
+      "description": "Stuurt een rauw commandopad naar één aansturing van de Miniserver en wacht op het antwoord. Het noodluik voor een aansturing die deze integratie niet modelleert: het doel moet een aansturing van de gekozen Miniserver zijn, en de opdracht wordt vóór het versturen gecontroleerd. De teruggegeven code is het kwitantie van de Miniserver voor het verzoek, geen bewijs dat de opdracht bestaat of heeft gewerkt - toestanden volgen alleen wat de Miniserver meldt. Alleen beheerders.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt de instelling als een uuid op meer dan één Miniserver bestaat.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Verouderde spelling, behouden tijdens de deprecatieperiode; het oude legacy-veld device noemde een entiteit van de oude integratie, dus een entiteit-id wordt hier geaccepteerd. Het gebruik ervan roept een reparatie op die naar entity_id verwijst.",
+          "name": "Apparaat (verouderd veld)"
+        },
+        "device_id": {
+          "description": "Een Loxone Miniserver-apparaat; de opdracht gaat naar de aansturing erachter.",
+          "name": "Apparaat"
+        },
+        "entity_id": {
+          "description": "Een entiteit van deze integratie; de opdracht gaat naar de aansturing erachter.",
+          "name": "Entiteit"
+        },
+        "uuid": {
+          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals de structuurbestand haar schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
+          "name": "Uuid van de aansturing"
+        },
+        "value": {
+          "description": "Het te sturen commandopad, bijvoorbeeld manualPosition/50. Padsegmenten moeten welgevormd zijn, spaties en aanmeldmateriaal worden geweigerd, en een numeriek argument moet parsebaar zijn.",
+          "name": "Opdracht"
+        }
+      },
+      "name": "Opdracht sturen"
+    },
+    "send_secured_command": {
+      "description": "Stuurt een rauw commandopad naar een aansturing die het project met het visualisatiewachtwoord beveiligd, en wacht op het antwoord. Deze integratie logt, echoot of bewaart het wachtwoord nooit: het reist alleen mee op het beveiligde verzoek en verschijnt in geen enkel attribuut of fouttekst die deze integratie schrijft. Een geweigerd wachtwoord wordt als een verkeerde code gemeld. De teruggegeven code is een kwitantie, geen bewijs van een gevolg. Alleen beheerders.",
+      "fields": {
+        "code": {
+          "description": "Het visualisatiewachtwoord van de Miniserver voor deze aansturing. Deze integratie logt, echoot of bewaart het nooit. Home Assistant zelf is minder stil: een aanroep die de controle niet doorstaat wordt met haar gegevens gedebug-logd, en elke aanvaarde aanroep met haar gegevens op de eventbus verzonden - gebruik een !secret-verwijzing. De recorder kan alleen alle actieaanroepen tegelijk weglaten (sluit het eventtype call_service uit); automatiseringstraces houden de aanroep in elk geval.",
+          "name": "Visualisatiewachtwoord"
+        },
+        "config_entry_id": {
+          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt de instelling als een uuid op meer dan één Miniserver bestaat.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Verouderde spelling, behouden tijdens de deprecatieperiode; het oude legacy-veld device noemde een entiteit van de oude integratie, dus een entiteit-id wordt hier geaccepteerd. Het gebruik ervan roept een reparatie op die naar entity_id verwijst.",
+          "name": "Apparaat (verouderd veld)"
+        },
+        "device_id": {
+          "description": "Een Loxone Miniserver-apparaat; de opdracht gaat naar de aansturing erachter.",
+          "name": "Apparaat"
+        },
+        "entity_id": {
+          "description": "Een entiteit van deze integratie; de opdracht gaat naar de aansturing erachter.",
+          "name": "Entiteit"
+        },
+        "uuid": {
+          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals de structuurbestand haar schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
+          "name": "Uuid van de aansturing"
+        },
+        "value": {
+          "description": "Het te sturen commandopad. Padsegmenten moeten welgevormd zijn, spaties en aanmeldmateriaal worden geweigerd, en een numeriek argument moet parsebaar zijn.",
+          "name": "Opdracht"
+        }
+      },
+      "name": "Beveiligde opdracht sturen"
+    }
+  }
+}

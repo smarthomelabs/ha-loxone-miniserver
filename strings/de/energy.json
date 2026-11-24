@@ -1,1 +1,112 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "actual": {
+        "name": "Aktuell",
+        "state_attributes": {
+          "session": {
+            "name": "Ladevorgang"
+          }
+        }
+      },
+      "battery": {
+        "name": "Batterie"
+      },
+      "charge_power_1": {
+        "name": "Ladeleistung 1"
+      },
+      "charge_power_2": {
+        "name": "Ladeleistung 2"
+      },
+      "charge_power_3": {
+        "name": "Ladeleistung 3"
+      },
+      "charge_power_4": {
+        "name": "Ladeleistung 4"
+      },
+      "charge_power_5": {
+        "name": "Ladeleistung 5"
+      },
+      "charge_power_6": {
+        "name": "Ladeleistung 6"
+      },
+      "charge_power_7": {
+        "name": "Ladeleistung 7"
+      },
+      "charge_power_limit": {
+        "name": "Ladeleistungslimit"
+      },
+      "consumed_power": {
+        "name": "Verbrauchte Leistung"
+      },
+      "grid_power": {
+        "name": "Netzleistung"
+      },
+      "level": {
+        "name": "Füllstand"
+      },
+      "maximum_power": {
+        "name": "Maximale Leistung"
+      },
+      "minimum_state_of_charge": {
+        "name": "Mindest-Ladezustand"
+      },
+      "output_power": {
+        "name": "Abgegebene Leistung",
+        "state_attributes": {
+          "device_info_flags": {
+            "name": "Geräteinfo-Marker"
+          },
+          "fuse_outputs": {
+            "name": "Sicherungsausgänge"
+          }
+        }
+      },
+      "price_per_hour": {
+        "name": "Preis pro Stunde"
+      },
+      "price_per_kwh": {
+        "name": "Preis pro kWh"
+      },
+      "provided_power": {
+        "name": "Gelieferte Leistung"
+      },
+      "state_of_charge": {
+        "name": "Ladezustand"
+      },
+      "supply_time_remaining": {
+        "name": "Verbleibende Versorgungsdauer"
+      },
+      "total": {
+        "name": "Gesamt"
+      },
+      "total_day": {
+        "name": "Gesamt Tag"
+      },
+      "total_month": {
+        "name": "Gesamt Monat"
+      },
+      "total_neg": {
+        "name": "Gesamt Neg"
+      },
+      "total_neg_day": {
+        "name": "Gesamt Neg Tag"
+      },
+      "total_neg_month": {
+        "name": "Gesamt Neg Monat"
+      },
+      "total_neg_week": {
+        "name": "Gesamt Neg Woche"
+      },
+      "total_neg_year": {
+        "name": "Gesamt Neg Jahr"
+      },
+      "total_week": {
+        "name": "Gesamt Woche"
+      },
+      "total_year": {
+        "name": "Gesamt Jahr"
+      }
+    }
+  }
+}

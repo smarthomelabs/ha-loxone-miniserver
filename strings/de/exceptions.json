@@ -1,1 +1,22 @@
-{}
+{
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Es konnte keine Verbindung zum Miniserver hergestellt werden. Home Assistant versucht es im Hintergrund weiter."
+    },
+    "firmware_unsupported": {
+      "message": "Der Miniserver läuft mit einer älteren Firmware als 10.2, die diese Integration nicht unterstützt. Aktualisiere den Miniserver mit Loxone Config und lade die Integration neu."
+    },
+    "invalid_auth": {
+      "message": "Der Miniserver hat den Benutzernamen oder das Passwort abgelehnt. Gib die Anmeldedaten erneut ein, um sich wieder zu verbinden."
+    },
+    "unknown_entry_version": {
+      "message": "Dieser Miniserver-Eintrag wurde von einer neueren Version der Integration gespeichert (Eintragsversion {version}). Aktualisiere die Integration oder entferne den Miniserver und füge ihn erneut hinzu."
+    },
+    "user_blocked": {
+      "message": "Der Miniserver hat diesen Benutzer nach fehlgeschlagenen Anmeldungen vorübergehend gesperrt. Warte, bis die Sperre abläuft, und gib die Anmeldedaten erneut ein."
+    },
+    "user_disabled": {
+      "message": "Der Miniserver-Benutzer ist deaktiviert oder abgelaufen. Aktiviere ihn in Loxone Config und gib die Anmeldedaten erneut ein."
+    }
+  }
+}

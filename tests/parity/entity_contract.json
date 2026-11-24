@@ -1,0 +1,1505 @@
+{
+  "live_checks_at_generation_time": {
+    "LC-I.F7-2": "open (the registry dump); [I] meter-register (totalNeg) and counter claims stay warn-only (owner decision Q4); what an install holds for the excused phantoms comes from here too",
+    "LC-I.F9-6": "open (which installs carry bare-currency prices); the monetary + total value itself is enforced (owner decision Q1)"
+  },
+  "rows": [
+    {
+      "claims": {},
+      "domain": "alarm_control_panel",
+      "source": "storage-layout.md §3a \"alarm-control-panel main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ad01"
+    },
+    {
+      "claims": {},
+      "declared_exception": "binary_sensor.info_only_inference",
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3a \"<uuidAction> digital status input\": class comes from text and category inference [I] (F#16) and may match differently, so no class is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-0000000000004001"
+    },
+    {
+      "claims": {
+        "device_class": "lock"
+      },
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3a \"<contact uuid>-window / -lock\" row: lock (the row appears once a lock bit is reported)",
+      "tags": {
+        "device_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a611-lock"
+    },
+    {
+      "claims": {
+        "device_class": "window"
+      },
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3a \"<contact uuid>-window / -lock\" row: window",
+      "tags": {
+        "device_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a611-window"
+    },
+    {
+      "claims": {
+        "device_class": "presence"
+      },
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3a \"<uuidAction> presence detector\" row: presence",
+      "tags": {
+        "device_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a901"
+    },
+    {
+      "claims": {
+        "device_class": "smoke"
+      },
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3a \"<uuidAction> smoke alarm\" row: smoke",
+      "tags": {
+        "device_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000aa01"
+    },
+    {
+      "claims": {},
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_arc_fault"
+    },
+    {
+      "claims": {},
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_smoke"
+    },
+    {
+      "claims": {},
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_temperature"
+    },
+    {
+      "claims": {},
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000aa01-cause_water"
+    },
+    {
+      "claims": {
+        "device_class": "presence"
+      },
+      "domain": "binary_sensor",
+      "source": "storage-layout.md §3a \"<state uuid> ventilation presence\" row: presence",
+      "tags": {
+        "device_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000ab02"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "storage-layout.md §3a \"pushbutton\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-0000000000005001"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "storage-layout.md §3a \"intercom answer circuit\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a001/answer"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "storage-layout.md §3a \"rocker side circuit\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a101/down"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "storage-layout.md §3a \"rocker side circuit\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a101/up"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "no legacy counterpart: the frozen list carries no record, so §3a names no row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000aa01/confirm"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "no legacy counterpart: the frozen list carries no record, so §3a names no row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000aa01/mute"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "no legacy counterpart: the frozen list carries no record, so §3a names no row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab01/ack-filter-change"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "no legacy counterpart: the frozen list carries no record, so §3a names no row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ad01/quit"
+    },
+    {
+      "claims": {},
+      "domain": "button",
+      "source": "storage-layout.md §3a \"intercom answer circuit, generation 1\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b501/answer"
+    },
+    {
+      "claims": {},
+      "domain": "camera",
+      "source": "no legacy counterpart: the frozen list carries no record, so §3a names no row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b501-camera"
+    },
+    {
+      "claims": {},
+      "domain": "climate",
+      "source": "storage-layout.md §3a \"climate main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a401"
+    },
+    {
+      "claims": {},
+      "domain": "climate",
+      "source": "storage-layout.md §3a \"climate main entity, legacy room controller\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b901"
+    },
+    {
+      "claims": {},
+      "domain": "cover",
+      "source": "storage-layout.md §3a \"cover main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a301"
+    },
+    {
+      "claims": {},
+      "domain": "cover",
+      "source": "storage-layout.md §3a \"cover main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b301"
+    },
+    {
+      "claims": {},
+      "domain": "cover",
+      "source": "storage-layout.md §3a \"cover main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b401"
+    },
+    {
+      "claims": {},
+      "domain": "event",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-0000000000005001/press"
+    },
+    {
+      "claims": {},
+      "domain": "event",
+      "source": "storage-layout.md §3a \"doorbell event\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a001/bell"
+    },
+    {
+      "claims": {},
+      "domain": "event",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a501/access"
+    },
+    {
+      "claims": {},
+      "domain": "event",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ad01/level"
+    },
+    {
+      "claims": {},
+      "domain": "event",
+      "source": "storage-layout.md §3a \"doorbell event\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b501/bell"
+    },
+    {
+      "claims": {},
+      "domain": "event",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ba01/entries"
+    },
+    {
+      "claims": {},
+      "domain": "event",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "504F94000001-loxone_notifications"
+    },
+    {
+      "claims": {},
+      "domain": "fan",
+      "source": "storage-layout.md §3a \"fan main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab01"
+    },
+    {
+      "claims": {},
+      "domain": "light",
+      "source": "storage-layout.md §3a \"light main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-0000000000002001"
+    },
+    {
+      "claims": {},
+      "domain": "light",
+      "source": "storage-layout.md §3a \"light main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a201"
+    },
+    {
+      "claims": {},
+      "domain": "light",
+      "source": "storage-layout.md §3a \"light main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac01"
+    },
+    {
+      "claims": {},
+      "domain": "light",
+      "source": "storage-layout.md §3a \"sub-control circuit\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac01/AI1"
+    },
+    {
+      "claims": {},
+      "domain": "light",
+      "source": "storage-layout.md §3a \"sub-control circuit\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac01/AI2"
+    },
+    {
+      "claims": {},
+      "domain": "light",
+      "source": "storage-layout.md §3a \"sub-control circuit\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac01/AI3"
+    },
+    {
+      "claims": {},
+      "domain": "light",
+      "source": "storage-layout.md §3a \"sub-control circuit\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac01/AI4"
+    },
+    {
+      "claims": {},
+      "domain": "media_player",
+      "source": "storage-layout.md §3a \"media_player main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ae01"
+    },
+    {
+      "claims": {
+        "state_class": null
+      },
+      "domain": "number",
+      "source": "storage-layout.md §3a \"<uuidAction> slider\": no state class; the %.1f format names no unit, so none is claimed",
+      "tags": {
+        "state_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000af01"
+    },
+    {
+      "claims": {
+        "state_class": null
+      },
+      "domain": "number",
+      "source": "storage-layout.md §3a \"<uuidAction> slider\": no state class; ValueSelector advertises no printf format",
+      "tags": {
+        "state_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000b001"
+    },
+    {
+      "claims": {
+        "state_class": null,
+        "unit_of_measurement": "%"
+      },
+      "domain": "number",
+      "source": "storage-layout.md §3a \"<uuidAction> slider\": unit from the format [O] (fixture UpDownAnalog %.0f %%); no state class",
+      "tags": {
+        "state_class": "I",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000b101"
+    },
+    {
+      "claims": {},
+      "domain": "scene",
+      "source": "storage-layout.md §3a \"mood scene <uuidAction>-<moodId>\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac01-0"
+    },
+    {
+      "claims": {},
+      "domain": "scene",
+      "source": "storage-layout.md §3a \"mood scene <uuidAction>-<moodId>\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac01-777"
+    },
+    {
+      "claims": {},
+      "domain": "select",
+      "source": "storage-layout.md §3a \"select main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a301/sun-auto"
+    },
+    {
+      "claims": {},
+      "domain": "select",
+      "source": "storage-layout.md §3a \"select main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b801"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": null,
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<state uuid> globalStates.notifications\" row: unit none, class none, state class none",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-0000000000000304"
+    },
+    {
+      "claims": {
+        "device_class": "temperature",
+        "state_class": "measurement",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "°C"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"analog sensor, temperature format\" row: format unit [O], its decimals give precision 1 [O] (fixture \"%.1f°\", bare ° read as °C); temperature/measurement untagged [I]",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-0000000000003001"
+    },
+    {
+      "claims": {
+        "state_class": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"string-typed format\" row: text carries no numeric state class; TextState names no format, so no unit",
+      "tags": {
+        "state_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-0000000000006002"
+    },
+    {
+      "claims": {
+        "device_class": "temperature",
+        "enabled_by_default": true,
+        "entity_category": "diagnostic",
+        "state_class": "measurement",
+        "unit_of_measurement": "°C"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"room-controller comfort temperature\" row: °C / temperature / measurement; §3a \"Default on\" says \"yes (diagnostic)\": entity_category diagnostic and enabled by default are new-side claims this integration ships, so D (K-22's [I] rule guards the legacy-side columns)",
+      "tags": {
+        "device_class": "I",
+        "enabled_by_default": "D",
+        "entity_category": "D",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a402"
+    },
+    {
+      "claims": {
+        "device_class": "enum",
+        "enabled_by_default": true,
+        "entity_category": "diagnostic",
+        "state_class": null,
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"room-controller override reason\" row: none / enum / none; §3a \"Default on\" says \"yes (diagnostic)\": entity_category diagnostic and enabled by default are new-side claims this integration ships, so D (K-22's [I] rule guards the legacy-side columns)",
+      "tags": {
+        "device_class": "I",
+        "enabled_by_default": "D",
+        "entity_category": "D",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a403"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for it; sensor.md §5's new row governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a404"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"NFC reader last-user sensor (as installed a text sensor)\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a501"
+    },
+    {
+      "claims": {
+        "device_class": "timestamp",
+        "state_class": null,
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<uuidAction>-code_date, -history_date\" row: none / timestamp / none",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a501-code_date"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"NFC -device_state: every column of its §3a row names nothing\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a501-device_state"
+    },
+    {
+      "claims": {
+        "device_class": "timestamp",
+        "state_class": null,
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<uuidAction>-code_date, -history_date\" row: none / timestamp / none",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a501-history_date"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a603"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a604"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a605"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a606"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a607"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a608"
+    },
+    {
+      "claims": {
+        "device_class": "enum",
+        "state_class": null,
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<contact uuid>-state window position\" row: none / enum / none",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a611-state"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register actual, fixture actualFormat %.1f kW",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a702"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register total, fixture totalFormat %.1f kWh",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000a703"
+    },
+    {
+      "claims": {
+        "device_class": "temperature",
+        "state_class": "measurement",
+        "unit_of_measurement": "°C"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"ventilation humidity / air-quality / temperature\" row: °C / temperature / measurement",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000ab03"
+    },
+    {
+      "claims": {
+        "device_class": "temperature",
+        "state_class": "measurement",
+        "unit_of_measurement": "°C"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"ventilation humidity / air-quality / temperature\" row: °C / temperature / measurement",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000ab04"
+    },
+    {
+      "claims": {
+        "device_class": "temperature",
+        "state_class": "measurement",
+        "unit_of_measurement": "°C"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"ventilation humidity / air-quality / temperature\" row: °C / temperature / measurement",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000ab05"
+    },
+    {
+      "claims": {
+        "device_class": "humidity",
+        "state_class": "measurement",
+        "unit_of_measurement": "%"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"ventilation humidity / air-quality / temperature\" row: % / humidity / measurement",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000ab06"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab07"
+    },
+    {
+      "claims": {
+        "device_class": "carbon_dioxide",
+        "state_class": "measurement",
+        "unit_of_measurement": "ppm"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"ventilation humidity / air-quality / temperature\" row: ppm / carbon_dioxide / measurement",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000ab08"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab09"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab0a"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab0b"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab0c"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab0d"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab0e"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab0f"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab10"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab11"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for this ventilation state; ventilation.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ab12"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"tracker text sensor (as installed a text sensor)\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ad04"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ae01-client_state"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ae01-server_state"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for it; sensor.md §5 governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b601"
+    },
+    {
+      "claims": {
+        "state_class": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"string-typed format (%s)\" row: text never carries a numeric state class",
+      "tags": {
+        "state_class": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000b701"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"tracker text sensor (as installed on the tracker's own uuid)\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ba01"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "§3a names no legacy row for it; sensor.md §7 (new for WP-B.11) governs the shape freely",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000bb01"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register actual, sensor.md §2.1 actual format %.1f kW",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f102"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register total, sensor.md §2.1 totalFormat %.1f kWh",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f103"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: `totalNeg` is tagged [I] there — \"the first two [O] 2026-09-10, the last two [I] LC-I.F7-2\" — so it warns, never rejects (K-22; owner decision Q4); value per sensor.md §2.1 totalFormatNeg %.1f kWh",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f104"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f105"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f106"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f107"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f108"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f109"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f10a"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f10b"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f10c"
+    },
+    {
+      "claims": {
+        "device_class": "battery",
+        "state_class": "measurement",
+        "unit_of_measurement": "%"
+      },
+      "declared_exception": "sensor.storage_level_model",
+      "domain": "sensor",
+      "source": "sensor.md §2.2: storage_percent(raw, storageMax) replaces the legacy Level triple (energy + measurement, which the platform itself refuses for a percent sensor); enforced (owner decision Q1), pinned against a real entity by test_the_storage_level_change_is_the_documented_one",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "takeover_visible_change": {
+        "declared_exceptions_entry": "sensor.storage_level_model",
+        "device_class": "energy",
+        "recorded_as": "storage-layout.md §3a takeover table, storage register row: energy + measurement, a combination the platform refuses for that device class; what an install really holds is LC-I.F7-2",
+        "state_class": "measurement",
+        "unit_of_measurement": "%"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f112"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.3 Gpwr [D] Structure File v17 p. 61",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f122"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.3 Spwr [D] Structure File v17 p. 61",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f123"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.3 Ppwr [D] Structure File v17 p. 61",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f124"
+    },
+    {
+      "claims": {
+        "device_class": "battery",
+        "state_class": "measurement",
+        "unit_of_measurement": "%"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.3 Ssoc [D] Structure File v17 p. 61",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f125"
+    },
+    {
+      "claims": {
+        "device_class": "battery",
+        "state_class": "measurement",
+        "unit_of_measurement": "%"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.3 MinSoc diagnostic [D] Structure File v17 p. 61",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f126"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.3 MaxSpwr diagnostic [D] Structure File v17 p. 61",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f127"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.4 outputPower [D] Structure File v17 p. 143",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f132"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.4 CP1 [D] Structure File v17 p. 143",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f133"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.4 CP2 [D] Structure File v17 p. 143",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f134"
+    },
+    {
+      "claims": {
+        "device_class": "battery",
+        "state_class": "measurement",
+        "unit_of_measurement": "%"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.4 batteryStateOfCharge [D] Structure File v17 p. 143",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f135"
+    },
+    {
+      "claims": {
+        "device_class": "timestamp",
+        "state_class": null,
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.4 supplyTimeRemaining, end of backup supply [D] Structure File v17 p. 143",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f136"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register actual, sensor.md §2.5 meter-form power %.1f kW",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f142"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register total, sensor.md §2.5 meter-form energy %.1f kWh",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f143"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.5 limit row [D] Structure File v17 p. 41",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f144"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.5 price with a rate format: no class, no unit [D]",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f145"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.5 price with a rate format: no class, no unit [D]",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f146"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register actual, sensor.md §2.5 meter-form power %.1f kW",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f162"
+    },
+    {
+      "claims": {
+        "device_class": "energy",
+        "state_class": "total_increasing",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "kWh"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register total, sensor.md §2.5 meter-form energy %.1f kWh",
+      "tags": {
+        "device_class": "O",
+        "state_class": "O",
+        "suggested_display_precision": "O",
+        "unit_of_measurement": "O"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f163"
+    },
+    {
+      "claims": {
+        "device_class": "power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.5 limit row [D] Structure File v17 p. 41",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f164"
+    },
+    {
+      "claims": {
+        "device_class": "monetary",
+        "state_class": "total",
+        "unit_of_measurement": "€"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.5 bare-currency format gets monetary + total; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1); LC-I.F9-6 records whether an install reaches this path",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f165"
+    },
+    {
+      "claims": {
+        "device_class": "monetary",
+        "state_class": "total",
+        "unit_of_measurement": "€"
+      },
+      "domain": "sensor",
+      "source": "sensor.md §2.5 bare-currency format gets monetary + total; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1); LC-I.F9-6 records whether an install reaches this path",
+      "tags": {
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
+      },
+      "unique_id": "00000000-0000-0000-000000000000f166"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3 \"New ids\": added by the new integration, never taken over, no legacy row",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000f201-unsupported"
+    },
+    {
+      "claims": {
+        "device_class": "timestamp",
+        "enabled_by_default": false,
+        "entity_category": "diagnostic",
+        "state_class": null,
+        "unit_of_measurement": null
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<serial>-loxone_keep_alive_sensor_uuid\" row: none / timestamp / none; the row itself says \"on in the install; the new spec disables it\" — diagnostic and disabled are the new side's ship state per sensor.md §8 (timestamp, diagnostic, disabled), so D (review round 2, H2); a moved entity keeps its own registry switch",
+      "tags": {
+        "device_class": "I",
+        "enabled_by_default": "D",
+        "entity_category": "D",
+        "state_class": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "504F94000001-loxone_keep_alive_sensor_uuid"
+    },
+    {
+      "claims": {},
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<serial>-loxone_software_version_uuid: every column names nothing\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "504F94000001-loxone_software_version_uuid"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "msg/min"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<serial>-loxone_traffic_inbound / _outbound\" row: msg/min / none / measurement / 1, every column untagged [I]",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "suggested_display_precision": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "504F94000001-loxone_traffic_inbound"
+    },
+    {
+      "claims": {
+        "device_class": null,
+        "state_class": "measurement",
+        "suggested_display_precision": 1,
+        "unit_of_measurement": "msg/min"
+      },
+      "domain": "sensor",
+      "source": "storage-layout.md §3a \"<serial>-loxone_traffic_inbound / _outbound\" row: msg/min / none / measurement / 1, every column untagged [I]",
+      "tags": {
+        "device_class": "I",
+        "state_class": "I",
+        "suggested_display_precision": "I",
+        "unit_of_measurement": "I"
+      },
+      "unique_id": "504F94000001-loxone_traffic_outbound"
+    },
+    {
+      "claims": {},
+      "domain": "switch",
+      "source": "storage-layout.md §3a \"switch main entity\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-0000000000001001"
+    },
+    {
+      "claims": {},
+      "domain": "switch",
+      "source": "storage-layout.md §3a \"switch main entity (intercom mute)\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a001/mute"
+    },
+    {
+      "claims": {},
+      "domain": "switch",
+      "source": "storage-layout.md §3a \"<state uuid> switch\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a401_override"
+    },
+    {
+      "claims": {},
+      "domain": "switch",
+      "source": "storage-layout.md §3a \"switch main entity (timed switch)\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000a801"
+    },
+    {
+      "claims": {},
+      "domain": "switch",
+      "source": "storage-layout.md §3a \"<state uuid> switch (lighting presence)\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ac04"
+    },
+    {
+      "claims": {},
+      "domain": "switch",
+      "source": "storage-layout.md §3a \"<state uuid> switch (audio zone presence)\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000ae05"
+    },
+    {
+      "claims": {},
+      "domain": "text",
+      "source": "storage-layout.md §3a \"text input\": no attribute columns, so no field is claimed",
+      "tags": {},
+      "unique_id": "00000000-0000-0000-000000000000b201"
+    }
+  ],
+  "sources": [
+    "docs/spec/entities/storage-layout.md §3 (frozen ids, new ids) and §3a (the legacy attribute table with its D/O/I tags)",
+    "docs/spec/entities/sensor.md §2.1-§2.5 (energy registers and block states), folded verbatim from WP-B.12's tests/parity/energy_contract.json",
+    "the platform specs of docs/spec/entities/ only where §3a names no legacy row (new ids, new shapes)"
+  ],
+  "written_by": "scripts/gen_entity_contract.py"
+}

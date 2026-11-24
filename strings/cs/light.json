@@ -1,1 +1,7 @@
-{}
+{
+  "exceptions": {
+    "effect_unknown": {
+      "message": "Ovladač světel nemá žádnou náladu pojmenovanou „{effect}“. Zvolte jeden z efektů, které světlo vypisuje."
+    }
+  }
+}

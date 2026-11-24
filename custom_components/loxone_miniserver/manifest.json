@@ -2,7 +2,8 @@
   "domain": "loxone_miniserver",
   "name": "Loxone Miniserver",
   "categories": [
-    "hubs_protocols.building_automation"
+    "hubs_protocols.building_automation",
+    "hubs_protocols.smart_home_hubs"
   ],
   "codeowners": [
     "@alxzndr"

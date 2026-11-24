@@ -1,1 +1,70 @@
-{}
+{
+  "options": {
+    "abort": {
+      "not_taken_over": "Compatibiliteitsopties voor de oude Loxone-integratie bestaan alleen voor een configuratie die van de oude Loxone-integratie is overgenomen."
+    },
+    "step": {
+      "areas": {
+        "data": {
+          "create_areas": "Ontbrekende gebieden aanmaken"
+        },
+        "data_description": {
+          "create_areas": "Maak een Home Assistant-gebied aan voor een Loxone-ruimte die er nog geen heeft. Als dit uit staat, sluiten apparaten zich alleen bij bestaande gebieden aan."
+        },
+        "description": "Apparaten volgen hun Loxone-ruimte naar het bijbehorende Home Assistant-gebied totdat je ze zelf verplaatst.",
+        "title": "Gebieden"
+      },
+      "compat": {
+        "data": {
+          "legacy_compat": "De oude Loxone-acties en -events behouden"
+        },
+        "data_description": {
+          "legacy_compat": "Behoud de interface van de oude Loxone-integratie voor deze Miniserver: de loxone.*-acties antwoorden als doorgevende aliassen, loxone_event en loxone_nfc_auth worden verzonden, en loxone_send / loxone_send_secured-events worden gehonoreerd. Zet dit uit zodra je automatiseringen de nieuwe entiteiten en acties gebruiken - alles wat met compatibiliteit te maken heeft verdwijnt ermee."
+        },
+        "description": "Houd de interface van de oude Loxone-integratie in stand voor automatiseringen die deze instelling heeft overgenomen: de oude loxone.*-acties, de loxone_event- en loxone_nfc_auth-events en de inkomende opdrachten loxone_send / loxone_send_secured. Events dragen nooit NFC-codes, tags of andere aanmeldtoestanden. Deze schakelaar bestaat om tijd te kopen: één Home Assistant-minorversie na de overname vraagt een reparatie-bericht je automatiseringen te hernoemen; de integratie zet haar nooit zelf uit.",
+        "title": "Terugwaartse compatibiliteit"
+      },
+      "entities": {
+        "data": {
+          "alarm_code_format": "Codeformaat van beveiligde alarmen",
+          "climate_auto_mode": "Bedrijfsmodus voor „auto“",
+          "fan_override_duration": "Duur van ventilatieoversturing",
+          "generate_lightcontroller_subcontrols": "Eén licht per lichtregelaar-uitgang",
+          "generate_scenes": "Scènes voor lichtstemmingen"
+        },
+        "data_description": {
+          "alarm_code_format": "Wat een beveiligd alarm vraagt bij scherp- of onscherp stellen: willekeurige tekst, of alleen cijfers.",
+          "climate_auto_mode": "Welke automatische bedrijfsmodus een kamercontroller kiest als je haar in Home Assistant op „auto“ zet.",
+          "fan_override_duration": "Hoe lang een vanuit Home Assistant ingestelde ventilatiestand blijft voordat de ventilatie terugkeert naar automatisch, in seconden.",
+          "generate_lightcontroller_subcontrols": "Maak voor elke uitgang van een lichtregelaar een licht aan, naast de regelaar zelf.",
+          "generate_scenes": "Maak voor elke stemming van een lichtregelaar een scène aan."
+        },
+        "description": "Welke entiteiten de Miniserver aanmaakt, en hoe sommige zich gedragen. Een wijziging herlaadt de integratie.",
+        "title": "Entiteiten"
+      },
+      "init": {
+        "menu_options": {
+          "areas": "Gebieden",
+          "compat": "Terugwaartse compatibiliteit",
+          "entities": "Entiteiten"
+        },
+        "title": "Miniserver-opties"
+      }
+    }
+  },
+  "selector": {
+    "alarm_code_format": {
+      "options": {
+        "number": "Getal",
+        "text": "Tekst"
+      }
+    },
+    "climate_auto_mode": {
+      "options": {
+        "0": "Automatisch, verwarmen en koelen",
+        "1": "Automatisch, alleen verwarmen",
+        "2": "Automatisch, alleen koelen"
+      }
+    }
+  }
+}

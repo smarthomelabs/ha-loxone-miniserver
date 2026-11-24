@@ -1,7 +1,44 @@
-# Declared exceptions of the core sensor platform (WP-B.11): none.
+# Declared exceptions of the core sensor platform (WP-B.11, attribute exceptions WP-B.30).
 #
 # sensor.md §4 and §10 retire no frozen sensor id: every core sensor record of
 # tests/snapshots/entity_names.json is produced (the presence illuminance/noise
-# path is kept guarded, not retired, F#23). The energy registers' exceptions
-# (sensor.md §2.6) are WP-B.12's, in sensor_energy.yaml.
-{}
+# path is kept guarded, not retired, F#23). The never-pushed energy registers
+# (sensor.md §2.6) are not here: the release gate moved them to
+# ../not_continued.yaml as removals — the card's words, "those are removals,
+# not exceptions" (owner decision Q2).
+#
+# The two named entries below excuse an ATTRIBUTE claim of
+# tests/parity/entity_contract.json, not an identity record; they are two of
+# the three names the release-gate card allows (checks.NAMED_EXCEPTIONS).
+
+sensor.reset_counter_state_class:
+  reason: >-
+    The state class of kWh/l values whose name carries no metering word. The
+    keyword rule of §3a's first table and sensor.md §1's word list share the
+    intent (total_increasing only when the name carries a metering word), but
+    the two lists may decide a real entity's name differently; this entry
+    covers exactly the installed rows that land on the other side, and the
+    parity fixture holds no such row.
+  evidence: >-
+    [I] storage-layout.md §3a takeover-exception table, the row "state class
+    of kWh/l values whose name lacks a metering word"; sensor.md §1's word
+    list; which installed names decide which way is LC-I.F7-2.
+  owner: WP-B.30
+  decision: docs/spec/entities/storage-layout.md §3a — review round 2 (Q3)
+    restored this entry to that meaning; the window-monitor counters (num*,
+    a603-a608) are a different table row and carry plain [I] tags instead of
+    this link.
+
+sensor.storage_level_model:
+  reason: >-
+    The storage register shows the fill level of a storage in percent; the new
+    integration ships % + battery + measurement (sensor.md §2.2) instead of the
+    legacy triple, which Home Assistant itself refuses for a percent sensor
+    (energy + measurement). That is a visible change for a taken-over entity.
+  evidence: >-
+    [D] sensor.md §2.2 storage_percent(raw, storageMax); the refusal of the
+    legacy triple is shown on a real entity by tests/parity/test_entity_contract.py.
+    What an install's registry really holds for the Level row is LC-I.F7-2 [I].
+  owner: WP-B.30
+  decision: docs/decisions/B.12-energy-model.md, kept by the WP-B.30 release gate;
+    revisit when LC-I.F7-2 records the real triple.

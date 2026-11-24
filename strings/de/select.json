@@ -1,1 +1,25 @@
-{}
+{
+  "entity": {
+    "select": {
+      "scene": {
+        "name": "Szene"
+      },
+      "sun_automation": {
+        "name": "Sonnenautomatik",
+        "state": {
+          "auto": "Auto",
+          "off": "Aus",
+          "shade": "Beschatten"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "option_not_available": {
+      "message": "„{option}“ ist keine der Optionen, die diese Steuerung meldet. Es wurde nichts gesendet."
+    },
+    "scene_selection_read_only": {
+      "message": "Die Szenenliste von „{control}“ wird derzeit nur angezeigt, aber das Wählen einer Szene wird noch nicht unterstützt: Ein Live-Check muss bestätigen, wie ein Szenenlicht den Befehl annimmt. Es wurde nichts gesendet."
+    }
+  }
+}

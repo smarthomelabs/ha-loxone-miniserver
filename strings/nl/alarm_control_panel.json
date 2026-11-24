@@ -1,1 +1,10 @@
-{}
+{
+  "exceptions": {
+    "code_required": {
+      "message": "Dit alarm is beveiligd met een visualisatiewachtwoord. Voer de code in om het scherp of onscherp te stellen."
+    },
+    "invalid_code": {
+      "message": "De Miniserver verwierp het visualisatiewachtwoord voor dit alarm. Controleer de code en probeer het opnieuw."
+    }
+  }
+}

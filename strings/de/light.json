@@ -1,1 +1,7 @@
-{}
+{
+  "exceptions": {
+    "effect_unknown": {
+      "message": "Der Lichtsteuerer hat keine Stimmung namens „{effect}“. Wähle einen der Effekte, die das Licht auflistet."
+    }
+  }
+}

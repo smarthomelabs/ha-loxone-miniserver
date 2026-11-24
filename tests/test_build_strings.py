@@ -81,3 +81,69 @@ def test_check_detects_drift(tmp_path: Path) -> None:
     edited = json.loads(english.read_text(encoding="utf-8")) | {"hand": "edit"}
     english.write_text(json.dumps(edited, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     assert builder.check(root) == [english]
+
+
+def _add_language(root: Path, lang: str, tree: dict[str, object]) -> None:
+    """One complete fragment for ``lang`` under strings/<lang>/."""
+    fragment = root / "strings" / lang / "config.json"
+    fragment.parent.mkdir(parents=True, exist_ok=True)
+    fragment.write_text(json.dumps(tree), encoding="utf-8")
+
+
+def test_incomplete_languages_names_every_missing_key(tmp_path: Path) -> None:
+    """--require-complete (WP-B.30): a language lacking an English key is named, key by key.
+
+    A fragment added in English alone must fail the release gate, not ship as
+    silent English text in a German UI; a language that carries every key passes.
+    """
+    root = _mini_repo(tmp_path, {"config": {"config": {"a": "Alpha", "b": "Beta"}}})
+    _add_language(root, "de", {"config": {"a": "Alpha-DE"}})  # "b" missing
+    _add_language(root, "nl", {"config": {"a": "Alpha-NL", "b": "Beta-NL"}})
+    _add_language(root, "cs", {"config": {"a": "Alpha-CS", "b": "Beta-CS"}})
+
+    incomplete = builder.incomplete_languages(root)
+
+    assert incomplete["de"] == ["config.b"]
+    assert "nl" not in incomplete
+
+    _add_language(root, "de", {"config": {"a": "Alpha-DE", "b": "Beta-DE"}})
+    assert builder.incomplete_languages(root) == {}
+
+
+def test_orphan_languages_names_every_extra_key(tmp_path: Path) -> None:
+    """--require-complete also flags keys a language holds but English lacks (review L3).
+
+    A key with no English counterpart can never be referenced by code, so it is
+    dead weight; the one-way missing-key check let it through unnoticed.
+    """
+    root = _mini_repo(tmp_path, {"config": {"config": {"a": "Alpha"}}})
+    _add_language(root, "de", {"config": {"a": "Alpha-DE", "ghost": "Ghost-DE"}})  # "ghost" is extra
+    _add_language(root, "nl", {"config": {"a": "Alpha-NL"}})
+    _add_language(root, "cs", {"config": {"a": "Alpha-CS"}})
+
+    assert builder.orphan_languages(root) == {"de": ["config.ghost"]}
+    assert builder.incomplete_languages(root) == {}, "an orphan is not a missing key"
+
+
+def test_check_require_complete_flags_orphans(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """main --check --require-complete exits 1 on an orphan, and 0 once it is gone."""
+    root = _mini_repo(tmp_path, {"config": {"config": {"a": "Alpha"}}})
+    _add_language(root, "de", {"config": {"a": "Alpha-DE", "ghost": "Ghost-DE"}})
+    _add_language(root, "nl", {"config": {"a": "Alpha-NL"}})
+    _add_language(root, "cs", {"config": {"a": "Alpha-CS"}})
+    builder.generate(root)  # generated files fresh, so only the completeness gate can fail
+
+    assert builder.main(["--check", "--require-complete", "--root", str(root)]) == 1
+    assert "de carries a key English does not have: config.ghost" in capsys.readouterr().out
+
+    _add_language(root, "de", {"config": {"a": "Alpha-DE"}})
+    builder.generate(root)  # the language file moves with the fragment, so drift stays clean
+    assert builder.main(["--check", "--require-complete", "--root", str(root)]) == 0
+
+
+def test_require_complete_without_check_is_rejected(tmp_path: Path) -> None:
+    """--require-complete without --check is an error, not a silently ignored flag (review L3)."""
+    root = _mini_repo(tmp_path, {"config": {"config": {"a": "Alpha"}}})
+    with pytest.raises(SystemExit) as exit_info:
+        builder.main(["--require-complete", "--root", str(root)])
+    assert exit_info.value.code == 2  # argparse usage error: the flag did nothing on its own

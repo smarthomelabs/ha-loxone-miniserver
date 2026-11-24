@@ -1,0 +1,56 @@
+{
+  "issues": {
+    "takeover_rollback": {
+      "title": "Der alte Loxone-Eintrag ist noch da: Du kannst die Übernahme zurückrollen",
+      "description": "Die Übernahme deiner bisherigen Loxone-Konfiguration ist fertig. Solange der alte {legacy_domain}-Eintrag noch existiert, kannst du die Übernahme vollständig rückgängig machen: Jede Entität und jedes Gerät geht mit den IDs und Einstellungen von vorher unter diesen Eintrag zurück, der eigene Eintrag der Übernahme wird entfernt – eine Übernahme, die in einen von dir selbst eingerichteten Eintrag zusammengeführt wurde, behält diesen Eintrag – und die alte Integration bedient deinen Miniserver wieder genau wie vor der Übernahme. Einen alten Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück, nicht eingeschaltet. Der Snapshot vor der Übernahme entscheidet, was zurückgeht. Wähle Reparieren an dieser Reparatur, um die Zahlen zu sehen und zu bestätigen; alles, was du seit der Übernahme in der neuen Integration geändert hast, geht verloren. Ist der alte Eintrag erst entfernt, gibt es kein Zurück mehr – dann ist nur noch ein Home-Assistant-Backup der Weg zurück.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Die Übernahme zurückrollen",
+            "description": "Das verschiebt {entity_count} Entitäten und {device_count} Geräte zurück unter den alten Loxone-Eintrag, reaktiviert diesen Eintrag und entfernt diesen – außer dieser Eintrag existierte schon vor der Übernahme (eine zusammengeführte Übernahme): dann bleibt er und fährt ohne die verschobenen Datensätze fort. Ein alter Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück. Automationen und Skripte, die du seit der Übernahme auf loxone_miniserver gerichtet hast, funktionieren nicht mehr; die alten loxone-Namen bedienen sie wieder. Deine eigenen Änderungen an den neuen Entitäten seit der Übernahme gehen verloren. Wähle Absenden, um es zu tun, Abbrechen, um alles zu lassen wie es ist."
+          }
+        },
+        "abort": {
+          "not_available": "Diese Reparatur gilt nicht mehr: Die Übernahme ist nicht in einem Zustand, der sich zurückrollen lässt.",
+          "legacy_not_found": "Der alte Loxone-Eintrag existiert nicht mehr. Ein Home-Assistant-Backup ist von hier aus der einzige Weg zurück.",
+          "legacy_code_missing": "Die alte Loxone-Integration ist nicht mehr installiert, eine Rücknahme würde die verschobenen Entitäten also ohne das zurücklassen, was sie bedient. Installiere sie zuerst erneut, oder entferne den alten Eintrag und schließe stattdessen die Übernahme ab.",
+          "snapshot_missing": "Der Snapshot vor der Übernahme ist weg, die Rücknahme wüsste also nicht, was sie wiederherstellen soll.",
+          "rollback_failed": "Die Rücknahme ist nicht fertig geworden; manche Datensätze sind vielleicht schon zurück unter dem alten Eintrag. Wähle Reparieren an dieser Reparatur erneut, um sie zu Ende zu führen: Jeder Schritt setzt dort auf, wo der letzte Versuch stehen geblieben ist. Prüfe das Home-Assistant-Log auf den Grund."
+        }
+      }
+    },
+    "takeover_finish": {
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Die Übernahme abschließen",
+            "description": "An dem alten {legacy_domain}-Eintrag hängt nichts mehr. Das entfernt diesen Eintrag – er hält keine Entitäten und keine Geräte – und markiert die Übernahme als fertig; danach kannst du die alte Loxone-Integration unter Einstellungen → Geräte & Dienste (Marktplatz) deinstallieren. Wähle Absenden, um fortzufahren."
+          },
+          "delete_snapshot": {
+            "title": "Den Snapshot vor der Übernahme behalten oder löschen",
+            "description": "Der alte Eintrag ist mit dem Schritt davor weg, diese Übernahme zurückzurollen geht damit nicht mehr: Der Snapshot ist jetzt nur noch die Audit-Spur davon, was verschoben wurde. Ihn zu behalten kostet wenig Speicher.",
+            "data": {
+              "delete_snapshot": "Den Snapshot löschen"
+            },
+            "data_description": {
+              "delete_snapshot": "Aus (die Voreinstellung) behält den Snapshot als Audit-Spur. Schalte es ein, um ihn jetzt zu löschen."
+            }
+          },
+          "uninstall": {
+            "title": "Eine Sache bleibt dir",
+            "description": "Die Übernahme ist fertig und der alte Eintrag ist weg. Um die alte Loxone-Integration zu deinstallieren, entferne sie unter Einstellungen → Geräte & Dienste (Marktplatz). Das Sitzungs-Token der alten Integration existiert weiter auf dem Miniserver: Diese Integration hat es nie kopiert und kann es nicht löschen. In Loxone Config wird gespeichert, welche Visualisierungs-Tokens hinterlegt sind, und dort werden sie entfernt."
+          }
+        },
+        "abort": {
+          "not_available": "Diese Reparatur gilt nicht mehr: Die Übernahme wurde nicht fertig, oder sie ist schon abgeschlossen.",
+          "legacy_not_found": "Der alte Loxone-Eintrag existiert nicht mehr; es bleibt nichts zu entfernen.",
+          "still_linked": "An dem alten Loxone-Eintrag hängt noch etwas, ihn zu entfernen würde das also auch löschen. Prüfe zuerst den Übernahme-Bericht."
+        }
+      }
+    },
+    "duplicate_uuid_across_miniservers": {
+      "title": "Eine Steuerung dieses Miniservers wird schon von einem anderen Eintrag bedient",
+      "description": "Die Steuerung \"{control}\" (eindeutige ID {unique_id}) wird schon vom Eintrag {other_entry} bedient, dieser Eintrag lässt sie also aus: Zwei Miniserver melden dieselbe Steuerungs-UUID, das passiert, wenn ein Loxone-Projekt auf einen zweiten Miniserver kopiert wird. Welcher Eintrag die ID zuerst registriert hat, bedient sie; dieser Eintrag legt dafür keine Entität und kein Gerät an. Gib dem zweiten Miniserver ein eigenes Projekt (hochladen aus Loxone Config), um das zu beenden."
+    }
+  }
+}

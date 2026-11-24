@@ -1,1 +1,113 @@
-{}
+{
+  "entity": {
+    "event": {
+      "access": {
+        "name": "Přístup",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access": "Přístup",
+              "access_denied": "Přístup odepřen",
+              "access_first_factor": "První faktor přijat",
+              "access_granted": "Přístup poskytnut"
+            }
+          },
+          "user": {
+            "name": "Uživatel"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "cleared": "Vyřešeno"
+            }
+          },
+          "level": {
+            "name": "Úroveň",
+            "state": {
+              "1": "Tichý",
+              "2": "Akustický",
+              "3": "Optický",
+              "4": "Interní",
+              "5": "Externí",
+              "6": "Událení"
+            }
+          }
+        }
+      },
+      "doorbell": {
+        "name": "Zvonek",
+        "state_attributes": {
+          "device_state": {
+            "name": "Stav zařízení",
+            "state": {
+              "initializing": "Inicializace",
+              "ok": "OK",
+              "rebooting": "Restartování",
+              "unknown": "Neznámý"
+            }
+          },
+          "event_type": {
+            "state": {
+              "ring": "Zvonění"
+            }
+          }
+        }
+      },
+      "entries": {
+        "name": "Vstupy",
+        "state_attributes": {
+          "entry": {
+            "name": "Vstup"
+          },
+          "event_type": {
+            "state": {
+              "entry": "Vstup"
+            }
+          }
+        }
+      },
+      "notifications": {
+        "name": "Oznámení",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "notification": "Oznámení"
+            }
+          },
+          "level": {
+            "name": "Úroveň",
+            "state": {
+              "1": "Info",
+              "2": "Chyba",
+              "3": "Chyba systému"
+            }
+          },
+          "message": {
+            "name": "Zpráva"
+          },
+          "title": {
+            "name": "Název"
+          },
+          "uuid": {
+            "name": "Prvek"
+          }
+        }
+      },
+      "press": {
+        "name": "Stisk",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Stisk"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,1 +1,23 @@
-{}
+{
+  "entity": {
+    "switch": {
+      "comfort_override": {
+        "name": "Přepsání komfortu"
+      },
+      "mute": {
+        "name": "Ztlumit"
+      },
+      "presence_detection": {
+        "name": "Přítomnost"
+      },
+      "presence_simulation": {
+        "name": "Přítomnost"
+      }
+    }
+  },
+  "exceptions": {
+    "timed_switch_kind_unknown": {
+      "message": "Tento časovačový vypínač nezveřejňuje „{detail}“, takže není známo, zda je to světlo schodiště, nebo komfortní vypínač. Nic se neposlalo: u komfortního vypínače příkaz schodiště světlo vypne."
+    }
+  }
+}

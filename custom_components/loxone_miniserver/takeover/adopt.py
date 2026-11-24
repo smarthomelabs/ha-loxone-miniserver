@@ -74,10 +74,10 @@ from typing import TYPE_CHECKING, Any, Final
 import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
-from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError, TakeoverConflictError
+from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.const import __version__ as ha_version
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -742,7 +742,11 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             translation_key=ISSUE_KEY_CONFLICT,
             translation_placeholders={"unique_id": named},
         )
-        raise TakeoverConflictError(named)
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="takeover_conflict",
+            translation_placeholders={"unique_id": named},
+        )
 
     # Step 2: the snapshot, once (storage-layout.md §4: never overwritten).
     await async_write_snapshot_once(hass, old_id, collect_records(ent_reg, dev_reg, old_id))

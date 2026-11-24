@@ -30,6 +30,7 @@ from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import platform_setup
 from custom_components.loxone_miniserver.commands import CommandErrorKey, signal_unverified, translate_error
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.services import ServiceErrorKey
 from homeassistant.const import STATE_ON, Platform
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -232,6 +233,8 @@ async def test_every_command_error_key_has_text(hass: HomeAssistant) -> None:
     translations = await async_get_translations(hass, "en", "exceptions", [DOMAIN])
 
     for key in get_args(CommandErrorKey.__value__):
+        assert f"component.{DOMAIN}.exceptions.{key}.message" in translations
+    for key in get_args(ServiceErrorKey.__value__):  # the services._fail helper's whole key set
         assert f"component.{DOMAIN}.exceptions.{key}.message" in translations
     for holder in ("visualisation", "logic"):
         assert "{reason}" in translations[f"component.{DOMAIN}.exceptions.control_locked_by_{holder}.message"]

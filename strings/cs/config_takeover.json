@@ -1,0 +1,49 @@
+{
+  "config": {
+    "abort": {
+      "legacy_entry_loaded_elsewhere": "Tato stará konfigurace Loxone je již evidována jako převzatá jinou položkou Loxone Miniserver. Nic se nezměnilo.",
+      "legacy_entry_missing": "Neexistuje žádná stará konfigurace Loxone k převzetí: byla odstraněna, zatímco tento průvodce byl otevřen, nebo požadavec neuvedl žádnou uloženou. Nic se nezměnilo.",
+      "takeover_merged": "Převzetí bylo zaznamenáno na položce Loxone Miniserver, která tento Miniserver již vlastní, a Home Assistant byl požádán o znovu načtení této položky; stará konfigurace byla zakázána, ne odstraněna. Nebyla vytvořena druhá položka."
+    },
+    "error": {
+      "different_miniserver": "{host} odpověděl jako jiný Miniserver, než pro který byla stará konfigurace. Opravte adresu nebo zvolte jinou konfiguraci; nic se nepřevzalo.",
+      "password_required": "Změnili jste adresu, zadejte heslo znovu: heslo uložené ve staré konfiguraci se nikdy neposílá na vámi zadanou adresu."
+    },
+    "step": {
+      "takeover_confirm": {
+        "description": "Home Assistant se přihlásil k {host} s uloženými přihlašovacími údaji, aby je potvrdil, a nyní vytvoří novou položku Loxone Miniserver. Stará konfigurace ({variant}) je zakázána, ne odstraněna; jejích {entities} entit na {devices} zařízeních zůstává mezitím registrováno. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (nasucho): {findings}.",
+        "title": "Převzít {title}"
+      },
+      "takeover_credentials": {
+        "data": {
+          "host": "Hostitel",
+          "password": "Heslo",
+          "port": "Port",
+          "username": "Uživatelské jméno"
+        },
+        "data_description": {
+          "host": "Zobrazeno pouze když byl Miniserver nedostupný: adresa, kterou má nová položka použít.",
+          "password": "Heslo tohoto uživatele Miniserveru. Ponechte prázdné, abyste zachovali dosud používané heslo: to, co uložila stará konfigurace, pokud jste je v tomto průvodci nenahradili. Po změně adresy musí být zadáno znovu - uložené heslo se nikdy neposílá na vámi zadanou adresu.",
+          "port": "Zobrazeno pouze když byl Miniserver nedostupný: port, který má nová položka použít.",
+          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo."
+        },
+        "description": "Home Assistant nemohl použít nastavení, která stará konfigurace ({title}) uložila pro {host}: tuto adresu nebylo možné dosáhnout, nebo Miniserver odmítl přihlášení - chyba výše říká které. Potvrďte nebo opravte hodnoty níže. Pole hesla je prázdné a nikdy nezobrazuje uložené heslo; ponechání prázdného pole zachovává dosud používané heslo, ale po změně adresy musí být heslo zadáno znovu.",
+        "title": "Zkontrolovat přihlašovací údaje"
+      },
+      "takeover_merge": {
+        "description": "Položka Loxone Miniserver pro tento Miniserver již existuje: {entry_title}. Pokračováním nevzniká druhá položka: zaznamená toto převzetí na této položce, zakáže starou konfiguraci ({variant} na {host}, {entities} entit na {devices} zařízeních), aniž by ji odstranila, a znovu načte položku. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (nasucho): {findings}.",
+        "title": "Sloučit do stávající položky"
+      },
+      "takeover_select": {
+        "data": {
+          "legacy_entry": "Stávající konfigurace"
+        },
+        "data_description": {
+          "legacy_entry": "Každá volba zobrazí uložený název, adresu a distribuci, která konfiguraci zapsala. Ta, kterou jiná položka již převzala, to říká ve svém popisku: její výběr ukončí tento průvodce bez změn."
+        },
+        "description": "Zvolte stávající konfiguraci Loxone k převzetí. Home Assistant čte adresu, uživatelské jméno a heslo uložené starou integrací; nikdy nekopíruje starý token relace.",
+        "title": "Převzít stávající konfiguraci Loxone"
+      }
+    }
+  }
+}

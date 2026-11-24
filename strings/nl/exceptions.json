@@ -1,1 +1,22 @@
-{}
+{
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Kon geen verbinding maken met de Miniserver. Home Assistant blijft op de achtergrond proberen."
+    },
+    "firmware_unsupported": {
+      "message": "De Miniserver draait firmware ouder dan 10.2, die deze integratie niet ondersteunt. Werk de Miniserver bij met Loxone Config en herlaad de integratie."
+    },
+    "invalid_auth": {
+      "message": "De Miniserver weigerde de gebruikersnaam of het wachtwoord. Voer de aanmeldgegevens opnieuw in om verbinding te maken."
+    },
+    "unknown_entry_version": {
+      "message": "Deze Miniserver-instelling is opgeslagen door een nieuwere versie van de integratie (instellingversie {version}). Werk de integratie bij, of verwijder de Miniserver en voeg hem opnieuw toe."
+    },
+    "user_blocked": {
+      "message": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en voer de aanmeldgegevens opnieuw in."
+    },
+    "user_disabled": {
+      "message": "De Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en voer de aanmeldgegevens opnieuw in."
+    }
+  }
+}

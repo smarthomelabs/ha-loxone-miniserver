@@ -1,1 +1,84 @@
-{}
+{
+  "entity": {
+    "sensor": {
+      "auth_errors": {
+        "name": "Authenticatiefouten"
+      },
+      "boot_area_errors": {
+        "name": "Fouten in startgebied"
+      },
+      "carrier_errors": {
+        "name": "Carrier-fouten"
+      },
+      "crashed_pico_c": {
+        "name": "Gecrashte PicoC"
+      },
+      "filesystem_errors": {
+        "name": "Bestandssysteemfouten"
+      },
+      "lan": {
+        "name": "LAN"
+      },
+      "last_time_changed": {
+        "name": "Laatste tijdwijziging"
+      },
+      "link": {
+        "name": "Verbinding"
+      },
+      "mail_errors": {
+        "name": "E-mailfouten"
+      },
+      "max_heap": {
+        "name": "Maximale heap"
+      },
+      "missing_file_errors": {
+        "name": "Fouten ontbrekend bestand"
+      },
+      "ntp_errors": {
+        "name": "NTP-fouten"
+      },
+      "protocol_errors": {
+        "name": "Protocolfouten"
+      },
+      "rd_perf": {
+        "name": "Leesbuffer"
+      },
+      "reboot_reason": {
+        "name": "Herstartreden"
+      },
+      "resolv_errors": {
+        "name": "Fouten in DNS-Resolver"
+      },
+      "sd_errors": {
+        "name": "sd-fouten"
+      },
+      "sd_locks": {
+        "name": "sd-vergrendelingen"
+      },
+      "sd_usage": {
+        "name": "Gebruik sd-kaart"
+      },
+      "sia_errors": {
+        "name": "SIA-fouten"
+      },
+      "socket_errors": {
+        "name": "Socketfouten"
+      },
+      "suspicious": {
+        "name": "Verdachte events"
+      },
+      "too_less_memory_errors": {
+        "name": "Fouten te weinig geheugen"
+      },
+      "watchdog_warnings": {
+        "name": "Watchdog-waarschuwingen"
+      },
+      "weather_errors": {
+        "name": "Weerfouten"
+      },
+      "wr_perf": {
+        "name": "Schrijfbuffer"
+      }
+    }
+  }
+}

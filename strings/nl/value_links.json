@@ -1,1 +1,61 @@
-{}
+{
+  "config": {
+    "config_subentries": {
+      "value_link": {
+        "abort": {
+          "value_link_no_targets": "Deze Miniserver heeft geen virtuele ingang waarin een koppeling zou kunnen schrijven. Voeg er een toe in Loxone Config - een virtuele ingang weergegeven als schuifregelaar, schakelaar, drukknop, tekstinvoer of tuimelschakelaar - en begin opnieuw.",
+          "value_link_target_unavailable": "Die ingang kan niet meer gekoppeld worden: ze heeft de gemelde structuur verlaten, of logica of het project vergrendelt haar of maakt haar alleen-lezen. Kies opnieuw een ingang."
+        },
+        "entry_type": "Waardekoppeling",
+        "initiate_flow": {
+          "user": "Waardekoppeling toevoegen"
+        },
+        "step": {
+          "target": {
+            "data": {
+              "target_uuid": "Loxone-ingang"
+            },
+            "data_description": {
+              "target_uuid": "De virtuele ingang die de waarde ontvangt. Haar ruimte wordt naast haar naam getoond, en niets in je Loxone-programma wordt door deze koppeling gewijzigd."
+            },
+            "description": "Hier verschijnen alleen ingangen waarop je Loxone-programma een waarde kan ontvangen, en alleen die de Miniserver je laat schrijven: een aansturing die alleen-lezen of door logica vergrendeld is, wordt niet aangeboden.",
+            "title": "Kies de Loxone-ingang"
+          },
+          "transform": {
+            "data": {
+              "min_interval": "Minimaal interval",
+              "offset": "Verschuiving",
+              "scale": "Schaal"
+            },
+            "data_description": {
+              "min_interval": "De kortste tijd tussen twee zendingen van deze koppeling. Wijzigingen die binnen die tijd aankomen worden tegengehouden, en alleen de laatste wordt gestuurd.",
+              "offset": "Opgeteld na het schalen, bijvoorbeeld 32 voor de Fahrenheit-verschuiving.",
+              "scale": "Eerst vermenigvuldigd met de bronwaarde, bijvoorbeeld 1,8 om graden Celsius in graden Fahrenheit om te zetten. Laat op 1 om het getal onveranderd te sturen."
+            },
+            "description": "De waarde wordt voorbereid voor die ingang: een getal wordt geschaald en verschoven en blijft dan binnen het bereik en de stap van de ingang; een booleaan wordt aan of uit, en een drukknop krijgt een impuls wanneer de waarde op aan gaat; tekst wordt ingekort tot de lengte die de ingang toestaat.",
+            "title": "Pas de waarde aan"
+          },
+          "user": {
+            "data": {
+              "source_attribute": "Attribuut",
+              "source_entity": "Bronentiteit"
+            },
+            "data_description": {
+              "source_attribute": "Optioneel attribuut van die entiteit dat in plaats van haar toestand wordt gestuurd. Laat leeg om de toestand te sturen.",
+              "source_entity": "Elke entiteit van Home Assistant: een sensor, een numerieke of booleaanse helper, een weerentiteit. De integratie maakt de bron niet, ze leest haar alleen."
+            },
+            "description": "Kies de Home Assistant-entiteit waarvan de waarde naar de Miniserver gaat. Ze wordt gestuurd als ze verandert; een waarde die zich herhaalt wordt niet opnieuw gestuurd, en een onbekende of onbeschikbare bron wordt nooit gestuurd.",
+            "title": "Kies de waarde om te sturen"
+          }
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "value_link": {
+        "name": "Waardekoppeling"
+      }
+    }
+  }
+}
