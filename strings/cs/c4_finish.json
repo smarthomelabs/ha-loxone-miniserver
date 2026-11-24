@@ -2,12 +2,12 @@
   "issues": {
     "takeover_rollback": {
       "title": "Stará položka Loxone stále existuje: převzetí lze vrátit",
-      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Upravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
+      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Opravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "Vrátit převzetí",
-            "description": "Tento krok přesune {entity_count} entit a {device_count} zařízení zpět pod starou položku Loxone, znovu povolí tuto položku a odstraní tuto – pokud tato položka existovala už před převzetím (sloučené převzetí): ta zůstává a pokračuje bez přesunutých záznamů. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná. Automacie a skripty, které jste od převzetí zaměřili na loxone_miniserver, přestanou fungovat; staré názvy loxone je obslouží znovu. Vaše vlastní změny nových entit od převzetí budou ztraceny. Zvolte Odeslat, aby se krok provedl, nebo Zrušit, aby vše zůstalo jak je."
+            "description": "Tento krok přesune {entity_count} entit a {device_count} zařízení zpět pod starou položku Loxone, znovu povolí tuto položku a odstraní tuto – ledaže tato položka existovala už před převzetím (sloučené převzetí): ta zůstává a pokračuje bez přesunutých záznamů. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná. Automatizace a skripty, které jste od převzetí zaměřili na loxone_miniserver, přestanou fungovat; staré názvy loxone je obslouží znovu. Vaše vlastní změny nových entit od převzetí budou ztraceny. Zvolte Odeslat, aby se krok provedl, nebo Zrušit, aby vše zůstalo jak je."
           }
         },
         "abort": {
@@ -15,7 +15,7 @@
           "legacy_not_found": "Stará položka Loxone již neexistuje. Záloha Home Assistantu je od té chvíle jedinou cestou zpět.",
           "legacy_code_missing": "Stará integrace Loxone již není nainstalována, návrat by ponechal přesunuté entity bez obsluhy. Nejdřív ji nainstalujte znovu, nebo starou položku odeberte a převzetí raději dokončete.",
           "snapshot_missing": "Snímek pořízený před převzetím zmizel, návrat by tedy nevěděl, co má obnovit.",
-          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Upravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Důvod najděte v protokolu Home Assistantu."
+          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Důvod najděte v protokolu Home Assistantu."
         }
       }
     },
@@ -50,7 +50,7 @@
     },
     "duplicate_uuid_across_miniservers": {
       "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka",
-      "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Minisery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte."
+      "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Miniservery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte."
     }
   }
 }

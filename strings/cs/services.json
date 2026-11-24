@@ -38,7 +38,7 @@
       "name": "Zapnout automatizaci slunce"
     },
     "quick_shade": {
-      "description": "Pohýbe žaluziemi jednou do stínící polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, to nedokáže, se odmítne chybovou hláškou uvedoucí proč; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
+      "description": "Pohýbe žaluziemi jednou do stínící polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, který to nedokáže, se odmítne chybovou hláškou uvedoucí proč; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
       "name": "Rychlý stín"
     },
     "send_command": {

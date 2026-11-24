@@ -599,10 +599,10 @@
         }
       },
       "override_end": {
-        "name": "Konec přesazení"
+        "name": "Konec přepsání"
       },
       "override_reason": {
-        "name": "Důvod přesazení",
+        "name": "Důvod přepsání",
         "state": {
           "comfort_override": "Přesazení komfortu",
           "cooling_forbidden": "Chlazení zakázáno",
@@ -842,7 +842,7 @@
       "message": "Nelze se připojit k Miniserveru. Home Assistant se na pozadí neustále zkouší znovu."
     },
     "code_required": {
-      "message": "Tento alarm je zabezpečen vizualizačním heslem. Zadejte kód pro ozbrojení nebo odzbrojení."
+      "message": "Tento alarm je zabezpečen vizualizačním heslem. Zadejte kód pro zabezpečení nebo odbezpečení."
     },
     "command_argument_invalid": {
       "message": "Miniserver nemůže tuto hodnotu pro prvek přijmout. Zkontrolujte hodnotu a zkuste to znovu."
@@ -962,10 +962,10 @@
       "message": "{uuid} není prvek zvoleného Miniserveru, takže není jasné, kam by příkaz šel. Nic se neposlalo."
     },
     "ventilation_mode_not_listed": {
-      "message": "Ventilace hlásí režim proudění {mode}, který není ani jedním z jejích nastavených režimů. Nic se neposlalo: přesazení rychlosti musí zachovat aktuální režim proudění."
+      "message": "Ventilace hlásí režim proudění {mode}, který není ani jedním z jejích nastavených režimů. Nic se neposlalo: přepsání rychlosti musí zachovat aktuální režim proudění."
     },
     "ventilation_mode_unknown": {
-      "message": "Ventilace zatím neoznámila svůj aktuální režim proudění. Nic se neposlalo: přesazení rychlosti musí zachovat aktuální režim proudění, zkuste to tedy znovu, až bude režim znám."
+      "message": "Ventilace zatím neoznámila svůj aktuální režim proudění. Nic se neposlalo: přepsání rychlosti musí zachovat aktuální režim proudění, zkuste to tedy znovu, až bude režim znám."
     },
     "ventilation_profile_incomplete": {
       "message": "Ventilační profil „{profile}“ nemá ve svých nastaveních Loxone Config použitelné „{detail}“, nelze jej tedy z Home Assistant spustit. Nic se neposlalo."
@@ -980,7 +980,7 @@
       "title": "HTTPS certifikát Miniserveru vypršel ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
-      "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Minisery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte.",
+      "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Miniservery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte.",
       "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka"
     },
     "event_slots_exhausted": {
@@ -1089,18 +1089,18 @@
       "title": "Zkontrolovat převzatou konfiguraci Loxone"
     },
     "takeover_rollback": {
-      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Upravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
+      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Opravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "Stará integrace Loxone již není nainstalována, návrat by ponechal přesunuté entity bez obsluhy. Nejdřív ji nainstalujte znovu, nebo starou položku odeberte a převzetí raději dokončete.",
           "legacy_not_found": "Stará položka Loxone již neexistuje. Záloha Home Assistantu je od té chvíle jedinou cestou zpět.",
           "not_available": "Tato náprava se již nevztahuje: převzetí není ve stavu, ve kterém lze návrat provést.",
-          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Upravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Důvod najděte v protokolu Home Assistantu.",
+          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Důvod najděte v protokolu Home Assistantu.",
           "snapshot_missing": "Snímek pořízený před převzetím zmizel, návrat by tedy nevěděl, co má obnovit."
         },
         "step": {
           "confirm": {
-            "description": "Tento krok přesune {entity_count} entit a {device_count} zařízení zpět pod starou položku Loxone, znovu povolí tuto položku a odstraní tuto – pokud tato položka existovala už před převzetím (sloučené převzetí): ta zůstává a pokračuje bez přesunutých záznamů. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná. Automacie a skripty, které jste od převzetí zaměřili na loxone_miniserver, přestanou fungovat; staré názvy loxone je obslouží znovu. Vaše vlastní změny nových entit od převzetí budou ztraceny. Zvolte Odeslat, aby se krok provedl, nebo Zrušit, aby vše zůstalo jak je.",
+            "description": "Tento krok přesune {entity_count} entit a {device_count} zařízení zpět pod starou položku Loxone, znovu povolí tuto položku a odstraní tuto – ledaže tato položka existovala už před převzetím (sloučené převzetí): ta zůstává a pokračuje bez přesunutých záznamů. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná. Automatizace a skripty, které jste od převzetí zaměřili na loxone_miniserver, přestanou fungovat; staré názvy loxone je obslouží znovu. Vaše vlastní změny nových entit od převzetí budou ztraceny. Zvolte Odeslat, aby se krok provedl, nebo Zrušit, aby vše zůstalo jak je.",
             "title": "Vrátit převzetí"
           }
         }
@@ -1161,12 +1161,12 @@
         "data": {
           "alarm_code_format": "Formát kódu zabezpečených alarmů",
           "climate_auto_mode": "Provozní režim pro „auto“",
-          "fan_override_duration": "Doba přesazení ventilace",
+          "fan_override_duration": "Doba přepsání ventilace",
           "generate_lightcontroller_subcontrols": "Jedno světlo na každý výstup ovladače světel",
           "generate_scenes": "Scény pro náladové stavy světel"
         },
         "data_description": {
-          "alarm_code_format": "Na co se zabezpečený alarm ptá při ozbrojení nebo odzbrojení: libovolný text, nebo pouze číslice.",
+          "alarm_code_format": "Na co se zabezpečený alarm ptá při zabezpečování nebo odbezpečování: libovolný text, nebo pouze číslice.",
           "climate_auto_mode": "Který automatický provozní režim si místní regulátor zvolí, když jej v Home Assistant nastavíte na „auto“.",
           "fan_override_duration": "Jak dlouho vydrží rychlost ventilace nastavená z Home Assistant, než se ventilace vrátí do automatického režimu, v sekundách.",
           "generate_lightcontroller_subcontrols": "Vytvořit světlo pro každý výstup ovladače světel, navíc k samotnému ovladači.",
@@ -1233,7 +1233,7 @@
       "name": "Zapnout automatizaci slunce"
     },
     "quick_shade": {
-      "description": "Pohýbe žaluziemi jednou do stínící polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, to nedokáže, se odmítne chybovou hláškou uvedoucí proč; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
+      "description": "Pohýbe žaluziemi jednou do stínící polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, který to nedokáže, se odmítne chybovou hláškou uvedoucí proč; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
       "name": "Rychlý stín"
     },
     "send_command": {

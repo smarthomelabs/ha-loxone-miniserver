@@ -93,10 +93,10 @@
         "name": "Venkovní teplota"
       },
       "override_end": {
-        "name": "Konec přesazení"
+        "name": "Konec přepsání"
       },
       "override_reason": {
-        "name": "Důvod přesazení",
+        "name": "Důvod přepsání",
         "state": {
           "comfort_override": "Přesazení komfortu",
           "cooling_forbidden": "Chlazení zakázáno",
