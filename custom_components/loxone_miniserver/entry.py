@@ -58,6 +58,7 @@ from aioloxone import (
 )
 from aioloxone.transport import MiniserverClient
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -80,7 +81,6 @@ from .const import (
 from .const import PLATFORMS as ALL_PLATFORMS
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info, miniserver_url
 from .exceptions import (
-    AuthFailedError,
     AuthFailureKey,
     CannotConnectError,
     FirmwareUnsupportedError,
@@ -185,7 +185,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             # A retry forwards again; platforms left loaded would refuse that.
             await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         if isinstance(err, LoxoneAuthError):
-            raise AuthFailedError(_auth_failure_key(err)) from err
+            key = _auth_failure_key(err)
+            if key == "user_blocked":
+                raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="user_blocked") from err
+            if key == "user_disabled":
+                raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="user_disabled") from err
+            raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth") from err
         if isinstance(err, LoxoneUnsupportedError) and err.reason == FIRMWARE_BELOW_FLOOR:
             # The one repair for a setup failure: the owner fixes it in Loxone
             # Config, and the entry exists in the registry while it is shown
@@ -223,7 +228,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     the rule true for every caller.)
     """
     if entry.version > CONFIG_ENTRY_VERSION:
-        raise UnknownEntryVersionError(entry.version)
+        raise UnknownEntryVersionError(
+            translation_domain=DOMAIN,
+            translation_key="unknown_entry_version",
+            translation_placeholders={"version": str(entry.version)},
+        )
     if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
         hass.config_entries.async_update_entry(entry, minor_version=CONFIG_ENTRY_MINOR_VERSION)
 

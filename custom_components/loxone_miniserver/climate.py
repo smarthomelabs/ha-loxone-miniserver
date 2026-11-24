@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, NoReturn
+from typing import TYPE_CHECKING, Any, Final
 
 from aioloxone import Command
 from aioloxone.controls.climate import (
@@ -383,13 +383,6 @@ def ac_attributes(_control: Control, values: Mapping[str, RawValue]) -> Mapping[
     return attributes
 
 
-def _refuse(key: str, **placeholders: str) -> NoReturn:
-    """Raise a translated refusal: nothing was sent."""
-    if not placeholders:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key=key)
-    raise ServiceValidationError(translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders)
-
-
 def _word(action: str) -> str:
     """Return the command word of an action segment (``setAbsentMinTemperature/1`` -> ``setAbsentMinTemperature``)."""
     return action.split("/", 1)[0]
@@ -440,7 +433,11 @@ class LoxoneClimate(LoxoneEntity, ClimateEntity):
         low, high = self.min_temp, self.max_temp
         for value in temperatures:
             if value is not None and not low <= value <= high:
-                _refuse("temperature_out_of_range", temperature=str(value), min_temp=str(low), max_temp=str(high))
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="temperature_out_of_range",
+                    translation_placeholders={"temperature": str(value), "min_temp": str(low), "max_temp": str(high)},
+                )
 
     async def _send(self, action: str) -> None:
         """Send one action segment through the one command path (``foundation.md`` §4)."""
@@ -566,10 +563,17 @@ class LoxoneRoomControllerV2(LoxoneClimate):
         """
         target = irc_write_mode(hvac_mode, self.entry.options.get(CONF_CLIMATE_AUTO_MODE, DEFAULT_CLIMATE_AUTO_MODE))
         if target is None:
-            _LOGGER.debug("%s: no operating mode is documented for %s; nothing sent", self.entity_id, hvac_mode)
-            _refuse("mode_not_supported", mode=str(hvac_mode))
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="mode_not_supported",
+                translation_placeholders={"mode": str(hvac_mode)},
+            )
         if hvac_mode in (HVACMode.HEAT, HVACMode.COOL) and not IRC_HEAT_COOL_WRITES_VERIFIED:
-            _refuse("heat_cool_write_unverified", mode=str(hvac_mode))
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="heat_cool_write_unverified",
+                translation_placeholders={"mode": str(hvac_mode)},
+            )
         return target
 
     @loxone_command
@@ -589,7 +593,7 @@ class LoxoneRoomControllerV2(LoxoneClimate):
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Send ``override/{id}`` for a timer mode, the library's return for "Schedule" (§1.4)."""
         if preset_mode == PRESET_CUSTOM:
-            _refuse("custom_preset_read_only")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="custom_preset_read_only")
         if preset_mode == PRESET_SCHEDULE:
             await self._send_all(
                 self.control.command_schedule_preset(
@@ -599,7 +603,11 @@ class LoxoneRoomControllerV2(LoxoneClimate):
             return
         mode_id = named_mode_id(self._timer_modes, preset_mode)
         if mode_id is None:
-            _refuse("mode_not_supported", mode=preset_mode)
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="mode_not_supported",
+                translation_placeholders={"mode": preset_mode},
+            )
         await self._send(self.control.override_command(mode_id))
 
     @loxone_command
@@ -661,10 +669,12 @@ class LoxoneRoomControllerV2(LoxoneClimate):
             _word(control.command_eco_plus_max_temperature(0)),
         }
         if words & offsets:
-            _refuse("economy_offset_unverified")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="economy_offset_unverified")
         building = self._active is not None and self._active.mode is ActiveMode.BUILDING_PROTECT
         if words & eco_plus or (building and _word(control.command_comfort_mode_temp(0)) in words):
-            _refuse("building_protection_target_unverified")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="building_protection_target_unverified"
+            )
 
 
 class LoxoneRoomController(LoxoneClimate):
@@ -705,14 +715,18 @@ class LoxoneRoomController(LoxoneClimate):
     def _require_verified(self) -> None:
         """Refuse every write until ``F#4`` passes: the spec ships this family read-only (§2)."""
         if not LEGACY_ROOM_CONTROLLER_VERIFIED:
-            _refuse("legacy_room_controller_unverified")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="legacy_room_controller_unverified")
 
     @loxone_command
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """``service/1`` for off; otherwise ``service/0`` when it was off, then ``mode/{0,3,4}`` (§2)."""
         self._require_verified()
         if hvac_mode not in self.hvac_modes:
-            _refuse("mode_not_supported", mode=str(hvac_mode))
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="mode_not_supported",
+                translation_placeholders={"mode": str(hvac_mode)},
+            )
         if hvac_mode is HVACMode.OFF:
             await self._send(self.control.command_service(IRoomController.SERVICE_OFF))
             return
@@ -745,7 +759,7 @@ class LoxoneRoomController(LoxoneClimate):
             values.get("mode"), values.get("currHeatTempIx"), values.get("currCoolTempIx")
         )
         if index is None:
-            _refuse("legacy_target_index_unknown")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="legacy_target_index_unknown")
         await self._send(self.control.command_set_temperature(index, target))
 
 
@@ -908,7 +922,11 @@ class LoxoneAcControl(LoxoneClimate):
             return
         mode = ac_mode_code(hvac_mode)
         if mode is None or hvac_mode not in self.hvac_modes:
-            _refuse("mode_not_supported", mode=str(hvac_mode))
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="mode_not_supported",
+                translation_placeholders={"mode": str(hvac_mode)},
+            )
         await self._send_all((self.control.command_on(), self.control.command_set_mode(mode)))
 
     async def async_turn_on(self) -> None:
@@ -943,7 +961,11 @@ class LoxoneAcControl(LoxoneClimate):
         """Return the id of a published name; a name the list does not carry is refused."""
         identifier = named_mode_id(self._lists[name], entry)
         if identifier is None:
-            _refuse("mode_not_supported", mode=entry)
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="mode_not_supported",
+                translation_placeholders={"mode": entry},
+            )
         return identifier
 
 

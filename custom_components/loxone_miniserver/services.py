@@ -48,7 +48,7 @@ from __future__ import annotations
 import math
 import re
 import urllib.parse
-from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import probatio
 from aioloxone import (
@@ -226,20 +226,11 @@ def validate_command_value(value: str) -> str:
     if not malformed:
         malformed = not all(_argument_is_well_formed(argument) for argument in value.split("/")[1:])
     if malformed:
-        _refuse("command_value_invalid")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="command_value_invalid")
     return value
 
 
 # ------------------------------------------------------------------- error translation
-
-
-def _refuse(key: str, **placeholders: str) -> NoReturn:
-    """Raise a translated ``ServiceValidationError`` for ``key`` (2026.11 rule: always translated)."""
-    raise ServiceValidationError(
-        translation_domain=DOMAIN,
-        translation_key=key,
-        translation_placeholders=placeholders or None,
-    )
 
 
 def _fail(key: str) -> HomeAssistantError:
@@ -262,12 +253,12 @@ def _translate_service_error(err: LoxoneError) -> HomeAssistantError:
     """
     if isinstance(err, LoxoneLockedError):
         if err.reason == "jLocked":
-            _refuse("control_locked")
-        _refuse("control_read_only")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="control_locked")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="control_read_only")
     if isinstance(err, LoxoneSecuredCodeError):
         return _fail("secured_command_invalid_code")
     if isinstance(err, LoxoneUnsupportedError) and err.reason == "secured-control":
-        _refuse("secured_code_required")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="secured_code_required")
     if isinstance(err, LoxoneTimeoutError):
         return _fail("command_timeout")
     if isinstance(err, LoxoneConnectionError):
@@ -287,7 +278,7 @@ def _loaded_entry(hass: HomeAssistant, entry_id: str) -> LoxoneConfigEntry:
     """
     entry = hass.config_entries.async_get_entry(entry_id)
     if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED:
-        _refuse("entry_not_loaded")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="entry_not_loaded")
     return cast("LoxoneConfigEntry", entry)
 
 
@@ -333,25 +324,41 @@ def _resolve_target(hass: HomeAssistant, call: ServiceCall) -> tuple[LoxoneConfi
         if FIELD_UUID in call.data:
             control = _control_by_uuid(entry, call.data[FIELD_UUID])
             if control is None:
-                _refuse("uuid_not_in_structure", uuid=call.data[FIELD_UUID])
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="uuid_not_in_structure",
+                    translation_placeholders={"uuid": call.data[FIELD_UUID]},
+                )
             return entry, control.uuid_action
         # A device or entity target names its own entry; the caller may pin it
         # here, so the same entry has to come back out of the registries.
         resolved_entry, command_uuid = _resolve_registry_target(hass, call)
         if resolved_entry.entry_id != entry.entry_id:
-            _refuse("device_not_loxone", device_id=_registry_target(call))
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="device_not_loxone",
+                translation_placeholders={"device_id": _registry_target(call)},
+            )
         return resolved_entry, command_uuid
     if FIELD_UUID in call.data:
         uuid = call.data[FIELD_UUID]
         candidates = _loaded_entries(hass)
         if not candidates:
             # No Miniserver is reachable at all: say so, do not call it a missing uuid.
-            _refuse("entry_not_loaded")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="entry_not_loaded")
         hits = [(entry, control) for entry in candidates if (control := _control_by_uuid(entry, uuid)) is not None]
         if not hits:
-            _refuse("uuid_not_in_structure", uuid=uuid)
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="uuid_not_in_structure",
+                translation_placeholders={"uuid": uuid},
+            )
         if len(hits) > 1:
-            _refuse("ambiguous_target", uuid=uuid)
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="ambiguous_target",
+                translation_placeholders={"uuid": uuid},
+            )
         entry, control = hits[0]
         return entry, control.uuid_action
     return _resolve_registry_target(hass, call)
@@ -362,9 +369,14 @@ def _registry_target(call: ServiceCall) -> str:
     for field in (ATTR_ENTITY_ID, ATTR_DEVICE_ID, FIELD_DEVICE):
         if (value := call.data.get(field)) is not None:
             if isinstance(value, list):  # two or more ids: several controls, never a first-one-wins
-                _refuse("one_target_only")
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="one_target_only")
             return str(value)
-    _refuse("device_not_loxone", device_id="")  # unreachable: the schema requires exactly one target
+    # unreachable: the schema requires exactly one target
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="device_not_loxone",
+        translation_placeholders={"device_id": ""},
+    )
 
 
 def _resolve_registry_target(hass: HomeAssistant, call: ServiceCall) -> tuple[LoxoneConfigEntry, str]:
@@ -382,20 +394,36 @@ def _resolve_registry_target(hass: HomeAssistant, call: ServiceCall) -> tuple[Lo
     entity_entry = er.async_get(hass).async_get(raw)
     if entity_entry is not None:
         if entity_entry.device_id is None:
-            _refuse("device_not_loxone", device_id=raw)
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="device_not_loxone",
+                translation_placeholders={"device_id": raw},
+            )
         device_id: str | None = entity_entry.device_id
     else:
         device_id = raw
     device = dr.async_get(hass).async_get(device_id) if device_id is not None else None
     if device is None:
-        _refuse("device_not_loxone", device_id=raw)
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="device_not_loxone",
+            translation_placeholders={"device_id": raw},
+        )
     identifier = next((value for domain, value in device.identifiers if domain == DOMAIN), None)
     if identifier is None:
-        _refuse("device_not_loxone", device_id=raw)
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="device_not_loxone",
+            translation_placeholders={"device_id": raw},
+        )
     entry = _loaded_entry(hass, device.config_entry_id)
     control = _control_by_uuid(entry, identifier)
     if control is None:
-        _refuse("uuid_not_in_structure", uuid=raw)
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="uuid_not_in_structure",
+            translation_placeholders={"uuid": raw},
+        )
     return entry, control.uuid_action
 
 
