@@ -42,6 +42,10 @@ checks on real Miniservers.
 
 ## Development
 
+User documentation: **[docs/integration.md](docs/integration.md)**. The user
+pages also build as a MkDocs Material site (`uvx --with 'mkdocs<2' --with
+'mkdocs-material~=9.2' mkdocs build --strict`); hosting on GitHub Pages is a
+later owner step — until it exists the site URL is not linked anywhere.
 See [`docs/development.md`](docs/development.md) for setup, tests and the
 CI matrix, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the ground rules.
 Licensed under Apache-2.0 (see `LICENSE` and `NOTICE`).
