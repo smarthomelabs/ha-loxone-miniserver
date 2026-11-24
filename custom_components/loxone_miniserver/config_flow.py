@@ -98,6 +98,8 @@ if TYPE_CHECKING:
     from aioloxone.transport import AuthFailureLedger
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
+    from .runtime import LoxoneConfigEntry
+
 _LOGGER = logging.getLogger(__name__)
 
 #: The port the DHCP step probes: a DHCP advertisement carries an address, not
@@ -203,7 +205,7 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     @override
-    def async_get_options_flow(config_entry: ConfigEntry) -> LoxoneOptionsFlow:
+    def async_get_options_flow(config_entry: LoxoneConfigEntry) -> LoxoneOptionsFlow:
         """Return the options flow (``options_flow.py``)."""
         return LoxoneOptionsFlow()
 
