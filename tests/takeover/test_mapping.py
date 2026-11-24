@@ -307,7 +307,7 @@ async def test_every_frozen_record_continues_exactly_once(
     assert notifications is not None
     assert not notifications.endswith("_2")
 
-    await _assert_states_answer_and_scenes(hass, seeded)
+    await _assert_states_answer_and_scenes(hass, seeded, {claim.split(": ", 1)[0] for claim in expected})
     _assert_contract_claims(hass, registry)
 
     # the devices moved with their owners too: every legacy device is on the new entry
@@ -320,15 +320,27 @@ async def test_every_frozen_record_continues_exactly_once(
     await flush_registry_cleanup(hass)  # drain the cleanup debouncer the move armed
 
 
-def _assert_states_answer(hass: HomeAssistant, seeded: set[tuple[str, str, str, Any, str]]) -> None:
-    """Every enabled seeded record answers with a state (scenes wait for their mood states below)."""
+def _assert_states_answer(
+    hass: HomeAssistant, seeded: set[tuple[str, str, str, Any, str]], not_continued: set[str]
+) -> None:
+    """Every enabled seeded record answers with a state (scenes wait for their mood states below).
+
+    A record the plan continues must answer from a LOADED entity: a `restored`
+    placeholder — core's stand-in when the platform never added the entity back —
+    is a failure, not a state.
+    """
     for entity_id, _domain, _uid, disabled, _seeded_id in seeded:
         if disabled is None and entity_id.split(".")[0] != "scene":
-            assert hass.states.get(entity_id) is not None, entity_id
+            state = hass.states.get(entity_id)
+            assert state is not None, entity_id
+            if entity_id not in not_continued:
+                assert not state.attributes.get("restored"), f"{entity_id} is a restored placeholder, no entity loaded"
 
 
-async def _assert_states_answer_and_scenes(hass: HomeAssistant, seeded: set[tuple[str, str, str, Any, str]]) -> None:
-    _assert_states_answer(hass, seeded)
+async def _assert_states_answer_and_scenes(
+    hass: HomeAssistant, seeded: set[tuple[str, str, str, Any, str]], not_continued: set[str]
+) -> None:
+    _assert_states_answer(hass, seeded, not_continued)
     # scenes answer once the mood states have arrived (the platform's own timing)
     await wait_until(lambda: all(hass.states.get(scene) is not None for scene in MOOD_SCENES))
 
