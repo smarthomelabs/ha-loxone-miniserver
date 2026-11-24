@@ -901,35 +901,42 @@ def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Findin
 
 
 def _live_not_moved_lines(hass: HomeAssistant, record: Mapping[str, Any]) -> list[str]:
-    """Return the refusal lines still standing, plus the stored collisions untouched.
+    """Return the refusal lines still standing, plus the stored collisions while the legacy entry stands.
 
     The refusal list (``TAKEOVER_KEY_NOT_MOVED``) is written once by the
     adoption and never retried (WP-C.3 review r2, finding 4), so without this
     the review could never close: its own text tells the owner to remove the
     legacy entry, which deletes exactly those records, yet the stored list kept
     naming them, C.5 kept the review open and with it the K-17 cleanup gate
-    (WP-C.4 review r2, finding M5, probe P11). Two prunings of the refusal
-    list only, both read from current registry state; the stored record is not
-    rewritten (this is the review's view, rebuilt fresh like the scan list
-    above it):
+    (WP-C.4 review r2, finding M5, probe P11). Two prunings only, both read
+    from current registry state; the stored record is not rewritten (this is
+    the review's view, rebuilt fresh like the scan list above it):
 
-    * the legacy entry is gone → every refusal is gone with it (core deletes
-      what is still linked when an entry leaves);
+    * the legacy entry is gone → every line is gone with it: core deletes what
+      is still linked when an entry leaves, and the collisions' question -
+      keep the old entry, or lose the fresh record it was settled against -
+      died with it. The review's own text promises it "closes itself once
+      every list on it runs empty", and owner decision Q2 offers the finish
+      card only over a closed review: kept past the entry they refer to, the
+      stored collisions could never be cleared and the takeover could never
+      close its review (WP-C.9 review, scanner note);
     * otherwise a refusal names an entity id (before the first ``": "``, the
       entity lines) or, for a device, the legacy identifier value the adoption
       stored (``adopt._device_label``): it stands while that record still
       lives under the legacy entry and drops once it is removed or moved off
       it.
 
-    Collisions (``TAKEOVER_KEY_COLLISIONS``) are history - a fresh record the
-    adoption removed, with nothing still linked to the legacy entry - so the
-    adoption's own list is passed through unchanged (C.5 owns that gate).
+    Collisions (``TAKEOVER_KEY_COLLISIONS``) are history - the fresh record
+    was removed by the adoption itself, so no registry check can find it and
+    prune a line this way - while the legacy entry stands the removal is what
+    the review tells the owner about and keeps the review open (C.5 owns that
+    gate); once the entry is gone the line goes with it, as above.
     """
     legacy_id = record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
     legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
     collisions = [item for item in record.get(TAKEOVER_KEY_COLLISIONS, ()) if isinstance(item, str)]
     if legacy is None:
-        return collisions
+        return []
     ent_reg = er.async_get(hass)
     live_devices = {
         value

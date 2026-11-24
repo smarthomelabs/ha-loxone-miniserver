@@ -23,6 +23,7 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.stale import takeover_review_open
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_GROUPS,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
@@ -50,7 +51,7 @@ from freezegun import freeze_time
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config as conf_util
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -58,7 +59,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
-from tests.takeover.customise import YAML_ENTITY_ID
+from tests.takeover.customise import UUID_DIMMER1, YAML_ENTITY_ID
 from tests.takeover.test_adopt import (  # noqa: F401 - the fake-config override is a fixture this file needs
     V5_NOT_CONTINUED,
     _confirm_takeover,
@@ -1315,6 +1316,59 @@ async def test_refusals_leave_the_review_when_the_owner_removes_the_legacy_entry
     await hass.async_block_till_done()
 
     assert (_review(hass, entry).translation_placeholders or {})["not_moved"] == "none"  # lines die with records
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert result["type"] == "form"
+    result = await process_repair_fix_flow(client, result["flow_id"], {})  # Submit - impossible before the fix
+    assert result["type"] == "create_entry"
+    assert key not in ir.async_get(hass).issues
+    assert not takeover_review_open(hass, cast("LoxoneConfigEntry", entry))  # the cleanup gate opens
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_entry(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    hass_client: Any,
+) -> None:
+    """C.9 review: a takeover that hit a collision can still close its review once the old entry is gone.
+
+    The record a collision names is gone since the adoption itself - a fresh
+    duplicate the adoption removed - so no registry check can prune it and the
+    stored list stood forever: the review never closed and owner decision Q2
+    never offered the finish card, not even after the owner removed the legacy
+    entry the line refers to. The line stands while that entry does (the
+    rollback choice the review points at is still live) and dies with it, so
+    the review's own promise - it closes once every list on it runs empty -
+    holds for a collision too.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    fresh = er.async_get(hass).async_get_or_create(
+        Platform.LIGHT,
+        DOMAIN,
+        UUID_DIMMER1,
+        config_entry=entry,
+        suggested_object_id="fresh_dimmer",
+        original_name="Fresh Dimmer",
+    )
+    await _load(hass, entry)
+    await flush_registry_cleanup(hass)
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert _takeover_data(entry)[TAKEOVER_KEY_COLLISIONS]  # the adoption settled the fresh duplicate (§4)
+    assert fresh.entity_id in (_review(hass, entry).translation_placeholders or {})["not_moved"]
+    assert takeover_review_open(hass, cast("LoxoneConfigEntry", entry))  # while the old entry stands
+
+    await hass.config_entries.async_remove("legacy-v5")  # the owner follows the review's own advice
+    await flush_registry_cleanup(hass)
+    await hass.config_entries.async_reload(entry.entry_id)  # the rebuild sees the emptied house
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+
+    assert (_review(hass, entry).translation_placeholders or {})["not_moved"] == "none"  # lines die with the entry
     assert await async_setup_component(hass, "repairs", {})
     client = await hass_client()
     result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
