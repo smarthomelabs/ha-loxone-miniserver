@@ -983,27 +983,39 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   than English text on a German card. All three languages are offered for
   native-speaker review.
 - The takeover's attribute promise, frozen as a contract (WP-B.30,
-  developer-facing). Every entity this integration builds is checked against
-  a contract table — domain, entity id, unique id, name shape, the
-  disabled-by-default state, and the unit, device class, state class and
-  display precision the recorder keys statistics on — generated from
-  `storage-layout.md` §3a, the same oracle the takeover trusts. The energy
-  rows of the earlier partial file are folded into it. A unit or state class
-  that drifts is now a red test in this repository, never a "units changed"
-  surprise in an owner's statistics after a takeover.
+  developer-facing). Every entity this integration builds carries a
+  contract row — domain, entity id, unique id, name shape and
+  disabled-by-default state from the frozen identity list, plus the
+  unit, device class, state class, display precision, entity category
+  and default-on state claimed for it by `storage-layout.md` §3a, the
+  same oracle the takeover trusts; the energy rows of the earlier
+  partial file are folded into it. The claims carry the table's own
+  evidence tags: 39 of the 136 rows hold at least one claim that
+  rejects on drift (5 of those also carry an inferred field that only
+  warns), 27 hold only inferred [I] claims, which warn until
+  `LC-I.F7-2` records what an installed registry really holds (the
+  dump outranks the table — that is §3a's own rule), and 70 claim
+  nothing because their §3a row has no attribute columns. A claimed
+  unit, class or state class that drifts is a red test in this
+  repository, never a "units changed" surprise in an owner's
+  statistics after a takeover.
 
 ### Changed
 
-- The release gate tightened refusals and recovery (WP-B.30, developer-facing).
-  Every setup and service refusal now carries its translation key at the raise
-  site, so no error path can surface an untranslated or dynamic key. The
+- The release gate pinned refusals and recovery (WP-B.30, developer-facing).
+  Every setup and service refusal carries its translation key at the raise
+  site — the AST rule watches raises that name an exception class, and the
+  two helpers that take the key as an argument are typed to a `Literal`
+  key set whose every member a test demands from the exception catalog,
+  so no error path can surface an untranslated or dynamic key. The
   takeover's finish and rollback dialogs re-check phase, legacy entry and
-  snapshot when submitted, not only when opened, and the intercom camera drops
-  a video reply whose login session was replaced mid-flight and serves no half
-  image, no flooded stream and no credential-bearing request to an unresolved
-  address. Coverage stands above 95 % in every module (100 % for the flows and
-  diagnostics), and every new guard test was proven to fail against the defect
-  it guards.
+  snapshot when submitted, not only when opened, and the intercom camera
+  drops a video reply whose login session was replaced mid-flight and
+  serves no half image, no flooded stream and no credential-bearing
+  request to an unresolved address; both behaviours predate this release,
+  and what WP-B.30 adds is the guard tests that hold them, each proven to
+  fail against the defect it guards. Coverage stands above 95 % in every
+  module (100 % for the flows and diagnostics).
 - The package names its place in the catalog (WP-B.30): the manifest carries
   the integration categories `hubs_protocols.building_automation` first and
   `hubs_protocols.smart_home_hubs` second, the pair the spec's owner decision

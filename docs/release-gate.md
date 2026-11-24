@@ -73,27 +73,94 @@ were dead code, and `resolved_stream_url` now takes the parse's `None`
 
 ## 4. Quality-scale judgment lines (Goal 5)
 
-What a human still has to believe after the machine is green:
+What a human still has to believe after the machine is green. One line per
+rule that no gated check in `tests/test_quality_scale.py` enforces — all 16
+of them, not just the ones this package flipped (review round 2, finding
+M6) — plus the five whose judgment is exactly what a passing check does not
+prove. The evidence node ids live in `ownership.json`.
 
-- **`test-coverage` → done:** G3 is the bar (62 modules); judgment = a branch
-  covered against the fake Miniserver is not hardware evidence — the `LC-*`
-  entries carry that part.
+- **`action-exceptions` → done (B.28):** machine = every library failure
+  reaches the caller translated, on real blocking service calls. Judgment =
+  a *new* aioloxone failure class still falls to `unknown` until someone
+  maps it; the mapping test cannot see a class that does not exist yet.
+- **`async-dependency` → done (B.3):** machine = the typed runtime data
+  holds the session, no bespoke loops. Judgment = `aioloxone` itself stays
+  asyncio-native; that is the other repo's gate.
+- **`devices` → done (B.5):** machine = hub and control devices carry full
+  `DeviceInfo` with `via_device_id`. Judgment = model and sw strings are
+  what the Miniserver answers; nothing here can prove they name the right
+  product.
+- **`diagnostics` → done (B.29):** machine = both snapshot shapes tested for
+  redaction. Judgment = redaction only ever hides what the author thought
+  of — one real diagnostics download read through before release (owner,
+  with G8).
+- **`discovery-update-info` → done (B.4):** machine = DHCP host updates and
+  dyndns persistence. Judgment = a real DHCP advertisement only arrives on
+  the owner's LAN; the tests replay it.
+- **`dynamic-devices` → done (B.25):** machine = add/remove round-trip on
+  the fake structure. Judgment = a real Loxone Config upload arrives as a
+  websocket diff; the fake answers whole, so only the live device proves
+  the timing.
+- **`entity-event-setup` → done (B.5):** machine = symmetric subscribe and
+  unsubscribe, subscriptions surviving an entity-id change. Judgment = none.
+- **`entity-unavailable` → done (B.5):** machine = loss, return and a
+  vanished control all flip availability correctly. Judgment = the close
+  codes the fake sends are the ones the capture recorded (`LC-*`).
 - **`entity-category`, `entity-device-class`, `entity-disabled-by-default` →
-  done:** enforced by the contract and parity tests (evidence node ids in
-  `ownership.json`); judgment = the `"source": "inferred"` rows stay warnings
-  until `LC-I.F7-2`.
+  done (B.30):** machine = the contract and parity tests reject a claimed
+  drift (categories for the rows §3a names, review round 2). Judgment = the
+  27 inferred-only rows warn until `LC-I.F7-2`; the dump outranks the table.
 - **`entity-translations`, `exception-translations`, `icon-translations` →
-  done:** the AST checks pass (every raise a literal key, every entity a
-  `translation_key`, icons only via `icons.json`) and G4 proves the catalogs
-  complete. Judgment = native-speaker review: a machine proves *keys*, not
-  *wording*. Languages needing review: **German, Dutch, Czech**.
-- **`strict-typing` → done:** mypy strict over 185 files is the machine;
-  judgment = none.
+  done (B.30):** machine = the AST checks pass — every raise that names an
+  exception class a literal key, the two helpers that pass the key as an
+  argument typed to a `Literal` whose every member a test demands from the
+  catalog (round-2 addition to `test_every_command_error_key_has_text`),
+  every entity a `translation_key`, icons only via `icons.json` — and G4
+  proves the catalogs complete. Judgment = native-speaker review: a machine
+  proves *keys*, not *wording*. Review round 2 fixed every wording defect
+  the reviewer's spot-check found (M5); the full native pass over
+  **German, Dutch and Czech** (owner question Q5) stays open.
+- **`log-when-unavailable` → done (B.3):** machine = loss and recovery each
+  log exactly once at info. Judgment = none.
+- **`reauthentication-flow` → done (B.4):** machine = reauth replaces
+  password and token, aborts against another Miniserver. Judgment = the real
+  triggers (expired passcode, `unsecurePass`) are the owner's hardware's;
+  the `LC-*` entries carry that part.
+- **`repair-issues` → done (B.29), re-verified against the final issue set
+  (M6):** fourteen issue kinds ship — `certificate_expired`,
+  `event_slots_exhausted`, `firmware_unsupported`, `message_center_entry`,
+  `weak_password`, `legacy_field_device` and the takeover eight (`takeover_blocked`,
+  `takeover_conflict`, `takeover_review`, `takeover_finish`,
+  `takeover_rollback`, `takeover_shims_deprecated`, `yaml_config_present`,
+  `duplicate_uuid_across_miniservers`). Every one: user-fixable or
+  user-notifiable only, bound with `config_entry_id=`, title and description
+  translated in all four catalogs, ids free of NFC and credential material
+  (`test_issue_ids_are_safe`), and cleared when the condition clears
+  (`tests/repairs/`, `tests/takeover/test_repairs_guards.py`). Judgment =
+  whether a condition deserves an issue at all rather than one log line is
+  taste; the set has not grown since B.29 flipped the rule, and this line
+  is the re-verification the card asked for.
+- **`stale-devices` → done (B.25):** machine = the setup sweep and the
+  over-half refusal. Judgment = a half-uploaded real structure file is the
+  case the guard exists for, and the fake never sends one.
+- **`strict-typing` → done (B.30):** machine = mypy strict over 185 files.
+  Judgment = none.
+- **`test-before-configure` → done (B.4):** machine = every user-step error
+  shows and recovers. Judgment = none.
+- **`test-coverage` → done (B.30):** G3 is the bar (62 modules); judgment =
+  a branch covered against the fake Miniserver is not hardware evidence —
+  the `LC-*` entries carry that part.
 - **Manifest `categories` (I-D2):** the two slugs
-  `hubs_protocols.building_automation`, `hubs_protocols.smart_home_hubs`.
-  Nothing local validates slug existence (hassfest needs Docker — G8);
-  **recorded fallback: if CI's hassfest rejects a slug, drop to the single
-  `hubs_protocols` slug** — that decision stays with the owner reading G8.
+  `hubs_protocols.building_automation`, `hubs_protocols.smart_home_hubs` —
+  settled locally (review round 2, T2): HA 2026.11's
+  `homeassistant/generated/integration_categories.json` lists
+  `hubs_protocols` → `building_automation`, `smart_home_hubs`,
+  `wireless_protocols`; 50 core manifests already use two subcategories of
+  one category, and `control4` ships `hubs_protocols.smart_home_hubs`.
+  hassfest still has the last word (G8, Docker); **recorded fallback, as in
+  the card and `tests/test_bootstrap.py`: if hassfest refuses, drop to the
+  single `hubs_protocols.building_automation` slug** — that decision stays
+  with the owner reading G8.
 - **Owner proposal for CI** (the file is owner-maintained; not changed here):
   add `python scripts/build_strings.py --check --require-complete` to the
   lint job so G4 runs on every PR.

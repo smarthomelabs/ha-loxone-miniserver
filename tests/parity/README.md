@@ -49,16 +49,20 @@ centre), §2.1 (`actual`, `total`), §8 (hub), §9 (window-monitor counters),
 registers of §2.1 (`actual`, `total`, `totalNeg`, `storage`) with their period
 totals, and the block states of §2.3-§2.5 (`EnergyManager2`, `PowerUnit`,
 `Wallbox2` and its alias `Wallbox`). The twelve phantom ids of §2.6 are
-declared exceptions, not records this integration reproduces.
+removals in `not_continued.yaml`, not records this integration reproduces.
 
-## Pending for addition (named, not silent)
+## New ids the parity house does not carry (shipped, named)
 
-These identity rows are **not yet in the snapshot**; the owning package adds its
-rule row and parity-house control in a reviewed diff before it ships them:
+These identity rows are **not snapshot records** and never will be while
+the parity house holds no control that builds them: the pending phase that
+once hung here ended at the release gate (WP-B.30), and the owning packages
+shipped. Their unique ids live in `unique_ids.NEW_SUFFIXES` (which names
+the owning package per id) and are pinned by the platform's own tests; the
+generator writes snapshot rules only for what the house materialises.
 
-| Rows | Owner |
+| Rows | Shipped by |
 |---|---|
-| new ids `/quit`, `/mute` (smoke alarm), `/confirm`, `/ack-filter-change` (`button.md` §1) | B.15 |
+| new ids `/quit`, `/confirm`, `/ack-filter-change` (`button.md` §1; `/mute` is in the snapshot — the house's detector builds it) | B.15 |
 | new id `-scene` (type-511 pushbutton, `scene.md` §1-§2) | B.7 |
 | new ids `-camera`, `-last-visitor` (`camera.md`, `image.md` §1) | B.22 |
 | `<serial>-loxone_weather` (`weather.md` §1) | B.23 |

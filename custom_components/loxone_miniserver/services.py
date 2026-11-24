@@ -48,7 +48,7 @@ from __future__ import annotations
 import math
 import re
 import urllib.parse
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 import probatio
 from aioloxone import (
@@ -233,7 +233,18 @@ def validate_command_value(value: str) -> str:
 # ------------------------------------------------------------------- error translation
 
 
-def _fail(key: str) -> HomeAssistantError:
+#: The only keys the raw-command path can fail with: like ``commands.CommandErrorKey``,
+#: a ``Literal`` so no call site can hand ``_fail`` a dynamic key (the AST check
+#: cannot see through a helper's argument — review round 2, finding M1).
+type ServiceErrorKey = Literal[
+    "secured_command_invalid_code",
+    "command_timeout",
+    "not_connected",
+    "command_failed",
+]
+
+
+def _fail(key: ServiceErrorKey) -> HomeAssistantError:
     """Return a translated ``HomeAssistantError`` for ``key``."""
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=key)
 
