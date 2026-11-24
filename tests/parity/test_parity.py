@@ -3,7 +3,7 @@
 Every record is delivered or a declared exception; the pending phase the
 scaffold shipped with was retired at the release gate, and attribute claims
 (unit, class, state class, precision) are the contract's job now
-(``tests/test_entity_contract.py``).
+(``tests/parity/test_entity_contract.py``).
 """
 
 from __future__ import annotations
@@ -75,6 +75,59 @@ def test_a_revived_pending_list_is_a_problem(monkeypatch: pytest.MonkeyPatch, tm
     assert checks.file_problems() == [
         "pending/switch.txt exists: the pending phase was retired at the release gate, delete it"
     ]
+
+
+def test_an_invented_named_exception_is_a_problem(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The named-exception allowlist is real: a fourth dot-styled entry is reported, never accepted.
+
+    Card Goal 1 allows exactly three names; review M3 found the old regex
+    accepting any ``<domain>.<name>`` an author invented.
+    """
+    (tmp_path / "sensor.yaml").write_text(
+        "sensor.invented_exception:\n  reason: r\n  evidence: e\n  owner: o\n  decision: d\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(checks, "DECLARED", tmp_path)
+
+    assert len(checks.NAMED_EXCEPTIONS) == 3  # the three the card names, and only those
+    assert checks.file_problems() == [
+        "declared_exceptions/sensor.yaml sensor.invented_exception is not one of the card's named exceptions "
+        f"({', '.join(sorted(checks.NAMED_EXCEPTIONS))})"
+    ]
+
+
+def test_the_removals_list_only_removes_frozen_records_and_states_its_fields(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """not_continued.yaml guards its entries exactly as an exception file does (Q2's mechanism)."""
+    bogus = "00000000-0000-0000-000000000000ffff"
+    (tmp_path / "not_continued.yaml").write_text(
+        f'"{bogus}":\n  reason: r\n  evidence: e\n  owner: o\n',  # not a record, and no decision
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(checks, "NOT_CONTINUED", tmp_path / "not_continued.yaml")
+
+    assert checks.file_problems() == [
+        f"not_continued.yaml names {bogus}, which is not a frozen record",
+        f"not_continued.yaml {bogus} lacks ['decision']",
+    ]
+
+
+async def test_a_removal_that_is_still_produced_is_a_problem(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """The removals list is enforced on the registry: a delivered id listed as removed is reported."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    delivered = "00000000-0000-0000-000000000000a402"  # the comfort-temperature sensor, built by the house
+    seed = tmp_path / "not_continued.yaml"
+    seed.write_text(f'"{delivered}":\n  reason: r\n  evidence: e\n  owner: o\n  decision: d\n', encoding="utf-8")
+    monkeypatch.setattr(checks, "NOT_CONTINUED", seed)
+
+    problems = checks.entity_problems(hass)  # the seed also un-excuses the twelve real removals: expected noise
+    assert [p for p in problems if delivered in p] == [f"sensor {delivered} is not continued but is produced"]
 
 
 def _misspell_rule(module: Any, uid: str, **changes: Any) -> None:

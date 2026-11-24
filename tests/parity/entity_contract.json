@@ -512,9 +512,8 @@
         "state_class": "measurement",
         "unit_of_measurement": null
       },
-      "declared_exception": "sensor.reset_counter_state_class",
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I] (sensor.reset_counter_state_class)",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
         "state_class": "I",
@@ -528,9 +527,8 @@
         "state_class": "measurement",
         "unit_of_measurement": null
       },
-      "declared_exception": "sensor.reset_counter_state_class",
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I] (sensor.reset_counter_state_class)",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
         "state_class": "I",
@@ -544,9 +542,8 @@
         "state_class": "measurement",
         "unit_of_measurement": null
       },
-      "declared_exception": "sensor.reset_counter_state_class",
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I] (sensor.reset_counter_state_class)",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
         "state_class": "I",
@@ -560,9 +557,8 @@
         "state_class": "measurement",
         "unit_of_measurement": null
       },
-      "declared_exception": "sensor.reset_counter_state_class",
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I] (sensor.reset_counter_state_class)",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
         "state_class": "I",
@@ -576,9 +572,8 @@
         "state_class": "measurement",
         "unit_of_measurement": null
       },
-      "declared_exception": "sensor.reset_counter_state_class",
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I] (sensor.reset_counter_state_class)",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
         "state_class": "I",
@@ -592,9 +587,8 @@
         "state_class": "measurement",
         "unit_of_measurement": null
       },
-      "declared_exception": "sensor.reset_counter_state_class",
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I] (sensor.reset_counter_state_class)",
+      "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
         "state_class": "I",

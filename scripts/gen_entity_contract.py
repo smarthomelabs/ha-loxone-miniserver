@@ -281,8 +281,8 @@ CLAIM_ROWS: Final[list[Row]] = [
             {"unit_of_measurement": None, "device_class": None, "state_class": "measurement"},
             _I3,
             f'{_S3A} "window-monitor counters (num*)" row: none / none / measurement; that counter column is'
-            " untagged [I] (sensor.reset_counter_state_class)",
-            exception="sensor.reset_counter_state_class",
+            " untagged [I], so it warns (review round 2, Q3: no exception link —"
+            " sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
         )
         for suffix in (3, 4, 5, 6, 7, 8)
     ],
@@ -600,11 +600,17 @@ HEADER: Final[dict[str, Any]] = {
 
 
 def _excused_uids(records: dict[str, dict[str, Any]]) -> set[str]:
-    """Frozen ids the parity exceptions directory excuses from being built (the phantoms)."""
+    """Frozen ids the parity lists excuse from being built (removals and excused records)."""
     import yaml  # noqa: PLC0415 -- keeps --check importable for readers without the test extra
 
     excused: set[str] = set()
-    for path in sorted((ROOT / "tests" / "parity" / "declared_exceptions").glob("*.yaml")):
+    lists = [
+        *sorted((ROOT / "tests" / "parity" / "declared_exceptions").glob("*.yaml")),
+        ROOT / "tests" / "parity" / "not_continued.yaml",  # removals, not exceptions (Q2)
+    ]
+    for path in lists:
+        if not path.is_file():
+            continue
         content: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         excused.update(uid for uid in content if uid in records)
     return excused
@@ -626,7 +632,7 @@ def build() -> dict[str, Any]:
         if rec is None and row not in BUILT_NEW:
             raise KeyError(f"contract row names {uid}, which is neither a frozen record nor a built new shape")
     # every delivered frozen record carries a row; the excused phantoms ride the
-    # declared-exception directory instead (sensor.md §2.6, LC-I.F7-2)
+    # parity lists instead (not_continued.yaml and declared_exceptions/, sensor.md §2.6)
     delivered = {rec["unique_id"] for rec in records.values()} - _excused_uids(records)
     if missing := delivered - seen:
         raise KeyError(f"frozen delivered records with no contract row: {sorted(missing)[:8]}")

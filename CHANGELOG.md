@@ -1076,7 +1076,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `Actual`, `Total`, `Total Neg` or `Level` sensors whose state uuid belongs to a
   stream that block does not report: permanently unknown cards, with no value to
   replace them. Every such identity of the test house is recorded with its
-  evidence in `tests/parity/declared_exceptions/sensor_energy.yaml`; the real ids
+  evidence in `tests/parity/not_continued.yaml` (the release gate lists these
+  as removals, not exceptions: owner decision Q2); the real ids
   of an installed home are the owner's registry question `LC-I.F7-2`, and C.7's
   "not continued" list is built from that file. A meter's own registers keep their
   ids, units and classes unchanged; the one deliberate identity change is a

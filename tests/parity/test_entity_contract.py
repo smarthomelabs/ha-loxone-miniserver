@@ -145,7 +145,7 @@ def test_every_row_with_a_named_exception_has_an_entry() -> None:
 
 def test_every_energy_record_is_in_the_contract() -> None:
     """The statistics identities WP-B.12 froze are rows: an energy id may not be ungoverned."""
-    excused = set(checks.declared().get("sensor_energy", {}))
+    excused = set(checks.declared().get("sensor_energy", {})) | set(checks.not_continued())
     energy_ids = {
         record["unique_id"] for record in checks.records() if checks.list_file(record) == "sensor_energy"
     } - excused

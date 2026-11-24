@@ -1,5 +1,9 @@
-# Frozen identity records of the energy blocks that this integration does not
-# produce (`sensor.md` §2.6, `storage-layout.md` §3a "Not continued").
+# Frozen identity records this integration does not continue — removals, not
+# exceptions (owner decision Q2; the release-gate card's words for these ids:
+# "those are removals, not exceptions"). `storage-layout.md` §3a "Not
+# continued" calls them the never-pushed energy registers; C.7's takeover
+# review list must cover these ids, plus the intercom `switch` records and the
+# `TextInput` sensor duplicate §3a names for taken-over houses.
 #
 # The legacy integration ran the `Meter` register table (`actual` / `total` /
 # `totalNeg` / `storage`, named Actual / Total / Total Neg / Level) over every
@@ -11,9 +15,8 @@
 # p. 41 (the alias `Wallbox`) — and none of them names a meter register.
 #
 # Whether a real install still holds such entities is the owner's
-# entity-registry question `LC-I.F7-2`; C.7's "not continued" list must equal
-# this file plus `sensor.yaml` (prompts README §2). A `Meter`'s own registers are
-# **not** here: they keep their frozen ids, units and classes (`sensor.md` §2.6).
+# entity-registry question `LC-I.F7-2`. A `Meter`'s own registers are **not**
+# here: they keep their frozen ids, units and classes (`sensor.md` §2.6).
 
 # `EnergyManager` (v1): its only value state is the `loads` text (§2.7), which is
 # an attribute, not a sensor.
