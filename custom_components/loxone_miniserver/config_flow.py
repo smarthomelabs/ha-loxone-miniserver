@@ -127,11 +127,15 @@ SOURCE_REPLACE: Final = "replace"
 REPLACED: Final = "replaced"
 
 #: Sources that win over a pending card for the same Miniserver instead of
-#: yielding ``already_in_progress``: a typed form or an open bridge takeover
-#: card is the user's deliberate act, and creating the entry ends that card.
-#: A second discovery card of the same kind still de-duplicates on its own
-#: unique id (``core:homeassistant/helpers/discovery_flow.py:38-82``).
-_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER, SOURCE_INTEGRATION_DISCOVERY)
+#: yielding ``already_in_progress``: a typed form, an open bridge takeover
+#: card or a confirmed "Miniserver replaced" is the user's deliberate act,
+#: and creating the entry ends that card. A confirmed replacement must win
+#: over the new box's own discovery card in particular, or the replace
+#: aborts after having logged in and leaves that token on the new box
+#: (WP-C.4 review r2, finding N5). A second discovery card of the same kind
+#: still de-duplicates on its own unique id
+#: (``core:homeassistant/helpers/discovery_flow.py:38-82``).
+_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER, SOURCE_INTEGRATION_DISCOVERY, SOURCE_REPLACE)
 
 #: Abort of a replace pass that found its serial claimed by a *different*
 #: configured entry (the conflict the first pass could not have seen).
@@ -371,9 +375,15 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         Reauth never comes here — a reauth answers at the *stored* address, so
         a serial change there stays the ``unique_id_mismatch`` abort.
 
-        Returns the step to show; ``None`` (never on this path today) lets the
-        standard ``unique_id_mismatch`` abort run.
+        Returns the step to show, the ``already_configured`` abort for a
+        serial another entry owns, or ``None`` (never on this path today) to
+        let the standard ``unique_id_mismatch`` abort run.
         """
+        # A *different* configured entry already owns that serial: abort here,
+        # before the confirm screen, so a box the owner does not adopt never
+        # earns a token (WP-C.4 review r2, finding N5b, probe P16b).
+        if self._entry_with_serial(serial) is not None:
+            return self.async_abort(reason=ALREADY_CONFIGURED)
         self._replaced_entry_id = entry.entry_id
         self._replacement_serial = serial
         return self.async_show_form(

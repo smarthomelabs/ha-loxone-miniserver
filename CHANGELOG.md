@@ -831,7 +831,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    options, so the taken devices keep following Loxone room changes after a
    hardware swap instead of reading as owner-placed from then on; the
    "Miniserver replaced?" confirmation now says outright that value links do
-   not carry over and have to be added again on the new entry.
+   not carry over and have to be added again on the new entry. A replacement
+   no longer dead-ends on the new box's own discovery card - the confirmed
+   replacement wins over it and the card ends - and it aborts before the
+   confirmation screen when the new serial belongs to another entry, so an
+   aborted replacement never leaves a token valid for weeks behind on the
+   new box.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even

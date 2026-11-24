@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone.testing import Fault
+from custom_components.loxone_miniserver import config_flow
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PORT,
@@ -18,12 +19,13 @@ from custom_components.loxone_miniserver.const import (
 )
 from custom_components.loxone_miniserver.devices import AREA_STORE_VERSION, area_store_key
 from custom_components.loxone_miniserver.runtime import auth_failure_ledger
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_DHCP, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.storage import Store
 from tests.config_flow.conftest import STALE_TOKEN, address, submit
 from tests.conftest import FAKE_SERIAL, FakeConfigFactory, HarnessFactory, SetupIntegration
@@ -177,7 +179,13 @@ async def test_reconfigure_replacement_aborts_when_the_new_serial_is_taken(
     loxone_fake_config_factory: FakeConfigFactory,
     loxone_entry_factory: EntryFactory,
 ) -> None:
-    """The confirming re-check: a third Miniserver already owns that serial — ``already_configured``, nothing moves."""
+    """A third Miniserver already owns that serial — ``already_configured``, and the box earned no token.
+
+    The serial is checked **before** the confirm screen (WP-C.4 review r2,
+    finding N5b, probe P16b): the old shape showed the confirm and only
+    aborted after its login, leaving a token valid for weeks on a box the
+    owner did not adopt.
+    """
     other_fake = loxone_fake_config_factory(serial="504F94000002")
     other = await loxone_harness_factory(other_fake)
     competing = loxone_entry_factory(await loxone_harness_factory(other_fake))
@@ -185,9 +193,88 @@ async def test_reconfigure_replacement_aborts_when_the_new_serial_is_taken(
     entry.add_to_hass(hass)
     competing.add_to_hass(hass)
     result = dict(await entry.start_reconfigure_flow(hass))
+
+    result = await submit(hass, result["flow_id"], _connection(other))
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert other.fake.issued_tokens == ()  # the check runs before any login: no orphan token
+    assert hass.config_entries.async_get_entry(entry.entry_id) is entry  # both entries untouched
+    assert hass.config_entries.async_get_entry(competing.entry_id) is competing
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_reconfigure_replacement_wins_over_the_new_boxes_discovery_card(  # noqa: PLR0913 - the fixture set plus monkeypatch
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """N5a (probe P16a): the replace wins over the new box's own pending DHCP card, and the card ends.
+
+    This is the usual situation right after a hardware swap: the new box
+    advertised itself and its ``discovery_confirm`` card stands. The
+    confirmed replacement is the owner's deliberate act for exactly that
+    box, so it does not die on ``already_in_progress`` - the create ends
+    the card, as with a manual add.
+    """
+    other = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    monkeypatch.setattr(config_flow, "DHCP_PROBE_PORT", address(other).port)
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    discovered = dict(
+        await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_DHCP},
+            data=DhcpServiceInfo(ip=address(other).host, hostname="loxone-test", macaddress="504f94000002"),
+        )
+    )
+    assert discovered["type"] is FlowResultType.FORM  # the new box's card stands
+    assert discovered["step_id"] == "discovery_confirm"
+
+    result = dict(await entry.start_reconfigure_flow(hass))
     result = await submit(hass, result["flow_id"], _connection(other))
     assert result["step_id"] == "replaced_confirm"
 
+    result = await submit(hass, result["flow_id"], {})
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "replaced"  # not already_in_progress: the replace wins
+    entries = hass.config_entries.async_entries(DOMAIN)
+    assert len(entries) == 1
+    assert entries[0].entry_id != entry.entry_id
+    assert entries[0].unique_id == "504F94000002"
+    assert entries[0].data[CONF_TOKEN] in other.fake.issued_tokens  # the one token, kept by the entry (D7)
+    assert hass.config_entries.flow.async_progress() == []  # creating the entry ended the card
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_reconfigure_replacement_aborts_when_the_serial_is_claimed_while_the_confirm_stands(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+) -> None:
+    """The backstop stays: a serial free at the check can be claimed before the click.
+
+    The page sits open while the owner walks to the distribution board - and
+    meanwhile the new box can be added through its own discovery card. The
+    nested create's claim is what ends the replacement then
+    (``already_configured``, both entries as they were).
+    """
+    other = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    result = dict(await entry.start_reconfigure_flow(hass))
+    result = await submit(hass, result["flow_id"], _connection(other))
+    assert result["step_id"] == "replaced_confirm"
+
+    competing = loxone_entry_factory(other)  # the new box gets its own entry while the page stands
+    competing.add_to_hass(hass)
     result = await submit(hass, result["flow_id"], {})
     await hass.async_block_till_done()
 
