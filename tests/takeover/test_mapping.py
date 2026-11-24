@@ -268,7 +268,7 @@ async def test_every_frozen_record_continues_exactly_once(
     # every seeded record is one entity of the new entry, same entity_id, nothing renamed
     for entity_id, domain, uid, disabled in seeded:
         moved = registry.async_get(entity_id)
-        assert moved is not None, entity_id
+        assert moved is not None, f"unique id {uid} ({entity_id}) has no registry record after the takeover"
         assert moved.domain == domain, entity_id
         assert moved.unique_id == uid, entity_id
         assert moved.platform == DOMAIN, entity_id

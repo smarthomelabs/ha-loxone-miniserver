@@ -26,6 +26,7 @@ from homeassistant.components.recorder.statistics import (
     async_import_statistics,
     list_statistic_ids,
     statistics_during_period,
+    validate_statistics,
 )
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
@@ -127,6 +128,9 @@ async def test_statistics_imported_before_the_takeover_answer_under_the_same_ids
         assert means == [IMPORTED[entity_id]]
 
     # the recorder's validator stays quiet: same unit, same state class after the move
+    # (the very check core runs on boot; the takeover moved both entities after it ran)
     issues = ir.async_get(hass).issues
     assert [key for key in issues if key[0] == "sensor"] == []
     assert [key for key in issues if key[0] == LEGACY_DOMAIN] == []
+    validation = await hass.async_add_executor_job(validate_statistics, hass)
+    assert {key: rows for key, rows in validation.items() if key in STATISTIC_IDS} == {}
