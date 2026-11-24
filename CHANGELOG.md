@@ -826,7 +826,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    already enabled the rollback finishes at that point - the new entry is
    removed, or a merged takeover's entry continues as a plain one - and
    otherwise the entry returns to the taken-over state and offers the
-   rollback repair again; the rollback wordings say so.
+   rollback repair again; the rollback wordings say so. Replacing a
+   Miniserver now carries the room-area bookkeeping over with the title and
+   options, so the taken devices keep following Loxone room changes after a
+   hardware swap instead of reading as owner-placed from then on.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even

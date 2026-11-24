@@ -66,6 +66,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.storage import Store
 
 from . import loxlive, subentry_flow
 from .const import (
@@ -83,7 +84,7 @@ from .const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from .devices import miniserver_url
+from .devices import AREA_STORE_VERSION, area_store_key, miniserver_url
 from .entry import FIRMWARE_BELOW_FLOOR
 from .options_flow import LoxoneOptionsFlow
 from .runtime import auth_failure_ledger
@@ -201,6 +202,9 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         self._replace_confirmed = False
         self._replaced_entry_id: str | None = None
         self._replacement_serial = ""
+        #: The removed entry's area record, carried to the new entry id
+        #: (WP-C.4 review r2, finding N3); ``None`` on every other path.
+        self._carried_areas: dict[str, Any] | None = None
 
     @staticmethod
     @callback
@@ -435,8 +439,9 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         The *user_input* is the :class:`_ReplacePlan` the confirm step
         assembled after a fresh validation: this flow logs in nowhere, it
         claims the already-earned identity (conflict: ``already_configured``)
-        and creates the entry with the carried title and options, no takeover
-        record and no subentries. **Before** the create it removes the entry
+        and creates the entry with the carried title, options and area
+        bookkeeping, no takeover record and no subentries. **Before** the
+        create it removes the entry
         of the Miniserver that is gone (owner decision Q5): core schedules a
         created entry's setup immediately [D core, ``config_entries.py``
         ``async_add`` → ``_async_schedule_setup``, 2026.11.0], so a remove
@@ -455,6 +460,12 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             raise AbortFlow(ALREADY_CONFIGURED)  # pragma: no cover - only the confirm step starts this flow
         self._replaced_entry_id = plan.get("replaced_entry_id")
         await self._async_claim_serial(serial)  # a taken serial aborts: the old entry stays
+        # Read the area bookkeeping while the old entry's store still exists
+        # (removal deletes it, ``entry.async_remove_entry``); the copy lands
+        # under the new entry id in :meth:`async_on_create_entry` (N3).
+        self._carried_areas = await Store[dict[str, Any]](
+            self.hass, AREA_STORE_VERSION, area_store_key(str(self._replaced_entry_id or ""))
+        ).async_load()
         await self._async_remove_replaced_entry()
         return self.async_create_entry(
             title=title,
@@ -474,7 +485,27 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         whole point: its Miniserver is gone.
         """
         await self._async_remove_replaced_entry()
+        await self._async_store_carried_areas(result)
         return result
+
+    async def _async_store_carried_areas(self, result: ConfigFlowResult) -> None:
+        """Write the replaced entry's area record under the new entry id (WP-C.4 review r2, N3).
+
+        The §1.4 bookkeeping is keyed by device id, and the devices of the
+        same project come back with the ids core's orphan grace preserved, so
+        the record stays valid; without the copy the new entry starts empty
+        and every restored area reads as owner-placed - the devices keep
+        their area but stop following Loxone room changes (probe P15). Runs
+        after the create, so the new entry's id exists; the setup's own area
+        pass ran before it, found no record and moved nothing (a device whose
+        area no record vouches for is owner-placed), so nothing races this
+        write. No-op on every other create path.
+        """
+        if self._carried_areas is None:
+            return
+        await Store[dict[str, Any]](
+            self.hass, AREA_STORE_VERSION, area_store_key(result["result"].entry_id)
+        ).async_save(self._carried_areas)
 
     async def _async_remove_replaced_entry(self) -> None:
         """Remove the gone Miniserver's entry if it is still there; run from both ends of the create.

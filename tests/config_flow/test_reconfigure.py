@@ -14,13 +14,18 @@ from custom_components.loxone_miniserver.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
+from custom_components.loxone_miniserver.devices import AREA_STORE_VERSION, area_store_key
 from custom_components.loxone_miniserver.runtime import auth_failure_ledger
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from tests.config_flow.conftest import STALE_TOKEN, address, submit
 from tests.conftest import FAKE_SERIAL, FakeConfigFactory, HarnessFactory, SetupIntegration
+from tests.takeover.customise import UUID_DIMMER1
 from tests.takeover.test_steps import flush_registry_cleanup
 
 if TYPE_CHECKING:
@@ -301,3 +306,49 @@ async def test_reconfigure_replacement_of_a_copied_project_continues_the_entity_
     await flush_registry_cleanup(hass)  # drain the removed entry's debounced registry cleanup
     still = {record.entity_id for record in registry.entities.values() if record.config_entry_id == new.entry_id}
     assert still == set(before)  # the cleanup re-points at nothing of the old entry: every record moved
+
+
+async def test_reconfigure_replacement_carries_the_area_bookkeeping(  # noqa: PLR0913 - the fixture set of one real-setup test
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """N3 (probe P15): the §1.4 area record follows the project, not the entry id.
+
+    The record is keyed by device id, and the same project's devices come
+    back with the ids core's orphan grace preserved, so it stays valid;
+    without the copy the new entry starts with an empty record, every
+    restored area reads as owner-placed, and Loxone room changes stop moving
+    the devices in Home Assistant.
+    """
+    same_project = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry)
+    dev_reg = dr.async_get(hass)
+    device = dev_reg.async_get_device_by_identifier((DOMAIN, UUID_DIMMER1), config_entry_id=entry.entry_id)
+    assert device is not None
+    area_id = device.area_id  # the room rule's own placement, if the fixture house has one
+    if area_id is None:
+        area_id = ar.async_get(hass).async_create("Area carry fixture").id
+        dev_reg.async_update_device(device.id, area_id=area_id)
+    record = {"applied": {device.id: area_id}}
+    await Store[dict[str, Any]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_save(record)
+
+    result = dict(await entry.start_reconfigure_flow(hass))
+    result = await submit(hass, result["flow_id"], _connection(same_project))
+    assert result["step_id"] == "replaced_confirm"
+    result = await submit(hass, result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["reason"] == "replaced"
+    new = hass.config_entries.async_entries(DOMAIN)[0]
+
+    moved = dev_reg.async_get(device.id)
+    assert moved is not None  # device id survived the replacement: the record's keys stay valid
+    assert moved.config_entry_id == new.entry_id
+    assert await Store[dict[str, Any]](hass, AREA_STORE_VERSION, area_store_key(new.entry_id)).async_load() == record
+    old_store = Store[dict[str, Any]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id))
+    assert await old_store.async_load() is None  # the record moved, it is not left on the removed entry
+    await flush_registry_cleanup(hass)
