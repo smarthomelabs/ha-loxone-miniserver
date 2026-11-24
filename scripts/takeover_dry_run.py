@@ -13,8 +13,16 @@ what the finished takeover reports: the moved counts, the carried and dropped
 options, the ``not moved`` / ``collisions`` / ``not continued`` lists from
 ``data.takeover`` and the review issue the owner would see in the UI. It
 writes nothing outside the temp directory — the real ``.storage`` is opened
-read-only and Home Assistant's own writes land in the copy — and it contacts
-nothing but the loopback fake.
+read-only and Home Assistant's own writes land in the copy.
+
+It contacts nothing but the loopback fake, and that is enforced, not hoped
+for: every other ``loxone`` / ``loxone_miniserver`` config entry in the copy
+is disabled (and its host rewritten to loopback) before core loads the
+storage, a process-wide audit hook refuses every socket connect, DNS lookup,
+non-loopback bind and multicast send that would leave ``127.0.0.1``, and
+core's mDNS resolver is replaced with a plain threaded one so no 5353
+listener appears. The ``http``/``network``/``zeroconf`` integrations are
+never loaded, so nothing listens on the LAN either.
 
 The flag ``--i-made-a-copy`` is a hard requirement, not decoration: the run
 disables the legacy entry inside the copied storage exactly as the real
@@ -38,7 +46,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlparse
 
 if TYPE_CHECKING:
@@ -47,8 +55,87 @@ if TYPE_CHECKING:
 REPO_INTEGRATION = Path(__file__).resolve().parents[1] / "custom_components" / "loxone_miniserver"
 STORAGE_KEYS = ("core.config_entries", "core.entity_registry", "core.device_registry")
 LEGACY_DOMAIN = "loxone"
+NEW_DOMAIN = "loxone_miniserver"
 _MASK_KEEP = 4
 _EMPTY_CONFIG: dict[str, Any] = {}
+
+#: Every socket event the loopback guard looks at. Anything that could put a
+#: byte on another interface (connect, DNS, multicast sendto, a bind that is
+#: not loopback) is refused; AF_UNIX sockets pass.
+_GUARD_EVENTS = frozenset({"socket.connect", "socket.getaddrinfo", "socket.sendto", "socket.bind"})
+_LOOPBACK_NAMES = frozenset({"", "127.0.0.1", "::1", "localhost"})
+
+
+def _is_loopback_host(host: object) -> bool:
+    """True for a loopback or all-local address (``localhost`` and the 127/8 and ::1 forms)."""
+    text = str(host)
+    if text in _LOOPBACK_NAMES:
+        return True
+    try:
+        import ipaddress  # noqa: PLC0415
+
+        return ipaddress.ip_address(text).is_loopback
+    except ValueError:
+        return False
+
+
+def _install_loopback_guard() -> None:
+    """Refuse, process-wide, every socket call that would leave the loopback interface.
+
+    ``sys.addaudithook`` cannot be removed once installed, so this is the hard
+    promise the header makes: whatever any integration decides to do with the
+    copied storage, no DNS lookup of a house name, no connect to a LAN address
+    and no mDNS multicast leaves this process. The fake Miniserver, the loopback
+    listener in the test and Home Assistant's own sockets on ``127.0.0.1`` pass.
+    """
+
+    def _guard(event: str, args: tuple[Any, ...]) -> None:
+        if event not in _GUARD_EVENTS:
+            return
+        if event == "socket.getaddrinfo":
+            host = args[0]
+            if not _is_loopback_host(host):
+                msg = f"takeover dry run: DNS lookup of {host!r} refused (loopback only)"
+                raise OSError(msg)
+            return
+        address = args[1] if event in ("socket.connect", "socket.bind") else args[3]
+        if not isinstance(address, tuple):  # AF_UNIX: nothing leaves the machine
+            return
+        host = address[0]
+        if event == "socket.bind" and host in ("127.0.0.1", "::1"):
+            return
+        if event != "socket.bind" and _is_loopback_host(host):
+            return
+        msg = f"takeover dry run: {event} to {address!r} refused (loopback only)"
+        raise OSError(msg)
+
+    sys.addaudithook(_guard)
+
+
+def _neutralise_other_entries(config_dir: Path, chosen_entry_id: str) -> list[str]:
+    """In the COPY, disable every loxone/loxone_miniserver entry but the one under test.
+
+    Core sets up stored config entries while loading the registries; a second
+    Miniserver entry in the storage would otherwise log into its stored host
+    while the rehearsal runs. Disabling it (and pointing its host at loopback)
+    in the copied document is what keeps the promise for the entries the dry
+    run does not exercise; the audit guard is the backstop.
+    """
+    path = config_dir / ".storage" / "core.config_entries"
+    document: dict[str, Any] = json.loads(path.read_text("utf-8"))
+    touched: list[str] = []
+    for entry in document["data"]["entries"]:
+        if entry.get("domain") not in (LEGACY_DOMAIN, NEW_DOMAIN) or entry.get("entry_id") == chosen_entry_id:
+            continue
+        if not entry.get("disabled_by"):
+            entry["disabled_by"] = "user"
+        for section in ("data", "options"):
+            stored = entry.get(section)
+            if isinstance(stored, dict) and "host" in stored:
+                stored["host"] = "127.0.0.1"
+        touched.append(str(entry.get("entry_id")))
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return touched
 
 
 def _mask(value: object) -> str:
@@ -188,10 +275,14 @@ async def _run(args: argparse.Namespace) -> int:
     from aioloxone.testing import FakeMiniserverConfig, run_fake_miniserver  # noqa: PLC0415
     from homeassistant.core import HomeAssistant  # noqa: PLC0415
 
+    _install_loopback_guard()  # nothing may leave the loopback interface from here on
     logging.basicConfig(level=logging.CRITICAL)
     structure: dict[str, Any] = json.loads(args.structure_file.read_text("utf-8"))
     entry_id, stored_serial, data = _read_legacy_entry(args.storage_dir, args.legacy_entry_id)
     config_dir = _prepare_config_dir(args.storage_dir)
+    neutralised = _neutralise_other_entries(config_dir, entry_id)
+    if neutralised:
+        print(f"other loxone entries in the copy were disabled for this run: {[_mask(x) for x in neutralised]}")
 
     ms_info: dict[str, Any] = structure.get("msInfo") or {}
     fake_config = FakeMiniserverConfig(
@@ -232,19 +323,24 @@ async def _boot(hass: HomeAssistantish) -> None:
     ``loader.async_setup`` plus ``async_load_base_functionality`` (registries,
     stored config entries, restore state; ``core:bootstrap.py``).
     """
+    from aiohttp.resolver import ThreadedResolver  # noqa: PLC0415
     from homeassistant import bootstrap, loader  # noqa: PLC0415
     from homeassistant.config_entries import ConfigEntries  # noqa: PLC0415
-    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+    from homeassistant.helpers import aiohttp_client  # noqa: PLC0415
 
     loader.async_setup(hass)
     hass.config_entries = ConfigEntries(hass, {})  # what bootstrap.async_setup installs
+    # Core's own resolver is an mDNS responder that binds *:5353 and would
+    # answer queries off the loopback interface. The rehearsal resolves nothing
+    # by name (the fake is an IP), so hand core the plain threaded resolver:
+    # no mDNS, no DNS, and the flow's connection test still works. The
+    # network/http/zeroconf integrations are never loaded, so nothing binds
+    # 0.0.0.0:8123 or 5353 either.
+    # the annotation asks for core's mDNS wrapper; the connector only ever uses
+    # the aiohttp resolver protocol (loop/lookup/close), which ThreadedResolver is
+    hass.data[aiohttp_client.DATA_RESOLVER] = cast("aiohttp_client.HassAsyncDNSResolver", ThreadedResolver())
     if not await bootstrap.async_load_base_functionality(hass):
         msg = "core did not load the copied storage - is it a readable .storage directory?"
-        raise SystemExit(msg)
-    # the aiohttp client's resolver (2026) reads the network component; without
-    # a full bootstrap it is not loaded, and the flow's connection test needs it.
-    if not await async_setup_component(hass, "network", {}):
-        msg = "core's network component did not come up"
         raise SystemExit(msg)
     await hass.async_block_till_done()
 

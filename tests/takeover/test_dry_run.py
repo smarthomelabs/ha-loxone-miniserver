@@ -1,0 +1,182 @@
+r"""The dry-run script's loopback promise (review round 1, H1).
+
+The rehearsal boots a real Home Assistant over a copy of a real install's
+storage. Two properties must hold no matter what that storage contains:
+
+* **no login leaves the loopback interface** — a second ``loxone_miniserver``
+  entry in the copied storage is set up by core while the registries load; the
+  script disables every entry it does not exercise, and the proof here is a
+  loopback listener that the rehearsal must never touch (review round 1 saw
+  six logins to stored hosts before this guard existed);
+* **the audit guard is process-wide** — a connect to a non-loopback address
+  and a DNS lookup of a house name raise, while a loopback connect still
+  works. The guard is installed inside the script's own process; both run as
+  subprocesses so the hook never leaks into the pytest process.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import socket
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "scripts" / "takeover_dry_run.py"
+FIXTURE_STORAGE = REPO / "tests" / "fixtures" / "takeover" / "legacy_v5"
+STRUCTURE = REPO / "tests" / "fixtures" / "LoxAPP3.json"
+
+
+def _run_script(storage_dir: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--storage-dir", str(storage_dir), "--structure-file", str(STRUCTURE), *extra],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+        cwd=REPO,
+    )
+
+
+@pytest.fixture
+def loopback_listener(socket_enabled: None) -> Any:
+    """A TCP listener on loopback that counts every connection made to it."""
+
+    class Listener:
+        def __init__(self) -> None:
+            self.sock = socket.socket()
+            self.sock.bind(("127.0.0.1", 0))
+            self.sock.listen(8)
+            self.port = self.sock.getsockname()[1]
+            self.connections = 0
+            self._stop = threading.Event()
+            self._thread = threading.Thread(target=self._accept, daemon=True)
+            self._thread.start()
+
+        def _accept(self) -> None:
+            self.sock.settimeout(0.2)
+            while not self._stop.is_set():
+                try:
+                    conn, _ = self.sock.accept()
+                except TimeoutError:
+                    continue
+                except OSError:
+                    return
+                self.connections += 1
+                conn.close()
+
+        def stop(self) -> None:
+            self._stop.set()
+            self.sock.close()
+            self._thread.join(2)
+
+    listener = Listener()
+    yield listener
+    listener.stop()
+
+
+def _storage_copy_with_second_entry(tmp_path: Path, listen_port: int) -> Path:
+    """The fixture storage plus an enabled ``loxone_miniserver`` entry dialing the listener."""
+    storage_dir = tmp_path / ".storage"
+    storage_dir.mkdir()
+    for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
+        (storage_dir / name).write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+    document = json.loads((storage_dir / "core.config_entries").read_text("utf-8"))
+    stamp: str = document["data"]["entries"][0]["created_at"]
+    document["data"]["entries"].append(
+        {
+            "created_at": stamp,
+            "data": {
+                "host": "127.0.0.1",
+                "password": "test",
+                "port": listen_port,
+                "ssl": False,
+                "username": "test",
+                "verify_ssl": False,
+            },
+            "disabled_by": None,
+            "discovery_keys": {},
+            "domain": "loxone_miniserver",
+            "entry_id": "extra-miniserver",
+            "minor_version": 1,
+            "modified_at": stamp,
+            "options": {},
+            "pref_disable_new_entities": False,
+            "pref_disable_polling": False,
+            "source": "user",
+            "subentries": [],
+            "title": "Second Miniserver",
+            "unique_id": "504F94000002",
+            "version": 1,
+        }
+    )
+    (storage_dir / "core.config_entries").write_text(json.dumps(document), "utf-8")
+    return storage_dir
+
+
+async def test_dry_run_never_dials_a_second_entry(tmp_path: Path, loopback_listener: Any) -> None:
+    """The rehearsal takes over its entry without one connection to the other one."""
+    storage_dir = _storage_copy_with_second_entry(tmp_path, loopback_listener.port)
+    result = await asyncio.to_thread(
+        _run_script,
+        storage_dir,
+        "--i-made-a-copy",
+        "--legacy-entry-id",
+        "legacy-v5",
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert loopback_listener.connections == 0, (
+        f"the dry run contacted the second entry {loopback_listener.connections} time(s)"
+    )
+    assert "extra-miniserver" not in result.stdout  # only masked ids are printed
+    assert "disabled for this run" in result.stdout
+
+
+def test_loopback_guard_refuses_everything_off_loopback() -> None:
+    """The audit guard raises on a LAN connect and a DNS lookup; loopback still works."""
+    code = (
+        "import importlib.util, json, socket, sys\n"
+        "spec = importlib.util.spec_from_file_location('tdr', sys.argv[1])\n"
+        "mod = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(mod)\n"
+        "mod._install_loopback_guard()\n"
+        "out = {}\n"
+        "try:\n"
+        "    socket.create_connection(('198.51.100.7', 80), timeout=2)\n"  # TEST-NET-2: unroutable by design
+        "    out['connect'] = 'allowed'\n"
+        "except OSError as err:\n"
+        "    out['connect'] = f'refused: {err}'\n"
+        "try:\n"
+        "    socket.getaddrinfo('miniserver.home.arpa', 80)\n"
+        "    out['dns'] = 'allowed'\n"
+        "except OSError as err:\n"
+        "    out['dns'] = f'refused: {err}'\n"
+        "try:\n"
+        "    socket.socket().bind(('0.0.0.0', 0))\n"
+        "    out['bind'] = 'allowed'\n"
+        "except OSError as err:\n"
+        "    out['bind'] = f'refused: {err}'\n"
+        "srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen()\n"
+        "cli = socket.create_connection(srv.getsockname(), timeout=2)\n"
+        "out['loopback'] = 'allowed'\n"
+        "print(json.dumps(out))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(SCRIPT)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    out = json.loads(result.stdout)
+    assert out["connect"].startswith("refused"), out
+    assert out["dns"].startswith("refused"), out
+    assert out["bind"].startswith("refused"), out
+    assert out["loopback"] == "allowed", out

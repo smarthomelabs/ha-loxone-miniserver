@@ -10,7 +10,14 @@ options were carried and which were dropped, the *not moved*, *collisions* and
 *not continued* lists, and the review text you would see in the UI.
 
 Nothing outside a temporary directory is written, and nothing but the loopback
-fake is contacted. The real `.storage` is only read.
+fake is contacted. The real `.storage` is only read. The loopback promise is
+enforced, not hoped for: every *other* `loxone`/`loxone_miniserver` entry in
+the copy is disabled (and its host rewritten to loopback) before Home
+Assistant loads the storage, a process-wide guard refuses every socket
+connect, DNS lookup and multicast send that would leave `127.0.0.1`, and the
+`http`/`network`/`zeroconf` integrations are never loaded — nothing listens
+on your LAN and no mDNS responder appears. The run prints each entry it
+disabled (masked).
 
 ## What you need
 
