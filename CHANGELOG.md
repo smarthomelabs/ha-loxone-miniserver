@@ -815,12 +815,18 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   and in a repair naming the control and the other entry, instead of
   quietly stealing the first Miniserver's entities.
 
- - Takeover review follow-up (WP-C.4b, WP-C.9 review). Once the old entry is
-   gone, the takeover review no longer keeps naming the fresh records the
-   adoption had removed for the taken-over ones to continue: that removal
-   refers to the old entry and dies with it, so Submit closes the review the
-   way the report's own text promises and a takeover that hit a collision is
-   no longer left with a review that can never close.
+ - Takeover follow-ups (WP-C.4b, WP-C.4 review r2 and WP-C.9 review). Once
+   the old entry is gone, the takeover review no longer keeps naming the
+   fresh records the adoption had removed for the taken-over ones to
+   continue: that removal refers to the old entry and dies with it, so
+   Submit closes the review the way the report's own text promises and a
+   takeover that hit a collision is no longer left with a review that can
+   never close. When Home Assistant restarts while a rollback is running,
+   enabling the takeover's entry again now recovers: with the old entry
+   already enabled the rollback finishes at that point - the new entry is
+   removed, or a merged takeover's entry continues as a plain one - and
+   otherwise the entry returns to the taken-over state and offers the
+   rollback repair again; the rollback wordings say so.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even

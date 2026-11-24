@@ -37,7 +37,10 @@ that fail.
    the records under the legacy entry — ``async_adopt_if_needed`` runs for
    every phase outside ``GATE_CLOSED_PHASES``, and R8 §2.3 "Idempotency"
    makes that forward re-adoption a no-op for whatever never moved
-   (WP-C.4 review r2, finding M3).
+   (WP-C.4 review r2, finding M3). With the legacy entry enabled — the only
+   state step 5 leaves it in — that same setup finishes step 6 instead of
+   pushing the takeover forward (:func:`async_finish_interrupted_rollback`,
+   WP-C.4 review r2, finding N2).
 3. Entities back: each live record is resolved by the snapshot's registry
    ``id`` (fallback ``(domain, DOMAIN, unique_id)``), never by its
    ``entity_id`` — the owner may have renamed it since; the record moves with
@@ -87,6 +90,7 @@ import logging
 from typing import TYPE_CHECKING, Any, cast
 
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.exceptions import RollbackFinishingError
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -425,4 +429,54 @@ async def async_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry, snapshot
     )
 
 
-__all__ = ["RollbackError", "async_rollback"]
+async def async_finish_interrupted_rollback(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Finish step 6 of a rollback that a restart stopped between step 5 and the removal (WP-C.4 review r2, N2).
+
+    Reached from :func:`.adopt.async_adopt_if_needed` when the owner
+    re-enabled this entry in phase ``rollback`` and the legacy entry answers
+    **enabled** - the only state step 5 leaves it in, so steps 1 to 5 ran and
+    only step 6 is left. It cannot run here in Home Assistant's ordinary way:
+    this setup holds the entry's setup lock and core's ``async_remove`` waits
+    for exactly that lock [D core, ``config_entries.py``, ``async_setup_locked``
+    2026.11.0 ``:1085-1102`` and ``_async_remove`` ``:2405-2419``]. So:
+
+    * plain entry: :class:`~.exceptions.RollbackFinishingError` unwinds this
+      setup (nothing was forwarded yet) and the removal runs as a Home
+      Assistant background task the moment the lock is free - a retry can
+      never race it, because ``async_unload`` cancels the scheduled retry
+      before ``async_remove`` clears the entry [D core, 2026.11.0
+      ``:1129-1139``];
+    * merged entry (owner decision Q4): nothing is removed - the takeover
+      record loses its last anchor, ``takeover_review`` goes with it (finding
+      N1) and the setup continues as a plain entry, exactly what a completed
+      merged rollback leaves behind (its end-of-setup refresh retires the
+      cards).
+    """
+    record = _takeover_record(entry)
+    old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, "")) if record else ""
+    if record is not None and record.get(TAKEOVER_KEY_MERGED_ENTRY) == "true":
+        hass.config_entries.async_update_entry(
+            entry, data={key: value for key, value in entry.data.items() if key != TAKEOVER_DATA_KEY}
+        )
+        ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_REVIEW, entry.entry_id))
+        await async_refresh_takeover_issues(hass, entry)
+        _LOGGER.info(
+            "Finished the interrupted rollback of legacy entry %s: the pre-existing %s entry continues"
+            " without its takeover record",
+            old_id,
+            DOMAIN,
+        )
+        return  # merged: setup continues, as it does after a completed merged rollback
+    _LOGGER.info(
+        "Finished the interrupted rollback of legacy entry %s: removing the %s entry",
+        old_id,
+        DOMAIN,
+    )
+    hass.async_create_background_task(
+        hass.config_entries.async_remove(entry.entry_id),
+        f"{DOMAIN} finish interrupted rollback {entry.entry_id}",
+    )
+    raise RollbackFinishingError  # unwinds this setup so the scheduled removal gets the setup lock
+
+
+__all__ = ["RollbackError", "async_finish_interrupted_rollback", "async_rollback"]

@@ -11,6 +11,8 @@ stub is what proves the last step really runs.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -71,6 +73,10 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.parametrize("load_registries", [False])
 
 LEGACY_ID = "legacy-v5"
+
+#: The English string fragments (the review texts are pinned straight from the
+#: source fragments, as ``tests/test_docs.py`` pins the docs against them).
+REPO_STRINGS = Path(__file__).resolve().parents[2] / "strings" / "en"
 
 #: Fields the rollback itself rewrites or core derives at load: every other
 #: field of a restored record must be byte for byte the snapshot's. Measured
@@ -661,6 +667,132 @@ async def test_a_merged_takeover_rollback_keeps_the_entry_that_predates_it(  # n
     assert (DOMAIN, issue_id(ISSUE_KEY_REVIEW, own.entry_id)) not in issues  # review r2 N1: C.5's card goes too
     assert not takeover_review_open(hass, kept)  # so K-17's cleanup gate is open on the entry that stays
     assert await async_load_snapshot(hass, LEGACY_ID) is not None  # the snapshot survives: audit trail
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_re_enabling_the_entry_after_a_stop_at_step_five_finishes_the_rollback(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """N2 (probe P12, cut c5): the restart landed between step 5 and the removal, and the owner enables the entry.
+
+    The legacy entry is loaded and serves everything; the takeover's own
+    entry sits disabled with no card - the rollback card is non-persistent
+    and a disabled entry never sets up. Enabling it used to raise
+    ``takeover_blocked`` and push the takeover forward past a serving old
+    entry; it now finishes step 6, because step 5 is the only thing that
+    leaves the legacy entry enabled.
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    real_remove = hass.config_entries.async_remove
+
+    async def cut(entry_id: str) -> dict[str, Any]:
+        if entry_id == entry.entry_id:
+            return {"require_restart": False}  # the power cut eats step 6
+        return await real_remove(entry_id)
+
+    monkeypatch.setattr(hass.config_entries, "async_remove", cut)
+    await async_rollback(hass, entry, snapshot)
+    monkeypatch.undo()
+    await hass.async_block_till_done()
+
+    assert hass.config_entries.async_get_entry(entry.entry_id) is not None  # the entry survived the cut
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_ROLLBACK
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    assert legacy.state is ConfigEntryState.LOADED  # step 5 ran: the old entry serves again
+
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, None)  # the owner's only way back
+    await hass.async_block_till_done()
+
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None  # step 6 finished
+    assert (DOMAIN, f"takeover_blocked_{entry.entry_id}") not in ir.async_get(hass).issues
+    assert legacy.state is ConfigEntryState.LOADED  # and it keeps serving
+    await _assert_restored(hass, snapshot)
+    # finding N2's text half: the rollback wordings name this recovery (pinned
+    # straight from the fragment, like the review texts are pinned elsewhere)
+    rollback_failed = json.loads((REPO_STRINGS / "c4_finish.json").read_text())["issues"]["takeover_rollback"][
+        "fix_flow"
+    ]["abort"]["rollback_failed"]
+    assert "restarted during the rollback, enable this entry again" in rollback_failed
+    await flush_registry_cleanup(hass)
+    await flush_registry_cleanup(hass)  # the recovery removal arms the cleanup debouncer after the cut's
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_re_enabling_a_merged_entry_after_a_stop_finishes_its_rollback_cleanup(  # noqa: PLR0913 - the fixture set of one two-entry boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """N2 on the merged house (Q4): re-enabling the kept entry finishes its step 6 instead of blocking.
+
+    The stop lands before the merged branch cleared the record. Enabling the
+    entry again must end the rollback - record cleared, review card gone,
+    entry continues plain - not answer ``takeover_blocked`` while the legacy
+    entry serves the Miniserver.
+    """
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    own = loxone_entry_factory(loxone_harness)  # the owner's own entry on the same Miniserver
+    await setup_integration(hass, own)
+    result = await to_select(hass, LEGACY_ID)
+    assert result["step_id"] == "takeover_merge"
+    result = await configure(hass, result["flow_id"], {})
+    assert result["reason"] == "takeover_merged"
+    await hass.async_block_till_done()
+    snapshot = await async_load_snapshot(hass, LEGACY_ID)
+    assert snapshot is not None
+
+    real_update = hass.config_entries.async_update_entry
+    ate = {"n": 0}
+    _cut_reason = "the power cut ate step 6"
+
+    def cut(*args: Any, **kwargs: Any) -> bool:
+        data = kwargs.get("data")
+        if isinstance(data, dict) and TAKEOVER_DATA_KEY not in data and ate["n"] == 0:
+            # only the merged branch's record clear - _set_phase's writes carry the record
+            ate["n"] += 1
+            raise RuntimeError(_cut_reason)
+        return real_update(*args, **kwargs)
+
+    monkeypatch.setattr(hass.config_entries, "async_update_entry", cut)
+    with pytest.raises(RuntimeError, match=_cut_reason):
+        await async_rollback(hass, own, snapshot)
+    monkeypatch.undo()
+    await hass.async_block_till_done()
+
+    kept = hass.config_entries.async_get_entry(own.entry_id)
+    assert kept is not None
+    assert kept.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_ROLLBACK  # nothing cleared yet
+    assert kept.disabled_by is ConfigEntryDisabler.USER
+
+    await hass.config_entries.async_set_disabled_by(own.entry_id, None)  # the owner's only way back
+    await hass.async_block_till_done()
+
+    kept = hass.config_entries.async_get_entry(own.entry_id)
+    assert kept is not None
+    assert kept.state is ConfigEntryState.LOADED  # continues as a plain entry, as a finished merged rollback leaves it
+    assert TAKEOVER_DATA_KEY not in kept.data  # step 6's cleanup finished
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, issue_id(ISSUE_KEY_REVIEW, own.entry_id)) not in issues  # the review card goes with the record
+    assert (DOMAIN, f"takeover_blocked_{own.entry_id}") not in issues
+    legacy_after = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy_after is not None
+    assert legacy_after.state is ConfigEntryState.LOADED  # the old entry keeps serving
+    await _assert_restored(hass, snapshot)
     await flush_registry_cleanup(hass)
 
 

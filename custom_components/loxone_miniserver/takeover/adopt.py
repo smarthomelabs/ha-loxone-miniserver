@@ -105,6 +105,7 @@ from . import (
     TAKEOVER_KEY_REVIEW_CLOSED,
     TAKEOVER_PHASE_ADOPTED,
     TAKEOVER_PHASE_DONE,
+    TAKEOVER_PHASE_ROLLBACK,
 )
 from .legacy import LEGACY_DOMAIN
 from .scanner import async_render_dropped_groups, async_render_findings, async_schedule_review
@@ -700,6 +701,19 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
         _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED})
         return AdoptionResult(outcome="finished")
     if legacy.disabled_by is None:
+        if record.get(TAKEOVER_KEY_PHASE) == TAKEOVER_PHASE_ROLLBACK:
+            # A restart stopped a rollback between step 5 and the removal and
+            # the owner enabled this entry again: the legacy entry only
+            # answers enabled once step 5 ran, so finish step 6 instead of
+            # pushing the takeover forward past a serving old entry or
+            # blocking the owner who is already doing the right thing
+            # (WP-C.4 review r2, finding N2). Local import: ``rollback``
+            # pulls this module in at import time; the ring breaks here, as
+            # elsewhere in C.
+            from .rollback import async_finish_interrupted_rollback  # noqa: PLC0415 - adopt <-> rollback ring
+
+            await async_finish_interrupted_rollback(hass, entry)
+            return AdoptionResult(outcome="rolled_back")
         # Enabled again, loaded or not (review 4): on boot both entries are
         # enabled and Home Assistant's setup order is not ours to control, so
         # a state-based guard would let the adoption race the legacy setup and

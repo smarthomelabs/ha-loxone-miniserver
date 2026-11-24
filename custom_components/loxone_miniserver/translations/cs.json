@@ -922,6 +922,9 @@
     "quick_shade_unsupported": {
       "message": "Rychlý stín potřebuje žaluzie s lamelami; tento clonící prvek žádné nemá."
     },
+    "rollback_finishing": {
+      "message": "Návrat přerušený restartem se dokončuje: tato položka se nyní odstraní a stará položka Loxone obsluhuje váš Miniserver dál."
+    },
     "scene_selection_read_only": {
       "message": "Seznam scén prvku „{control}“ se zatím pouze zobrazuje, ale výběr scény zatím podporován není: živá kontrola musí potvrdit, jak světelná scéna příkaz přijímá. Nic se neposlalo."
     },
@@ -1095,7 +1098,7 @@
           "legacy_code_missing": "Stará integrace Loxone již není nainstalována, návrat by ponechal přesunuté entity bez obsluhy. Nejdřív ji nainstalujte znovu, nebo starou položku odeberte a převzetí raději dokončete.",
           "legacy_not_found": "Stará položka Loxone již neexistuje. Záloha Home Assistantu je od té chvíle jedinou cestou zpět.",
           "not_available": "Tato náprava se již nevztahuje: převzetí není ve stavu, ve kterém lze návrat provést.",
-          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Důvod najděte v protokolu Home Assistantu.",
+          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Pokud se Home Assistant během návratu restartoval, znovu tuto položku povolte: je-li stará položka povolena, návrat se dokončí; jinak se položka vrátí do stavu po převzetí a znovu nabídne tuto nápravu. Důvod najděte v protokolu Home Assistantu.",
           "snapshot_missing": "Snímek pořízený před převzetím zmizel, návrat by tedy nevěděl, co má obnovit."
         },
         "step": {

@@ -15,7 +15,7 @@
           "legacy_not_found": "Het oude Loxone-item bestaat niet meer. Een Home Assistant-backup is van hier af de enige weg terug.",
           "legacy_code_missing": "De oude Loxone-integratie is niet meer geïnstalleerd, dus een terugdraaien zou de verplaatste entiteiten zonder alles laten wat ze bedient. Installeer hem eerst opnieuw, of verwijder het oude item en rond in plaats daarvan de overname af.",
           "snapshot_missing": "De snapshot van vóór de overname is weg, dus het terugdraaien zou niet weten wat het moet herstellen.",
-          "rollback_failed": "Het terugdraaien is niet afgemaakt; sommige records zijn misschien al terug onder het oude item. Kies Repareren bij deze reparatie opnieuw om het af te maken: elke stap gaat verder waar de vorige poging stopte. Bekijk het Home Assistant-logboek voor de reden."
+          "rollback_failed": "Het terugdraaien is niet afgemaakt; sommige records zijn misschien al terug onder het oude item. Kies Repareren bij deze reparatie opnieuw om het af te maken: elke stap gaat verder waar de vorige poging stopte. Is Home Assistant tijdens het terugdraaien opnieuw opgestart? Schakel dit item opnieuw in: met het oude item ingeschakeld wordt het terugdraaien afgemaakt; anders keert het item terug naar de overgenomen status en biedt het deze reparatie opnieuw aan. Bekijk het Home Assistant-logboek voor de reden."
         }
       }
     },

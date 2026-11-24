@@ -922,6 +922,9 @@
     "quick_shade_unsupported": {
       "message": "Snelschaduw heeft een jaloezie met lamellen nodig; deze jaloezie heeft er geen."
     },
+    "rollback_finishing": {
+      "message": "Een terugdraaien dat door een herstart werd onderbroken, wordt afgemaakt: dit item wordt nu verwijderd en het oude Loxone-item bedient je Miniserver verder."
+    },
     "scene_selection_read_only": {
       "message": "De scènelijst van „{control}“ wordt vooralsnog alleen getoond, maar een scène kiezen wordt nog niet ondersteund: een live-controle moet bevestigen hoe een scènelicht de opdracht aanvaardt. Er is niets gestuurd."
     },
@@ -1095,7 +1098,7 @@
           "legacy_code_missing": "De oude Loxone-integratie is niet meer geïnstalleerd, dus een terugdraaien zou de verplaatste entiteiten zonder alles laten wat ze bedient. Installeer hem eerst opnieuw, of verwijder het oude item en rond in plaats daarvan de overname af.",
           "legacy_not_found": "Het oude Loxone-item bestaat niet meer. Een Home Assistant-backup is van hier af de enige weg terug.",
           "not_available": "Deze reparatie is niet meer van toepassing: de overname is niet in een staat om terug te draaien.",
-          "rollback_failed": "Het terugdraaien is niet afgemaakt; sommige records zijn misschien al terug onder het oude item. Kies Repareren bij deze reparatie opnieuw om het af te maken: elke stap gaat verder waar de vorige poging stopte. Bekijk het Home Assistant-logboek voor de reden.",
+          "rollback_failed": "Het terugdraaien is niet afgemaakt; sommige records zijn misschien al terug onder het oude item. Kies Repareren bij deze reparatie opnieuw om het af te maken: elke stap gaat verder waar de vorige poging stopte. Is Home Assistant tijdens het terugdraaien opnieuw opgestart? Schakel dit item opnieuw in: met het oude item ingeschakeld wordt het terugdraaien afgemaakt; anders keert het item terug naar de overgenomen status en biedt het deze reparatie opnieuw aan. Bekijk het Home Assistant-logboek voor de reden.",
           "snapshot_missing": "De snapshot van vóór de overname is weg, dus het terugdraaien zou niet weten wat het moet herstellen."
         },
         "step": {
