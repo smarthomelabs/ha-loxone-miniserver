@@ -416,8 +416,11 @@ def _meter(
 
 
 #: The energy rows, folded from WP-B.12's ``tests/parity/energy_contract.json``
-#: (values verbatim; tags per §3a). The bare-currency rows and the period totals
-#: keep B.12's [I] reading; sensor.md §2.3/§2.4 name-rows cite [D] pages.
+#: (values verbatim; tags per §3a). Owner decision Q1 (review round 2, H1): where B.12
+#: enforced a value strictly, this contract rejects on it too — the new contract may
+#: never be looser than what it replaced (period totals, storage, bare-currency prices
+#: are D). sensor.md §2.3/§2.4 name-rows cite [D] pages; §3a's own [I] tags stand where
+#: it carries them (totalNeg, Q4).
 ENERGY_ROWS: Final[list[Row]] = [
     _meter(_u("a702"), "kW", "power", "measurement", "actual", "fixture actualFormat %.1f kW", precision=1),
     _meter(_u("a703"), "kWh", "energy", "total_increasing", "total", "fixture totalFormat %.1f kWh", precision=1),
@@ -425,13 +428,21 @@ ENERGY_ROWS: Final[list[Row]] = [
     _meter(
         _u("f103"), "kWh", "energy", "total_increasing", "total", "sensor.md §2.1 totalFormat %.1f kWh", precision=1
     ),
-    _meter(_u("f104"), "kWh", "energy", "total_increasing", "totalNeg", "sensor.md §2.1 totalFormatNeg %.1f kWh"),
+    _row(
+        _u("f104"),
+        {"unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total_increasing"},
+        _I3,
+        f'{_S3A} "meter register" row: `totalNeg` is tagged [I] there — "the first two [O] 2026-09-10,'
+        ' the last two [I] LC-I.F7-2" — so it warns, never rejects (K-22; owner decision Q4);'
+        " value per sensor.md §2.1 totalFormatNeg %.1f kWh",
+    ),
     *[
         _row(
             _u(f"f10{n}"),
             {"unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total_increasing"},
-            _I3,
-            "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; §3a names no register row for it, so [I]",
+            dict.fromkeys(("unit_of_measurement", "device_class", "state_class"), "D"),
+            "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and"
+            " the contract may not be looser than what it replaced (owner decision Q1, H1)",
         )
         for n in (5, 6, 7, 8)
     ],
@@ -439,16 +450,19 @@ ENERGY_ROWS: Final[list[Row]] = [
         _row(
             _u(f"f10{n:x}"),
             {"unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total_increasing"},
-            _I3,
-            "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; §3a names no row, so [I]",
+            dict.fromkeys(("unit_of_measurement", "device_class", "state_class"), "D"),
+            "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this"
+            " value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
         )
         for n in range(9, 13)
     ],
     _row(
         _u("f112"),
         {"unit_of_measurement": "%", "device_class": "battery", "state_class": "measurement"},
-        _I3,
-        "sensor.md §2.2: storage_percent(raw, storageMax) replaces the legacy Level triple; [I] until LC-I.F7-2 lands",
+        dict.fromkeys(("unit_of_measurement", "device_class", "state_class"), "D"),
+        "sensor.md §2.2: storage_percent(raw, storageMax) replaces the legacy Level triple (energy +"
+        " measurement, which the platform itself refuses for a percent sensor); enforced (owner decision"
+        " Q1), pinned against a real entity by test_the_storage_level_change_is_the_documented_one",
         exception="sensor.storage_level_model",
     ),
     *[
@@ -563,8 +577,10 @@ ENERGY_ROWS: Final[list[Row]] = [
         _row(
             _u(suffix),
             {"unit_of_measurement": "€", "device_class": "monetary", "state_class": "total"},
-            dict.fromkeys(("unit_of_measurement", "device_class", "state_class"), "I"),
-            "sensor.md §2.5 bare-currency format gets monetary + total [I] LC-I.F9-6",
+            dict.fromkeys(("unit_of_measurement", "device_class", "state_class"), "D"),
+            "sensor.md §2.5 bare-currency format gets monetary + total; WP-B.12 enforced this value and the"
+            " contract may not be looser than what it replaced (owner decision Q1, H1); LC-I.F9-6 records"
+            " whether an install reaches this path",
         )
         for suffix in ("f165", "f166")
     ],
@@ -593,8 +609,10 @@ HEADER: Final[dict[str, Any]] = {
         "the platform specs of docs/spec/entities/ only where §3a names no legacy row (new ids, new shapes)",
     ],
     "live_checks_at_generation_time": {
-        "LC-I.F7-2": "open (the registry dump); [I] meter-register, counter and storage claims stay warn-only",
-        "LC-I.F9-6": "open (bare-currency monetary + total)",
+        "LC-I.F7-2": "open (the registry dump); [I] meter-register (totalNeg) and counter claims stay"
+        " warn-only (owner decision Q4); what an install holds for the excused phantoms comes from here too",
+        "LC-I.F9-6": "open (which installs carry bare-currency prices); the monetary + total value itself"
+        " is enforced (owner decision Q1)",
     },
 }
 

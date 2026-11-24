@@ -1,7 +1,7 @@
 {
   "live_checks_at_generation_time": {
-    "LC-I.F7-2": "open (the registry dump); [I] meter-register, counter and storage claims stay warn-only",
-    "LC-I.F9-6": "open (bare-currency monetary + total)"
+    "LC-I.F7-2": "open (the registry dump); [I] meter-register (totalNeg) and counter claims stay warn-only (owner decision Q4); what an install holds for the excused phantoms comes from here too",
+    "LC-I.F9-6": "open (which installs carry bare-currency prices); the monetary + total value itself is enforced (owner decision Q1)"
   },
   "rows": [
     {
@@ -891,11 +891,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"meter register\" row: [O] baseline sweep, precision from the register format [O]; register totalNeg, sensor.md §2.1 totalFormatNeg %.1f kWh",
+      "source": "storage-layout.md §3a \"meter register\" row: `totalNeg` is tagged [I] there — \"the first two [O] 2026-09-10, the last two [I] LC-I.F7-2\" — so it warns, never rejects (K-22; owner decision Q4); value per sensor.md §2.1 totalFormatNeg %.1f kWh",
       "tags": {
-        "device_class": "O",
-        "state_class": "O",
-        "unit_of_measurement": "O"
+        "device_class": "I",
+        "state_class": "I",
+        "unit_of_measurement": "I"
       },
       "unique_id": "00000000-0000-0000-000000000000f104"
     },
@@ -906,11 +906,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; §3a names no register row for it, so [I]",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f105"
     },
@@ -921,11 +921,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; §3a names no register row for it, so [I]",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f106"
     },
@@ -936,11 +936,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; §3a names no register row for it, so [I]",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f107"
     },
@@ -951,11 +951,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; §3a names no register row for it, so [I]",
+      "source": "sensor.md §2.1 period total (owner Q2), totalFormat %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f108"
     },
@@ -966,11 +966,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; §3a names no row, so [I]",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f109"
     },
@@ -981,11 +981,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; §3a names no row, so [I]",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f10a"
     },
@@ -996,11 +996,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; §3a names no row, so [I]",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f10b"
     },
@@ -1011,11 +1011,11 @@
         "unit_of_measurement": "kWh"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; §3a names no row, so [I]",
+      "source": "sensor.md §2.1 period export total (owner Q2), totalFormatNeg %.1f kWh; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1)",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f10c"
     },
@@ -1027,11 +1027,11 @@
       },
       "declared_exception": "sensor.storage_level_model",
       "domain": "sensor",
-      "source": "sensor.md §2.2: storage_percent(raw, storageMax) replaces the legacy Level triple; [I] until LC-I.F7-2 lands",
+      "source": "sensor.md §2.2: storage_percent(raw, storageMax) replaces the legacy Level triple (energy + measurement, which the platform itself refuses for a percent sensor); enforced (owner decision Q1), pinned against a real entity by test_the_storage_level_change_is_the_documented_one",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "takeover_visible_change": {
         "declared_exceptions_entry": "sensor.storage_level_model",
@@ -1342,11 +1342,11 @@
         "unit_of_measurement": "€"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.5 bare-currency format gets monetary + total [I] LC-I.F9-6",
+      "source": "sensor.md §2.5 bare-currency format gets monetary + total; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1); LC-I.F9-6 records whether an install reaches this path",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f165"
     },
@@ -1357,11 +1357,11 @@
         "unit_of_measurement": "€"
       },
       "domain": "sensor",
-      "source": "sensor.md §2.5 bare-currency format gets monetary + total [I] LC-I.F9-6",
+      "source": "sensor.md §2.5 bare-currency format gets monetary + total; WP-B.12 enforced this value and the contract may not be looser than what it replaced (owner decision Q1, H1); LC-I.F9-6 records whether an install reaches this path",
       "tags": {
-        "device_class": "I",
-        "state_class": "I",
-        "unit_of_measurement": "I"
+        "device_class": "D",
+        "state_class": "D",
+        "unit_of_measurement": "D"
       },
       "unique_id": "00000000-0000-0000-000000000000f166"
     },
