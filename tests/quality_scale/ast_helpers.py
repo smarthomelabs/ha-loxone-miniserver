@@ -167,6 +167,24 @@ def attr_stores(node: ast.AST, attr: str, *, on: str = "self") -> list[ast.AST]:
     ]
 
 
+def class_level_attr_stores(node: ast.AST, attr: str) -> list[ast.stmt]:
+    """Class-body assignments ``attr = ...`` (bare ``Name`` target) anywhere inside *node*.
+
+    The class-attribute idiom is Home Assistant's own (``_attr_entity_category =
+    EntityCategory.DIAGNOSTIC`` on a base class), so a rule that forbids setting
+    ``_attr_x`` must see it too — the icon rule missed
+    ``_attr_icon = "mdi:…"`` written this way (WP-B.30 review round 2, finding M4).
+    """
+    return [
+        stmt
+        for cls in ast.walk(node)
+        if isinstance(cls, ast.ClassDef)
+        for stmt in cls.body
+        for target in _assign_targets(stmt)
+        if isinstance(target, ast.Name) and target.id == attr
+    ]
+
+
 def module_level_assign(module: ast.Module, name: str) -> ast.stmt | None:
     """The module-level assignment statement of *name*, or ``None``."""
     for stmt in module.body:

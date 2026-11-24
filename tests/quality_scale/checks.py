@@ -37,6 +37,7 @@ from .ast_helpers import (
     call_name,
     call_name_value,
     calls_in,
+    class_level_attr_stores,
     find_class,
     find_functions,
     iter_classes,
@@ -814,7 +815,8 @@ def check_icons(tree: Tree, icons_json: Mapping[str, Any], mdi_names: frozenset[
     for module, parsed in tree.items():
         problems += [
             f"{module}: line {getattr(stmt, 'lineno', '?')} sets _attr_icon (use icons.json)"
-            for stmt in attr_stores(parsed, "_attr_icon")
+            # both spellings: self._attr_icon = ... and the class-body _attr_icon = ... (finding M4)
+            for stmt in (*attr_stores(parsed, "_attr_icon"), *class_level_attr_stores(parsed, "_attr_icon"))
         ]
         problems += [
             f"{module}: line {call.lineno} passes icon= to a description (use icons.json)"
