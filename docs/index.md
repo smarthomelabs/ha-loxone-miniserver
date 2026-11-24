@@ -8,8 +8,10 @@ grouped by the Miniserver's own rooms and devices.
 
 The integration grew out of PyLoxone, the community integration by Joachim
 Dehli and contributors, and is rebuilt around a standalone async library,
-[`aioloxone`](protocol.md). It is tested against real Home Assistant and real
-Loxone hardware, and it takes over an existing PyLoxone installation —
+[`aioloxone`](protocol.md). Its tests run on real Home Assistant, and its
+hardware behaviour claims rest on recorded live checks (see the
+[compatibility matrix](compatibility.md)). It takes over an existing PyLoxone
+installation —
 entity ids, history and dashboards included. See the
 [migration guide](migration.md).
 
@@ -27,8 +29,9 @@ entity ids, history and dashboards included. See the
   reply; a refused command is an error you can branch on, not a silent drop.
 - **Compared with the alternatives:** Matter (built into Loxone) exposes a
   small subset of controls; REST and virtual inputs are one-way and manual.
-  This integration is bidirectional, push-based and covers the full structure
-  file.
+  This integration is bidirectional, push-based, and reads the full structure
+  file — see [Supported controls](supported-controls.md) for which control
+  types are modelled and which are not.
 
 ## Start here
 

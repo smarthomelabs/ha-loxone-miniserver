@@ -28,9 +28,11 @@ integration logs in with its own token and never copies or shares one.
 Commands are short command paths (`.../Cmd/arg`), and the reply is an LL
 envelope whose `Code` algebra says whether the command was accepted —
 a receipt only: `Code 200` proves nothing about the result. State is **push**:
-the client subscribes per state uuid and receives every change, plus whole
-binary tables (weather, daytimers) on the same connection, kept alive by a
-small keepalive every 30 seconds. The Miniserver serves at most 31
+after one `enablebinstatusupdate` the Miniserver pushes every state change on
+the same connection, plus whole
+binary tables (weather, daytimers), and the library dispatches the updates per
+state uuid; a
+small keepalive every 30 seconds keeps the connection alive. The Miniserver serves at most 31
 visualisation clients; when no event slot is free the connection closes and
 the integration keeps retrying and says so. Controls the project marks
 *secured* take their commands over an encrypted path with the visualisation

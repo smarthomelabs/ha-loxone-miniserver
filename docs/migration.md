@@ -14,10 +14,10 @@ never writes anything to the Miniserver.
    declares. Release 2026.11.1 or newer is recommended: the install steps
    below show **Settings → Devices & Services → Marketplace**, which is what
    that release and later show.
-3. **Find out which integration you run today** (Settings → Devices &
-   Services → the Loxone entry → three-dot menu → *System options* shows the
-   integration; the entry's title and the source in Marketplace tell you which
-   distribution installed it):
+3. **Find out which integration you run today.** Start the takeover (§3)
+   and look at its choice list — each configuration on it shows its title,
+   the address and the distribution that wrote it (you can back out of the
+   flow at that point; nothing is changed):
    - the **PyLoxone upstream** or its **maintained continuation**: the
      takeover supports these;
    - the **smartmacherei** distribution: the takeover refuses it with its own
@@ -47,9 +47,10 @@ the takeover is not supported for your installation.
 
 ## 3. Take over — once per Miniserver
 
-- If your old integration is the bridge release (1.2.0 or newer): accept the
-  **“Discovered: Loxone Miniserver”** card.
-- Otherwise: **Settings → Devices & Services → Add integration → Loxone
+- Once the old integration ships its bridge release (1.2.0, **not published
+  yet**), it offers a **“Discovered: Loxone Miniserver”** card for this
+  integration: accept it. Until then: **Settings → Devices & Services → Add
+  integration → Loxone
   Miniserver**. When an old configuration exists, the first step is a menu;
   choose **“Take over an existing Loxone configuration”**.
 
@@ -57,9 +58,9 @@ the takeover is not supported for your installation.
 
 Pick the configuration to take over when several Miniservers are installed.
 The next step logs in with the stored credentials to confirm them, then shows
-a summary: “*The old configuration (…) is disabled, not removed; its entities
-on devices stay registered in the meantime. The old session token is never
-copied.*” The new entry is created with the carried title and options.
+a summary: “*The old configuration (…) is disabled, not removed; its *N*
+entities on *M* devices stay registered in the meantime. The old session token
+is never copied.*” The new entry is created with the carried title and options.
 Confirm. If a Loxone Miniserver entry for that Miniserver already exists, the
 takeover **merges into it** instead of creating a second entry.
 
@@ -70,7 +71,8 @@ Repeat for every Miniserver you own — the takeover runs once per device.
 What happened when you confirmed:
 
 - the old entry was **disabled, not removed** (the rollback needs it);
-- every entity and device was **moved, not recreated**: unique ids kept
+- every entity and device was **moved, not recreated** — except the records
+  the review issue lists (§4): unique ids kept
   verbatim, entity ids unchanged — history, statistics, the energy dashboard,
   areas, your names and labels, voice exposure, dashboards and device ids
   stay exactly where they are;
@@ -113,8 +115,8 @@ The scan does not read these parts of your configuration:
 ### Options the takeover carried and dropped
 
 The takeover copies the credentials only and the three options it knows
-matter to your entities — everything else it drops and **says so on the
-review issue**, with the consequence spelled out:
+matter to your entities — everything else it drops, and **the review issue
+names each dropped key**:
 
 | Old option | Fate |
 |---|---|
@@ -123,7 +125,7 @@ review issue**, with the consequence spelled out:
 | `alarm_code_format` | carried — a `number` code format keeps asking for digits |
 | `generate_groups` | dropped — the new integration creates no automatic groups; the review issue lists the affected group names |
 | `generate_scenes_delay` | dropped — scene creation is no longer delayed; nothing to do |
-| `hvac_auto_mode` | dropped — the new *Operating mode for “auto”* option replaces it; the review issue asks you to set it once |
+| `hvac_auto_mode` | dropped — the new *Operating mode for “auto”* option replaces it with its own default; set it yourself once (the review issue only lists the old key) |
 | `verify_ssl` in options | not an option any more — it is part of the connection settings |
 
 ### Rooms and areas
@@ -147,18 +149,22 @@ issue titled **“The legacy Loxone compatibility window has ended”** asks you
 to rename your calls. The integration never switches the option off by
 itself, and a later release of the integration removes the names. Turn the
 switch off as soon as your automations use the new entities and actions —
-everything compatibility-related disappears with it. While the old `loxone`
-integration is still installed and loaded, it keeps its own name space: the
-aliases do not register beside it.
+everything compatibility-related disappears with it. While an old `loxone`
+entry is loaded or enabled, it keeps its own name space: the aliases do not
+register beside it.
 
 ## 5. Watch, then finish
 
-Run like this for a few days. When the review issue's lists have run empty
-(Submit closes it once they are) and you are confident, the repair **“The
-takeover is done: finish it by removing the old entry”** appears: its Fix
-button removes the old entry — which by then holds no entities and no
-devices — and marks the takeover as finished. Now you can uninstall the old
-integration in the Marketplace.
+Run like this for a few days. The repair **“The takeover is done: finish it
+by removing the old entry”** appears by itself once two conditions hold: the
+review issue is closed (Submit closes it once its lists run empty) and
+nothing is still linked to the old entry. Its Fix button removes the old
+entry — which by then holds no entities and no devices — and marks the
+takeover as finished. Now you can uninstall the old
+integration in the Marketplace. If the review lists records the takeover
+could not move, those stay linked to the old entry: the review stays open and
+the finish repair does not appear until they are gone. Delete them (or roll
+back) first.
 
 One thing stays behind on purpose: the old integration's **session token is
 still on the Miniserver**. This integration never copied it and cannot delete
@@ -192,7 +198,7 @@ anything to undo on the device.)
 | The entry says “*The old Loxone integration is still enabled*” (`takeover_blocked`) | The old entry is still **enabled**, so a second integration must not serve the same Miniserver | Disable (do not delete) the old entry, then reload this one |
 | The takeover refuses with the smartmacherei message | That distribution groups its entities by hardware, not by control — unsupported today | Set the Miniserver up as a new entry; watch for a later release |
 | After uninstalling the old integration, Home Assistant shows “**Integration loxone not found**” with a repair offering to **“Remove previous configurations”** | This is Home Assistant core offering to delete the leftover configuration **including the entity-registry customisations** the takeover or a rollback still needs (the documented way this migration loses data) | **Do not click it.** Finish the takeover (or roll back) first, and only then remove the leftovers — and only when you are certain nothing is linked any more |
-| You re-enabled the old entry by hand after the takeover | Two sessions on one Miniserver and duplicate records | Disable it again; the rollback or finish repair reconciles from the takeover's snapshot |
+| You re-enabled the old entry by hand after the takeover | Two sessions on one Miniserver and duplicate records | Disable it again. Records the old integration created in the meantime stay linked to the old entry; the finish repair appears only once nothing is linked any more, so remove those duplicates or roll back |
 
 ## 8. Credits
 
@@ -200,7 +206,8 @@ This integration interoperates with, and takes over from, **PyLoxone** — the
 older Home Assistant Loxone integration by **Joachim Dehli** and contributors
 (Apache-2.0). As its `NOTICE` says: *That project is why this one exists: its
 users, its issue tracker and its recorded hardware findings shaped the
-specification.* The hardware live-check entries restated in this repository's
+specification in docs/spec/.* The hardware live-check entries restated in
+this repository's
 `LIVE-CHECKS.md` (the `F#` entries) are credited material under that licence.
 No PyLoxone source code is copied: everything else is implemented from the
 specification, Loxone's own documents and live checks.
