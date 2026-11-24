@@ -1,0 +1,71 @@
+# The documentation site (WP-C.9, decision D12: MkDocs Material on GitHub
+# Pages of the organisation). Built with `mkdocs build --strict`; the user
+# pages under docs/ are the whole site — the repository's internal documents
+# (specs, rework prompts, reports, decisions) stay in git and out of the site.
+# No external analytics, no fonts from a CDN beyond what the theme itself
+# loads; the search plugin is Material's built-in one.
+site_name: Loxone Miniserver for Home Assistant
+site_description: >-
+  Connect a Loxone Miniserver to Home Assistant over its own websocket API:
+  local push, native entities, no cloud.
+site_url: https://smarthomelabs.github.io/ha-loxone-miniserver/
+repo_name: smarthomelabs/ha-loxone-miniserver
+repo_url: https://github.com/smarthomelabs/ha-loxone-miniserver
+edit_uri: edit/main/docs/
+copyright: Copyright 2026 the ha-loxone-miniserver authors — Apache-2.0; see NOTICE
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+
+# Internal repository documents are not site pages; keeping them out of the
+# build also keeps their repository-relative links from breaking --strict.
+exclude_docs: |
+  /decisions/
+  /development.md
+  /live-checks/
+  /provenance/
+  /quality-scale.md
+  /rework/
+  /spec/
+  /brand.md
+  /img/README.md
+
+nav:
+  - Home: index.md
+  - Using the integration: integration.md
+  - Migrating from the old Loxone integration: migration.md
+  - Compatibility matrix: compatibility.md
+  - Supported controls: supported-controls.md
+  - Protocol and library: protocol.md
+  - Contributing: contributing.md

@@ -26,3 +26,6 @@ coverage.json
 
 # --- Provenance gate reports (CI uploads them; a local run is scratch) ---
 /provenance/
+
+# mkdocs build output (WP-C.9 docs site)
+site/
