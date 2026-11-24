@@ -1,18 +1,37 @@
 # Loxone Miniserver
 
-User documentation for the Home Assistant custom integration **Loxone Miniserver** (domain `loxone_miniserver`), written in the section order of the Home Assistant [integration page template](https://github.com/home-assistant/home-assistant.io/blob/current/source/_integrations/_integration_docs_template.markdown). This is a skeleton: each section states what will be documented there. The integration is a work in progress, not for production. WP-C.9 completes the whole document.
+User documentation for the Home Assistant custom integration **Loxone Miniserver** (domain `loxone_miniserver`), written in the section order of the Home Assistant [integration page template](https://github.com/home-assistant/home-assistant.io/blob/current/source/_integrations/_integration_docs_template.markdown).
 
-This integration connects Home Assistant to a [Loxone](https://www.loxone.com) Miniserver, exposing its controls (lights, shades, climate, audio, alarms and more) as native Home Assistant entities over the Miniserver's WebSocket API.
+This integration connects Home Assistant to a [Loxone](https://www.loxone.com) Miniserver, exposing its controls (lights, shades, climate, audio, alarms and more) as native Home Assistant entities over the Miniserver's WebSocket API. Nothing is polled: the Miniserver pushes, Home Assistant follows, and no entity shows a state the Miniserver has not reported.
 
-**Use cases:** controlling a Loxone installation from Home Assistant automations and dashboards, and bridging it to ecosystems Loxone does not speak natively. Concrete scenarios (moods as scenes, presence-based alarm arming, energy dashboards) will be listed here.
+**Use cases:**
 
-TODO (WP-C.9): use cases with concrete scenarios.
+- **Control the house from both worlds.** Loxone keeps doing what Loxone does best — the building logic runs on the Miniserver even when Home Assistant is down — while Home Assistant adds the ecosystem Loxone does not speak natively: Zigbee and Matter devices, dashboards, automations, voice.
+- **Doorbells into notifications and announcements.** An intercom ring is an event entity: fire a notification, show a camera snapshot on a dashboard, announce it through the house speakers.
+- **Energy dashboards from Loxone meters.** Meters, the energy manager and wallboxes come in as power and energy sensors ready for Home Assistant's Energy dashboard (see [Examples](#examples)).
+- **Moods as scenes, in Assist.** Every lighting-controller mood is a real scene entity, so "Hey Home Assistant, movie night" works out of the box.
+- **Presence and security together.** Phone presence in Home Assistant arms and disarms the Loxone alarm; the alarm's own state stays the authority the Miniserver reports.
+- **Feed Home Assistant values into the Loxone program** — a Zigbee temperature, an electricity price — through [value links](#sending-values-to-loxone), without touching the Loxone program.
 
 ## Supported devices
 
-Miniserver generations and the firmware versions tested against this integration will be listed here, with a compatibility matrix.
+Miniserver generations this integration is written for, and what is actually
+verified on hardware, lives in the **[compatibility matrix](compatibility.md)**
+— generated from one data file that live checks fill in. In short:
 
-TODO (WP-C.9): supported Miniserver generations and tested firmware matrix.
+| Generation | Notes |
+|---|---|
+| Miniserver (Gen 1) | Verified on hardware: the owner's Gen 1 at firmware 17.2.8.28 (plain HTTP with an encrypted login — HTTPS is not offered). |
+| Miniserver Gen 2 | HTTPS and an encrypted websocket are offered; not yet verified on hardware — the matrix says which cells are evidence and which are not. |
+| Miniserver Go | Not yet verified on hardware; the connection form's own wording lists HTTPS as something only the Miniserver Gen 2 and Compact offer. |
+| Miniserver Compact | HTTPS and an encrypted websocket are offered; not yet verified on hardware. |
+
+Any of them needs **firmware 10.2 or newer**: older firmware is refused at
+setup with the repair issue "*The Miniserver firmware is too old*" — update it
+with Loxone Config, then reload the entry. Home Assistant 2026.11 is the
+floor (see [`hacs.json`](https://github.com/smarthomelabs/ha-loxone-miniserver/blob/main/hacs.json));
+the suite pins exactly that version today, so newer Home Assistant releases
+are exercised through CI's matrix rows, not by this document.
 
 ## Unsupported devices
 
@@ -63,47 +82,56 @@ The Miniserver's serial number identifies the entry, so the same Miniserver cann
 
 **Reconfigure.** *Reconfigure* on the entry changes host, port and HTTPS. The Miniserver at the new address must be the same one (same serial). The entry then logs in afresh; the login token it held before stays valid on the Miniserver until it expires, because the integration revokes a token only when it is removed. Loxone Config lists stored tokens if you want to delete it earlier.
 
-**Taking over the legacy `loxone` integration** will appear as a choice on the first step in a later version.
+**Taking over the legacy `loxone` integration.** When an old `loxone` configuration exists on this Home Assistant, the first step of *Add integration* becomes a menu offering "Set up a Miniserver" and "Take over an existing Loxone configuration"; a bridge-released old integration also offers the takeover as a discovery card. The takeover disables the old entry (never removes it), moves its entities and devices instead of recreating them, and never copies the old session token. The whole procedure, the review repair that lists what to update, and the rollback are in the **[migration guide](migration.md)**.
 
 ## Configuration options
 
 The options flow (gear icon) and every option it exposes, with defaults and when to change them.
 
-Open the entry's **Configure** button. The options are split into three pages; saving one page never changes the other, and a change reloads the integration.
+Open the entry's **Configure** button. The options are split into pages; saving one page never changes the other, and a change reloads the integration. The key of each option (the name it is stored under) is given in code font.
 
 **Entities**
 
-| Option | Default | Meaning |
-|---|---|---|
-| One light per lighting-controller circuit | off | Also create a light for every circuit of a lighting controller. Turning it off again removes those lights. |
-| Scenes for lighting moods | on | Create a scene for every mood of a lighting controller. |
-| Code format of secured alarms | Text | What a secured alarm asks for: any text, or digits only. |
-| Operating mode for "auto" | Automatic, heating and cooling | The automatic mode a room controller switches to when set to *auto* in Home Assistant. |
-| Ventilation override duration | 3600 s | How long a ventilation speed set from Home Assistant holds before the ventilation returns to automatic. |
+| Option | Key | Default | Meaning |
+|---|---|---|---|
+| One light per lighting-controller circuit | `generate_lightcontroller_subcontrols` | off | Also create a light for every circuit of a lighting controller. Turning it off again removes those lights. A configuration taken over from the old integration keeps whatever it had: an entry migrated from the old version 1 stored `true` and keeps its circuit lights. |
+| Scenes for lighting moods | `generate_scenes` | on | Create a scene for every mood of a lighting controller. Carried over by a takeover: an owner who had scenes off does not wake up with scenes. |
+| Code format of secured alarms | `alarm_code_format` | `text` (any text) | What a secured alarm asks for: any text, or digits only. Carried over by a takeover: a stored `number` keeps asking for digits. |
+| Operating mode for "auto" | `climate_auto_mode` | `0` (Automatic, heating and cooling) | The automatic mode a room controller switches to when set to *auto* in Home Assistant. The old `hvac_auto_mode` is **not** re-interpreted: a takeover drops it and its review issue asks you to set this once. |
+| Ventilation override duration | `fan_override_duration` | 3600 s | How long a ventilation speed set from Home Assistant holds before the ventilation returns to automatic. |
 
 **Areas**
 
-| Option | Default | Meaning |
-|---|---|---|
-| Create missing areas | on | Create a Home Assistant area for a Loxone room that has none. Devices follow their room until you move them yourself. |
+| Option | Key | Default | Meaning |
+|---|---|---|---|
+| Create missing areas | `create_areas` | on | Create a Home Assistant area for a Loxone room that has none. Devices follow their room until you move them yourself. |
 
-**Controls to import**
+**Selective import**
 
-Selective import. Nothing is excluded by default: every control the integration
-can model is imported. This page lets you narrow that.
-
-| Field | Meaning |
-|---|---|
-| Rooms | Whole rooms to leave out. |
-| Control types | Whole Loxone control types to leave out. |
-| Controls | Single controls to leave out — only those the rooms and types above still leave in. |
+| Field | Key | Default | Meaning |
+|---|---|---|---|
+| Rooms to exclude, Control types to exclude, single controls | `excluded` | nothing excluded | Selective import. Nothing is excluded by default: every control the integration can model is imported. This page lets you narrow that. |
 
 Every line shows how many controls it covers and how many entities it is worth,
 so you can see what you are switching off before you switch it off. A control you
 exclude builds no entities, and a device left without any entity is removed when
-the integration reloads. Clear all the lists to import everything again.
+the integration reloads. Clear all the lists to import everything again. Rooms
+are remembered by identity, so renaming a room in Loxone does not quietly import
+it again.
 
-The legacy options "generate groups" and "scene delay" no longer exist.
+**Legacy compatibility**
+
+| Option | Key | Default | Which entries see it |
+|---|---|---|---|
+| Keep the old Loxone actions and events | `legacy_compat` | on for taken-over entries | Only entries that carry takeover data — a fresh installation never sees this step or its key. What the switch does and when it ends is in [Legacy compatibility](#legacy-compatibility). |
+
+Two spec-listed knobs are deliberately **not options**: the room controller's
+comfort-override duration (`climate_override_duration`) is fixed at 3600
+seconds (owner decision O6, `docs/decisions/B.9-irc-override-until.md`), and
+the old *generate groups* behaviour is gone — Home Assistant deprecates
+auto-created groups and the Loxone room is the area now. The old
+"scene delay" option is dead weight in the new design and was dropped; the
+takeover's review issue lists what was not carried over.
 
 ## Supported functionality
 
@@ -129,8 +157,8 @@ What each Home Assistant platform exposes, per platform, with the Loxone control
 | camera | One camera per intercom that can deliver video: every `Intercom` (v1) and every `IntercomV2` that reports an `address` or belongs to a trust member through `details.trustAddress` (v2). The video source is read, not assembled: v1 reads it through an encrypted `securedDetails` request at connect time and substitutes the `cloudDNS`/`remoteConnect` placeholders with what this very connection resolved — today that is a local plain-HTTP connection dialled by IP address (an HTTPS dial at an IP is rewritten to the DynDNS host by the library and resolves nothing) or a cloud connection that adopted the DynDNS host, and every other connection kind leaves the placeholders standing and the camera without a source, a mapping `LC-B.22-1` records — v2 builds it from the address the intercom itself pushed — or, for a trust member, from the trust address in its details, which outranks it (the local address would reach the wrong device) — an address of `0` or empty is *no source*, and no host name is ever invented. The view is proxied by Home Assistant (MJPEG), so the URL and the video credentials stay inside: no stream feature, no `stream_source`, no URL or credential in any state, attribute, log line or diagnostic, and the credentials are dropped on every disconnect and re-read when the connection returns. The still shown in a card follows the documented order — the stream URL read once when it answers as an image content type, then the alert image from the secured details, then the first complete frame of the stream, waited for with a bound — and an unreachable device is simply *no image*: the integration never requests a path no document names. The camera is *unavailable* with one log line naming which condition holds (disconnected, details not arrived, details could not be fetched, no address reported yet, source unresolvable), a rejected credential is surfaced once per connection, not per retry, and the only extra attribute is the v2 device state (*ok*, *rebooting*, …). Two-way audio is not offered. Whether the v1 credential pair rides as a header, whether the v2 stream is readable unsigned, and the exact still spellings are `LC-B.22-1` and `LC-B.22-2` — open live checks for volunteers with intercoms. |
 | image | Not in 1.0: the doorbell snapshot needs a file fetch with a size cap, which the library does not expose yet (`CG-F12-3`) and whose live behaviour (`LC-F.12-5`) is still open; the open live check is `LC-B.22-3`. |
 | weather | One weather entity on the Miniserver itself — the (cloud) weather service the owner configures in Loxone Config — and none at all until the service delivers its **first weather table**. The configuration carrying a weather service is not that evidence: a Miniserver can carry the weather-service section with no weather subscription, so no table ever arrives, and an entity built from the section alone would sit *unknown* forever (`LC-B.23-1`, owner 2026-11-20). An entity a table once created is never taken away again, so after a restart or reload it comes back under the same entity id as soon as the entry loads — *unknown* until the first table on the new connection arrives, never *unavailable* and never a duplicate; only an install that has never seen a table waits for one. a Miniserver whose configuration carries no weather service at all never gets one. Its current conditions are the **first entry of the pushed `actual` table** and its forecast is the pushed `forecast` table, the documented 96 hours: nothing is polled and nothing is commanded (the service is configured in Loxone Config), every table replaces the previous one wholesale, and a new forecast is pushed to Home Assistant's forecast listeners so a forecast card refreshes without polling. The condition follows the **numeric weather-type id**, never the localized texts the Miniserver also ships — those are in the project's language, so a German or French project reports the same conditions here; an id the library does not know publishes no condition and keeps the raw `weather_type` attribute. Units are read from the weather service's own formats with the shared unit rules (a bare `°` follows the Miniserver's temperature unit); a quantity whose format carries no unit the integration can name is left unpublished rather than shown with a guessed one. The forecast reads its l/m²·h intensity as **millimetres for the entry's hour**, and the current conditions carry **no precipitation**: the entry value is a rate, and precipitation on a weather entity is an amount. `last_update`, `weather_type` and `solar_radiation` ride as attributes; the entity is *unknown* until the first table arrives and *unavailable* while the connection is down; a drop forgets both tables, so after a reconnect it is *unknown* (and the forecast empty) until a table arrives on the new connection. Which condition word each id means, whether the hourly entries are gapless, and whether the wind direction arrives in degrees are `LC-R.5a-14` (with library `LC-A.12-8` for the id wording), and the forecast's wall clock rests on the library's open epoch check `LC-A.12-5`. |
-| lock | TODO (WP-B.24) |
-| valve | TODO (WP-B.24) |
+| lock | Not in 1.0: the platform builds no entities yet (its work package, WP-B.24, is parked). Controls of these types follow the unsupported-control rules above until it ships. |
+| valve | Not in 1.0: the platform builds no entities yet (its work package, WP-B.24, is parked). Controls of these types follow the unsupported-control rules above until it ships. |
 
 ## Sending values to Loxone
 
@@ -208,7 +236,22 @@ Home Assistant — a template sensor is a fine source — and link *that*.
 
 The automation triggers, conditions and service actions the integration provides, with their fields and examples of each.
 
-TODO (integration triggers WP): triggers and conditions reference.
+**Triggers.** This integration ships no standalone triggers of its own; the automation building block is the **event entity**. In the automation editor pick the device and the event (in YAML, an event trigger on the entity's `event_type`). The event entities and the event types each one fires:
+
+| Event entity | Event types | Entity state |
+|---|---|---|
+| Doorbell (intercom) | `ring` | enabled |
+| NFC access (keypad/reader) | `access_granted`, `access_denied`, `access_first_factor`, `access` | enabled |
+| Alarm level | `alarm`, `cleared` | enabled |
+| Notifications (on the Miniserver hub device) | `notification` | enabled |
+| Tracker entries | `entry` | **disabled by default** (chatty — enable it if you use it) |
+| Push button presses | `press` | **disabled by default** (chatty — enable it if you use it) |
+
+Events are edges, never levels: after a start, a reconnect or a redeploy the integration baselines the current state and fires nothing, so an automation does not ring for a doorbell that rang while Home Assistant was down. The NFC user name is the only person-bearing attribute; codes, tags and history lists never reach a state, attribute or event. No device triggers: automations use the entities.
+
+**Conditions.** None of its own: state and numeric-state conditions read the entities directly.
+
+**Actions.** Five actions below.
 
 ### Actions
 
@@ -234,6 +277,7 @@ accepted too, several ids are refused — one call commands one control):
 | `device_id` | A device of this integration (a control device names its control). |
 | `entity_id` | An entity of this integration; its device names the control. |
 | `config_entry_id` | Optional with `uuid`: names *which* Miniserver to address. |
+| `device` | Deprecated spelling accepted during the compatibility window: a call using it works and leaves a repair issue pointing at `device_id`. |
 | `value` | The command, as Loxone documents it: `On`, `off`, `12.5`, `Stop`. A value that is not a well-formed command is refused before anything is sent. |
 
 The call returns the reply's LL `Code` as a response (`code: 200`) — a receipt,
@@ -251,8 +295,11 @@ actions:
 
 #### `loxone_miniserver.send_secured_command`
 
-The same, for a control the project marks *secured*: it additionally takes the
-visualisation password as `code` and sends the command over the secured path.
+The same fields as `send_command` — `config_entry_id`, `uuid`, `device_id`,
+`entity_id`, the deprecated `device` spelling it accepts during the
+compatibility window, and the required `value` — for a control the project
+marks *secured*, plus the visualisation password as `code`, sent over the
+secured path.
 Admin-only. This integration never logs, echoes or stores the password — it is
 used for that one command and appears in nothing this integration writes; a
 wrong password fails with its own readable error. Home Assistant itself is
@@ -275,7 +322,7 @@ actions:
       code: !secret loxone_visualisation_code
 ```
 
-#### `loxone_miniserver.enable_sun_automation`, `disable_sun_automation`, `quick_shade`
+#### `loxone_miniserver.enable_sun_automation`, `loxone_miniserver.disable_sun_automation`, `loxone_miniserver.quick_shade`
 
 Switch the Jalousie sun automation back on or off, or start a one-shot shade
 move, on **cover** entities of this integration. No fields beyond the target.
@@ -317,13 +364,80 @@ option.
 
 UI-first automation examples (with YAML in collapsible blocks) showing typical flows such as reacting to Loxone events and invoking its actions.
 
-TODO (WP-C.9): UI-first automation examples.
+### Doorbell → notification
+
+**In the UI:** New automation → *Trigger* → **Device** → choose the intercom device → *Doorbell rang* (`ring`). Add an *Action* → **Notifications: Send a notification** → pick your notify service, message "Doorbell at the front door".
+
+??? example "YAML (click to expand)"
+
+    ```yaml
+    triggers:
+      - trigger: event
+        entity_id: event.front_door_doorbell
+        event_type: ring
+    actions:
+      - action: notify.mobile_phone
+        data:
+          message: Doorbell at the front door
+    ```
+
+### Energy dashboard from your Loxone meters
+
+No automation needed. Each `Meter` provides a current-power sensor and total
+energy sensors (the day/week/month/year totals ship disabled — enable the ones
+you want). Then go to **Settings → Dashboards → Energy → ⚡ Electricity grid**,
+and pick the meter's power sensor for *grid* and its energy totals for the
+consumption/production entries. Home Assistant graphs and prices what the
+Miniserver already measured; the values arrive by push, so the dashboard needs
+no polling integration.
+
+### A Loxone mood as a scene, callable by voice
+
+Every mood of a lighting controller is a scene entity, named exactly as Loxone
+Config names the mood. Nothing to configure: expose the scene to **Home
+Assistant Voice** (default unless you opted out) and say *"turn on Movie
+night"*, or call **`scene.turn_on`** in any automation. Activating a mood sends
+the command and waits for the Miniserver's reply — if the Miniserver refuses,
+the scene activation says so instead of pretending.
+
+??? example "YAML — run the mood when the media starts (click to expand)"
+
+    ```yaml
+    triggers:
+      - trigger: state
+        entity_id: media_player.tv
+        to: "playing"
+    actions:
+      - action: scene.turn_on
+        target:
+          entity_id: scene.living_room_movie_night
+    ```
+
+### Feeding a Home Assistant value into the Loxone program
+
+Use the **value link** (the value picker): *Settings → Devices & Services →
+Loxone Miniserver → Add a value link*. Example — a Zigbee outdoor temperature
+into a virtual slider input, so the Loxone program shades the blinds by real
+outside temperature:
+
+- **Source entity:** `sensor.outside_temperature`
+- **Loxone input:** *Virtual input (Slider)* "Outside OA"
+- **Scale** 1, **Offset** 0, **Minimum interval** 300
+
+No automation and no YAML: the link sends on change, holds bursts to the
+interval, and a diagnostic sensor shows whether the Miniserver read the value
+back. See [Sending values to Loxone](#sending-values-to-loxone) for the whole
+feature.
 
 ## Data updates
 
 How state reaches Home Assistant: the Miniserver pushes changes over the WebSocket connection (no polling), and how connection loss and recovery are represented.
 
-TODO (WP-B.3): data-update section (push via websocket, connection state).
+- **Push, not polling.** After logging in, the integration subscribes to each entity's own state uuid and receives every change the Miniserver sends. There is no update coordinator and no polling timer for control state (a single 15-minute health pass reads `/jdev/sys/info` for the health sensors — that is the only timer). The only `PARALLEL_UPDATES` effect is command serialisation per platform, the accepted cost of not racing one Miniserver.
+- **Keepalive and the watchdog.** The connection is kept alive every 30 seconds; when nothing at all arrives for 90 seconds the library treats the connection as dead and reconnects. Reconnects back off from one second up to a five-minute cap, with jitter, and recovery needs no action: entities become unavailable while the connection is down and come back on their own. Losing and restoring the connection is each logged once, at info.
+- **Tokens renew themselves.** The session refreshes its own access token and stores the new validity without reloading the entry; refusing credentials (a changed password, a blocked or disabled user) opens the reauthentication flow instead of retrying blindly.
+- **The structure follows the Miniserver, in seconds and without a restart** — see the paragraph below for exactly how far it follows. The structure file itself is fetched only when the Miniserver answers a new version token, so restarting Home Assistant with an unchanged project downloads nothing.
+- **States are reports, never guesses.** An entity stays *unknown* until the Miniserver reports a value, and a sent command never paints a state.
 
 A deployed change to the Loxone program is followed within seconds, without a restart: new blocks appear as devices with their entities — when blocks arrive the integration quietly reloads itself once, so what appears is exactly what a restart would build — and removed blocks and their entities go away within the same rules the automatic cleanup sets below. Renamed or re-roomed blocks are followed — your own device name and your own area placement always win over the structure. An entity stays unknown until the Miniserver reports a value; the integration never assumes one from a command. Registry leftovers of blocks that the structure file no longer mentions anywhere are cleaned up automatically; if such leftovers would be more than half of everything the check judged, nothing is removed and a single warning is logged instead — a structure caught mid-upload is not a reason to empty the registry. The structure file is downloaded only when the Miniserver answers a new version token, so restarting Home Assistant with an unchanged program does not fetch it again.
 
@@ -331,7 +445,19 @@ A deployed change to the Loxone program is followed within seconds, without a re
 
 Current limitations of the integration and anything a user should not expect from it yet.
 
-TODO (WP-C.9): known limitations.
+- **A ventilation cannot be turned off from Home Assistant yet.** Setting a speed starts the timed override; a durable stop is not offered until a live check confirms how a stopped unit reports (`LC-R.5a-3`). Presets cover *Automatic* and the project's own timer profiles.
+- **A gate's position is shown but cannot be set** until a live check confirms the position command (`LC-R.5a-5`); open, close and stop work.
+- **Room controllers:** *heat* and *cool* are shown but not yet settable (their writes wait for `LC-I.G11-2`); the economy temperatures wait for `LC-I.G11-1` and the building-protection target for the library's `LC-A.11-7` — a write to any of them refuses with a clear error instead of guessing. The legacy (non-V2) room controller is read-only until `F#4` closes.
+- **Audio zones are players, not a media system.** Power, mute, source lists, now-playing metadata and text-to-speech are **not** offered: Loxone documents none of these and the open checks (`F#5`–`F#7`) have not shown them working. `play_media` plays a favourite by number only. A zone whose volume is wired to external pulses gets up/down commands instead of a slider.
+- **A scene light's scene list is read-only:** picking a scene is refused until a live check confirms which scene command the block accepts (`LC-R.5a-6`).
+- **The alarm panel cannot raise the alarm** (no documented command does it) and never silences a siren — stopping the siren is the *Acknowledge* button on the alarm device.
+- **No image platform in 1.0:** the doorbell snapshot needs a library fetch that is not exposed yet (`CG-F12-3`; open check `LC-B.22-3`).
+- **No lock and no valve entities in 1.0** — those platforms are parked work packages (WP-B.24); such controls follow the unsupported-control rules.
+- **Weather appears only when the Loxone weather service delivers its first table** — a configured weather section alone is not evidence (`LC-B.23-1`). Nothing about the weather service is polled or commanded from Home Assistant; configure it in Loxone Config.
+- **Intercom cameras are proxied MJPEG.** The v1 video source depends on how Home Assistant reaches the Miniserver — some connection kinds leave the source unresolvable, and then the camera is simply unavailable (`LC-B.22-1` records the mapping).
+- **Value links take no templates.** The transform is one multiplication and one addition; build anything cleverer as a template sensor in Home Assistant and link that.
+- **Firmware below 10.2 is refused at setup**, and the [compatibility matrix](compatibility.md) states which generations have real evidence and which are untested.
+- **No YAML configuration mode.** The integration is configured in the UI only; leftover `platform: loxone` YAML belongs to the old integration and is listed for removal after a takeover.
 
 ## Legacy compatibility
 
@@ -377,16 +503,28 @@ Common problems in symptom → description → resolution form.
 | Symptom | Description | Resolution |
 |---|---|---|
 | A Miniserver says "firmware too old" on setup | The Miniserver refuses the connection because its firmware is below 10.2; a repair issue names the entry | Update the Miniserver with Loxone Config, then reload the entry; the issue clears itself on the next connection |
+| A Miniserver starts asking you to log in again and a password you are sure of keeps failing | The Miniserver **blocked the user** after repeated failed logins (websocket close 4003). Retrying now makes the block longer, not shorter | Stop retrying; let the block expire (or re-enable the user in Loxone Config), then reauthenticate with the correct password once — user names are case-sensitive |
+| Reauthentication answers that the user is disabled | The **user is disabled** in the Miniserver (websocket close 4006) | Enable the user in Loxone Config, then reauthenticate |
 | "No event slot free" repair, states stop updating | All of the Miniserver's 31 visualisation event slots are in use (websocket close 4008) | Close visualisation clients you do not need; the integration reconnects by itself and clears the issue |
 | "The Miniserver password is considered unsecure" repair | The token was issued for a password the Miniserver flags as unsecure (`unsecurePass`) | Choose **Submit** on the repair: set a better password for the user in Loxone Config first, then reauthenticate in the form that opens |
 | "HTTPS certificate is expired" repair | The Miniserver reports its HTTPS certificate expired (`httpsStatus` 2) | Renew the certificate in Loxone Config; the repair clears after the next connection that sees a valid certificate |
 | A Message Center entry shows as a repair issue | The Miniserver's Message Center holds an open error or critical entry (the per-block sensor shows the counts) | Resolve it in the Message Center (Loxone Config or the Loxone app); the issue disappears once the entry no longer shows as open |
 | A "takeover review" repair lists automations and scripts | After a takeover, automations still call old `loxone.*` actions, trigger on the old `loxone_*` events, reference the old auto-created groups or read event data keys the compatibility bridge does not replay; each line links to the editor that fixes it. Automations and scripts belong to the install, not to one Miniserver: a house with two taken-over entries lists the same automation on both reviews, and fixing it once clears it from both. The old service names keep answering through the compatibility window - one Home Assistant minor release after the takeover - and are never switched off by the integration itself: the end of the window brings a repair issue, and only a later integration release removes them; the old events replay only while the entry's legacy compatibility option is on | Fix the items in the automation and script editors (reloads rebuild the list automatically), then choose **Submit** on the repair: Submit accepts the "not continued" records and the dropped groups while the scan list is empty, and the report closes once every list on it runs empty |
 | Want to report a problem or check the box | Entry diagnostics (Settings → Devices → the Miniserver → Download diagnostics) carry versions, connection counters, the token's remaining validity as a relative time, a structure summary and the last `/jdev/sys/info` health pass — serial, names, rooms, credentials and NFC codes are redacted or left out | Attach the download to the report; System Health shows per-entry reachable/connected/firmware without any personal data |
-| TODO (WP-C.9) | | |
+| Need to see what the Miniserver and the integration are doing | Two loggers carry everything: the integration and the library | Set them in `configuration.yaml` and restart — passwords and tokens are never logged by either: `logger: logs: custom_components.loxone_miniserver: debug aioloxone: debug` (turn it off again afterwards; attach the log *and* the diagnostics file to a report) |
 
 ## Removing the integration
 
 How to remove the integration and clean up devices, and what happens to a taken-over legacy `loxone` entry.
 
-TODO (WP-C.2/C.4): removal steps and takeover/migration note (legacy `loxone` users are taken over; see the migration guide).
+**To remove one Miniserver:** Settings → Devices & Services → the entry → three-dot menu → **Delete**. Home Assistant removes the entry's entities and devices — including the diagnostic leftovers of unsupported controls — and the repair issues raised for the entry, which are bound to it. The integration's access token is revoked on the Miniserver with the entry (it is never revoked on a mere reload). Control *history* stays in your recorder under the removed entities' old ids, and Home Assistant keeps the identity of removed entities for 30 days, so a reinstall within that window can be less work.
+
+**What stays behind, on purpose:**
+
+- the **Loxone user** you created for Home Assistant (§Prerequisites) — it is part of your Loxone project; delete or disable it in Loxone Config if you do not want it any more;
+- after a takeover, the **old integration's session token**, which this integration never copied and therefore cannot delete — Loxone Config lists stored visualisation tokens, and tokens expire by themselves;
+- **value links** go with the entry: they stop sending as soon as the entry is unloaded.
+
+**A taken-over legacy `loxone` entry:** do not delete the new entry to "undo" a takeover — use the rollback repair while the old entry exists ([migration guide, §6](migration.md#6-roll-back)). And when you leave the integration for good, remove the old `loxone` entry via the finish repair first and uninstall the old integration afterwards ([migration guide, §5](migration.md#5-watch-then-finish)); deleting the *new* entry while the old one is still around would leave the old, disabled entry as the only owner of your entities — enable it again and everything serves as before.
+
+**All Miniservers gone, integration unused?** Uninstall it in the Marketplace (Settings → Devices & Services → Marketplace → Loxone Miniserver → Uninstall) after deleting its entries. Remove the two `logger:` keys and any `recorder:` exclusions you added for it.
