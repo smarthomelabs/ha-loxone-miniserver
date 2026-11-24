@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -34,6 +36,11 @@ if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
     from homeassistant.core import HomeAssistant
     from tests.conftest import EntryFactory
+
+
+#: The English string fragments (the review texts are pinned straight from the
+#: source fragments, as ``tests/test_docs.py`` pins the docs against them).
+REPO_STRINGS = Path(__file__).resolve().parents[2] / "strings" / "en"
 
 
 def _connection(harness: MiniserverHarness) -> dict[str, Any]:
@@ -103,6 +110,17 @@ async def test_reconfigure_offers_replacement_for_another_miniserver(
     assert result["description_placeholders"]["old_serial"] == "504F94000001"
     assert entry.data[CONF_PORT] == address(loxone_harness).port  # nothing moved yet
     assert other.fake.issued_tokens == ()  # identified before any login: no orphan token
+
+
+def test_the_replacement_confirm_names_the_value_link_loss() -> None:
+    """N4: value links ride no entry across a replacement, and the confirm says so (probe P15, finding N4).
+
+    The plan carries title, options and area record; a ``value_link`` subentry
+    is removed with the old entry (WP-C.4 review r2). The confirm text is the
+    one place the owner learns this before clicking, so it is pinned here.
+    """
+    confirm = json.loads((REPO_STRINGS / "config_reconfigure.json").read_text())["config"]["step"]["replaced_confirm"]
+    assert "value links do not carry over" in confirm["description"]
 
 
 @pytest.mark.usefixtures("mock_setup_entry")

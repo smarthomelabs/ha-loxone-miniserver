@@ -829,7 +829,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    rollback repair again; the rollback wordings say so. Replacing a
    Miniserver now carries the room-area bookkeeping over with the title and
    options, so the taken devices keep following Loxone room changes after a
-   hardware swap instead of reading as owner-placed from then on.
+   hardware swap instead of reading as owner-placed from then on; the
+   "Miniserver replaced?" confirmation now says outright that value links do
+   not carry over and have to be added again on the new entry.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even
