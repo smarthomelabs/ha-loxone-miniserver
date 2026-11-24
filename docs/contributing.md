@@ -66,7 +66,7 @@ User documentation lives in `docs/` and builds with
 [MkDocs Material](https://squidfunk.github.io/mkdocs-material/):
 
 ```bash
-uvx --with mkdocs-material mkdocs build --strict
+uvx --with 'mkdocs<2' --with 'mkdocs-material~=9.2' mkdocs build --strict
 ```
 
 `docs/integration.md` follows Home Assistant's integration-page section

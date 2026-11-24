@@ -973,9 +973,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    Alias registration, timing and wording decisions: `docs/decisions/C.6-shims.md`;
    the payload samples still owed by `LC-I.F7-3` and `LC-C.6-1` may correct the
    envelope before the window ever runs on a real house.
-- The documentation site (WP-C.9, decision D12: MkDocs Material on GitHub
-  Pages of the organisation). `mkdocs.yml` builds the user pages under `docs/`
-  and `manifest.json` now points its `documentation` key at the site.
+- The documentation site (WP-C.9, decision D12: MkDocs Material, to be
+  published on GitHub Pages of the organisation once the owner enables it —
+  until then it builds locally only and `manifest.json` keeps pointing at
+  `docs/integration.md` on GitHub). `mkdocs.yml` builds the user pages under
+  `docs/`.
   `docs/integration.md` is complete: every config-flow field and every option
   key of the storage spec, the triggers and the five actions with their
   fields, UI-first examples, the push/keepalive/reconnect data model, the
