@@ -973,9 +973,41 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    Alias registration, timing and wording decisions: `docs/decisions/C.6-shims.md`;
    the payload samples still owed by `LC-I.F7-3` and `LC-C.6-1` may correct the
    envelope before the window ever runs on a real house.
+- German, Dutch and Czech (WP-B.30). Everything Home Assistant shows — the
+  config, reconfiguration and repair flows, the refused-login errors, entity
+  names and states, the services — now reads in German, Dutch and Czech as
+  well as English. The words are this project's own: machine-assisted where a
+  phrasing was plain, read through here everywhere, nothing lifted from
+  another project's translation files. The string build now refuses a language
+  with a missing key, so a new English string becomes a build failure rather
+  than English text on a German card. All three languages are offered for
+  native-speaker review.
+- The takeover's attribute promise, frozen as a contract (WP-B.30,
+  developer-facing). Every entity this integration builds is checked against
+  a contract table — domain, entity id, unique id, name shape, the
+  disabled-by-default state, and the unit, device class, state class and
+  display precision the recorder keys statistics on — generated from
+  `storage-layout.md` §3a, the same oracle the takeover trusts. The energy
+  rows of the earlier partial file are folded into it. A unit or state class
+  that drifts is now a red test in this repository, never a "units changed"
+  surprise in an owner's statistics after a takeover.
 
 ### Changed
 
+- The release gate tightened refusals and recovery (WP-B.30, developer-facing).
+  Every setup and service refusal now carries its translation key at the raise
+  site, so no error path can surface an untranslated or dynamic key. The
+  takeover's finish and rollback dialogs re-check phase, legacy entry and
+  snapshot when submitted, not only when opened, and the intercom camera drops
+  a video reply whose login session was replaced mid-flight and serves no half
+  image, no flooded stream and no credential-bearing request to an unresolved
+  address. Coverage stands above 95 % in every module (100 % for the flows and
+  diagnostics), and every new guard test was proven to fail against the defect
+  it guards.
+- The package names its place in the catalog (WP-B.30): the manifest carries
+  the integration categories `hubs_protocols.building_automation` first and
+  `hubs_protocols.smart_home_hubs` second, the pair the spec's owner decision
+  I-D2 chose.
 - The ventilation cards follow the block's own features (WP-LF.2, `LC-I.F9-5`).
   A `Ventilation` block whose details answer a feature as `false` no longer gets
   the card for it: the presence input, the indoor humidity reading, the humidity
