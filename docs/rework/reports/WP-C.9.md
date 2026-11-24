@@ -156,9 +156,12 @@ one key); the three card-named proofs above are the recorded ones.
   only** in this run — nothing was deployed, pushed or published.
 - HA floor/HA-version statements use **2026.11.0** from `uv.lock` (decision D2).
 - Spec-to-code realisations assumed and documented: `areas` (§1) =
-  `create_areas` (flow key); `climate_override_duration` is **fixed at 3600 s**
-  (owner decision O6, `docs/decisions/B.9-irc-override-until.md`), documented
-  as fixed rather than offered.
+  `create_areas` (flow key); `climate_override_duration` was written here as
+  "**fixed at 3600 s**" — **round 1 found that wrong**: decision O6 and
+  `switch.py` send the comfort override **without an end time**; it lasts
+  until stopped or the schedule takes over (the only 3600 is
+  `DEFAULT_FAN_OVERRIDE_DURATION`). Docs, the test docstring and this
+  report now repeat the corrected behaviour (§12, H5).
 - Placeholders: 8 screenshot PNGs (1×1, listed in `docs/img/README.md`); the
   Pages URL until the owner's deploy exists; value-picker example entity ids
   are illustrative example names, not claims.
@@ -178,16 +181,20 @@ the card's `uv sync --frozen --group docs` cannot be made green by an agent.
 Owner patch (apply together with the gated lock refresh):
 
 ```toml
-# pyproject.toml, [dependency-groups]
+# pyproject.toml, [dependency-groups]  (pins required: MkDocs 2.0 prints an
+# incompatibility warning against Material 9.x on every build)
 docs = [
-    "mkdocs-material>=9.5",
+    "mkdocs-material~=9.2",
+    "mkdocs<2",
 ]
 ```
 
 then `uv lock` (owner) — after which `uv sync --frozen --group docs`,
 `uv run --frozen mkdocs build --strict` and the in-suite
-`tests/test_docs.py::test_mkdocs_build_strict` (currently skip-with-reason)
-all go live unchanged.
+`tests/test_docs.py::test_mkdocs_build_strict` (currently skip-with-reason,
+whose reason now names the local build line instead of a CI job that does not
+exist) all go live unchanged. **The agent stopped on this item by design**: it
+touches only owner-only paths and the gate is the owner's lock refresh.
 
 ### 7.2 `.github/workflows/` — docs CI job and Pages deploy
 
@@ -215,15 +222,19 @@ Blocked: `.github/workflows/` is owner-only. Proposed `docs` job for
 (and switch the run line to `uv sync --group docs` +
 `uv run --no-sync mkdocs build --strict` once §7.1 lands).
 
-Proposed `.github/workflows/pages.yml` (deploy on released GitHub releases
-only; **no deploy from branches**):
+Proposed `.github/workflows/pages.yml` — **round 2 supersedes this section:
+the canonical ready-to-use snippets (pinned `mkdocs<2`, trigger
+`release: published` only, no `workflow_dispatch`, plus the `github-pages`
+environment `v*` tag-rule gate) now live in
+`docs/decisions/C.9-docs-host.md`.** Owner decision: publishing NOT YET — no
+workflow file is proposed for immediate landing; deploy on released GitHub
+releases only; **no deploy from branches**:
 
 ```yaml
 name: Pages
 on:
   release:
     types: [published]
-  workflow_dispatch:
 permissions:
   contents: read
   pages: write
@@ -306,3 +317,130 @@ compatibility options step; finish repair; rollback repair.
   `tests/test_docs.py` will fail until the docs match — that is the point;
   update the docs page in the same PR (docs-* quality-scale rules are done now
   and stay done).
+
+## 12. Review round 2 (fixes for `C.9-review.md`, 2026-11-24)
+
+Verdict was MERGE-WITH-FIXES; main had not moved (`95d1e94`), so no rebase
+and no CHANGELOG conflict handling was needed. Every H, M, generator, test
+and LOW finding is fixed; each fix is docs/test-only, no code change, as the
+review said none would need. Commits:
+
+```
+96dcfbb docs: keep the docs site unpublished until Pages exists (review W1)
+be3e217 docs: fix the five high findings of review round 1 (H1-H5)
+ed30674 docs: correct the medium findings of review round 1
+8da8b3c docs(compat): honest matrix statuses and derived columns (review M10-M12)
+8b7ea76 test(docs): close the drift gaps the review probes found (T1-T5, P4-P8, Q1)
+46572e8 docs: the low findings - user wording and exact UI labels
+(+) this report commit
+```
+
+### Owner decisions applied (also recorded in `docs/decisions/C.9-docs-host.md`)
+
+1. **Publishing NOT YET.** Repo stays private; site builds locally only.
+   `manifest.json` `documentation` reverted to the GitHub blob URL of
+   `docs/integration.md` (reverts a9b71c4); the README links the source and
+   the local `uvx` build instead of the Pages URL; the CHANGELOG entry says
+   so. No workflow file added; the ready-to-use `ci.yaml docs` job and
+   `pages.yml` snippets (trigger `release: published` **only**, no
+   `workflow_dispatch`, pinned `mkdocs<2` + `mkdocs-material~=9.2`) are in
+   the ADR, with the gate that the `github-pages` environment needs a `v*`
+   tag rule before a release deploy is accepted.
+2. **Matrix statuses.** `observed` added (closed live checks recorded the
+   hardware; integration not run end to end); `verified` only after an
+   end-to-end run and requiring closed citations **and** a firmware — the
+   generator refuses otherwise. Gen 1 / 2026.11 is now **observed**.
+3. **Miniserver Go HTTPS: unknown** — `https` now renders as its own matrix
+   column and the Go row shows "unknown".
+
+### Findings → fixes
+
+- **H1** removal notes now say plainly that deleting the new entry deletes
+  the taken-over entities and their customisations, and point at the
+  rollback. **H2** logger/recorder rows moved to "Also check yourself (the
+  review issue does not list these)"; the scan table holds only the
+  scanner's ten real `FindingKind`s (a `not_continued` row was added).
+  **H3** doorbell example and the triggers intro use `trigger:
+  event.received` + `target.entity_id` + `options.event_type`, UI path
+  *Entity → Event received*. **H4** `device` holds an entity id, the repair
+  asks for `entity_id` (matches `_LEGACY_FIELD_RENAMES`). **H5** comfort
+  override has no end time (O6) — docs, test docstring and §6 corrected;
+  `DEFAULT_FAN_OVERRIDE_DURATION` remains the only 3600.
+- **M1–M9 + the integration/index/protocol list** applied as the review
+  wrote them, each sentence re-checked against the tree first:
+  `_dropped_options` names keys only (M1), `_yaml_repair` is non-persistent
+  (M2), the finish card needs review-closed **and** nothing linked (M3,
+  `issues.py:136`), bridge 1.2.0 is "a future release of the old
+  integration" (M4), nothing reconciles a re-enabled old entry (M5,
+  `adopt.py:685`), moved-not-recreated excepts review-listed records (M6),
+  the distribution comes from the takeover choice list (M7), the confirm and
+  NOTICE quotes are verbatim (`strings/en/config_takeover.json`, `NOTICE`
+  line 9; M8), the alias gate is loaded-or-enabled entries (`shims.py`; M9),
+  firmware floor is a form error on add / repair for an existing entry
+  (`config_flow.py`, `entry.py:189`), replaced-serial wording, fan details
+  `false` rule, value-link pre-send rounding (`LC-B.27-1`), tts waits for
+  `LC-R.5a-4`, device diagnostics path, `LC-B.16-1` open, the 15-minute
+  health pass is the only *request* on a timer (`sensor.py:104` sampler
+  reads local counters), token revocation best effort, `enablebinstatusupdate`
+  push with per-uuid dispatch in the library, and the two index.md claims
+  ("tested against real hardware", "covers the full structure file")
+  rewritten to what the tree proves.
+- **LOW**: no "owner" on any user page (verified by grep), *Scenes for
+  lighting moods*, off moods + all-on mood, *Rooms/Control types/Controls
+  to exclude*, *Sun automation*, value links out of "what stays behind",
+  capitalised weather sentence, jitter "between 0.5 and 1" (matches
+  `JITTER_MIN`/`JITTER_MAX`), pins in every proposed dependency line, and
+  `docs/img/README.md` + ADR say no deploy before the placeholders are
+  replaced.
+
+### Round-2 probe evidence (each defect injected, the fixed check fails,
+restored passes — run in this worktree)
+
+| Probe | Defect | Result with the fixed checks |
+|---|---|---|
+| C4 | `ha_versions: ["2099.1"]` | `docs/compat.yaml is not usable: the first ha_versions column must be the hacs.json floor (2026.11), not '2099.1'` — `--check` exit **2** (round 1: passed) |
+| C5 | Gen 2 `verified` citing open `LC-I.G11-2`, no firmware | `verified cell 'Miniserver Gen 2' x '2026.11' cites open live checks ['LC-I.G11-2']: only CONFIRMED/RESOLVED entries support a cell` — exit **2** |
+| C5b | Gen 2 `verified` citing closed `F#1`, no firmware | `verified cell 'Miniserver Gen 2' x '2026.11' needs the firmware the integration was run against` — exit **2** |
+| P4 | new `FindingKind.LOGGER_KEY` | `1 failed` — `test_migration_guide_covers_every_finding_kind` |
+| P5 | old logger-key row deleted from the guide | `1 failed` — `test_migration_guide_names_every_other_scanned_pattern` |
+| P6 | `loxone.*` services row deleted | `2 failed` — kind coverage + scan-needle test |
+| P7 | `probe_option` row added to storage-layout.md §1 | `1 failed` — `test_documented_option_keys_equal_the_spec_list` |
+| P8 | `probe_form_key` added to `strings/en/options.json` | `2 failed` — option-key tests |
+| Q1 | Known limitations + Troubleshooting bodies emptied | `2 failed` — `test_rule_known_limitations`, `test_rule_troubleshooting` |
+
+After every restore: `25 passed, 1 skipped` in `tests/test_docs.py`. The
+round-1 proofs for P1–P3 (§3) remain valid — those tests were unchanged.
+
+### Verification, round 2 (every command foreground, `--frozen` where uv is used)
+
+| Command | Last line |
+|---|---|
+| `uv run --frozen pytest -q` | `2012 passed, 9 skipped, 7 warnings in 325.32s (0:05:25)` (472 snapshots passed) |
+| `uv run --frozen python scripts/gen_compat.py --check` | `docs/compatibility.md is current` |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen python scripts/build_strings.py --check` | `generated translations and icons are up to date` |
+| `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 62 modules.` |
+| `uv run --frozen mypy` | `Success: no issues found in 183 source files` |
+| `uvx --with 'mkdocs<2' --with 'mkdocs-material~=9.2' mkdocs build --strict` | `INFO    -  Documentation built in 0.23 seconds` (the docs group still does not exist — §7.1 is the owner's to land; this invocation replaces the card's `uv run --frozen mkdocs …`, which cannot work until then) |
+| `uv run --frozen prek run --all-files` | every hook `Passed` |
+| floor row `scripts/check-aioloxone-ref.sh --path ../aioloxone && PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | ref `OK: ... a6c021f ... == main`; `2012 passed, 9 skipped, 8 warnings in 325.40s (0:05:25)` (HA 2026.11.0, 472 snapshots) |
+
+The 9 skips are unchanged: `test_mkdocs_build_strict` (skip reason now names
+the local docs-tools invocation, no phantom CI job) plus the eight
+quality-scale skips owned by other packages.
+
+### Owner-only stop
+
+§7.1 (docs group + lock refresh) stays the only open item this branch
+cannot close: `pyproject.toml`/`uv.lock` are owner-only and the group is not
+in the lock (J-3). The proposed diff, pinned, is written there; this run
+stopped at that item as instructed.
+
+### Reviewer's out-of-scope observations (passed on, no diff here)
+
+- `_live_not_moved_lines` keeping stored collisions after the legacy entry
+  is gone may keep a review open forever (`scanner.py:903-951`, `:993`) —
+  for C.5/C.4 to rule on; noted, not touched.
+- `sensor.py:841-844` docstring vs `LC-I.F9-5`'s `hasAirQuality: false`
+  detail — for the sensor owner.
