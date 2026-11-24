@@ -20,6 +20,9 @@ that release and later show — not HACS).
 
 Rules for the real shots:
 
+- **Do not deploy the site before every placeholder is replaced** — the live
+  pages would otherwise show blank images (WP-C.9 review, LOW).
+
 - Redact before committing: no credentials, no real serial, no cloud/LoxLIVE
   URL, no house name, no local IP address, no MAC (`AGENTS.md` rule 2).
 - PNG, trimmed to the dialog or card where practical.
