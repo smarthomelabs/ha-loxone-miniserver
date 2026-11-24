@@ -448,8 +448,13 @@ def test_placeholders_are_replaced_by_the_library_rule() -> None:
     assert local.resolve_stream_url(StreamAddressParts(resolved_ip="192.0.2.9")) == ("http://192.0.2.9/J/x/image.jpg")
 
 
-def test_a_surviving_placeholder_is_no_source() -> None:
-    """``resolved_stream_url`` refuses what the parts could not fill — the placeholder word never gets a request."""
+def test_unfilled_parts_are_no_source() -> None:
+    """``resolved_stream_url`` refuses what the parts could not fill — a placeholder never gets a request.
+
+    The library substitutes unconditionally, so an unfilled part leaves an
+    empty host rather than a surviving word (review finding L1 removed the
+    word guard); the empty reply parses to None and is refused here too.
+    """
     assert resolved_stream_url(SecuredDetails(stream_url="http://cloudDNS/J/x"), StreamAddressParts()) is None
     assert (
         resolved_stream_url(
@@ -459,6 +464,7 @@ def test_a_surviving_placeholder_is_no_source() -> None:
         is None
     )
     assert resolved_stream_url(SecuredDetails(stream_url=""), StreamAddressParts(resolved_ip="192.0.2.9")) is None
+    assert resolved_stream_url(None, StreamAddressParts(resolved_ip="192.0.2.9")) is None
     whole = SecuredDetails(stream_url="http://192.0.2.9:9000/mjpg/video.mjpg")
     assert resolved_stream_url(whole, StreamAddressParts()) == "http://192.0.2.9:9000/mjpg/video.mjpg"
     # and only something the shared aiohttp session can request is a source at all

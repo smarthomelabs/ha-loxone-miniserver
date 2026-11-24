@@ -63,10 +63,13 @@ One guard cannot be proven non-vacuous and is said here rather than hidden:
 `camera.py`'s relative-`alertImage`-without-host refusal behaves identically
 without the guard (the absolute-URL check two lines below refuses the same
 input) — its test pins the observable half ("no dial, no image") but cannot
-see that line removed. The two `# pragma: no cover` lines in `camera.py`
-name the library facts (session raises on a no-object reply; the library
-always substitutes both placeholder words) that make their branches
-unreachable here.
+see that line removed. The two `# pragma: no cover` lines this file
+previously named are gone (review round 2, L1): the library substitutes both
+placeholder words unconditionally, so an unfilled part leaves an empty host
+that the shared scheme/hostname check already refuses, and the session
+contract answers `secured_details` with an object or raises — both branches
+were dead code, and `resolved_stream_url` now takes the parse's `None`
+(empty reply, no information) as its only None input.
 
 ## 4. Quality-scale judgment lines (Goal 5)
 
