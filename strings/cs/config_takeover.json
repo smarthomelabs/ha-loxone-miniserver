@@ -11,7 +11,7 @@
     },
     "step": {
       "takeover_confirm": {
-        "description": "Home Assistant se přihlásil k {host} s uloženými přihlašovacími údaji, aby je potvrdil, a nyní vytvoří novou položku Loxone Miniserver. Stará konfigurace ({variant}) je zakázána, ne odstraněna; jejích {entities} entit na {devices} zařízeních zůstává mezitím registrováno. Starý token relace se nikdy nekopíruje. Automaty, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatů a skriptů (nasucho): {findings}.",
+        "description": "Home Assistant se přihlásil k {host} s uloženými přihlašovacími údaji, aby je potvrdil, a nyní vytvoří novou položku Loxone Miniserver. Stará konfigurace ({variant}) je zakázána, ne odstraněna; jejích {entities} entit na {devices} zařízeních zůstává mezitím registrováno. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (nasucho): {findings}.",
         "title": "Převzít {title}"
       },
       "takeover_credentials": {
@@ -31,7 +31,7 @@
         "title": "Zkontrolovat přihlašovací údaje"
       },
       "takeover_merge": {
-        "description": "Položka Loxone Miniserver pro tento Miniserver již existuje: {entry_title}. Pokračováním nevzniká druhá položka: zaznamená toto převzetí na této položce, zakáže starou konfiguraci ({variant} na {host}, {entities} entit na {devices} zařízeních), aniž by ji odstranila, a znovu načte položku. Starý token relace se nikdy nekopíruje. Automaty, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatů a skriptů (nasucho): {findings}.",
+        "description": "Položka Loxone Miniserver pro tento Miniserver již existuje: {entry_title}. Pokračováním nevzniká druhá položka: zaznamená toto převzetí na této položce, zakáže starou konfiguraci ({variant} na {host}, {entities} entit na {devices} zařízeních), aniž by ji odstranila, a znovu načte položku. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (nasucho): {findings}.",
         "title": "Sloučit do stávající položky"
       },
       "takeover_select": {

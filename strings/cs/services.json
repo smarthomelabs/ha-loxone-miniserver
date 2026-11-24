@@ -75,7 +75,7 @@
       "description": "Pošle surovou cestu příkazu prvku, který projekt zabezpečuje vizualizačním heslem, a počká na odpověď. Tato integrace heslo nikdy neloguje, nevrací ani neukládá: jede pouze na zabezpečeném požadavku a neobjeví se v žádném atributu ani textu chyby, kterou tato integrace píše. Odmítnuté heslo se hlásí jako špatný kód. Vrácený kód je potvrzení, nikoli důkaz účinku. Pouze pro administrátory.",
       "fields": {
         "code": {
-          "description": "Vizualizační heslo Miniserveru pro tento prvek. Tato integrace jej nikdy neloguje, nevrací ani neukládá. Home Assistant sám je méně tichý: volání, které nezvládne ověření, je zalogováno v ladění svými daty, a každé přijaté volání je vypuštěno na sběrnici událostí se svými daty — použijte odkaz !secret. Rekordér může vynechat pouze všechna volání akci najednou (vylučte typ události call_service); stopy automatů si volání drží tak jako tak.",
+          "description": "Vizualizační heslo Miniserveru pro tento prvek. Tato integrace jej nikdy neloguje, nevrací ani neukládá. Home Assistant sám je méně tichý: volání, které nezvládne ověření, je zalogováno v ladění svými daty, a každé přijaté volání je vypuštěno na sběrnici událostí se svými daty — použijte odkaz !secret. Rekordér může vynechat pouze všechna volání akci najednou (vylučte typ události call_service); stopy automatizací si volání drží tak jako tak.",
           "name": "Vizualizační heslo"
         },
         "config_entry_id": {

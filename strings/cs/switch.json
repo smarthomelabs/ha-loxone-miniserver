@@ -2,7 +2,7 @@
   "entity": {
     "switch": {
       "comfort_override": {
-        "name": "Přesazení komfortu"
+        "name": "Přepsání komfortu"
       },
       "mute": {
         "name": "Ztlumit"

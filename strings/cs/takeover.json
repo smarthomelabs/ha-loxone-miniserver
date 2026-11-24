@@ -23,7 +23,7 @@
       "title": "Jiná položka Miniserveru již vlastní převzatou entitu"
     },
     "takeover_finish": {
-      "description": "Převzetí je dokončeno a nic již není propojeno se starou položkou Loxone. Nyní můžete tuto položku odebrat z Home Assistant a odinstalovat starou integraci Loxone.\n\nToken relace staré integrace na Miniserveru stále existuje: tato integrace jej nikdy nezkopírovala a nedokáže jej smazat. V Loxone Config se uložené tokeny vizualizace vypisují a odebírají.",
+      "description": "Převzetí je dokončeno a nic již není propojeno se starou položkou Loxone. Zvolte Opravit u této nápravy, tím se tato položka odebere z Home Assistant a převzetí se označí jako dokončené; poté můžete odinstalovat starou integraci Loxone.\n\nToken relace staré integrace na Miniserveru stále existuje: tato integrace jej nikdy nezkopírovala a nedokáže jej smazat. V Loxone Config se uložené tokeny vizualizace vypisují a odebírají.",
       "title": "Převzetí Loxone je dokončeno"
     },
     "takeover_review": {
@@ -31,21 +31,21 @@
         "data_key": "Most kompatibility přehrává přesně zdokumentované klíče plus entry_id; klíč mimo ně nikdy nedorazí - vzdejte se čtení, nebo spouštěč přepracujte.",
         "device_automation": "Zvolte zařízení v editoru automatizací znovu; nová zařízení nesou stejné prvky, místnosti a názvy.",
         "event_fire": "Stará integrace poslouchala tyto příkazové události; volejte místo toho přímo loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
-        "event_trigger": "Jsou zde dva druhy: loxone_event a loxone_nfc_auth převzetí přehrává pouze pokud je volba zpětné kompatibility položky zapnuta, a pouze s zdokumentovaným obsahem - přejděte na nové entity událostí nebo spouštěče stavu. loxone_send a loxone_send_secured jsou příchozí příkazy, které jste vypustili sami, nikoli stav, který převzetí přehrává - volejte místo toho loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
+        "event_trigger": "Jsou zde dva druhy: loxone_event a loxone_nfc_auth převzetí přehrává pouze pokud je volba zpětné kompatibility položky zapnuta, a pouze se zdokumentovaným obsahem - přejděte na nové entity událostí nebo spouštěče stavu. loxone_send a loxone_send_secured jsou příchozí příkazy, které jste vypustili sami, nikoli stav, který převzetí přehrává - volejte místo toho loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
         "group": "Nová integrace nevytváří automatické skupiny: místnost Loxone je oblastí zařízení, a oblast nebo skupina, kterou vytvoříte sami, nahrazuje uložený pohled.",
         "select_option": "Výběr automatizace slunce nyní používá hodnoty voleb off, auto a shade.",
         "service": "Nahraďte volání novou akcí uvedenou na řádku.",
         "template": "integration_entities('loxone') po převzetí neodpoví nic - pojmenujte novou integraci a čtěte vlastní doménu entity místo atributu platformy.",
         "yaml_sensor": "Odstraňte blok platform: loxone z configuration.yaml a smažte přebytečnou entitu, jakmile její historii již nepotřebujete."
       },
-      "description": "Tato položka převzala vaši předchozí konfiguraci Loxone; každá přesunutá entita si ponechala své ID entity, a její historie pokračuje, pokud níže není uvedena jako změněná typu nebo ponechaná pozadu. Co ještě je třeba udělat, znovu sestaveno pokaždé, když se automaty nebo skripty znovu načtou:\n\n{findings}\n\n- Volby, které převzetí nepřevzalo (jsou nahrazeny nebo vyřazeny): {dropped_options}.\n- Záznamy, které nová integrace nepokračuje (byly ponechány, ne smazány; důvod každého je uveden): {not_continued}.\n- Záznamy, které převzetí nemohlo přesunout - jsou stále propojeny se starou položkou Loxone, tu tedy ponechte, dokud tento seznam není prázdný - nebo čerstvé záznamy, které muselo odstranit, aby převzaté mohly pokračovat (co ztrácíte je pouze duplikát, nikdy historie): {not_moved}.\n- Automatické skupiny, které převzetí zrušilo (žádné nevytváří: místnost Loxone je oblastí zařízení; oblast je pojmenována, když všechna zařízení skupiny sdílejí jednu): {dropped_groups}.\n\nZvolte Odeslat, až jste si toto přečetli: přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu nahoře prázdný, a tato zpráva se sama zavře, jakmile se každá listina na ní vyprázdní. Zatímco je volba zpětné kompatibility této položky zapnuta, staré názvy služeb stále odpovídají a staré události loxone se přehrávají; integrace je nikdy sama nevypne: jedno vedlejší vydání Home Assistant po tomto převzetí vás výzva k opravě vyzve k jejich přejmenování, a teprve pozdější vydání integrace je odstraní. Opravte seznamy nahoře, dokud vás toto varovné období ještě kryje. Mimo tyto seznamy nic odstraněno nebylo.",
+      "description": "Tato položka převzala vaši předchozí konfiguraci Loxone; každá přesunutá entita si ponechala své ID entity, a její historie pokračuje, pokud níže není uvedena jako změněná typu nebo ponechaná pozadu. Co ještě je třeba udělat, znovu sestaveno pokaždé, když se automatizace nebo skripty znovu načtou:\n\n{findings}\n\n- Volby, které převzetí nepřevzalo (jsou nahrazeny nebo vyřazeny): {dropped_options}.\n- Záznamy, které nová integrace nepokračuje (byly ponechány, ne smazány; důvod každého je uveden): {not_continued}.\n- Záznamy, které převzetí nemohlo přesunout - jsou stále propojeny se starou položkou Loxone, tu tedy ponechte, dokud tento seznam není prázdný - nebo čerstvé záznamy, které muselo odstranit, aby převzaté mohly pokračovat (co ztrácíte je pouze duplikát, nikdy historie): {not_moved}.\n- Automatické skupiny, které převzetí zrušilo (žádné nevytváří: místnost Loxone je oblastí zařízení; oblast je pojmenována, když všechna zařízení skupiny sdílejí jednu): {dropped_groups}.\n\nZvolte Odeslat, až jste si toto přečetli: přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu nahoře prázdný, a tato zpráva se sama zavře, jakmile se každá listina na ní vyprázdní. Zatímco je volba zpětné kompatibility této položky zapnuta, staré názvy služeb stále odpovídají a staré události loxone se přehrávají; integrace je nikdy sama nevypne: jedno vedlejší vydání Home Assistant po tomto převzetí vás výzva k opravě vyzve k jejich přejmenování, a teprve pozdější vydání integrace je odstraní. Opravte seznamy nahoře, dokud vás toto varovné období ještě kryje. Mimo tyto seznamy nic odstraněno nebylo.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Tato položka již neexistuje, není tedy co kontrolovat."
         },
         "step": {
           "takeover_review": {
-            "description": "Opravte položky v editorech automatizací a skriptů a pak zvolte Odeslat: seznam se sestaví z vašich aktuálních automatů a skriptů, Odeslat přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu prázdný, a tato zpráva se zavře, až když se každá listina na ní vyprázdní. Položky stále na seznamu skenu rozhoduje pouze sken: opravte je a zvolte Odeslat znovu.\n\n{findings}",
+            "description": "Opravte položky v editorech automatizací a skriptů a pak zvolte Odeslat: seznam se sestaví z vašich aktuálních automatizací a skriptů, Odeslat přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu prázdný, a tato zpráva se zavře, až když se každá listina na ní vyprázdní. Položky stále na seznamu skenu rozhoduje pouze sken: opravte je a zvolte Odeslat znovu.\n\n{findings}",
             "title": "Znovu zkontrolovat přehled převzetí"
           }
         }
@@ -58,7 +58,7 @@
         "event_trigger": "Spouštěče na starých událostech loxone",
         "group": "Staré automatické skupiny",
         "select_option": "Výběry automatizace slunce používající staré hodnoty voleb",
-        "service": "Automaty a skripty stále volající starou integraci",
+        "service": "Automatizace a skripty stále volající starou integraci",
         "template": "Šablony čtoucí skutečnosti staré integrace",
         "yaml_sensor": "Entity nastavené v configuration.yaml pro starou integraci"
       },
@@ -77,7 +77,7 @@
       "title": "Zkontrolovat převzatou konfiguraci Loxone"
     },
     "takeover_shims_deprecated": {
-      "description": "Tato položka převzala starou konfiguraci Loxone, a okno kompatibility jednoho vydání Home Assistant po převzetí je nyní pryč. Volání služeb loxone.*, události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured stále fungují — nic je nezastavuje a nejsou svázány s žádnou verzí Home Assistant — ale budoucí vydání integrace Loxone Miniserver je odstraní. Přejmenujte každé volání služby loxone.* na jeho náhradu loxone_miniserver a spouštěče automatů přepněte na nové entity událostí, poté vypněte zpětnou kompatibilitu ve volbách integrace; tím se uzavře i tato zpráva. Příručka migrace vypisuje každé staré jméno a jeho náhradu: {migration_url}.",
+      "description": "Tato položka převzala starou konfiguraci Loxone, a okno kompatibility jednoho vydání Home Assistant po převzetí je nyní pryč. Volání služeb loxone.*, události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured stále fungují — nic je nezastavuje a nejsou svázány s žádnou verzí Home Assistant — ale budoucí vydání integrace Loxone Miniserver je odstraní. Přejmenujte každé volání služby loxone.* na jeho náhradu loxone_miniserver a spouštěče automatizací přepněte na nové entity událostí, poté vypněte zpětnou kompatibilitu ve volbách integrace; tím se uzavře i tato zpráva. Příručka migrace vypisuje každé staré jméno a jeho náhradu: {migration_url}.",
       "title": "Okno kompatibility staré integrace Loxone skončilo"
     },
     "yaml_config_present": {

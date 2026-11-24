@@ -98,13 +98,13 @@
       "override_reason": {
         "name": "Důvod přepsání",
         "state": {
-          "comfort_override": "Přesazení komfortu",
+          "comfort_override": "Přepsání komfortu",
           "cooling_forbidden": "Chlazení zakázáno",
           "device_offline": "Zařízení offline",
           "different_from_central": "Režim se liší od centrálního",
           "different_mode": "Jiný režim",
-          "eco_override": "Přesazení eco",
-          "eco_plus_override": "Přesazení eco+",
+          "eco_override": "Přepsání eco",
+          "eco_plus_override": "Přepsání eco+",
           "heating_forbidden": "Vytápění zakázáno",
           "load_shedding": "Odloadování zátěže",
           "locked": "Uzamčeno",

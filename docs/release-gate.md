@@ -37,11 +37,13 @@ open).
   allows. `tests/parity/pending/` is gone; a revived pending list is itself a
   test failure.
 - **Attribute contract (machine):** `tests/parity/entity_contract.json` pins
-  `device_class`, `state_class`, unit, icon and category per delivered entity
-  (136 rows: the 131 delivered plus the 5 `BUILT_NEW` media-player inputs no
-  legacy house named). A delivered attribute contradicting a row **rejects**
-  the build; rows whose value was inferred carry `"source": "inferred"` and
-  warn only, never reject, until `LC-I.F7-2` records them on a real
+  `device_class`, `state_class`, unit and display precision per delivered
+  entity, plus the entity category and the enabled-by-default state where
+  storage-layout.md §3a names them (136 rows: the 131 delivered plus the 5
+  `BUILT_NEW` media-player inputs no legacy house named; not every row claims
+  every field). A delivered attribute contradicting a documented or observed
+  claim **rejects** the build; claims tagged `I` (inferred) warn only, never
+  reject, until `LC-I.F7-2` records them on a real
   Miniserver — the warning list is empty at this commit and must stay named
   here until it can be struck. Research note 08 §2.1 names unit/state-class
   drift the statistics risk; this contract is its guard.

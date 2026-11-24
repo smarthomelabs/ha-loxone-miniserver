@@ -1008,7 +1008,7 @@
       "title": "Ein anderer Miniserver-Eintrag besitzt bereits eine übernommene Entität"
     },
     "takeover_finish": {
-      "description": "Die Übernahme ist abgeschlossen, und nichts hängt mehr mit dem alten Loxone-Eintrag zusammen. Du kannst diesen Eintrag nun aus Home Assistant entfernen und die alte Loxone-Integration deinstallieren.\n\nDas Sitzungstoken der alten Integration existiert noch auf dem Miniserver: Diese Integration hat es nie kopiert und kann es nicht löschen. In Loxone Config werden gespeicherte Visualisierungs-Tokens aufgelistet und entfernt.",
+      "description": "Die Übernahme ist abgeschlossen, und nichts hängt mehr mit dem alten Loxone-Eintrag zusammen. Wähle Reparieren an dieser Reparatur, um diesen Eintrag aus Home Assistant zu entfernen und die Übernahme als abgeschlossen zu markieren; danach kannst du die alte Loxone-Integration deinstallieren.\n\nDas Sitzungstoken der alten Integration existiert noch auf dem Miniserver: Diese Integration hat es nie kopiert und kann es nicht löschen. In Loxone Config werden gespeicherte Visualisierungs-Tokens aufgelistet und entfernt.",
       "fix_flow": {
         "abort": {
           "legacy_not_found": "Der alte Loxone-Eintrag existiert nicht mehr; es bleibt nichts zu entfernen.",

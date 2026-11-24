@@ -25,7 +25,7 @@
         },
         "step": {
           "init": {
-            "description": "Stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config. Verzenden opent het formulier voor nieuwe authenticatie van instelling `{entry_id}`, waar u het invoert.",
+            "description": "Stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config. Verzenden opent het formulier voor nieuwe authenticatie van instelling `{entry_id}`, waar je het invoert.",
             "title": "Opnieuw authenticeren met een veilig wachtwoord"
           }
         }
