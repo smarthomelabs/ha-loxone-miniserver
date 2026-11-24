@@ -1020,6 +1020,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   rather than hope (start: Gen 1 at 17.2.8.28, observed).
   Tests (`tests/test_docs.py`) keep docs, services.yaml, the options flow,
   the scanner's pattern list and the live-check ids in one agreement.
+- The takeover end-to-end release gate and its rehearsal script (WP-C.7,
+  developer-facing). The whole migration chain — a frozen legacy boot, the
+  real flow, adoption, imported statistics, a second boot, rollback and
+  re-takeover — now runs as one suite over every fixture variant and the
+  frozen identity oracle, and `scripts/takeover_dry_run.py` rehearses a
+  takeover against a **copy** of a real install's `.storage` before the
+  upgrade (`docs/release/takeover-dry-run.md`). No user-visible change.
 
 ### Changed
 

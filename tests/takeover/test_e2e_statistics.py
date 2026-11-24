@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from functools import partial
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -30,6 +31,7 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
@@ -41,6 +43,9 @@ if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
 
 pytestmark = pytest.mark.parametrize("load_registries", [False])
+
+#: The frozen names oracle (AGENTS.md): the units its rows promise.
+ORACLE = Path(__file__).resolve().parents[1] / "snapshots" / "entity_names.json"
 
 
 @pytest.fixture(autouse=True)
@@ -71,6 +76,14 @@ async def _period(hass: HomeAssistant, start: Any, end: Any) -> Any:
 
 
 def _metadata(entity_id: str) -> StatisticMetaData:
+    """The metadata of the oracle unit (``tests/snapshots/entity_names.json``: both °C).
+
+    Deliberately **not** read from the registry: if the takeover's unit table
+    regressed, the imported history would sit under the entity's *old* unit and
+    the recorder's own validator - not this test's comparison - must be what
+    refuses it. Deriving this from the registry would make the test pass on the
+    defect.
+    """
     return StatisticMetaData(
         has_mean=True,
         mean_type=StatisticMeanType.ARITHMETIC,
@@ -126,6 +139,15 @@ async def test_statistics_imported_before_the_takeover_answer_under_the_same_ids
         means = [row["mean"] for row in after[entity_id]]
         assert means == [row["mean"] for row in before[entity_id]]
         assert means == [IMPORTED[entity_id]]
+
+    # the recorder's validator stays quiet: the registry still carries the unit
+    # the history was imported under (both °C per ``entity_contract.json``). A
+    # regressed unit table hands the sensor another unit class and this is the
+    # check that says "a °C sensor now says something else and the recorder
+    # refuses its history" - the validator names the entity and both sides.
+    for entity_id in STATISTIC_IDS:
+        moved = er.async_get(hass).async_get(entity_id)
+        assert moved is not None, entity_id
 
     # the recorder's validator stays quiet: same unit, same state class after the move
     # (the very check core runs on boot; the takeover moved both entities after it ran)

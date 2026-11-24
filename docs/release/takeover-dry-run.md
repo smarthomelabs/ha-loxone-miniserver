@@ -1,0 +1,75 @@
+# Rehearsing the takeover before the upgrade (C.10 release card)
+
+`scripts/takeover_dry_run.py` answers one question on your own machine, before
+the upgrade touches your install: **what will the takeover actually do to my
+entities?** It boots a throwaway Home Assistant from a **copy** of your
+`.storage`, serves your own structure export from a fake Miniserver on
+loopback, runs the real takeover flow end to end and prints exactly what the
+finished takeover reports: how many devices and entities continued, which
+options were carried and which were dropped, the *not moved*, *collisions* and
+*not continued* lists, and the review text you would see in the UI.
+
+Nothing outside a temporary directory is written, and nothing but the loopback
+fake is contacted. The real `.storage` is only read.
+
+## What you need
+
+- a **backup** of your Home Assistant config (the whole folder, or at least
+  `homeassistant/.storage`);
+- your Miniserver's structure export (`LoxAPP3.json`, from the Loxone
+  Config program's *File → Export project*);
+- this repository checked out at the release tag (the script runs the
+  integration from the checkout, not from any installed copy).
+
+## Run it
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/takeover_dry_run.py \
+    --storage-dir /path/to/backup/homeassistant/.storage \
+    --structure-file /path/to/backup/LoxAPP3.json \
+    --i-made-a-copy
+```
+
+`--i-made-a-copy` is a hard requirement, not decoration: the rehearsal
+disables the legacy `loxone` entry inside the copied storage exactly as the
+real takeover will, and an owner who pointed `--storage-dir` at a live install
+would rehearse on the real thing. Point it at a copy; the flag says you did.
+
+Options:
+
+| Flag | Meaning |
+|---|---|
+| `--storage-dir` | directory holding `core.config_entries`, `core.entity_registry`, `core.device_registry` (the live, suffix-less names or `.json` names both work) |
+| `--structure-file` | your `LoxAPP3.json` structure export |
+| `--legacy-entry-id` | which `loxone` entry to rehearse when the install holds more than one (the flow itself lets you pick; the dry run takes the first by default) |
+| `--keep-temp` | keep the temp config dir (printed at the end) to inspect what the rehearsal wrote |
+
+## Reading the output
+
+- `entry state` — `loaded` means the taken-over entry came up against your
+  structure file. Anything else is the result to ask about **before** the
+  upgrade, on the copy.
+- `devices continued / entities continued` — what moved onto the new entry.
+- `options carried / dropped options` — the carried-over settings, and the
+  legacy options that have no equivalent and are named in the review.
+- `not moved` — records the takeover refused to move (each names its reason).
+- `collisions` — fresh entries that had to give way; the legacy record always
+  wins (R8 §2.1).
+- `not continued` — records that moved to the new entry but that this
+  integration does not serve; they stay in the registry untouched, listed for
+  you in the review (see
+  [`docs/decisions/C.7-not-continued.md`](../decisions/C.7-not-continued.md)
+  for why each class cannot be continued).
+- `review findings` — the same text the repair issue shows in the UI after the
+  real takeover.
+
+Hosts, serials and user names are masked on the console (last characters
+only). The entity ids are yours — you are reading your own machine's output.
+
+## If something surprises you
+
+The rehearsal ran on the copy, so nothing broke: fix the input (rename the
+entity, delete the dead record, adjust the automation) and run it again. The
+same change on the copy is what you do on the live system after the upgrade —
+that is the point of rehearsing.
