@@ -196,26 +196,36 @@ def _load_generator() -> ModuleType:
 compat = _load_generator()
 
 
-def test_compat_data_renders_and_verified_cells_cite_existing_ids() -> None:
-    """compat.yaml is well-formed and every verified cell cites a real LIVE-CHECKS id.
+def test_cited_cells_cite_closed_live_checks() -> None:
+    """compat.yaml is well-formed and every cited cell cites a *closed* live check.
 
-    ``load_data`` itself refuses a verified cell whose cited ids are not in
-    LIVE-CHECKS.md (or a verified cell without a date); this test runs it and
-    re-checks the citations one by one.
+    ``load_data`` itself refuses a cited (``verified``/``observed``) cell whose
+    ids are not in LIVE-CHECKS.md, are not closed (no ``CONFIRMED``/
+    ``RESOLVED`` heading), or lack a date — and a ``verified`` cell without a
+    firmware. This test runs it and re-checks the citations one by one.
     """
     data = compat.load_data()
     live_checks = (REPO_ROOT / "LIVE-CHECKS.md").read_text(encoding="utf-8")
+    closed = compat.closed_live_check_ids()
     checked = 0
     for row in data["rows"]:
         for cell in row["cells"].values():
-            if cell["status"] != "verified":
+            if cell["status"] not in compat.CITING_STATUSES:
                 continue
             checked += 1
             for citation in cell["live_checks"]:
                 assert citation in live_checks, f"{row['generation']}: cited check {citation} is not in LIVE-CHECKS.md"
                 assert compat.LIVE_CHECK_ID.match(citation), f"{row['generation']}: {citation} is not an id shape"
-            assert cell["date"], f"{row['generation']}: a verified cell needs the check's date"
-    assert checked >= 1, "compat.yaml lost its verified row"
+                assert citation in closed, f"{row['generation']}: cited check {citation} is not CONFIRMED/RESOLVED"
+            assert cell["date"], f"{row['generation']}: a cited cell needs the check's date"
+            if cell["status"] == "verified":
+                assert row.get("firmware"), f"{row['generation']}: a verified cell needs the firmware it ran against"
+    assert checked >= 1, "compat.yaml lost its cited rows"
+
+
+def test_first_matrix_column_is_the_hacs_floor() -> None:
+    """The oldest HA column is derived from ``hacs.json``, never hand-typed."""
+    assert compat.load_data()["ha_versions"][0] == compat.ha_floor()
 
 
 def test_committed_compatibility_page_is_current() -> None:

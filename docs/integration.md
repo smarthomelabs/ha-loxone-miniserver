@@ -21,9 +21,9 @@ verified on hardware, lives in the **[compatibility matrix](compatibility.md)**
 
 | Generation | Notes |
 |---|---|
-| Miniserver (Gen 1) | Verified on hardware: the owner's Gen 1 at firmware 17.2.8.28 (plain HTTP with an encrypted login — HTTPS is not offered). |
+| Miniserver (Gen 1) | *Observed* on hardware — closed live checks recorded its behaviour (end-to-end run pending, see the matrix): a reference Gen 1 at firmware 17.2.8.28 (plain HTTP with an encrypted login — HTTPS is not offered). |
 | Miniserver Gen 2 | HTTPS and an encrypted websocket are offered; not yet verified on hardware — the matrix says which cells are evidence and which are not. |
-| Miniserver Go | Not yet verified on hardware; the connection form's own wording lists HTTPS as something only the Miniserver Gen 2 and Compact offer. |
+| Miniserver Go | Not yet verified on hardware, and its HTTPS support is **unknown** (the connection form's wording names only the Miniserver Gen 2 and Compact); the matrix renders the unknown openly. |
 | Miniserver Compact | HTTPS and an encrypted websocket are offered; not yet verified on hardware. |
 
 Any of them needs **firmware 10.2 or newer**: adding a Miniserver below 10.2
