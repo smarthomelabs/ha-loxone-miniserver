@@ -69,7 +69,12 @@ Options:
   [`docs/decisions/C.7-not-continued.md`](../decisions/C.7-not-continued.md)
   for why each class cannot be continued).
 - `review findings` — the same text the repair issue shows in the UI after the
-  real takeover.
+  real takeover. The scan is real: alongside `.storage` the rehearsal reads
+  `configuration.yaml`, `automations.yaml`, `scripts.yaml`, `blueprints/`
+  (includes and secrets resolved the way your machine resolves them) and the
+  UI-automation storage documents from the backup, and loads the automation
+  and script components over them. If one of them cannot load, the output
+  says so explicitly instead of quietly showing no findings.
 
 Hosts, serials and user names are masked on the console (last characters
 only). The entity ids are yours — you are reading your own machine's output.

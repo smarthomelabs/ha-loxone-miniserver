@@ -138,6 +138,61 @@ async def test_dry_run_never_dials_a_second_entry(tmp_path: Path, loopback_liste
     assert "disabled for this run" in result.stdout
 
 
+def _storage_copy_with_user_config(tmp_path: Path) -> Path:
+    """The fixture storage plus a legacy YAML automation, script and platform sensor."""
+    storage_dir = tmp_path / ".storage"
+    storage_dir.mkdir()
+    for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
+        (storage_dir / name).write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+    registry = json.loads((storage_dir / "core.entity_registry").read_text("utf-8"))
+    leftover = dict(registry["data"]["entities"][0])
+    leftover.update(
+        {
+            "id": "y0001",
+            "config_entry_id": None,
+            "device_id": None,
+            "entity_id": "sensor.legacy_yaml_temperature",
+            "platform": "loxone",
+            "unique_id": "yaml-legacy-1",
+        }
+    )
+    registry["data"]["entities"].append(leftover)
+    (storage_dir / "core.entity_registry").write_text(json.dumps(registry), "utf-8")
+    (tmp_path / "automations.yaml").write_text(
+        "- id: rehearsal-probe\n"
+        "  alias: Legacy lighting\n"
+        "  triggers:\n"
+        "    - trigger: time\n"
+        '      at: "21:00"\n'
+        "  actions:\n"
+        "    - action: loxone.set_value\n"
+        "      target:\n"
+        "        entity_id: light.dimmer_1\n",
+        "utf-8",
+    )
+    (tmp_path / "scripts.yaml").write_text(
+        "legacy_dim:\n"
+        "  alias: Legacy dim\n"
+        "  sequence:\n"
+        "    - action: loxone.refresh_token\n"
+        "      data:\n"
+        "        entry_id: abc\n",
+        "utf-8",
+    )
+    return storage_dir
+
+
+async def test_dry_run_prints_the_real_findings(tmp_path: Path) -> None:
+    """A backup with legacy YAML configs prints those findings, not `none` (review H2)."""
+    storage_dir = _storage_copy_with_user_config(tmp_path)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    findings = result.stdout.split("review findings:", 1)[1].split("\nlegacy host", 1)[0]
+    assert "loxone.set_value" in findings, findings
+    assert "loxone.refresh_token" in findings, findings
+    assert "sensor.legacy_yaml_temperature" in findings, findings
+
+
 def test_loopback_guard_refuses_everything_off_loopback() -> None:
     """The audit guard raises on a LAN connect and a DNS lookup; loopback still works."""
     code = (

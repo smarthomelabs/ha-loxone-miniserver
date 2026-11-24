@@ -11,9 +11,14 @@ documents, serves the owner's own structure file from the fake Miniserver
 (``aioloxone.testing``), runs the real takeover flow end to end, and prints
 what the finished takeover reports: the moved counts, the carried and dropped
 options, the ``not moved`` / ``collisions`` / ``not continued`` lists from
-``data.takeover`` and the review issue the owner would see in the UI. It
-writes nothing outside the temp directory — the real ``.storage`` is opened
-read-only and Home Assistant's own writes land in the copy.
+``data.takeover`` and the review issue the owner would see in the UI. The
+findings in that review are real: the automation and script components are
+set up over the backup's ``configuration.yaml``/``automations.yaml``/
+``scripts.yaml``/``blueprints`` and UI-automation storage, so C.5's scanner
+sees what the takeover would strand (a component that fails to load is
+printed, never silently skipped). It writes nothing outside the temp
+directory — the real ``.storage`` is opened read-only and Home Assistant's
+own writes land in the copy.
 
 It contacts nothing but the loopback fake, and that is enforced, not hoped
 for: every other ``loxone`` / ``loxone_miniserver`` config entry in the copy
@@ -192,19 +197,92 @@ def _read_legacy_entry(storage_dir: Path, wanted: str | None) -> tuple[str, str,
     return str(chosen["entry_id"]), str(chosen.get("unique_id") or ""), dict(chosen.get("data") or {})
 
 
+#: YAML sources the C.5 scanner needs: without these loaded, its "findings"
+#: line can only ever say none (review round 1, H2).
+USER_CONFIG_FILES = ("configuration.yaml", "automations.yaml", "scripts.yaml", "secrets.yaml")
+#: The UI-automation/-script storage documents, copied when the install has them.
+OPTIONAL_STORAGE_KEYS = ("automation", "script")
+
+
 def _prepare_config_dir(storage_dir: Path) -> Path:
-    """Copy the storage documents and this checkout's integration into a fresh config dir."""
+    """Copy the storage documents, the YAML config files and this checkout's integration into a fresh config dir."""
     resolved = storage_dir.resolve()
     config_dir = Path(tempfile.mkdtemp(prefix="loxone-dry-run-"))
     if resolved == config_dir.resolve():  # defensive: never operate in place
         msg = "the storage directory is the temp directory - refusing"
         raise SystemExit(msg)
     (config_dir / ".storage").mkdir()
-    for key in STORAGE_KEYS:
-        shutil.copy(_document(resolved, key), config_dir / ".storage" / key)  # core reads the suffix-less name
+    for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS):
+        source = _optional_document(resolved, key)
+        if source is not None:
+            shutil.copy(source, config_dir / ".storage" / key)  # core reads the suffix-less name
+    for name in USER_CONFIG_FILES:
+        source = resolved.parent / name
+        if source.is_file():
+            shutil.copy(source, config_dir / name)
+    blueprints = resolved.parent / "blueprints"
+    if blueprints.is_dir():
+        shutil.copytree(blueprints, config_dir / "blueprints")
     (config_dir / "custom_components").mkdir()
     shutil.copytree(REPO_INTEGRATION, config_dir / "custom_components" / "loxone_miniserver")
     return config_dir
+
+
+def _optional_document(storage_dir: Path, key: str) -> Path | None:
+    """One storage document's path, or ``None`` when this install simply has no such document."""
+    for candidate in (storage_dir / key, storage_dir / f"{key}.json"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _automation_script_config(storage_dir: Path) -> dict[str, Any]:
+    """The ``automation`` and ``script`` config of the backup, parsed where core would read it.
+
+    Parsed from the **original** files (read-only) so ``!include`` and
+    ``!secret`` resolve exactly as they do on the owner's machine; the copy in
+    the temp dir is for inspection. Without a ``configuration.yaml`` the two
+    YAML files are read directly, the way core's own default configuration
+    includes them. A file that does not parse is reported and skipped: the
+    rehearsal continues, because on the real machine that file stops the
+    restart anyway and its findings would come after the takeover.
+    """
+    from homeassistant.util.yaml import load_yaml  # noqa: PLC0415
+
+    def _load(path: Path) -> Any:
+        try:
+            return load_yaml(path, secrets=cast("Any", _secrets(storage_dir.parent)))
+        except Exception as err:  # noqa: BLE001 - any YAML error is the owner's input, reported not fatal
+            print(f"{path.name} did not parse ({type(err).__name__}: {err}); the scanner cannot see it")
+            return None
+
+    conf: dict[str, Any] = {}
+    main = storage_dir.parent / "configuration.yaml"
+    if main.is_file():
+        loaded = _load(main)
+        if isinstance(loaded, dict):
+            conf.update(loaded)
+    for key, file_name in (("automation", "automations.yaml"), ("script", "scripts.yaml")):
+        if key in conf:
+            continue
+        direct = storage_dir.parent / file_name
+        if direct.is_file():
+            conf[key] = _load(direct)
+    return conf
+
+
+def _secrets(config_dir: Path) -> dict[str, Any]:
+    """The backup's ``secrets.yaml`` values, used for parsing only and never printed."""
+    from homeassistant.util.yaml import load_yaml  # noqa: PLC0415
+
+    path = config_dir / "secrets.yaml"
+    if not path.is_file():
+        return {}
+    try:
+        loaded = load_yaml(path)
+    except Exception:  # noqa: BLE001 - an unparsable secrets file fails the includes that need it, reported there
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
 
 
 async def _run_flow(
@@ -298,7 +376,7 @@ async def _run(args: argparse.Namespace) -> int:
         hass = HomeAssistant(str(config_dir))
         hass.config.skip_pip = True
         try:
-            await _boot(hass)
+            await _boot(hass, args.storage_dir)
             entry = await _run_flow(hass, entry_id, url.hostname, url.port, fake_config.credential)
             if entry is None:
                 return 1
@@ -314,7 +392,7 @@ async def _run(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _boot(hass: HomeAssistantish) -> None:
+async def _boot(hass: HomeAssistantish, storage_dir: Path) -> None:
     """Load registries and stored config entries - the part of a boot this rehearsal needs.
 
     Deliberately not ``bootstrap.async_setup_hass``: that installs every
@@ -342,7 +420,25 @@ async def _boot(hass: HomeAssistantish) -> None:
     if not await bootstrap.async_load_base_functionality(hass):
         msg = "core did not load the copied storage - is it a readable .storage directory?"
         raise SystemExit(msg)
+    await _setup_scanner_inputs(hass, storage_dir)
     await hass.async_block_till_done()
+
+
+async def _setup_scanner_inputs(hass: HomeAssistantish, storage_dir: Path) -> None:
+    """Load the automation and script components over the copied config (review H2).
+
+    C.5's scanner reads the LOADED configs, never files; without this the
+    findings line could only ever say none. These two components use no
+    network: the loopback guard stays satisfied. A component that refuses to
+    set up is said out loud - findings from it would otherwise be silently
+    missing.
+    """
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    conf = _automation_script_config(storage_dir)
+    for component in ("automation", "script"):
+        if not await async_setup_component(hass, component, conf):
+            print(f"scanner: {component} did not set up - its findings are missing from the review")
 
 
 def main(argv: list[str] | None = None) -> int:
