@@ -15,12 +15,14 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_PHASE_ADOPTED,
     TAKEOVER_PHASE_DONE,
+    TAKEOVER_PHASE_FINISHED,
 )
 from custom_components.loxone_miniserver.takeover.issues import (
     ISSUE_KEY_FINISH,
@@ -29,6 +31,7 @@ from custom_components.loxone_miniserver.takeover.issues import (
     issue_id,
 )
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.takeover.repairs import TakeoverFinishFlow, TakeoverRollbackFlow
 from custom_components.loxone_miniserver.takeover.rollback import (
     RollbackError,
     _diff,
@@ -263,3 +266,116 @@ def test_a_missing_stored_field_never_hides_the_current_one() -> None:
     live = {"entity_id": "switch.a", "name": "Renamed", "icon": "mdi:light"}
     assert _diff(live, stored, frozenset({"name", "icon"})) == {"name": "A"}  # icon: not stored, not asked for
     assert _diff(live, stored, frozenset({"icon"})) is None  # a field the record never held cannot differ
+
+
+@pytest.mark.parametrize("flow_cls", [TakeoverFinishFlow, TakeoverRollbackFlow])
+async def test_a_card_that_lost_the_entry_it_belongs_to_refuses(
+    hass: HomeAssistant, flow_cls: type[TakeoverFinishFlow | TakeoverRollbackFlow]
+) -> None:
+    """Fix data without a usable entry id, a gone entry or an entry that was never taken over: refuse."""
+    foreign = MockConfigEntry(domain=DOMAIN, entry_id="no-takeover-record", title="Not taken over", data={})
+    foreign.add_to_hass(hass)
+    flow = flow_cls()
+    flow.hass = hass
+    flows_data: tuple[dict[str, Any], ...] = (
+        {},
+        {ISSUE_DATA_ENTRY_ID: ["not-a-string"]},  # unhashable: only the isinstance guard keeps this a refusal
+        {ISSUE_DATA_ENTRY_ID: "entry-long-gone"},
+        {ISSUE_DATA_ENTRY_ID: foreign.entry_id},
+    )
+    for data in flows_data:
+        flow.data = data
+        result = dict(await flow.async_step_init(None))
+        assert result["type"] == "abort"
+        assert result["reason"] == "not_available"  # the flow never guesses an entry
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_finish_confirm_refuses_when_the_phase_moved_under_it(  # noqa: PLR0913
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A finish dialog submitted after the takeover moved on aborts: it does not remove the legacy entry again."""
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _close_review(hass, hass_client, entry)
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    flow = await _open(client, ISSUE_KEY_FINISH, entry)
+    assert flow["type"] == "form"
+
+    _retakeover(hass, entry, phase=TAKEOVER_PHASE_FINISHED)  # another path finished while the dialog was open
+    final = dict(await process_repair_fix_flow(client, flow["flow_id"], {}))
+    assert final["type"] == "abort"
+    assert final["reason"] == "not_available"
+    assert hass.config_entries.async_get_entry(LEGACY_ID) is not None  # the refusal removed nothing
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_rollback_confirm_refuses_a_changed_world_before_it_moves(  # noqa: PLR0913
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The rollback re-checks phase, legacy entry and snapshot at submit, not only when the dialog opens."""
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    assert await async_setup_component(hass, "repairs", {})
+    await async_refresh_takeover_issues(hass, entry)
+    client = await hass_client()
+
+    flow = await _open(client, ISSUE_KEY_ROLLBACK, entry)
+    assert flow["type"] == "form"
+    _retakeover(hass, entry, phase=TAKEOVER_PHASE_FINISHED)
+    final = dict(await process_repair_fix_flow(client, flow["flow_id"], {}))
+    assert final["reason"] == "not_available"
+    assert hass.config_entries.async_get_entry(entry.entry_id) is not None  # nothing was unrolled
+
+    _retakeover(hass, entry, phase=TAKEOVER_PHASE_DONE, legacy_id=LEGACY_ID)
+    flow = await _open(client, ISSUE_KEY_ROLLBACK, entry)
+    assert flow["type"] == "form"
+    _retakeover(hass, entry, legacy_id="legacy-long-gone")
+    final = dict(await process_repair_fix_flow(client, flow["flow_id"], {}))
+    assert final["reason"] == "legacy_not_found"
+    ours_after = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert ours_after  # the records did not start moving
+
+    _retakeover(hass, entry, legacy_id=LEGACY_ID)
+    flow = await _open(client, ISSUE_KEY_ROLLBACK, entry)
+    assert flow["type"] == "form"
+    await Store(hass, SNAPSHOT_VERSION, snapshot_key(LEGACY_ID)).async_remove()
+    await hass.async_block_till_done()
+    final = dict(await process_repair_fix_flow(client, flow["flow_id"], {}))
+    assert final["reason"] == "snapshot_missing"
+    assert hass.config_entries.async_get_entry(entry.entry_id) is not None
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_record_without_a_usable_legacy_id_reads_and_deletes_nothing(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A record whose legacy id is not a string reads no snapshot - not even one stored under ``str(None)``."""
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    poison_key = f"{DOMAIN}.takeover.{None}"  # the key an unguarded f-string would build
+    poison: Store[dict[str, Any]] = Store(hass, SNAPSHOT_VERSION, poison_key)
+    await poison.async_save(dict(snapshot))
+    _retakeover(hass, entry, legacy_id=None)
+    flow = TakeoverRollbackFlow()
+    flow.hass = hass
+    assert await flow._snapshot(entry) is None  # noqa: SLF001 - the private guard is the unit under test
+
+    # and the finish's last step over an entry it can no longer resolve just closes the dialog
+    finish = TakeoverFinishFlow()
+    finish.hass = hass
+    finish.data = {}
+    final = dict(await finish.async_step_uninstall(None))
+    assert final["type"] == "create_entry"
