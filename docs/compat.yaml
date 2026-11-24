@@ -1,0 +1,59 @@
+# Data behind docs/compatibility.md — do not edit the page by hand, run
+#   uv run --frozen python scripts/gen_compat.py
+# and commit the page with the data (WP-C.9).
+#
+# A row is one (generation, firmware) pair. A cell is one Home Assistant
+# version the integration currently supports (the version the suite pins,
+# see docs/development.md "Test toolchain").
+#
+# Statuses (docs/compatibility.md explains what each one means):
+#   verified  a live check in LIVE-CHECKS.md, cited by id, recorded this
+#             hardware's behaviour on this generation and firmware;
+#   reported  a volunteer reported the integration working on this pair
+#             (issue reference in `source`, no live check on record);
+#   untested  nothing recorded — the combination may well work, but this
+#             repository holds no evidence either way.
+#
+# Owner: fill cells from LIVE-CHECKS.md results (cite the ids, the check's
+# date) and from volunteer reports. Never fill a cell from belief.
+
+# The Home Assistant versions shown as matrix columns, oldest first.
+ha_versions:
+  - "2026.11"
+
+rows:
+  - generation: Miniserver Gen 1
+    firmware: "17.2.8.28"
+    https: plain HTTP with an encrypted login
+    cells:
+      "2026.11":
+        status: verified
+        date: "2026-10-18"
+        live_checks: [F#1, F#2, F#3, F#27]
+        note: >
+          The owner's Miniserver (Gen 1, fw 17.2.8.28, no TLS). The cited
+          live checks and the 2026-09-10 Gen 1 baseline sweep recorded this
+          firmware's entity-level behaviour on real hardware; an end-to-end
+          run of the integration on a live Home Assistant instance happens
+          with the beta (WP-C.10).
+
+  - generation: Miniserver Gen 2
+    firmware: ""
+    https: HTTPS offered
+    cells:
+      "2026.11":
+        status: untested
+
+  - generation: Miniserver Go
+    firmware: ""
+    https: ""
+    cells:
+      "2026.11":
+        status: untested
+
+  - generation: Miniserver Compact
+    firmware: ""
+    https: HTTPS offered
+    cells:
+      "2026.11":
+        status: untested
