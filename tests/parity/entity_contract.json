@@ -428,13 +428,17 @@
     {
       "claims": {
         "device_class": "temperature",
+        "enabled_by_default": true,
+        "entity_category": "diagnostic",
         "state_class": "measurement",
         "unit_of_measurement": "°C"
       },
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"room-controller comfort temperature\" row: °C / temperature / measurement",
+      "source": "storage-layout.md §3a \"room-controller comfort temperature\" row: °C / temperature / measurement; §3a \"Default on\" says \"yes (diagnostic)\": entity_category diagnostic and enabled by default are new-side claims this integration ships, so D (K-22's [I] rule guards the legacy-side columns)",
       "tags": {
         "device_class": "I",
+        "enabled_by_default": "D",
+        "entity_category": "D",
         "state_class": "I",
         "unit_of_measurement": "I"
       },
@@ -443,13 +447,17 @@
     {
       "claims": {
         "device_class": "enum",
+        "enabled_by_default": true,
+        "entity_category": "diagnostic",
         "state_class": null,
         "unit_of_measurement": null
       },
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"room-controller override reason\" row: none / enum / none",
+      "source": "storage-layout.md §3a \"room-controller override reason\" row: none / enum / none; §3a \"Default on\" says \"yes (diagnostic)\": entity_category diagnostic and enabled by default are new-side claims this integration ships, so D (K-22's [I] rule guards the legacy-side columns)",
       "tags": {
         "device_class": "I",
+        "enabled_by_default": "D",
+        "entity_category": "D",
         "state_class": "I",
         "unit_of_measurement": "I"
       },
@@ -513,6 +521,7 @@
         "unit_of_measurement": null
       },
       "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
       "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
@@ -528,6 +537,7 @@
         "unit_of_measurement": null
       },
       "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
       "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
@@ -543,6 +553,7 @@
         "unit_of_measurement": null
       },
       "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
       "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
@@ -558,6 +569,7 @@
         "unit_of_measurement": null
       },
       "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
       "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
@@ -573,6 +585,7 @@
         "unit_of_measurement": null
       },
       "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
       "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
@@ -588,6 +601,7 @@
         "unit_of_measurement": null
       },
       "domain": "sensor",
+      "reason": "§3a's Default on for this row is \"mixed; rarely-read ones diagnostic and off\", which names no per-id value to claim, so the row claims no category or default state",
       "source": "storage-layout.md §3a \"window-monitor counters (num*)\" row: none / none / measurement; that counter column is untagged [I], so it warns (review round 2, Q3: no exception link — sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
       "tags": {
         "device_class": "I",
@@ -1375,13 +1389,17 @@
     {
       "claims": {
         "device_class": "timestamp",
+        "enabled_by_default": false,
+        "entity_category": "diagnostic",
         "state_class": null,
         "unit_of_measurement": null
       },
       "domain": "sensor",
-      "source": "storage-layout.md §3a \"<serial>-loxone_keep_alive_sensor_uuid\" row: none / timestamp / none",
+      "source": "storage-layout.md §3a \"<serial>-loxone_keep_alive_sensor_uuid\" row: none / timestamp / none; the row itself says \"on in the install; the new spec disables it\" — diagnostic and disabled are the new side's ship state per sensor.md §8 (timestamp, diagnostic, disabled), so D (review round 2, H2); a moved entity keeps its own registry switch",
       "tags": {
         "device_class": "I",
+        "enabled_by_default": "D",
+        "entity_category": "D",
         "state_class": "I",
         "unit_of_measurement": "I"
       },

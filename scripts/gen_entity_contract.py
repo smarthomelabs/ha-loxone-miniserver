@@ -2,7 +2,9 @@
 
 ``tests/parity/entity_contract.json`` claims, per delivered identity record,
 the attribute fields the specification promises: unit, device class, state
-class and display precision. Like ``tests/snapshots/entity_names.json`` it is
+class, display precision and — since review round 2 (H2) — entity category
+and enabled-by-default, the last two for the rows §3a marks diagnostic or
+disabled. Like ``tests/snapshots/entity_names.json`` it is
 written from the specification, never from a run of the integration;
 ``tests/parity/test_entity_contract.py`` compares it against what the
 integration builds on the parity house. Claims tagged ``D`` (documented) or
@@ -36,7 +38,15 @@ CONTRACT = ROOT / "tests" / "parity" / "entity_contract.json"
 #: The parity-fixture uuid prefix; every synthetic control uuid is this plus a 4-hex suffix.
 _UUID: Final = "00000000-0000-0000-000000000000"
 
-FIELDS: Final = ("unit_of_measurement", "device_class", "state_class", "suggested_display_precision")
+FIELDS: Final = (
+    "unit_of_measurement",
+    "device_class",
+    "state_class",
+    "suggested_display_precision",
+    # review round 2 (H2): the two new-side columns §3a's "Default on" column names
+    "entity_category",
+    "enabled_by_default",
+)
 
 #: The fields §3a's first table tags [O] (unit and decimals come from the printf format).
 _FMT: Final = {"unit_of_measurement": "O", "suggested_display_precision": "O"}
@@ -51,6 +61,13 @@ Row = dict[str, Any]
 _S3A: Final = "storage-layout.md §3a"
 _METER: Final = f'{_S3A} "meter register" row: [O] baseline sweep, precision from the register format [O];'
 _VENT: Final = f'{_S3A} "ventilation humidity / air-quality / temperature" row:'
+#: Why the two new-side columns are safe to enforce though §3a tags its [I] elsewhere:
+#: K-22 guards what the installed record may override (the legacy-side columns); a
+#: category and a default-on state are what this integration ships, not what it reads.
+_DIAG: Final = (
+    ' §3a "Default on" says "yes (diagnostic)": entity_category diagnostic and enabled by default are'
+    " new-side claims this integration ships, so D (K-22's [I] rule guards the legacy-side columns)"
+)
 
 
 def _u(suffix: str) -> str:
@@ -251,15 +268,27 @@ CLAIM_ROWS: Final[list[Row]] = [
     ),
     _row(
         _u("a402"),
-        {"unit_of_measurement": "°C", "device_class": "temperature", "state_class": "measurement"},
-        _I3,
-        f'{_S3A} "room-controller comfort temperature" row: °C / temperature / measurement',
+        {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "state_class": "measurement",
+            "entity_category": "diagnostic",
+            "enabled_by_default": True,
+        },
+        {**_I3, "entity_category": "D", "enabled_by_default": "D"},
+        f'{_S3A} "room-controller comfort temperature" row: °C / temperature / measurement;' + _DIAG,
     ),
     _row(
         _u("a403"),
-        {"unit_of_measurement": None, "device_class": "enum", "state_class": None},
-        _I3,
-        f'{_S3A} "room-controller override reason" row: none / enum / none',
+        {
+            "unit_of_measurement": None,
+            "device_class": "enum",
+            "state_class": None,
+            "entity_category": "diagnostic",
+            "enabled_by_default": True,
+        },
+        {**_I3, "entity_category": "D", "enabled_by_default": "D"},
+        f'{_S3A} "room-controller override reason" row: none / enum / none;' + _DIAG,
     ),
     _plain(_u("a501"), "NFC reader last-user sensor (as installed a text sensor)"),
     _row(
@@ -283,6 +312,8 @@ CLAIM_ROWS: Final[list[Row]] = [
             f'{_S3A} "window-monitor counters (num*)" row: none / none / measurement; that counter column is'
             " untagged [I], so it warns (review round 2, Q3: no exception link —"
             " sensor.reset_counter_state_class is §3a's kWh/l row, a different table row)",
+            reason='§3a\'s Default on for this row is "mixed; rarely-read ones diagnostic and off", which'
+            " names no per-id value to claim, so the row claims no category or default state",
         )
         for suffix in (3, 4, 5, 6, 7, 8)
     ],
@@ -323,9 +354,18 @@ CLAIM_ROWS: Final[list[Row]] = [
     _plain(_u("ba01"), "tracker text sensor (as installed on the tracker's own uuid)"),
     _row(
         "504F94000001-loxone_keep_alive_sensor_uuid",
-        {"unit_of_measurement": None, "device_class": "timestamp", "state_class": None},
-        _I3,
-        f'{_S3A} "<serial>-loxone_keep_alive_sensor_uuid" row: none / timestamp / none',
+        {
+            "unit_of_measurement": None,
+            "device_class": "timestamp",
+            "state_class": None,
+            "entity_category": "diagnostic",
+            "enabled_by_default": False,
+        },
+        {**_I3, "entity_category": "D", "enabled_by_default": "D"},
+        f'{_S3A} "<serial>-loxone_keep_alive_sensor_uuid" row: none / timestamp / none; the row itself says'
+        ' "on in the install; the new spec disables it" — diagnostic and disabled are the new side\'s'
+        " ship state per sensor.md §8 (timestamp, diagnostic, disabled), so D (review round 2, H2); a"
+        " moved entity keeps its own registry switch",
     ),
     _plain(
         "504F94000001-loxone_software_version_uuid",
@@ -340,7 +380,9 @@ CLAIM_ROWS: Final[list[Row]] = [
                 "state_class": "measurement",
                 "suggested_display_precision": 1,
             },
-            dict.fromkeys(FIELDS, "I"),
+            dict.fromkeys(
+                ("unit_of_measurement", "device_class", "state_class", "suggested_display_precision"), "I"
+            ),  # the four columns this row claims
             f'{_S3A} "<serial>-loxone_traffic_inbound / _outbound" row: msg/min / none / measurement / 1,'
             " every column untagged [I]",
         )

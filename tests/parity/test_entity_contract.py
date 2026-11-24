@@ -1,8 +1,9 @@
 """The attribute contract of the delivered entities (WP-B.30).
 
 ``tests/parity/entity_contract.json`` claims, per delivered identity record,
-the unit, device class, state class and display precision the specification
-promises (``storage-layout.md`` §3a, the per-platform specs, and the rows
+the unit, device class, state class, display precision, entity category and
+enabled-by-default state the specification promises
+(``storage-layout.md`` §3a, the per-platform specs, and the rows
 WP-B.12 froze). Like the frozen identity list it is written from the
 specification and never from a run of this code; this test compares it against
 what the integration builds on the parity house.
@@ -54,8 +55,15 @@ async def _set_up(hass: HomeAssistant, entry: MockConfigEntry, setup_integration
     await setup_integration(hass, entry)
 
 
+def _entity(hass: HomeAssistant, entry: er.RegistryEntry) -> Any:
+    """The live sensor entity behind a registry record, or ``None`` when it was not added."""
+    component = hass.data.get(str(Platform.SENSOR))
+    entity: Any = component.get_entity(entry.entity_id) if component is not None else None
+    return entity
+
+
 def _read(hass: HomeAssistant, entry: er.RegistryEntry, field: str) -> Any:
-    """One claimed field as the registry and, for the display precision, the entity itself report it.
+    """One claimed field as the registry and, for the live-entity columns, the entity itself report it.
 
     Units are compared as the registry stored them: the test instance runs the
     metric system, so no claimed unit is display-converted here.
@@ -66,12 +74,17 @@ def _read(hass: HomeAssistant, entry: er.RegistryEntry, field: str) -> Any:
         return entry.device_class or entry.original_device_class
     if field == "state_class":
         return (entry.capabilities or {}).get("state_class")
-    if field == "suggested_display_precision":
-        component = hass.data.get(str(Platform.SENSOR))
-        entity = component.get_entity(entry.entity_id) if component is not None else None
+    if field == "enabled_by_default":
+        # the registry's own verdict: an entry disabled by the integration started disabled by default
+        return entry.disabled_by is not er.RegistryEntryDisabler.INTEGRATION
+    if field in {"suggested_display_precision", "entity_category"}:
+        entity = _entity(hass, entry)
         if entity is None:
             return _UNREADABLE
-        return entity.suggested_display_precision
+        value: Any = (
+            entity.suggested_display_precision if field == "suggested_display_precision" else entity.entity_category
+        )
+        return value
     problem = f"the contract claims an unknown field: {field}"
     raise AssertionError(problem)
 
@@ -86,6 +99,35 @@ class _Unreadable:
 _UNREADABLE = _Unreadable()
 
 
+async def _read_deferred_categories(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    registry: er.EntityRegistry,
+    deferred: list[tuple[dict[str, Any], str]],
+) -> list[str]:
+    """Read the claimed categories of ships-disabled entities through their live entities.
+
+    Enabling a registry entry does not add the entity to a loaded entry; the reload
+    adds it — the enable-and-reload pattern of ``tests/platforms/test_sensor.py::_enable``.
+    """
+    for _row, entity_id in deferred:
+        registry.async_update_entity(entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    problems: list[str] = []
+    for row, entity_id in deferred:
+        record = registry.async_get(entity_id)
+        assert record is not None
+        actual = _read(hass, record, "entity_category")
+        claimed: Any = row["claims"]["entity_category"]
+        if actual != claimed:
+            problems.append(
+                f"{row['domain']} {row['unique_id']}: entity_category is {actual!r}, the contract claims "
+                f"{claimed!r} ({row['source']}) — read after enabling the ships-disabled entity"
+            )
+    return problems
+
+
 async def test_the_contract_matches_the_delivered_entities(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
@@ -95,6 +137,7 @@ async def test_the_contract_matches_the_delivered_entities(
 
     problems: list[str] = []
     warnings: list[str] = []
+    deferred: list[tuple[dict[str, Any], str]] = []
     for row in _rows():
         uid, domain = row["unique_id"], row["domain"]
         entity_id = registry.async_get_entity_id(domain, DOMAIN, uid)
@@ -104,6 +147,12 @@ async def test_the_contract_matches_the_delivered_entities(
         entry = registry.async_get(entity_id)
         assert entry is not None
         for field, claimed in row["claims"].items():
+            if field == "entity_category" and _entity(hass, entry) is None:
+                # a ships-disabled entity is never added: its category is read in the
+                # second phase below, after the entry is enabled and reloaded; every
+                # other field of the row, enabled_by_default included, is settled here
+                deferred.append((row, entity_id))
+                continue
             actual = _read(hass, entry, field)
             if actual == claimed:
                 continue
@@ -112,6 +161,8 @@ async def test_the_contract_matches_the_delivered_entities(
                 problems.append(message)
             else:
                 warnings.append(message)
+
+    problems += await _read_deferred_categories(hass, mock_config_entry, registry, deferred)
 
     built = {
         (record.domain, record.unique_id)
