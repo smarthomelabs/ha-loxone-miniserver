@@ -418,6 +418,25 @@ the scene activation says so instead of pretending.
           entity_id: scene.living_room_movie_night
     ```
 
+### A one-shot shade move from any trigger
+
+The *Quick shade* action starts one shaded move and leaves the sun
+automation in charge afterwards — handy when the trigger is something Loxone
+does not see, like an electricity price peak.
+
+??? example "YAML — shade when the price peaks (click to expand)"
+
+    ```yaml
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.electricity_price
+        above: 0.40
+    actions:
+      - action: loxone_miniserver.quick_shade
+        target:
+          entity_id: cover.living_blind
+    ```
+
 ### Feeding a Home Assistant value into the Loxone program
 
 Use the **value link** (the value picker): *Settings → Devices & Services →
@@ -439,7 +458,7 @@ feature.
 How state reaches Home Assistant: the Miniserver pushes changes over the WebSocket connection (no polling), and how connection loss and recovery are represented.
 
 - **Push, not polling.** After logging in, the integration subscribes to each entity's own state uuid and receives every change the Miniserver sends. There is no update coordinator and no polling timer for control state; the only request the integration makes on a timer is a 15-minute health pass reading `/jdev/sys/info` for the health sensors (the traffic sensors' 1-minute sampler only reads the counters the push stream already delivered — no device request). The only `PARALLEL_UPDATES` effect is command serialisation per platform, the accepted cost of not racing one Miniserver.
-- **Keepalive and the watchdog.** The connection is kept alive every 30 seconds; when nothing at all arrives for 90 seconds the library treats the connection as dead and reconnects. Reconnects back off from one second up to a five-minute cap, with jitter, and recovery needs no action: entities become unavailable while the connection is down and come back on their own. Losing and restoring the connection is each logged once, at info.
+- **Keepalive and the watchdog.** The connection is kept alive every 30 seconds; when nothing at all arrives for 90 seconds the library treats the connection as dead and reconnects. Reconnects back off from one second up to a five-minute cap, each wait scaled by a random factor between 0.5 and 1, and recovery needs no action: entities become unavailable while the connection is down and come back on their own. Losing and restoring the connection is each logged once, at info.
 - **Tokens renew themselves.** The session refreshes its own access token and stores the new validity without reloading the entry; refusing credentials (a changed password, a blocked or disabled user) opens the reauthentication flow instead of retrying blindly.
 - **The structure follows the Miniserver, in seconds and without a restart** — see the paragraph below for exactly how far it follows. The structure file itself is fetched only when the Miniserver answers a new version token, so restarting Home Assistant with an unchanged project downloads nothing.
 - **States are reports, never guesses.** An entity stays *unknown* until the Miniserver reports a value, and a sent command never paints a state.
