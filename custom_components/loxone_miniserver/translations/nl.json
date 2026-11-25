@@ -1002,6 +1002,10 @@
       "description": "De Miniserver meldt een open Message Center-item van ernst fout of kritiek:\n\n`{message_uuid}`\n\nLos het op in het Message Center van Loxone Config of de Loxone-app - de bijbehorende sensor toont de aantallen, en deze melding verdwijnt als het item niet meer als open verschijnt.\n\nInstelling: `{entry_id}`",
       "title": "Message Center-item op de Miniserver ({entry_id})"
     },
+    "sys_info_refused": {
+      "description": "De Miniserver weigert het uitlezen van de systeeminformatie (`/jdev/sys/info`) voor het app-token van de gebruiker van deze instelling — haar rechten dekken het niet. Dezelfde gebruiker leest het met een wachtwoord: dit is een rechtenweigering, opnieuw authenticeren verandert niets. De healthsensoren op basis van deze uitlezing blijven niet beschikbaar; de integratie vraagt het pas na een nieuwe verbinding opnieuw.\n\nAlles andere werkt door: entiteiten, acties, het Message Center, firmwaregegevens en diagnostiek.\n\n1. Geef in Loxone Config de gebruiker waarmee Home Assistant zich aanmeldt het recht om de systeeminformatie te lezen, of maak een gebruiker met dat recht en authenticer daarmee opnieuw.\n2. Herlaad deze integratie-instelling.\n\nDe melding verdwijnt en de sensoren zijn weer beschikbaar zodra een uitlezing lukt.\n\nInstelling: `{entry_id}`",
+      "title": "De Miniserver weigert het uitlezen van de systeeminformatie voor deze gebruiker ({entry_id})"
+    },
     "takeover_blocked": {
       "description": "De oude Loxone-integratie is nog ingeschakeld, deze instelling is daarom niet gestart: twee integraties kunnen dezelfde Miniserver niet bedienen, en de overname weigert records te verplaatsen zolang de oude instelling ze nog zou kunnen laden. Het instellen faalt en wordt bij elke start opnieuw geprobeerd; er is niets gewijzigd en geen entiteit gedupliceerd. Schakel de oude Loxone-instelling uit en herlaad deze; de overname draait bij de volgende start en zet je entiteiten voort waar ze zijn.",
       "title": "De oude Loxone-integratie is nog ingeschakeld"

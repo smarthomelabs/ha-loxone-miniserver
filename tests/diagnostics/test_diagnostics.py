@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
@@ -40,7 +41,8 @@ from custom_components.loxone_miniserver.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.diagnostics import (
     get_diagnostics_for_config_entry,
     get_diagnostics_for_device,
@@ -503,3 +505,66 @@ async def test_a_missing_token_validity_ships_as_relative_none(
 
     assert payload["connection"]["token"]["valid_in_seconds"] is None
     assert raw_valid_until not in json.dumps(payload["config"])  # even while stored, the value was redacted
+
+
+# ------------------------------------------------------------------ the serial inside ids (WP-H.1, F-2)
+
+#: A Message Center block (the B.6 shape, synthetic) and one entry whose
+#: ``entryUuid`` ends in the serial **as the device spells it inside the uuid** —
+#: lower-case, while ``probe.serial`` (the entry's own spelling) is upper-case
+#: ``504F94000001``. On the live box the entries end ``…-ffff<serial>`` and the
+#: exact-match-only replacement left the serial in ``health/message_entries``
+#: (F-2, coordinator live check 2026-11-25).
+MESSAGE_CENTER: Final = P + "d151"
+MESSAGE_CENTER_CHANGED: Final = P + "d152"
+SERIAL_BEARING_UUID: Final = "00000000-0000-0000-0000-ffff" + FAKE_SERIAL.lower()
+MC_ENTRIES: Final[dict[str, Any]] = {
+    "entries": [
+        {"entryUuid": SERIAL_BEARING_UUID, "severity": 1, "title": "Info", "timestamps": [1], "isHistoric": False}
+    ]
+}
+
+
+async def test_the_serial_never_survives_in_any_spelling(  # noqa: PLR0913 - fixtures supply the scene
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loxapp3_with: Loxapp3With,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_harness_factory: HarnessFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Every spelling of the serial is replaced in every string of the payload, keys included.
+
+    The Message Center entry uuid carries the serial in the device's own
+    lower-case inside ``…-ffff<serial>``; the leak (F-2) was a replacement
+    that only ever matched the entry's own spelling. What ships instead is
+    the placeholder inside the unchanged uuid shape.
+    """
+    document = loxapp3_with()
+    document["messageCenter"] = {
+        MESSAGE_CENTER: {
+            "uuid": MESSAGE_CENTER,
+            "name": "System Status",
+            "uuidAction": MESSAGE_CENTER,
+            "states": {"changed": MESSAGE_CENTER_CHANGED},
+        }
+    }
+
+    def _answer(_command: str, _args: tuple[str, ...], _fake: Any) -> str:
+        return json.dumps(MC_ENTRIES)
+
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    harness.fake.add_handler(f"jdev/sps/io/{MESSAGE_CENTER}/getEntries", _answer)
+    entry = loxone_entry_factory(harness)
+    await setup_integration(hass, entry)
+    harness.push(MESSAGE_CENTER_CHANGED, 100.0)  # B.6's counter-driven fetch
+    await wait_until(lambda: sum(1 for sent in harness.sent if "getEntries" in sent.command) == 1)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))  # one health pass mirrors them
+    await wait_until(lambda: bool((st := health.health_state(entry.entry_id)) and st.message_entries))
+
+    payload = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    assert payload["health"]["message_entries"][0]["entry_uuid"] == "00000000-0000-0000-0000-ffff<serial>"
+    assert_clean(payload, [FAKE_SERIAL, FAKE_SERIAL.lower()])
+    assert FAKE_SERIAL.lower() not in json.dumps(payload).lower()  # the whole payload, case-insensitively

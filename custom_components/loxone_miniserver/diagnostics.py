@@ -30,6 +30,7 @@ including the unknown children (``LC-A.12-6``).
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -87,21 +88,36 @@ _TEXT_STATE_MARKER: Final = "<text>"
 
 
 def _redact_serial(value: Any, serial: str) -> Any:
-    """Replace every occurrence of the entry's serial in string values (``storage-layout.md`` §5).
+    """Replace **every spelling** of the entry's serial in every string key and value.
 
     ``async_redact_data`` redacts by key; the serial also rides *inside*
     values — ``<serial>-health_reboot_reason`` ids, the
     ``(loxone_miniserver, <serial>)`` identifier, ``serial_number`` — so this
     one walk rewrites them all, keeping shapes and every other character.
+    It ignores case and rewrites keys too (``storage-layout.md`` §5, F-2
+    WP-H.1): a Message Center entry uuid ends ``…-ffff<serial>`` spelled the
+    way the **device** writes it inside the uuid, which on the live box
+    differs in case from ``probe.serial`` — an exact-match-only replacement
+    left the serial in the download.
     """
     if not serial:  # pragma: no cover - the runtime serial is non-empty by contract
         return value
+    return _scrub(value, re.compile(re.escape(serial), re.IGNORECASE))
+
+
+def _scrub(value: Any, serial: re.Pattern[str]) -> Any:
+    """One step of the walk: substitute in strings, descend dicts and lists."""
     if isinstance(value, str):
-        return value.replace(serial, _SERIAL_PLACEHOLDER) if serial in value else value
+        return serial.sub(_SERIAL_PLACEHOLDER, value) if serial.search(value) else value
     if isinstance(value, dict):
-        return {key: _redact_serial(item, serial) for key, item in value.items()}
+        return {
+            (serial.sub(_SERIAL_PLACEHOLDER, key) if isinstance(key, str) and serial.search(key) else key): (
+                _scrub(item, serial)
+            )
+            for key, item in value.items()
+        }
     if isinstance(value, list):
-        return [_redact_serial(item, serial) for item in value]
+        return [_scrub(item, serial) for item in value]
     return value
 
 
@@ -174,6 +190,7 @@ def _health_section(entry: LoxoneConfigEntry) -> dict[str, Any]:
         "poll_interval_seconds": health.HEALTH_POLL_INTERVAL.total_seconds(),
         "last_close_code": state.last_close_code,
         "slots_exhausted": state.slots_exhausted,
+        "sys_info_refused": state.sys_info_refused,
         "unverified_writes": state.unverified_writes,
         "last_errors": [{"at": moment, "kind": kind} for moment, kind in state.last_errors],
         "unknown_children": list(state.unknown_children),

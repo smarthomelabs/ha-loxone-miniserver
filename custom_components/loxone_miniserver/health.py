@@ -34,6 +34,20 @@ unverified command write-backs (B.5's :func:`.commands.on_unverified` signal
 import: health sensors are hub entities driven by a poll, not rows chosen by
 control type, so they arrive through ``runtime.add_entities`` the way the
 ``unsupported`` (B.26) and ``value_links`` (B.27) modules add theirs.
+
+**A refused read degrades, it does not loop** (WP-H.1, owner decision on
+``LC-L.1-1`` [O]). On the owner's Gen 1 (fw 17.3.11.10) the app token is
+refused ``/jdev/sys/info`` — HTTP 200 carrying an LL refusal, which the
+library turns into ``LoxoneCommandRejected`` — while the same user over
+basic auth serves the XML: the refusal rides the token's *rights*, so
+re-authenticating changes nothing and the timer re-asking every 15 minutes
+only spams a device that cannot answer differently. A refusal therefore
+flips :attr:`HealthState.sys_info_refused`: the sys_info sensors become
+unavailable, one warning line and one repair issue name the reason, the
+read is retried only after the next ``CONNECTED`` (a new session can carry
+different rights; a reauth or reconfigure reloads the whole pass anyway),
+and every other part of the pass — Message Center mirror, issue checks,
+firmware facts — keeps running.
 """
 
 from __future__ import annotations
@@ -44,7 +58,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Final, cast
 
-from aioloxone import Command, CommandResult, ConnectionChanged, ConnectionState, LoxoneError, SlotsExhausted
+from aioloxone import (
+    Command,
+    CommandResult,
+    ConnectionChanged,
+    ConnectionState,
+    LoxoneCommandRejected,
+    LoxoneError,
+    SlotsExhausted,
+)
 from aioloxone.controls.system import MessageCenter, MessageEntry, parse_sys_info
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
 from homeassistant.const import EntityCategory, Platform
@@ -176,19 +198,26 @@ class LoxoneHealthSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_should_poll = False
 
-    def __init__(self, entry: LoxoneConfigEntry, description: SensorEntityDescription, unique_id: str) -> None:
+    def __init__(
+        self,
+        entry: LoxoneConfigEntry,
+        description: SensorEntityDescription,
+        unique_id: str,
+        state: HealthState,
+    ) -> None:
         """Bind the entity to the entry's hub device (identifier ``(loxone_miniserver, <serial>)``)."""
         self.entity_description = description
         self._entry = entry
         self._runtime: LoxoneRuntime = entry.runtime_data
+        self._state = state
         self._attr_unique_id = unique_id
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, self._runtime.serial)})
         self._value: int | None = None
 
     @property
     def available(self) -> bool:
-        """The entry's one connection signal (``foundation.md`` §3)."""
-        return super().available and self._runtime.connected
+        """The entry's one connection signal (``foundation.md`` §3) and no standing refusal (WP-H.1)."""
+        return super().available and self._runtime.connected and not self._state.sys_info_refused
 
     @property
     def native_value(self) -> int | None:
@@ -216,6 +245,12 @@ class LoxoneHealthSensor(SensorEntity):
         if self.hass is not None:  # an add still in flight renders its state when it lands
             self.async_write_ha_state()
 
+    @callback
+    def refresh(self) -> None:
+        """Re-render availability: the refusal flag flipped while this sensor lives."""
+        if self.hass is not None:  # an add still in flight renders its state when it lands
+            self.async_write_ha_state()
+
 
 @dataclass(slots=True)
 class HealthState:
@@ -239,7 +274,11 @@ class HealthState:
         message_entries: The open Message Center entries of the last fetch.
         message_entries_checked: Whether the last pass fetched the entries
             (``False``: not checked — the issue refresh keeps their issues).
+        sys_info_refused: A standing rights refusal of ``/jdev/sys/info``
+            (``LoxoneCommandRejected``, ``LC-L.1-1`` [O]): sensors
+            unavailable, one repair, the read backed off until a reconnect.
         last_connected_at: When the session last reached ``CONNECTED``.
+
     """
 
     last_close_code: int | None = None
@@ -250,6 +289,7 @@ class HealthState:
     unknown_children: tuple[str, ...] = ()
     message_entries: tuple[MessageEntry, ...] = ()
     message_entries_checked: bool = False
+    sys_info_refused: bool = False
     last_connected_at: datetime | None = None
 
     def note_error(self, kind: str) -> None:
@@ -268,6 +308,7 @@ class HealthMonitor:
         self._sensors: dict[str, LoxoneHealthSensor] = {}
         self._polling = False
         self._rerun = False
+        self._sys_info_retry = False
 
     def start(self) -> list[CALLBACK_TYPE]:
         """Subscribe to the events, start the timer; return the teardown handles."""
@@ -304,6 +345,7 @@ class HealthMonitor:
             if event.state is ConnectionState.CONNECTED:
                 self.state.slots_exhausted = False
                 self.state.last_connected_at = dt_util.utcnow()
+                self._sys_info_retry = True  # new session, possibly new rights (WP-H.1)
                 self.kick()  # one /jdev/sys/info after each reconnect (D20)
         elif isinstance(event, SlotsExhausted):
             # [D] close 4008 / LL 901: no event slot free (31 clients max).
@@ -331,12 +373,17 @@ class HealthMonitor:
         self.state.message_entries_checked = False
         try:
             if runtime.connected:
-                try:
-                    self._apply_sys_info(parse_sys_info(await runtime.session.sys_info()))
-                except LoxoneError as err:
-                    # LoxoneProtocolError carries the parse refusals (too-large, not_xml).
-                    self.state.note_error(type(err).__name__)
-                    _LOGGER.debug("The /jdev/sys/info health read failed (%s)", type(err).__name__)
+                retry = self._sys_info_retry
+                self._sys_info_retry = False
+                if retry or not self.state.sys_info_refused:  # a standing refusal is re-read only after a reconnect
+                    try:
+                        self._apply_sys_info(parse_sys_info(await runtime.session.sys_info()))
+                    except LoxoneCommandRejected as err:
+                        self._refuse_sys_info(err)
+                    except LoxoneError as err:
+                        # LoxoneProtocolError carries the parse refusals (too-large, not_xml).
+                        self.state.note_error(type(err).__name__)
+                        _LOGGER.debug("The /jdev/sys/info health read failed (%s)", type(err).__name__)
                 # A local read of what the B.6 sensors already hold: it never
                 # depends on the health reply, so a broken /jdev/sys/info must
                 # not freeze the Message Center mirror (review round 1, finding 4).
@@ -348,8 +395,34 @@ class HealthMonitor:
                 self._rerun = False  # at most one rerun, so no pass loop
                 self.kick()
 
+    def _refuse_sys_info(self, err: LoxoneCommandRejected) -> None:
+        """Record a rights refusal once: sensors unavailable, one warning line, back off (WP-H.1).
+
+        ``LoxoneCommandRejected`` is the library's honest signal for the
+        LL refusal behind an HTTP 200 (``LC-L.1-1`` [O]) — never the auth
+        family, so nothing here starts a reauth. The log line and the error
+        row belong to the episode, not to every pass, and a refusal already
+        standing stops the read before the next one can log again; only a
+        reconnect clears the flag to let a new session answer differently.
+        """
+        if self.state.sys_info_refused:
+            return
+        self.state.sys_info_refused = True
+        self.state.note_error(type(err).__name__)
+        _LOGGER.warning(
+            "The Miniserver refuses the /jdev/sys/info health read for this user's app token (LL Code %s,"
+            " entry %s): the system information sensors stay unavailable and the read is retried only"
+            " after the next reconnect; nothing else is affected",
+            err.code,
+            self._entry.entry_id,
+        )
+        for sensor in self._sensors.values():
+            sensor.refresh()
+
     def _apply_sys_info(self, sys_info: SysInfo) -> None:
         """Store the reply and push every known child's counter to its frozen-key sensor."""
+        was_refused = self.state.sys_info_refused
+        self.state.sys_info_refused = False
         self.state.sys_info = sys_info
         self.state.unknown_children = tuple(sys_info.unknown_children)
         for health_key in HEALTH_KEYS:
@@ -360,6 +433,9 @@ class HealthMonitor:
                 self._async_create_sensor(health_key, _counter(sys_info, health_key.tag))
             else:
                 sensor.apply(_counter(sys_info, health_key.tag))
+        if was_refused:  # availability came back with the read (WP-H.1)
+            for sensor in self._sensors.values():
+                sensor.refresh()
 
     def _async_create_sensor(self, health_key: HealthKey, value: int | None) -> None:
         """Add the sensor of one reported key through the platform's stored callback.
@@ -370,7 +446,10 @@ class HealthMonitor:
         """
         runtime = self._entry.runtime_data
         sensor = LoxoneHealthSensor(
-            self._entry, description_for(health_key), health_unique_id(runtime.serial, health_key)
+            self._entry,
+            description_for(health_key),
+            health_unique_id(runtime.serial, health_key),
+            self.state,
         )
         sensor.apply(value)
         self._sensors[health_key.key] = sensor

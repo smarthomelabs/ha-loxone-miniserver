@@ -1002,6 +1002,10 @@
       "description": "Miniserver hlásí otevřenou položku Centra závažnosti chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Config nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
       "title": "Položka Centra zpráv na Miniserveru ({entry_id})"
     },
+    "sys_info_refused": {
+      "description": "Miniserver odepírá čtení systémových informací (`/jdev/sys/info`) pro token aplikace uživatele této položky — práva uživatele je nepokrývají. Stejný uživatel si je přečte s heslem: jde o odepření oprávnění, znovuověření nic nezmění. Senzory zdraví postavené na tomto čtení zůstanou nedostupné; integrace se zeptá znovu až po opětovném připojení.\n\nNic dalšího to neovlivní: entity, akce, Message Center, údaje o firmwaru a diagnostika fungují dál.\n\n1. V Loxone Config dejte uživateli, pod kterým se Home Assistant přihlašuje, právo číst systémové informace, nebo vytvořte uživatele, který jej má, a znovu se k němu ověřte.\n2. Znovu načtěte tuto položku integrace.\n\nOznámení zmizí a senzory budou znovu dostupné, jakmile se čtení povede.\n\nPoložka: `{entry_id}`",
+      "title": "Miniserver odepírá čtení systémových informací pro tohoto uživatele ({entry_id})"
+    },
     "takeover_blocked": {
       "description": "Stará integrace Loxone je stále povolena, tato položka tedy nenaběhla: dvě integrace nemohou obsluhovat stejný Miniserver, a převzetí odmítá přesouvat záznamy, dokud by je stará položka mohla stále načítat. Nastavení selhává a při každém startu se zkouší znovu; nic nebylo změněno a žádná entita neduplikována. Zakážte starou položku Loxone a tuto znovu načtěte; převzetí poběží při příštím startu a naváže vaše entity tam, kde jsou.",
       "title": "Stará integrace Loxone je stále povolena"

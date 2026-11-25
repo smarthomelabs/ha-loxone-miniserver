@@ -11,6 +11,7 @@ ids, so ``SDerrors`` grows ``<serial>-health_sd_errors``, not
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Final
 
@@ -18,9 +19,11 @@ import pytest
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import health
 from custom_components.loxone_miniserver.const import DOMAIN
-from homeassistant.const import Platform
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 from tests.conftest import FAKE_SERIAL
@@ -288,3 +291,102 @@ async def test_a_broken_reply_is_recorded_as_an_error_row(
     assert "not xml" not in str(state.last_errors)  # nothing of the reply body rides along
     assert state.sys_info is not None
     assert state.sys_info.version == "14.0.0.0"  # the last good reply stays
+
+
+# ---------------------------------------------------------------- refusal (WP-H.1, LC-L.1-1)
+
+
+async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Owner decision (WP-H.1, from LC-L.1-1 [O]): a refused read degrades cleanly.
+
+    On the owner's Gen 1 (fw 17.3.11.10) the app token is refused
+    ``/jdev/sys/info`` with LL Code 403; the fake answers that way through
+    ``set_read_refusal`` (WP-L.3). The health sensors go **unavailable** (not
+    unknown), the refusal is logged once at warning without a stack trace, one
+    repair issue names it, no reauth starts, and the first read that succeeds
+    after a reconnect clears both again.
+    """
+    caplog.set_level(logging.WARNING, logger="custom_components.loxone_miniserver.health")
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: _entity_id(hass, "reboot_reason") is not None)
+    await hass.async_block_till_done()
+    reboot = _sensor_id(hass, "reboot_reason")
+
+    def reboot_state() -> str:
+        state = hass.states.get(reboot)
+        return "" if state is None else state.state
+
+    assert reboot_state() == "7"
+
+    loxone_harness.fake.set_read_refusal(403)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await wait_until(
+        lambda: (state := health.health_state(mock_config_entry.entry_id)) is not None and state.sys_info_refused
+    )
+
+    assert reboot_state() == STATE_UNAVAILABLE  # unavailable, not unknown, not an error
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert mock_config_entry.runtime_data.connected
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []  # never a reauth for this
+    key = f"sys_info_refused_{mock_config_entry.entry_id}"
+    live = {issue.issue_id: issue for issue in ir.async_get(hass).issues.values() if issue.domain == DOMAIN}
+    assert key in live
+    assert live[key].translation_key == "sys_info_refused"
+    assert live[key].config_entry_id == mock_config_entry.entry_id
+    refusal_lines = [record for record in caplog.records if "/jdev/sys/info" in record.getMessage()]
+    assert len(refusal_lines) == 1  # once, not every pass
+    assert refusal_lines[0].levelno == logging.WARNING
+    assert "Traceback" not in caplog.text
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await hass.async_block_till_done()  # a later pass repeats neither the log nor the issue
+    assert len([record for record in caplog.records if "/jdev/sys/info" in record.getMessage()]) == 1
+    assert key in {i.issue_id for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN}
+
+    loxone_harness.fake.set_read_refusal(None)
+    loxone_harness.inject(Fault.CLOSE_CODE, code=1011)  # the reconnect re-reads
+    await wait_until(lambda: reboot_state() == "7")
+    await wait_until(lambda: key not in {i.issue_id for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN})
+
+
+async def test_a_read_refused_from_the_start_grows_no_sensor_and_backs_off(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """The refusal is read once and then backed off until a reconnect; the rest of the pass keeps running.
+    The refusal rides the token's rights (LC-L.1-1 [O]: the same user under
+    basic auth serves the XML), so the timer re-asking every 15 minutes would
+    only spam a device that cannot answer it differently. The structure
+    download rides the authenticated socket, not the refused token form, so
+    the entry loads and only the health read degrades.
+    """
+    loxone_harness.fake.set_read_refusal(403)
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(
+        lambda: (state := health.health_state(mock_config_entry.entry_id)) is not None and state.sys_info_refused
+    )
+
+    assert _entity_id(hass, "reboot_reason") is None  # a key no pass ever reported grows no entity
+    state = health.health_state(mock_config_entry.entry_id)
+    assert state is not None
+    assert state.sys_info is None
+    assert [kind for _moment, kind in state.last_errors] == ["LoxoneCommandRejected"]  # a class name, noted once
+    assert state.message_entries_checked is True  # the mirror and the issue checks still ran
+    assert _reads(loxone_harness) == 1
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=31))
+    await hass.async_block_till_done()
+    assert _reads(loxone_harness) == 1  # backed off: the interval does not re-read a standing refusal
+
+    loxone_harness.inject(Fault.CLOSE_CODE, code=1011)
+    await wait_until(lambda: _reads(loxone_harness) == 2)  # the reconnect is the retry point

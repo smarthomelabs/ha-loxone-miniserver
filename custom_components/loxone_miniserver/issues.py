@@ -6,7 +6,7 @@ so there is **no issue cleanup in ``async_remove_entry`` and none in unload**.
 Where more than one Miniserver can raise the same kind — every key here can —
 the entry id is part of the ``issue_id`` (same rule), so the keys are
 ``firmware_unsupported_<entry>``, ``event_slots_exhausted_<entry>``,
-``weak_password_<entry>``, ``certificate_expired_<entry>`` and, for the
+``weak_password_<entry>``, ``certificate_expired_<entry>``, ``sys_info_refused_<entry>`` and, for the
 Message Center mirror, the library's own
 :func:`aioloxone.controls.system.message_center_issue_id` with the namespace
 ``message_center.<entry id>`` — the id format is never invented here
@@ -61,7 +61,8 @@ if TYPE_CHECKING:
 #: B.29 raises starts with one of these prefixes; the message-centre mirror's
 #: ids start with the namespace the library helper is given below.
 ISSUE_ID_PATTERN: Final = (
-    r"^(?:firmware_unsupported|event_slots_exhausted|weak_password|certificate_expired)_|^message_center\."
+    r"^(?:firmware_unsupported|event_slots_exhausted|weak_password|certificate_expired|sys_info_refused)_"
+    r"|^message_center\."
 )
 
 #: The namespace of :func:`message_center_issue_id` for one entry: ids read
@@ -127,6 +128,17 @@ def async_raise_event_slots_exhausted(hass: HomeAssistant, entry: LoxoneConfigEn
     _create(hass, entry, _issue_id("event_slots_exhausted", entry), "event_slots_exhausted")
 
 
+def async_raise_sys_info_refused(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Raise the refused-system-information repair (``LC-L.1-1`` [O], WP-H.1).
+
+    This is **not** the gated ``user_rights`` repair: nothing here decodes
+    ``token_rights`` (that gate on ``LC-I.G10-1`` stands) — the refusal is
+    direct protocol evidence, the ``LoxoneCommandRejected`` the health pass
+    caught, and the owner can act on it in Loxone Config.
+    """
+    _create(hass, entry, _issue_id("sys_info_refused", entry), "sys_info_refused")
+
+
 def issue_worthy_severity(severity: int) -> bool:
     """Whether a Message Center entry's severity earns a repair issue.
 
@@ -188,6 +200,8 @@ async def async_run_issue_checks(hass: HomeAssistant, entry: LoxoneConfigEntry, 
             )
         if state.slots_exhausted:
             async_raise_event_slots_exhausted(hass, entry)
+        if state.sys_info_refused:  # rights refusal of /jdev/sys/info, direct evidence [O] (WP-H.1)
+            async_raise_sys_info_refused(hass, entry)
         if state.message_entries_checked:
             for message in state.message_entries:
                 if not message.is_historic and issue_worthy_severity(message.severity):
@@ -207,6 +221,7 @@ __all__ = [
     "ISSUE_ID_PATTERN",
     "async_raise_event_slots_exhausted",
     "async_raise_firmware_unsupported",
+    "async_raise_sys_info_refused",
     "async_run_issue_checks",
     "issue_worthy_severity",
 ]

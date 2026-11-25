@@ -16,6 +16,10 @@
       "description": "Der Miniserver meldet einen offenen Message-Center-Eintrag der Schweregrade Fehler oder kritisch:\n\n`{message_uuid}`\n\nBehebe ihn im Message Center von Loxone Config oder der Loxone App — der zugehörige Sensor zeigt die Zählstände, und diese Meldung verschwindet, wenn der Eintrag nicht mehr als offen erscheint.\n\nEintrag: `{entry_id}`",
       "title": "Message-Center-Eintrag auf dem Miniserver ({entry_id})"
     },
+    "sys_info_refused": {
+      "description": "Der Miniserver verweigert die Abfrage der Systeminformationen (`/jdev/sys/info`) für das App-Token des Benutzers dieses Eintrags — die Rechte dieses Benutzers decken sie nicht. Derselbe Benutzer liest sie mit Passwort: Das ist eine Rechte-Ablehnung, eine erneute Anmeldung ändert nichts. Die Gesundheitssensoren auf Basis dieser Abfrage bleiben nicht verfügbar; die Integration fragt erst nach einer neuen Verbindung wieder nach.\n\nAlles andere funktioniert weiter: Entitäten, Aktionen, das Message Center, Firmware-Informationen und Diagnosen.\n\n1. Gib in Loxone Config dem Benutzer, mit dem sich Home Assistant anmeldet, das Recht, die Systeminformationen zu lesen, oder lege einen Benutzer mit diesem Recht an und melde dich damit neu an.\n2. Lade diesen Integrations-Eintrag neu.\n\nDie Meldung verschwindet und die Sensoren sind wieder verfügbar, sobald eine Abfrage gelingt.\n\nEintrag: `{entry_id}`",
+      "title": "Der Miniserver verweigert die Systeminformations-Abfrage für diesen Benutzer ({entry_id})"
+    },
     "weak_password": {
       "description": "Der Miniserver hat das Passwort, mit dem sich diese Integration anmeldet, als unsicher markiert (`unsecurePass` in den Token-Daten).\n\nWähle **Einreichen**, um sich neu anzumelden: Setze zuerst ein besseres Passwort für diesen Benutzer in Loxone Config und gib es dann im Neu-Anmelde-Formular ein.\n\nEintrag: `{entry_id}`",
       "fix_flow": {
