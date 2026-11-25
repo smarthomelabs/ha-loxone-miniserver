@@ -16,13 +16,19 @@ storage. Two properties must hold no matter what that storage contains:
 
 from __future__ import annotations
 
+import argparse
 import asyncio
+import fcntl
+import importlib.util
 import json
+import os
 import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -31,6 +37,21 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "takeover_dry_run.py"
 FIXTURE_STORAGE = REPO / "tests" / "fixtures" / "takeover" / "legacy_v5"
 STRUCTURE = REPO / "tests" / "fixtures" / "LoxAPP3.json"
+
+
+def _load_script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("takeover_dry_run", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _age(path: Path) -> None:
+    """Backdate a fresh input file: the script refuses sub-10-minute documents (M4)."""
+    old = time.time() - 3600
+    os.utime(path, (old, old))
 
 
 def _run_script(storage_dir: Path, *extra: str) -> subprocess.CompletedProcess[str]:
@@ -86,7 +107,9 @@ def _plain_storage_copy(tmp_path: Path) -> Path:
     storage_dir = tmp_path / ".storage"
     storage_dir.mkdir()
     for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
-        (storage_dir / name).write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        target = storage_dir / name
+        target.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        _age(target)
     return storage_dir
 
 
@@ -117,6 +140,7 @@ async def test_script_never_writes_the_input(tmp_path: Path) -> None:
     """Every input byte is identical after a full rehearsal (AGENTS.md: read-only)."""
     storage_dir = _plain_storage_copy(tmp_path)
     (tmp_path / "automations.yaml").write_text("[]\n", "utf-8")
+    _age(tmp_path / "automations.yaml")
     before = _digests(tmp_path)
     result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
     assert result.returncode == 0, result.stderr[-2000:]
@@ -132,12 +156,95 @@ async def test_script_prints_no_host_and_no_serial(tmp_path: Path) -> None:
     assert "504F94000001" not in result.stdout
 
 
+def test_refuses_the_container_paths() -> None:
+    """/config/.storage and /homeassistant/.storage are refused on sight (M4)."""
+    module = _load_script()
+    for live in (Path("/config/.storage"), Path("/homeassistant/.storage")):
+        args = argparse.Namespace(storage_dir=live, structure_file=STRUCTURE, allow_recent=True)
+        with pytest.raises(SystemExit) as caught:
+            module._refuse_live_input(args)  # noqa: SLF001 - the refusal itself is under test
+        assert str(live.parent) in str(caught.value)
+
+
+async def test_refuses_a_held_run_lock(tmp_path: Path) -> None:
+    """A .ha_run.lock another process holds means a LIVE install: refused (M4)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    handle = (tmp_path / ".ha_run.lock").open("a+")
+    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    try:
+        result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy")
+    finally:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        handle.close()
+    assert result.returncode != 0
+    assert ".ha_run.lock is locked" in result.stderr
+
+
+async def test_refuses_a_restore_marker(tmp_path: Path) -> None:
+    """A .HA_RESTORE in the config dir means a restore runs here right now (M4)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    (tmp_path / ".HA_RESTORE").write_text("", "utf-8")
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy")
+    assert result.returncode != 0
+    assert ".HA_RESTORE" in result.stderr
+
+
+async def test_refuses_recent_storage_unless_allowed(tmp_path: Path) -> None:
+    """Fresh core.* files are refused; --allow-recent accepts a copy made just now (M4)."""
+    storage_dir = tmp_path / ".storage"
+    storage_dir.mkdir()
+    for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
+        (storage_dir / name).write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+    refused = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy")
+    assert refused.returncode != 0
+    assert "less than 600 s ago" in refused.stderr
+    accepted = await asyncio.to_thread(
+        _run_script, storage_dir, "--i-made-a-copy", "--allow-recent", "--legacy-entry-id", "legacy-v5"
+    )
+    assert accepted.returncode == 0, accepted.stderr[-2000:]
+
+
+async def test_refuses_symlinked_inputs(tmp_path: Path) -> None:
+    """A symlinked core document points at the original, live file: refused (M4)."""
+    storage_dir = tmp_path / ".storage"
+    storage_dir.mkdir()
+    real = tmp_path.parent / "the-original-live-storage"
+    real.mkdir(exist_ok=True)
+    target = real / "core.config_entries"
+    target.write_text((FIXTURE_STORAGE / "core.config_entries.json").read_text("utf-8"), "utf-8")
+    for name in ("core.entity_registry", "core.device_registry"):
+        doc = storage_dir / name
+        doc.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        _age(doc)
+    (storage_dir / "core.config_entries").symlink_to(target)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--allow-recent")
+    assert result.returncode != 0
+    assert "symlink" in result.stderr
+
+
+async def test_keep_temp_copy_holds_no_credentials(tmp_path: Path) -> None:
+    """A --keep-temp copy has password and token fields removed, and says so (review LOW)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--keep-temp")
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "password/token field(s) removed" in result.stdout
+    kept = next(line.split("temp config dir kept: ", 1)[1] for line in result.stdout.splitlines() if "kept: " in line)
+    entries = json.loads((Path(kept) / ".storage" / "core.config_entries").read_text("utf-8"))["data"]["entries"]
+    assert entries, "the kept copy lost the storage it is there to show"
+    for entry in entries:
+        for section in ("data", "options"):
+            assert "password" not in entry.get(section, {}), entry["entry_id"]
+            assert "token" not in entry.get(section, {}), entry["entry_id"]
+
+
 def _storage_copy_with_second_entry(tmp_path: Path, listen_port: int) -> Path:
     """The fixture storage plus an enabled ``loxone_miniserver`` entry dialing the listener."""
     storage_dir = tmp_path / ".storage"
     storage_dir.mkdir()
     for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
-        (storage_dir / name).write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        target = storage_dir / name
+        target.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        _age(target)
     document = json.loads((storage_dir / "core.config_entries").read_text("utf-8"))
     stamp: str = document["data"]["entries"][0]["created_at"]
     document["data"]["entries"].append(
@@ -167,7 +274,9 @@ def _storage_copy_with_second_entry(tmp_path: Path, listen_port: int) -> Path:
             "version": 1,
         }
     )
-    (storage_dir / "core.config_entries").write_text(json.dumps(document), "utf-8")
+    rewritten = storage_dir / "core.config_entries"
+    rewritten.write_text(json.dumps(document), "utf-8")
+    _age(rewritten)
     return storage_dir
 
 
@@ -194,7 +303,9 @@ def _storage_copy_with_user_config(tmp_path: Path) -> Path:
     storage_dir = tmp_path / ".storage"
     storage_dir.mkdir()
     for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
-        (storage_dir / name).write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        target = storage_dir / name
+        target.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        _age(target)
     registry = json.loads((storage_dir / "core.entity_registry").read_text("utf-8"))
     leftover = dict(registry["data"]["entities"][0])
     leftover.update(
@@ -208,7 +319,9 @@ def _storage_copy_with_user_config(tmp_path: Path) -> Path:
         }
     )
     registry["data"]["entities"].append(leftover)
-    (storage_dir / "core.entity_registry").write_text(json.dumps(registry), "utf-8")
+    rewritten = storage_dir / "core.entity_registry"
+    rewritten.write_text(json.dumps(registry), "utf-8")
+    _age(rewritten)
     (tmp_path / "automations.yaml").write_text(
         "- id: rehearsal-probe\n"
         "  alias: Legacy lighting\n"
@@ -221,6 +334,7 @@ def _storage_copy_with_user_config(tmp_path: Path) -> Path:
         "        entity_id: light.dimmer_1\n",
         "utf-8",
     )
+    _age(tmp_path / "automations.yaml")
     (tmp_path / "scripts.yaml").write_text(
         "legacy_dim:\n"
         "  alias: Legacy dim\n"
@@ -230,6 +344,7 @@ def _storage_copy_with_user_config(tmp_path: Path) -> Path:
         "        entry_id: abc\n",
         "utf-8",
     )
+    _age(tmp_path / "scripts.yaml")
     return storage_dir
 
 

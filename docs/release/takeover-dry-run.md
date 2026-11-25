@@ -38,10 +38,19 @@ uv run --frozen python scripts/takeover_dry_run.py \
     --i-made-a-copy
 ```
 
-`--i-made-a-copy` is a hard requirement, not decoration: the rehearsal
-disables the legacy `loxone` entry inside the copied storage exactly as the
-real takeover will, and an owner who pointed `--storage-dir` at a live install
-would rehearse on the real thing. Point it at a copy; the flag says you did.
+`--i-made-a-copy` is a hard requirement, and the script also checks for the
+shapes a live install is recognisable by. It refuses, before touching
+anything: a `/config` or `/homeassistant` path, a `.ha_run.lock` that another
+process holds (a Home Assistant is running on that folder), a `.HA_RESTORE`
+marker (a restore is writing there right now), `core.*` documents written in
+the last 10 minutes (`--allow-recent` accepts a copy you made moments ago),
+and any symlink among the inputs (a link is not a copy - it points at the
+original, live file). These checks only ever **refuse**; they cannot prove a
+directory is a copy, so the flag stays load-bearing: the rehearsal disables
+the legacy `loxone` entry inside the storage it reads, exactly as the real
+takeover will, and pointing it at a live install the checks do not
+recognise means rehearsing on the real thing. Point it at a copy; the flag
+says you did.
 
 Options:
 
@@ -50,7 +59,13 @@ Options:
 | `--storage-dir` | directory holding `core.config_entries`, `core.entity_registry`, `core.device_registry` (the live, suffix-less names or `.json` names both work) |
 | `--structure-file` | your `LoxAPP3.json` structure export |
 | `--legacy-entry-id` | which `loxone` entry to rehearse when the install holds more than one (the flow itself lets you pick; the dry run takes the first by default) |
-| `--keep-temp` | keep the temp config dir (printed at the end) to inspect what the rehearsal wrote |
+| `--keep-temp` | keep the temp config dir (printed at the end) to inspect what the rehearsal wrote - the kept copy has the stored token and password removed from it (see below) |
+| `--allow-recent` | accept `core.*` documents written in the last 10 minutes, for a copy made just now |
+
+`--keep-temp` keeps the rehearsal's result for inspection, but the kept copy
+is **stripped of the `password` and `token` fields** of every config entry
+before it is printed (the run prints how many it removed): a folder you show
+someone cannot leak your Miniserver credential.
 
 ## Reading the output
 

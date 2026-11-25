@@ -29,11 +29,18 @@ core's mDNS resolver is replaced with a plain threaded one so no 5353
 listener appears. The ``http``/``network``/``zeroconf`` integrations are
 never loaded, so nothing listens on the LAN either.
 
-The flag ``--i-made-a-copy`` is a hard requirement, not decoration: the run
+``--i-made-a-copy`` is the owner's promise, and the script adds its own
+checks against the shapes a live install is recognisable by: it refuses a
+``/config`` or ``/homeassistant`` path, a ``.ha_run.lock`` another process
+holds, a ``.HA_RESTORE`` marker, core documents written in the last ten
+minutes (unless ``--allow-recent`` says the copy was made just now) and any
+symlink among the inputs. These checks only ever refuse — a copy is not
+always tellable from the live thing, so the flag stays load-bearing: the run
 disables the legacy entry inside the copied storage exactly as the real
 takeover will, and an owner who pointed ``--storage-dir`` at a live install
-would rehearse on the real thing. If anything here surprises you, that result
-is the answer for the copy, and the copy is what you fix before upgrading.
+the checks cannot recognise would rehearse on the real thing. If anything
+here surprises you, that result is the answer for the copy, and the copy is
+what you fix before upgrading.
 
 Nothing identifying is printed: hosts, serials and user names are masked to
 their last characters (AGENTS.md rule 2). Entity ids are the owner's own,
@@ -162,10 +169,113 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         help="confirm the storage directory is a copy; required",
     )
     parser.add_argument("--keep-temp", action="store_true", help="keep the temp config dir for inspection")
+    parser.add_argument(
+        "--allow-recent",
+        action="store_true",
+        help="accept storage documents modified in the last 10 minutes (a copy made just now)",
+    )
     args = parser.parse_args(argv)
     if not args.i_made_a_copy:
         parser.error("--i-made-a-copy is required: rehearse on a copy, never on a live install")
     return args
+
+
+#: Where a live Home Assistant Container keeps its config, and the freshness
+#: below which the rehearsal calls its input live (review round 1, M4).
+LIVE_CONFIG_DIRS = (Path("/config"), Path("/homeassistant"))
+RECENT_SECONDS = 600.0
+
+
+def _refuse_live_input(args: argparse.Namespace) -> None:
+    """Refuse an input that looks like a running install rather than a copy.
+
+    The flag ``--i-made-a-copy`` is the owner's promise; these checks are the
+    script's own protection, and they only refuse, they never assure: a copy
+    cannot always be told from the live thing, so what they catch is named
+    and refused outright. One helper per shape, in order of what each one
+    catches - see their docstrings.
+    """
+    _refuse_live_paths(args.storage_dir)
+    _refuse_held_lock(args.storage_dir.parent)
+    _refuse_restore_marker(args.storage_dir.parent)
+    _refuse_recent_documents(args.storage_dir, allow_recent=args.allow_recent)
+    _refuse_symlinks(args)
+
+
+def _refuse_live_paths(storage_dir: Path) -> None:
+    """The container's own config paths are never a copy."""
+    for path in (storage_dir, storage_dir.resolve()):
+        if path.parent in LIVE_CONFIG_DIRS:
+            msg = f"{path} is inside {path.parent} - that is a live container path, rehearse on a copy"
+            raise SystemExit(msg)
+
+
+def _refuse_held_lock(config_dir: Path) -> None:
+    """A ``.ha_run.lock`` another process holds is a running Home Assistant's own flock.
+
+    The lock and its flags are exactly what ``homeassistant/runner.py`` takes.
+    """
+    import fcntl  # noqa: PLC0415
+
+    lock = config_dir / ".ha_run.lock"
+    if not lock.exists():
+        return
+    with lock.open("a+") as handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as err:
+            msg = f"{lock} is locked ({err.strerror}) - a Home Assistant is running on this directory"
+            raise SystemExit(msg) from err
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _refuse_restore_marker(config_dir: Path) -> None:
+    """``.HA_RESTORE`` marks a restore writing this very directory right now."""
+    if (config_dir / ".HA_RESTORE").exists():
+        msg = f"{config_dir} holds .HA_RESTORE - a restore is in progress here, rehearse on a copy"
+        raise SystemExit(msg)
+
+
+def _refuse_recent_documents(storage_dir: Path, *, allow_recent: bool) -> None:
+    """A core document written minutes ago is a running install flushing its registries."""
+    import time  # noqa: PLC0415
+
+    if allow_recent:
+        return
+    now = time.time()
+    for document in _input_documents(storage_dir):
+        if now - document.stat().st_mtime < RECENT_SECONDS:
+            msg = (
+                f"{document.name} was written less than {RECENT_SECONDS:.0f} s ago - this may be a live "
+                "install; rehearse on a copy, or pass --allow-recent if you made it just now"
+            )
+            raise SystemExit(msg)
+
+
+def _refuse_symlinks(args: argparse.Namespace) -> None:
+    """A symlink copies nothing: it points at the original, live file."""
+    storage_dir: Path = args.storage_dir
+    config_dir = storage_dir.parent
+    candidates = [*_input_documents(storage_dir), *(config_dir / name for name in USER_CONFIG_FILES)]
+    if args.structure_file.is_symlink():
+        candidates.append(args.structure_file)
+    blueprints = config_dir / "blueprints"
+    if blueprints.is_dir():
+        candidates += [p for p in blueprints.rglob("*") if p.is_symlink()]
+    for candidate in candidates:
+        if candidate.is_symlink():
+            msg = f"{candidate} is a symlink - a link points at the original file; copy real files"
+            raise SystemExit(msg)
+
+
+def _input_documents(storage_dir: Path) -> list[Path]:
+    """Every storage document the rehearsal would read, as it names them."""
+    found: list[Path] = []
+    for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS):
+        document = _optional_document(storage_dir, key)
+        if document is not None:
+            found.append(document)
+    return found
 
 
 def _document(storage_dir: Path, key: str) -> Path:
@@ -349,11 +459,42 @@ def _print_report(hass: HomeAssistantish, entry: Any, fake_serial: str, legacy_h
     print("nothing outside the temp directory was written; the copy above is the rehearsal result")
 
 
+#: The stored credential fields a kept temp copy is stripped of (AGENTS.md rule 2).
+CREDENTIAL_KEYS = ("password", "token")
+
+
+def _scrub_credentials(config_dir: Path) -> None:
+    """Strip passwords and tokens from a ``--keep-temp`` copy, and say so.
+
+    The kept folder is meant to be shown around (issue reports!), and a raw
+    ``core.config_entries`` carries the Miniserver credential and token of
+    every entry the backup held. The rehearsal already ran; the values have
+    no further use in the copy.
+    """
+    path = config_dir / ".storage" / "core.config_entries"
+    try:
+        document: dict[str, Any] = json.loads(path.read_text("utf-8"))
+        stripped = 0
+        for entry in document["data"]["entries"]:
+            for section in ("data", "options"):
+                stored = entry.get(section)
+                if isinstance(stored, dict) and stored:
+                    found = [key for key in CREDENTIAL_KEYS if key in stored]
+                    for key in found:
+                        stored.pop(key)
+                    stripped += len(found)
+        path.write_text(json.dumps(document), encoding="utf-8")
+    except OSError:  # a copy core never wrote has nothing to scrub
+        return
+    print(f"kept copy: {stripped} password/token field(s) removed from its core.config_entries")
+
+
 async def _run(args: argparse.Namespace) -> int:
     from aioloxone.testing import FakeMiniserverConfig, run_fake_miniserver  # noqa: PLC0415
     from homeassistant.core import HomeAssistant  # noqa: PLC0415
 
     _install_loopback_guard()  # nothing may leave the loopback interface from here on
+    _refuse_live_input(args)  # and nothing runs at all against a live-looking input
     logging.basicConfig(level=logging.CRITICAL)
     structure: dict[str, Any] = json.loads(args.structure_file.read_text("utf-8"))
     entry_id, stored_serial, data = _read_legacy_entry(args.storage_dir, args.legacy_entry_id)
@@ -386,6 +527,7 @@ async def _run(args: argparse.Namespace) -> int:
             with contextlib.suppress(Exception):
                 await hass.async_stop()
             if args.keep_temp:
+                _scrub_credentials(config_dir)
                 print(f"temp config dir kept: {config_dir}")
             else:
                 await asyncio.to_thread(lambda: shutil.rmtree(config_dir, ignore_errors=True))
