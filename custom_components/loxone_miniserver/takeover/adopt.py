@@ -523,13 +523,17 @@ def _scan_configuration_yaml(path: Path) -> Any:
     """
     from homeassistant.util.yaml import Secrets, load_yaml  # noqa: PLC0415
 
+    # Any failure reads as "not found": a YAML the owner edited into something
+    # core itself would refuse (an include loop -> RecursionError, a file that is
+    # not UTF-8 -> UnicodeDecodeError) must never fail the takeover after every
+    # record has moved (WP-C.7 review round 3, R3-M2).
     try:
         return load_yaml(str(path), Secrets(path.parent))
-    except HomeAssistantError, yaml.YAMLError, OSError:
+    except Exception:  # noqa: BLE001 - see above: the scan is advisory, never fatal
         try:
             with path.open(encoding="utf-8") as handle:
                 return yaml.load(handle, Loader=_HaTagsSafeLoader)  # noqa: S506 - only the platform key is ever read
-        except yaml.YAMLError, OSError:
+        except Exception:  # noqa: BLE001 - same reason
             return None
 
 
