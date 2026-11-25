@@ -966,6 +966,21 @@ def test_the_rollback_abort_sends_the_owner_to_this_entry_not_the_old_one() -> N
     assert "enable this entry again, not the old one" in abort
 
 
+def test_the_rollback_card_itself_carries_the_restart_recovery() -> None:
+    """M1: the fix-flow abort never reaches an owner whose rollback died in a restart - only the card does.
+
+    The rollback repair is non-persistent and a disabled entry never sets up,
+    so after the restart its fix flow (and every abort in it) is gone. The
+    description of the card - the text read before starting the rollback - is
+    the one place inside Home Assistant that can carry the recovery
+    (WP-C.4b review r1, finding M1; pinned straight from the source fragment).
+    """
+    description = json.loads((REPO_STRINGS / "c4_finish.json").read_text())["issues"]["takeover_rollback"][
+        "description"
+    ]
+    assert "enable this entry again, never the old one" in description
+
+
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_the_rollback_leaves_a_pre_disabled_legacy_entry_disabled(  # noqa: PLR0913 - the fixture set of one boot test
     boot: Callable[[dict[str, Any]], Awaitable[None]],

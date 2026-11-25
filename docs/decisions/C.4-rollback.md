@@ -208,7 +208,10 @@ issue text is in `strings/en/c4_finish.json` too. The shape C.9 needs:
   Home Assistant restarted mid-rollback, enabling the takeover's entry
   again — not the old one — finishes the rollback once every record is back
   (the merged case keeps its entry), otherwise it returns the entry to the
-  taken-over state with the repair standing.
+  taken-over state with the repair standing. The restart recovery is carried
+  by the rollback card's own **description** (finding M1): after a restart the
+  card is gone and the entry never sets up, so no fix-flow abort can reach the
+  owner — only text read before starting the rollback can.
 * **Miniserver replaced** — reconfiguring an entry to an address where a
   *different* Miniserver answers opens a confirmation: on confirm the
   entry is replaced — a new entry for the new Miniserver with the same
