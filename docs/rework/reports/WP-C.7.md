@@ -314,3 +314,128 @@ is not installed in this venv); `docs/release/` joined `exclude_docs` in
 `mkdocs.yml` in `cf71cc4` and the mkdocs nav test validates the config it can
 read. Sixteen commits on `wp/C.7-takeover-e2e` atop `fa09180` (including
 this report), branch unmerged and unpushed, working tree clean.
+
+## 10. Review round 3 (R2 findings closed)
+
+Review: `~/github/wt/C.7/C.7-review-r2.md` (round 2, verdict MERGE-WITH-FIXES,
+taken at `4a9f14b`). All five M findings and all eleven L findings are
+closed in four commits plus this report: `dfba408` (the YAML loader fix),
+`f261db2` (the dry-run script and its tests), `6ea6a5a` (one test assert the
+proofs themselves exposed), `cc6934e` (decision page and CHANGELOG wording).
+
+Every fix carries a test, and every test was proven with
+`.agents/skills/ha-testing/scripts/prove_nonvacuous.sh` — one defect patch
+per run (`/tmp/c7r3/patches/d01…d16`), each patch touching production code
+only. One adaptation: the script's temp-file cleanup line was changed to
+*keep* the with-defect pytest output so the failing lines below are quotable;
+the pytest invocation and the apply/run/revert/hash-check logic are the
+skill script's, unchanged. Sixteen runs, sixteen non-vacuous verdicts.
+
+| Finding | Fix | Probe — the real failing line |
+|---|---|---|
+| R2-M1 symlinked `.storage` | `f261db2`: `.storage` itself refused as a link; every check and every later read runs on the resolved directory; any link inside the storage dir is refused too | d01: `AssertionError: assert 'is a symlink - a link points at the original, live files' in '…real/.ha_run.lock is locked (Resource temporarily unavailable)…'` — without the check only the lock stands and the run reads the resolved tree. d02 (sweep removed): `assert 'is a symlink - a link points at the original file' in 'Traceback … helpers/collection.py, line 485, in _async_load_data … KeyError: \'version\''` — the rehearsal ran on and core itself read the linked document |
+| R2-M2 `yaml_config_present` never fires | `dfba408`: the scan parses with `homeassistant.util.yaml.load_yaml` + `Secrets`, falling back to a tag-tolerant `SafeLoader`; `f261db2`: the report prints every `loxone_miniserver` issue (entry id masked), not only the review | d03 (`yaml.safe_load` back): `yaml.constructor.ConstructorError: could not determine a constructor for the tag '!include'`; d04 (tolerant retry removed): `assert False is True`; d05 (issues print removed): `IndexError: list index out of range` on the stdout split |
+| R2-M3 packages not scanned | `f261db2`: `packages/` is copied and core's `merge_packages_config` runs before automation/script setup | d06: review holds only `[Legacy lighting] … loxone.set_value`; the packaged `[Packaged legacy] … loxone.event_websocket_command` line is gone — `AssertionError` on the findings snapshot |
+| R2-M4 guard holes | `f261db2`: `getaddrinfo`/`gethostbyname`/`gethostbyname_ex`/`gethostbyaddr`/`getnameinfo` all checked, `address = args[1]` for `connect`/`bind`/`sendto`/`sendmsg`, `aiohttp` forced to `ThreadedResolver` before it is ever used | d07 (`args[3]` back): child dies `IndexError: tuple index out of range` at `probe('bind', …)` → `assert result.returncode == 0` fails; d08 (only `getaddrinfo` checked): same `IndexError` at `probe('byname', …)` — the name is not checked and the fall-through crashes; d09 (resolver force removed): `assert 'AsyncResolver:AsyncResolver' == 'ThreadedReso…eadedResolver'` |
+| R2-M5 `http` refused, platforms dropped | `f261db2`: `http` set up on `127.0.0.1` on a free port, auth built as core builds it, report prints which of `camera`/`image`/`media_player` came up | d10 (setup call removed): `assert 'camera' in 'platform components set up: none'` |
+| R2-L1 false risk claim | `f261db2`: release page and script docstring state what is true — the live-input risk is a torn read and links; the rehearsal writes only its own copy | docs |
+| R2-L2/L3/L4/L5 | `f261db2`: kept copy scrubbed (`secrets.yaml` deleted; `password`/`token`/`api_key`/`apikey` popped from every entry's data and options, count printed); everything from the first copied byte inside the cleanup `finally`; `async_stop(force=True)` flushes the stores before the copy is handed over; the abort line carries `reason=` | d11: `AssertionError: ('foreign-1', 'data', 'api_key')` — `assert 'api_key' not in {'api_key': 'abc123', …}`; d12: `assert not True` — `kept/secrets.yaml` `exists()`; d13 (cleanup only on the happy path): `AssertionError: temp copy survived the failure: ['loxone-dry-run-4i7bstib']`; d14 (unforced stop): `AssertionError: the taken-over entry is missing` — the saved `core.config_entries` still shows `{'dry_run_foreign', 'loxone'}`; d15: `assert 'reason=smartmacherei_not_supported' in 'the flow stopped before the confirm step: type=abort step_id=None errors=None\n'` |
+| R2-L6 `!secret` wording | `f261db2`: docs say what really happens — the script's own automation/script parse resolves `!secret` to the secret **name** (values never enter the parsed documents or a finding); the adoption scan uses core's loader, and nothing but the `platform:` key is ever read from it | docs |
+| R2-L7 address in guard text | `f261db2`: every refusal message goes through `_mask_host` | d16 (`str(value)` back): `AssertionError: miniserver.home.arpa` — `assert 'miniserver.home.arpa' not in 'refused: ta…'` |
+| R2-L8 spec wording | this report, replacement below | docs |
+| R2-L9 decision page | `cc6934e`: `…f148`/`…f149` rows name their real block (`Wallbox`, the `f141` control — checked against `tests/parity/parity.json`); the §2.6 paragraph says the register-name-and-type requirement goes with the owner-replaced sentence | docs |
+| R2-L10 test hygiene | `f261db2`: the keep-temp test runs with `TMPDIR=tmp_path`, asserts the kept dir is inside it and cleans up; extended to foreign entries, `api_key` and `secrets.yaml`; `6ea6a5a` (see below) | d01/d02/d11/d12 above |
+| R2-L11 "a second boot" | `cc6934e`: "a registry reload with the stores' saved payloads read back" | docs |
+
+### The first d01 proof came back VACUOUS — and what it changed
+
+`prove_nonvacuous.sh` did not accept the first round of probes: d01 was
+reported VACUOUS. `assert "symlink" in result.stderr` was already satisfied
+by pytest's own tmp_path (`test_refuses_a_symlinked_storage_dir0/…`), so the
+test passed even with the production check removed and the held-lock refusal
+doing the work. All three symlink tests now assert the exact refusal sentence
+(`6ea6a5a`), and d01 and d02 prove non-vacuous. Two patches were also found
+to be unfaithful to the defect and were rewritten before counting: d13's
+first form was syntactically invalid (the script died at import — the real
+L3 defect is *cleanup skipped on the failure path*, rebuilt as
+`except BaseException: raise / else:`), and d16's first form leaked only a
+tail (the real L7 defect is the full host, rebuilt as `return str(value)`).
+
+### The H2 test change (review-directed, documented here)
+
+Per R2-M2, the H2 fixture no longer seeds a `core.entity_registry` leftover
+and the test no longer asserts `sensor.legacy_yaml_temperature`: that assert
+proved the seeded record moved, not that the YAML was seen. What is now
+asserted is strictly more: a real `configuration.yaml` written with
+`!include` and `!secret`, and `yaml_config_present` appearing under the
+report's "other issues raised" section.
+
+### R2-L8: proposed replacement for the §3a header parenthetical
+
+`docs/spec/entities/storage-layout.md:397-399` (spec files are the owner's to
+edit). Per the owner decision the record **moves** like every other row; the
+review lists it; the owner deletes it; the stale sweep skips it as it skips
+every moved record:
+
+> **Not continued** (no platform **serves** the legacy record, but this table
+> **moves** it like every other row — `takeover_review` lists it as
+> `no_plan_row` and only the owner deletes it; the stale cleanup of
+> `foundation.md` §1.3 skips moved records, and these records travel under
+> that skip):
+
+R2-L8's second observation stands as written: `stale.py` keeps the twelve
+because `structure_uuids` counts state uuids — confirmed in the code, no
+change needed.
+
+### Not done, on purpose
+
+- R2-L10's suggestion to probe `connect` against `0.0.0.0`: on macOS a
+  `connect` to `0.0.0.0` goes to loopback, so the probe could no longer tell
+  "allowed, because loopback" from "refused, because guarded". The guard test
+  keeps `198.51.100.7` (TEST-NET-2, unroutable by design); the residual risk
+  is one SYN through the gateway if the guard ever regresses. Owner's call.
+- Home Assistant's own `get_source_ip` probe (a UDP "connect" toward
+  `8.8.8.8`/`224.0.0.251`) is refused by the guard by design; core catches it
+  (`could not auto detect your IP`) and carries on — the rehearsal binds
+  `http` to `127.0.0.1` explicitly, so nothing depends on it.
+
+### One flake observed, out of scope
+
+The `pytest-fast` hook failed once mid-round on
+`tests/takeover/test_shims_aliases.py::test_secured_alias_forwards_the_code`
+(`assert all(TEST_CODE not in sent.command …)`, line 306, order-dependent).
+It passed alone, ×3 in random file order, and inside both the 2066-test fast
+subset and the full suite on the final tree. Nothing this round touches the
+shims path. Noted, not fixed.
+
+### Decisions made while fixing
+
+- Auth and `http` are set up after `async_load_base_functionality` and
+  before the scanner inputs: the auth store needs the device registry (core
+  itself sets `hass.auth` at exactly that point, `core_config.py:379`),
+  `http` needs `hass.auth` for its system user, and platform-carrying
+  entries are only set up when the flow creates the new entry — so loopback
+  `http` is up before anything needs it.
+- `socket.gethostbyaddr` is guarded although R2-M4 did not list it: it is a
+  DNS lookup like the others and costs one event name.
+
+### Verification (final state, real last lines)
+
+| Command | Last line |
+|---|---|
+| `uv sync --frozen` | `Checked 135 packages in 25ms` |
+| `uv run --frozen pytest -q` | `2066 passed, 4 skipped, 7 warnings in 365.43s (0:06:05)` |
+| `uv run --frozen pytest -q tests/takeover -p no:randomly` | `450 passed, 5 warnings in 75.99s (0:01:15)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `191 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 192 source files` |
+| `uv run --frozen pytest -q && uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 62 modules.` (run directly after the full suite, whose `coverage.json` it reads) |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen python scripts/gen_compat.py --check` | `docs/compatibility.md is current` |
+| `uv run --frozen prek run --all-files` | `pytest (fast subset, no network)…Passed` (all 18 hooks Passed) |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/wt/C.7/aioloxone at a6c021f2… == …/aioloxone@main` |
+| `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `2066 passed, 4 skipped, 8 warnings in 364.12s (0:06:04)` |
+
+Twenty-one commits on `wp/C.7-takeover-e2e` atop `fa09180` (including this
+report), branch unmerged and unpushed, working tree clean.
