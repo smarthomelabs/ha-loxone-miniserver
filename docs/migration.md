@@ -182,9 +182,12 @@ settings, the takeover's own entry is removed (a takeover merged into an
 entry you had set up yourself keeps that entry), and the old integration
 serves your Miniserver again as before. Anything you changed on the new side
 since the takeover is lost. If Home Assistant restarted while a rollback was
-running, enable the takeover's entry again: while the old entry is enabled
-the rollback completes itself, otherwise the entry returns to the taken-over
-state and this repair appears again.
+running, enable the takeover's entry again — not the old one. With every
+record already back under the old entry the rollback finishes right there;
+otherwise the entry returns to the taken-over state and this repair appears
+again. If this entry instead answers that the old integration is still
+enabled, disable the old entry and enable this one again — that path deletes
+nothing.
 
 ![The rollback repair](img/migration-07-rollback.png)
 

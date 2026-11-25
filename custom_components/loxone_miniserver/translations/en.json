@@ -1098,7 +1098,7 @@
           "legacy_code_missing": "The old Loxone integration is no longer installed, so a rollback would leave the moved entities with nothing to serve them. Install it again first, or remove the old entry and finish the takeover instead.",
           "legacy_not_found": "The old Loxone entry does not exist any more. A Home Assistant backup is the only way back from there.",
           "not_available": "This repair no longer applies: the takeover is not in a state to be rolled back.",
-          "rollback_failed": "The rollback did not complete; some records may already be back under the old entry. Choose Fix on this repair again to complete it: every step picks up where the last attempt stopped. If Home Assistant restarted during the rollback, enable this entry again: with the old entry enabled the rollback completes itself, otherwise the entry returns to the taken-over state and offers this repair again. Check the Home Assistant log for the reason.",
+          "rollback_failed": "The rollback did not complete; some records may already be back under the old entry. Choose Fix on this repair again to complete it: every step picks up where the last attempt stopped. If Home Assistant restarted during the rollback, enable this entry again, not the old one: with every record already back the rollback finishes right there, otherwise the entry returns to the taken-over state and offers this repair again. Check the Home Assistant log for the reason.",
           "snapshot_missing": "The pre-takeover snapshot is gone, so the rollback would not know what to restore."
         },
         "step": {

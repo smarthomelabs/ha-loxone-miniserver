@@ -15,7 +15,7 @@
           "legacy_not_found": "Stará položka Loxone již neexistuje. Záloha Home Assistantu je od té chvíle jedinou cestou zpět.",
           "legacy_code_missing": "Stará integrace Loxone již není nainstalována, návrat by ponechal přesunuté entity bez obsluhy. Nejdřív ji nainstalujte znovu, nebo starou položku odeberte a převzetí raději dokončete.",
           "snapshot_missing": "Snímek pořízený před převzetím zmizel, návrat by tedy nevěděl, co má obnovit.",
-          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Pokud se Home Assistant během návratu restartoval, znovu tuto položku povolte: je-li stará položka povolena, návrat se dokončí; jinak se položka vrátí do stavu po převzetí a znovu nabídne tuto nápravu. Důvod najděte v protokolu Home Assistantu."
+          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Pokud se Home Assistant během návratu restartoval, povolte znovu tuto položku, ne tu starou: jsou-li již všechny záznamy zpět, návrat se dokončí právě tam; jinak se položka vrátí do stavu po převzetí a znovu nabídne tuto nápravu. Důvod najděte v protokolu Home Assistantu."
         }
       }
     },

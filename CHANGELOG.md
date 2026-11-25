@@ -822,11 +822,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    Submit closes the review the way the report's own text promises and a
    takeover that hit a collision is no longer left with a review that can
    never close. When Home Assistant restarts while a rollback is running,
-   enabling the takeover's entry again now recovers: with the old entry
-   already enabled the rollback finishes at that point - the new entry is
-   removed, or a merged takeover's entry continues as a plain one - and
-   otherwise the entry returns to the taken-over state and offers the
-   rollback repair again; the rollback wordings say so. Replacing a
+   enabling the takeover's entry again - not the old one - now recovers:
+   once every snapshot record is back under the old entry the rollback
+   finishes at that point (the new entry is removed, or a merged takeover's
+   entry continues as a plain one); while records still sit under it the
+   entry blocks instead of deleting them, and with the old entry disabled
+   again it returns to the taken-over state and offers the rollback repair
+   again; the rollback wordings say so. Replacing a
    Miniserver now carries the room-area bookkeeping over with the title and
    options, so the taken devices keep following Loxone room changes after a
    hardware swap instead of reading as owner-placed from then on; the

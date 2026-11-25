@@ -671,6 +671,41 @@ def _conflicting_unique_ids(ent_reg: er.EntityRegistry, entry: LoxoneConfigEntry
     return conflicts
 
 
+async def _async_interrupted_rollback_recovery(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, record: Mapping[str, Any]
+) -> AdoptionResult | None:
+    # Not a rollback stop: the ordinary enabled-again rule below decides.
+    if record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_ROLLBACK:
+        return None
+    """Finish a restart-interrupted rollback, or return ``None`` when finishing is not safe.
+
+    The owner enabled this entry again in phase ``rollback`` while the legacy
+    entry is enabled: a restart stopped a rollback and this is the recovery
+    (WP-C.4 review r2, finding N2). Finish step 6 only when the snapshot
+    proves the moves back ran to the end: an enabled legacy entry is **not**
+    that proof - after a cut at steps 2 to 4 both entries stand disabled with
+    no card and an owner rolling back to the old integration enables the old
+    one first; finishing then deleted every record still under this entry, or
+    cleared a merged takeover's rollback anchor with all its records still
+    under the kept entry (WP-C.4b review r1, finding H1, probes P17/P18).
+    Re-running steps 3-4 from here was rejected: they belong to the rollback
+    the owner confirms by click, not to a setup nobody confirmed. ``None``
+    keeps the block in :func:`async_adopt_if_needed` untouched: the card
+    names the situation, and disabling the old entry again gives the entry
+    its forward recovery (finding M3). Local import: ``rollback`` pulls this
+    module in at import time; the ring breaks here, as elsewhere in C.
+    """
+    from .rollback import (  # noqa: PLC0415 - adopt <-> rollback ring
+        async_finish_interrupted_rollback,
+        async_rollback_moves_back_complete,
+    )
+
+    if not await async_rollback_moves_back_complete(hass, entry):
+        return None
+    await async_finish_interrupted_rollback(hass, entry)
+    return AdoptionResult(outcome="rolled_back")
+
+
 async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -> AdoptionResult:
     """Move every registry record of the taken-over legacy entry under *entry* (R8 §2.3).
 
@@ -701,19 +736,9 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
         _set_phase(hass, entry, {TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_ADOPTED})
         return AdoptionResult(outcome="finished")
     if legacy.disabled_by is None:
-        if record.get(TAKEOVER_KEY_PHASE) == TAKEOVER_PHASE_ROLLBACK:
-            # A restart stopped a rollback between step 5 and the removal and
-            # the owner enabled this entry again: the legacy entry only
-            # answers enabled once step 5 ran, so finish step 6 instead of
-            # pushing the takeover forward past a serving old entry or
-            # blocking the owner who is already doing the right thing
-            # (WP-C.4 review r2, finding N2). Local import: ``rollback``
-            # pulls this module in at import time; the ring breaks here, as
-            # elsewhere in C.
-            from .rollback import async_finish_interrupted_rollback  # noqa: PLC0415 - adopt <-> rollback ring
-
-            await async_finish_interrupted_rollback(hass, entry)
-            return AdoptionResult(outcome="rolled_back")
+        recovered = await _async_interrupted_rollback_recovery(hass, entry, record)
+        if recovered is not None:
+            return recovered
         # Enabled again, loaded or not (review 4): on boot both entries are
         # enabled and Home Assistant's setup order is not ours to control, so
         # a state-based guard would let the adoption race the legacy setup and

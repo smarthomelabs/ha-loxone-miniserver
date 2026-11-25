@@ -52,14 +52,23 @@ deletes the very records it is restoring [D core, `entity_registry.py`,
 entry is re-enabled **awaited**; finally `async_remove(new_id)` deletes
 only what the takeover added. Each step is a function of current registry
 state, so an interrupted rollback is simply run again. Recovery from a
-restart mid-rollback (WP-C.4b, finding N2): in phase `rollback`, setup looks
-at the legacy entry — while it is disabled the entry re-adopts forward and
-the repair returns; once the legacy entry is enabled again (step 5 ran),
-setup **finishes step 6** instead of pushing the takeover forward: the entry
-is removed, or for a merged takeover its record is cleared and the cards
-refreshed (`async_finish_interrupted_rollback`). `migration.md` §6 says the
-same to the owner: restart during a rollback means re-enabling the takeover's
-entry.
+restart mid-rollback (WP-C.4b, finding N2; gate from WP-C.4b review r1,
+finding H1): in phase `rollback`, setup looks at the legacy entry — while it
+is disabled the entry re-adopts forward and the repair returns; when it
+answers enabled **and** the snapshot vouches every record back under the
+legacy entry (`async_rollback_moves_back_complete`), setup **finishes step
+6** (plain) or clears the record and refreshes the cards (merged,
+`async_finish_interrupted_rollback`) instead of pushing the takeover forward.
+The snapshot check is load-bearing: an enabled old entry is **not** proof
+step 5 ran — after a cut at steps 2 to 4 both entries stand disabled with no
+card and enabling the old one first is the owner's natural move; finishing on
+that weaker evidence deleted the records still under the new entry (P17) or
+stranded a merged rollback without its anchor (P18). Re-running steps 3–4
+from setup was rejected: the rollback is the owner's confirmed act, not a
+side effect of enabling an entry. Anything else keeps the ordinary block,
+touching nothing. `migration.md` §6 says the same to the owner: restart
+during a rollback means re-enabling the takeover's entry, never the old
+one.
 
 **One documented exception to "registries equal the fixture":**
 `object_id_base`. Core re-derives it whenever a platform re-registers an
@@ -196,9 +205,10 @@ issue text is in `strings/en/c4_finish.json` too. The shape C.9 needs:
   Fix lists the counts, and confirming moves everything back exactly as it
   was, loads the old integration again and removes the new entry. Once the
   old entry is deleted, a Home Assistant backup is the only way back. If
-  Home Assistant restarted mid-rollback, enabling the takeover's entry again
-  finishes the rollback (the merged case keeps its entry) or returns it to
-  the taken-over state with the repair standing.
+  Home Assistant restarted mid-rollback, enabling the takeover's entry
+  again — not the old one — finishes the rollback once every record is back
+  (the merged case keeps its entry), otherwise it returns the entry to the
+  taken-over state with the repair standing.
 * **Miniserver replaced** — reconfiguring an entry to an address where a
   *different* Miniserver answers opens a confirmation: on confirm the
   entry is replaced — a new entry for the new Miniserver with the same
