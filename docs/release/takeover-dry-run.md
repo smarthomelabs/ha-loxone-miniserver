@@ -14,8 +14,11 @@ fake is contacted. The real `.storage` is only read. The loopback promise is
 enforced, not hoped for: every *other* `loxone`/`loxone_miniserver` entry in
 the copy is disabled (and its host rewritten to loopback) before Home
 Assistant loads the storage, a process-wide guard refuses every socket
-connect, DNS lookup (by any API), send and non-loopback bind that would
-leave `127.0.0.1`, and Home Assistant's `http` is set up **bound to
+connect, DNS lookup through Python's socket API and aiohttp's default resolver
+(the script pins that resolver; only an explicitly built c-ares resolver could
+resolve outside the audit hooks, and nothing loaded does), send and
+non-loopback bind that would leave `127.0.0.1`, and Home Assistant's `http`
+is set up **bound to
 `127.0.0.1` on a free port** — its `camera`/`image`/`media_player` platforms
 are part of a real takeover, so they load here too, on loopback only.
 `network` and `zeroconf` are never loaded and the mDNS responder never
