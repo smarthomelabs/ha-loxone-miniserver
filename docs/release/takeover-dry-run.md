@@ -74,12 +74,15 @@ Options:
 | `--allow-recent` | accept `core.*` documents written in the last 10 minutes, for a copy made just now |
 
 `--keep-temp` keeps the rehearsal's result for inspection. Before printing
-the path the kept copy is **scrubbed**: every field whose name contains
-`pass`, `token`, `secret`, `key`, `pin` or `webhook` (case-insensitive,
-recursively, in every `.storage` document) is removed and `secrets.yaml`
-is deleted (the run prints how many it removed) — a folder you show
-someone cannot leak your Miniserver credential or an integration's key
-through the registries. What no scrub can do for you: the YAML you wrote
+the path the kept copy is **scrubbed**: every field whose name has `pass`,
+`password`, `token`, `secret`, `key`, `apikey`, `pin`, `webhook` or
+`credential(s)` as a whole word (recursively, in every `.storage` document;
+the structural `key`, `translation_key` and `discovery_keys` stay so the
+copy still loads) is removed, and every `secrets.yaml` is deleted (the run
+prints how many fields it removed). That removes the Miniserver credential
+and the usual token and key fields of other integrations — but not every
+shape a credential can take (an `alarm_code`, a URL with a password in it,
+an `auth` header value): look before you share the folder. What no scrub can do for you: the YAML you wrote
 (`configuration.yaml` and the files it includes) is kept exactly as you
 wrote it, so a credential you put inline there survives — remove it
 yourself before sharing the folder, and the run prints that warning too.

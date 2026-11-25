@@ -367,6 +367,9 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     _age(rewritten)
     (tmp_path / "secrets.yaml").write_text("dry_run_secret: test\n", "utf-8")
     _age(tmp_path / "secrets.yaml")
+    (tmp_path / "packages").mkdir()
+    (tmp_path / "packages" / "secrets.yaml").write_text("package_secret: pkg.secret.value\n", "utf-8")
+    _age(tmp_path / "packages" / "secrets.yaml")
     env = {**os.environ, "TMPDIR": str(tmp_path)}  # the kept dir lands under tmp_path
     result = await asyncio.to_thread(
         _run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5", "--keep-temp", env=env
@@ -378,6 +381,8 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     kept = Path(kept_line.split("temp config dir kept: ", 1)[1])
     assert kept.is_relative_to(tmp_path), "the kept copy escaped TMPDIR - the test could not clean it up"
     assert not (kept / "secrets.yaml").exists()
+    assert not (kept / "packages" / "secrets.yaml").exists()  # WP-C.11 review C11-L2
+    assert _files_containing(kept, "pkg.secret.value") == []
     entries = json.loads((kept / ".storage" / "core.config_entries").read_text("utf-8"))["data"]["entries"]
     assert entries, "the kept copy lost the storage it is there to show"
     for entry in entries:
@@ -396,6 +401,11 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     for marker in ("abc123", "tok.access", "tok.refresh", "sec.client", "nested.pw", "pin.1234"):
         leaked = _files_containing(kept, marker)
         assert leaked == [], f"{marker} survived the scrub in {leaked}"
+    # structure HA needs to load the copy survives the scrub (WP-C.11 review C11-L1)
+    for name in ("core.config_entries", "core.entity_registry"):
+        assert "key" in json.loads((kept / ".storage" / name).read_text("utf-8")), name
+    assert all("translation_key" in item for item in registry), "translation_key was scrubbed"
+    assert all("discovery_keys" in entry for entry in entries), "discovery_keys was scrubbed"
     # the honest limit: the copied YAML is kept as the owner wrote it (R3-L3)
     assert "NOT scrubbed" in result.stdout
 

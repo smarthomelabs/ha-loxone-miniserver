@@ -65,6 +65,7 @@ import contextlib
 import errno
 import json
 import logging
+import re
 import shutil
 import sys
 import tempfile
@@ -654,19 +655,37 @@ def _print_report(
     print("nothing outside the temp directory was written; the copy above is the rehearsal result")
 
 
-#: The field-name parts that mark a credential in a storage document. Four
-#: fixed key names missed the shapes real documents hold - ``access_token``,
+#: The words that mark a credential in a storage field name. Four fixed key
+#: names missed the shapes real documents hold - ``access_token``,
 #: ``refresh_token``, ``client_secret``, a PIN, a nested ``password``
-#: (WP-C.7 review round 3, finding R3-L3) - so the scrub matches parts.
-CREDENTIAL_PARTS = ("pass", "token", "secret", "key", "pin", "webhook")
+#: (WP-C.7 review round 3, finding R3-L3) - so names are split into words
+#: (``_``/``-``/camelCase) and any credential word marks the field. Whole words,
+#: not substrings: ``spin`` or ``pinned`` is no PIN (WP-C.11 review, C11-L1).
+CREDENTIAL_WORDS = frozenset(
+    {"pass", "passwd", "password", "token", "secret", "key", "apikey", "pin", "webhook", "credential", "credentials"}
+)
+#: Field names that hold a credential word but are structure Home Assistant
+#: needs to load the copy: every storage document's ``key``, the entity
+#: registry's ``translation_key`` (read without a fallback), ``discovery_keys``
+#: (WP-C.11 review, C11-L1).
+STRUCTURAL_NAMES = frozenset({"key", "translation_key", "discovery_keys"})
+
+
+def _name_words(name: str) -> list[str]:
+    """Split a field name into lowercase words on ``_``, ``-``, ``.`` and camelCase."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
+    return [word for word in re.split(r"[_\-.\s]+", spaced.lower()) if word]
+
+
+def _is_credential_name(name: str) -> bool:
+    """Whether a storage field name marks a credential (never a structural name)."""
+    return name not in STRUCTURAL_NAMES and any(word in CREDENTIAL_WORDS for word in _name_words(name))
 
 
 def _scrub_node(node: Any) -> int:
-    """Remove every credential-shaped field below *node*, in place; return the count."""
+    """Remove every credential-named field below *node*, in place; return the count."""
     if isinstance(node, dict):
-        found = [
-            name for name in node if isinstance(name, str) and any(part in name.lower() for part in CREDENTIAL_PARTS)
-        ]
+        found = [name for name in node if isinstance(name, str) and _is_credential_name(name)]
         for name in found:
             node.pop(name)
         return len(found) + sum(_scrub_node(value) for value in node.values())
@@ -682,8 +701,8 @@ def _scrub_credentials(config_dir: Path) -> None:
     storage documents carry the Miniserver credential and token of every
     entry the backup held - a foreign ``api_key`` or ``access_token`` too.
     Every JSON document under ``.storage`` is walked recursively and every
-    field whose name contains one of :data:`CREDENTIAL_PARTS`
-    (case-insensitively) is removed. ``secrets.yaml`` was copied only so
+    field whose name holds one of :data:`CREDENTIAL_WORDS` as a whole word
+    is removed (structural names excepted). Every ``secrets.yaml`` was copied only so
     ``!secret`` resolves while the rehearsal parses the YAML; nothing reads
     it afterwards, so it is removed as well. The rehearsal already ran; the
     values have no further use in the copy. What no scrub touches is the
@@ -691,10 +710,15 @@ def _scrub_credentials(config_dir: Path) -> None:
     kept verbatim, so an inline password there survives - the printed note
     says so instead of promising more (finding R3-L3).
     """
-    secrets = config_dir / "secrets.yaml"
-    secrets_removed = secrets.is_file()
-    with contextlib.suppress(OSError):
-        secrets.unlink()
+    # Every secrets.yaml, not only the top one: HA reads them from subfolders
+    # too (packages/secrets.yaml) - WP-C.11 review, C11-L2.
+    secrets_removed = False
+    for secrets in sorted(config_dir.rglob("secrets.yaml")):
+        if "custom_components" in secrets.relative_to(config_dir).parts:
+            continue
+        with contextlib.suppress(OSError):
+            secrets.unlink()
+            secrets_removed = True
     storage = config_dir / ".storage"
     stripped = 0
     documents = 0
