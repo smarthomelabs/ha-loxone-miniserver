@@ -485,33 +485,75 @@ def _is_room_derived_placement(moved: dr.DeviceEntry, areas: ar.AreaRegistry) ->
     return area is not None and name.lower().startswith(area.name.lower() + " ")
 
 
+_SAFE_LOADER: Any = yaml.SafeLoader  # pyyaml is untyped; mypy cannot subclass a typed-Any base
+
+
+class _HaTagsSafeLoader(_SAFE_LOADER):  # type: ignore[misc]
+    """``SafeLoader`` that reads Home Assistant's ``!``-tags as ``None``.
+
+    Fallback for the scan when core's own loader refuses the file (missing
+    secret, unreadable include): the scan then still sees a ``platform:
+    loxone`` block that sits in ``configuration.yaml`` itself — the tag that
+    broke elsewhere reads as no value (review round 2, M2).
+    """
+
+
+_HaTagsSafeLoader.add_multi_constructor("!", lambda *_a: None)
+
+
+def _yaml_loxone_blocks(document: Any) -> bool:
+    """Whether a parsed mapping holds a ``platform: loxone`` entry in any domain block."""
+    return any(
+        isinstance(blocks, list)
+        and any(isinstance(part, dict) and part.get("platform") == LEGACY_DOMAIN for part in blocks)
+        for blocks in document.values()
+    )
+
+
+def _scan_configuration_yaml(path: Path) -> Any:
+    """Read and parse ``configuration.yaml`` the way core reads it (off the loop).
+
+    Core's own loader resolves ``!include``, ``!secret`` and ``!include_dir_*``
+    exactly as they resolve for the restart the owner is about to do;
+    ``yaml.safe_load`` raised on the first tag, which hid ``yaml_config_present``
+    from nearly every real install (review round 2, M2, ``services-and-events.md``
+    §4). When even core's loader cannot get through the file (a broken include
+    elsewhere, an undefined secret), retry with :class:`_HaTagsSafeLoader` so a
+    legacy block in the file itself is still found.
+    """
+    from homeassistant.util.yaml import Secrets, load_yaml  # noqa: PLC0415
+
+    # Any failure reads as "not found": a YAML the owner edited into something
+    # core itself would refuse (an include loop -> RecursionError, a file that is
+    # not UTF-8 -> UnicodeDecodeError) must never fail the takeover after every
+    # record has moved (WP-C.7 review round 3, R3-M2).
+    try:
+        return load_yaml(str(path), Secrets(path.parent))
+    except Exception:  # noqa: BLE001 - see above: the scan is advisory, never fatal
+        try:
+            with path.open(encoding="utf-8") as handle:
+                return yaml.load(handle, Loader=_HaTagsSafeLoader)  # noqa: S506 - only the platform key is ever read
+        except Exception:  # noqa: BLE001 - same reason
+            return None
+
+
 async def _yaml_loxone_platform_present(hass: HomeAssistant) -> bool:
     """Whether ``configuration.yaml`` still configures a ``platform: loxone`` entry.
 
     Adoption is the only party that can see a taken-over install's YAML
     (``services-and-events.md`` §4, ``yaml_config_present`` ). Read-only: the
     scan looks at the file the owner keeps and never rewrites anything (hard
-    rule 6). A file that cannot be read or parsed reads as "not found" — a
-    broken configuration is Home Assistant's own error to show, not a repair
-    this integration raises. The read runs off the event loop (no file I/O in
-    the loop); the parse of the already-read string stays inline.
+    rule 6). A file that cannot be read or parsed at all reads as "not
+    found" — a broken configuration is Home Assistant's own error to show,
+    not a repair this integration raises. The read and parse (core's own
+    loader, so the owner's tags resolve as they do on a restart) run off the
+    event loop; no file I/O happens in the loop.
     """
     path = Path(hass.config.path("configuration.yaml"))
-    try:
-        text = await hass.async_add_executor_job(lambda: path.read_text(encoding="utf-8"))
-    except OSError:
-        return False
-    try:
-        document = yaml.safe_load(text)
-    except yaml.YAMLError:
-        return False
+    document = await hass.async_add_executor_job(_scan_configuration_yaml, path)
     if not isinstance(document, dict):
         return False
-    return any(
-        isinstance(blocks, list)
-        and any(isinstance(part, dict) and part.get("platform") == LEGACY_DOMAIN for part in blocks)
-        for blocks in document.values()
-    )
+    return _yaml_loxone_blocks(document)
 
 
 async def _yaml_repair(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

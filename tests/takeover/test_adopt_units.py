@@ -201,3 +201,36 @@ async def test_a_missing_configuration_yaml_reads_as_absent(
     """No file: no repair (the scan cannot read what is not there)."""
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
     assert await _yaml_loxone_platform_present(hass) is False
+
+
+async def test_the_yaml_scan_follows_include_and_secret_tags(
+    hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`!include`/`!secret` are what real configurations.yaml files hold; `yaml.safe_load`
+    raised on them and the repair never fired (review round 2, M2, production defect)."""
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    (tmp_path / "configuration.yaml").write_text(
+        "sensor: !include sensors.yaml\n"
+        "logger:\n"
+        "  http: !secret logger_http\n"
+        "automation: !include_dir_merge_list automations\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "sensors.yaml").write_text("- platform: loxone\n  name: legacy\n", encoding="utf-8")
+    (tmp_path / "secrets.yaml").write_text("logger_http: warning\n", encoding="utf-8")
+    (tmp_path / "automations").mkdir()
+    (tmp_path / "automations" / "a.yaml").write_text("- alias: other\n", encoding="utf-8")
+    assert await _yaml_loxone_platform_present(hass) is True
+
+
+async def test_the_yaml_scan_finds_the_block_behind_an_unusable_tag(
+    hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A broken include elsewhere must not hide a legacy block in the file itself:
+    the tag-tolerant retry still reads it (the secret stays undefined on purpose)."""
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    (tmp_path / "configuration.yaml").write_text(
+        "sensor:\n  - platform: loxone\nautomation: !include nowhere.yaml\nlogger:\n  http: !secret not_defined\n",
+        encoding="utf-8",
+    )
+    assert await _yaml_loxone_platform_present(hass) is True
