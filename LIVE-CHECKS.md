@@ -1163,7 +1163,16 @@ grep for the id, do not assume a missing number means a missing row.
   the observed raw string and pin that in the migration test, so a re-pair does not
   orphan the entities.
 - **Why it matters:** a changed unique id drops history and statistics.
-- **Result:** open.
+- **Result:** partly open (2026-11-25, coordinator live check, owner's house,
+  Gen 1 firmware 17.3.11.10; **passed so far:** the takeover half on the house
+  firmware). 46 mood scenes are present and activating a mood switches the
+  attached circuits — the scene entities are served and the one command path
+  works on the real box. The takeover dry run on a copy of the live config
+  continued all of them (160/160 entities), so the unique ids this plan builds
+  from the live structure reproduce the legacy strings on this firmware. The
+  raw id spelling in the structure file (`id`/`uuid`, case) was not printed
+  itself, so the check stays open for other firmwares; no serial or name was
+  recorded.
 
 ### LC-R.5a-10. sensor / binary_sensor: classification — percent vs meter, severities, message centre
 
@@ -1854,6 +1863,12 @@ library's own. Check the repository before reading an id.
   that exact number on that exact state publishes no reading; `-99` elsewhere stays a
   number. Whether the integration specs must *require* the `has*` gate is still open as the
   spec-owner question above; what shipped is the rule the library's detail list supports.
+- **WP-H.1 re-check (2026-11-25, owner's house, Gen 1 firmware 17.3.11.10):** the
+  shipped rule behaves exactly as the two rounds above filed it — **passed**:
+  `temperatureIndoor` streaming `-99` shows no reading (the sensor reads unknown)
+  and every row whose `has*` detail reads `false` is absent from the box
+  (presence binary sensor, indoor humidity and the limit rows). No new rule, no
+  code change; the earlier observation stands.
 
 ### LC-I.F9-6. sensor: energy prices — what a price format actually carries
 
@@ -3327,7 +3342,14 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
   or plan gap - file it against the owning plan package, extend
   `_not_continued_reason` or the plan), or an entity the owner actively uses
   sits in the list (revisit the claim table before release).
-- **Result:** open.
+- **Result:** partly open (2026-11-25, coordinator dry run on a **copy** of the
+  live config, Gen 1 firmware 17.3.11.10; **passed so far:** the not-continued
+  list is empty on the house config). The dry run continued 39/39 devices and
+  160/160 entities, reported one accepted `domain_change` (named as such, not
+  `no_plan_row`), and produced no review findings — no record needed a reason
+  the §3a table does not carry, and no entity was left behind. No host, serial
+  or name entered the run record. The real-takeover cross-check of the review
+  issue (the check as specced) still awaits the actual takeover.
 
 ### LC-C.5-1. scanner: do the dropped auto-groups really sit in a room the review could name?
 
@@ -3507,7 +3529,20 @@ image", this file) stays open and is answered jointly by `LC-B.22-1` and
 - **Settles:** the `HEALTH_KEYS` table in `health.py` (a child that deserves
   a key gets one added, a misread mapping gets fixed), and whether
   `LC-A.12-6`'s unknown-children ruling keeps holding for the house firmware.
-- **Result:** open.
+- **Result:** partly open (2026-11-25, coordinator live check, owner's house,
+  Gen 1 on firmware 17.3.11.10; **passed half:** nothing — the comparison could
+  not run for the integration on that box). The app token is **refused** the
+  read: the `?autht=` token form (user permission 4) answers HTTP 200 carrying
+  LL Code 403, the authenticated websocket answers `dev/sys/info` with LL 403,
+  and the same user over a password login gets the XML — all recorded as [O] in
+  library `LC-L.1-1` (WP-L.3). `health.sys_info.known` therefore ships empty on
+  the house box and the child-tag/`n` comparison against the XML stays open
+  there. WP-H.1 shipped the degradation for exactly this device: the sys_info
+  sensors are unavailable (never unknown-with-a-repair-missing), one repair
+  names the rights problem, the read is retried only after a reconnect, and
+  nothing else in the integration is affected. Re-run this check's Pass criteria
+  once the integration's user holds the right to read the system information,
+  or on a box whose token form answers.
 
 ### LC-I.B29-2. repairs: is the house user's password flagged `unsecurePass`?
 
