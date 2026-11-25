@@ -137,9 +137,15 @@ claims with a source that wins over the new box's own pending discovery card
 the confirmed replacement is the deliberate act for that box; creating the
 entry ends the card). The create's serial claim stays the backstop for a
 serial claimed while the confirm page stands. The confirm step re-validates
-(identity before login, one fresh token — D7), and the create carries title
-and options but **no takeover record and no subentries**: value links do not
-carry over, and `replaced_confirm` says so outright (finding N4). Declining
+(identity before login, one fresh token — D7), and the create carries
+title, options and — owner decision on WP-C.4b review finding N4, which
+overturned the round-1 wording fix — the owner's config subentries verbatim,
+`subentry_id` included: core keeps a passed id [D core, `config_entries.py`,
+`ConfigEntry.__init__`, 2026.11.0 `:527-531`], so a link's sensor identity
+`<uuidAction>-link_<subentry-id>` continues and the link keeps running where
+the new box reports its virtual input; a link whose target is gone is skipped
+by `value_links` with one debug line and stays visible for its reconfigure.
+`replaced_confirm` says exactly that. Declining
 is not submitting: up to that click nothing has changed.
 
 ## Duplicate uuid across Miniservers

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from aioloxone.testing import Fault
@@ -19,7 +20,15 @@ from custom_components.loxone_miniserver.const import (
 )
 from custom_components.loxone_miniserver.devices import AREA_STORE_VERSION, area_store_key
 from custom_components.loxone_miniserver.runtime import auth_failure_ledger
-from homeassistant.config_entries import SOURCE_DHCP, ConfigEntryState
+from custom_components.loxone_miniserver.value_links import (
+    CONF_MIN_INTERVAL,
+    CONF_SOURCE_ENTITY,
+    CONF_TARGET_UUID,
+    DEFAULT_MIN_INTERVAL,
+    SUBENTRY_TYPE,
+)
+from homeassistant.config_entries import SOURCE_DHCP, ConfigEntryState, ConfigSubentry
+from homeassistant.const import Platform
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -43,6 +52,10 @@ if TYPE_CHECKING:
 #: The English string fragments (the review texts are pinned straight from the
 #: source fragments, as ``tests/test_docs.py`` pins the docs against them).
 REPO_STRINGS = Path(__file__).resolve().parents[2] / "strings" / "en"
+
+#: The fixture house's "Hall Light": a ``Switch`` virtual input, so a link may
+#: target it (:func:`value_links.eligible_targets`) and its uuidAction is its uuid.
+UUID_HALL_SWITCH: Final = "00000000-0000-0000-0000000000001001"
 
 
 def _connection(harness: MiniserverHarness) -> dict[str, Any]:
@@ -114,15 +127,16 @@ async def test_reconfigure_offers_replacement_for_another_miniserver(
     assert other.fake.issued_tokens == ()  # identified before any login: no orphan token
 
 
-def test_the_replacement_confirm_names_the_value_link_loss() -> None:
-    """N4: value links ride no entry across a replacement, and the confirm says so (probe P15, finding N4).
+def test_the_replacement_confirm_says_what_becomes_of_a_carried_value_link() -> None:
+    """N4 (owner decision, WP-C.4b round 2): the links carry over; the confirm names the dead-target rule.
 
-    The plan carries title, options and area record; a ``value_link`` subentry
-    is removed with the old entry (WP-C.4 review r2). The confirm text is the
-    one place the owner learns this before clicking, so it is pinned here.
+    The plan carries title, options, area record **and** the subentries with
+    their ids; ``value_links`` skips a link whose target the new box does not
+    report, and the confirm text is the one place the owner learns this before
+    clicking, so it is pinned here.
     """
     confirm = json.loads((REPO_STRINGS / "config_reconfigure.json").read_text())["config"]["step"]["replaced_confirm"]
-    assert "value links do not carry over" in confirm["description"]
+    assert "value links carry over" in confirm["description"]
 
 
 @pytest.mark.usefixtures("mock_setup_entry")
@@ -457,3 +471,66 @@ async def test_reconfigure_replacement_carries_the_area_bookkeeping(  # noqa: PL
     old_store = Store[dict[str, Any]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id))
     assert await old_store.async_load() is None  # the record moved, it is not left on the removed entry
     await flush_registry_cleanup(hass)
+
+
+async def test_reconfigure_replacement_carries_the_value_links(  # noqa: PLR0913 - the fixture set of one real-setup test
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """N4 (owner decision): the links ride over with their ids; their sensors keep their entity ids.
+
+    A value link is the owner's own configuration, not the Miniserver's: its
+    sensor's unique id is ``<uuidAction>-link_<subentry-id>``, so keeping the
+    ``subentry_id`` across the replacement (core keeps a passed one) keeps the
+    sensor identity, its history and its link. The same project answers on the
+    new box, so the link keeps running.
+    """
+    same_project = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry)
+    link = ConfigSubentry(
+        data=MappingProxyType(
+            {
+                CONF_SOURCE_ENTITY: "input_boolean.link_source",
+                CONF_TARGET_UUID: UUID_HALL_SWITCH,
+                CONF_MIN_INTERVAL: DEFAULT_MIN_INTERVAL,
+            }
+        ),
+        subentry_type=SUBENTRY_TYPE,
+        title="Hall link",
+        unique_id=None,
+    )
+    hass.config_entries.async_add_subentry(entry, link)
+    await hass.async_block_till_done()  # the link watcher reloads the entry: link and sensor come up
+    assert entry.state is ConfigEntryState.LOADED
+    registry = er.async_get(hass)
+    sensor_unique = f"{UUID_HALL_SWITCH}-link_{link.subentry_id}"
+    sensor_id = registry.async_get_entity_id(Platform.SENSOR, DOMAIN, sensor_unique)
+    assert sensor_id is not None  # premise: the link's diagnostic sensor stands on the old entry
+
+    result = dict(await entry.start_reconfigure_flow(hass))
+    result = await submit(hass, result["flow_id"], _connection(same_project))
+    assert result["step_id"] == "replaced_confirm"
+    result = await submit(hass, result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "replaced"
+    new = hass.config_entries.async_entries(DOMAIN)[0]
+    assert new.entry_id != entry.entry_id
+    assert new.state is ConfigEntryState.LOADED
+
+    links = list(new.get_subentries_of_type(SUBENTRY_TYPE))
+    assert len(links) == 1  # the link exists under the new entry...
+    assert links[0].subentry_id == link.subentry_id  # ...with the same id core kept for the passed one
+    assert dict(links[0].data) == dict(link.data)  # and the owner's settings verbatim
+    kept = registry.async_get(sensor_id)
+    assert kept is not None  # restored, not recreated: no ``_2``, history follows
+    assert kept.unique_id == sensor_unique
+    assert kept.config_entry_id == new.entry_id
+    assert kept.config_subentry_id == link.subentry_id
+    await flush_registry_cleanup(hass)  # drain the removed entry's debounced registry cleanup
+    assert registry.async_get(sensor_id) is not None  # the cleanup re-points at nothing of it

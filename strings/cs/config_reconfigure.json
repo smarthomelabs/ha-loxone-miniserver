@@ -3,7 +3,7 @@
     "step": {
       "replaced_confirm": {
         "title": "Výměna Miniserveru?",
-        "description": "Na nové adrese odpověděl jiný Miniserver: {new_serial} místo {old_serial}. Pokud jste hardware vyměnili, Home Assistant odstraní položku „{title}“ a nastaví nový Miniserver jako novou položku. Prvky stejného projektu Loxone se vrátí pod stejná ID entit a jejich historie pokračuje; prvky, které nový Miniserver nehlásí, jsou odebrány spolu se starou položkou, jejich historie zůstává ve vašem recorderu. Vaše propojení hodnot se nepřenesou: přidejte je u nové položky znovu. Zrušením ponecháte položku tak, jak je, a místo toho opravíte adresu."
+        "description": "Na nové adrese odpověděl jiný Miniserver: {new_serial} místo {old_serial}. Pokud jste hardware vyměnili, Home Assistant odstraní položku „{title}“ a nastaví nový Miniserver jako novou položku. Prvky stejného projektu Loxone se vrátí pod stejná ID entit a jejich historie pokračuje; prvky, které nový Miniserver nehlásí, jsou odebrány spolu se starou položkou, jejich historie zůstává ve vašem recorderu. Vaše propojení hodnot se přenesou na novou položku: propojení, jehož virtuální vstup nový Miniserver nehlásí, nic neposílá a u položky zůstává, takže je můžete zaměřit na jiný vstup. Zrušením ponecháte položku tak, jak je, a místo toho opravíte adresu."
       }
     },
     "abort": {

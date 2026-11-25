@@ -114,7 +114,7 @@
         "title": "Miniserver-Verbindung ändern"
       },
       "replaced_confirm": {
-        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entitäts-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Deine Werteverknüpfungen werden nicht übernommen: füge sie beim neuen Eintrag erneut hinzu. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse.",
+        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entitäts-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Deine Werteverknüpfungen werden auf den neuen Eintrag übernommen: Eine Verknüpfung, deren virtueller Eingang der neue Miniserver nicht meldet, sendet nichts und bleibt beim Eintrag, damit du sie auf einen anderen Eingang richten kannst. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse.",
         "title": "Miniserver ersetzt?"
       },
       "setup": {

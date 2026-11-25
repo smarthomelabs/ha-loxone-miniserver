@@ -52,6 +52,7 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryData,
     ConfigSubentryFlow,
 )
 from homeassistant.core import callback
@@ -182,6 +183,12 @@ class _ReplacePlan(TypedDict):
         serial: The serial validated moments earlier; the new entry's unique id.
         data: Connection and credentials without the token keys and without
             the takeover record — a new Miniserver is a fresh start.
+        subentries: The owner's config subentries (value links) verbatim, the
+            ``subentry_id`` included: core keeps a passed id [D core,
+            ``config_entries.py``, ``ConfigEntry.__init__``, 2026.11.0
+            ``:527-531``], so a link's sensor identity
+            ``<uuidAction>-link_<subentry-id>`` continues on the new entry
+            (WP-C.4b review round 2, owner decision on N4).
         token: The token that validation just earned; the only one issued.
     """
 
@@ -190,6 +197,7 @@ class _ReplacePlan(TypedDict):
     options: dict[str, Any]
     serial: str
     data: dict[str, Any]
+    subentries: list[ConfigSubentryData]
     token: dict[str, Any]
 
 
@@ -366,8 +374,8 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         identifier and history line hangs off that identity. What sits at the
         new address is a *different* Miniserver with a *different* project, so
         the old entry's registries are not this device's to keep: the flow
-        creates a fresh entry keyed by the new serial (title and options
-        carried, no takeover record, no subentries) and removes the old one
+        creates a fresh entry keyed by the new serial (title, options and the
+        owner's subentries carried, no takeover record) and removes the old one
         **before** the new one sets up (:meth:`async_step_replace`, with
         :meth:`async_on_create_entry` as a safety net), so the controls of a
         copied project come back under the same entity ids, which is exactly
@@ -433,6 +441,23 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             "serial": validated.serial,
             # a new Miniserver is a fresh start: no takeover record rides over
             "data": {key: value for key, value in data.items() if key != TAKEOVER_DATA_KEY},
+            # the owner's value links ride over with their ids (owner
+            # decision on WP-C.4b review finding N4): a link whose target the
+            # new box does not report sends nothing and stays visible for its
+            # reconfigure - see ``value_links.async_setup_value_links``.
+            "subentries": [
+                cast(
+                    "ConfigSubentryData",
+                    {
+                        "data": dict(subentry.data),
+                        "subentry_type": subentry.subentry_type,
+                        "title": subentry.title,
+                        "unique_id": subentry.unique_id,
+                        "subentry_id": subentry.subentry_id,
+                    },
+                )
+                for subentry in entry.subentries.values()
+            ],
             "token": dict(validated.token),
         }
         init: ConfigFlowResult = await self.hass.config_entries.flow.async_init(
@@ -449,9 +474,10 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         The *user_input* is the :class:`_ReplacePlan` the confirm step
         assembled after a fresh validation: this flow logs in nowhere, it
         claims the already-earned identity (conflict: ``already_configured``)
-        and creates the entry with the carried title, options and area
-        bookkeeping, no takeover record and no subentries. **Before** the
-        create it removes the entry
+        and creates the entry with the carried title, options, area
+        bookkeeping and subentries (the owner's value links, ids included —
+        owner decision on WP-C.4b review finding N4) and no takeover record.
+        **Before** the create it removes the entry
         of the Miniserver that is gone (owner decision Q5): core schedules a
         created entry's setup immediately [D core, ``config_entries.py``
         ``async_add`` → ``_async_schedule_setup``, 2026.11.0], so a remove
@@ -481,6 +507,7 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             title=title,
             data={**data, **plan.get("token", {})},
             options=dict(plan.get("options", {})),
+            subentries=list(plan.get("subentries", [])),
         )
 
     @override

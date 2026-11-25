@@ -3,7 +3,7 @@
     "step": {
       "replaced_confirm": {
         "title": "Miniserver vervangen?",
-        "description": "Op het nieuwe adres antwoordde een andere Miniserver: {new_serial} in plaats van {old_serial}. Als je de hardware hebt vervangen, verwijdert Home Assistant het item voor „{title}“ en stelt de nieuwe Miniserver als nieuw item in. Regelaars van hetzelfde Loxone-project keren terug onder dezelfde entiteits-IDs en hun geschiedenis gaat door; regelaars die de nieuwe Miniserver niet meldt, vallen weg met het oude item, hun geschiedenis blijft in je recorder. Je waardekoppelingen worden niet overgenomen: voeg ze op het nieuwe item opnieuw toe. Annuleer om het item te laten zoals het is en in plaats daarvan het adres te herstellen."
+        "description": "Op het nieuwe adres antwoordde een andere Miniserver: {new_serial} in plaats van {old_serial}. Als je de hardware hebt vervangen, verwijdert Home Assistant het item voor „{title}“ en stelt de nieuwe Miniserver als nieuw item in. Regelaars van hetzelfde Loxone-project keren terug onder dezelfde entiteits-IDs en hun geschiedenis gaat door; regelaars die de nieuwe Miniserver niet meldt, vallen weg met het oude item, hun geschiedenis blijft in je recorder. Je waardekoppelingen gaan mee naar het nieuwe item: een koppeling waarvan de virtuele ingang de nieuwe Miniserver niet meldt, stuurt niets en blijft bij het item, zodat je hem op een andere ingang kunt zetten. Annuleer om het item te laten zoals het is en in plaats daarvan het adres te herstellen."
       }
     },
     "abort": {
