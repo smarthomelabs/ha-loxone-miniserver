@@ -14,10 +14,13 @@ fake is contacted. The real `.storage` is only read. The loopback promise is
 enforced, not hoped for: every *other* `loxone`/`loxone_miniserver` entry in
 the copy is disabled (and its host rewritten to loopback) before Home
 Assistant loads the storage, a process-wide guard refuses every socket
-connect, DNS lookup and multicast send that would leave `127.0.0.1`, and the
-`http`/`network`/`zeroconf` integrations are never loaded — nothing listens
-on your LAN and no mDNS responder appears. The run prints each entry it
-disabled (masked).
+connect, DNS lookup (by any API), send and non-loopback bind that would
+leave `127.0.0.1`, and Home Assistant's `http` is set up **bound to
+`127.0.0.1` on a free port** — its `camera`/`image`/`media_player` platforms
+are part of a real takeover, so they load here too, on loopback only.
+`network` and `zeroconf` are never loaded and the mDNS responder never
+starts: nothing listens on your LAN. The run prints each entry it disabled
+(masked).
 
 ## What you need
 
@@ -47,13 +50,15 @@ anything: a `/config` or `/homeassistant` path, a `.ha_run.lock` that another
 process holds (a Home Assistant is running on that folder), a `.HA_RESTORE`
 marker (a restore is writing there right now), `core.*` documents written in
 the last 10 minutes (`--allow-recent` accepts a copy you made moments ago),
-and any symlink among the inputs (a link is not a copy - it points at the
-original, live file). These checks only ever **refuse**; they cannot prove a
-directory is a copy, so the flag stays load-bearing: the rehearsal disables
-the legacy `loxone` entry inside the storage it reads, exactly as the real
-takeover will, and pointing it at a live install the checks do not
-recognise means rehearsing on the real thing. Point it at a copy; the flag
-says you did.
+a symlinked `.storage` directory, and any symlink among the inputs (a link is
+not a copy — it points at the original, live file). Every check and every
+read runs on the resolved path. These checks only ever **refuse**; they
+cannot prove a directory is a copy, so the flag stays load-bearing. The
+rehearsal itself never writes its input — it always works on its own temp
+copy — so what pointing at a live install the checks do not recognise still
+costs is a **torn read**: a document read while Home Assistant is mid-write,
+or read through a link to the original. Point it at a copy; the flag says you
+did.
 
 Options:
 
@@ -65,10 +70,13 @@ Options:
 | `--keep-temp` | keep the temp config dir (printed at the end) to inspect what the rehearsal wrote - the kept copy has the stored token and password removed from it (see below) |
 | `--allow-recent` | accept `core.*` documents written in the last 10 minutes, for a copy made just now |
 
-`--keep-temp` keeps the rehearsal's result for inspection, but the kept copy
-is **stripped of the `password` and `token` fields** of every config entry
-before it is printed (the run prints how many it removed): a folder you show
-someone cannot leak your Miniserver credential.
+`--keep-temp` keeps the rehearsal's result for inspection. Before printing
+the path the kept copy is **stripped**: `password`, `token` and `api_key`
+fields are removed from every config entry and `secrets.yaml` is deleted (the
+run prints what it removed) — a folder you show someone cannot leak your
+Miniserver credential or any other integration's key. The kept copy shows
+the storage as the rehearsal finished it: legacy entry disabled, new entry
+present.
 
 ## Reading the output
 
@@ -88,11 +96,20 @@ someone cannot leak your Miniserver credential.
   for why each class cannot be continued).
 - `review findings` — the same text the repair issue shows in the UI after the
   real takeover. The scan is real: alongside `.storage` the rehearsal reads
-  `configuration.yaml`, `automations.yaml`, `scripts.yaml`, `blueprints/`
-  (includes and secrets resolved the way your machine resolves them) and the
-  UI-automation storage documents from the backup, and loads the automation
-  and script components over them. If one of them cannot load, the output
-  says so explicitly instead of quietly showing no findings.
+  `configuration.yaml`, `automations.yaml`, `scripts.yaml`, `blueprints/`,
+  `packages/` and the UI-automation storage documents from the backup
+  (includes resolve the way your machine resolves them, `homeassistant:
+  packages:` is merged the way core merges it, and `!secret` resolves to the
+  secret's **name**, never its value), and loads the automation and script
+  components over them. If one of them cannot load, the output says so
+  explicitly instead of quietly showing no findings.
+- `other issues raised` — every repair beyond the review that the finished
+  takeover lists, above all `yaml_config_present`: a `platform: loxone`
+  block still in your `configuration.yaml` (removed YAML never breaks
+  anything after the takeover, but it should be gone).
+- `platform components set up` — whether `camera`, `image` and
+  `media_player` came up for the rehearsed entry; `http` is loaded on
+  loopback so they load exactly as in the real takeover.
 
 Hosts are masked **completely** on the console (the last characters of an IP
 are still an address); serials and entry ids show their tail only. The

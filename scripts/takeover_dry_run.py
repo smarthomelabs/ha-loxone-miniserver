@@ -24,27 +24,34 @@ It contacts nothing but the loopback fake, and that is enforced, not hoped
 for: every other ``loxone`` / ``loxone_miniserver`` config entry in the copy
 is disabled (and its host rewritten to loopback) before core loads the
 storage, a process-wide audit hook refuses every socket connect, DNS lookup,
-non-loopback bind and multicast send that would leave ``127.0.0.1``, and
-core's mDNS resolver is replaced with a plain threaded one so no 5353
-listener appears. The ``http``/``network``/``zeroconf`` integrations are
-never loaded, so nothing listens on the LAN either.
+send and non-loopback bind that would leave ``127.0.0.1`` (``getaddrinfo``,
+the ``gethostbyname``/``getnameinfo`` helpers, ``sendto`` and ``sendmsg``
+included), aiohttp's c-ares resolver is swapped for the threaded one so its
+lookups go through the guarded path too, and core's mDNS resolver is replaced
+with a plain threaded one so no 5353 listener appears. ``http`` is set up —
+the taken-over entry's ``camera``/``image``/``media_player`` platforms
+require it — bound to ``127.0.0.1`` on a free port, never ``0.0.0.0``; the
+``network`` and ``zeroconf`` integrations are never loaded, so nothing
+listens on the LAN.
 
 ``--i-made-a-copy`` is the owner's promise, and the script adds its own
 checks against the shapes a live install is recognisable by: it refuses a
 ``/config`` or ``/homeassistant`` path, a ``.ha_run.lock`` another process
 holds, a ``.HA_RESTORE`` marker, core documents written in the last ten
 minutes (unless ``--allow-recent`` says the copy was made just now) and any
-symlink among the inputs. These checks only ever refuse — a copy is not
-always tellable from the live thing, so the flag stays load-bearing: the run
-disables the legacy entry inside the copied storage exactly as the real
-takeover will, and an owner who pointed ``--storage-dir`` at a live install
-the checks cannot recognise would rehearse on the real thing. If anything
-here surprises you, that result is the answer for the copy, and the copy is
-what you fix before upgrading.
+symlink among the inputs, the storage directory itself included — every
+check and every read runs on the resolved path, never on a link that could
+point at the live install. These checks only ever refuse; a copy is not
+always tellable from the live thing. What a live input the checks cannot
+recognise still costs is not a write — the rehearsal only ever works on its
+own temp copy — but a torn read: a core document read while Home Assistant
+is mid-write, or a document read through a link that points at the original.
+If anything here surprises you, that result is the answer for the copy, and
+the copy is what you fix before upgrading.
 
 Nothing identifying is printed: hosts are masked completely (a tail of an IP
 is still an address), serials and ids only ever to their last characters, and
-a refused flow step prints type/step_id/errors - never the flow result, whose
+a refused flow step prints type/step_id/reason/errors - never the flow result, whose
 placeholders carry the legacy title with its host (AGENTS.md rule 2). Entity
 ids are the owner's own, printed for the owner running this on their own
 machine.
@@ -75,9 +82,29 @@ _MASK_KEEP = 4
 _EMPTY_CONFIG: dict[str, Any] = {}
 
 #: Every socket event the loopback guard looks at. Anything that could put a
-#: byte on another interface (connect, DNS, multicast sendto, a bind that is
-#: not loopback) is refused; AF_UNIX sockets pass.
-_GUARD_EVENTS = frozenset({"socket.connect", "socket.getaddrinfo", "socket.sendto", "socket.bind"})
+#: byte on another interface (connect, DNS of any flavour, a send that names
+#: a foreign peer, a bind that is not loopback) is refused; AF_UNIX sockets
+#: pass. ``socket.sendmsg`` and the ``gethostbyname*``/``getnameinfo`` helpers
+#: are checked too: they bypass ``getaddrinfo`` and would otherwise be holes
+#: in this promise (review round 2, M4). ``socket.gethostbyname_ex`` fires the
+#: ``socket.gethostbyname`` event in CPython; both names are listed anyway.
+_GUARD_EVENTS = frozenset(
+    {
+        "socket.connect",
+        "socket.bind",
+        "socket.sendto",
+        "socket.sendmsg",
+        "socket.getaddrinfo",
+        "socket.gethostbyname",
+        "socket.gethostbyname_ex",
+        "socket.gethostbyaddr",
+        "socket.getnameinfo",
+    }
+)
+#: Events whose audited first argument is the host name or address itself.
+_HOSTNAME_EVENTS = frozenset(
+    {"socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex", "socket.gethostbyaddr"}
+)
 _LOOPBACK_NAMES = frozenset({"", "127.0.0.1", "::1", "localhost"})
 
 
@@ -102,29 +129,53 @@ def _install_loopback_guard() -> None:
     copied storage, no DNS lookup of a house name, no connect to a LAN address
     and no mDNS multicast leaves this process. The fake Miniserver, the loopback
     listener in the test and Home Assistant's own sockets on ``127.0.0.1`` pass.
+    The refused host is never named in the error (review round 2, L7): the
+    message can reach a log, and a house name is owner-private (AGENTS.md rule 2).
     """
 
     def _guard(event: str, args: tuple[Any, ...]) -> None:
         if event not in _GUARD_EVENTS:
             return
-        if event == "socket.getaddrinfo":
+        if event in _HOSTNAME_EVENTS:
             host = args[0]
             if not _is_loopback_host(host):
-                msg = f"takeover dry run: DNS lookup of {host!r} refused (loopback only)"
+                msg = f"takeover dry run: DNS lookup of {_mask_host(host)} refused (loopback only)"
                 raise OSError(msg)
             return
-        address = args[1] if event in ("socket.connect", "socket.bind") else args[3]
-        if not isinstance(address, tuple):  # AF_UNIX: nothing leaves the machine
+        if event == "socket.getnameinfo":
+            address = args[0]
+            if isinstance(address, tuple) and not _is_loopback_host(address[0]):
+                msg = f"takeover dry run: {event} for {_mask_host(address[0])} refused (loopback only)"
+                raise OSError(msg)
+            return
+        address = args[1]  # (sock, address) for connect, bind, sendto and sendmsg
+        if not isinstance(address, tuple):  # AF_UNIX, or sendto on a connected socket
             return
         host = address[0]
         if event == "socket.bind" and host in ("127.0.0.1", "::1"):
             return
         if event != "socket.bind" and _is_loopback_host(host):
             return
-        msg = f"takeover dry run: {event} to {address!r} refused (loopback only)"
+        msg = f"takeover dry run: {event} to {_mask_host(host)} refused (loopback only)"
         raise OSError(msg)
 
     sys.addaudithook(_guard)
+
+
+def _force_threaded_resolver() -> None:
+    """Make aiohttp resolve names through the guarded path, never through c-ares.
+
+    ``aiohttp.resolver.DefaultResolver`` is ``AsyncResolver`` (pycares/c-ares),
+    which sends DNS over C-level sockets no audit hook can see (review round 2,
+    M4). The threaded resolver resolves via ``loop.getaddrinfo``, which fires
+    the ``socket.getaddrinfo`` event the guard above checks. Both names are
+    set because ``aiohttp.connector`` imported the symbol into its own module.
+    """
+    import aiohttp.connector  # noqa: PLC0415
+    import aiohttp.resolver  # noqa: PLC0415
+
+    aiohttp.resolver.DefaultResolver = aiohttp.resolver.ThreadedResolver
+    aiohttp.connector.DefaultResolver = aiohttp.resolver.ThreadedResolver  # type: ignore[attr-defined]  # not re-exported, but used from there
 
 
 def _neutralise_other_entries(config_dir: Path, chosen_entry_id: str) -> list[str]:
@@ -194,20 +245,28 @@ LIVE_CONFIG_DIRS = (Path("/config"), Path("/homeassistant"))
 RECENT_SECONDS = 600.0
 
 
-def _refuse_live_input(args: argparse.Namespace) -> None:
+def _refuse_live_input(args: argparse.Namespace) -> Path:
     """Refuse an input that looks like a running install rather than a copy.
 
     The flag ``--i-made-a-copy`` is the owner's promise; these checks are the
     script's own protection, and they only refuse, they never assure: a copy
     cannot always be told from the live thing, so what they catch is named
     and refused outright. One helper per shape, in order of what each one
-    catches - see their docstrings.
+    catches - see their docstrings. Returns the RESOLVED storage directory:
+    every check below and every later read runs on that path, never on a
+    link that could redirect it elsewhere (review round 2, M1).
     """
-    _refuse_live_paths(args.storage_dir)
-    _refuse_held_lock(args.storage_dir.parent)
-    _refuse_restore_marker(args.storage_dir.parent)
-    _refuse_recent_documents(args.storage_dir, allow_recent=args.allow_recent)
-    _refuse_symlinks(args)
+    storage_dir: Path = args.storage_dir
+    if storage_dir.is_symlink():
+        msg = f"{storage_dir} is a symlink - a link points at the original, live files; copy the real directory"
+        raise SystemExit(msg)
+    resolved = storage_dir.resolve()
+    _refuse_live_paths(resolved)
+    _refuse_held_lock(resolved.parent)
+    _refuse_restore_marker(resolved.parent)
+    _refuse_recent_documents(resolved, allow_recent=args.allow_recent)
+    _refuse_symlinks(args, storage_dir=resolved)
+    return resolved
 
 
 def _refuse_live_paths(storage_dir: Path) -> None:
@@ -260,11 +319,18 @@ def _refuse_recent_documents(storage_dir: Path, *, allow_recent: bool) -> None:
             raise SystemExit(msg)
 
 
-def _refuse_symlinks(args: argparse.Namespace) -> None:
-    """A symlink copies nothing: it points at the original, live file."""
-    storage_dir: Path = args.storage_dir
+def _refuse_symlinks(args: argparse.Namespace, *, storage_dir: Path) -> None:
+    """A symlink copies nothing: it points at the original, live file.
+
+    Covers the named inputs and every link inside the storage directory:
+    a core document core would flush live can sit behind a link here too
+    (review round 2, M1). Runs on the resolved directory: a link one level
+    up must not smuggle a different `.storage` past the checks.
+    """
     config_dir = storage_dir.parent
     candidates = [*_input_documents(storage_dir), *(config_dir / name for name in USER_CONFIG_FILES)]
+    if storage_dir.is_dir():
+        candidates += [p for p in storage_dir.iterdir() if p.is_symlink()]
     if args.structure_file.is_symlink():
         candidates.append(args.structure_file)
     blueprints = config_dir / "blueprints"
@@ -348,9 +414,10 @@ def _prepare_config_dir(storage_dir: Path) -> Path:
         source = resolved.parent / name
         if source.is_file():
             shutil.copy(source, config_dir / name)
-    blueprints = resolved.parent / "blueprints"
-    if blueprints.is_dir():
-        shutil.copytree(blueprints, config_dir / "blueprints")
+    for dir_name in ("blueprints", "packages"):
+        source = resolved.parent / dir_name
+        if source.is_dir():
+            shutil.copytree(source, config_dir / dir_name)
     (config_dir / "custom_components").mkdir()
     shutil.copytree(REPO_INTEGRATION, config_dir / "custom_components" / "loxone_miniserver")
     return config_dir
@@ -368,12 +435,18 @@ def _automation_script_config(storage_dir: Path) -> dict[str, Any]:
     """The ``automation`` and ``script`` config of the backup, parsed where core would read it.
 
     Parsed from the **original** files (read-only) so ``!include`` and
-    ``!secret`` resolve exactly as they do on the owner's machine; the copy in
-    the temp dir is for inspection. Without a ``configuration.yaml`` the two
-    YAML files are read directly, the way core's own default configuration
-    includes them. A file that does not parse is reported and skipped: the
-    rehearsal continues, because on the real machine that file stops the
-    restart anyway and its findings would come after the takeover.
+    ``!include_dir_*`` resolve exactly as they do on the owner's machine; the
+    copy in the temp dir is for inspection. ``!secret`` deliberately resolves
+    to the secret's **name**, never its value: the secrets argument is a
+    plain dict, so core's lookup falls back to the requested name (review
+    round 2, L6). That is harmless for the scan - C.5 matches service names,
+    entity ids and structure, not secret values - and keeps the backup's
+    secret values out of every parsed document and every printed finding.
+    Without a ``configuration.yaml`` the two YAML files are read directly,
+    the way core's own default configuration includes them. A file that does
+    not parse is reported and skipped: the rehearsal continues, because on
+    the real machine that file stops the restart anyway and its findings
+    would come after the takeover.
     """
     from homeassistant.util.yaml import load_yaml  # noqa: PLC0415
 
@@ -441,9 +514,12 @@ async def _run_flow(
     if result["type"] != "form" or result["step_id"] != "takeover_confirm":
         # never result!r: a flow step carries the legacy entry's title, whose
         # default is "PyLoxone (<host>)" - the real host (review L1)
+        # reason is a translation key, safe to print; an abort carries it and
+        # neither step_id nor errors, so without it the owner reads nothing
+        # actionable (review round 2, L5)
         print(
             f"the flow stopped before the confirm step: type={result['type']} "
-            f"step_id={result.get('step_id')} errors={result.get('errors')}"
+            f"step_id={result.get('step_id')} reason={result.get('reason')} errors={result.get('errors')}"
         )
         return None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
@@ -520,22 +596,48 @@ def _print_report(
     review = ir.async_get(hass).issues.get(("loxone_miniserver", f"takeover_review_{entry.entry_id}"))
     findings = str((review.translation_placeholders or {}).get("findings")) if review else "(none)"
     print(f"review findings:\n{findings}")
+    # every other repair the takeover raised, above all yaml_config_present:
+    # it is the answer to "does my configuration.yaml still carry legacy YAML"
+    # and printing only the review issue hid it (review round 2, M2)
+    own_issues = sorted(
+        (
+            issue
+            for (domain, issue_id), issue in ir.async_get(hass).issues.items()
+            if domain == NEW_DOMAIN and issue_id != f"takeover_review_{entry.entry_id}"
+        ),
+        key=lambda issue: issue.issue_id,
+    )
+    print(f"other issues raised ({len(own_issues)}):")
+    for issue in own_issues:
+        safe_id = issue.issue_id.replace(entry.entry_id, _mask(entry.entry_id))
+        severity = issue.severity.value if issue.severity else "unknown"
+        print(f"  - {issue.domain}:{safe_id} ({severity})")
+    platforms = [c for c in ("camera", "image", "media_player") if c in hass.config.components]
+    print(f"platform components set up: {', '.join(platforms) if platforms else 'none'}")
     print(f"legacy host: {_mask_host(legacy_host)}  serial (masked): {_mask(fake_serial)}")
     print("nothing outside the temp directory was written; the copy above is the rehearsal result")
 
 
-#: The stored credential fields a kept temp copy is stripped of (AGENTS.md rule 2).
-CREDENTIAL_KEYS = ("password", "token")
+#: The stored credential fields a kept temp copy is stripped of, in every
+#: entry - not just the Miniserver ones (AGENTS.md rule 2, review round 2, L2).
+CREDENTIAL_KEYS = ("password", "token", "api_key", "apikey")
 
 
 def _scrub_credentials(config_dir: Path) -> None:
-    """Strip passwords and tokens from a ``--keep-temp`` copy, and say so.
+    """Strip credentials from a ``--keep-temp`` copy, and say so.
 
     The kept folder is meant to be shown around (issue reports!), and a raw
     ``core.config_entries`` carries the Miniserver credential and token of
-    every entry the backup held. The rehearsal already ran; the values have
-    no further use in the copy.
+    every entry the backup held - and a foreign integration's ``api_key``
+    too. ``secrets.yaml`` is copied only so ``!secret`` resolves while the
+    rehearsal parses the YAML; nothing reads it afterwards, so it is removed
+    from a kept copy. The rehearsal already ran; the values have no further
+    use in the copy.
     """
+    secrets = config_dir / "secrets.yaml"
+    secrets_removed = secrets.is_file()
+    with contextlib.suppress(OSError):
+        secrets.unlink()
     path = config_dir / ".storage" / "core.config_entries"
     try:
         document: dict[str, Any] = json.loads(path.read_text("utf-8"))
@@ -551,7 +653,8 @@ def _scrub_credentials(config_dir: Path) -> None:
         path.write_text(json.dumps(document), encoding="utf-8")
     except OSError:  # a copy core never wrote has nothing to scrub
         return
-    print(f"kept copy: {stripped} password/token field(s) removed from its core.config_entries")
+    extra = "; secrets.yaml removed" if secrets_removed else ""
+    print(f"kept copy: {stripped} credential field(s) removed from its core.config_entries{extra}")
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -559,45 +662,82 @@ async def _run(args: argparse.Namespace) -> int:
     from homeassistant.core import HomeAssistant  # noqa: PLC0415
 
     _install_loopback_guard()  # nothing may leave the loopback interface from here on
-    _refuse_live_input(args)  # and nothing runs at all against a live-looking input
+    _force_threaded_resolver()  # and aiohttp DNS goes through the guarded path (review round 2, M4)
+    # and nothing runs at all against a live-looking input; from here on the
+    # RESOLVED path is the only input path any code sees (review round 2, M1)
+    storage_dir = _refuse_live_input(args)
     logging.basicConfig(level=logging.CRITICAL)
     structure: dict[str, Any] = json.loads(args.structure_file.read_text("utf-8"))
-    entry_id, stored_serial, data = _read_legacy_entry(args.storage_dir, args.legacy_entry_id)
-    config_dir = _prepare_config_dir(args.storage_dir)
-    neutralised = _neutralise_other_entries(config_dir, entry_id)
-    if neutralised:
-        print(f"other loxone entries in the copy were disabled for this run: {[_mask(x) for x in neutralised]}")
-    snapshot = _legacy_snapshot(config_dir, entry_id)  # before core loads the copy: the denominator of "moved"
+    entry_id, stored_serial, data = _read_legacy_entry(storage_dir, args.legacy_entry_id)
+    config_dir = _prepare_config_dir(storage_dir)
+    hass: HomeAssistantish | None = None
+    # from the first copied byte on, the temp dir is owned by this finally:
+    # an early failure must not leave a temp copy with the backup's secrets (L3)
+    try:
+        neutralised = _neutralise_other_entries(config_dir, entry_id)
+        if neutralised:
+            print(f"other loxone entries in the copy were disabled for this run: {[_mask(x) for x in neutralised]}")
+        snapshot = _legacy_snapshot(config_dir, entry_id)  # before core loads the copy: the denominator of "moved"
 
-    ms_info: dict[str, Any] = structure.get("msInfo") or {}
-    fake_config = FakeMiniserverConfig(
-        structure=structure,
-        # the fake answers JN with this; the confirm step refuses another serial,
-        # so it must be the stored one when the structure export is older
-        serial=str(ms_info.get("serialNr") or stored_serial),
-        username=str(data.get("username") or "test"),
-        credential=str(data.get("password") or "test"),
-    )
-    async with run_fake_miniserver(fake_config) as fake:
-        url = urlparse(str(fake.url))
-        hass = HomeAssistant(str(config_dir))
-        hass.config.skip_pip = True
-        try:
-            await _boot(hass, args.storage_dir)
-            entry = await _run_flow(hass, entry_id, url.hostname, url.port, fake_config.credential)
-            if entry is None:
-                return 1
-            await hass.async_block_till_done()  # CREATE_ENTRY already scheduled the real setup
-            _print_report(hass, entry, fake_config.serial, data.get("host"), snapshot)
-        finally:
-            with contextlib.suppress(Exception):
-                await hass.async_stop()
-            if args.keep_temp:
-                _scrub_credentials(config_dir)
-                print(f"temp config dir kept: {config_dir}")
-            else:
-                await asyncio.to_thread(lambda: shutil.rmtree(config_dir, ignore_errors=True))
+        ms_info: dict[str, Any] = structure.get("msInfo") or {}
+        fake_config = FakeMiniserverConfig(
+            structure=structure,
+            # the fake answers JN with this; the confirm step refuses another serial,
+            # so it must be the stored one when the structure export is older
+            serial=str(ms_info.get("serialNr") or stored_serial),
+            username=str(data.get("username") or "test"),
+            credential=str(data.get("password") or "test"),
+        )
+        async with run_fake_miniserver(fake_config) as fake:
+            url = urlparse(str(fake.url))
+            hass = HomeAssistant(str(config_dir))
+            hass.config.skip_pip = True
+            try:
+                await _boot(hass, storage_dir)
+                entry = await _run_flow(hass, entry_id, url.hostname, url.port, fake_config.credential)
+                if entry is None:
+                    return 1
+                await hass.async_block_till_done()  # CREATE_ENTRY already scheduled the real setup
+                _print_report(hass, entry, fake_config.serial, data.get("host"), snapshot)
+            finally:
+                # force=True flushes the stores first: a kept copy that still shows
+                # the pre-takeover storage shows nothing worth keeping (review L4)
+                with contextlib.suppress(Exception):
+                    await hass.async_stop(force=True)
+    finally:
+        if args.keep_temp:
+            _scrub_credentials(config_dir)
+            print(f"temp config dir kept: {config_dir}")
+        else:
+            await asyncio.to_thread(lambda: shutil.rmtree(config_dir, ignore_errors=True))
     return 0
+
+
+def _free_loopback_port() -> int:
+    """One port nothing listens on right now, on loopback only."""
+    import socket  # noqa: PLC0415
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+async def _setup_loopback_http(hass: HomeAssistantish) -> None:
+    """Set up core's ``http`` bound to ``127.0.0.1`` on a free port (review round 2, M5).
+
+    The taken-over entry forwards ``camera``, ``image`` and ``media_player``,
+    and those components require ``http``. Left on its defaults ``http`` binds
+    ``0.0.0.0:8123``, the loopback guard refuses the bind and the three
+    platforms silently fail - with logging at CRITICAL the owner would see a
+    rehearsal that quietly differs from the real takeover. Bound to loopback
+    they set up exactly as in the real takeover, and nothing listens off the
+    machine: no ``network`` config, no mDNS, ``0.0.0.0`` stays refused.
+    """
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    conf = {"http": {"server_host": ["127.0.0.1"], "server_port": _free_loopback_port()}}
+    if not await async_setup_component(hass, "http", conf):
+        print("scanner: http did not set up - camera/image/media_player findings are missing from the review")
 
 
 async def _boot(hass: HomeAssistantish, storage_dir: Path) -> None:
@@ -610,6 +750,7 @@ async def _boot(hass: HomeAssistantish, storage_dir: Path) -> None:
     stored config entries, restore state; ``core:bootstrap.py``).
     """
     from aiohttp.resolver import ThreadedResolver  # noqa: PLC0415
+    from homeassistant import auth as ha_auth  # noqa: PLC0415
     from homeassistant import bootstrap, loader  # noqa: PLC0415
     from homeassistant.config_entries import ConfigEntries  # noqa: PLC0415
     from homeassistant.helpers import aiohttp_client  # noqa: PLC0415
@@ -619,15 +760,20 @@ async def _boot(hass: HomeAssistantish, storage_dir: Path) -> None:
     # Core's own resolver is an mDNS responder that binds *:5353 and would
     # answer queries off the loopback interface. The rehearsal resolves nothing
     # by name (the fake is an IP), so hand core the plain threaded resolver:
-    # no mDNS, no DNS, and the flow's connection test still works. The
-    # network/http/zeroconf integrations are never loaded, so nothing binds
-    # 0.0.0.0:8123 or 5353 either.
+    # no mDNS, no DNS, and the flow's connection test still works.
     # the annotation asks for core's mDNS wrapper; the connector only ever uses
     # the aiohttp resolver protocol (loop/lookup/close), which ThreadedResolver is
     hass.data[aiohttp_client.DATA_RESOLVER] = cast("aiohttp_client.HassAsyncDNSResolver", ThreadedResolver())
     if not await bootstrap.async_load_base_functionality(hass):
         msg = "core did not load the copied storage - is it a readable .storage directory?"
         raise SystemExit(msg)
+    # auth after the registries (its store reads the device registry;
+    # core_config.py:379 builds it in the same phase of a real boot) and
+    # http after auth (http:auth.py async_setup_auth creates its system user
+    # on it) - both before the flow, so the taken-over entry's platforms find
+    # http set up exactly as in the real takeover (review round 2, M5)
+    hass.auth = await ha_auth.auth_manager_from_config(hass, [{"type": "homeassistant"}], [])
+    await _setup_loopback_http(hass)
     await _setup_scanner_inputs(hass, storage_dir)
     await hass.async_block_till_done()
 
@@ -639,11 +785,19 @@ async def _setup_scanner_inputs(hass: HomeAssistantish, storage_dir: Path) -> No
     findings line could only ever say none. These two components use no
     network: the loopback guard stays satisfied. A component that refuses to
     set up is said out loud - findings from it would otherwise be silently
-    missing.
+    missing. ``homeassistant: packages:`` is merged first with core's own
+    merge, the way ``async_process_ha_config`` does it before any component
+    sees the config, so packaged automations are scanned too (review round 2,
+    M3).
     """
+    from homeassistant import config as conf_util  # noqa: PLC0415
     from homeassistant.setup import async_setup_component  # noqa: PLC0415
 
     conf = _automation_script_config(storage_dir)
+    core = conf.get("homeassistant")
+    packages = core.get("packages") if isinstance(core, dict) else None
+    if packages:
+        conf = await conf_util.merge_packages_config(hass, conf, packages)
     for component in ("automation", "script"):
         if not await async_setup_component(hass, component, conf):
             print(f"scanner: {component} did not set up - its findings are missing from the review")

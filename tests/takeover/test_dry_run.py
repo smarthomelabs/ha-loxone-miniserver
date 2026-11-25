@@ -22,6 +22,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -36,6 +37,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "takeover_dry_run.py"
 FIXTURE_STORAGE = REPO / "tests" / "fixtures" / "takeover" / "legacy_v5"
+SMARTMACHEREI = REPO / "tests" / "fixtures" / "takeover" / "smartmacherei"
 STRUCTURE = REPO / "tests" / "fixtures" / "LoxAPP3.json"
 
 
@@ -54,14 +56,20 @@ def _age(path: Path) -> None:
     os.utime(path, (old, old))
 
 
-def _run_script(storage_dir: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+def _run_script(
+    storage_dir: Path,
+    *extra: str,
+    env: dict[str, str] | None = None,
+    structure: Path = STRUCTURE,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--storage-dir", str(storage_dir), "--structure-file", str(STRUCTURE), *extra],
+        [sys.executable, str(SCRIPT), "--storage-dir", str(storage_dir), "--structure-file", str(structure), *extra],
         capture_output=True,
         text=True,
         timeout=600,
         check=False,
         cwd=REPO,
+        env=env,
     )
 
 
@@ -274,19 +282,114 @@ async def test_refuses_symlinked_inputs(tmp_path: Path) -> None:
     assert "symlink" in result.stderr
 
 
-async def test_keep_temp_copy_holds_no_credentials(tmp_path: Path) -> None:
-    """A --keep-temp copy has password and token fields removed, and says so (review LOW)."""
+async def test_refuses_a_symlinked_storage_dir(tmp_path: Path) -> None:
+    """`.storage` itself symlinked into a directory with a held lock is a live install:
+    refused, not read (review round 2, M1 - the probe this test replaces ran to LOADED)."""
+    real = tmp_path / "real"
+    (real / ".storage").mkdir(parents=True)
+    for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
+        target = real / ".storage" / name
+        target.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        _age(target)
+    handle = (real / ".ha_run.lock").open("a+")
+    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    try:
+        link = tmp_path / ".storage"
+        link.symlink_to(real / ".storage")
+        result = await asyncio.to_thread(_run_script, link, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    finally:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        handle.close()
+    assert result.returncode != 0
+    assert "symlink" in result.stderr
+    assert "ConfigEntryState" not in result.stdout
+
+
+async def test_refuses_a_symlinked_document_beyond_the_known_ones(tmp_path: Path) -> None:
+    """A link at any file of the storage dir, not just the three core names, is refused."""
     storage_dir = _plain_storage_copy(tmp_path)
-    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--keep-temp")
+    outside = tmp_path.parent / "the-original-live-area-registry"
+    outside.write_text('{"data": {}}', "utf-8")
+    (storage_dir / "core.area_registry").symlink_to(outside)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--allow-recent")
+    assert result.returncode != 0
+    assert "symlink" in result.stderr
+
+
+async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
+    """A --keep-temp copy survives with no credential anywhere and shows the finished
+    takeover: foreign ``api_key`` fields and ``secrets.yaml`` removed, stores flushed,
+    the kept dir inside ``tmp_path`` so the test cleans up after itself (review L2/L4/L10)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    document = json.loads((storage_dir / "core.config_entries").read_text("utf-8"))
+    stamp: str = document["data"]["entries"][0]["created_at"]
+    document["data"]["entries"].append(
+        {
+            "created_at": stamp,
+            "data": {"api_key": "abc123", "host": "bridge.invalid"},
+            "disabled_by": None,
+            "discovery_keys": {},
+            "domain": "dry_run_foreign",
+            "entry_id": "foreign-1",
+            "minor_version": 1,
+            "modified_at": stamp,
+            "options": {"password": "op"},
+            "pref_disable_new_entities": False,
+            "pref_disable_polling": False,
+            "source": "user",
+            "subentries": [],
+            "title": "Foreign",
+            "unique_id": None,
+            "version": 1,
+        }
+    )
+    rewritten = storage_dir / "core.config_entries"
+    rewritten.write_text(json.dumps(document), "utf-8")
+    _age(rewritten)
+    (tmp_path / "secrets.yaml").write_text("dry_run_secret: test\n", "utf-8")
+    _age(tmp_path / "secrets.yaml")
+    env = {**os.environ, "TMPDIR": str(tmp_path)}  # the kept dir lands under tmp_path
+    result = await asyncio.to_thread(
+        _run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5", "--keep-temp", env=env
+    )
     assert result.returncode == 0, result.stderr[-2000:]
-    assert "password/token field(s) removed" in result.stdout
-    kept = next(line.split("temp config dir kept: ", 1)[1] for line in result.stdout.splitlines() if "kept: " in line)
-    entries = json.loads((Path(kept) / ".storage" / "core.config_entries").read_text("utf-8"))["data"]["entries"]
+    assert "credential field(s) removed" in result.stdout
+    assert "secrets.yaml removed" in result.stdout
+    kept_line = next(line for line in result.stdout.splitlines() if "temp config dir kept: " in line)
+    kept = Path(kept_line.split("temp config dir kept: ", 1)[1])
+    assert kept.is_relative_to(tmp_path), "the kept copy escaped TMPDIR - the test could not clean it up"
+    assert not (kept / "secrets.yaml").exists()
+    entries = json.loads((kept / ".storage" / "core.config_entries").read_text("utf-8"))["data"]["entries"]
     assert entries, "the kept copy lost the storage it is there to show"
     for entry in entries:
         for section in ("data", "options"):
-            assert "password" not in entry.get(section, {}), entry["entry_id"]
-            assert "token" not in entry.get(section, {}), entry["entry_id"]
+            stored = entry.get(section) or {}
+            for secret_key in ("password", "token", "api_key", "apikey"):
+                assert secret_key not in stored, (entry["entry_id"], section, secret_key)
+    # the kept copy must show what the rehearsal DID, not what the backup held (L4)
+    assert "loxone_miniserver" in {entry["domain"] for entry in entries}, "the taken-over entry is missing"
+    legacy = next(entry for entry in entries if entry["entry_id"] == "legacy-v5")
+    assert legacy["disabled_by"], "the legacy entry is still enabled in the kept copy"
+    registry = json.loads((kept / ".storage" / "core.entity_registry").read_text("utf-8"))["data"]["entities"]
+    new_id = next(entry["entry_id"] for entry in entries if entry["domain"] == "loxone_miniserver")
+    assert any(item["config_entry_id"] == new_id for item in registry), "no moved entity landed on the new entry"
+
+
+async def test_early_failure_leaves_no_temp_copy(tmp_path: Path) -> None:
+    """A crash after the copy must not leave the backup's secrets in $TMPDIR (review L3)."""
+    storage_dir = tmp_path / ".storage"
+    storage_dir.mkdir()
+    for name in ("core.config_entries", "core.device_registry"):
+        target = storage_dir / name
+        target.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+        _age(target)
+    (storage_dir / "core.entity_registry").write_text('{"data": {}}', "utf-8")  # no entities key
+    _age(storage_dir / "core.entity_registry")
+    env = {**os.environ, "TMPDIR": str(tmp_path)}
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", env=env)
+    assert result.returncode != 0
+    leaks = [entry.name for entry in os.scandir(tmp_path) if entry.name.startswith("loxone-dry-run-")]
+    assert leaks == [], f"temp copy survived the failure: {leaks}"
 
 
 def _storage_copy_with_second_entry(tmp_path: Path, listen_port: int) -> Path:
@@ -351,29 +454,28 @@ async def test_dry_run_never_dials_a_second_entry(tmp_path: Path, loopback_liste
 
 
 def _storage_copy_with_user_config(tmp_path: Path) -> Path:
-    """The fixture storage plus a legacy YAML automation, script and platform sensor."""
+    """The fixture storage plus real legacy YAML: a ``platform: loxone`` sensor, an
+    ``!include``-based automation and script. No seeded registry record - the
+    findings must come from the YAML itself (review round 2, M2)."""
     storage_dir = tmp_path / ".storage"
     storage_dir.mkdir()
     for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
         target = storage_dir / name
         target.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
         _age(target)
-    registry = json.loads((storage_dir / "core.entity_registry").read_text("utf-8"))
-    leftover = dict(registry["data"]["entities"][0])
-    leftover.update(
-        {
-            "id": "y0001",
-            "config_entry_id": None,
-            "device_id": None,
-            "entity_id": "sensor.legacy_yaml_temperature",
-            "platform": "loxone",
-            "unique_id": "yaml-legacy-1",
-        }
+    (tmp_path / "configuration.yaml").write_text(
+        "sensor:\n"
+        "  - platform: loxone\n"
+        "    name: rehearsal\n"
+        "automation: !include automations.yaml\n"
+        "script: !include scripts.yaml\n"
+        "homeassistant:\n"
+        "  external_url: !secret rehearsal_url\n",
+        "utf-8",
     )
-    registry["data"]["entities"].append(leftover)
-    rewritten = storage_dir / "core.entity_registry"
-    rewritten.write_text(json.dumps(registry), "utf-8")
-    _age(rewritten)
+    _age(tmp_path / "configuration.yaml")
+    (tmp_path / "secrets.yaml").write_text("rehearsal_url: http://home.invalid\n", "utf-8")
+    _age(tmp_path / "secrets.yaml")
     (tmp_path / "automations.yaml").write_text(
         "- id: rehearsal-probe\n"
         "  alias: Legacy lighting\n"
@@ -401,43 +503,112 @@ def _storage_copy_with_user_config(tmp_path: Path) -> Path:
 
 
 async def test_dry_run_prints_the_real_findings(tmp_path: Path) -> None:
-    """A backup with legacy YAML configs prints those findings, not `none` (review H2)."""
+    """A backup whose YAML uses ``!include``/``!secret`` prints the automation, script
+    and ``yaml_config_present`` findings - not `none` (review H2, round-2 M2)."""
     storage_dir = _storage_copy_with_user_config(tmp_path)
     result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
     assert result.returncode == 0, result.stderr[-2000:]
-    findings = result.stdout.split("review findings:", 1)[1].split("\nlegacy host", 1)[0]
+    findings = result.stdout.split("review findings:", 1)[1].split("\nother issues raised", 1)[0]
     assert "loxone.set_value" in findings, findings
     assert "loxone.refresh_token" in findings, findings
-    assert "sensor.legacy_yaml_temperature" in findings, findings
+    other = result.stdout.split("other issues raised", 1)[1].split("\nplatform components", 1)[0]
+    assert "yaml_config_present" in other, other
+
+
+async def test_dry_run_scans_packaged_automations(tmp_path: Path) -> None:
+    """An automation in ``homeassistant: packages:`` is scanned like any other (round-2 M3)."""
+    storage_dir = _storage_copy_with_user_config(tmp_path)
+    packages = tmp_path / "packages"
+    packages.mkdir()
+    (packages / "legacy.yaml").write_text(
+        "automation:\n"
+        "  - id: packaged-probe\n"
+        "    alias: Packaged legacy\n"
+        "    triggers:\n"
+        "      - trigger: time\n"
+        '        at: "22:00"\n'
+        "    actions:\n"
+        "      - action: loxone.event_websocket_command\n"
+        "        target:\n"
+        "          device_id: abc\n",
+        "utf-8",
+    )
+    _age(packages / "legacy.yaml")
+    config = tmp_path / "configuration.yaml"
+    config.write_text(
+        config.read_text("utf-8").replace(
+            "  external_url: !secret rehearsal_url\n",
+            "  external_url: !secret rehearsal_url\n  packages: !include_dir_named packages\n",
+        ),
+        "utf-8",
+    )
+    _age(config)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    findings = result.stdout.split("review findings:", 1)[1].split("\nother issues raised", 1)[0]
+    assert "loxone.event_websocket_command" in findings, findings
+    assert "Packaged legacy" in findings, findings
+
+
+async def test_dry_run_loads_the_http_dependent_platforms(tmp_path: Path) -> None:
+    """camera/image/media_player set up in the rehearsal, as in a real takeover (round-2 M5)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    line = next(line for line in result.stdout.splitlines() if line.startswith("platform components set up:"))
+    for component in ("camera", "image", "media_player"):
+        assert component in line, line
+
+
+async def test_abort_before_confirm_prints_the_reason(tmp_path: Path) -> None:
+    """An abort carries only `reason`; the owner must see it, not `step_id=None` (round-2 L5)."""
+    storage_dir = tmp_path / ".storage"
+    shutil.copytree(SMARTMACHEREI, storage_dir)
+    for document in storage_dir.iterdir():
+        _age(document)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy")
+    assert result.returncode != 0
+    assert "reason=smartmacherei_not_supported" in result.stdout, result.stdout[-1500:]
 
 
 def test_loopback_guard_refuses_everything_off_loopback() -> None:
-    """The audit guard raises on a LAN connect and a DNS lookup; loopback still works."""
+    """The audit guard raises on every way out of the machine and names no address;
+    loopback keeps working on every API, `sendto` and `sendmsg` included (round-2 M4/L7)."""
     code = (
-        "import importlib.util, json, socket, sys\n"
+        "import importlib.util, json, socket, struct, sys\n"
         "spec = importlib.util.spec_from_file_location('tdr', sys.argv[1])\n"
         "mod = importlib.util.module_from_spec(spec)\n"
         "spec.loader.exec_module(mod)\n"
         "mod._install_loopback_guard()\n"
+        "mod._force_threaded_resolver()\n"
         "out = {}\n"
-        "try:\n"
-        "    socket.create_connection(('198.51.100.7', 80), timeout=2)\n"  # TEST-NET-2: unroutable by design
-        "    out['connect'] = 'allowed'\n"
-        "except OSError as err:\n"
-        "    out['connect'] = f'refused: {err}'\n"
-        "try:\n"
-        "    socket.getaddrinfo('miniserver.home.arpa', 80)\n"
-        "    out['dns'] = 'allowed'\n"
-        "except OSError as err:\n"
-        "    out['dns'] = f'refused: {err}'\n"
-        "try:\n"
-        "    socket.socket().bind(('0.0.0.0', 0))\n"
-        "    out['bind'] = 'allowed'\n"
-        "except OSError as err:\n"
-        "    out['bind'] = f'refused: {err}'\n"
+        "def probe(name, fn):\n"
+        "    try:\n"
+        "        fn()\n"
+        "        out[name] = 'allowed'\n"
+        "    except OSError as err:\n"
+        "        out[name] = f'refused: {err}'\n"
+        # TEST-NET-2: unroutable by design
+        "probe('connect', lambda: socket.create_connection(('198.51.100.7', 80), timeout=2))\n"
+        "probe('dns', lambda: socket.getaddrinfo('miniserver.home.arpa', 80))\n"
+        "probe('bind', lambda: socket.socket().bind(('0.0.0.0', 0)))\n"
+        "probe('byname', lambda: socket.gethostbyname('miniserver.home.arpa'))\n"
+        "probe('byname_ex', lambda: socket.gethostbyname_ex('miniserver.home.arpa'))\n"
+        "probe('byname_lb', lambda: socket.gethostbyname('127.0.0.1'))\n"
+        "probe('nameinfo', lambda: socket.getnameinfo(('192.0.2.1', 80), 0))\n"
+        "probe('nameinfo_lb', lambda: socket.getnameinfo(('127.0.0.1', 9), 0))\n"
+        "udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+        "probe('sendto', lambda: udp.sendto(b'x', ('192.0.2.1', 9)))\n"
+        "probe('sendto_lb', lambda: udp.sendto(b'x', ('127.0.0.1', 9)))\n"
+        "pkt = [(socket.IPPROTO_IP, socket.IP_TTL, struct.pack('B', 2))]\n"
+        "probe('sendmsg', lambda: udp.sendmsg([b'x'], pkt, 0, ('192.0.2.1', 9)))\n"
+        "probe('sendmsg_lb', lambda: udp.sendmsg([b'x'], pkt, 0, ('127.0.0.1', 9)))\n"
         "srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen()\n"
         "cli = socket.create_connection(srv.getsockname(), timeout=2)\n"
         "out['loopback'] = 'allowed'\n"
+        "import aiohttp.connector, aiohttp.resolver\n"
+        "cd, rd = aiohttp.connector.DefaultResolver, aiohttp.resolver.DefaultResolver\n"
+        "out['resolver'] = f'{cd.__name__}:{rd.__name__}'\n"
         "print(json.dumps(out))\n"
     )
     result = subprocess.run(
@@ -449,7 +620,21 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
     )
     assert result.returncode == 0, result.stderr[-2000:]
     out = json.loads(result.stdout)
-    assert out["connect"].startswith("refused"), out
-    assert out["dns"].startswith("refused"), out
-    assert out["bind"].startswith("refused"), out
-    assert out["loopback"] == "allowed", out
+    for key in (
+        "connect",
+        "dns",
+        "bind",
+        "byname",
+        "byname_ex",
+        "nameinfo",
+        "sendto",
+        "sendmsg",
+    ):
+        assert out[key].startswith("refused"), out[key]
+    for key in ("byname_lb", "nameinfo_lb", "sendto_lb", "sendmsg_lb", "loopback"):
+        assert out[key] == "allowed", out[key]
+    # the refusals name nothing: no host, no address (review L7)
+    joined = " ".join(out.values())
+    for leak in ("miniserver.home.arpa", "192.0.2.1", "198.51.100.7"):
+        assert leak not in joined, leak
+    assert out["resolver"] == "ThreadedResolver:ThreadedResolver", out["resolver"]
