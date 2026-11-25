@@ -414,13 +414,21 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         inside a reconfigure flow [D core, ``config_entries.py``, 2026.11.0
         ``:3656-3660``]. This step ends in an abort: the replacement either
         finished (``replaced``) or the new serial turned out to be claimed
-        after all; a validation refusal shows this form again.
+        while the page stood - re-checked before the login, so an aborted
+        confirm issues no token; a validation refusal shows this form again.
         """
         data = self._reconfigure_candidate
         if data is None:  # pragma: no cover - the step is only shown with a candidate set
             raise AbortFlow(ALREADY_CONFIGURED)  # nothing to replace: end the flow without touching anything
         entry = self._get_reconfigure_entry()
         self._replace_confirmed = True
+        # The page can sit open while the new box gets claimed by a flow of
+        # its own (discovery card, user add). Re-check the probed serial
+        # **before** spending a login on it (WP-C.4b review r1, finding L5):
+        # a claimed serial aborts here, no token issued at all, so the
+        # create's claim backstop never runs either.
+        if self._entry_with_serial(self._replacement_serial) is not None:
+            return self.async_abort(reason=ALREADY_CONFIGURED)
         errors: dict[str, str] = {}
         validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
         if validated is None:

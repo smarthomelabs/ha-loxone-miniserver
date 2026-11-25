@@ -135,8 +135,10 @@ valid for weeks on a box the owner did not adopt), and the nested create
 claims with a source that wins over the new box's own pending discovery card
 (finding N5a — right after a hardware swap that card is usually standing, and
 the confirmed replacement is the deliberate act for that box; creating the
-entry ends the card). The create's serial claim stays the backstop for a
-serial claimed while the confirm page stands. The confirm step re-validates
+entry ends the card). The confirm re-checks the serial before its login —
+a box claimed while the page stood aborts `already_configured` with **no**
+token issued (WP-C.4b review r1, finding L5) — and the create's serial claim
+stays the backstop for the moment between that check and the create. The confirm step re-validates
 (identity before login, one fresh token — D7), and the create carries
 title, options and — owner decision on WP-C.4b review finding N4, which
 overturned the round-1 wording fix — the owner's config subentries verbatim,

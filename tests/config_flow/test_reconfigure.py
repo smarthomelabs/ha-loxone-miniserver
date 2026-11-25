@@ -273,12 +273,14 @@ async def test_reconfigure_replacement_aborts_when_the_serial_is_claimed_while_t
     loxone_fake_config_factory: FakeConfigFactory,
     loxone_entry_factory: EntryFactory,
 ) -> None:
-    """The backstop stays: a serial free at the check can be claimed before the click.
+    """L5: a serial free at the first check, claimed while the page stands, aborts before login.
 
     The page sits open while the owner walks to the distribution board - and
     meanwhile the new box can be added through its own discovery card. The
-    nested create's claim is what ends the replacement then
-    (``already_configured``, both entries as they were).
+    confirm re-checks the probed serial **before** its login (WP-C.4b review
+    r1, finding L5): the replacement ends ``already_configured``, both entries
+    as they were, and the box the owner did not adopt earned no token - the
+    create's claim backstop never gets to run.
     """
     other = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
     entry = loxone_entry_factory(loxone_harness)
@@ -294,6 +296,7 @@ async def test_reconfigure_replacement_aborts_when_the_serial_is_claimed_while_t
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+    assert other.fake.issued_tokens == ()  # the abort precedes the confirm's login: no token left behind
     assert hass.config_entries.async_get_entry(entry.entry_id) is entry  # both entries untouched
     assert hass.config_entries.async_get_entry(competing.entry_id) is competing
 

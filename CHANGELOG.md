@@ -839,9 +839,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
    reconfigure. A replacement
    no longer dead-ends on the new box's own discovery card - the confirmed
    replacement wins over it and the card ends - and it aborts before the
-   confirmation screen when the new serial belongs to another entry, so an
+   confirmation screen when the new serial belongs to another entry, and
+   submitting that screen re-checks the serial before its login, so an
    aborted replacement never leaves a token valid for weeks behind on the
-   new box.
+   new box - not even when the box was only claimed while the page stood.
 
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even
