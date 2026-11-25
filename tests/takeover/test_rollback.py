@@ -775,6 +775,86 @@ async def test_re_enabling_the_entry_without_the_snapshot_stays_blocked(  # noqa
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_foreign_domain_record_sharing_a_snapshot_unique_id_does_not_hold_the_gate(  # noqa: PLR0913 - the fixture set of one two-entry boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """H1's gate compares the domain too (review r2, finding L3).
+
+    A merged rollback stopped before its step-6 record clear, plus one
+    record the kept entry legitimately keeps: another domain carrying a
+    legacy unique id - the domain-change shape of ``storage-layout.md``
+    §3a, e.g. the ``text`` an old ``TextInput`` sensor is served as. It is
+    not a snapshot record, so it must not hold the gate shut for ever:
+    enabling the kept entry ends the rollback cleanup. On the domain-blind
+    match the predicate stays False and the entry blocks instead.
+    """
+    await boot(legacy_storage)
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    retarget(hass, legacy, loxone_harness)
+    own = loxone_entry_factory(loxone_harness)  # the owner's own entry on the same Miniserver
+    await setup_integration(hass, own)
+    result = await to_select(hass, LEGACY_ID)
+    result = await configure(hass, result["flow_id"], {})
+    assert result["reason"] == "takeover_merged"
+    await hass.async_block_till_done()
+    snapshot = await async_load_snapshot(hass, LEGACY_ID)
+    assert snapshot is not None
+
+    real_update = hass.config_entries.async_update_entry
+    ate = {"n": 0}
+    _cut_reason = "the power cut ate step 6"
+
+    def cut(*args: Any, **kwargs: Any) -> bool:
+        data = kwargs.get("data")
+        if isinstance(data, dict) and TAKEOVER_DATA_KEY not in data and ate["n"] == 0:
+            # only the merged branch's record clear - _set_phase's writes carry the record
+            ate["n"] += 1
+            raise RuntimeError(_cut_reason)
+        return real_update(*args, **kwargs)
+
+    monkeypatch.setattr(hass.config_entries, "async_update_entry", cut)
+    with pytest.raises(RuntimeError, match=_cut_reason):
+        await async_rollback(hass, own, snapshot)
+    monkeypatch.undo()
+    await hass.async_block_till_done()
+
+    foreign = next(
+        stored
+        for stored in snapshot[SNAPSHOT_KEY_ENTITIES]
+        if isinstance(stored.get("unique_id"), str) and str(stored.get("entity_id", "")).split(".", 1)[0] != "text"
+    )
+    er.async_get(hass).async_get_or_create(
+        "text",
+        DOMAIN,
+        str(foreign["unique_id"]),
+        config_entry=own,
+        suggested_object_id="probe foreign record",
+    )  # the §3a domain-change shape: this entry's record, the snapshot's unique id
+
+    await hass.config_entries.async_set_disabled_by(own.entry_id, None)  # the owner's only way back
+    await hass.async_block_till_done()
+
+    kept = hass.config_entries.async_get_entry(own.entry_id)
+    assert kept is not None
+    assert kept.state is ConfigEntryState.LOADED  # the gate did not hold: the cleanup ran
+    assert TAKEOVER_DATA_KEY not in kept.data  # the record cleared despite the foreign-domain match
+    assert (DOMAIN, f"takeover_blocked_{own.entry_id}") not in ir.async_get(hass).issues
+    legacy_after = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy_after is not None
+    assert legacy_after.state is ConfigEntryState.LOADED
+    await _assert_restored(hass, snapshot)
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_re_enabling_a_merged_entry_after_a_stop_finishes_its_rollback_cleanup(  # noqa: PLR0913 - the fixture set of one two-entry boot test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,

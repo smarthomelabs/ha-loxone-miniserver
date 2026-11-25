@@ -447,10 +447,11 @@ async def async_rollback_moves_back_complete(hass: HomeAssistant, entry: LoxoneC
     links, unrecoverably - or strand a merged rollback without its anchor.
     The snapshot is the authority: its records are exactly what steps 3 and 4
     move back, resolved the way :func:`_move_entity_back` resolves them (by
-    registry id, unique id as the fallback). No snapshot, or any record still
-    under this entry, answers *False* and setup blocks instead of touching
-    anything. Records this entry gained **after** the takeover are not the
-    snapshot's and never block: step 6 removes them on purpose.
+    registry id, unique id **within the snapshot's domain** as the fallback).
+    No snapshot, or any record still under this entry, answers *False* and
+    setup blocks instead of touching anything. Records this entry gained
+    **after** the takeover are not the snapshot's and never block: step 6
+    removes them on purpose.
     """
     record = _takeover_record(entry)
     old_id = str(record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID, "")) if record else ""
@@ -459,10 +460,20 @@ async def async_rollback_moves_back_complete(hass: HomeAssistant, entry: LoxoneC
         return False
     stored_entities = snapshot.get(SNAPSHOT_KEY_ENTITIES, ())
     entity_ids = {stored.get("id") for stored in stored_entities}
-    unique_ids = {stored.get("unique_id") for stored in stored_entities}
+    # (domain, unique id), exactly the key _move_entity_back falls back to:
+    # a record of another domain that merely shares a legacy unique id - the
+    # domain-change row of storage-layout.md §3a is exactly that shape - is
+    # not a snapshot record and must not hold the gate shut for ever
+    # (WP-C.4b review r2, finding L3).
+    unique_keys: set[tuple[str, str]] = set()
+    for stored in stored_entities:
+        uid = stored.get("unique_id")
+        snapshot_eid = stored.get("entity_id")
+        if isinstance(uid, str) and isinstance(snapshot_eid, str) and "." in snapshot_eid:
+            unique_keys.add((snapshot_eid.split(".", 1)[0], uid))
     ent_reg = er.async_get(hass)
     if any(
-        item.id in entity_ids or (item.unique_id is not None and item.unique_id in unique_ids)
+        item.id in entity_ids or (item.unique_id is not None and (item.domain, item.unique_id) in unique_keys)
         for item in er.async_entries_for_config_entry(ent_reg, entry.entry_id)
     ):
         return False
