@@ -1238,3 +1238,28 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `component.loxone_miniserver.config.abort.not_implemented`. Bootstrap tests hold
   all three shapes: manifest key order, the strings shape mirrored from hassfest's
   `translations.py`, and the abort key resolving through `async_get_translations`.
+
+### Fixed
+
+- The health pass degrades cleanly on a Miniserver that refuses the read
+  (WP-H.1, `LC-L.1-1`). An older box — the live case was a Gen 1 on firmware
+  17.3.11.10 — refuses the system-information read (`/jdev/sys/info`) to the
+  integration user's app token: an LL Code 403 inside an HTTP 200, while the
+  same user with a password reads it just fine, so it is the token's rights
+  refusing, not a wrong password. Such a box logged a failed health read on
+  every pass and left the health sensors *unknown*. Now it says so once, where
+  you can act on it: the sensors built on that read show *unavailable*, one
+  repair issue names that this user's app token lacks the right to read the
+  system information and that nothing else is affected, and the integration
+  stops asking until the next reconnect — no reauthentication is started, and
+  the Message Center, the firmware facts, the system status and the
+  diagnostics keep working. Grant that right to the user in Loxone Config (or
+  add a user that has it and reauthenticate), reload the entry, and the repair
+  clears and the sensors report the counters again.
+- Diagnostics redact the serial in every spelling (WP-H.1, live finding
+  2026-11-25). A Message Center entry uuid can end in the serial as the
+  device spells it inside the uuid (`…-ffff<serial>`), and when the case
+  inside the uuid differs from the case the entry itself uses, the old
+  replacement missed it and the download leaked the serial. The one walk now
+  rewrites the serial in every string of the payload — keys and values, any
+  case — so no spelling of it ever ships.
