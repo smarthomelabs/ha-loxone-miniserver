@@ -128,8 +128,8 @@ cut between the removal and the create leaves the house with **neither**
 entry; adding the Miniserver again restores the entity ids and
 customisations from core's deleted lists (kept 30 days,
 `ORPHANED_ENTITY_KEEP_SECONDS`/`ORPHANED_DEVICE_KEEP_SECONDS`), title and
-options re-entered — accepted by the owner once documented (round-2 answer
-to the requested ordering questions). The create runs as a nested `replace`
+options re-entered — judged acceptable by review round 2 and documented
+here (the round-2 answer was the reviewer's, not an owner decision). The create runs as a nested `replace`
 flow (core forbids `async_create_entry` in a reconfigure flow [D core,
 `config_entries.py`, 2026.11.0 `:3656-3660`]).
 Before any of this the serial is checked with no login at all: another
