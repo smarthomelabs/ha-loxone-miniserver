@@ -476,6 +476,60 @@ async def test_reconfigure_replacement_carries_the_area_bookkeeping(  # noqa: PL
     await flush_registry_cleanup(hass)
 
 
+async def test_reconfigure_replacement_applies_a_pending_room_change_on_the_next_reload(  # noqa: PLR0913 - the fixture set of one real-setup test
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """L2 (probe P19): the carry is a state snapshot, not an applied move - the pending change lands on reload.
+
+    The record says the device is machine-placed in "Old Room" while the
+    Loxone room is somewhere else. Right after the replacement the carried
+    placement still stands (the new setup's first area pass found no record
+    and moved nothing - devices came back carrying an area, which reads as
+    owner-placed with an empty record); the reload lets §1.4 run with the
+    carried record and the room wins again.
+    """
+    same_project = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry)
+    dev_reg = dr.async_get(hass)
+    device = dev_reg.async_get_device_by_identifier((DOMAIN, UUID_DIMMER1), config_entry_id=entry.entry_id)
+    assert device is not None
+    old_room = ar.async_get(hass).async_create("Old Room").id
+    dev_reg.async_update_device(device.id, area_id=old_room)
+    record = {"applied": {device.id: old_room}}
+    await Store[dict[str, Any]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_save(record)
+
+    result = dict(await entry.start_reconfigure_flow(hass))
+    result = await submit(hass, result["flow_id"], _connection(same_project))
+    assert result["step_id"] == "replaced_confirm"
+    result = await submit(hass, result["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["reason"] == "replaced"
+    new = hass.config_entries.async_entries(DOMAIN)[0]
+
+    carried = dev_reg.async_get(device.id)
+    assert carried is not None
+    assert carried.area_id == old_room  # the pending change has NOT applied yet
+    stored = await Store[dict[str, Any]](hass, AREA_STORE_VERSION, area_store_key(new.entry_id)).async_load()
+    assert stored is not None  # the record rode over unchanged
+    assert stored["applied"][device.id] == old_room
+
+    await hass.config_entries.async_reload(new.entry_id)  # the next pass runs with the carried record
+    after = dev_reg.async_get(device.id)
+    assert after is not None
+    assert after.area_id is not None
+    assert after.area_id != old_room  # the Loxone room is the truth again
+    updated = await Store[dict[str, Any]](hass, AREA_STORE_VERSION, area_store_key(new.entry_id)).async_load()
+    assert updated is not None
+    assert updated["applied"][device.id] == after.area_id  # and is booked as applied
+    await flush_registry_cleanup(hass)
+
+
 async def test_reconfigure_replacement_carries_the_value_links(  # noqa: PLR0913 - the fixture set of one real-setup test
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,

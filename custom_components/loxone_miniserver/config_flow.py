@@ -541,10 +541,17 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         the record stays valid; without the copy the new entry starts empty
         and every restored area reads as owner-placed - the devices keep
         their area but stop following Loxone room changes (probe P15). Runs
-        after the create, so the new entry's id exists; the setup's own area
-        pass ran before it, found no record and moved nothing (a device whose
-        area no record vouches for is owner-placed), so nothing races this
-        write. No-op on every other create path.
+        after the create, so the new entry's id exists. No ordering against
+        the new setup's own area pass is claimed or needed: core schedules
+        the created entry's setup without awaiting it before this hook, but
+        that pass persists its record only when it moved a device, and with
+        every device back carrying an area an empty record reads as
+        owner-placed everywhere - nothing moves, nothing is saved (WP-C.4b
+        review r1, finding L2, probe P19). A room change that waited through
+        the replacement therefore applies from the next structure-change or
+        reload pass, as
+        ``test_reconfigure_replacement_applies_a_pending_room_change_on_the_next_reload``
+        pins. No-op on every other create path.
         """
         if self._carried_areas is None:
             return

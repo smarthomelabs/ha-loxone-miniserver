@@ -117,7 +117,11 @@ new setup plan its entities while the old entry still held every uuid of the
 same project: each control hitting the duplicate guard, being skipped, and
 posting a card naming an entry about to be gone (finding M1, probe P7).
 `async_step_replace` therefore claims the serial, reads the old entry's area
-bookkeeping (it is carried to the new entry id — finding N3), removes the old
+bookkeeping (it is carried to the new entry id — finding N3; a room change
+pending at replacement time applies from the next structure-change or reload
+pass, which is the observable contract the round-1 finding L2 asked to pin —
+no ordering against the new setup's area pass is claimed: that pass persists
+its record only when it moved a device, and it moves none), removes the old
 entry, and only then creates. `async_on_create_entry` stays as an idempotent
 safety net that asks the registry. The order accepts a tiny window: a power
 cut between the removal and the create leaves the house with **neither**
