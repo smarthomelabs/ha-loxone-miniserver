@@ -279,7 +279,9 @@ async def test_refuses_symlinked_inputs(tmp_path: Path) -> None:
     (storage_dir / "core.config_entries").symlink_to(target)
     result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--allow-recent")
     assert result.returncode != 0
-    assert "symlink" in result.stderr
+    # not just "symlink": the test's own tmp_path carries the word, so the
+    # assert must name the refusal, not the path
+    assert "is a symlink - a link points at the original file" in result.stderr
 
 
 async def test_refuses_a_symlinked_storage_dir(tmp_path: Path) -> None:
@@ -301,7 +303,8 @@ async def test_refuses_a_symlinked_storage_dir(tmp_path: Path) -> None:
         fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         handle.close()
     assert result.returncode != 0
-    assert "symlink" in result.stderr
+    # not just "symlink": this test's own tmp_path carries the word
+    assert "is a symlink - a link points at the original, live files" in result.stderr
     assert "ConfigEntryState" not in result.stdout
 
 
@@ -313,7 +316,7 @@ async def test_refuses_a_symlinked_document_beyond_the_known_ones(tmp_path: Path
     (storage_dir / "core.area_registry").symlink_to(outside)
     result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--allow-recent")
     assert result.returncode != 0
-    assert "symlink" in result.stderr
+    assert "is a symlink - a link points at the original file" in result.stderr
 
 
 async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
