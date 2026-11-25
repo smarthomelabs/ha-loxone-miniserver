@@ -1071,6 +1071,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   now raises `yaml_config_present` too: each package is a configuration
   document of its own and its domain blocks are scanned the same way, in the
   real takeover and in the dry run alike.
+- The dry-run rehearsal deletes its half-built temp copy on a copy failure
+  (WP-C.7 review r3, R3-L2, developer-facing). An unreadable file under
+  `packages/` used to abort the script before its cleanup took ownership of
+  the temp directory, leaving a copy holding the backup's secrets in `$TMPDIR`;
+  the copy now runs inside its own guard and removes the directory again.
 - The dry-run rehearsal hardened after its second review (WP-C.7,
   developer-facing). It refuses a symlinked `.storage` and runs every check on
   the resolved path, closes the guard's DNS and send holes (`gethostbyname*`,

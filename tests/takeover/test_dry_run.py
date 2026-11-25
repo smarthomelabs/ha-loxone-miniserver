@@ -395,6 +395,24 @@ async def test_early_failure_leaves_no_temp_copy(tmp_path: Path) -> None:
     assert leaks == [], f"temp copy survived the failure: {leaks}"
 
 
+async def test_failure_inside_the_copy_leaves_no_temp_copy(tmp_path: Path) -> None:
+    """An unreadable file under ``packages/`` must not leave the half-built copy behind:
+    ``_prepare_config_dir`` runs before the run's cleanup try (review round 3, R3-L2)."""
+    if os.geteuid() == 0:
+        pytest.skip("chmod 0 does not refuse a read to root")
+    storage_dir = _plain_storage_copy(tmp_path)
+    (tmp_path / "secrets.yaml").write_text("dry_run_secret: test\n", "utf-8")
+    packages = tmp_path / "packages"
+    packages.mkdir()
+    (packages / "locked.yaml").write_text("sensor:\n  - platform: other\n", "utf-8")
+    os.chmod(packages / "locked.yaml", 0)
+    env = {**os.environ, "TMPDIR": str(tmp_path)}
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", env=env)
+    assert result.returncode != 0
+    leaks = [entry.name for entry in os.scandir(tmp_path) if entry.name.startswith("loxone-dry-run-")]
+    assert leaks == [], f"unscrubbed temp copy survived the early failure: {leaks}"
+
+
 def _storage_copy_with_second_entry(tmp_path: Path, listen_port: int) -> Path:
     """The fixture storage plus an enabled ``loxone_miniserver`` entry dialing the listener."""
     storage_dir = tmp_path / ".storage"

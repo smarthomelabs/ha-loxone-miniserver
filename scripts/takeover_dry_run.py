@@ -421,28 +421,40 @@ def _copy_included_yaml(source_dir: Path, config_dir: Path) -> None:
 
 
 def _prepare_config_dir(storage_dir: Path) -> Path:
-    """Copy the storage documents, the YAML config files and this checkout's integration into a fresh config dir."""
+    """Copy the storage documents, the YAML config files and this checkout's integration into a fresh config dir.
+
+    A failure anywhere in the copy removes the half-built directory again:
+    it already holds the backup's secrets, and the caller's cleanup only
+    takes ownership of the directory once this function returns (WP-C.7
+    review round 3, finding R3-L2: an unreadable file under ``packages/``
+    left an unscrubbed temp copy in ``$TMPDIR``).
+    """
     resolved = storage_dir.resolve()
     config_dir = Path(tempfile.mkdtemp(prefix="loxone-dry-run-"))
     if resolved == config_dir.resolve():  # defensive: never operate in place
+        shutil.rmtree(config_dir, ignore_errors=True)
         msg = "the storage directory is the temp directory - refusing"
         raise SystemExit(msg)
-    (config_dir / ".storage").mkdir()
-    for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS, *CONTEXT_STORAGE_KEYS):
-        source = _optional_document(resolved, key)
-        if source is not None:
-            shutil.copy(source, config_dir / ".storage" / key)  # core reads the suffix-less name
-    for name in USER_CONFIG_FILES:
-        source = resolved.parent / name
-        if source.is_file():
-            shutil.copy(source, config_dir / name)
-    for dir_name in ("blueprints", "packages"):
-        source = resolved.parent / dir_name
-        if source.is_dir():
-            shutil.copytree(source, config_dir / dir_name)
-    _copy_included_yaml(resolved.parent, config_dir)
-    (config_dir / "custom_components").mkdir()
-    shutil.copytree(REPO_INTEGRATION, config_dir / "custom_components" / "loxone_miniserver")
+    try:
+        (config_dir / ".storage").mkdir()
+        for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS, *CONTEXT_STORAGE_KEYS):
+            source = _optional_document(resolved, key)
+            if source is not None:
+                shutil.copy(source, config_dir / ".storage" / key)  # core reads the suffix-less name
+        for name in USER_CONFIG_FILES:
+            source = resolved.parent / name
+            if source.is_file():
+                shutil.copy(source, config_dir / name)
+        for dir_name in ("blueprints", "packages"):
+            source = resolved.parent / dir_name
+            if source.is_dir():
+                shutil.copytree(source, config_dir / dir_name)
+        _copy_included_yaml(resolved.parent, config_dir)
+        (config_dir / "custom_components").mkdir()
+        shutil.copytree(REPO_INTEGRATION, config_dir / "custom_components" / "loxone_miniserver")
+    except BaseException:
+        shutil.rmtree(config_dir, ignore_errors=True)
+        raise
     return config_dir
 
 
