@@ -62,8 +62,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import errno
 import json
 import logging
+import re
 import shutil
 import sys
 import tempfile
@@ -140,13 +142,13 @@ def _install_loopback_guard() -> None:
             host = args[0]
             if not _is_loopback_host(host):
                 msg = f"takeover dry run: DNS lookup of {_mask_host(host)} refused (loopback only)"
-                raise OSError(msg)
+                raise OSError(errno.EACCES, msg)  # errno set: aiohttp prints strerror, not [None]
             return
         if event == "socket.getnameinfo":
             address = args[0]
             if isinstance(address, tuple) and not _is_loopback_host(address[0]):
                 msg = f"takeover dry run: {event} for {_mask_host(address[0])} refused (loopback only)"
-                raise OSError(msg)
+                raise OSError(errno.EACCES, msg)
             return
         address = args[1]  # (sock, address) for connect, bind, sendto and sendmsg
         if not isinstance(address, tuple):  # AF_UNIX, or sendto on a connected socket
@@ -157,7 +159,7 @@ def _install_loopback_guard() -> None:
         if event != "socket.bind" and _is_loopback_host(host):
             return
         msg = f"takeover dry run: {event} to {_mask_host(host)} refused (loopback only)"
-        raise OSError(msg)
+        raise OSError(errno.EACCES, msg)
 
     sys.addaudithook(_guard)
 
@@ -421,28 +423,40 @@ def _copy_included_yaml(source_dir: Path, config_dir: Path) -> None:
 
 
 def _prepare_config_dir(storage_dir: Path) -> Path:
-    """Copy the storage documents, the YAML config files and this checkout's integration into a fresh config dir."""
+    """Copy the storage documents, the YAML config files and this checkout's integration into a fresh config dir.
+
+    A failure anywhere in the copy removes the half-built directory again:
+    it already holds the backup's secrets, and the caller's cleanup only
+    takes ownership of the directory once this function returns (WP-C.7
+    review round 3, finding R3-L2: an unreadable file under ``packages/``
+    left an unscrubbed temp copy in ``$TMPDIR``).
+    """
     resolved = storage_dir.resolve()
     config_dir = Path(tempfile.mkdtemp(prefix="loxone-dry-run-"))
     if resolved == config_dir.resolve():  # defensive: never operate in place
+        shutil.rmtree(config_dir, ignore_errors=True)
         msg = "the storage directory is the temp directory - refusing"
         raise SystemExit(msg)
-    (config_dir / ".storage").mkdir()
-    for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS, *CONTEXT_STORAGE_KEYS):
-        source = _optional_document(resolved, key)
-        if source is not None:
-            shutil.copy(source, config_dir / ".storage" / key)  # core reads the suffix-less name
-    for name in USER_CONFIG_FILES:
-        source = resolved.parent / name
-        if source.is_file():
-            shutil.copy(source, config_dir / name)
-    for dir_name in ("blueprints", "packages"):
-        source = resolved.parent / dir_name
-        if source.is_dir():
-            shutil.copytree(source, config_dir / dir_name)
-    _copy_included_yaml(resolved.parent, config_dir)
-    (config_dir / "custom_components").mkdir()
-    shutil.copytree(REPO_INTEGRATION, config_dir / "custom_components" / "loxone_miniserver")
+    try:
+        (config_dir / ".storage").mkdir()
+        for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS, *CONTEXT_STORAGE_KEYS):
+            source = _optional_document(resolved, key)
+            if source is not None:
+                shutil.copy(source, config_dir / ".storage" / key)  # core reads the suffix-less name
+        for name in USER_CONFIG_FILES:
+            source = resolved.parent / name
+            if source.is_file():
+                shutil.copy(source, config_dir / name)
+        for dir_name in ("blueprints", "packages"):
+            source = resolved.parent / dir_name
+            if source.is_dir():
+                shutil.copytree(source, config_dir / dir_name)
+        _copy_included_yaml(resolved.parent, config_dir)
+        (config_dir / "custom_components").mkdir()
+        shutil.copytree(REPO_INTEGRATION, config_dir / "custom_components" / "loxone_miniserver")
+    except BaseException:
+        shutil.rmtree(config_dir, ignore_errors=True)
+        raise
     return config_dir
 
 
@@ -641,43 +655,88 @@ def _print_report(
     print("nothing outside the temp directory was written; the copy above is the rehearsal result")
 
 
-#: The stored credential fields a kept temp copy is stripped of, in every
-#: entry - not just the Miniserver ones (AGENTS.md rule 2, review round 2, L2).
-CREDENTIAL_KEYS = ("password", "token", "api_key", "apikey")
+#: The words that mark a credential in a storage field name. Four fixed key
+#: names missed the shapes real documents hold - ``access_token``,
+#: ``refresh_token``, ``client_secret``, a PIN, a nested ``password``
+#: (WP-C.7 review round 3, finding R3-L3) - so names are split into words
+#: (``_``/``-``/camelCase) and any credential word marks the field. Whole words,
+#: not substrings: ``spin`` or ``pinned`` is no PIN (WP-C.11 review, C11-L1).
+CREDENTIAL_WORDS = frozenset(
+    {"pass", "passwd", "password", "token", "secret", "key", "apikey", "pin", "webhook", "credential", "credentials"}
+)
+#: Field names that hold a credential word but are structure Home Assistant
+#: needs to load the copy: every storage document's ``key``, the entity
+#: registry's ``translation_key`` (read without a fallback), ``discovery_keys``
+#: (WP-C.11 review, C11-L1).
+STRUCTURAL_NAMES = frozenset({"key", "translation_key", "discovery_keys"})
+
+
+def _name_words(name: str) -> list[str]:
+    """Split a field name into lowercase words on ``_``, ``-``, ``.`` and camelCase."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
+    return [word for word in re.split(r"[_\-.\s]+", spaced.lower()) if word]
+
+
+def _is_credential_name(name: str) -> bool:
+    """Whether a storage field name marks a credential (never a structural name)."""
+    return name not in STRUCTURAL_NAMES and any(word in CREDENTIAL_WORDS for word in _name_words(name))
+
+
+def _scrub_node(node: Any) -> int:
+    """Remove every credential-named field below *node*, in place; return the count."""
+    if isinstance(node, dict):
+        found = [name for name in node if isinstance(name, str) and _is_credential_name(name)]
+        for name in found:
+            node.pop(name)
+        return len(found) + sum(_scrub_node(value) for value in node.values())
+    if isinstance(node, list):
+        return sum(_scrub_node(item) for item in node)
+    return 0
 
 
 def _scrub_credentials(config_dir: Path) -> None:
-    """Strip credentials from a ``--keep-temp`` copy, and say so.
+    """Strip credentials from a ``--keep-temp`` copy, and say what it does not cover.
 
-    The kept folder is meant to be shown around (issue reports!), and a raw
-    ``core.config_entries`` carries the Miniserver credential and token of
-    every entry the backup held - and a foreign integration's ``api_key``
-    too. ``secrets.yaml`` is copied only so ``!secret`` resolves while the
-    rehearsal parses the YAML; nothing reads it afterwards, so it is removed
-    from a kept copy. The rehearsal already ran; the values have no further
-    use in the copy.
+    The kept folder is meant to be shown around (issue reports!), and the
+    storage documents carry the Miniserver credential and token of every
+    entry the backup held - a foreign ``api_key`` or ``access_token`` too.
+    Every JSON document under ``.storage`` is walked recursively and every
+    field whose name holds one of :data:`CREDENTIAL_WORDS` as a whole word
+    is removed (structural names excepted). Every ``secrets.yaml`` was copied only so
+    ``!secret`` resolves while the rehearsal parses the YAML; nothing reads
+    it afterwards, so it is removed as well. The rehearsal already ran; the
+    values have no further use in the copy. What no scrub touches is the
+    YAML the owner wrote: ``configuration.yaml`` and the included files are
+    kept verbatim, so an inline password there survives - the printed note
+    says so instead of promising more (finding R3-L3).
     """
-    secrets = config_dir / "secrets.yaml"
-    secrets_removed = secrets.is_file()
-    with contextlib.suppress(OSError):
-        secrets.unlink()
-    path = config_dir / ".storage" / "core.config_entries"
-    try:
-        document: dict[str, Any] = json.loads(path.read_text("utf-8"))
-        stripped = 0
-        for entry in document["data"]["entries"]:
-            for section in ("data", "options"):
-                stored = entry.get(section)
-                if isinstance(stored, dict) and stored:
-                    found = [key for key in CREDENTIAL_KEYS if key in stored]
-                    for key in found:
-                        stored.pop(key)
-                    stripped += len(found)
-        path.write_text(json.dumps(document), encoding="utf-8")
-    except OSError:  # a copy core never wrote has nothing to scrub
-        return
+    # Every secrets.yaml, not only the top one: HA reads them from subfolders
+    # too (packages/secrets.yaml) - WP-C.11 review, C11-L2.
+    secrets_removed = False
+    for secrets in sorted(config_dir.rglob("secrets.yaml")):
+        if "custom_components" in secrets.relative_to(config_dir).parts:
+            continue
+        with contextlib.suppress(OSError):
+            secrets.unlink()
+            secrets_removed = True
+    storage = config_dir / ".storage"
+    stripped = 0
+    documents = 0
+    for document_path in sorted(storage.glob("*")) if storage.is_dir() else []:
+        try:
+            parsed: Any = json.loads(document_path.read_text("utf-8"))
+        except OSError, ValueError:  # not a JSON document: its bytes hold no JSON fields to pop
+            continue
+        documents += 1
+        stripped += _scrub_node(parsed)
+        with contextlib.suppress(OSError):
+            document_path.write_text(json.dumps(parsed), encoding="utf-8")
     extra = "; secrets.yaml removed" if secrets_removed else ""
-    print(f"kept copy: {stripped} credential field(s) removed from its core.config_entries{extra}")
+    print(f"kept copy: {stripped} credential field(s) removed from its {documents} storage documents{extra}")
+    print(
+        "kept copy: the copied YAML (configuration.yaml and the files it includes) is"
+        " NOT scrubbed - check it for inline credentials before sharing"
+    )
 
 
 async def _run(args: argparse.Namespace) -> int:

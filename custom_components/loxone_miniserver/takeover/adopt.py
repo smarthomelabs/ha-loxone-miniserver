@@ -503,11 +503,23 @@ _HaTagsSafeLoader.add_multi_constructor("!", lambda *_a: None)
 
 
 def _yaml_loxone_blocks(document: Any) -> bool:
-    """Whether a parsed mapping holds a ``platform: loxone`` entry in any domain block."""
-    return any(
+    """Whether a parsed mapping holds a ``platform: loxone`` entry in any domain block.
+
+    A package under ``homeassistant: packages:`` is a configuration document
+    of its own - core merges its domain blocks into the main one - so its
+    blocks are scanned the same way (WP-C.7 review round 3, finding R3-L1:
+    a block there was never found, in the real takeover or the dry run).
+    """
+    if any(
         isinstance(blocks, list)
         and any(isinstance(part, dict) and part.get("platform") == LEGACY_DOMAIN for part in blocks)
         for blocks in document.values()
+    ):
+        return True
+    homeassistant = document.get("homeassistant")
+    packages = homeassistant.get("packages") if isinstance(homeassistant, dict) else None
+    return isinstance(packages, dict) and any(
+        isinstance(package, dict) and _yaml_loxone_blocks(package) for package in packages.values()
     )
 
 
@@ -716,9 +728,6 @@ def _conflicting_unique_ids(ent_reg: er.EntityRegistry, entry: LoxoneConfigEntry
 async def _async_interrupted_rollback_recovery(
     hass: HomeAssistant, entry: LoxoneConfigEntry, record: Mapping[str, Any]
 ) -> AdoptionResult | None:
-    # Not a rollback stop: the ordinary enabled-again rule below decides.
-    if record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_ROLLBACK:
-        return None
     """Finish a restart-interrupted rollback, or return ``None`` when finishing is not safe.
 
     The owner enabled this entry again in phase ``rollback`` while the legacy
@@ -737,6 +746,9 @@ async def _async_interrupted_rollback_recovery(
     its forward recovery (finding M3). Local import: ``rollback`` pulls this
     module in at import time; the ring breaks here, as elsewhere in C.
     """
+    # Not a rollback stop: the ordinary enabled-again rule below decides.
+    if record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_ROLLBACK:
+        return None
     from .rollback import (  # noqa: PLC0415 - adopt <-> rollback ring
         async_finish_interrupted_rollback,
         async_rollback_moves_back_complete,

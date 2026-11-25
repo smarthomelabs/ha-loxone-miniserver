@@ -319,6 +319,15 @@ async def test_refuses_a_symlinked_document_beyond_the_known_ones(tmp_path: Path
     assert "is a symlink - a link points at the original file" in result.stderr
 
 
+def _files_containing(root: Path, marker: str) -> list[str]:
+    """Relative paths of the files under *root* whose text contains *marker* (sync: ASYNC240)."""
+    return [
+        str(path.relative_to(root))
+        for path in root.rglob("*")
+        if path.is_file() and marker in path.read_text("utf-8", errors="ignore")
+    ]
+
+
 async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     """A --keep-temp copy survives with no credential anywhere and shows the finished
     takeover: foreign ``api_key`` fields and ``secrets.yaml`` removed, stores flushed,
@@ -329,14 +338,21 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     document["data"]["entries"].append(
         {
             "created_at": stamp,
-            "data": {"api_key": "abc123", "host": "bridge.invalid"},
+            "data": {
+                "api_key": "abc123",
+                "host": "bridge.invalid",
+                "access_token": "tok.access",
+                "refresh_token": "tok.refresh",
+                "client_secret": "sec.client",
+                "db": {"password": "nested.pw", "username": "u"},
+            },
             "disabled_by": None,
             "discovery_keys": {},
             "domain": "dry_run_foreign",
             "entry_id": "foreign-1",
             "minor_version": 1,
             "modified_at": stamp,
-            "options": {"password": "op"},
+            "options": {"password": "op", "pin": "pin.1234"},
             "pref_disable_new_entities": False,
             "pref_disable_polling": False,
             "source": "user",
@@ -351,6 +367,9 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     _age(rewritten)
     (tmp_path / "secrets.yaml").write_text("dry_run_secret: test\n", "utf-8")
     _age(tmp_path / "secrets.yaml")
+    (tmp_path / "packages").mkdir()
+    (tmp_path / "packages" / "secrets.yaml").write_text("package_secret: pkg.secret.value\n", "utf-8")
+    _age(tmp_path / "packages" / "secrets.yaml")
     env = {**os.environ, "TMPDIR": str(tmp_path)}  # the kept dir lands under tmp_path
     result = await asyncio.to_thread(
         _run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5", "--keep-temp", env=env
@@ -362,6 +381,8 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     kept = Path(kept_line.split("temp config dir kept: ", 1)[1])
     assert kept.is_relative_to(tmp_path), "the kept copy escaped TMPDIR - the test could not clean it up"
     assert not (kept / "secrets.yaml").exists()
+    assert not (kept / "packages" / "secrets.yaml").exists()  # WP-C.11 review C11-L2
+    assert _files_containing(kept, "pkg.secret.value") == []
     entries = json.loads((kept / ".storage" / "core.config_entries").read_text("utf-8"))["data"]["entries"]
     assert entries, "the kept copy lost the storage it is there to show"
     for entry in entries:
@@ -376,6 +397,17 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     registry = json.loads((kept / ".storage" / "core.entity_registry").read_text("utf-8"))["data"]["entities"]
     new_id = next(entry["entry_id"] for entry in entries if entry["domain"] == "loxone_miniserver")
     assert any(item["config_entry_id"] == new_id for item in registry), "no moved entity landed on the new entry"
+    # the round-3 shapes (R3-L3): tokens, secrets, PINs and nested passwords too
+    for marker in ("abc123", "tok.access", "tok.refresh", "sec.client", "nested.pw", "pin.1234"):
+        leaked = _files_containing(kept, marker)
+        assert leaked == [], f"{marker} survived the scrub in {leaked}"
+    # structure HA needs to load the copy survives the scrub (WP-C.11 review C11-L1)
+    for name in ("core.config_entries", "core.entity_registry"):
+        assert "key" in json.loads((kept / ".storage" / name).read_text("utf-8")), name
+    assert all("translation_key" in item for item in registry), "translation_key was scrubbed"
+    assert all("discovery_keys" in entry for entry in entries), "discovery_keys was scrubbed"
+    # the honest limit: the copied YAML is kept as the owner wrote it (R3-L3)
+    assert "NOT scrubbed" in result.stdout
 
 
 async def test_early_failure_leaves_no_temp_copy(tmp_path: Path) -> None:
@@ -393,6 +425,24 @@ async def test_early_failure_leaves_no_temp_copy(tmp_path: Path) -> None:
     assert result.returncode != 0
     leaks = [entry.name for entry in os.scandir(tmp_path) if entry.name.startswith("loxone-dry-run-")]
     assert leaks == [], f"temp copy survived the failure: {leaks}"
+
+
+async def test_failure_inside_the_copy_leaves_no_temp_copy(tmp_path: Path) -> None:
+    """An unreadable file under ``packages/`` must not leave the half-built copy behind:
+    ``_prepare_config_dir`` runs before the run's cleanup try (review round 3, R3-L2)."""
+    if os.geteuid() == 0:
+        pytest.skip("chmod 0 does not refuse a read to root")
+    storage_dir = _plain_storage_copy(tmp_path)
+    (tmp_path / "secrets.yaml").write_text("dry_run_secret: test\n", "utf-8")
+    packages = tmp_path / "packages"
+    packages.mkdir()
+    (packages / "locked.yaml").write_text("sensor:\n  - platform: other\n", "utf-8")
+    os.chmod(packages / "locked.yaml", 0)
+    env = {**os.environ, "TMPDIR": str(tmp_path)}
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", env=env)
+    assert result.returncode != 0
+    leaks = [entry.name for entry in os.scandir(tmp_path) if entry.name.startswith("loxone-dry-run-")]
+    assert leaks == [], f"unscrubbed temp copy survived the early failure: {leaks}"
 
 
 def _storage_copy_with_second_entry(tmp_path: Path, listen_port: int) -> Path:
@@ -558,6 +608,22 @@ async def test_dry_run_scans_packaged_automations(tmp_path: Path) -> None:
     assert "Packaged legacy" in findings, findings
 
 
+async def test_dry_run_raises_the_repair_for_a_packaged_platform_block(tmp_path: Path) -> None:
+    """A ``platform: loxone`` in ``homeassistant: packages:`` raises ``yaml_config_present``
+    in the rehearsal too, as it does in the real takeover (round 3, R3-L1)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    (tmp_path / "configuration.yaml").write_text("homeassistant:\n  packages: !include_dir_named packages\n", "utf-8")
+    _age(tmp_path / "configuration.yaml")
+    packages = tmp_path / "packages"
+    packages.mkdir()
+    (packages / "legacy.yaml").write_text("sensor:\n  - platform: loxone\n  - platform: other\n", "utf-8")
+    _age(packages / "legacy.yaml")
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    other = result.stdout.split("other issues raised", 1)[1].split("\nplatform components", 1)[0]
+    assert "yaml_config_present" in other, other
+
+
 async def test_dry_run_loads_the_http_dependent_platforms(tmp_path: Path) -> None:
     """camera/image/media_player set up in the rehearsal, as in a real takeover (round-2 M5)."""
     storage_dir = _plain_storage_copy(tmp_path)
@@ -614,9 +680,17 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
         "srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen()\n"
         "cli = socket.create_connection(srv.getsockname(), timeout=2)\n"
         "out['loopback'] = 'allowed'\n"
-        "import aiohttp.connector, aiohttp.resolver\n"
+        "import aiohttp, aiohttp.connector, aiohttp.resolver, asyncio\n"
         "cd, rd = aiohttp.connector.DefaultResolver, aiohttp.resolver.DefaultResolver\n"
         "out['resolver'] = f'{cd.__name__}:{rd.__name__}'\n"
+        "async def _aio():\n"
+        "    try:\n"
+        "        async with aiohttp.ClientSession() as s:\n"
+        "            await s.get('http://probe.invalid/')\n"
+        "        return 'allowed'\n"
+        "    except OSError as err:\n"
+        "        return f'refused: {err}'\n"
+        "out['aiohttp'] = asyncio.run(_aio())\n"
         "print(json.dumps(out))\n"
     )
     result = subprocess.run(
@@ -637,6 +711,7 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
         "nameinfo",
         "sendto",
         "sendmsg",
+        "aiohttp",
     ):
         assert out[key].startswith("refused"), out[key]
     for key in ("byname_lb", "nameinfo_lb", "sendto_lb", "sendmsg_lb", "loopback"):
@@ -645,6 +720,8 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
     joined = " ".join(out.values())
     for leak in ("miniserver.home.arpa", "192.0.2.1", "198.51.100.7"):
         assert leak not in joined, leak
+    # aiohttp surfaces the guard's own reason, not a bare [None] (round-3 L5)
+    assert "loopback only" in out["aiohttp"], out["aiohttp"]
     assert out["resolver"] == "ThreadedResolver:ThreadedResolver", out["resolver"]
 
 
