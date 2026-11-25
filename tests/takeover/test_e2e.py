@@ -67,6 +67,7 @@ Everything is synthetic (`AGENTS.md` rule 2); the fixtures are the contract
 from __future__ import annotations
 
 import dataclasses
+import json
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
@@ -94,6 +95,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.json import json_bytes
 from pytest_homeassistant.common import MockConfigEntry
 from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.helpers import wait_until
@@ -249,6 +251,14 @@ async def test_end_to_end_per_variant(
 ) -> None:
     """R8 §6 test 1: boot, flow, setup — every frozen field survives, and a second boot changes nothing."""
     await boot(legacy_storage)
+    ir.async_create_issue(  # the legacy repair the takeover must clean up (review L7: seed it, do not count an absence)
+        hass,
+        LEGACY_DOMAIN,
+        "auth_failed",
+        translation_key="auth_failed",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+    )
     registry = er.async_get(hass)
     stored = [
         item
@@ -300,6 +310,8 @@ async def test_end_to_end_per_variant(
     assert legacy is not None
     assert legacy.disabled_by is ConfigEntryDisabler.USER  # disabled, never removed (skill hard rule 5)
     assert legacy.state is ConfigEntryState.NOT_LOADED
+    # the seeded loxone/auth_failed issue is gone (services-and-events.md §4; the same drop
+    # test_adopt pins in isolation - here it rides the real flow)
     assert [key for key in ir.async_get(hass).issues if key[0] == LEGACY_DOMAIN] == []  # no legacy-domain repair
 
     assert dict(entry.options) == expectation.options  # exactly the carried-over table (§1)
@@ -314,8 +326,8 @@ async def test_end_to_end_per_variant(
 
     _assert_nothing_else_was_touched(hass, registry, expectation)
 
-    # --- and a second boot changes nothing (R8 §6 test 1)
-    await _assert_second_boot_changes_nothing(hass, entry, record, snapshot)
+    # --- and a reload plus the storage on disk change nothing (R8 §6 test 1, review L9)
+    await _assert_reload_and_saved_storage(hass, entry, record, snapshot)
 
 
 def _assert_nothing_else_was_touched(
@@ -336,13 +348,20 @@ def _assert_nothing_else_was_touched(
         assert second.disabled_by is None
 
 
-async def _assert_second_boot_changes_nothing(
+async def _assert_reload_and_saved_storage(
     hass: HomeAssistant,
     entry: ConfigEntry[Any],
     record: dict[str, Any],
     snapshot: Snapshot,
 ) -> None:
-    """Reload the finished entry: no registry field moves, no snapshot rewrite, no new issue."""
+    """Reload the finished entry, then read what a restart would read: the storage on disk.
+
+    A reload alone only proves the in-memory state — a takeover that never saved
+    its result passes it (review L9). After the reload the three stores are
+    flushed and compared with memory: the new entry with its `done` record, the
+    legacy entry disabled, and every moved entity under the id and unique id the
+    registry holds now.
+    """
     entities_before = _entity_fragments(hass)
     devices_before = _device_fragments(hass, entry.entry_id)
     adopted_at = record[TAKEOVER_KEY_ADOPTED_AT]
@@ -365,6 +384,38 @@ async def _assert_second_boot_changes_nothing(
     assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_ADOPTED_AT] == adopted_at
     assert await async_load_snapshot(hass, str(record[TAKEOVER_KEY_LEGACY_ENTRY_ID])) == snapshot  # never rewritten
     assert set(ir.async_get(hass).issues) == issues_before
+
+    # what a restart would read back (review L9): the stores' serialized payloads, written
+    # with core's own writer and parsed again. The test plugin keeps stores read-only, so no
+    # file appears in the config dir - writing these exact bytes is core's save_json, and
+    # scripts/takeover_dry_run.py plus its test boots a whole Home Assistant from such saved
+    # documents, takeover record and all.
+    ent_reg = er.async_get(hass)
+    # entries travel to the store as pre-serialized orjson fragments: dump the same bytes
+    # core dumps and parse them - that is what a restart reads back
+    stored_entries: list[dict[str, Any]] = json.loads(
+        json_bytes({"entries": hass.config_entries._data_to_save()["entries"]})  # noqa: SLF001 - payload is the point
+    )["entries"]
+    stored_new = next(item for item in stored_entries if item["entry_id"] == entry.entry_id)
+    assert stored_new["domain"] == DOMAIN
+    assert stored_new["data"][TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE
+    stored_legacy = next(
+        item for item in stored_entries if item["entry_id"] == str(record[TAKEOVER_KEY_LEGACY_ENTRY_ID])
+    )
+    assert stored_legacy["disabled_by"] == "user"  # disabled, saved disabled (R8 §2.3)
+    stored_entities: list[dict[str, Any]] = json.loads(
+        json_bytes({"entities": ent_reg._data_to_save()["entities"]})  # noqa: SLF001 - payload is the point
+    )["entities"]
+    on_disk = {
+        str(item["entity_id"]): (str(item["unique_id"]), item["config_entry_id"])
+        for item in stored_entities
+        if item["config_entry_id"] == entry.entry_id
+    }
+    in_memory = {
+        item.entity_id: (str(item.unique_id), entry.entry_id)
+        for item in er.async_entries_for_config_entry(ent_reg, entry.entry_id)
+    }
+    assert on_disk == in_memory  # nothing was moved only in memory
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
