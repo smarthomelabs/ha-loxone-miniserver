@@ -180,6 +180,8 @@ def test_a_device_without_an_area_is_never_seeded(hass: HomeAssistant) -> None:
         ("- platform: loxone\n", False),  # a top-level list is not a domain block
         (":not a yaml [\n", False),  # unreadable: Home Assistant shows the error, not a takeover repair
         ("", False),
+        ("homeassistant:\n  packages:\n    lox:\n      sensor:\n        - platform: loxone\n", True),
+        ("homeassistant:\n  packages:\n    lox:\n      sensor:\n        - platform: other\n", False),
     ],
 )
 async def test_the_yaml_scan_finds_legacy_platform_blocks_only(
@@ -233,4 +235,16 @@ async def test_the_yaml_scan_finds_the_block_behind_an_unusable_tag(
         "sensor:\n  - platform: loxone\nautomation: !include nowhere.yaml\nlogger:\n  http: !secret not_defined\n",
         encoding="utf-8",
     )
+    assert await _yaml_loxone_platform_present(hass) is True
+
+
+async def test_the_yaml_scan_finds_the_block_in_a_package(
+    hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``homeassistant: packages:`` is a whole config document per package: the block
+    behind ``!include_dir_named`` is found too (review round 3, R3-L1)."""
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    (tmp_path / "configuration.yaml").write_text("homeassistant:\n  packages: !include_dir_named packages\n", "utf-8")
+    (tmp_path / "packages").mkdir()
+    (tmp_path / "packages" / "lox.yaml").write_text("sensor:\n  - platform: loxone\n  - platform: other\n", "utf-8")
     assert await _yaml_loxone_platform_present(hass) is True

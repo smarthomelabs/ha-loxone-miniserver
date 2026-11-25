@@ -1065,6 +1065,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `configuration.yaml` now parses with Home Assistant's own YAML loader, so a
   file using `!include`, `!secret` or `!include_dir_*` — which is nearly every
   real one — is read instead of rejected.
+- The takeover YAML repair also sees packages (WP-C.7 review r3, R3-L1,
+  user-visible for packaged installs only). A `platform: loxone` block inside
+  `homeassistant: packages:` — including one behind `!include_dir_named` —
+  now raises `yaml_config_present` too: each package is a configuration
+  document of its own and its domain blocks are scanned the same way, in the
+  real takeover and in the dry run alike.
 - The dry-run rehearsal hardened after its second review (WP-C.7,
   developer-facing). It refuses a symlinked `.storage` and runs every check on
   the resolved path, closes the guard's DNS and send holes (`gethostbyname*`,

@@ -558,6 +558,22 @@ async def test_dry_run_scans_packaged_automations(tmp_path: Path) -> None:
     assert "Packaged legacy" in findings, findings
 
 
+async def test_dry_run_raises_the_repair_for_a_packaged_platform_block(tmp_path: Path) -> None:
+    """A ``platform: loxone`` in ``homeassistant: packages:`` raises ``yaml_config_present``
+    in the rehearsal too, as it does in the real takeover (round 3, R3-L1)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    (tmp_path / "configuration.yaml").write_text("homeassistant:\n  packages: !include_dir_named packages\n", "utf-8")
+    _age(tmp_path / "configuration.yaml")
+    packages = tmp_path / "packages"
+    packages.mkdir()
+    (packages / "legacy.yaml").write_text("sensor:\n  - platform: loxone\n  - platform: other\n", "utf-8")
+    _age(packages / "legacy.yaml")
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    other = result.stdout.split("other issues raised", 1)[1].split("\nplatform components", 1)[0]
+    assert "yaml_config_present" in other, other
+
+
 async def test_dry_run_loads_the_http_dependent_platforms(tmp_path: Path) -> None:
     """camera/image/media_player set up in the rehearsal, as in a real takeover (round-2 M5)."""
     storage_dir = _plain_storage_copy(tmp_path)
