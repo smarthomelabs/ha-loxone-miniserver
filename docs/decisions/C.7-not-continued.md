@@ -37,8 +37,8 @@ release-gate card's words, quoted under Q2 in `tests/parity/not_continued.yaml`
 | `…f12b` | `EnergyManager2` | state of charge is `Ssoc` (§2.3); no register |
 | `…f139` | `PowerUnit` | output is `outputPower` (§2.4); no register |
 | `…f13a` | `PowerUnit` | it meters nothing (§2.4) |
-| `…f148` | `Wallbox2` | a wallbox has exactly `actual` + `total` (§2.5) |
-| `…f149` | `Wallbox2` | a wallbox has exactly `actual` + `total` (§2.5) |
+| `…f148` | `Wallbox` (`f141`, per the owner decision below) | a wallbox has exactly `actual` + `total` (§2.5) |
+| `…f149` | `Wallbox` (`f141`, per the owner decision below) | a wallbox has exactly `actual` + `total` (§2.5) |
 
 A `Meter`'s own registers are **not** here: they keep their frozen ids, units
 and classes (`sensor.md` §2.6). Whether a real install still holds rows for
@@ -64,9 +64,9 @@ is not adopted"), which reads as if the record were left on the old entry. The
 owner decision is that the **move stands and the spec wording changes**: the
 proposed replacement sentences are recorded, owner-approved, in the WP-C.7 run
 report under "Review round 2" (the spec itself is the owner's to edit). §2.6
-also asks that each line carry "the register name and the control type": the
-review issue names the entity id, and the table above is the register-and-block
-naming it asks for.
+also asked that each line carry "the register name and the control type";
+under the owner decision above, that requirement goes with the replaced
+sentence. The table above stands regardless as the register-and-block naming.
 
 ## The two taken-over-only records (asserted in `test_mapping.py`)
 

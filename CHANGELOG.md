@@ -1022,7 +1022,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   the scanner's pattern list and the live-check ids in one agreement.
 - The takeover end-to-end release gate and its rehearsal script (WP-C.7,
   developer-facing). The whole migration chain — a frozen legacy boot, the
-  real flow, adoption, imported statistics, a second boot, rollback and
+  real flow, adoption, imported statistics, a registry reload with the stores'
+  saved payloads read back, rollback and
   re-takeover — now runs as one suite over every fixture variant and the
   frozen identity oracle, and `scripts/takeover_dry_run.py` rehearses a
   takeover against a **copy** of a real install's `.storage` before the
@@ -1030,6 +1031,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- The takeover YAML repair fires on real installs (WP-C.7, user-visible — but
+  only to say the old `platform: loxone` YAML is still there). The scan of
+  `configuration.yaml` now parses with Home Assistant's own YAML loader, so a
+  file using `!include`, `!secret` or `!include_dir_*` — which is nearly every
+  real one — is read instead of rejected.
+- The dry-run rehearsal hardened after its second review (WP-C.7,
+  developer-facing). It refuses a symlinked `.storage` and runs every check on
+  the resolved path, closes the guard's DNS and send holes (`gethostbyname*`,
+  `getnameinfo`, `sendmsg`, the `sendto` argument) and routes aiohttp's
+  lookups through the guarded resolver, merges `homeassistant: packages:` so
+  packaged automations are scanned, sets `http` up on loopback so
+  `camera`/`image`/`media_player` rehearse as in the real takeover, prints
+  every repair the takeover raised (above all `yaml_config_present`) and the
+  abort's reason, and a kept or crashed-before-done temp copy no longer
+  carries secrets.
 - The release gate pinned refusals and recovery (WP-B.30, developer-facing).
   Every setup and service refusal carries its translation key at the raise
   site — the AST rule watches raises that name an exception class, and the
