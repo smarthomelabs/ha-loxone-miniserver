@@ -456,7 +456,7 @@ async def test_dry_run_never_dials_a_second_entry(tmp_path: Path, loopback_liste
     assert "disabled for this run" in result.stdout
 
 
-def _storage_copy_with_user_config(tmp_path: Path) -> Path:
+def _storage_copy_with_user_config(tmp_path: Path, *, platform_in_include: bool = False) -> Path:
     """The fixture storage plus real legacy YAML: a ``platform: loxone`` sensor, an
     ``!include``-based automation and script. No seeded registry record - the
     findings must come from the YAML itself (review round 2, M2)."""
@@ -466,11 +466,16 @@ def _storage_copy_with_user_config(tmp_path: Path) -> Path:
         target = storage_dir / name
         target.write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
         _age(target)
+    sensor_block = (
+        "sensor: !include sensors.yaml\n"
+        if platform_in_include
+        else ("sensor:\n  - platform: loxone\n    name: rehearsal\n")
+    )
+    if platform_in_include:
+        (tmp_path / "sensors.yaml").write_text("- platform: loxone\n  name: rehearsal\n", "utf-8")
+        _age(tmp_path / "sensors.yaml")
     (tmp_path / "configuration.yaml").write_text(
-        "sensor:\n"
-        "  - platform: loxone\n"
-        "    name: rehearsal\n"
-        "automation: !include automations.yaml\n"
+        sensor_block + "automation: !include automations.yaml\n"
         "script: !include scripts.yaml\n"
         "homeassistant:\n"
         "  external_url: !secret rehearsal_url\n",
@@ -641,3 +646,30 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
     for leak in ("miniserver.home.arpa", "192.0.2.1", "198.51.100.7"):
         assert leak not in joined, leak
     assert out["resolver"] == "ThreadedResolver:ThreadedResolver", out["resolver"]
+
+
+async def test_dry_run_finds_the_legacy_platform_behind_an_include(tmp_path: Path) -> None:
+    """``sensor: !include sensors.yaml`` - the common layout - still raises
+    ``yaml_config_present`` in the rehearsal, as it does in the real takeover
+    (review round 3, R3-M1)."""
+    storage_dir = _storage_copy_with_user_config(tmp_path, platform_in_include=True)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    other = result.stdout.split("other issues raised", 1)[1].split("\nplatform components", 1)[0]
+    assert "yaml_config_present" in other, other
+
+
+def test_yaml_scan_survives_an_include_loop_and_a_non_utf8_file(tmp_path: Path) -> None:
+    """An include loop (RecursionError) or a file that is not UTF-8
+    (UnicodeDecodeError) reads as "not found", never fails the takeover
+    (review round 3, R3-M2)."""
+    from custom_components.loxone_miniserver.takeover.adopt import _scan_configuration_yaml
+
+    loop = tmp_path / "loop"
+    loop.mkdir()
+    (loop / "configuration.yaml").write_text("sensor: !include configuration.yaml\n", "utf-8")
+    latin = tmp_path / "latin"
+    latin.mkdir()
+    (latin / "configuration.yaml").write_bytes(b"sensor:\n  - platform: loxone\n    name: caf\xe9\n")
+    _scan_configuration_yaml(latin / "configuration.yaml")  # must not raise
+    _scan_configuration_yaml(loop / "configuration.yaml")  # must not raise

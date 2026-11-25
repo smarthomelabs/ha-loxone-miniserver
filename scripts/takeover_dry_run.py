@@ -398,6 +398,28 @@ CONTEXT_STORAGE_KEYS = (
 )
 
 
+def _copy_included_yaml(source_dir: Path, config_dir: Path) -> None:
+    """Copy every YAML the config can ``!include`` that the fixed list did not copy."""
+    # Every other YAML the config can !include (sensors.yaml, a groups/ folder,
+    # ...): without them the YAML scan of the copy misses a ``platform: loxone``
+    # block that the real takeover finds (WP-C.7 review round 3, R3-M1). Hidden
+    # folders, .storage, custom_components and deps are not config.
+    skip = {".storage", "custom_components", "deps", "tts", "www", "backups"}
+    own = config_dir.resolve()
+    for source in list(source_dir.rglob("*")):  # listed first: the copy may sit inside the input
+        if source.resolve().is_relative_to(own):
+            continue
+        relative = source.relative_to(source_dir)
+        if relative.parts[0] in skip or any(part.startswith(".") for part in relative.parts):
+            continue
+        if source.suffix not in {".yaml", ".yml"} or source.is_symlink() or not source.is_file():
+            continue
+        target = config_dir / relative
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(source, target)
+
+
 def _prepare_config_dir(storage_dir: Path) -> Path:
     """Copy the storage documents, the YAML config files and this checkout's integration into a fresh config dir."""
     resolved = storage_dir.resolve()
@@ -418,6 +440,7 @@ def _prepare_config_dir(storage_dir: Path) -> Path:
         source = resolved.parent / dir_name
         if source.is_dir():
             shutil.copytree(source, config_dir / dir_name)
+    _copy_included_yaml(resolved.parent, config_dir)
     (config_dir / "custom_components").mkdir()
     shutil.copytree(REPO_INTEGRATION, config_dir / "custom_components" / "loxone_miniserver")
     return config_dir
