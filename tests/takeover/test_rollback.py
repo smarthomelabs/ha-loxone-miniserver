@@ -727,6 +727,54 @@ async def test_re_enabling_the_entry_after_a_stop_at_step_five_finishes_the_roll
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_re_enabling_the_entry_without_the_snapshot_stays_blocked(  # noqa: PLR0913 - the fixture set of one boot test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """H1's no-snapshot arm (review r2, finding L1): a missing snapshot vouches for nothing.
+
+    The N2 cut above, except the pre-takeover snapshot document no longer
+    answers when the owner enables the entry. Only the snapshot can vouch
+    that the moves back ran to the end, so the gate must answer *False*
+    without it: the entry keeps its ``takeover_blocked`` and its rollback
+    anchor instead of having step 6 finished on an unvouched entry.
+    """
+    entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    real_remove = hass.config_entries.async_remove
+
+    async def cut(entry_id: str) -> dict[str, Any]:
+        if entry_id == entry.entry_id:
+            return {"require_restart": False}  # the power cut eats step 6
+        return await real_remove(entry_id)
+
+    monkeypatch.setattr(hass.config_entries, "async_remove", cut)
+    await async_rollback(hass, entry, snapshot)
+    monkeypatch.undo()
+    await hass.async_block_till_done()
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_ROLLBACK
+
+    await Store(hass=hass, version=SNAPSHOT_VERSION, key=snapshot_key(LEGACY_ID)).async_remove()
+    assert await async_load_snapshot(hass, LEGACY_ID) is None  # the premise: nothing vouches the moves
+
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, None)  # the owner enables it
+    await hass.async_block_till_done()
+
+    assert hass.config_entries.async_get_entry(entry.entry_id) is not None  # nothing removed
+    assert entry.state is ConfigEntryState.SETUP_ERROR  # takeover_blocked: no snapshot, no vouch
+    assert (DOMAIN, f"takeover_blocked_{entry.entry_id}") in ir.async_get(hass).issues
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_ROLLBACK  # the anchor stands
+    legacy = hass.config_entries.async_get_entry(LEGACY_ID)
+    assert legacy is not None
+    assert legacy.state is ConfigEntryState.LOADED  # the old entry keeps serving
+    await _assert_restored(hass, snapshot)  # nothing was deleted on the unvouched way through
+    await flush_registry_cleanup(hass)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_re_enabling_a_merged_entry_after_a_stop_finishes_its_rollback_cleanup(  # noqa: PLR0913 - the fixture set of one two-entry boot test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
