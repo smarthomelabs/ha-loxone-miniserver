@@ -148,12 +148,64 @@ async def test_script_never_writes_the_input(tmp_path: Path) -> None:
 
 
 async def test_script_prints_no_host_and_no_serial(tmp_path: Path) -> None:
-    """Console output carries masked tails only, never the stored host or serial."""
+    """Console output carries masked tails only, never the stored host or serial (review L1)."""
     storage_dir = _plain_storage_copy(tmp_path)
     result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
     assert result.returncode == 0, result.stderr[-2000:]
     assert "miniserver-one.invalid" not in result.stdout + result.stderr
+    assert "…alid" not in result.stdout  # not even the last characters of the host
     assert "504F94000001" not in result.stdout
+
+
+async def test_failure_path_prints_no_legacy_title(tmp_path: Path) -> None:
+    """A refused confirm prints type/step_id/errors only - never result!r with the title's host (L1)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    structure = json.loads(STRUCTURE.read_text("utf-8"))
+    structure["msInfo"]["serialNr"] = "504F94000099"  # the fake now answers another serial
+    mismatched = tmp_path / "other-LoxAPP3.json"
+    mismatched.write_text(json.dumps(structure), "utf-8")
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--storage-dir",
+            str(storage_dir),
+            "--structure-file",
+            str(mismatched),
+            "--i-made-a-copy",
+            "--legacy-entry-id",
+            "legacy-v5",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+        cwd=REPO,
+    )
+    assert result.returncode != 0  # the rehearsal ends in its refusal
+    combined = result.stdout + result.stderr
+    assert "miniserver-one.invalid" not in combined, combined[-2000:]
+    assert "PyLoxone (" not in combined, combined[-2000:]
+    assert ("stopped before the confirm step" in result.stdout) or ("did not create the entry" in result.stdout)
+
+
+async def test_moved_counts_are_the_snapshot(tmp_path: Path) -> None:
+    """'continued (moved)' counts against the pre-takeover snapshot, identically every run (L4)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    seeded = json.loads((storage_dir / "core.entity_registry").read_text("utf-8"))["data"]["entities"]
+    legacy_entities = sum(1 for item in seeded if item.get("config_entry_id") == "legacy-v5")
+    seen: list[str] = []
+    for _ in range(2):
+        result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+        assert result.returncode == 0, result.stderr[-2000:]
+        line = next(line for line in result.stdout.splitlines() if "entities continued (moved)" in line)
+        seen.append(line)
+    assert seen[0] == seen[1], seen
+    counts = seen[0].split("entities continued (moved): ", 1)[1]
+    moved, _, total = counts.partition(" of ")
+    assert int(total) == legacy_entities
+    assert int(moved) == legacy_entities, "every moved record must be back on the new entry"
 
 
 def test_refuses_the_container_paths() -> None:

@@ -42,9 +42,12 @@ the checks cannot recognise would rehearse on the real thing. If anything
 here surprises you, that result is the answer for the copy, and the copy is
 what you fix before upgrading.
 
-Nothing identifying is printed: hosts, serials and user names are masked to
-their last characters (AGENTS.md rule 2). Entity ids are the owner's own,
-printed for the owner running this on their own machine.
+Nothing identifying is printed: hosts are masked completely (a tail of an IP
+is still an address), serials and ids only ever to their last characters, and
+a refused flow step prints type/step_id/errors - never the flow result, whose
+placeholders carry the legacy title with its host (AGENTS.md rule 2). Entity
+ids are the owner's own, printed for the owner running this on their own
+machine.
 """
 
 from __future__ import annotations
@@ -151,9 +154,14 @@ def _neutralise_other_entries(config_dir: Path, chosen_entry_id: str) -> list[st
 
 
 def _mask(value: object) -> str:
-    """Show only the tail of a host, serial or user name."""
+    """Show only the tail of a serial or id - never of an address (see :func:`_mask_host`)."""
     text = str(value)
     return f"…{text[-_MASK_KEEP:]}" if len(text) > _MASK_KEEP else "…"
+
+
+def _mask_host(value: object) -> str:
+    """A host is masked completely: the tail of an IP or name still points at the house (review L1)."""
+    return "…masked…" if str(value) else "…"
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
@@ -312,6 +320,16 @@ def _read_legacy_entry(storage_dir: Path, wanted: str | None) -> tuple[str, str,
 USER_CONFIG_FILES = ("configuration.yaml", "automations.yaml", "scripts.yaml", "secrets.yaml")
 #: The UI-automation/-script storage documents, copied when the install has them.
 OPTIONAL_STORAGE_KEYS = ("automation", "script")
+#: The area/label/floor/category registries and the core config (unit system):
+#: without them area seeding and unit conversion can differ from the real
+#: takeover (review L5). Copied when the install has them.
+CONTEXT_STORAGE_KEYS = (
+    "core.area_registry",
+    "core.label_registry",
+    "core.floor_registry",
+    "core.category_registry",
+    "core.config",
+)
 
 
 def _prepare_config_dir(storage_dir: Path) -> Path:
@@ -322,7 +340,7 @@ def _prepare_config_dir(storage_dir: Path) -> Path:
         msg = "the storage directory is the temp directory - refusing"
         raise SystemExit(msg)
     (config_dir / ".storage").mkdir()
-    for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS):
+    for key in (*STORAGE_KEYS, *OPTIONAL_STORAGE_KEYS, *CONTEXT_STORAGE_KEYS):
         source = _optional_document(resolved, key)
         if source is not None:
             shutil.copy(source, config_dir / ".storage" / key)  # core reads the suffix-less name
@@ -421,18 +439,56 @@ async def _run_flow(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "takeover_select"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"legacy_entry": entry_id})
     if result["type"] != "form" or result["step_id"] != "takeover_confirm":
-        print(f"the flow stopped at {result!r} before the confirm step")
+        # never result!r: a flow step carries the legacy entry's title, whose
+        # default is "PyLoxone (<host>)" - the real host (review L1)
+        print(
+            f"the flow stopped before the confirm step: type={result['type']} "
+            f"step_id={result.get('step_id')} errors={result.get('errors')}"
+        )
         return None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     if result["type"] != "create_entry":
-        print(f"the confirm step did not create the entry: {result!r}")
+        print(
+            f"the confirm step did not create the entry: type={result['type']} "
+            f"reason={result.get('reason')} errors={result.get('errors')}"
+        )
         return None
     entry = result["result"]
     await hass.async_block_till_done()
     return entry
 
 
-def _print_report(hass: HomeAssistantish, entry: Any, fake_serial: str, legacy_host: object) -> None:
+def _legacy_snapshot(config_dir: Path, legacy_entry_id: str) -> tuple[set[str], set[str]]:
+    """The entity ids and device ids the COPIED storage assigns to the legacy entry.
+
+    Taken before core loads anything, so the report can say how many of
+    exactly these moved (review L4): counting "what is on the new entry now"
+    also counts freshly created entities and wobbles with platform timing.
+    """
+    entities: set[str] = set()
+    devices: set[str] = set()
+    entity_doc: dict[str, Any] = json.loads((config_dir / ".storage" / "core.entity_registry").read_text("utf-8"))
+    for item in entity_doc["data"]["entities"]:
+        if item.get("config_entry_id") == legacy_entry_id and isinstance(item.get("entity_id"), str):
+            entities.add(str(item["entity_id"]))
+    path = config_dir / ".storage" / "core.device_registry"
+    if path.is_file():
+        device_doc: dict[str, Any] = json.loads(path.read_text("utf-8"))
+        for item in device_doc["data"]["devices"]:
+            single = item.get("config_entry_id")  # storage 3.4 names one; current core names a list
+            holders = item.get("config_entries") or ([] if single is None else [single])
+            if legacy_entry_id in holders:
+                devices.add(str(item.get("id")))
+    return entities, devices
+
+
+def _print_report(
+    hass: HomeAssistantish,
+    entry: Any,
+    fake_serial: str,
+    legacy_host: object,
+    snapshot: tuple[set[str], set[str]],
+) -> None:
     """Print what the finished takeover reports - the same lists the UI shows."""
     from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
@@ -441,9 +497,18 @@ def _print_report(hass: HomeAssistantish, entry: Any, fake_serial: str, legacy_h
     moved_entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     moved_devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     record: dict[str, Any] = dict(entry.data.get("takeover") or {})
+    snapshot_entities, snapshot_devices = snapshot
+    moved_now = {item.entity_id for item in moved_entities} & snapshot_entities
+    moved_dev_now = {str(item.id) for item in moved_devices} & snapshot_devices
 
     print(f"entry state: {entry.state}")
-    print(f"devices continued: {len(moved_devices)}  entities continued: {len(moved_entities)}")
+    print(
+        f"devices continued (moved): {len(moved_dev_now)} of {len(snapshot_devices)}  "
+        f"entities continued (moved): {len(moved_now)} of {len(snapshot_entities)}"
+    )
+    extra = len(moved_entities) - len(moved_now)
+    if extra:
+        print(f"fresh entities on the new entry: {extra} (created by the platform, not moved; count may settle)")
     print(f"options carried:   {dict(entry.options)}")
     print(f"dropped options:   {record.get('dropped_options', 'n/a')}")
     print(f"phase:             {record.get('phase')}")
@@ -455,7 +520,7 @@ def _print_report(hass: HomeAssistantish, entry: Any, fake_serial: str, legacy_h
     review = ir.async_get(hass).issues.get(("loxone_miniserver", f"takeover_review_{entry.entry_id}"))
     findings = str((review.translation_placeholders or {}).get("findings")) if review else "(none)"
     print(f"review findings:\n{findings}")
-    print(f"legacy host (masked): {_mask(legacy_host)}  serial (masked): {_mask(fake_serial)}")
+    print(f"legacy host: {_mask_host(legacy_host)}  serial (masked): {_mask(fake_serial)}")
     print("nothing outside the temp directory was written; the copy above is the rehearsal result")
 
 
@@ -502,6 +567,7 @@ async def _run(args: argparse.Namespace) -> int:
     neutralised = _neutralise_other_entries(config_dir, entry_id)
     if neutralised:
         print(f"other loxone entries in the copy were disabled for this run: {[_mask(x) for x in neutralised]}")
+    snapshot = _legacy_snapshot(config_dir, entry_id)  # before core loads the copy: the denominator of "moved"
 
     ms_info: dict[str, Any] = structure.get("msInfo") or {}
     fake_config = FakeMiniserverConfig(
@@ -522,7 +588,7 @@ async def _run(args: argparse.Namespace) -> int:
             if entry is None:
                 return 1
             await hass.async_block_till_done()  # CREATE_ENTRY already scheduled the real setup
-            _print_report(hass, entry, fake_config.serial, data.get("host"))
+            _print_report(hass, entry, fake_config.serial, data.get("host"), snapshot)
         finally:
             with contextlib.suppress(Exception):
                 await hass.async_stop()

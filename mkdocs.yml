@@ -53,6 +53,7 @@ markdown_extensions:
 exclude_docs: |
   /decisions/
   /development.md
+  /release/
   /live-checks/
   /provenance/
   /quality-scale.md

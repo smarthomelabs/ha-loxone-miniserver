@@ -23,8 +23,11 @@ disabled (masked).
 
 - a **backup** of your Home Assistant config (the whole folder, or at least
   `homeassistant/.storage`);
-- your Miniserver's structure export (`LoxAPP3.json`, from the Loxone
-  Config program's *File → Export project*);
+- your Miniserver's structure export `LoxAPP3.json`: the reliable way to get
+  it is to open `http://<miniserver-address>/data/LoxAPP3.json` in a browser
+  while logged in to the Loxone Config app or web interface; the export menu
+  of the Loxone Config program produces the same file (its exact menu path is
+  not verified in this repository - to be checked by the owner);
 - this repository checked out at the release tag (the script runs the
   integration from the checkout, not from any installed copy).
 
@@ -91,8 +94,18 @@ someone cannot leak your Miniserver credential.
   and script components over them. If one of them cannot load, the output
   says so explicitly instead of quietly showing no findings.
 
-Hosts, serials and user names are masked on the console (last characters
-only). The entity ids are yours — you are reading your own machine's output.
+Hosts are masked **completely** on the console (the last characters of an IP
+are still an address); serials and entry ids show their tail only. The
+entity ids are yours — you are reading your own machine's output.
+
+The rehearsal reads the whole context the real takeover runs on: besides the
+three identity registries it copies the `automation`/`script` storage
+documents, the area, label, floor and category registries and `core.config`
+(the unit system), so areas and units in the report match the real
+installation rather than a bare-registry approximation (review L5).
+"entities continued (moved)" counts against the copied registry itself, so
+the number is the same every run; freshly created entities are reported on
+their own line.
 
 ## If something surprises you
 
