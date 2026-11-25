@@ -81,6 +81,57 @@ def loopback_listener(socket_enabled: None) -> Any:
     listener.stop()
 
 
+def _plain_storage_copy(tmp_path: Path) -> Path:
+    """The fixture storage as a real backup holds it: the suffix-less names."""
+    storage_dir = tmp_path / ".storage"
+    storage_dir.mkdir()
+    for name in ("core.config_entries", "core.entity_registry", "core.device_registry"):
+        (storage_dir / name).write_text((FIXTURE_STORAGE / f"{name}.json").read_text("utf-8"), "utf-8")
+    return storage_dir
+
+
+def _digests(root: Path) -> dict[str, str]:
+    import hashlib
+
+    files = [p for p in sorted(root.rglob("*")) if p.is_file()]
+    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+
+
+def test_script_refuses_without_the_copy_flag(tmp_path: Path) -> None:
+    """No --i-made-a-copy, no rehearsal: argparse must stop it before anything opens."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--storage-dir", str(storage_dir), "--structure-file", str(STRUCTURE)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        cwd=REPO,
+    )
+    assert result.returncode != 0
+    assert "--i-made-a-copy is required" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+async def test_script_never_writes_the_input(tmp_path: Path) -> None:
+    """Every input byte is identical after a full rehearsal (AGENTS.md: read-only)."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    (tmp_path / "automations.yaml").write_text("[]\n", "utf-8")
+    before = _digests(tmp_path)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert _digests(tmp_path) == before
+
+
+async def test_script_prints_no_host_and_no_serial(tmp_path: Path) -> None:
+    """Console output carries masked tails only, never the stored host or serial."""
+    storage_dir = _plain_storage_copy(tmp_path)
+    result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "miniserver-one.invalid" not in result.stdout + result.stderr
+    assert "504F94000001" not in result.stdout
+
+
 def _storage_copy_with_second_entry(tmp_path: Path, listen_port: int) -> Path:
     """The fixture storage plus an enabled ``loxone_miniserver`` entry dialing the listener."""
     storage_dir = tmp_path / ".storage"
