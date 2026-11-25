@@ -716,9 +716,6 @@ def _conflicting_unique_ids(ent_reg: er.EntityRegistry, entry: LoxoneConfigEntry
 async def _async_interrupted_rollback_recovery(
     hass: HomeAssistant, entry: LoxoneConfigEntry, record: Mapping[str, Any]
 ) -> AdoptionResult | None:
-    # Not a rollback stop: the ordinary enabled-again rule below decides.
-    if record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_ROLLBACK:
-        return None
     """Finish a restart-interrupted rollback, or return ``None`` when finishing is not safe.
 
     The owner enabled this entry again in phase ``rollback`` while the legacy
@@ -737,6 +734,9 @@ async def _async_interrupted_rollback_recovery(
     its forward recovery (finding M3). Local import: ``rollback`` pulls this
     module in at import time; the ring breaks here, as elsewhere in C.
     """
+    # Not a rollback stop: the ordinary enabled-again rule below decides.
+    if record.get(TAKEOVER_KEY_PHASE) != TAKEOVER_PHASE_ROLLBACK:
+        return None
     from .rollback import (  # noqa: PLC0415 - adopt <-> rollback ring
         async_finish_interrupted_rollback,
         async_rollback_moves_back_complete,
