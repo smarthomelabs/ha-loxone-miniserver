@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import MappingProxyType
@@ -96,6 +97,50 @@ async def test_reconfigure_moves_the_entry_to_the_new_address(  # noqa: PLR0913 
     assert CONF_VERIFY_SSL not in entry.data
     assert entry.data[CONF_TOKEN] in moved.fake.issued_tokens
     assert mock_setup_entry.await_count == 1
+
+
+async def test_reconfigure_replacement_aborts_when_the_serial_is_claimed_during_the_confirm_login(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+) -> None:
+    """L5's other half: claimed *after* the pre-check but before the create - the backstop catches it.
+
+    The competing entry lands while the confirm's own login is in flight, so
+    the pre-login check (finding L5) cannot see it. :meth:`async_step_replace`
+    claims the serial before the create and aborts ``already_configured``, and
+    the confirm step passes that reason on instead of claiming a replacement
+    that never happened - the create's claim stays the backstop.
+    """
+    box = await loxone_harness_factory(loxone_fake_config_factory(serial="504F94000002"))
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    result = dict(await entry.start_reconfigure_flow(hass))
+    result = await submit(hass, result["flow_id"], _connection(box))
+    assert result["step_id"] == "replaced_confirm"
+
+    competing = loxone_entry_factory(box)  # the box gets its own entry mid-login
+    tokens_before = len(box.fake.issued_tokens)
+
+    async def _claim_during_login() -> None:
+        # One loop iteration: the confirm step is already past its pre-login check and
+        # parked in the login's socket I/O, which takes several iterations - so the
+        # entry lands exactly inside the window the pre-check cannot see, and the
+        # create's claim is the only gate left.
+        await asyncio.sleep(0)
+        competing.add_to_hass(hass)
+
+    result, _ = await asyncio.gather(submit(hass, result["flow_id"], {}), _claim_during_login())
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"  # relayed from the create's claim, not invented here
+    assert len(box.fake.issued_tokens) == tokens_before + 1  # exactly the confirm's one login
+    assert hass.config_entries.async_get_entry(entry.entry_id) is entry  # the old entry stays
+    assert hass.config_entries.async_get_entry(competing.entry_id) is competing
+    assert sum(e.unique_id == "504F94000002" for e in hass.config_entries.async_entries(DOMAIN)) == 1
 
 
 @pytest.mark.usefixtures("mock_setup_entry")
