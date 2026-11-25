@@ -1082,6 +1082,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   too now: every `.storage` document is walked recursively and every field
   whose name contains a credential part is removed. The docs and a printed
   note also say what no scrub covers: the owner's own YAML is kept verbatim.
+- The loopback guard's refusal now arrives with `EACCES` set, so aiohttp
+  prints its reason (`takeover dry run: DNS lookup of … refused (loopback
+  only)`) instead of a bare `[None]` in connector errors (WP-C.7 review r3,
+  R3-L5, developer-facing).
 - The dry-run rehearsal hardened after its second review (WP-C.7,
   developer-facing). It refuses a symlinked `.storage` and runs every check on
   the resolved path, closes the guard's DNS and send holes (`gethostbyname*`,

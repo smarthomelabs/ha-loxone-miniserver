@@ -670,9 +670,17 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
         "srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen()\n"
         "cli = socket.create_connection(srv.getsockname(), timeout=2)\n"
         "out['loopback'] = 'allowed'\n"
-        "import aiohttp.connector, aiohttp.resolver\n"
+        "import aiohttp, aiohttp.connector, aiohttp.resolver, asyncio\n"
         "cd, rd = aiohttp.connector.DefaultResolver, aiohttp.resolver.DefaultResolver\n"
         "out['resolver'] = f'{cd.__name__}:{rd.__name__}'\n"
+        "async def _aio():\n"
+        "    try:\n"
+        "        async with aiohttp.ClientSession() as s:\n"
+        "            await s.get('http://probe.invalid/')\n"
+        "        return 'allowed'\n"
+        "    except OSError as err:\n"
+        "        return f'refused: {err}'\n"
+        "out['aiohttp'] = asyncio.run(_aio())\n"
         "print(json.dumps(out))\n"
     )
     result = subprocess.run(
@@ -693,6 +701,7 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
         "nameinfo",
         "sendto",
         "sendmsg",
+        "aiohttp",
     ):
         assert out[key].startswith("refused"), out[key]
     for key in ("byname_lb", "nameinfo_lb", "sendto_lb", "sendmsg_lb", "loopback"):
@@ -701,6 +710,8 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
     joined = " ".join(out.values())
     for leak in ("miniserver.home.arpa", "192.0.2.1", "198.51.100.7"):
         assert leak not in joined, leak
+    # aiohttp surfaces the guard's own reason, not a bare [None] (round-3 L5)
+    assert "loopback only" in out["aiohttp"], out["aiohttp"]
     assert out["resolver"] == "ThreadedResolver:ThreadedResolver", out["resolver"]
 
 

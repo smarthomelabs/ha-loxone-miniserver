@@ -62,6 +62,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import errno
 import json
 import logging
 import shutil
@@ -140,13 +141,13 @@ def _install_loopback_guard() -> None:
             host = args[0]
             if not _is_loopback_host(host):
                 msg = f"takeover dry run: DNS lookup of {_mask_host(host)} refused (loopback only)"
-                raise OSError(msg)
+                raise OSError(errno.EACCES, msg)  # errno set: aiohttp prints strerror, not [None]
             return
         if event == "socket.getnameinfo":
             address = args[0]
             if isinstance(address, tuple) and not _is_loopback_host(address[0]):
                 msg = f"takeover dry run: {event} for {_mask_host(address[0])} refused (loopback only)"
-                raise OSError(msg)
+                raise OSError(errno.EACCES, msg)
             return
         address = args[1]  # (sock, address) for connect, bind, sendto and sendmsg
         if not isinstance(address, tuple):  # AF_UNIX, or sendto on a connected socket
@@ -157,7 +158,7 @@ def _install_loopback_guard() -> None:
         if event != "socket.bind" and _is_loopback_host(host):
             return
         msg = f"takeover dry run: {event} to {_mask_host(host)} refused (loopback only)"
-        raise OSError(msg)
+        raise OSError(errno.EACCES, msg)
 
     sys.addaudithook(_guard)
 
