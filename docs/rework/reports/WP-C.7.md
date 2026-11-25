@@ -106,9 +106,11 @@ with the unique id named —
 
 `AssertionError: unique id 00000000-0000-0000-0000-00000000f153 (sensor.hallway_old_energy_manager_actual) has no registry record after the takeover`
 
-(A **served** uid like `…ad01/on` self-heals — the platform re-claims it as a
-fresh entity — so the proof deliberately skips an unserved one: a skipped
-served uid is the vacuous variant, tried first.) Reverted; passes again.
+(A **served** uid like `…ad01/on` self-heals its *entity id* — the platform
+re-claims it as a fresh record — so this proof skips an unserved one. The
+claim that the served case was "vacuous" was **wrong** and is corrected in
+§9: with the registry-id assert of `76b0ad2` a skipped served uid fails
+too.) Reverted; passes again.
 
 ### Defect C — a second boot may re-run the takeover / rewrite the snapshot (card: tests 1 and 12 fail)
 
@@ -183,6 +185,8 @@ nothing outside the temp directory was written; the copy above is the rehearsal 
 Without `--i-made-a-copy` it refuses (`error: --i-made-a-copy is required`),
 and the input directory is byte-identical after a run. It was never run
 against the owner's storage — that is C.10, the owner's call (out of scope).
+(The count lines and the masked host line in this block are round 1 output;
+review round 1, L1/L4, changed both — §9 quotes the current ones.)
 
 ## 7. Deviations from the card, and follow-ups
 
@@ -204,9 +208,13 @@ against the owner's storage — that is C.10, the owner's call (out of scope).
   recorder validator; `test_end_to_end_per_variant` is deliberately not
   unit-sensitive (carrying a record is unit-independent), so the card's
   "test 2" maps to §6 item 2 (statistics), not to the per-variant test.
-- **Defect B** skips an *unserved* uid — a skipped *served* uid self-heals
-  through the platform claim and is vacuous by construction (documented
-  above).
+- **Defect B** skips an *unserved* uid. This bullet first called the skipped
+  *served* uid "vacuous by construction"; review round 1 showed that is
+  wrong — a served record the adoption forgets is deleted by the device move
+  and recreated, and the owner loses area, name, icon, labels, aliases,
+  voice exposure, a `user` disable and the registry id. The mapping test now
+  asserts the registry `id` (`76b0ad2`), so a skipped served uid fails as
+  well; the unserved-uid proof above stands and is served by both.
 - The dry run boots with `loader.async_setup` + `async_load_base_functionality`
   + `network` (the part of a boot that reads `.storage`), not
   `bootstrap.async_setup_hass`, which installs every default integration a
@@ -222,3 +230,87 @@ Five commits on `wp/C.7-takeover-e2e` on top of `52e12ed`, branch unmerged
 and unpushed, working tree clean. The scratch artefacts of this package
 (`.dry-run-smoke/`, `defect_*.patch`) were deleted after their content was
 recorded above; none was ever committed.
+
+(Updated at the end of review round 2: the branch was rebased onto `main`
+(`fa09180`, WP-C.9) and now holds sixteen commits (nine fixes plus this
+round's report, on the five of round 1); §9 is the round-2 record.
+The round-1 numbers in §5 are kept as the historical record of that state.)
+
+## 9. Review round 2 (MERGE-WITH-FIXES findings closed)
+
+Review: `~/github/wt/C.7/C.7-review.md` (round 1). Every finding is fixed,
+each with a hand-run probe: the defect (or stub) is introduced, the test is
+run, its real failing line is quoted below, and the tree is edited back.
+Nine commits on top of the rebase onto `fa09180`:
+
+| Finding | Commit | Fix | Probe — the real failing line |
+|---|---|---|---|
+| M1 recreated ≠ moved | `76b0ad2` | mapping asserts the registry `id` survives | `sensor.hallway_export_meter_total was recreated, not moved (registry id 62b61b6a01c147858e6a61ffe6684e1b != e0087)` |
+| M2 restored placeholders | `d51af5a` | a `restored` state object is rejected as an answer | `alarm_control_panel.hallway_house_alarm is a restored placeholder, no entity loaded` |
+| H1 second-entry dial-out | `3f39543` | other entries neutralised, `sys.addaudithook` loopback guard, ThreadedResolver injection | `the dry run contacted the second entry 6 time(s)` (with the neutralisation stubbed off) |
+| H2 user YAML never seen | `75abee7` | copies `configuration/automations/scripts.yaml`, blueprints and automation/script storage, sets those platforms up, parses from the original files | `assert 'loxone.set_value' in '\n**Entities configured in configuration.yaml…'` (pre-fix: the finding printed `none`) |
+| M3 guards untested | `6987035` | flag refusal, sha256 digests of the input before/after, masked-output tests | `assert 0 != 0` (flag check stubbed — run proceeds); digest dict gains `takeover.marker`; `'miniserver-one.invalid' is contained here` |
+| M4 live input possible | `ac8b0e0` | refuses `/config`+`/homeassistant`, held `.ha_run.lock`, `.HA_RESTORE`, sub-10-min documents (`--allow-recent` opts out), symlinks | all five checks, stubbed one by one: `assert 0 != 0` — the rehearsal runs through the removed check |
+| M5 decision page | `9284bf1` | rewritten per the owner decision below; misplaced uuids fixed; `[I]` labels; `domain_change`/`option_disabled`/opt-out documented | docs change (owner decision recorded below) |
+| L1/L4/L5/L6 | `cf71cc4` | full host mask, safe failure line (no `result!r`), snapshot-denominator counts, context registries copied, `/data/LoxAPP3.json` named | `assert '…alid' not in …` fails (`…alid` printed); `result!r` back prints `'title': 'PyLoxone (miniserver-one.invalid)'`; old count semantics: `assert 19 == 11` |
+| L2 + L3 | `ac8b0e0` | kept `--keep-temp` copy stripped of `password`/`token` (count printed); symlinked inputs refused | `assert 'password/token field(s) removed' in …` (scrub call removed) |
+| L7/L8/L9 | `1686567` | seeded `loxone/auth_failed`; energy-sum + states-table checks; reload **plus** the stores' serialized payloads read back | `assert [('loxone', 'auth_failed')] == []` (issue drop stubbed); real sum buckets `{'sum': 0.0}`, `{'sum': 40.0}` and `sensor.not_a_loxone_entity` missing from the states rows; `assert 'user' == 'wrong-probe'` against the saved payload |
+
+### The §4/§7 "vacuous by construction" claim corrected
+
+The review is right: a skipped **served** uid is not vacuous — core's device
+move deletes the still-legacy record and the platform recreates it under the
+same entity id, and the owner silently loses area, name, icon, labels,
+aliases, voice exposure, a `user` disable and the registry id. §4 and §7 now
+say so, and the mapping's new registry-`id` assert makes the served case fail
+too (first probe line above); the unserved-uid proof still stands on its own.
+
+### Owner decision (2026-11-24): the twelve phantom energy registers keep being MOVED
+
+The owner decided the twelve records **move** to the new entry verbatim
+(registry id, entity id, history, disabled state), stay permanently
+unavailable because no platform serves them, and are listed `no_plan_row` —
+"not continued" means "not served", never "not moved" and never "deleted".
+The **spec wording** is what changes. `docs/decisions/C.7-not-continued.md`
+records the decision; the spec files themselves are the owner's to edit.
+Owner-approved replacement sentences:
+
+- `sensor.md` §2.6, replacing "They are **not** adopted: … permanently
+  `unavailable` card. They go on the 'not continued' list …":
+  > They are **not served**: no platform builds an entity for them. A taken-over
+  > install keeps their registry records — the takeover **moves** them verbatim
+  > (registry id, entity id, history, disabled state) — so they stand as
+  > permanently `unavailable` cards until the owner deletes them, and the review
+  > lists each on its "not continued" list as `no_plan_row`
+  > (`storage-layout.md` §3a, decision `C.7-not-continued.md`).
+- `storage-layout.md` §3a, replacing "an entity whose value can never arrive is
+  not adopted":
+  > an entity whose value can never arrive is **served by no platform but still
+  > moved**: the record crosses to the new entry with its ids and history, the
+  > review lists it, and only the owner deletes it.
+
+### L9's honest scope
+
+The test plugin keeps `Store`s read-only — no `.storage` file exists during
+tests — so the reload check reads the stores' **serialized payloads** through
+core's own `json_bytes` (what a restart deserializes). The real boot-from-saved-
+storage half is carried by `scripts/takeover_dry_run.py` and its tests, which
+boot a Home Assistant from exactly such saved documents.
+
+### Verification (final state, real last lines)
+
+| Command | Last line |
+|---|---|
+| `uv run --frozen pytest -q` | `2058 passed, 4 skipped, 7 warnings in 357.71s (0:05:57)` |
+| `uv run --frozen prek run --all-files` | `pytest (fast subset, no network)…Passed` (all 18 hooks Passed) |
+| `uv run --frozen python scripts/gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `uv run --frozen python scripts/gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `uv run --frozen python scripts/gen_compat.py --check` | `docs/compatibility.md is current` |
+| `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …/wt/C.7/aioloxone at a6c021f2… == …/aioloxone@main` |
+| `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q` | `2058 passed, 4 skipped, 8 warnings in 354.50s (0:05:54)` |
+
+Caveat carried forward: `tests/test_docs.py`'s mkdocs build step skips (mkdocs
+is not installed in this venv); `docs/release/` joined `exclude_docs` in
+`mkdocs.yml` in `cf71cc4` and the mkdocs nav test validates the config it can
+read. Sixteen commits on `wp/C.7-takeover-e2e` atop `fa09180` (including
+this report), branch unmerged and unpushed, working tree clean.
