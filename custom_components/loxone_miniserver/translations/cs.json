@@ -114,7 +114,7 @@
         "title": "Změnit připojení k Miniserveru"
       },
       "replaced_confirm": {
-        "description": "Na nové adrese odpověděl jiný Miniserver: {new_serial} místo {old_serial}. Pokud jste hardware vyměnili, Home Assistant odstraní položku „{title}“ a nastaví nový Miniserver jako novou položku. Prvky stejného projektu Loxone se vrátí pod stejná ID entit a jejich historie pokračuje; prvky, které nový Miniserver nehlásí, jsou odebrány spolu se starou položkou, jejich historie zůstává ve vašem recorderu. Zrušením ponecháte položku tak, jak je, a místo toho opravíte adresu.",
+        "description": "Na nové adrese odpověděl jiný Miniserver: {new_serial} místo {old_serial}. Pokud jste hardware vyměnili, Home Assistant odstraní položku „{title}“ a nastaví nový Miniserver jako novou položku. Prvky stejného projektu Loxone se vrátí pod stejná ID entit a jejich historie pokračuje; prvky, které nový Miniserver nehlásí, jsou odebrány spolu se starou položkou, jejich historie zůstává ve vašem recorderu. Vaše propojení hodnot se přenesou na novou položku: propojení, jehož virtuální vstup nový Miniserver nehlásí, nic neposílá a u položky zůstává, takže je můžete zaměřit na jiný vstup. Zrušením ponecháte položku tak, jak je, a místo toho opravíte adresu.",
         "title": "Výměna Miniserveru?"
       },
       "setup": {
@@ -922,6 +922,9 @@
     "quick_shade_unsupported": {
       "message": "Rychlý stín potřebuje žaluzie s lamelami; tento clonící prvek žádné nemá."
     },
+    "rollback_finishing": {
+      "message": "Návrat přerušený restartem se dokončuje: tato položka se nyní odstraní a stará položka Loxone obsluhuje váš Miniserver dál."
+    },
     "scene_selection_read_only": {
       "message": "Seznam scén prvku „{control}“ se zatím pouze zobrazuje, ale výběr scény zatím podporován není: živá kontrola musí potvrdit, jak světelná scéna příkaz přijímá. Nic se neposlalo."
     },
@@ -1089,13 +1092,13 @@
       "title": "Zkontrolovat převzatou konfiguraci Loxone"
     },
     "takeover_rollback": {
-      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Opravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
+      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Opravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Pokud se Home Assistant restartuje během probíhajícího návratu, tato karta může zmizet a obě položky zůstat zakázané: povolte znovu tuto položku, nikdy ne tu starou – návrat se pak dokončí, nebo se položka vrátí do tohoto stavu po převzetí a tato náprava se znovu objeví. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "Stará integrace Loxone již není nainstalována, návrat by ponechal přesunuté entity bez obsluhy. Nejdřív ji nainstalujte znovu, nebo starou položku odeberte a převzetí raději dokončete.",
           "legacy_not_found": "Stará položka Loxone již neexistuje. Záloha Home Assistantu je od té chvíle jedinou cestou zpět.",
           "not_available": "Tato náprava se již nevztahuje: převzetí není ve stavu, ve kterém lze návrat provést.",
-          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Důvod najděte v protokolu Home Assistantu.",
+          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Pokud se Home Assistant během návratu restartoval, povolte znovu tuto položku, ne tu starou: jsou-li již všechny záznamy zpět, návrat se dokončí právě tam; jinak se položka vrátí do stavu po převzetí a znovu nabídne tuto nápravu. Důvod najděte v protokolu Home Assistantu.",
           "snapshot_missing": "Snímek pořízený před převzetím zmizel, návrat by tedy nevěděl, co má obnovit."
         },
         "step": {

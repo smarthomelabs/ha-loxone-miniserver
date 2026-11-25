@@ -9,6 +9,9 @@
     "invalid_auth": {
       "message": "Der Miniserver hat den Benutzernamen oder das Passwort abgelehnt. Gib die Anmeldedaten erneut ein, um sich wieder zu verbinden."
     },
+    "rollback_finishing": {
+      "message": "Eine Rücknahme, die ein Neustart unterbrochen hat, wird abgeschlossen: Dieser Eintrag wird jetzt entfernt, und der alte Loxone-Eintrag bedient deinen Miniserver weiter."
+    },
     "unknown_entry_version": {
       "message": "Dieser Miniserver-Eintrag wurde von einer neueren Version der Integration gespeichert (Eintragsversion {version}). Aktualisiere die Integration oder entferne den Miniserver und füge ihn erneut hinzu."
     },

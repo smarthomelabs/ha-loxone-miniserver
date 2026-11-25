@@ -3,7 +3,7 @@
     "step": {
       "replaced_confirm": {
         "title": "Miniserver replaced?",
-        "description": "A different Miniserver answered at the new address: {new_serial} instead of {old_serial}. If you replaced the hardware, Home Assistant removes the entry for \"{title}\" and sets up the new Miniserver as a new entry. Controls of the same Loxone project come back under the same entity ids and their history continues; controls the new Miniserver does not report are removed with the old entry, their history stays in your recorder. Cancel to keep the entry as it is and fix the address instead."
+        "description": "A different Miniserver answered at the new address: {new_serial} instead of {old_serial}. If you replaced the hardware, Home Assistant removes the entry for \"{title}\" and sets up the new Miniserver as a new entry. Controls of the same Loxone project come back under the same entity ids and their history continues; controls the new Miniserver does not report are removed with the old entry, their history stays in your recorder. Your value links carry over to the new entry: a link whose virtual input the new Miniserver does not report sends nothing and stays on the entry, so you can point it at another input. Cancel to keep the entry as it is and fix the address instead."
       }
     },
     "abort": {

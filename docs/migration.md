@@ -181,7 +181,13 @@ every entity and device goes back under the old entry with its ids and
 settings, the takeover's own entry is removed (a takeover merged into an
 entry you had set up yourself keeps that entry), and the old integration
 serves your Miniserver again as before. Anything you changed on the new side
-since the takeover is lost.
+since the takeover is lost. If Home Assistant restarted while a rollback was
+running, enable the takeover's entry again — not the old one. With every
+record already back under the old entry the rollback finishes right there;
+otherwise the entry returns to the taken-over state and this repair appears
+again. If this entry instead answers that the old integration is still
+enabled, disable the old entry and enable this one again — that path deletes
+nothing.
 
 ![The rollback repair](img/migration-07-rollback.png)
 
@@ -194,7 +200,7 @@ anything to undo on the device.)
 | Situation | What this means | What to do |
 |---|---|---|
 | A repair says “*A control of this Miniserver is already served by another entry*”, or a takeover stops with “*Another Miniserver entry already owns a taken-over entity*” | Two Miniservers report the same control uuids — the classic look of a **project copied to a second Miniserver**. Entity ids are shared identity, so one entry serves each control and the other creates nothing for it | Give the second Miniserver its own project (upload it from Loxone Config), or remove/reconfigure the other entry; the takeover retries on the next start |
-| You replaced the Miniserver hardware and reconfigure now points at a different box | The flow asks: “*Miniserver replaced?*” | Confirm to let Home Assistant remove the old entry and set the new Miniserver up fresh; controls of the same project come back under the same entity ids and their history continues, controls the new box does not report are removed with the old entry |
+| You replaced the Miniserver hardware and reconfigure now points at a different box | The flow asks: “*Miniserver replaced?*” | Confirm to let Home Assistant remove the old entry and set the new Miniserver up fresh; controls of the same project come back under the same entity ids and their history continues, controls the new box does not report are removed with the old entry, and value links carry over to the new entry — a link whose virtual input the new box does not report sends nothing and stays visible so you can point it at another input |
 | The entry says “*The old Loxone integration is still enabled*” (`takeover_blocked`) | The old entry is still **enabled**, so a second integration must not serve the same Miniserver | Disable (do not delete) the old entry, then reload this one |
 | The takeover refuses with the smartmacherei message | That distribution groups its entities by hardware, not by control — unsupported today | Set the Miniserver up as a new entry; watch for a later release |
 | After uninstalling the old integration, Home Assistant shows “**Integration loxone not found**” with a repair offering to **“Remove previous configurations”** | This is Home Assistant core offering to delete the leftover configuration **including the entity-registry customisations** the takeover or a rollback still needs (the documented way this migration loses data) | **Do not click it.** Finish the takeover (or roll back) first, and only then remove the leftovers — and only when you are certain nothing is linked any more |

@@ -815,6 +815,35 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   and in a repair naming the control and the other entry, instead of
   quietly stealing the first Miniserver's entities.
 
+ - Takeover follow-ups (WP-C.4b, WP-C.4 review r2 and WP-C.9 review). Once
+   the old entry is gone, the takeover review no longer keeps naming the
+   fresh records the adoption had removed for the taken-over ones to
+   continue: that removal refers to the old entry and dies with it, so
+   Submit closes the review the way the report's own text promises and a
+   takeover that hit a collision is no longer left with a review that can
+   never close. When Home Assistant restarts while a rollback is running,
+   enabling the takeover's entry again - not the old one - now recovers:
+   once every snapshot record is back under the old entry the rollback
+   finishes at that point (the new entry is removed, or a merged takeover's
+   entry continues as a plain one); while records still sit under it the
+   entry blocks instead of deleting them, and with the old entry disabled
+   again it returns to the taken-over state and offers the rollback repair
+   again; the rollback wordings say so. Replacing a
+   Miniserver now carries the room-area bookkeeping over with the title and
+   options, so the taken devices keep following Loxone room changes after a
+   hardware swap instead of reading as owner-placed from then on; the
+   the owner's value links ride over to the replacement entry with their
+   ids, so their link sensors continue, and the "Miniserver replaced?"
+   confirmation says what becomes of a link whose virtual input the new box no
+   longer reports: it sends nothing and stays on the entry for its
+   reconfigure. A replacement
+   no longer dead-ends on the new box's own discovery card - the confirmed
+   replacement wins over it and the card ends - and it aborts before the
+   confirmation screen when the new serial belongs to another entry, and
+   submitting that screen re-checks the serial before its login, so an
+   aborted replacement never leaves a token valid for weeks behind on the
+   new box - not even when the box was only claimed while the page stood.
+
  - The domain's own actions, for what no entity models (WP-B.28). Five actions
    are registered once when the integration loads and stay registered even
    after the last Miniserver is unloaded, so an automation is never left

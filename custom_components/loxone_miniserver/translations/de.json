@@ -114,7 +114,7 @@
         "title": "Miniserver-Verbindung ändern"
       },
       "replaced_confirm": {
-        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entitäts-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse.",
+        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entitäts-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Deine Werteverknüpfungen werden auf den neuen Eintrag übernommen: Eine Verknüpfung, deren virtueller Eingang der neue Miniserver nicht meldet, sendet nichts und bleibt beim Eintrag, damit du sie auf einen anderen Eingang richten kannst. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann richtest du stattdessen die Adresse.",
         "title": "Miniserver ersetzt?"
       },
       "setup": {
@@ -922,6 +922,9 @@
     "quick_shade_unsupported": {
       "message": "Schnellschattierung braucht eine Jalousie mit Lamellen; dieser Behang hat keine."
     },
+    "rollback_finishing": {
+      "message": "Eine Rücknahme, die ein Neustart unterbrochen hat, wird abgeschlossen: Dieser Eintrag wird jetzt entfernt, und der alte Loxone-Eintrag bedient deinen Miniserver weiter."
+    },
     "scene_selection_read_only": {
       "message": "Die Szenenliste von „{control}“ wird derzeit nur angezeigt, aber das Wählen einer Szene wird noch nicht unterstützt: Ein Live-Check muss bestätigen, wie ein Szenenlicht den Befehl annimmt. Es wurde nichts gesendet."
     },
@@ -1089,13 +1092,13 @@
       "title": "Übernommene Loxone-Konfiguration prüfen"
     },
     "takeover_rollback": {
-      "description": "Die Übernahme deiner bisherigen Loxone-Konfiguration ist fertig. Solange der alte {legacy_domain}-Eintrag noch existiert, kannst du die Übernahme vollständig rückgängig machen: Jede Entität und jedes Gerät geht mit den IDs und Einstellungen von vorher unter diesen Eintrag zurück, der eigene Eintrag der Übernahme wird entfernt – eine Übernahme, die in einen von dir selbst eingerichteten Eintrag zusammengeführt wurde, behält diesen Eintrag – und die alte Integration bedient deinen Miniserver wieder genau wie vor der Übernahme. Einen alten Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück, nicht eingeschaltet. Der Snapshot vor der Übernahme entscheidet, was zurückgeht. Wähle Reparieren an dieser Reparatur, um die Zahlen zu sehen und zu bestätigen; alles, was du seit der Übernahme in der neuen Integration geändert hast, geht verloren. Ist der alte Eintrag erst entfernt, gibt es kein Zurück mehr – dann ist nur noch ein Home-Assistant-Backup der Weg zurück.",
+      "description": "Die Übernahme deiner bisherigen Loxone-Konfiguration ist fertig. Solange der alte {legacy_domain}-Eintrag noch existiert, kannst du die Übernahme vollständig rückgängig machen: Jede Entität und jedes Gerät geht mit den IDs und Einstellungen von vorher unter diesen Eintrag zurück, der eigene Eintrag der Übernahme wird entfernt – eine Übernahme, die in einen von dir selbst eingerichteten Eintrag zusammengeführt wurde, behält diesen Eintrag – und die alte Integration bedient deinen Miniserver wieder genau wie vor der Übernahme. Einen alten Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück, nicht eingeschaltet. Der Snapshot vor der Übernahme entscheidet, was zurückgeht. Wähle Reparieren an dieser Reparatur, um die Zahlen zu sehen und zu bestätigen; alles, was du seit der Übernahme in der neuen Integration geändert hast, geht verloren. Startet Home Assistant während einer laufenden Rücknahme neu, kann diese Karte verschwunden und beide Einträge deaktiviert sein: aktiviere diesen Eintrag erneut, niemals den alten – die Rücknahme wird dann fertiggestellt, oder der Eintrag kehrt in diesen übernommenen Zustand zurück und diese Karte erscheint erneut. Ist der alte Eintrag erst entfernt, gibt es kein Zurück mehr – dann ist nur noch ein Home-Assistant-Backup der Weg zurück.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "Die alte Loxone-Integration ist nicht mehr installiert, eine Rücknahme würde die verschobenen Entitäten also ohne das zurücklassen, was sie bedient. Installiere sie zuerst erneut, oder entferne den alten Eintrag und schließe stattdessen die Übernahme ab.",
           "legacy_not_found": "Der alte Loxone-Eintrag existiert nicht mehr. Ein Home-Assistant-Backup ist von hier aus der einzige Weg zurück.",
           "not_available": "Diese Reparatur gilt nicht mehr: Die Übernahme ist nicht in einem Zustand, der sich zurückrollen lässt.",
-          "rollback_failed": "Die Rücknahme ist nicht fertig geworden; manche Datensätze sind vielleicht schon zurück unter dem alten Eintrag. Wähle Reparieren an dieser Reparatur erneut, um sie zu Ende zu führen: Jeder Schritt setzt dort auf, wo der letzte Versuch stehen geblieben ist. Prüfe das Home-Assistant-Log auf den Grund.",
+          "rollback_failed": "Die Rücknahme ist nicht fertig geworden; manche Datensätze sind vielleicht schon zurück unter dem alten Eintrag. Wähle Reparieren an dieser Reparatur erneut, um sie zu Ende zu führen: Jeder Schritt setzt dort auf, wo der letzte Versuch stehen geblieben ist. Wenn Home Assistant während der Rücknahme neu gestartet wurde, aktiviere diesen Eintrag erneut, nicht den alten: Sind alle Datensätze schon zurück, wird die Rücknahme dort fertiggestellt; sonst kehrt der Eintrag in den übernommenen Zustand zurück und bietet diese Reparatur erneut an. Prüfe das Home-Assistant-Log auf den Grund.",
           "snapshot_missing": "Der Snapshot vor der Übernahme ist weg, die Rücknahme wüsste also nicht, was sie wiederherstellen soll."
         },
         "step": {

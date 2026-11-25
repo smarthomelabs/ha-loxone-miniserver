@@ -52,6 +52,7 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryData,
     ConfigSubentryFlow,
 )
 from homeassistant.core import callback
@@ -66,6 +67,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.storage import Store
 
 from . import loxlive, subentry_flow
 from .const import (
@@ -83,7 +85,7 @@ from .const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from .devices import miniserver_url
+from .devices import AREA_STORE_VERSION, area_store_key, miniserver_url
 from .entry import FIRMWARE_BELOW_FLOOR
 from .options_flow import LoxoneOptionsFlow
 from .runtime import auth_failure_ledger
@@ -126,11 +128,15 @@ SOURCE_REPLACE: Final = "replace"
 REPLACED: Final = "replaced"
 
 #: Sources that win over a pending card for the same Miniserver instead of
-#: yielding ``already_in_progress``: a typed form or an open bridge takeover
-#: card is the user's deliberate act, and creating the entry ends that card.
-#: A second discovery card of the same kind still de-duplicates on its own
-#: unique id (``core:homeassistant/helpers/discovery_flow.py:38-82``).
-_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER, SOURCE_INTEGRATION_DISCOVERY)
+#: yielding ``already_in_progress``: a typed form, an open bridge takeover
+#: card or a confirmed "Miniserver replaced" is the user's deliberate act,
+#: and creating the entry ends that card. A confirmed replacement must win
+#: over the new box's own discovery card in particular, or the replace
+#: aborts after having logged in and leaves that token on the new box
+#: (WP-C.4 review r2, finding N5). A second discovery card of the same kind
+#: still de-duplicates on its own unique id
+#: (``core:homeassistant/helpers/discovery_flow.py:38-82``).
+_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER, SOURCE_INTEGRATION_DISCOVERY, SOURCE_REPLACE)
 
 #: Abort of a replace pass that found its serial claimed by a *different*
 #: configured entry (the conflict the first pass could not have seen).
@@ -177,6 +183,12 @@ class _ReplacePlan(TypedDict):
         serial: The serial validated moments earlier; the new entry's unique id.
         data: Connection and credentials without the token keys and without
             the takeover record — a new Miniserver is a fresh start.
+        subentries: The owner's config subentries (value links) verbatim, the
+            ``subentry_id`` included: core keeps a passed id [D core,
+            ``config_entries.py``, ``ConfigEntry.__init__``, 2026.11.0
+            ``:527-531``], so a link's sensor identity
+            ``<uuidAction>-link_<subentry-id>`` continues on the new entry
+            (WP-C.4b review round 2, owner decision on N4).
         token: The token that validation just earned; the only one issued.
     """
 
@@ -185,6 +197,7 @@ class _ReplacePlan(TypedDict):
     options: dict[str, Any]
     serial: str
     data: dict[str, Any]
+    subentries: list[ConfigSubentryData]
     token: dict[str, Any]
 
 
@@ -201,6 +214,9 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         self._replace_confirmed = False
         self._replaced_entry_id: str | None = None
         self._replacement_serial = ""
+        #: The removed entry's area record, carried to the new entry id
+        #: (WP-C.4 review r2, finding N3); ``None`` on every other path.
+        self._carried_areas: dict[str, Any] | None = None
 
     @staticmethod
     @callback
@@ -358,8 +374,8 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         identifier and history line hangs off that identity. What sits at the
         new address is a *different* Miniserver with a *different* project, so
         the old entry's registries are not this device's to keep: the flow
-        creates a fresh entry keyed by the new serial (title and options
-        carried, no takeover record, no subentries) and removes the old one
+        creates a fresh entry keyed by the new serial (title, options and the
+        owner's subentries carried, no takeover record) and removes the old one
         **before** the new one sets up (:meth:`async_step_replace`, with
         :meth:`async_on_create_entry` as a safety net), so the controls of a
         copied project come back under the same entity ids, which is exactly
@@ -367,9 +383,15 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         Reauth never comes here — a reauth answers at the *stored* address, so
         a serial change there stays the ``unique_id_mismatch`` abort.
 
-        Returns the step to show; ``None`` (never on this path today) lets the
-        standard ``unique_id_mismatch`` abort run.
+        Returns the step to show, the ``already_configured`` abort for a
+        serial another entry owns, or ``None`` (never on this path today) to
+        let the standard ``unique_id_mismatch`` abort run.
         """
+        # A *different* configured entry already owns that serial: abort here,
+        # before the confirm screen, so a box the owner does not adopt never
+        # earns a token (WP-C.4 review r2, finding N5b, probe P16b).
+        if self._entry_with_serial(serial) is not None:
+            return self.async_abort(reason=ALREADY_CONFIGURED)
         self._replaced_entry_id = entry.entry_id
         self._replacement_serial = serial
         return self.async_show_form(
@@ -392,13 +414,21 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         inside a reconfigure flow [D core, ``config_entries.py``, 2026.11.0
         ``:3656-3660``]. This step ends in an abort: the replacement either
         finished (``replaced``) or the new serial turned out to be claimed
-        after all; a validation refusal shows this form again.
+        while the page stood - re-checked before the login, so an aborted
+        confirm issues no token; a validation refusal shows this form again.
         """
         data = self._reconfigure_candidate
         if data is None:  # pragma: no cover - the step is only shown with a candidate set
             raise AbortFlow(ALREADY_CONFIGURED)  # nothing to replace: end the flow without touching anything
         entry = self._get_reconfigure_entry()
         self._replace_confirmed = True
+        # The page can sit open while the new box gets claimed by a flow of
+        # its own (discovery card, user add). Re-check the probed serial
+        # **before** spending a login on it (WP-C.4b review r1, finding L5):
+        # a claimed serial aborts here, no token issued at all, so the
+        # create's claim backstop never runs either.
+        if self._entry_with_serial(self._replacement_serial) is not None:
+            return self.async_abort(reason=ALREADY_CONFIGURED)
         errors: dict[str, str] = {}
         validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
         if validated is None:
@@ -419,6 +449,23 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             "serial": validated.serial,
             # a new Miniserver is a fresh start: no takeover record rides over
             "data": {key: value for key, value in data.items() if key != TAKEOVER_DATA_KEY},
+            # the owner's value links ride over with their ids (owner
+            # decision on WP-C.4b review finding N4): a link whose target the
+            # new box does not report sends nothing and stays visible for its
+            # reconfigure - see ``value_links.async_setup_value_links``.
+            "subentries": [
+                cast(
+                    "ConfigSubentryData",
+                    {
+                        "data": dict(subentry.data),
+                        "subentry_type": subentry.subentry_type,
+                        "title": subentry.title,
+                        "unique_id": subentry.unique_id,
+                        "subentry_id": subentry.subentry_id,
+                    },
+                )
+                for subentry in entry.subentries.values()
+            ],
             "token": dict(validated.token),
         }
         init: ConfigFlowResult = await self.hass.config_entries.flow.async_init(
@@ -435,8 +482,10 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         The *user_input* is the :class:`_ReplacePlan` the confirm step
         assembled after a fresh validation: this flow logs in nowhere, it
         claims the already-earned identity (conflict: ``already_configured``)
-        and creates the entry with the carried title and options, no takeover
-        record and no subentries. **Before** the create it removes the entry
+        and creates the entry with the carried title, options, area
+        bookkeeping and subentries (the owner's value links, ids included —
+        owner decision on WP-C.4b review finding N4) and no takeover record.
+        **Before** the create it removes the entry
         of the Miniserver that is gone (owner decision Q5): core schedules a
         created entry's setup immediately [D core, ``config_entries.py``
         ``async_add`` → ``_async_schedule_setup``, 2026.11.0], so a remove
@@ -455,11 +504,18 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             raise AbortFlow(ALREADY_CONFIGURED)  # pragma: no cover - only the confirm step starts this flow
         self._replaced_entry_id = plan.get("replaced_entry_id")
         await self._async_claim_serial(serial)  # a taken serial aborts: the old entry stays
+        # Read the area bookkeeping while the old entry's store still exists
+        # (removal deletes it, ``entry.async_remove_entry``); the copy lands
+        # under the new entry id in :meth:`async_on_create_entry` (N3).
+        self._carried_areas = await Store[dict[str, Any]](
+            self.hass, AREA_STORE_VERSION, area_store_key(str(self._replaced_entry_id or ""))
+        ).async_load()
         await self._async_remove_replaced_entry()
         return self.async_create_entry(
             title=title,
             data={**data, **plan.get("token", {})},
             options=dict(plan.get("options", {})),
+            subentries=list(plan.get("subentries", [])),
         )
 
     @override
@@ -474,7 +530,34 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
         whole point: its Miniserver is gone.
         """
         await self._async_remove_replaced_entry()
+        await self._async_store_carried_areas(result)
         return result
+
+    async def _async_store_carried_areas(self, result: ConfigFlowResult) -> None:
+        """Write the replaced entry's area record under the new entry id (WP-C.4 review r2, N3).
+
+        The §1.4 bookkeeping is keyed by device id, and the devices of the
+        same project come back with the ids core's orphan grace preserved, so
+        the record stays valid; without the copy the new entry starts empty
+        and every restored area reads as owner-placed - the devices keep
+        their area but stop following Loxone room changes (probe P15). Runs
+        after the create, so the new entry's id exists. No ordering against
+        the new setup's own area pass is claimed or needed: core schedules
+        the created entry's setup without awaiting it before this hook, but
+        that pass persists its record only when it moved a device, and with
+        every device back carrying an area an empty record reads as
+        owner-placed everywhere - nothing moves, nothing is saved (WP-C.4b
+        review r1, finding L2, probe P19). A room change that waited through
+        the replacement therefore applies from the next structure-change or
+        reload pass, as
+        ``test_reconfigure_replacement_applies_a_pending_room_change_on_the_next_reload``
+        pins. No-op on every other create path.
+        """
+        if self._carried_areas is None:
+            return
+        await Store[dict[str, Any]](
+            self.hass, AREA_STORE_VERSION, area_store_key(result["result"].entry_id)
+        ).async_save(self._carried_areas)
 
     async def _async_remove_replaced_entry(self) -> None:
         """Remove the gone Miniserver's entry if it is still there; run from both ends of the create.

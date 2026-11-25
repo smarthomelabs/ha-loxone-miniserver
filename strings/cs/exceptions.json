@@ -9,6 +9,9 @@
     "invalid_auth": {
       "message": "Miniserver odmítl uživatelské jméno nebo heslo. Zadejte přihlašovací údaje znovu pro opětovné připojení."
     },
+    "rollback_finishing": {
+      "message": "Návrat přerušený restartem se dokončuje: tato položka se nyní odstraní a stará položka Loxone obsluhuje váš Miniserver dál."
+    },
     "unknown_entry_version": {
       "message": "Tato položka Miniserveru byla uložena novější verzí integrace (verze položky {version}). Aktualizujte integraci, nebo Miniserver odeberte a znovu přidejte."
     },
