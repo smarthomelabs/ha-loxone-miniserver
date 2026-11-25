@@ -188,7 +188,13 @@ def test_issue_ids_are_safe() -> None:
     message_uuid = str(uuid4())
     ids = [
         _issue_id(prefix, fake_entry)
-        for prefix in ("firmware_unsupported", "event_slots_exhausted", "weak_password", "certificate_expired")
+        for prefix in (
+            "firmware_unsupported",
+            "event_slots_exhausted",
+            "weak_password",
+            "certificate_expired",
+            "sys_info_refused",
+        )
     ]
     ids += [
         message_center_issue_id(message_uuid, namespace=f"{MESSAGE_CENTER_NAMESPACE}.{entry_id}"),

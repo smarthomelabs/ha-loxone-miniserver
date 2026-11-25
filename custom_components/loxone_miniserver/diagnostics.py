@@ -174,6 +174,7 @@ def _health_section(entry: LoxoneConfigEntry) -> dict[str, Any]:
         "poll_interval_seconds": health.HEALTH_POLL_INTERVAL.total_seconds(),
         "last_close_code": state.last_close_code,
         "slots_exhausted": state.slots_exhausted,
+        "sys_info_refused": state.sys_info_refused,
         "unverified_writes": state.unverified_writes,
         "last_errors": [{"at": moment, "kind": kind} for moment, kind in state.last_errors],
         "unknown_children": list(state.unknown_children),

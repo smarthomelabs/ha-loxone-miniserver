@@ -160,6 +160,7 @@
         }),
         'version': '«volatile»',
       }),
+      'sys_info_refused': False,
       'unknown_children': list([
       ]),
       'unverified_writes': 0,

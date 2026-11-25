@@ -1002,6 +1002,10 @@
       "description": "Der Miniserver meldet einen offenen Message-Center-Eintrag der Schweregrade Fehler oder kritisch:\n\n`{message_uuid}`\n\nBehebe ihn im Message Center von Loxone Config oder der Loxone App — der zugehörige Sensor zeigt die Zählstände, und diese Meldung verschwindet, wenn der Eintrag nicht mehr als offen erscheint.\n\nEintrag: `{entry_id}`",
       "title": "Message-Center-Eintrag auf dem Miniserver ({entry_id})"
     },
+    "sys_info_refused": {
+      "description": "Der Miniserver verweigert die Abfrage der Systeminformationen (`/jdev/sys/info`) für das App-Token des Benutzers dieses Eintrags — die Rechte dieses Benutzers decken sie nicht. Derselbe Benutzer liest sie mit Passwort: Das ist eine Rechte-Ablehnung, eine erneute Anmeldung ändert nichts. Die Gesundheitssensoren auf Basis dieser Abfrage bleiben nicht verfügbar; die Integration fragt erst nach einer neuen Verbindung wieder nach.\n\nAlles andere funktioniert weiter: Entitäten, Aktionen, das Message Center, Firmware-Informationen und Diagnosen.\n\n1. Gib in Loxone Config dem Benutzer, mit dem sich Home Assistant anmeldet, das Recht, die Systeminformationen zu lesen, oder lege einen Benutzer mit diesem Recht an und melde dich damit neu an.\n2. Lade diesen Integrations-Eintrag neu.\n\nDie Meldung verschwindet und die Sensoren sind wieder verfügbar, sobald eine Abfrage gelingt.\n\nEintrag: `{entry_id}`",
+      "title": "Der Miniserver verweigert die Systeminformations-Abfrage für diesen Benutzer ({entry_id})"
+    },
     "takeover_blocked": {
       "description": "Die alte Loxone-Integration ist noch aktiv, dieser Eintrag hat daher nicht gestartet: Zwei Integrationen können denselben Miniserver nicht bedienen, und die Übernahme weigert sich, Datensätze zu verschieben, solange der alte Eintrag sie noch laden könnte. Die Einrichtung schlägt fehl und wird bei jedem Start erneut versucht; nichts wurde geändert und keine Entität dupliziert. Deaktiviere den alten Loxone-Eintrag und lade diesen erneut; die Übernahme läuft beim nächsten Start und setzt deine Entitäten dort fort, wo sie sind.",
       "title": "Die alte Loxone-Integration ist noch aktiv"
