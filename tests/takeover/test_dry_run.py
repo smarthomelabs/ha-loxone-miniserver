@@ -319,6 +319,15 @@ async def test_refuses_a_symlinked_document_beyond_the_known_ones(tmp_path: Path
     assert "is a symlink - a link points at the original file" in result.stderr
 
 
+def _files_containing(root: Path, marker: str) -> list[str]:
+    """Relative paths of the files under *root* whose text contains *marker* (sync: ASYNC240)."""
+    return [
+        str(path.relative_to(root))
+        for path in root.rglob("*")
+        if path.is_file() and marker in path.read_text("utf-8", errors="ignore")
+    ]
+
+
 async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     """A --keep-temp copy survives with no credential anywhere and shows the finished
     takeover: foreign ``api_key`` fields and ``secrets.yaml`` removed, stores flushed,
@@ -329,14 +338,21 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     document["data"]["entries"].append(
         {
             "created_at": stamp,
-            "data": {"api_key": "abc123", "host": "bridge.invalid"},
+            "data": {
+                "api_key": "abc123",
+                "host": "bridge.invalid",
+                "access_token": "tok.access",
+                "refresh_token": "tok.refresh",
+                "client_secret": "sec.client",
+                "db": {"password": "nested.pw", "username": "u"},
+            },
             "disabled_by": None,
             "discovery_keys": {},
             "domain": "dry_run_foreign",
             "entry_id": "foreign-1",
             "minor_version": 1,
             "modified_at": stamp,
-            "options": {"password": "op"},
+            "options": {"password": "op", "pin": "pin.1234"},
             "pref_disable_new_entities": False,
             "pref_disable_polling": False,
             "source": "user",
@@ -376,6 +392,12 @@ async def test_keep_temp_copy_is_scrubbed_and_current(tmp_path: Path) -> None:
     registry = json.loads((kept / ".storage" / "core.entity_registry").read_text("utf-8"))["data"]["entities"]
     new_id = next(entry["entry_id"] for entry in entries if entry["domain"] == "loxone_miniserver")
     assert any(item["config_entry_id"] == new_id for item in registry), "no moved entity landed on the new entry"
+    # the round-3 shapes (R3-L3): tokens, secrets, PINs and nested passwords too
+    for marker in ("abc123", "tok.access", "tok.refresh", "sec.client", "nested.pw", "pin.1234"):
+        leaked = _files_containing(kept, marker)
+        assert leaked == [], f"{marker} survived the scrub in {leaked}"
+    # the honest limit: the copied YAML is kept as the owner wrote it (R3-L3)
+    assert "NOT scrubbed" in result.stdout
 
 
 async def test_early_failure_leaves_no_temp_copy(tmp_path: Path) -> None:

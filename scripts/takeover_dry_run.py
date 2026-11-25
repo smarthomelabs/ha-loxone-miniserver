@@ -653,43 +653,65 @@ def _print_report(
     print("nothing outside the temp directory was written; the copy above is the rehearsal result")
 
 
-#: The stored credential fields a kept temp copy is stripped of, in every
-#: entry - not just the Miniserver ones (AGENTS.md rule 2, review round 2, L2).
-CREDENTIAL_KEYS = ("password", "token", "api_key", "apikey")
+#: The field-name parts that mark a credential in a storage document. Four
+#: fixed key names missed the shapes real documents hold - ``access_token``,
+#: ``refresh_token``, ``client_secret``, a PIN, a nested ``password``
+#: (WP-C.7 review round 3, finding R3-L3) - so the scrub matches parts.
+CREDENTIAL_PARTS = ("pass", "token", "secret", "key", "pin", "webhook")
+
+
+def _scrub_node(node: Any) -> int:
+    """Remove every credential-shaped field below *node*, in place; return the count."""
+    if isinstance(node, dict):
+        found = [
+            name for name in node if isinstance(name, str) and any(part in name.lower() for part in CREDENTIAL_PARTS)
+        ]
+        for name in found:
+            node.pop(name)
+        return len(found) + sum(_scrub_node(value) for value in node.values())
+    if isinstance(node, list):
+        return sum(_scrub_node(item) for item in node)
+    return 0
 
 
 def _scrub_credentials(config_dir: Path) -> None:
-    """Strip credentials from a ``--keep-temp`` copy, and say so.
+    """Strip credentials from a ``--keep-temp`` copy, and say what it does not cover.
 
-    The kept folder is meant to be shown around (issue reports!), and a raw
-    ``core.config_entries`` carries the Miniserver credential and token of
-    every entry the backup held - and a foreign integration's ``api_key``
-    too. ``secrets.yaml`` is copied only so ``!secret`` resolves while the
-    rehearsal parses the YAML; nothing reads it afterwards, so it is removed
-    from a kept copy. The rehearsal already ran; the values have no further
-    use in the copy.
+    The kept folder is meant to be shown around (issue reports!), and the
+    storage documents carry the Miniserver credential and token of every
+    entry the backup held - a foreign ``api_key`` or ``access_token`` too.
+    Every JSON document under ``.storage`` is walked recursively and every
+    field whose name contains one of :data:`CREDENTIAL_PARTS`
+    (case-insensitively) is removed. ``secrets.yaml`` was copied only so
+    ``!secret`` resolves while the rehearsal parses the YAML; nothing reads
+    it afterwards, so it is removed as well. The rehearsal already ran; the
+    values have no further use in the copy. What no scrub touches is the
+    YAML the owner wrote: ``configuration.yaml`` and the included files are
+    kept verbatim, so an inline password there survives - the printed note
+    says so instead of promising more (finding R3-L3).
     """
     secrets = config_dir / "secrets.yaml"
     secrets_removed = secrets.is_file()
     with contextlib.suppress(OSError):
         secrets.unlink()
-    path = config_dir / ".storage" / "core.config_entries"
-    try:
-        document: dict[str, Any] = json.loads(path.read_text("utf-8"))
-        stripped = 0
-        for entry in document["data"]["entries"]:
-            for section in ("data", "options"):
-                stored = entry.get(section)
-                if isinstance(stored, dict) and stored:
-                    found = [key for key in CREDENTIAL_KEYS if key in stored]
-                    for key in found:
-                        stored.pop(key)
-                    stripped += len(found)
-        path.write_text(json.dumps(document), encoding="utf-8")
-    except OSError:  # a copy core never wrote has nothing to scrub
-        return
+    storage = config_dir / ".storage"
+    stripped = 0
+    documents = 0
+    for document_path in sorted(storage.glob("*")) if storage.is_dir() else []:
+        try:
+            parsed: Any = json.loads(document_path.read_text("utf-8"))
+        except OSError, ValueError:  # not a JSON document: its bytes hold no JSON fields to pop
+            continue
+        documents += 1
+        stripped += _scrub_node(parsed)
+        with contextlib.suppress(OSError):
+            document_path.write_text(json.dumps(parsed), encoding="utf-8")
     extra = "; secrets.yaml removed" if secrets_removed else ""
-    print(f"kept copy: {stripped} credential field(s) removed from its core.config_entries{extra}")
+    print(f"kept copy: {stripped} credential field(s) removed from its {documents} storage documents{extra}")
+    print(
+        "kept copy: the copied YAML (configuration.yaml and the files it includes) is"
+        " NOT scrubbed - check it for inline credentials before sharing"
+    )
 
 
 async def _run(args: argparse.Namespace) -> int:

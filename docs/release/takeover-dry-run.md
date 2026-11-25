@@ -67,16 +67,21 @@ Options:
 | `--storage-dir` | directory holding `core.config_entries`, `core.entity_registry`, `core.device_registry` (the live, suffix-less names or `.json` names both work) |
 | `--structure-file` | your `LoxAPP3.json` structure export |
 | `--legacy-entry-id` | which `loxone` entry to rehearse when the install holds more than one (the flow itself lets you pick; the dry run takes the first by default) |
-| `--keep-temp` | keep the temp config dir (printed at the end) to inspect what the rehearsal wrote - the kept copy has the stored token and password removed from it (see below) |
+| `--keep-temp` | keep the temp config dir (printed at the end) to inspect what the rehearsal wrote - the kept copy has its stored credential fields removed from the registry documents (see below) |
 | `--allow-recent` | accept `core.*` documents written in the last 10 minutes, for a copy made just now |
 
 `--keep-temp` keeps the rehearsal's result for inspection. Before printing
-the path the kept copy is **stripped**: `password`, `token` and `api_key`
-fields are removed from every config entry and `secrets.yaml` is deleted (the
-run prints what it removed) — a folder you show someone cannot leak your
-Miniserver credential or any other integration's key. The kept copy shows
-the storage as the rehearsal finished it: legacy entry disabled, new entry
-present.
+the path the kept copy is **scrubbed**: every field whose name contains
+`pass`, `token`, `secret`, `key`, `pin` or `webhook` (case-insensitive,
+recursively, in every `.storage` document) is removed and `secrets.yaml`
+is deleted (the run prints how many it removed) — a folder you show
+someone cannot leak your Miniserver credential or an integration's key
+through the registries. What no scrub can do for you: the YAML you wrote
+(`configuration.yaml` and the files it includes) is kept exactly as you
+wrote it, so a credential you put inline there survives — remove it
+yourself before sharing the folder, and the run prints that warning too.
+The kept copy shows the storage as the rehearsal finished it: legacy
+entry disabled, new entry present.
 
 ## Reading the output
 
