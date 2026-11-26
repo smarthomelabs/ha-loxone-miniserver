@@ -41,7 +41,7 @@
         "name": "Protocolfouten"
       },
       "rd_perf": {
-        "name": "Leesbuffer"
+        "name": "Leesprestatie"
       },
       "reboot_reason": {
         "name": "Herstartreden"
@@ -77,7 +77,7 @@
         "name": "Weerfouten"
       },
       "wr_perf": {
-        "name": "Schrijfbuffer"
+        "name": "Schrijfprestatie"
       }
     }
   }

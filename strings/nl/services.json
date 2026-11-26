@@ -10,7 +10,7 @@
       "message": "{device_id} adresseert geen apparaat van de gekozen Loxone Miniserver. Kies een apparaat of entiteit van deze integratie."
     },
     "entry_not_loaded": {
-      "message": "De gekozen Miniserver is nu niet ingesteld, hij kan daarom niet worden aangestuurd. Controleer of haar instelling is ingeschakeld en geladen, en probeer het opnieuw."
+      "message": "De gekozen Miniserver is nu niet ingesteld, hij kan daarom niet worden aangestuurd. Controleer of zijn item is ingeschakeld en geladen, en probeer het opnieuw."
     },
     "one_target_only": {
       "message": "Deze actie stuurt één aansturing aan, maar er werden er meerdere opgegeven. Noem één entiteit of apparaat. Er is niets gestuurd."
@@ -38,14 +38,14 @@
       "name": "Zonautomatisering inschakelen"
     },
     "quick_shade": {
-      "description": "Beweegt de jaloezieën één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
+      "description": "Beweegt de jaloezie één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
       "name": "Snelschaduw"
     },
     "send_command": {
-      "description": "Stuurt een rauw commandopad naar één aansturing van de Miniserver en wacht op het antwoord. Het noodluik voor een aansturing die deze integratie niet modelleert: het doel moet een aansturing van de gekozen Miniserver zijn, en de opdracht wordt vóór het versturen gecontroleerd. De teruggegeven code is het kwitantie van de Miniserver voor het verzoek, geen bewijs dat de opdracht bestaat of heeft gewerkt - toestanden volgen alleen wat de Miniserver meldt. Alleen beheerders.",
+      "description": "Stuurt een rauw commandopad naar één aansturing van de Miniserver en wacht op het antwoord. Het noodluik voor een aansturing die deze integratie niet modelleert: het doel moet een aansturing van de gekozen Miniserver zijn, en de opdracht wordt vóór het versturen gecontroleerd. De teruggegeven code is de ontvangstbevestiging van de Miniserver voor het verzoek, geen bewijs dat de opdracht bestaat of heeft gewerkt - toestanden volgen alleen wat de Miniserver meldt. Alleen beheerders.",
       "fields": {
         "config_entry_id": {
-          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt de instelling als een uuid op meer dan één Miniserver bestaat.",
+          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt het item als een uuid op meer dan één Miniserver bestaat.",
           "name": "Miniserver"
         },
         "device": {
@@ -61,7 +61,7 @@
           "name": "Entiteit"
         },
         "uuid": {
-          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals de structuurbestand haar schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
+          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals het structuurbestand hem schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
           "name": "Uuid van de aansturing"
         },
         "value": {
@@ -72,14 +72,14 @@
       "name": "Opdracht sturen"
     },
     "send_secured_command": {
-      "description": "Stuurt een rauw commandopad naar een aansturing die het project met het visualisatiewachtwoord beveiligd, en wacht op het antwoord. Deze integratie logt, echoot of bewaart het wachtwoord nooit: het reist alleen mee op het beveiligde verzoek en verschijnt in geen enkel attribuut of fouttekst die deze integratie schrijft. Een geweigerd wachtwoord wordt als een verkeerde code gemeld. De teruggegeven code is een kwitantie, geen bewijs van een gevolg. Alleen beheerders.",
+      "description": "Stuurt een rauw commandopad naar een aansturing die het project met het visualisatiewachtwoord beveiligt, en wacht op het antwoord. Deze integratie logt, echoot of bewaart het wachtwoord nooit: het reist alleen mee op het beveiligde verzoek en verschijnt in geen enkel attribuut of fouttekst die deze integratie schrijft. Een geweigerd wachtwoord wordt als een verkeerde code gemeld. De teruggegeven code is een kwitantie, geen bewijs van een gevolg. Alleen beheerders.",
       "fields": {
         "code": {
-          "description": "Het visualisatiewachtwoord van de Miniserver voor deze aansturing. Deze integratie logt, echoot of bewaart het nooit. Home Assistant zelf is minder stil: een aanroep die de controle niet doorstaat wordt met haar gegevens gedebug-logd, en elke aanvaarde aanroep met haar gegevens op de eventbus verzonden - gebruik een !secret-verwijzing. De recorder kan alleen alle actieaanroepen tegelijk weglaten (sluit het eventtype call_service uit); automatiseringstraces houden de aanroep in elk geval.",
+          "description": "Het visualisatiewachtwoord van de Miniserver voor deze aansturing. Deze integratie logt, echoot of bewaart het nooit. Home Assistant zelf is minder stil: een aanroep die de controle niet doorstaat wordt met haar gegevens op debugniveau gelogd, en elke aanvaarde aanroep met haar gegevens op de eventbus verzonden - gebruik een !secret-verwijzing. De recorder kan alleen alle actieaanroepen tegelijk weglaten (sluit het eventtype call_service uit); automatiseringstraces houden de aanroep in elk geval.",
           "name": "Visualisatiewachtwoord"
         },
         "config_entry_id": {
-          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt de instelling als een uuid op meer dan één Miniserver bestaat.",
+          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt het item als een uuid op meer dan één Miniserver bestaat.",
           "name": "Miniserver"
         },
         "device": {
@@ -95,7 +95,7 @@
           "name": "Entiteit"
         },
         "uuid": {
-          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals de structuurbestand haar schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
+          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals het structuurbestand hem schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
           "name": "Uuid van de aansturing"
         },
         "value": {

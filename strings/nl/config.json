@@ -4,11 +4,11 @@
       "already_configured": "Deze Miniserver is al geconfigureerd.",
       "no_serial": "Het apparaat meldde geen serienummer, het kan daarom niet als Miniserver worden toegevoegd.",
       "not_loxone_miniserver": "Het gevonden Loxone-apparaat is geen Miniserver.",
-      "unique_id_mismatch": "Een andere Miniserver antwoordde. Gebruik het adres van de Miniserver bij wie deze instelling hoort."
+      "unique_id_mismatch": "Een andere Miniserver antwoordde. Gebruik het adres van de Miniserver waar dit item bij hoort."
     },
     "error": {
       "cannot_connect": "Kon geen verbinding maken met de Miniserver. Controleer host, poort en de HTTPS-instelling, en of de Miniserver draait.",
-      "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk haar bij met Loxone Config.",
+      "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk hem bij met Loxone Config.",
       "invalid_auth": "De Miniserver weigerde de gebruikersnaam of het wachtwoord. Gebruikersnamen zijn hoofdlettergevoelig.",
       "invalid_host": "Dit is geen geldige hostnaam of IP-adres.",
       "unknown": "Onverwachte fout. Het Home Assistant-logboek bevat de details.",
@@ -47,12 +47,12 @@
           "verify_ssl": "Certificaat controleren"
         },
         "data_description": {
-          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: haar certificaat dekt geen IP-adres.",
+          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: zijn certificaat dekt geen IP-adres.",
           "port": "De poort van de webserver van de Miniserver, meestal 80 voor HTTP of 443 voor HTTPS. De poort bepaalt de versleuteling niet: die kies je hieronder.",
           "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
           "verify_ssl": "Controleer het HTTPS-certificaat van de Miniserver. Zet dit alleen uit als de Miniserver een certificaat gebruikt dat jouw Home Assistant niet vertrouwt."
         },
-        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn.",
+        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, wordt het je gevraagd voordat er iets verandert.",
         "title": "Miniserver-verbinding wijzigen"
       },
       "setup": {
@@ -65,7 +65,7 @@
           "verify_ssl": "Certificaat controleren"
         },
         "data_description": {
-          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: haar certificaat dekt geen IP-adres.",
+          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: zijn certificaat dekt geen IP-adres.",
           "password": "Het wachtwoord van die Miniserver-gebruiker.",
           "port": "De poort van de webserver van de Miniserver, meestal 80 voor HTTP of 443 voor HTTPS. De poort bepaalt de versleuteling niet: die kies je hieronder.",
           "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
@@ -85,7 +85,7 @@
           "verify_ssl": "Certificaat controleren"
         },
         "data_description": {
-          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: haar certificaat dekt geen IP-adres.",
+          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: zijn certificaat dekt geen IP-adres.",
           "password": "Het wachtwoord van die Miniserver-gebruiker.",
           "port": "De poort van de webserver van de Miniserver, meestal 80 voor HTTP of 443 voor HTTPS. De poort bepaalt de versleuteling niet: die kies je hieronder.",
           "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",

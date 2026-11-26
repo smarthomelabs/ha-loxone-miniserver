@@ -13,7 +13,7 @@
       "message": "Een terugdraaien dat door een herstart werd onderbroken, wordt afgemaakt: dit item wordt nu verwijderd en het oude Loxone-item bedient je Miniserver verder."
     },
     "unknown_entry_version": {
-      "message": "Deze Miniserver-instelling is opgeslagen door een nieuwere versie van de integratie (instellingversie {version}). Werk de integratie bij, of verwijder de Miniserver en voeg hem opnieuw toe."
+      "message": "Dit Miniserver-item is opgeslagen door een nieuwere versie van de integratie (itemversie {version}). Werk de integratie bij, of verwijder de Miniserver en voeg hem opnieuw toe."
     },
     "user_blocked": {
       "message": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en voer de aanmeldgegevens opnieuw in."
