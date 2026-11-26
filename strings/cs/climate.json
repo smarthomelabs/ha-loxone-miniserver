@@ -15,19 +15,19 @@
   },
   "exceptions": {
     "building_protection_target_unverified": {
-      "message": "Teploty ochrany budovy zatím nelze z Home Assistant měnit: jejich příkazy nejsou na Miniserveru potvrzeny. Nic se neposlalo; změňte je v aplikaci Loxone."
+      "message": "Teploty ochrany budovy zatím nelze z Home Assistantu měnit: jejich příkazy nejsou na Miniserveru potvrzeny. Nic se neposlalo; změňte je v aplikaci Loxone."
     },
     "custom_preset_read_only": {
-      "message": "„Custom“ je teplota, kterou nastavil rozvrh Loxone nebo aplikace; nelze ji zvolit. Zvolte místo toho časovačový režim nebo „Rozvrh“."
+      "message": "„Vlastní“ je teplota, kterou nastavil rozvrh Loxone nebo aplikace; nelze ji zvolit. Zvolte místo toho časovačový režim nebo „Rozvrh“."
     },
     "economy_offset_unverified": {
-      "message": "Úsporné teploty zatím nelze z Home Assistant měnit: znaménko úsporných offsetů není na Miniserveru potvrzeno. Nic se neposlalo; změňte je v aplikaci Loxone."
+      "message": "Úsporné teploty zatím nelze z Home Assistantu měnit: znaménko úsporných offsetů není na Miniserveru potvrzeno. Nic se neposlalo; změňte je v aplikaci Loxone."
     },
     "heat_cool_write_unverified": {
-      "message": "Tento místní regulátor zatím nelze z Home Assistant nastavit na „{mode}“: které provozní režim se má poslat, není na Miniserveru potvrzeno. Nic se neposlalo; zvolte jej v aplikaci Loxone, nebo použijte „auto“ či „heat_cool“."
+      "message": "Tento pokojový regulátor zatím nelze z Home Assistantu nastavit na „{mode}“: který provozní režim se má poslat, není na Miniserveru potvrzeno. Nic se neposlalo; zvolte jej v aplikaci Loxone, nebo použijte „auto“ či „heat_cool“."
     },
     "legacy_room_controller_unverified": {
-      "message": "Tento místní regulátor (první generace) je v Home Assistant pouze pro čtení: jeho příkazy zatím nejsou na Miniserveru potvrzeny. Nic se neposlalo."
+      "message": "Tento pokojový regulátor (první generace) je v Home Assistantu pouze pro čtení: jeho příkazy zatím nejsou na Miniserveru potvrzeny. Nic se neposlalo."
     },
     "legacy_target_index_unknown": {
       "message": "Místní regulátor zatím neoznámil, která z jeho teplot je aktivní, takže není známo, kterou změnit. Nic se neposlalo."

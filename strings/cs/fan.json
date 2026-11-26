@@ -20,7 +20,7 @@
       "message": "Ventilace zatím neoznámila svůj aktuální režim proudění. Nic se neposlalo: přepsání rychlosti musí zachovat aktuální režim proudění, zkuste to tedy znovu, až bude režim znám."
     },
     "ventilation_profile_incomplete": {
-      "message": "Ventilační profil „{profile}“ nemá ve svých nastaveních Loxone Config použitelné „{detail}“, nelze jej tedy z Home Assistant spustit. Nic se neposlalo."
+      "message": "Ventilační profil „{profile}“ nemá ve svých nastaveních Loxone Config použitelné „{detail}“, nelze jej tedy z Home Assistantu spustit. Nic se neposlalo."
     }
   }
 }

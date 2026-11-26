@@ -47,7 +47,7 @@
         "name": "Důvod restartu"
       },
       "resolv_errors": {
-        "name": "Chyby rozlišení DNS"
+        "name": "Chyby překladu DNS"
       },
       "sd_errors": {
         "name": "Chyby SD"
@@ -68,7 +68,7 @@
         "name": "Podezřelé události"
       },
       "too_less_memory_errors": {
-        "name": "Chyby nedostatu paměti"
+        "name": "Chyby nedostatku paměti"
       },
       "watchdog_warnings": {
         "name": "Varování hlídače"

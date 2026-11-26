@@ -3,11 +3,11 @@
     "abort": {
       "already_configured": "Tento Miniserver je již nastaven.",
       "legacy_entry_loaded_elsewhere": "Tato stará konfigurace Loxone je již evidována jako převzatá jinou položkou Loxone Miniserver. Nic se nezměnilo.",
-      "legacy_entry_missing": "Neexistuje žádná stará konfigurace Loxone k převzetí: byla odstraněna, zatímco tento průvodce byl otevřen, nebo požadavec neuvedl žádnou uloženou. Nic se nezměnilo.",
+      "legacy_entry_missing": "Neexistuje žádná stará konfigurace Loxone k převzetí: byla odstraněna, zatímco tento průvodce byl otevřen, nebo požadavek neuvedl žádnou uloženou. Nic se nezměnilo.",
       "no_serial": "Zařízení neoznámilo sériové číslo, nelze jej tedy přidat jako Miniserver.",
       "not_loxone_miniserver": "Nalezené zařízení Loxone není Miniserver.",
       "replaced": "Nový Miniserver byl nastaven a položka starého Miniserveru byla odstraněna.",
-      "smartmacherei_not_supported": "Tato konfigurace Loxone pochází z distribuce smartmacherei, která seskupuje entity podle hardwaru místo podle prvků. Její převzatí zatím není podporováno. Nastavte Miniserver raději jako novou položku Loxone Miniserver; převzetí pro tuto distribuci může přijít v pozdější verzi.",
+      "smartmacherei_not_supported": "Tato konfigurace Loxone pochází z distribuce smartmacherei, která seskupuje entity podle hardwaru místo podle prvků. Její převzetí zatím není podporováno. Nastavte Miniserver raději jako novou položku Loxone Miniserver; převzetí pro tuto distribuci může přijít v pozdější verzi.",
       "takeover_merged": "Převzetí bylo zaznamenáno na položce Loxone Miniserver, která tento Miniserver již vlastní, a Home Assistant byl požádán o znovu načtení této položky; stará konfigurace byla zakázána, ne odstraněna. Nebyla vytvořena druhá položka.",
       "unique_id_mismatch": "Odpověděl jiný Miniserver. Použijte adresu Miniserveru, ke kterému tato položka patří.",
       "unknown_variant_not_supported": "Tuto konfiguraci Loxone zapsala verze nebo distribuce, kterou toto převzetí nezná. Nic se nepřevzalo a nic se nezměnilo. Nastavte Miniserver raději jako novou položku Loxone Miniserver; podpora tohoto tvaru může přijít v pozdější verzi."
@@ -15,7 +15,7 @@
     "config_subentries": {
       "value_link": {
         "abort": {
-          "value_link_no_targets": "Tento Miniserver nemá žádný virtuální vstup, do kterého by propojení mohlo zapisovat. Přidejte jej v Loxone Config — virtuální vstup zobrazený jako posuvník, vypínač, tlačítko, textový vstup nebo páčkový vypínač — a začněte znovu.",
+          "value_link_no_targets": "Tento Miniserver nemá žádný virtuální vstup, do kterého by propojení mohlo zapisovat. Přidejte jej v Loxone Configu — virtuální vstup zobrazený jako posuvník, vypínač, tlačítko, textový vstup nebo páčkový vypínač — a začněte znovu.",
           "value_link_target_unavailable": "Tento vstup již nelze propojit: opustil hlášenou strukturu, nebo jej logika či projekt uzamkla nebo nastavila jen pro čtení. Zvolte vstup znovu."
         },
         "entry_type": "Propojení hodnot",
@@ -30,7 +30,7 @@
             "data_description": {
               "target_uuid": "Virtuální vstup, který hodnotu přijímá. Jeho místnost se zobrazuje vedle názvu, a tato vazba nic ve vašem programu Loxone nemění."
             },
-            "description": "Objevují se zde pouze vstupy, na kterých váš program Loxone dokáže přijmout hodnotu, a pouze ty, které Miniserver umožňuje zapisovat: prvek jen pro čtení nebo uzamčený logikou nenabízí.",
+            "description": "Objevují se zde pouze vstupy, na kterých váš program Loxone dokáže přijmout hodnotu, a pouze ty, které Miniserver umožňuje zapisovat: prvek jen pro čtení nebo uzamčený logikou se nenabízí.",
             "title": "Zvolte vstup Loxone"
           },
           "transform": {
@@ -65,13 +65,13 @@
     "error": {
       "cannot_connect": "Nelze se připojit k Miniserveru. Zkontrolujte hostitele, port a nastavení HTTPS a zda Miniserver běží.",
       "different_miniserver": "{host} odpověděl jako jiný Miniserver, než pro který byla stará konfigurace. Opravte adresu nebo zvolte jinou konfiguraci; nic se nepřevzalo.",
-      "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Config.",
+      "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Configu.",
       "invalid_auth": "Miniserver odmítl uživatelské jméno nebo heslo. Uživatelská jména rozlišují velká a malá písmena.",
       "invalid_host": "Toto není platný název hostitele ani IP adresa.",
       "password_required": "Změnili jste adresu, zadejte heslo znovu: heslo uložené ve staré konfiguraci se nikdy neposílá na vámi zadanou adresu.",
-      "unknown": "Neočekávaná chyba. Podrobnosti najde protokol Home Assistant.",
+      "unknown": "Neočekávaná chyba. Podrobnosti najdete v protokolu Home Assistantu.",
       "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
-      "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Config a zkuste to znovu."
+      "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
     },
     "flow_title": "Miniserver {serial} ({host})",
     "step": {
@@ -82,7 +82,7 @@
         },
         "data_description": {
           "password": "Heslo tohoto uživatele Miniserveru.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo."
+          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo."
         },
         "description": "Byl nalezen Loxone Miniserver na {host}. Zadejte uživatele, pod kterým se Home Assistant přihlašuje.",
         "title": "Přidat nalezený Miniserver"
@@ -105,12 +105,12 @@
           "verify_ssl": "Ověřit certifikát"
         },
         "data_description": {
-          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát nevztahuje na IP adresu.",
+          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát se nevztahuje na IP adresu.",
           "port": "Port webového serveru Miniserveru, obvykle 80 pro HTTP nebo 443 pro HTTPS. Port nerozhoduje o šifrování: to zvolte níže.",
-          "ssl": "Připojit přes HTTPS a šifroovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 mluví jednoduché HTTP a šifruje samotné přihlášení.",
+          "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
-        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž.",
+        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž. Pokud odpoví jiný Miniserver, budete dotázáni dříve, než se cokoli změní.",
         "title": "Změnit připojení k Miniserveru"
       },
       "replaced_confirm": {
@@ -127,18 +127,18 @@
           "verify_ssl": "Ověřit certifikát"
         },
         "data_description": {
-          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát nevztahuje na IP adresu.",
+          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát se nevztahuje na IP adresu.",
           "password": "Heslo tohoto uživatele Miniserveru.",
           "port": "Port webového serveru Miniserveru, obvykle 80 pro HTTP nebo 443 pro HTTPS. Port nerozhoduje o šifrování: to zvolte níže.",
-          "ssl": "Připojit přes HTTPS a šifroovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 mluví jednoduché HTTP a šifruje samotné přihlášení.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
+          "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
+          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
         "description": "Zadejte, jak Home Assistant dosáhne na Miniserver a pod jakým uživatelem se přihlašuje. Integrace se připojí a přihlásí, než něco uloží.",
-        "title": "Připojit se k Loxone Miniserver"
+        "title": "Připojit se k Loxone Miniserveru"
       },
       "takeover_confirm": {
-        "description": "Home Assistant se přihlásil k {host} s uloženými přihlašovacími údaji, aby je potvrdil, a nyní vytvoří novou položku Loxone Miniserver. Stará konfigurace ({variant}) je zakázána, ne odstraněna; jejích {entities} entit na {devices} zařízeních zůstává mezitím registrováno. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (nasucho): {findings}.",
+        "description": "Home Assistant se přihlásil k {host} s uloženými přihlašovacími údaji, aby je potvrdil, a nyní vytvoří novou položku Loxone Miniserver. Stará konfigurace ({variant}) je zakázána, ne odstraněna; jejích {entities} entit na {devices} zařízeních zůstává mezitím registrováno. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchají události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (zkušební běh): {findings}.",
         "title": "Převzít {title}"
       },
       "takeover_credentials": {
@@ -152,13 +152,13 @@
           "host": "Zobrazeno pouze když byl Miniserver nedostupný: adresa, kterou má nová položka použít.",
           "password": "Heslo tohoto uživatele Miniserveru. Ponechte prázdné, abyste zachovali dosud používané heslo: to, co uložila stará konfigurace, pokud jste je v tomto průvodci nenahradili. Po změně adresy musí být zadáno znovu - uložené heslo se nikdy neposílá na vámi zadanou adresu.",
           "port": "Zobrazeno pouze když byl Miniserver nedostupný: port, který má nová položka použít.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo."
+          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo."
         },
-        "description": "Home Assistant nemohl použít nastavení, která stará konfigurace ({title}) uložila pro {host}: tuto adresu nebylo možné dosáhnout, nebo Miniserver odmítl přihlášení - chyba výše říká které. Potvrďte nebo opravte hodnoty níže. Pole hesla je prázdné a nikdy nezobrazuje uložené heslo; ponechání prázdného pole zachovává dosud používané heslo, ale po změně adresy musí být heslo zadáno znovu.",
+        "description": "Home Assistant nemohl použít nastavení, která stará konfigurace ({title}) uložila pro {host}: tato adresa nebyla dosažitelná, nebo Miniserver odmítl přihlášení - která z možností nastala, uvádí chyba výše. Potvrďte nebo opravte hodnoty níže. Pole hesla je prázdné a nikdy nezobrazuje uložené heslo; ponechání prázdného pole zachovává dosud používané heslo, ale po změně adresy musí být heslo zadáno znovu.",
         "title": "Zkontrolovat přihlašovací údaje"
       },
       "takeover_merge": {
-        "description": "Položka Loxone Miniserver pro tento Miniserver již existuje: {entry_title}. Pokračováním nevzniká druhá položka: zaznamená toto převzetí na této položce, zakáže starou konfiguraci ({variant} na {host}, {entities} entit na {devices} zařízeních), aniž by ji odstranila, a znovu načte položku. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchá události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (nasucho): {findings}.",
+        "description": "Položka Loxone Miniserver pro tento Miniserver již existuje: {entry_title}. Pokračováním nevzniká druhá položka: zaznamená toto převzetí na této položce, zakáže starou konfiguraci ({variant} na {host}, {entities} entit na {devices} zařízeních), aniž by ji odstranila, a znovu načte položku. Starý token relace se nikdy nekopíruje. Automatizace, skripty a ovládací panely, které volají služby loxone, poslouchají události loxone nebo používají spouštěče zařízení starých zařízení, bude možná třeba aktualizovat. Zjištění z kontroly automatizací a skriptů (zkušební běh): {findings}.",
         "title": "Sloučit do stávající položky"
       },
       "takeover_select": {
@@ -181,11 +181,11 @@
           "verify_ssl": "Ověřit certifikát"
         },
         "data_description": {
-          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát nevztahuje na IP adresu.",
+          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát se nevztahuje na IP adresu.",
           "password": "Heslo tohoto uživatele Miniserveru.",
           "port": "Port webového serveru Miniserveru, obvykle 80 pro HTTP nebo 443 pro HTTPS. Port nerozhoduje o šifrování: to zvolte níže.",
-          "ssl": "Připojit přes HTTPS a šifroovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 mluví jednoduché HTTP a šifruje samotné přihlášení.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
+          "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
+          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
         "description": "Zadejte, jak Home Assistant dosáhne na Miniserver a pod jakým uživatelem se přihlašuje. Integrace se připojí a přihlásí, než něco uloží.",
@@ -193,14 +193,14 @@
           "setup": "Nastavit Miniserver",
           "takeover_select": "Převzít stávající konfiguraci Loxone"
         },
-        "title": "Připojit se k Loxone Miniserver"
+        "title": "Připojit se k Loxone Miniserveru"
       }
     }
   },
   "entity": {
     "binary_sensor": {
       "cause_arc_fault": {
-        "name": "Příčina zkratu obloukem"
+        "name": "Příčina obloukové poruchy"
       },
       "cause_smoke": {
         "name": "Příčina kouře"
@@ -299,7 +299,7 @@
               "3": "Optický",
               "4": "Interní",
               "5": "Externí",
-              "6": "Událení"
+              "6": "Dálkový přenos"
             }
           }
         }
@@ -390,7 +390,7 @@
         "name": "Scéna"
       },
       "sun_automation": {
-        "name": "Automatizace slunce",
+        "name": "Sluneční automatika",
         "state": {
           "auto": "Auto",
           "off": "Vypnuto",
@@ -612,7 +612,7 @@
           "eco_override": "Přepsání eco",
           "eco_plus_override": "Přepsání eco+",
           "heating_forbidden": "Vytápění zakázáno",
-          "load_shedding": "Odloadování zátěže",
+          "load_shedding": "Odpínání zátěže",
           "locked": "Uzamčeno",
           "low_request": "Nízký požadavek",
           "manual": "Ruční",
@@ -652,7 +652,7 @@
         "name": "Důvod restartu"
       },
       "resolv_errors": {
-        "name": "Chyby rozlišení DNS"
+        "name": "Chyby překladu DNS"
       },
       "sd_errors": {
         "name": "Chyby SD"
@@ -727,7 +727,7 @@
         "name": "Nakloněno"
       },
       "too_less_memory_errors": {
-        "name": "Chyby nedostatu paměti"
+        "name": "Chyby nedostatku paměti"
       },
       "total": {
         "name": "Celkem"
@@ -833,10 +833,10 @@
   },
   "exceptions": {
     "ambiguous_target": {
-      "message": "uuid {uuid} patří k více než jednomu připojenému Miniserveru, takže není jasné, který mít ovládat. Určete jej pomocí pole Miniserver."
+      "message": "uuid {uuid} patří k více než jednomu připojenému Miniserveru, takže není jasné, který se má ovládat. Určete jej pomocí pole Miniserver."
     },
     "building_protection_target_unverified": {
-      "message": "Teploty ochrany budovy zatím nelze z Home Assistant měnit: jejich příkazy nejsou na Miniserveru potvrzeny. Nic se neposlalo; změňte je v aplikaci Loxone."
+      "message": "Teploty ochrany budovy zatím nelze z Home Assistantu měnit: jejich příkazy nejsou na Miniserveru potvrzeny. Nic se neposlalo; změňte je v aplikaci Loxone."
     },
     "cannot_connect": {
       "message": "Nelze se připojit k Miniserveru. Home Assistant se na pozadí neustále zkouší znovu."
@@ -848,7 +848,7 @@
       "message": "Miniserver nemůže tuto hodnotu pro prvek přijmout. Zkontrolujte hodnotu a zkuste to znovu."
     },
     "command_failed": {
-      "message": "Miniserver odmítl příkaz. Zkontrolujte prvek v Loxone Config a zkuste to znovu."
+      "message": "Miniserver odmítl příkaz. Zkontrolujte prvek v Loxone Configu a zkuste to znovu."
     },
     "command_timeout": {
       "message": "Miniserver neodpověděl na příkaz včas. Zkontrolujte připojení k Miniserveru a zkuste to znovu."
@@ -860,22 +860,22 @@
       "message": "Prvek je uzamčen a nepřijímá příkazy. Odemkněte jej v aplikaci Loxone nebo v programu Loxone Config a zkuste to znovu."
     },
     "control_locked_by_logic": {
-      "message": "Prvek je uzamčen programem v Loxone Config a nepřijímá příkazy (důvod: {reason}). Zámek ruší logika tohoto programu."
+      "message": "Prvek je uzamčen programem v Loxone Configu a nepřijímá příkazy (důvod: {reason}). Zámek ruší logika tohoto programu."
     },
     "control_locked_by_visualisation": {
       "message": "Prvek je uzamčen ve vizualizaci Loxone a nepřijímá příkazy (důvod: {reason}). Odemkněte jej v aplikaci Loxone a zkuste to znovu."
     },
     "control_read_only": {
-      "message": "Prvek je pro tohoto uživatele pouze pro čtení. Povolte pro něj příkazy v Loxone Config a zkuste to znovu."
+      "message": "Prvek je pro tohoto uživatele pouze pro čtení. Povolte pro něj příkazy v Loxone Configu a zkuste to znovu."
     },
     "custom_preset_read_only": {
-      "message": "„Custom“ je teplota, kterou nastavil rozvrh Loxone nebo aplikace; nelze ji zvolit. Zvolte místo toho časovačový režim nebo „Rozvrh“."
+      "message": "„Vlastní“ je teplota, kterou nastavil rozvrh Loxone nebo aplikace; nelze ji zvolit. Zvolte místo toho časovačový režim nebo „Rozvrh“."
     },
     "device_not_loxone": {
       "message": "{device_id} neadresuje zařízení zvoleného Loxone Miniserveru. Zvolte zařízení nebo entitu této integrace."
     },
     "economy_offset_unverified": {
-      "message": "Úsporné teploty zatím nelze z Home Assistant měnit: znaménko úsporných offsetů není na Miniserveru potvrzeno. Nic se neposlalo; změňte je v aplikaci Loxone."
+      "message": "Úsporné teploty zatím nelze z Home Assistantu měnit: znaménko úsporných offsetů není na Miniserveru potvrzeno. Nic se neposlalo; změňte je v aplikaci Loxone."
     },
     "effect_unknown": {
       "message": "Ovladač světel nemá žádnou náladu pojmenovanou „{effect}“. Zvolte jeden z efektů, které světlo vypisuje."
@@ -887,13 +887,13 @@
       "message": "Zóna Loxone audio přehrává své oblíbené pouze podle čísla: předejte číslo oblíbené položky jako ID média s typem média „favorite“. Názvy oblíbených jsou projektová data, která tato integrace nedokáže vyhledat."
     },
     "firmware_unsupported": {
-      "message": "Miniserver má firmware starší než 10.2, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Config a integraci znovu načtěte."
+      "message": "Miniserver má firmware starší než 10.2, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Configu a integraci znovu načtěte."
     },
     "gate_position_unverified": {
       "message": "Tato vrata zatím nelze přesunout na pozici: příkaz pozice není u vrat potvrzen. Použijte otevřít, zavřít nebo stop."
     },
     "heat_cool_write_unverified": {
-      "message": "Tento místní regulátor zatím nelze z Home Assistant nastavit na „{mode}“: které provozní režim se má poslat, není na Miniserveru potvrzeno. Nic se neposlalo; zvolte jej v aplikaci Loxone, nebo použijte „auto“ či „heat_cool“."
+      "message": "Tento pokojový regulátor zatím nelze z Home Assistantu nastavit na „{mode}“: který provozní režim se má poslat, není na Miniserveru potvrzeno. Nic se neposlalo; zvolte jej v aplikaci Loxone, nebo použijte „auto“ či „heat_cool“."
     },
     "invalid_auth": {
       "message": "Miniserver odmítl uživatelské jméno nebo heslo. Zadejte přihlašovací údaje znovu pro opětovné připojení."
@@ -902,7 +902,7 @@
       "message": "Miniserver zamítl vizualizační heslo tohoto alarmu. Zkontrolujte kód a zkuste to znovu."
     },
     "legacy_room_controller_unverified": {
-      "message": "Tento místní regulátor (první generace) je v Home Assistant pouze pro čtení: jeho příkazy zatím nejsou na Miniserveru potvrzeny. Nic se neposlalo."
+      "message": "Tento pokojový regulátor (první generace) je v Home Assistantu pouze pro čtení: jeho příkazy zatím nejsou na Miniserveru potvrzeny. Nic se neposlalo."
     },
     "legacy_target_index_unknown": {
       "message": "Místní regulátor zatím neoznámil, která z jeho teplot je aktivní, takže není známo, kterou změnit. Nic se neposlalo."
@@ -938,7 +938,7 @@
       "message": "Miniserver zamítl vizualizační heslo. Zkontrolujte kód a zkuste to znovu."
     },
     "sun_automation_unsupported": {
-      "message": "Tento clonící prvek nemá automatizaci slunce: není v Loxone Config nastaven jako automatický stínící blok."
+      "message": "Tento clonící prvek nemá sluneční automatiku: není v Loxone Configu nastaven jako automatický stínící blok."
     },
     "takeover_blocked": {
       "message": "Převzetí neběželo, protože stará integrace Loxone je stále povolena; dvě integrace nemohou obsluhovat stejný Miniserver najednou. Zakážte starou položku Loxone a tuto znovu načtěte."
@@ -950,7 +950,7 @@
       "message": "{temperature} je mimo rozsah tohoto zařízení {min_temp} až {max_temp}. Nic se neposlalo."
     },
     "timed_switch_kind_unknown": {
-      "message": "Tento časovačový vypínač nezveřejňuje „{detail}“, takže není známo, zda je to světlo schodiště, nebo komfortní vypínač. Nic se neposlalo: u komfortního vypínače příkaz schodiště světlo vypne."
+      "message": "Tento časový spínač nezveřejňuje „{detail}“, takže není známo, zda je to schodišťové světlo, nebo komfortní vypínač. Nic se neposlalo: u komfortního vypínače příkaz schodišťové světlo vypne."
     },
     "unknown_entry_version": {
       "message": "Tato položka Miniserveru byla uložena novější verzí integrace (verze položky {version}). Aktualizujte integraci, nebo Miniserver odeberte a znovu přidejte."
@@ -959,7 +959,7 @@
       "message": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zadejte přihlašovací údaje znovu."
     },
     "user_disabled": {
-      "message": "Uživatel Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Config a zadejte přihlašovací údaje znovu."
+      "message": "Uživatel Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Configu a zadejte přihlašovací údaje znovu."
     },
     "uuid_not_in_structure": {
       "message": "{uuid} není prvek zvoleného Miniserveru, takže není jasné, kam by příkaz šel. Nic se neposlalo."
@@ -971,7 +971,7 @@
       "message": "Ventilace zatím neoznámila svůj aktuální režim proudění. Nic se neposlalo: přepsání rychlosti musí zachovat aktuální režim proudění, zkuste to tedy znovu, až bude režim znám."
     },
     "ventilation_profile_incomplete": {
-      "message": "Ventilační profil „{profile}“ nemá ve svých nastaveních Loxone Config použitelné „{detail}“, nelze jej tedy z Home Assistant spustit. Nic se neposlalo."
+      "message": "Ventilační profil „{profile}“ nemá ve svých nastaveních Loxone Config použitelné „{detail}“, nelze jej tedy z Home Assistantu spustit. Nic se neposlalo."
     },
     "volume_absolute_unsupported": {
       "message": "Hlasitost této zóny je řízena externími impulsy zvýšit a snížit, absolutní hlasitost by tedy tiše nic neudělala. Zvyšte nebo snižte hlasitost místo toho o jeden krok."
@@ -979,7 +979,7 @@
   },
   "issues": {
     "certificate_expired": {
-      "description": "Miniserver hlásí, že jeho HTTPS certifikát vypršel. Šifrovaná připojení fungují dál, pouze dokud klienti certifikát přijímají.\n\nObnovte certifikát v Loxone Config.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver hlásí, že jeho HTTPS certifikát vypršel. Šifrovaná připojení fungují dál, pouze dokud klienti certifikát přijímají.\n\nObnovte certifikát v Loxone Configu.\n\nPoložka: `{entry_id}`",
       "title": "HTTPS certifikát Miniserveru vypršel ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
@@ -991,19 +991,19 @@
       "title": "Žádný volný slot událostí na Miniserveru ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Config a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
+      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Configu a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
       "title": "Firmware Miniserveru je příliš starý ({entry_id})"
     },
     "legacy_field_device": {
-      "description": "Automat nebo skript zavolal akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo i tak.",
+      "description": "Automatizace nebo skript zavolala akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo.",
       "title": "Akce Loxone Miniserver použila zastaralý název pole"
     },
     "message_center_entry": {
-      "description": "Miniserver hlásí otevřenou položku Centra závažnosti chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Config nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver hlásí otevřenou položku Centra zpráv se závažností chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Configu nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
       "title": "Položka Centra zpráv na Miniserveru ({entry_id})"
     },
     "sys_info_refused": {
-      "description": "Miniserver odepírá čtení systémových informací (`/jdev/sys/info`) pro token aplikace uživatele této položky — práva uživatele je nepokrývají. Stejný uživatel si je přečte s heslem: jde o odepření oprávnění, znovuověření nic nezmění. Senzory zdraví postavené na tomto čtení zůstanou nedostupné; integrace se zeptá znovu až po opětovném připojení.\n\nNic dalšího to neovlivní: entity, akce, Message Center, údaje o firmwaru a diagnostika fungují dál.\n\n1. V Loxone Config dejte uživateli, pod kterým se Home Assistant přihlašuje, právo číst systémové informace, nebo vytvořte uživatele, který jej má, a znovu se k němu ověřte.\n2. Znovu načtěte tuto položku integrace.\n\nOznámení zmizí a senzory budou znovu dostupné, jakmile se čtení povede.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver odepírá čtení systémových informací (`/jdev/sys/info`) pro token aplikace uživatele této položky — práva uživatele je nepokrývají. Stejný uživatel si je přečte s heslem: jde o odepření oprávnění, znovuověření nic nezmění. Senzory zdraví postavené na tomto čtení zůstanou nedostupné; integrace se zeptá znovu až po opětovném připojení.\n\nNic dalšího to neovlivní: entity, akce, Centrum zpráv, údaje o firmwaru a diagnostika fungují dál.\n\n1. V Loxone Config dejte uživateli, pod kterým se Home Assistant přihlašuje, práva číst systémové informace, nebo vytvořte uživatele, který je má, a znovu se ověřte jako tento uživatel.\n2. Znovu načtěte tuto položku integrace.\n\nOznámení zmizí a senzory budou znovu dostupné, jakmile se čtení povede.\n\nPoložka: `{entry_id}`",
       "title": "Miniserver odepírá čtení systémových informací pro tohoto uživatele ({entry_id})"
     },
     "takeover_blocked": {
@@ -1011,15 +1011,15 @@
       "title": "Stará integrace Loxone je stále povolena"
     },
     "takeover_conflict": {
-      "description": "Tato položka nepřevzala nic: staré entity Loxone, které měla přesunout, jsou již registrovány pod jinou položkou Loxone Miniserver (unikátní id {unique_id}). Převzetí ponechává ID entit nezměněna, dvě položky si je tedy nemohou dělit, a zastavilo se, ještě než přesunulo jediný záznam - nic nebylo změněno. Tak vypadá druhý Miniserver běžící s kopií stejného projektu. Odeberte nebo přepracujte druhou položku a tuto znovu načtěte; převzetí to zkusí znovu při příštím startu.",
+      "description": "Tato položka nepřevzala nic: staré entity Loxone, které měla přesunout, jsou již registrovány pod jinou položkou Loxone Miniserver (unikátní id {unique_id}). Převzetí ponechává ID entit nezměněna, dvě položky si je tedy nemohou dělit, a zastavilo se, ještě než přesunulo jediný záznam - nic nebylo změněno. Tak vypadá druhý Miniserver běžící s kopií stejného projektu. Odeberte nebo překonfigurujte druhou položku a tuto znovu načtěte; převzetí to zkusí znovu při příštím startu.",
       "title": "Jiná položka Miniserveru již vlastní převzatou entitu"
     },
     "takeover_finish": {
-      "description": "Převzetí je dokončeno a nic již není propojeno se starou položkou Loxone. Zvolte Opravit u této nápravy, tím se tato položka odebere z Home Assistant a převzetí se označí jako dokončené; poté můžete odinstalovat starou integraci Loxone.\n\nToken relace staré integrace na Miniserveru stále existuje: tato integrace jej nikdy nezkopírovala a nedokáže jej smazat. V Loxone Config se uložené tokeny vizualizace vypisují a odebírají.",
+      "description": "Převzetí je dokončeno a nic již není propojeno se starou položkou Loxone. Zvolte Opravit u této opravy, tím se tato položka odebere z Home Assistantu a převzetí se označí jako dokončené; poté můžete odinstalovat starou integraci Loxone.\n\nToken relace staré integrace na Miniserveru stále existuje: tato integrace jej nikdy nezkopírovala a nedokáže jej smazat. V Loxone Config se uložené tokeny vizualizace vypisují a odebírají.",
       "fix_flow": {
         "abort": {
           "legacy_not_found": "Stará položka Loxone již neexistuje; není co odstranit.",
-          "not_available": "Tato náprava se již nevztahuje: převzetí nebylo dokončeno, nebo je již uzavřeno.",
+          "not_available": "Tato oprava se již nevztahuje: převzetí nebylo dokončeno, nebo je již uzavřeno.",
           "still_linked": "Ke staré položce Loxone se ještě něco vztahuje, jejím odstraněním by se smazalo i to. Nejdřív zkontrolujte hlášení o převzetí."
         },
         "step": {
@@ -1043,28 +1043,28 @@
           }
         }
       },
-      "title": "Převzetí Loxone je dokončeno"
+      "title": "Převzetí je hotové: dokončete ho odebráním staré položky"
     },
     "takeover_review": {
       "advice": {
         "data_key": "Most kompatibility přehrává přesně zdokumentované klíče plus entry_id; klíč mimo ně nikdy nedorazí - vzdejte se čtení, nebo spouštěč přepracujte.",
         "device_automation": "Zvolte zařízení v editoru automatizací znovu; nová zařízení nesou stejné prvky, místnosti a názvy.",
         "event_fire": "Stará integrace poslouchala tyto příkazové události; volejte místo toho přímo loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
-        "event_trigger": "Jsou zde dva druhy: loxone_event a loxone_nfc_auth převzetí přehrává pouze pokud je volba zpětné kompatibility položky zapnuta, a pouze se zdokumentovaným obsahem - přejděte na nové entity událostí nebo spouštěče stavu. loxone_send a loxone_send_secured jsou příchozí příkazy, které jste vypustili sami, nikoli stav, který převzetí přehrává - volejte místo toho loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
+        "event_trigger": "Jsou zde dva druhy: loxone_event a loxone_nfc_auth převzetí přehrává pouze pokud je volba zpětné kompatibility položky zapnuta, a pouze se zdokumentovaným obsahem - přejděte na nové entity událostí nebo spouštěče stavu. loxone_send a loxone_send_secured jsou příchozí příkazy, které jste vyvolali sami, nikoli stav, který převzetí přehrává - volejte místo toho loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
         "group": "Nová integrace nevytváří automatické skupiny: místnost Loxone je oblastí zařízení, a oblast nebo skupina, kterou vytvoříte sami, nahrazuje uložený pohled.",
-        "select_option": "Výběr automatizace slunce nyní používá hodnoty voleb off, auto a shade.",
+        "select_option": "Výběr sluneční automatiky nyní používá hodnoty voleb off, auto a shade.",
         "service": "Nahraďte volání novou akcí uvedenou na řádku.",
         "template": "integration_entities('loxone') po převzetí neodpoví nic - pojmenujte novou integraci a čtěte vlastní doménu entity místo atributu platformy.",
         "yaml_sensor": "Odstraňte blok platform: loxone z configuration.yaml a smažte přebytečnou entitu, jakmile její historii již nepotřebujete."
       },
-      "description": "Tato položka převzala vaši předchozí konfiguraci Loxone; každá přesunutá entita si ponechala své ID entity, a její historie pokračuje, pokud níže není uvedena jako změněná typu nebo ponechaná pozadu. Co ještě je třeba udělat, znovu sestaveno pokaždé, když se automatizace nebo skripty znovu načtou:\n\n{findings}\n\n- Volby, které převzetí nepřevzalo (jsou nahrazeny nebo vyřazeny): {dropped_options}.\n- Záznamy, které nová integrace nepokračuje (byly ponechány, ne smazány; důvod každého je uveden): {not_continued}.\n- Záznamy, které převzetí nemohlo přesunout - jsou stále propojeny se starou položkou Loxone, tu tedy ponechte, dokud tento seznam není prázdný - nebo čerstvé záznamy, které muselo odstranit, aby převzaté mohly pokračovat (co ztrácíte je pouze duplikát, nikdy historie): {not_moved}.\n- Automatické skupiny, které převzetí zrušilo (žádné nevytváří: místnost Loxone je oblastí zařízení; oblast je pojmenována, když všechna zařízení skupiny sdílejí jednu): {dropped_groups}.\n\nZvolte Odeslat, až jste si toto přečetli: přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu nahoře prázdný, a tato zpráva se sama zavře, jakmile se každá listina na ní vyprázdní. Zatímco je volba zpětné kompatibility této položky zapnuta, staré názvy služeb stále odpovídají a staré události loxone se přehrávají; integrace je nikdy sama nevypne: jedno vedlejší vydání Home Assistant po tomto převzetí vás výzva k opravě vyzve k jejich přejmenování, a teprve pozdější vydání integrace je odstraní. Opravte seznamy nahoře, dokud vás toto varovné období ještě kryje. Mimo tyto seznamy nic odstraněno nebylo.",
+      "description": "Tato položka převzala vaši předchozí konfiguraci Loxone; každá přesunutá entita si ponechala své ID entity, a její historie pokračuje, pokud níže není uvedena jako entita se změněným typem nebo která zůstala pozadu. Co ještě je třeba udělat, znovu sestaveno pokaždé, když se automatizace nebo skripty znovu načtou:\n\n{findings}\n\n- Volby, které převzetí nepřevzalo (jsou nahrazeny nebo vyřazeny): {dropped_options}.\n- Záznamy, v nichž nová integrace nepokračuje (byly ponechány, ne smazány; důvod každého je uveden): {not_continued}.\n- Záznamy, které převzetí nemohlo přesunout - tyto se automaticky neopakují: zůstávají propojeny se starou položkou Loxone, a odstraněním této položky se odstraní i ony, zatímco sám prvek zůstává obsluhován novým záznamem nové integrace - nebo nové záznamy, které musela odstranit, aby převzaté mohly pokračovat (co ztrácíte, je pouze duplikát, nikdy historie): {not_moved}.\n- Automatické skupiny, které převzetí zrušilo (nevytváří žádné: místnost Loxone je oblastí zařízení; oblast je pojmenována, když všechna zařízení skupiny sdílejí jednu): {dropped_groups}.\n\nZvolte Odeslat, až jste si toto přečetli: přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu nahoře prázdný, a tato zpráva se sama zavře, jakmile se každý seznam v ní vyprázdní. Zatímco je volba zpětné kompatibility této položky zapnuta, staré názvy služeb stále odpovídají a staré události loxone se přehrávají; integrace je nikdy sama nevypne: jedno vedlejší vydání Home Assistant po tomto převzetí vás oprava v sekci Opravy vyzve k jejich přejmenování, a teprve pozdější vydání integrace je odstraní. Opravte seznamy nahoře, dokud vás toto varovné období ještě kryje. Mimo tyto seznamy nic odstraněno nebylo.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Tato položka již neexistuje, není tedy co kontrolovat."
         },
         "step": {
           "takeover_review": {
-            "description": "Opravte položky v editorech automatizací a skriptů a pak zvolte Odeslat: seznam se sestaví z vašich aktuálních automatizací a skriptů, Odeslat přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu prázdný, a tato zpráva se zavře, až když se každá listina na ní vyprázdní. Položky stále na seznamu skenu rozhoduje pouze sken: opravte je a zvolte Odeslat znovu.\n\n{findings}",
+            "description": "Opravte položky v editorech automatizací a skriptů a pak zvolte Odeslat: seznam se sestaví z vašich aktuálních automatizací a skriptů, Odeslat přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu prázdný, a tato zpráva se zavře, jakmile se každý seznam v ní vyprázdní. O položkách, které jsou stále na seznamu skenu, rozhoduje pouze sken: opravte je a zvolte Odeslat znovu.\n\n{findings}",
             "title": "Znovu zkontrolovat přehled převzetí"
           }
         }
@@ -1073,41 +1073,41 @@
       "kind": {
         "data_key": "Spouštěče čtoucí klíče dat událostí, které převzetí nepřehrává",
         "device_automation": "Automatizace zařízení na starých zařízeních Loxone",
-        "event_fire": "Události vypouštěné pro starou integraci",
+        "event_fire": "Události vyvolávané pro starou integraci",
         "event_trigger": "Spouštěče na starých událostech loxone",
         "group": "Staré automatické skupiny",
-        "select_option": "Výběry automatizace slunce používající staré hodnoty voleb",
+        "select_option": "Výběry sluneční automatiky používající staré hodnoty voleb",
         "service": "Automatizace a skripty stále volající starou integraci",
         "template": "Šablony čtoucí skutečnosti staré integrace",
         "yaml_sensor": "Entity nastavené v configuration.yaml pro starou integraci"
       },
       "more": "a {count} dalších",
       "services": {
-        "loxone_disable_sun_automation": "použijte loxone_miniserver.disable_sun_automation, nebo entitu výběru automatizace slunce",
-        "loxone_enable_sun_automation": "použijte loxone_miniserver.enable_sun_automation, nebo entitu výběru automatizace slunce",
+        "loxone_disable_sun_automation": "použijte loxone_miniserver.disable_sun_automation, nebo entitu výběru sluneční automatiky",
+        "loxone_enable_sun_automation": "použijte loxone_miniserver.enable_sun_automation, nebo entitu výběru sluneční automatiky",
         "loxone_event_secured_websocket_command": "nahraďte za loxone_miniserver.send_secured_command; kód se nikdy neloguje",
         "loxone_event_websocket_command": "nahraďte za loxone_miniserver.send_command",
-        "loxone_quick_shade": "použijte loxone_miniserver.quick_shade, nebo entitu výběru automatizace slunce",
+        "loxone_quick_shade": "použijte loxone_miniserver.quick_shade, nebo entitu výběru sluneční automatiky",
         "loxone_refresh_token": "nic se již volat nemá: nová relace si obnovuje vlastní token, a kompatibilní alias pouze odpovídá",
         "loxone_reload": "volejte homeassistant.reload_config_entry, nebo tlačítko Znovu načíst na stránce integrace",
         "loxone_sync_areas": "místnosti se automaticky stávají oblastmi; volby položky říkají, zda se mají vytvářet",
-        "other": "tato stará služba nemá v novém doméně equivalent; proveďte krok znovu s novými akcemi nebo entitami"
+        "other": "tato stará služba nemá v nové doméně ekvivalent; proveďte krok znovu s novými akcemi nebo entitami"
       },
       "title": "Zkontrolovat převzatou konfiguraci Loxone"
     },
     "takeover_rollback": {
-      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se pod tuto položku vrací s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Opravit u této nápravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Pokud se Home Assistant restartuje během probíhajícího návratu, tato karta může zmizet a obě položky zůstat zakázané: povolte znovu tuto položku, nikdy ne tu starou – návrat se pak dokončí, nebo se položka vrátí do tohoto stavu po převzetí a tato náprava se znovu objeví. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
+      "description": "Převzetí vaší předchozí konfigurace Loxone je dokončeno. Dokud stará položka {legacy_domain} stále existuje, můžete převzetí zcela vrátit: každá entita i zařízení se vrací pod starou položku s ID a nastavením, které měly předtím; vlastní položka převzetí je odstraněna – převzetí sloučené do položky, kterou jste si nastavili sami, si tuto položku ponechává – a stará integrace obsluhuje váš Miniserver přesně jako před převzetím. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná, ne zapnutá. O tom, co se vrátí, rozhoduje snímek pořízený před převzetím. Zvolte Opravit u této opravy, prohlédněte si počty a potvrďte; vše, co jste v nové integraci od převzetí změnili, bude ztraceno. Pokud se Home Assistant restartuje během probíhajícího návratu, tato karta může zmizet a obě položky zůstat zakázané: povolte znovu tuto položku, nikdy ne tu starou – návrat se pak dokončí, nebo se položka vrátí do tohoto stavu po převzetí a tato oprava se znovu objeví. Až bude stará položka odstraněna, návrat už není možný – cestou zpět je od té chvíle jen záloha Home Assistantu.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "Stará integrace Loxone již není nainstalována, návrat by ponechal přesunuté entity bez obsluhy. Nejdřív ji nainstalujte znovu, nebo starou položku odeberte a převzetí raději dokončete.",
           "legacy_not_found": "Stará položka Loxone již neexistuje. Záloha Home Assistantu je od té chvíle jedinou cestou zpět.",
-          "not_available": "Tato náprava se již nevztahuje: převzetí není ve stavu, ve kterém lze návrat provést.",
-          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této nápravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Pokud se Home Assistant během návratu restartoval, povolte znovu tuto položku, ne tu starou: jsou-li již všechny záznamy zpět, návrat se dokončí právě tam; jinak se položka vrátí do stavu po převzetí a znovu nabídne tuto nápravu. Důvod najděte v protokolu Home Assistantu.",
+          "not_available": "Tato oprava se již nevztahuje: převzetí není ve stavu, ve kterém lze návrat provést.",
+          "rollback_failed": "Návrat nebyl dokončen; některé záznamy se možná již vrátily pod starou položku. Zvolte znovu Opravit u této opravy a dokončete ji: každý krok navazuje tam, kde poslední pokus skončil. Pokud se Home Assistant během návratu restartoval, povolte znovu tuto položku, ne tu starou: jsou-li již všechny záznamy zpět, návrat se dokončí právě tam; jinak se položka vrátí do stavu po převzetí a znovu nabídne tuto opravu. Důvod najděte v protokolu Home Assistantu.",
           "snapshot_missing": "Snímek pořízený před převzetím zmizel, návrat by tedy nevěděl, co má obnovit."
         },
         "step": {
           "confirm": {
-            "description": "Tento krok přesune {entity_count} entit a {device_count} zařízení zpět pod starou položku Loxone, znovu povolí tuto položku a odstraní tuto – ledaže tato položka existovala už před převzetím (sloučené převzetí): ta zůstává a pokračuje bez přesunutých záznamů. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná. Automatizace a skripty, které jste od převzetí zaměřili na loxone_miniserver, přestanou fungovat; staré názvy loxone je obslouží znovu. Vaše vlastní změny nových entit od převzetí budou ztraceny. Zvolte Odeslat, aby se krok provedl, nebo Zrušit, aby vše zůstalo jak je.",
+            "description": "Tento krok přesune {entity_count} entit a {device_count} zařízení zpět pod starou položku Loxone, znovu povolí starou položku a odstraní tuto – ledaže tato položka existovala už před převzetím (sloučené převzetí): ta zůstává a pokračuje bez přesunutých záznamů. Stará položka, kterou jste si sami zakázali, se vrátí stále zakázaná. Automatizace a skripty, které jste od převzetí zaměřili na loxone_miniserver, přestanou fungovat; staré názvy loxone je obslouží znovu. Vaše vlastní změny nových entit od převzetí budou ztraceny. Zvolte Odeslat, aby se krok provedl, nebo Zrušit, aby vše zůstalo jak je.",
             "title": "Vrátit převzetí"
           }
         }
@@ -1119,7 +1119,7 @@
       "title": "Okno kompatibility staré integrace Loxone skončilo"
     },
     "weak_password": {
-      "description": "Miniserver označil heslo, kterým se tato integrace přihlašuje, jako nezabezpečené (`unsecurePass` v datech tokenu).\n\nZvolte **Odeslat** pro opětovné ověření: nejprve nastavte v Loxone Config lepší heslo tohoto uživatele a pak jej zadejte ve formuláři opětovného ověření.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver označil heslo, kterým se tato integrace přihlašuje, jako nezabezpečené (`unsecurePass` v datech tokenu).\n\nZvolte **Odeslat** pro opětovné ověření: nejprve nastavte v Loxone Configu lepší heslo tohoto uživatele a pak jej zadejte ve formuláři opětovného ověření.\n\nPoložka: `{entry_id}`",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Tato položka již neexistuje, není tedy co znovu ověřovat.",
@@ -1127,7 +1127,7 @@
         },
         "step": {
           "init": {
-            "description": "Nejprve nastavte v Loxone Config lepší heslo tohoto uživatele. Odeslání otevře formulář opětovného ověření položky `{entry_id}`, kde jej zadáte.",
+            "description": "Nejprve nastavte v Loxone Configu lepší heslo tohoto uživatele. Odeslání otevře formulář opětovného ověření položky `{entry_id}`, kde jej zadáte.",
             "title": "Znovu se ověřit se zabezpečeným heslem"
           }
         }
@@ -1135,7 +1135,7 @@
       "title": "Heslo Miniserveru je považováno za nezabezpečené ({entry_id})"
     },
     "yaml_config_present": {
-      "description": "Vaše configuration.yaml stále nastavuje platformu ``{legacy_domain}``. Integrace Loxone Miniserver nemá žádný YAML režim, a převzetí nedokáže přesunout entity YAML (nepatří ke žádné konfigurační položce). Odstraňte bloky ``platform: {legacy_domain}`` z configuration.yaml a až historii nebudete potřebovat, smažte i entity, které po nich zůstanou.",
+      "description": "Vaše configuration.yaml stále nastavuje platformu ``{legacy_domain}``. Integrace Loxone Miniserver nemá žádný YAML režim, a převzetí nedokáže přesunout entity YAML (nepatří k žádné konfigurační položce). Odstraňte bloky ``platform: {legacy_domain}`` z configuration.yaml a až historii nebudete potřebovat, smažte i entity, které po nich zůstanou.",
       "title": "Stará YAML konfigurace Loxone je stále přítomna"
     }
   },
@@ -1161,7 +1161,7 @@
         "data_description": {
           "legacy_compat": "Ponechat rozhraní staré integrace Loxone pro tento Miniserver: akce loxone.* odpovídají jako přeposílající aliasy, generují se události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured se uplatňují. Vypněte jakmile vaše automatizace používají nové entity a akce — vše spojené s kompatibilitou tím zmizí."
         },
-        "description": "Udržet rozhraní staré integrace Loxone v chodu pro automatizace, které tato položka převzala: staré akce loxone.*, události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured. Události nikdy nepřenášejí kódy NFC, tagy ani jiné stavy přihlášení. Tento přepínač existuje, aby vykoupil čas: jedno vedlejší vydání Home Assistant po převzetí vás výzva k opravě vyzve k přejmenování automatizací; integrace jej nikdy nevypíná sama.",
+        "description": "Udržet rozhraní staré integrace Loxone v chodu pro automatizace, které tato položka převzala: staré akce loxone.*, události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured. Události nikdy nepřenášejí kódy NFC, tagy ani jiné stavy přihlášení. Tento přepínač existuje, aby vám poskytl čas: jedno vedlejší vydání Home Assistant po převzetí vás oprava v sekci Opravy vyzve k přejmenování automatizací; integrace jej nikdy nevypíná sama.",
         "title": "Zpětná kompatibilita"
       },
       "entities": {
@@ -1169,14 +1169,14 @@
           "alarm_code_format": "Formát kódu zabezpečených alarmů",
           "climate_auto_mode": "Provozní režim pro „auto“",
           "fan_override_duration": "Doba přepsání ventilace",
-          "generate_lightcontroller_subcontrols": "Jedno světlo na každý výstup ovladače světel",
-          "generate_scenes": "Scény pro náladové stavy světel"
+          "generate_lightcontroller_subcontrols": "Jedno světlo na každý světelný okruh ovladače světel",
+          "generate_scenes": "Scény pro světelné nálady"
         },
         "data_description": {
           "alarm_code_format": "Na co se zabezpečený alarm ptá při zabezpečování nebo odbezpečování: libovolný text, nebo pouze číslice.",
-          "climate_auto_mode": "Který automatický provozní režim si místní regulátor zvolí, když jej v Home Assistant nastavíte na „auto“.",
-          "fan_override_duration": "Jak dlouho vydrží rychlost ventilace nastavená z Home Assistant, než se ventilace vrátí do automatického režimu, v sekundách.",
-          "generate_lightcontroller_subcontrols": "Vytvořit světlo pro každý výstup ovladače světel, navíc k samotnému ovladači.",
+          "climate_auto_mode": "Který automatický provozní režim si pokojový regulátor zvolí, když jej v Home Assistantu nastavíte na „auto“.",
+          "fan_override_duration": "Jak dlouho vydrží rychlost ventilace nastavená z Home Assistantu, než se ventilace vrátí do automatického režimu, v sekundách.",
+          "generate_lightcontroller_subcontrols": "Vytvořit světlo pro každý světelný okruh ovladače světel, navíc k samotnému ovladači.",
           "generate_scenes": "Vytvořit scénu pro každou náladu ovladače světel."
         },
         "description": "Které entity Miniserver vytváří a jak se některé z nich chovají. Změna integraci znovu načte.",
@@ -1191,7 +1191,7 @@
           "rooms": "Prvky zaškrtnuté místnosti nedostanou žádné entity; jejich zařízení se odstraní. Místnosti se zapamatují podle identity, takže přejmenování místnosti v Loxone ji znovu tiše nezačne importovat.",
           "types": "Prvky zaškrtnutého typu nedostanou žádné entity, kdekoliv se nacházejí."
         },
-        "description": "Miniserver hlásí {total} vizualizovaných prvků; {imported} se importuje. Zaškrtněte místnosti nebo typy prvků, které v Home Assistant nechcete — každá položka ukazuje, kolik prvků a entit obsahuje. Další stránka nabízí jednotlivé prvky; ve výchozím stavu se nevylučuje nic.",
+        "description": "Miniserver hlásí {total} vizualizovaných prvků; {imported} se importuje. Zaškrtněte místnosti nebo typy prvků, které v Home Assistantu nechcete — každá položka ukazuje, kolik prvků a entit obsahuje. Další stránka nabízí jednotlivé prvky; ve výchozím stavu se nevylučuje nic.",
         "title": "Výběrový import"
       },
       "import_controls": {
@@ -1199,7 +1199,7 @@
           "controls": "Vyloučené prvky"
         },
         "data_description": {
-          "controls": "Každý prvek ukazuje entity, které by vytvořil. Entity a zařízení vyloučeného prvku se odstraní při znovu načtení, které tento krok spustí, a vrátí se, když jej znovu zapojíte."
+          "controls": "Každý prvek ukazuje entity, které by vytvořil. Entity a zařízení vyloučeného prvku se odstraní při znovu načtení, které tento krok spustí, a vrátí se, když jej znovu zahrnete."
         },
         "description": "Po místnostech a typech zbývá {offered} prvků; {left} z nich se importuje. Zaškrtněte jednotlivé prvky, které nechcete; uložení aplikuje obě stránky najednou a integraci znovu načte.",
         "title": "Jednotlivé prvky"
@@ -1232,22 +1232,22 @@
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Vypne automatizaci slunce žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
-      "name": "Vypnout automatizaci slunce"
+      "description": "Vypne sluneční automatiku žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
+      "name": "Vypnout sluneční automatiku"
     },
     "enable_sun_automation": {
-      "description": "Zapne automatizaci slunce žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
-      "name": "Zapnout automatizaci slunce"
+      "description": "Zapne sluneční automatiku žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
+      "name": "Zapnout sluneční automatiku"
     },
     "quick_shade": {
-      "description": "Pohýbe žaluziemi jednou do stínící polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, který to nedokáže, se odmítne chybovou hláškou uvedoucí proč; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
+      "description": "Přesune žaluzii jednou do stínicí polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, který to nedokáže, se odmítne chybovou hláškou s uvedením důvodu; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
       "name": "Rychlý stín"
     },
     "send_command": {
       "description": "Pošle surovou cestu příkazu jednomu prvku Miniserveru a počká na odpověď. Únikové východisko pro prvek, který tato integrace nemodeluje: cíl musí být prvek zvoleného Miniserveru a příkaz se před odesláním zkontroluje. Vrácený kód je potvrzení Miniserveru o požadavku, nikoli důkaz, že příkaz existuje nebo měl účinek — stavy se řídí pouze tím, co Miniserver hlásí. Pouze pro administrátory.",
       "fields": {
         "config_entry_id": {
-          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniservech.",
+          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniserverech.",
           "name": "Miniserver"
         },
         "device": {
@@ -1274,14 +1274,14 @@
       "name": "Odeslat příkaz"
     },
     "send_secured_command": {
-      "description": "Pošle surovou cestu příkazu prvku, který projekt zabezpečuje vizualizačním heslem, a počká na odpověď. Tato integrace heslo nikdy neloguje, nevrací ani neukládá: jede pouze na zabezpečeném požadavku a neobjeví se v žádném atributu ani textu chyby, kterou tato integrace píše. Odmítnuté heslo se hlásí jako špatný kód. Vrácený kód je potvrzení, nikoli důkaz účinku. Pouze pro administrátory.",
+      "description": "Pošle surovou cestu příkazu prvku, který projekt zabezpečuje vizualizačním heslem, a počká na odpověď. Tato integrace heslo nikdy neloguje, nevrací ani neukládá: přenáší se pouze v zabezpečeném požadavku a neobjeví se v žádném atributu ani textu chyby, který tato integrace píše. Odmítnuté heslo se hlásí jako špatný kód. Vrácený kód je potvrzení, nikoli důkaz účinku. Pouze pro administrátory.",
       "fields": {
         "code": {
-          "description": "Vizualizační heslo Miniserveru pro tento prvek. Tato integrace jej nikdy neloguje, nevrací ani neukládá. Home Assistant sám je méně tichý: volání, které nezvládne ověření, je zalogováno v ladění svými daty, a každé přijaté volání je vypuštěno na sběrnici událostí se svými daty — použijte odkaz !secret. Rekordér může vynechat pouze všechna volání akci najednou (vylučte typ události call_service); stopy automatizací si volání drží tak jako tak.",
+          "description": "Vizualizační heslo Miniserveru pro tento prvek. Tato integrace jej nikdy neloguje, nevrací ani neukládá. Home Assistant sám je méně tichý: volání, které nezvládne ověření, je zalogováno na úrovni ladění i s daty, a každé přijaté volání je odesláno na sběrnici událostí se svými daty — použijte odkaz !secret. Rekordér může vynechat pouze všechna volání akcí najednou (vylučte typ události call_service); stopy automatizací si volání drží tak jako tak.",
           "name": "Vizualizační heslo"
         },
         "config_entry_id": {
-          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniservech.",
+          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniserverech.",
           "name": "Miniserver"
         },
         "device": {

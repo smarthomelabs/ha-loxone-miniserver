@@ -3,7 +3,7 @@
     "config_subentries": {
       "value_link": {
         "abort": {
-          "value_link_no_targets": "Tento Miniserver nemá žádný virtuální vstup, do kterého by propojení mohlo zapisovat. Přidejte jej v Loxone Config — virtuální vstup zobrazený jako posuvník, vypínač, tlačítko, textový vstup nebo páčkový vypínač — a začněte znovu.",
+          "value_link_no_targets": "Tento Miniserver nemá žádný virtuální vstup, do kterého by propojení mohlo zapisovat. Přidejte jej v Loxone Configu — virtuální vstup zobrazený jako posuvník, vypínač, tlačítko, textový vstup nebo páčkový vypínač — a začněte znovu.",
           "value_link_target_unavailable": "Tento vstup již nelze propojit: opustil hlášenou strukturu, nebo jej logika či projekt uzamkla nebo nastavila jen pro čtení. Zvolte vstup znovu."
         },
         "entry_type": "Propojení hodnot",
@@ -18,7 +18,7 @@
             "data_description": {
               "target_uuid": "Virtuální vstup, který hodnotu přijímá. Jeho místnost se zobrazuje vedle názvu, a tato vazba nic ve vašem programu Loxone nemění."
             },
-            "description": "Objevují se zde pouze vstupy, na kterých váš program Loxone dokáže přijmout hodnotu, a pouze ty, které Miniserver umožňuje zapisovat: prvek jen pro čtení nebo uzamčený logikou nenabízí.",
+            "description": "Objevují se zde pouze vstupy, na kterých váš program Loxone dokáže přijmout hodnotu, a pouze ty, které Miniserver umožňuje zapisovat: prvek jen pro čtení nebo uzamčený logikou se nenabízí.",
             "title": "Zvolte vstup Loxone"
           },
           "transform": {

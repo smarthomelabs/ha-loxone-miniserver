@@ -17,7 +17,7 @@
   },
   "exceptions": {
     "timed_switch_kind_unknown": {
-      "message": "Tento časovačový vypínač nezveřejňuje „{detail}“, takže není známo, zda je to světlo schodiště, nebo komfortní vypínač. Nic se neposlalo: u komfortního vypínače příkaz schodiště světlo vypne."
+      "message": "Tento časový spínač nezveřejňuje „{detail}“, takže není známo, zda je to schodišťové světlo, nebo komfortní vypínač. Nic se neposlalo: u komfortního vypínače příkaz schodišťové světlo vypne."
     }
   }
 }

@@ -8,12 +8,12 @@
     },
     "error": {
       "cannot_connect": "Nelze se připojit k Miniserveru. Zkontrolujte hostitele, port a nastavení HTTPS a zda Miniserver běží.",
-      "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Config.",
+      "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Configu.",
       "invalid_auth": "Miniserver odmítl uživatelské jméno nebo heslo. Uživatelská jména rozlišují velká a malá písmena.",
       "invalid_host": "Toto není platný název hostitele ani IP adresa.",
-      "unknown": "Neočekávaná chyba. Podrobnosti najde protokol Home Assistant.",
+      "unknown": "Neočekávaná chyba. Podrobnosti najdete v protokolu Home Assistantu.",
       "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
-      "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Config a zkuste to znovu."
+      "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
     },
     "flow_title": "Miniserver {serial} ({host})",
     "step": {
@@ -24,7 +24,7 @@
         },
         "data_description": {
           "password": "Heslo tohoto uživatele Miniserveru.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo."
+          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo."
         },
         "description": "Byl nalezen Loxone Miniserver na {host}. Zadejte uživatele, pod kterým se Home Assistant přihlašuje.",
         "title": "Přidat nalezený Miniserver"
@@ -47,12 +47,12 @@
           "verify_ssl": "Ověřit certifikát"
         },
         "data_description": {
-          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát nevztahuje na IP adresu.",
+          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát se nevztahuje na IP adresu.",
           "port": "Port webového serveru Miniserveru, obvykle 80 pro HTTP nebo 443 pro HTTPS. Port nerozhoduje o šifrování: to zvolte níže.",
-          "ssl": "Připojit přes HTTPS a šifroovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 mluví jednoduché HTTP a šifruje samotné přihlášení.",
+          "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
-        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž.",
+        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž. Pokud odpoví jiný Miniserver, budete dotázáni dříve, než se cokoli změní.",
         "title": "Změnit připojení k Miniserveru"
       },
       "setup": {
@@ -65,15 +65,15 @@
           "verify_ssl": "Ověřit certifikát"
         },
         "data_description": {
-          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát nevztahuje na IP adresu.",
+          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát se nevztahuje na IP adresu.",
           "password": "Heslo tohoto uživatele Miniserveru.",
           "port": "Port webového serveru Miniserveru, obvykle 80 pro HTTP nebo 443 pro HTTPS. Port nerozhoduje o šifrování: to zvolte níže.",
-          "ssl": "Připojit přes HTTPS a šifroovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 mluví jednoduché HTTP a šifruje samotné přihlášení.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
+          "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
+          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
         "description": "Zadejte, jak Home Assistant dosáhne na Miniserver a pod jakým uživatelem se přihlašuje. Integrace se připojí a přihlásí, než něco uloží.",
-        "title": "Připojit se k Loxone Miniserver"
+        "title": "Připojit se k Loxone Miniserveru"
       },
       "user": {
         "data": {
@@ -85,11 +85,11 @@
           "verify_ssl": "Ověřit certifikát"
         },
         "data_description": {
-          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát nevztahuje na IP adresu.",
+          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát se nevztahuje na IP adresu.",
           "password": "Heslo tohoto uživatele Miniserveru.",
           "port": "Port webového serveru Miniserveru, obvykle 80 pro HTTP nebo 443 pro HTTPS. Port nerozhoduje o šifrování: to zvolte níže.",
-          "ssl": "Připojit přes HTTPS a šifroovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 mluví jednoduché HTTP a šifruje samotné přihlášení.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Config pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
+          "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
+          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
         "description": "Zadejte, jak Home Assistant dosáhne na Miniserver a pod jakým uživatelem se přihlašuje. Integrace se připojí a přihlásí, než něco uloží.",
@@ -97,7 +97,7 @@
           "setup": "Nastavit Miniserver",
           "takeover_select": "Převzít stávající konfiguraci Loxone"
         },
-        "title": "Připojit se k Loxone Miniserver"
+        "title": "Připojit se k Loxone Miniserveru"
       }
     }
   }

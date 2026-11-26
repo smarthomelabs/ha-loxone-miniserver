@@ -1,7 +1,7 @@
 {
   "issues": {
     "certificate_expired": {
-      "description": "Miniserver hlásí, že jeho HTTPS certifikát vypršel. Šifrovaná připojení fungují dál, pouze dokud klienti certifikát přijímají.\n\nObnovte certifikát v Loxone Config.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver hlásí, že jeho HTTPS certifikát vypršel. Šifrovaná připojení fungují dál, pouze dokud klienti certifikát přijímají.\n\nObnovte certifikát v Loxone Configu.\n\nPoložka: `{entry_id}`",
       "title": "HTTPS certifikát Miniserveru vypršel ({entry_id})"
     },
     "event_slots_exhausted": {
@@ -9,19 +9,19 @@
       "title": "Žádný volný slot událostí na Miniserveru ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Config a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
+      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Configu a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
       "title": "Firmware Miniserveru je příliš starý ({entry_id})"
     },
     "message_center_entry": {
-      "description": "Miniserver hlásí otevřenou položku Centra závažnosti chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Config nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver hlásí otevřenou položku Centra zpráv se závažností chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Configu nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
       "title": "Položka Centra zpráv na Miniserveru ({entry_id})"
     },
     "sys_info_refused": {
-      "description": "Miniserver odepírá čtení systémových informací (`/jdev/sys/info`) pro token aplikace uživatele této položky — práva uživatele je nepokrývají. Stejný uživatel si je přečte s heslem: jde o odepření oprávnění, znovuověření nic nezmění. Senzory zdraví postavené na tomto čtení zůstanou nedostupné; integrace se zeptá znovu až po opětovném připojení.\n\nNic dalšího to neovlivní: entity, akce, Message Center, údaje o firmwaru a diagnostika fungují dál.\n\n1. V Loxone Config dejte uživateli, pod kterým se Home Assistant přihlašuje, právo číst systémové informace, nebo vytvořte uživatele, který jej má, a znovu se k němu ověřte.\n2. Znovu načtěte tuto položku integrace.\n\nOznámení zmizí a senzory budou znovu dostupné, jakmile se čtení povede.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver odepírá čtení systémových informací (`/jdev/sys/info`) pro token aplikace uživatele této položky — práva uživatele je nepokrývají. Stejný uživatel si je přečte s heslem: jde o odepření oprávnění, znovuověření nic nezmění. Senzory zdraví postavené na tomto čtení zůstanou nedostupné; integrace se zeptá znovu až po opětovném připojení.\n\nNic dalšího to neovlivní: entity, akce, Centrum zpráv, údaje o firmwaru a diagnostika fungují dál.\n\n1. V Loxone Config dejte uživateli, pod kterým se Home Assistant přihlašuje, práva číst systémové informace, nebo vytvořte uživatele, který je má, a znovu se ověřte jako tento uživatel.\n2. Znovu načtěte tuto položku integrace.\n\nOznámení zmizí a senzory budou znovu dostupné, jakmile se čtení povede.\n\nPoložka: `{entry_id}`",
       "title": "Miniserver odepírá čtení systémových informací pro tohoto uživatele ({entry_id})"
     },
     "weak_password": {
-      "description": "Miniserver označil heslo, kterým se tato integrace přihlašuje, jako nezabezpečené (`unsecurePass` v datech tokenu).\n\nZvolte **Odeslat** pro opětovné ověření: nejprve nastavte v Loxone Config lepší heslo tohoto uživatele a pak jej zadejte ve formuláři opětovného ověření.\n\nPoložka: `{entry_id}`",
+      "description": "Miniserver označil heslo, kterým se tato integrace přihlašuje, jako nezabezpečené (`unsecurePass` v datech tokenu).\n\nZvolte **Odeslat** pro opětovné ověření: nejprve nastavte v Loxone Configu lepší heslo tohoto uživatele a pak jej zadejte ve formuláři opětovného ověření.\n\nPoložka: `{entry_id}`",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Tato položka již neexistuje, není tedy co znovu ověřovat.",
@@ -29,7 +29,7 @@
         },
         "step": {
           "init": {
-            "description": "Nejprve nastavte v Loxone Config lepší heslo tohoto uživatele. Odeslání otevře formulář opětovného ověření položky `{entry_id}`, kde jej zadáte.",
+            "description": "Nejprve nastavte v Loxone Configu lepší heslo tohoto uživatele. Odeslání otevře formulář opětovného ověření položky `{entry_id}`, kde jej zadáte.",
             "title": "Znovu se ověřit se zabezpečeným heslem"
           }
         }

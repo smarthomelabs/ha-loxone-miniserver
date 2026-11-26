@@ -1,7 +1,7 @@
 {
   "exceptions": {
     "ambiguous_target": {
-      "message": "uuid {uuid} patří k více než jednomu připojenému Miniserveru, takže není jasné, který mít ovládat. Určete jej pomocí pole Miniserver."
+      "message": "uuid {uuid} patří k více než jednomu připojenému Miniserveru, takže není jasné, který se má ovládat. Určete jej pomocí pole Miniserver."
     },
     "command_value_invalid": {
       "message": "Příkaz není správně utvářená cesta příkazu: použijte příkazová slova a argumenty přesně tak, jak je píší dokumenty Loxone, bez mezer a webových adres. Nic se neposlalo."
@@ -24,28 +24,28 @@
   },
   "issues": {
     "legacy_field_device": {
-      "description": "Automat nebo skript zavolal akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo i tak.",
+      "description": "Automatizace nebo skript zavolala akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo.",
       "title": "Akce Loxone Miniserver použila zastaralý název pole"
     }
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Vypne automatizaci slunce žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
-      "name": "Vypnout automatizaci slunce"
+      "description": "Vypne sluneční automatiku žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
+      "name": "Vypnout sluneční automatiku"
     },
     "enable_sun_automation": {
-      "description": "Zapne automatizaci slunce žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
-      "name": "Zapnout automatizaci slunce"
+      "description": "Zapne sluneční automatiku žaluzie. Zobrazený stav sleduje, co Miniserver vrátí. Pojmenovaný clonící prvek bez automatizace je odmítnut; prvky, které akce nedokáže, se tiše přeskočí, přišly-li pouze s oblastí, zařízením nebo 'all'.",
+      "name": "Zapnout sluneční automatiku"
     },
     "quick_shade": {
-      "description": "Pohýbe žaluziemi jednou do stínící polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, který to nedokáže, se odmítne chybovou hláškou uvedoucí proč; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
+      "description": "Přesune žaluzii jednou do stínicí polohy, pouze žaluzie s lamelami. Pojmenovaný prvek, který to nedokáže, se odmítne chybovou hláškou s uvedením důvodu; prvky, které přišly pouze s oblastí, zařízením nebo 'all', se tiše přeskočí.",
       "name": "Rychlý stín"
     },
     "send_command": {
       "description": "Pošle surovou cestu příkazu jednomu prvku Miniserveru a počká na odpověď. Únikové východisko pro prvek, který tato integrace nemodeluje: cíl musí být prvek zvoleného Miniserveru a příkaz se před odesláním zkontroluje. Vrácený kód je potvrzení Miniserveru o požadavku, nikoli důkaz, že příkaz existuje nebo měl účinek — stavy se řídí pouze tím, co Miniserver hlásí. Pouze pro administrátory.",
       "fields": {
         "config_entry_id": {
-          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniservech.",
+          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniserverech.",
           "name": "Miniserver"
         },
         "device": {
@@ -72,14 +72,14 @@
       "name": "Odeslat příkaz"
     },
     "send_secured_command": {
-      "description": "Pošle surovou cestu příkazu prvku, který projekt zabezpečuje vizualizačním heslem, a počká na odpověď. Tato integrace heslo nikdy neloguje, nevrací ani neukládá: jede pouze na zabezpečeném požadavku a neobjeví se v žádném atributu ani textu chyby, kterou tato integrace píše. Odmítnuté heslo se hlásí jako špatný kód. Vrácený kód je potvrzení, nikoli důkaz účinku. Pouze pro administrátory.",
+      "description": "Pošle surovou cestu příkazu prvku, který projekt zabezpečuje vizualizačním heslem, a počká na odpověď. Tato integrace heslo nikdy neloguje, nevrací ani neukládá: přenáší se pouze v zabezpečeném požadavku a neobjeví se v žádném atributu ani textu chyby, který tato integrace píše. Odmítnuté heslo se hlásí jako špatný kód. Vrácený kód je potvrzení, nikoli důkaz účinku. Pouze pro administrátory.",
       "fields": {
         "code": {
-          "description": "Vizualizační heslo Miniserveru pro tento prvek. Tato integrace jej nikdy neloguje, nevrací ani neukládá. Home Assistant sám je méně tichý: volání, které nezvládne ověření, je zalogováno v ladění svými daty, a každé přijaté volání je vypuštěno na sběrnici událostí se svými daty — použijte odkaz !secret. Rekordér může vynechat pouze všechna volání akci najednou (vylučte typ události call_service); stopy automatizací si volání drží tak jako tak.",
+          "description": "Vizualizační heslo Miniserveru pro tento prvek. Tato integrace jej nikdy neloguje, nevrací ani neukládá. Home Assistant sám je méně tichý: volání, které nezvládne ověření, je zalogováno na úrovni ladění i s daty, a každé přijaté volání je odesláno na sběrnici událostí se svými daty — použijte odkaz !secret. Rekordér může vynechat pouze všechna volání akcí najednou (vylučte typ události call_service); stopy automatizací si volání drží tak jako tak.",
           "name": "Vizualizační heslo"
         },
         "config_entry_id": {
-          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniservech.",
+          "description": "Který Miniserver ovládnout. Volitelné, když je cíl zařízení nebo entita této integrace; pojmenovává položku, když uuid existuje na více Miniserverech.",
           "name": "Miniserver"
         },
         "device": {

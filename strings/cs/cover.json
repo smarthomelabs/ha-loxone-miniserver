@@ -7,7 +7,7 @@
       "message": "Rychlý stín potřebuje žaluzie s lamelami; tento clonící prvek žádné nemá."
     },
     "sun_automation_unsupported": {
-      "message": "Tento clonící prvek nemá automatizaci slunce: není v Loxone Config nastaven jako automatický stínící blok."
+      "message": "Tento clonící prvek nemá sluneční automatiku: není v Loxone Configu nastaven jako automatický stínící blok."
     }
   }
 }
