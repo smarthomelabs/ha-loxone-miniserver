@@ -1128,12 +1128,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   gone, and an existing install's registry records for those refused rows are
   removed at the next setup — this entry's records only, and never while the
   entry's takeover review is open. The air-quality reading and its limit kept the old
-  rule here until WP-I.2 named their flag, one entry below.
+  rule here until WP-I.3 named their flag, one entry below.
   `-99` on `temperatureIndoor` — the value the live check saw from a block
   with no indoor sensor — publishes no reading; that exact number on any other state
   stays the number the block streams.
 
-- The ventilation air-quality readings follow `hasAirQuality` (WP-I.2, `LC-I.F9-5`).
+- The ventilation air-quality readings follow `hasAirQuality` (WP-I.3, `LC-I.F9-5`).
   The owner's live check of 2026-11-26 showed what the block means: its `details` name
   `hasAirQuality` `false` on a block with no air-quality sensor, while the
   `airQualityIndoor` state is still carried and the card reads 0 ppm forever. The two

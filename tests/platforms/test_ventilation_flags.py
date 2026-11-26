@@ -1,4 +1,4 @@
-"""The optional ventilation entities are the block's own features (WP-LF.2, WP-I.2, ``LC-I.F9-5``).
+"""The optional ventilation entities are the block's own features (WP-LF.2, WP-I.3, ``LC-I.F9-5``).
 
 Real ``hass``, the library's fake, the fixture house plus ``tests/fixtures/controls/LF.2.json``:
 three ``Ventilation`` blocks with the same reading states and different capability details.
@@ -20,7 +20,7 @@ hides the matching reading (``airQualityIndoor``, ``airQualityMax``), an absent 
 — and the attribute is the library's parse
 (:class:`aioloxone.controls.climate.VentilationDetails`: ``has_presence``,
 ``has_indoor_humidity``, ``has_humidity_max``, ``has_presence_min``, ``has_presence_max``,
-``has_absence_min``, ``has_absence_max``, ``has_air_quality``). WP-I.2 gates the two
+``has_absence_min``, ``has_absence_max``, ``has_air_quality``). WP-I.3 gates the two
 air-quality sensors on ``hasAirQuality`` like every other row, so the "Quiet Handler",
 which answers ``hasAirQuality: false`` while its ``airQualityIndoor`` reads 0 ppm, gets
 neither of them; ``hasHeatExchanger`` "is carried for consumers" and gates no reading yet
@@ -221,7 +221,7 @@ async def test_a_block_that_advertises_no_feature_builds_none_of_them(  # noqa: 
     loxapp3_with: Loxapp3With,
 ) -> None:
     """The observed block, next to its opposite: every ``has*`` that gates a row is ``false``, so
-    none of its nine optional entities exists — the air-quality pair among them (WP-I.2) — while
+    none of its nine optional entities exists — the air-quality pair among them (WP-I.3) — while
     the sibling block that advertises them keeps all nine, and the readings no capability detail
     covers stay on both (§2.8, ``LC-I.F9-5``)."""
     harness = await _set_up(
@@ -234,7 +234,7 @@ async def test_a_block_that_advertises_no_feature_builds_none_of_them(  # noqa: 
     )
 
     assert _built_optional(hass) == [*FULL_OPTIONAL, *FLAGGED_OPTIONAL]
-    # the block names hasAirQuality false: the pair that read 0 ppm forever is gone (WP-I.2)
+    # the block names hasAirQuality false: the pair that read 0 ppm forever is gone (WP-I.3)
     assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY) is None
     assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY_MAX) is None
     assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is not None
@@ -501,7 +501,7 @@ async def test_a_detail_answered_false_removes_what_an_existing_install_recorded
 
     assert _entity_id(hass, Platform.SENSOR, QUIET_HUMIDITY) is None, "named false: the record is gone"
     assert _entity_id(hass, Platform.BINARY_SENSOR, QUIET_PRESENCE) is None, "the same for the presence card"
-    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY) is None, "the same for the 0 ppm card (WP-I.2)"
+    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY) is None, "the same for the 0 ppm card (WP-I.3)"
     assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY_MAX) is None, "and for its limit"
     assert _entity_id(hass, Platform.SENSOR, FULL_HUMIDITY) is not None, "no detail named: the record stays"
 
@@ -530,7 +530,7 @@ async def test_a_refused_row_is_planned_as_not_advertised(  # noqa: PLR0913 - a 
     reasons = {(str(item.schema.platform), item.unique_id): item.reason for item in entry.runtime_data.plan.unplanned}
     assert reasons[(str(Platform.SENSOR), QUIET_HUMIDITY)] is Unplanned.NOT_ADVERTISED
     assert reasons[(str(Platform.BINARY_SENSOR), QUIET_PRESENCE)] is Unplanned.NOT_ADVERTISED
-    assert reasons[(str(Platform.SENSOR), QUIET_QUALITY)] is Unplanned.NOT_ADVERTISED, "gated since WP-I.2"
+    assert reasons[(str(Platform.SENSOR), QUIET_QUALITY)] is Unplanned.NOT_ADVERTISED, "gated since WP-I.3"
     assert reasons[(str(Platform.SENSOR), QUIET_QUALITY_MAX)] is Unplanned.NOT_ADVERTISED
     assert (str(Platform.SENSOR), QUIET_MODE) not in reasons, "a row without a detail is never refused"
 
