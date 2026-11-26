@@ -41,7 +41,7 @@
         "name": "Protokollfehler"
       },
       "rd_perf": {
-        "name": "Lesepuffer"
+        "name": "Leseleistung"
       },
       "reboot_reason": {
         "name": "Neustartgrund"
@@ -77,7 +77,7 @@
         "name": "Wetterfehler"
       },
       "wr_perf": {
-        "name": "Schreibpuffer"
+        "name": "Schreibleistung"
       }
     }
   }
