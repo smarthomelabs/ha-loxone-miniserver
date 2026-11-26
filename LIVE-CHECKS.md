@@ -1869,6 +1869,14 @@ library's own. Check the repository before reading an id.
   and every row whose `has*` detail reads `false` is absent from the box
   (presence binary sensor, indoor humidity and the limit rows). No new rule, no
   code change; the earlier observation stands.
+- **WP-I.3 (2026-11-26, owner's house, Gen 1 firmware 17.3):** the ventilation block's details
+  name `hasAirQuality: false` (and `hasHeatExchanger: false`); the air-quality sensor shows
+  0 ppm → hidden after WP-I.3 (re-checked live on the test HA the same day: both entities and their registry records gone): `airQualityIndoor` and `airQualityMax` now refuse a named
+  `false` exactly like the humidity rows, and the next setup removes the registry records an
+  existing install holds for them through the same `not_advertised` sweep; a block that does
+  not name the detail keeps both. The library spec names no reading gated on
+  `hasHeatExchanger`, and the integration exposes nothing from the observed `heatExchanger`
+  state either, so that flag gates nothing here.
 
 ### LC-I.F9-6. sensor: energy prices — what a price format actually carries
 

@@ -1127,11 +1127,22 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   always-off presence card, the 0 % humidity card and the 0 % limit cards are
   gone, and an existing install's registry records for those refused rows are
   removed at the next setup — this entry's records only, and never while the
-  entry's takeover review is open. The air-quality reading and its limit keep their old
-  rule: no spec line and no library detail names a flag for them, so none was
-  invented. `-99` on `temperatureIndoor` — the value the live check saw from a block
+  entry's takeover review is open. The air-quality reading and its limit kept the old
+  rule here until WP-I.3 named their flag, one entry below.
+  `-99` on `temperatureIndoor` — the value the live check saw from a block
   with no indoor sensor — publishes no reading; that exact number on any other state
   stays the number the block streams.
+
+- The ventilation air-quality readings follow `hasAirQuality` (WP-I.3, `LC-I.F9-5`).
+  The owner's live check of 2026-11-26 showed what the block means: its `details` name
+  `hasAirQuality` `false` on a block with no air-quality sensor, while the
+  `airQualityIndoor` state is still carried and the card reads 0 ppm forever. The two
+  air-quality readings — the reading and its limit — are now hidden by the same rule as
+  the humidity readings: only when the block *names* `hasAirQuality` and answers it
+  `false`, kept when it names nothing, and an existing install's registry records for
+  the refused rows go at the next setup through the same sweep. `hasHeatExchanger`
+  arrives with the same details, but the library's spec names no reading for it and this
+  integration exposes nothing from it, so it hides nothing.
 
 - The weather entity waits for the first weather table (WP-LF.2, `LC-B.23-1`).
   A Miniserver can carry the weather-service setting with no weather
