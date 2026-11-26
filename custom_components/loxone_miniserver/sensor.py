@@ -838,9 +838,12 @@ _COUNTERS: tuple[ControlSchema, ...] = tuple(
 #: ``sensor.md`` §2.8: the ventilation readings — the single inventory (``fan.md`` keeps none).
 #: A reading whose row has a documented capability detail (``LIB ventilation`` §States) is hidden
 #: only when the block names that detail and answers ``false``; a block that does not name it
-#: keeps the reading (:func:`_refuses`, owner decision on ``LC-I.F9-5``). ``airQuality*``,
-#: ``frostTemp``, ``overwriteUntil``, ``ventReason``, ``mode`` and ``controlInfo`` name no
-#: detail at all, so they stay gated on the state alone.
+#: keeps the reading (:func:`_refuses`, owner decision on ``LC-I.F9-5``). ``hasAirQuality`` joined
+#: that detail list as an observed flag (library WP-L.4, [O owner's Gen 1, fw 17.3, 2026-11-26]),
+#: so it gates the two air-quality rows here (WP-I.2) — on the owner's block their cards read
+#: 0 ppm forever; ``hasHeatExchanger`` is carried for consumers but the spec names no reading
+#: for it, so nothing is gated on it. ``frostTemp``, ``overwriteUntil``, ``ventReason``, ``mode``
+#: and ``controlInfo`` name no detail at all, so they stay gated on the state alone.
 _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
     _reading(
         _VENTILATION,
@@ -872,7 +875,12 @@ _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
         capability=_Capability(("hasHumidityMax",), lambda details: details.has_humidity_max),
     ),
     _reading(
-        _VENTILATION, "airQualityIndoor", "air_quality", format_fn=_fixed("ppm"), device_class=SensorDeviceClass.CO2
+        _VENTILATION,
+        "airQualityIndoor",
+        "air_quality",
+        format_fn=_fixed("ppm"),
+        device_class=SensorDeviceClass.CO2,
+        capability=_Capability(("hasAirQuality",), lambda details: details.has_air_quality),
     ),
     _reading(
         _VENTILATION,
@@ -882,6 +890,7 @@ _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
         device_class=SensorDeviceClass.CO2,
         diagnostic=True,
         enabled=False,
+        capability=_Capability(("hasAirQuality",), lambda details: details.has_air_quality),
     ),
     _reading(
         _VENTILATION,

@@ -1,26 +1,30 @@
-"""The optional ventilation entities are the block's own features (WP-LF.2, ``LC-I.F9-5``).
+"""The optional ventilation entities are the block's own features (WP-LF.2, WP-I.2, ``LC-I.F9-5``).
 
 Real ``hass``, the library's fake, the fixture house plus ``tests/fixtures/controls/LF.2.json``:
 three ``Ventilation`` blocks with the same reading states and different capability details.
-"Quiet Handler" carries every documented ``has*`` detail as ``false`` — the block the owner's
+"Quiet Handler" carries every ``has*`` detail as ``false`` — the block the owner's
 house reported on 2026-11-20, whose details `LC-I.F9-5` records as "the features absent:
 ``hasPresence``, ``hasIndoorHumidity`` and ``hasAirQuality`` are all ``false`` (likewise
 ``hasHumidityMax``, ``hasAbsenceMin/Max``, ``hasPresenceMin/Max`` and ``hasHeatExchanger``)"
-— "Full Handler" carries each documented one as ``true``, and "Flagged Handler" carries the
-flags without the states.
+— "Full Handler" names every documented feature except the two the observed block carries
+as ``true`` (its air-quality sensors therefore survive on the *unnamed* arm), and
+"Flagged Handler" carries the flags without the states.
 
 The rule `LC-I.F9-5` asked for and WP-LF.2 applies (owner decision 2026-11-21): an optional
 ventilation entity is hidden only when the block *names* its capability detail and answers
 ``false``; a detail the block does not name keeps the entity, the behaviour legacy and main
 ship. The mapping is the library's, never an invented one — ``aioloxone/docs/spec/controls/ventilation.md``
-§States: "Details: ``hasPresence``, ``hasAbsenceMin/Max``, ``hasPresenceMin/Max``,
-``hasHumidityMax``, ``hasIndorHumidity`` — accept the documented misspelling **and** a
-corrected spelling if one appears" — and the attribute is the library's parse
+§States: "``hasAirQuality`` and ``hasHeatExchanger`` — undocumented but delivered [O owner's
+Gen 1, fw 17.3, 2026-11-26 …]: read like the documented flags: only an explicit ``false``
+hides the matching reading (``airQualityIndoor``, ``airQualityMax``), an absent key keeps it"
+— and the attribute is the library's parse
 (:class:`aioloxone.controls.climate.VentilationDetails`: ``has_presence``,
 ``has_indoor_humidity``, ``has_humidity_max``, ``has_presence_min``, ``has_presence_max``,
-``has_absence_min``, ``has_absence_max``). ``hasAirQuality`` and ``hasHeatExchanger`` appear in
-no spec line and in no library detail, so the air-quality sensors keep their old gate — which is
-why the "Quiet Handler", with ``hasAirQuality: false``, must still get its air-quality sensors.
+``has_absence_min``, ``has_absence_max``, ``has_air_quality``). WP-I.2 gates the two
+air-quality sensors on ``hasAirQuality`` like every other row, so the "Quiet Handler",
+which answers ``hasAirQuality: false`` while its ``airQualityIndoor`` reads 0 ppm, gets
+neither of them; ``hasHeatExchanger`` "is carried for consumers" and gates no reading yet
+(same spec paragraph), so no row here reads it.
 """
 
 from __future__ import annotations
@@ -53,8 +57,10 @@ QUIET_PRESENCE_MIN, QUIET_PRESENCE_MAX = P + "e208", P + "e209"
 QUIET_ABSENCE_MIN, QUIET_ABSENCE_MAX = P + "e20a", P + "e20b"
 QUIET_PRESENCE, QUIET_INDOOR = P + "e20e", P + "e202"
 QUIET_OUTDOOR, QUIET_QUALITY, QUIET_QUALITY_MAX = P + "e203", P + "e206", P + "e207"
+QUIET_MODE = P + "e20c"
 
 FULL_HUMIDITY, FULL_HUMIDITY_MAX = P + "e214", P + "e215"
+FULL_QUALITY, FULL_QUALITY_MAX = P + "e216", P + "e217"
 FULL_PRESENCE_MIN, FULL_PRESENCE_MAX = P + "e218", P + "e219"
 FULL_ABSENCE_MIN, FULL_ABSENCE_MAX = P + "e21a", P + "e21b"
 FULL_PRESENCE, FULL_INDOOR = P + "e21e", P + "e212"
@@ -66,6 +72,8 @@ FLAGGED_HUMIDITY, FLAGGED_PRESENCE = P + "e222", P + "e223"
 FULL_OPTIONAL: Final = (
     (str(Platform.SENSOR), FULL_HUMIDITY),
     (str(Platform.SENSOR), FULL_HUMIDITY_MAX),
+    (str(Platform.SENSOR), FULL_QUALITY),
+    (str(Platform.SENSOR), FULL_QUALITY_MAX),
     (str(Platform.SENSOR), FULL_PRESENCE_MIN),
     (str(Platform.SENSOR), FULL_PRESENCE_MAX),
     (str(Platform.SENSOR), FULL_ABSENCE_MIN),
@@ -83,6 +91,8 @@ FLAGGED_OPTIONAL: Final = (
 _OPTIONAL_UIDS: Final = (
     QUIET_HUMIDITY,
     QUIET_HUMIDITY_MAX,
+    QUIET_QUALITY,
+    QUIET_QUALITY_MAX,
     QUIET_PRESENCE_MIN,
     QUIET_PRESENCE_MAX,
     QUIET_ABSENCE_MIN,
@@ -90,6 +100,8 @@ _OPTIONAL_UIDS: Final = (
     QUIET_PRESENCE,
     FULL_HUMIDITY,
     FULL_HUMIDITY_MAX,
+    FULL_QUALITY,
+    FULL_QUALITY_MAX,
     FULL_PRESENCE_MIN,
     FULL_PRESENCE_MAX,
     FULL_ABSENCE_MIN,
@@ -99,22 +111,29 @@ _OPTIONAL_UIDS: Final = (
     FLAGGED_PRESENCE,
 )
 
-#: One case per documented detail: the wire spelling, the domain of its entity, that entity's state
-#: uuid. ``hasIndoorHumidity`` is the corrected spelling the spec tells the library to accept.
+#: One case per documented detail that gates a reading: the wire spelling and the optional
+#: entities that detail alone keeps (``hasAirQuality`` owns both air-quality sensors).
+#: ``hasIndoorHumidity`` is the corrected spelling the spec tells the library to accept.
 DETAIL_CASES: Final = (
-    pytest.param("hasPresence", Platform.BINARY_SENSOR, FULL_PRESENCE, id="hasPresence"),
-    pytest.param("hasIndorHumidity", Platform.SENSOR, FULL_HUMIDITY, id="hasIndorHumidity"),
-    pytest.param("hasIndoorHumidity", Platform.SENSOR, FULL_HUMIDITY, id="hasIndoorHumidity"),
-    pytest.param("hasHumidityMax", Platform.SENSOR, FULL_HUMIDITY_MAX, id="hasHumidityMax"),
-    pytest.param("hasPresenceMin", Platform.SENSOR, FULL_PRESENCE_MIN, id="hasPresenceMin"),
-    pytest.param("hasPresenceMax", Platform.SENSOR, FULL_PRESENCE_MAX, id="hasPresenceMax"),
-    pytest.param("hasAbsenceMin", Platform.SENSOR, FULL_ABSENCE_MIN, id="hasAbsenceMin"),
-    pytest.param("hasAbsenceMax", Platform.SENSOR, FULL_ABSENCE_MAX, id="hasAbsenceMax"),
+    pytest.param("hasPresence", ((str(Platform.BINARY_SENSOR), FULL_PRESENCE),), id="hasPresence"),
+    pytest.param("hasIndorHumidity", ((str(Platform.SENSOR), FULL_HUMIDITY),), id="hasIndorHumidity"),
+    pytest.param("hasIndoorHumidity", ((str(Platform.SENSOR), FULL_HUMIDITY),), id="hasIndoorHumidity"),
+    pytest.param("hasHumidityMax", ((str(Platform.SENSOR), FULL_HUMIDITY_MAX),), id="hasHumidityMax"),
+    pytest.param("hasPresenceMin", ((str(Platform.SENSOR), FULL_PRESENCE_MIN),), id="hasPresenceMin"),
+    pytest.param("hasPresenceMax", ((str(Platform.SENSOR), FULL_PRESENCE_MAX),), id="hasPresenceMax"),
+    pytest.param("hasAbsenceMin", ((str(Platform.SENSOR), FULL_ABSENCE_MIN),), id="hasAbsenceMin"),
+    pytest.param("hasAbsenceMax", ((str(Platform.SENSOR), FULL_ABSENCE_MAX),), id="hasAbsenceMax"),
+    pytest.param(
+        "hasAirQuality",
+        ((str(Platform.SENSOR), FULL_QUALITY), (str(Platform.SENSOR), FULL_QUALITY_MAX)),
+        id="hasAirQuality",
+    ),
 )
 
-#: Every documented capability detail answered ``false`` (``hasIndorHumidity`` carrying the
-#: documented misspelling); a case flips just its own detail to ``true``, so the other rows
+#: Every capability detail that gates a row, answered ``false`` (``hasIndorHumidity`` carrying
+#: the documented misspelling); a case flips just its own detail to ``true``, so the other rows
 #: meet the hiding arm of the rule and only the tested one meets the keeping arm.
+#: ``hasHeatExchanger`` is deliberately absent: no row is gated on it.
 _DETAILS_FALSE: Final = {
     "hasPresence": False,
     "hasIndorHumidity": False,
@@ -123,6 +142,7 @@ _DETAILS_FALSE: Final = {
     "hasPresenceMax": False,
     "hasAbsenceMin": False,
     "hasAbsenceMax": False,
+    "hasAirQuality": False,
 }
 
 _PLATFORMS: Final = [Platform.SENSOR, Platform.BINARY_SENSOR]
@@ -200,9 +220,10 @@ async def test_a_block_that_advertises_no_feature_builds_none_of_them(  # noqa: 
     setup_integration: SetupIntegration,
     loxapp3_with: Loxapp3With,
 ) -> None:
-    """The observed block, next to its opposite: every documented ``has*`` is ``false``, so none of
-    its seven optional entities exists, while the sibling block that advertises them keeps all
-    seven — and the readings no capability detail covers stay on both (§2.8, ``LC-I.F9-5``)."""
+    """The observed block, next to its opposite: every ``has*`` that gates a row is ``false``, so
+    none of its nine optional entities exists — the air-quality pair among them (WP-I.2) — while
+    the sibling block that advertises them keeps all nine, and the readings no capability detail
+    covers stay on both (§2.8, ``LC-I.F9-5``)."""
     harness = await _set_up(
         hass,
         loxone_harness_factory,
@@ -213,9 +234,9 @@ async def test_a_block_that_advertises_no_feature_builds_none_of_them(  # noqa: 
     )
 
     assert _built_optional(hass) == [*FULL_OPTIONAL, *FLAGGED_OPTIONAL]
-    # no documented detail covers the air-quality row, so ``hasAirQuality: false`` keeps those sensors
-    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY) is not None
-    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY_MAX) is not None
+    # the block names hasAirQuality false: the pair that read 0 ppm forever is gone (WP-I.2)
+    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY) is None
+    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY_MAX) is None
     assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is not None
 
     # the readings the observed block does stream, pushed: nothing appears late either
@@ -230,7 +251,7 @@ async def test_a_block_that_advertises_no_feature_builds_none_of_them(  # noqa: 
 # ------------------------------------------------------------------ one detail, one entity
 
 
-@pytest.mark.parametrize(("detail", "platform", "state_uuid"), DETAIL_CASES)
+@pytest.mark.parametrize(("detail", "kept"), DETAIL_CASES)
 async def test_one_detail_builds_only_its_own_entity(  # noqa: PLR0913 - a fake, its entry and the case
     hass: HomeAssistant,
     loxone_harness_factory: HarnessFactory,
@@ -239,12 +260,11 @@ async def test_one_detail_builds_only_its_own_entity(  # noqa: PLR0913 - a fake,
     setup_integration: SetupIntegration,
     loxapp3_with: Loxapp3With,
     detail: str,
-    platform: Platform,
-    state_uuid: str,
+    kept: tuple[tuple[str, str], ...],
 ) -> None:
-    """A block answering every detail ``false`` except one keeps exactly that one entity: each
-    documented detail maps to its own row, no other optional row reads it, and both spellings of
-    the indoor-humidity detail count (§2.8, ``LC-I.F9-5``)."""
+    """A block answering every detail ``false`` except one keeps exactly those entities: each
+    detail maps to its own rows, no other optional row reads it, and both spellings of the
+    indoor-humidity detail count (§2.8, ``LC-I.F9-5``)."""
     await _set_up(
         hass,
         loxone_harness_factory,
@@ -254,7 +274,7 @@ async def test_one_detail_builds_only_its_own_entity(  # noqa: PLR0913 - a fake,
         _document(loxapp3_with, details={**_DETAILS_FALSE, detail: True}, without=(FLAGGED,)),
     )
 
-    assert _built_optional(hass) == [(str(platform), state_uuid)]
+    assert _built_optional(hass) == list(kept)
 
 
 async def test_a_missing_detail_keeps_the_entity(  # noqa: PLR0913 - a fake and its entry
@@ -373,7 +393,7 @@ async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noq
         loxone_fake_config_factory,
         loxone_entry_factory,
         setup_integration,
-        _document(loxapp3_with, without=(FULL, FLAGGED)),
+        _document(loxapp3_with, without=(FLAGGED,)),
     )
     assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is not None
 
@@ -381,26 +401,26 @@ async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noq
     await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
 
     harness.push(QUIET_INDOOR, -99.0)
-    harness.push(QUIET_QUALITY, 400.0)  # sentinel on the same socket: -99 has landed behind it
-    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "400.0")
+    harness.push(FULL_HUMIDITY, 45.0)  # sentinel on the same socket: -99 has landed behind it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "45.0")
     assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == STATE_UNKNOWN, "-99 on this sensor is no sensor"
 
     harness.push(QUIET_INDOOR, 21.5)
     await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
 
     harness.push(QUIET_INDOOR, -99.5)
-    harness.push(QUIET_QUALITY, 401.0)  # sentinel on the same socket: -99.5 has landed behind it
-    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "401.0")
+    harness.push(FULL_HUMIDITY, 45.5)  # sentinel on the same socket: -99.5 has landed behind it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "45.5")
     assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "-99.5", "-99.5 is a reading, not the sentinel"
 
     harness.push(QUIET_INDOOR, -98.0)
-    harness.push(QUIET_QUALITY, 402.0)
-    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "402.0")
+    harness.push(FULL_HUMIDITY, 46.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "46.0")
     assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "-98.0", "-98 is a reading too"
 
     harness.push(QUIET_OUTDOOR, -99.0)
-    harness.push(QUIET_QUALITY, 403.0)
-    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_QUALITY) == "403.0")
+    harness.push(FULL_HUMIDITY, 46.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "46.5")
     assert _value(hass, Platform.SENSOR, QUIET_OUTDOOR) == "-99.0", "-99 on the outdoor sensor is a reading"
 
 
@@ -473,12 +493,16 @@ async def test_a_detail_answered_false_removes_what_an_existing_install_recorded
         (
             (Platform.SENSOR, QUIET_HUMIDITY),
             (Platform.BINARY_SENSOR, QUIET_PRESENCE),
+            (Platform.SENSOR, QUIET_QUALITY),
+            (Platform.SENSOR, QUIET_QUALITY_MAX),
             (Platform.SENSOR, FULL_HUMIDITY),
         ),
     )
 
     assert _entity_id(hass, Platform.SENSOR, QUIET_HUMIDITY) is None, "named false: the record is gone"
     assert _entity_id(hass, Platform.BINARY_SENSOR, QUIET_PRESENCE) is None, "the same for the presence card"
+    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY) is None, "the same for the 0 ppm card (WP-I.2)"
+    assert _entity_id(hass, Platform.SENSOR, QUIET_QUALITY_MAX) is None, "and for its limit"
     assert _entity_id(hass, Platform.SENSOR, FULL_HUMIDITY) is not None, "no detail named: the record stays"
 
 
@@ -506,7 +530,9 @@ async def test_a_refused_row_is_planned_as_not_advertised(  # noqa: PLR0913 - a 
     reasons = {(str(item.schema.platform), item.unique_id): item.reason for item in entry.runtime_data.plan.unplanned}
     assert reasons[(str(Platform.SENSOR), QUIET_HUMIDITY)] is Unplanned.NOT_ADVERTISED
     assert reasons[(str(Platform.BINARY_SENSOR), QUIET_PRESENCE)] is Unplanned.NOT_ADVERTISED
-    assert (str(Platform.SENSOR), QUIET_QUALITY) not in reasons, "a row without a detail is never refused"
+    assert reasons[(str(Platform.SENSOR), QUIET_QUALITY)] is Unplanned.NOT_ADVERTISED, "gated since WP-I.2"
+    assert reasons[(str(Platform.SENSOR), QUIET_QUALITY_MAX)] is Unplanned.NOT_ADVERTISED
+    assert (str(Platform.SENSOR), QUIET_MODE) not in reasons, "a row without a detail is never refused"
 
 
 async def test_an_open_takeover_review_removes_nothing(  # noqa: PLR0913 - a fake and its entry
