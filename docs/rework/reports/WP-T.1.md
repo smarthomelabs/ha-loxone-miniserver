@@ -45,7 +45,6 @@ buffer.
 
 ## Skipped or adjusted findings
 
-- **cs `config.abort.smartmacherei_not_supported`: `převzatí` → `převzetí`** — skipped: main already says `převzetí` there (and no `převzatí` exists anywhere in `strings/cs/`); the finding is stale.
 - **nl fix_flow title** — `beoordelen→controleren` applied to the main title and the abort text; the fix-flow title `De overnamebeoordeling opnieuw controleren` became `De overnamecontrole opnieuw uitvoeren` instead of the literal `…opnieuw controleren`, which reads as a duplication (English: "Re-check the takeover review").
 - **de/c `Gesundheitssensoren` / `Senzory zdraví`** — kept: nothing in `health.json` names them with an umbrella word in either language, and English says "health sensors", so renaming them would introduce an inconsistency the finding itself rules out.
 - **de `Message Center`** in `sys_info_refused` — kept (the finding names the change for cs only; de has no `Centrum zpráv` term anywhere else).
@@ -321,3 +320,14 @@ finding tag.
 | `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 62 modules.` |
 | `uv run --frozen prek run --all-files` | every hook `Passed` (exit 0), last: `pytest (fast subset, no network) … Passed` |
 | floor row (`scripts/check-aioloxone-ref.sh --path ../aioloxone` + `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q`) | `OK: aioloxone resolves to …/wt/T.1/aioloxone at 07220c9… == /Users/alexandergeeraerts/github/aioloxone@main`; `2094 passed, 4 skipped, 8 warnings in 383.49s (0:06:23)` |
+
+## Integrator fixes at merge (Opus review, 2026-11-26)
+
+The review verdict was MERGE-WITH-FIXES. Applied on this branch by the integrator:
+cs/nl `{not_moved}` bullet subject agreement (muselo / ze) and wording; cs
+`timed_switch_kind_unknown` meaning ("příkaz režimu schodiště"); remaining cs
+"Loxone Configu" / "Home Assistantu" declensions; de `favorite_unknown` separable
+prefix and two `{not_moved}` phrasings; cs `takeover_review` construction; nl
+`weak_password` abort and `sys_info_refused` "opnieuw aanmelden"; cs
+`legacy_field_device` verb agreement. One wrong "skipped" bullet (cs
+`smartmacherei_not_supported`, which this package did fix) was removed.

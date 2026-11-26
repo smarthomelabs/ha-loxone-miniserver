@@ -24,7 +24,7 @@
   },
   "issues": {
     "legacy_field_device": {
-      "description": "Automatizace nebo skript zavolala akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo.",
+      "description": "Automatizace nebo skript zavolal akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo.",
       "title": "Akce Loxone Miniserver použila zastaralý název pole"
     }
   },

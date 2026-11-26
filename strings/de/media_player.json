@@ -26,7 +26,7 @@
   },
   "exceptions": {
     "favorite_unknown": {
-      "message": "Eine Loxone-Audiozone spielt ihre Favoriten nur nach Nummer: Gib die Nummer des Favoriten als Medieninhalts-ID an mit dem Medieninhaltstyp „favorite“. Favoritennamen sind Projektdaten, die diese Integration nicht nachschlagen kann."
+      "message": "Eine Loxone-Audiozone spielt ihre Favoriten nur nach Nummer: Gib die Nummer des Favoriten als Medieninhalts-ID mit dem Medieninhaltstyp „favorite“ an. Favoritennamen sind Projektdaten, die diese Integration nicht nachschlagen kann."
     },
     "volume_absolute_unsupported": {
       "message": "Die Lautstärke dieser Zone wird über externe Auf-/Ab-Impulse gesteuert, eine absolute Lautstärke würde daher stillschweigend nichts tun. Erhöhe oder verringere die Lautstärke stattdessen um eine Stufe."
