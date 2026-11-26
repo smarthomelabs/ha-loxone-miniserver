@@ -2,7 +2,7 @@
   "entity": {
     "binary_sensor": {
       "cause_arc_fault": {
-        "name": "Lichtbogenschluss-Ursache"
+        "name": "Fehlerlichtbogen-Ursache"
       },
       "cause_smoke": {
         "name": "Rauch-Ursache"

@@ -5,7 +5,7 @@
         "name": "Scéna"
       },
       "sun_automation": {
-        "name": "Automatizace slunce",
+        "name": "Sluneční automatika",
         "state": {
           "auto": "Auto",
           "off": "Vypnuto",

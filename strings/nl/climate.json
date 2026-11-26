@@ -18,7 +18,7 @@
       "message": "De objectbeschermingstemperaturen kunnen vanuit Home Assistant nog niet worden gewijzigd: hun opdrachten zijn op een Miniserver niet bevestigd. Er is niets gestuurd; wijzig ze in de Loxone-app."
     },
     "custom_preset_read_only": {
-      "message": "„Custom“ is een temperatuur die het Loxone-rooster of de app heeft ingesteld; ze kan niet worden gekozen. Kies in plaats daarvan een timermodus of „Rooster“."
+      "message": "„Aangepast“ is een temperatuur die het Loxone-rooster of de app heeft ingesteld; ze kan niet worden gekozen. Kies in plaats daarvan een timermodus of „Rooster“."
     },
     "economy_offset_unverified": {
       "message": "De besparingstemperaturen kunnen vanuit Home Assistant nog niet worden gewijzigd: het teken van de besparingsoffsets is op een Miniserver niet bevestigd. Er is niets gestuurd; wijzig ze in de Loxone-app."

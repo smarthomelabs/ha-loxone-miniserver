@@ -2,7 +2,7 @@
   "entity": {
     "binary_sensor": {
       "cause_arc_fault": {
-        "name": "Příčina zkratu obloukem"
+        "name": "Příčina obloukové poruchy"
       },
       "cause_smoke": {
         "name": "Příčina kouře"

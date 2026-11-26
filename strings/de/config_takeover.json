@@ -11,7 +11,7 @@
     },
     "step": {
       "takeover_confirm": {
-        "description": "Home Assistant hat sich mit den gespeicherten Anmeldedaten bei {host} angemeldet, um sie zu bestätigen, und legt nun einen neuen Loxone-Miniserver-Eintrag an. Die alte Konfiguration ({variant}) wird deaktiviert, nicht entfernt; ihre {entities} Entitäten auf {devices} Geräten bleiben solange registriert. Das alte Sitzungstoken wird nie kopiert. Automationen, Skripte und Dashboards, die loxone-Dienste aufrufen, loxone-Ereignisse empfangen oder Geräte-Auslöser der alten Geräte nutzen, müssen möglicherweise angepasst werden. Ergebnisse der Automatisierungs- und Skriptprüfung (Testlauf): {findings}.",
+        "description": "Home Assistant hat sich mit den gespeicherten Anmeldedaten bei {host} angemeldet, um sie zu bestätigen, und legt nun einen neuen Loxone-Miniserver-Eintrag an. Die alte Konfiguration ({variant}) wird deaktiviert, nicht entfernt; ihre {entities} Entitäten auf {devices} Geräten bleiben solange registriert. Das alte Sitzungstoken wird nie kopiert. Automatisierungen, Skripte und Dashboards, die loxone-Dienste aufrufen, loxone-Ereignisse empfangen oder Geräte-Auslöser der alten Geräte nutzen, müssen möglicherweise angepasst werden. Ergebnisse der Automatisierungs- und Skriptprüfung (Testlauf): {findings}.",
         "title": "{title} übernehmen"
       },
       "takeover_credentials": {
@@ -31,7 +31,7 @@
         "title": "Anmeldedaten prüfen"
       },
       "takeover_merge": {
-        "description": "Ein Loxone-Miniserver-Eintrag für diesen Miniserver existiert bereits: {entry_title}. Fortfahren legt keinen zweiten Eintrag an: Es vermerkt diese Übernahme auf diesem Eintrag, deaktiviert die alte Konfiguration ({variant} unter {host}, {entities} Entitäten auf {devices} Geräten), ohne sie zu entfernen, und lädt den Eintrag neu. Das alte Sitzungstoken wird nie kopiert. Automationen, Skripte und Dashboards, die loxone-Dienste aufrufen, loxone-Ereignisse empfangen oder Geräte-Auslöser der alten Geräte nutzen, müssen möglicherweise angepasst werden. Ergebnisse der Automatisierungs- und Skriptprüfung (Testlauf): {findings}.",
+        "description": "Ein Loxone-Miniserver-Eintrag für diesen Miniserver existiert bereits: {entry_title}. Fortfahren legt keinen zweiten Eintrag an: Es vermerkt diese Übernahme auf diesem Eintrag, deaktiviert die alte Konfiguration ({variant} unter {host}, {entities} Entitäten auf {devices} Geräten), ohne sie zu entfernen, und lädt den Eintrag neu. Das alte Sitzungstoken wird nie kopiert. Automatisierungen, Skripte und Dashboards, die loxone-Dienste aufrufen, loxone-Ereignisse empfangen oder Geräte-Auslöser der alten Geräte nutzen, müssen möglicherweise angepasst werden. Ergebnisse der Automatisierungs- und Skriptprüfung (Testlauf): {findings}.",
         "title": "In den vorhandenen Eintrag zusammenführen"
       },
       "takeover_select": {

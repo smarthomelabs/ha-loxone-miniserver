@@ -4,7 +4,7 @@
       "message": "Miniserver nemůže tuto hodnotu pro prvek přijmout. Zkontrolujte hodnotu a zkuste to znovu."
     },
     "command_failed": {
-      "message": "Miniserver odmítl příkaz. Zkontrolujte prvek v Loxone Config a zkuste to znovu."
+      "message": "Miniserver odmítl příkaz. Zkontrolujte prvek v Loxone Configu a zkuste to znovu."
     },
     "command_timeout": {
       "message": "Miniserver neodpověděl na příkaz včas. Zkontrolujte připojení k Miniserveru a zkuste to znovu."
@@ -13,13 +13,13 @@
       "message": "Prvek je uzamčen a nepřijímá příkazy. Odemkněte jej v aplikaci Loxone nebo v programu Loxone Config a zkuste to znovu."
     },
     "control_locked_by_logic": {
-      "message": "Prvek je uzamčen programem v Loxone Config a nepřijímá příkazy (důvod: {reason}). Zámek ruší logika tohoto programu."
+      "message": "Prvek je uzamčen programem v Loxone Configu a nepřijímá příkazy (důvod: {reason}). Zámek ruší logika tohoto programu."
     },
     "control_locked_by_visualisation": {
       "message": "Prvek je uzamčen ve vizualizaci Loxone a nepřijímá příkazy (důvod: {reason}). Odemkněte jej v aplikaci Loxone a zkuste to znovu."
     },
     "control_read_only": {
-      "message": "Prvek je pro tohoto uživatele pouze pro čtení. Povolte pro něj příkazy v Loxone Config a zkuste to znovu."
+      "message": "Prvek je pro tohoto uživatele pouze pro čtení. Povolte pro něj příkazy v Loxone Configu a zkuste to znovu."
     },
     "not_connected": {
       "message": "Home Assistant není připojen k Miniserveru. Počkejte, až se připojení obnoví, a zkuste to znovu."

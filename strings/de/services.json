@@ -1,7 +1,7 @@
 {
   "exceptions": {
     "ambiguous_target": {
-      "message": "Die uuid {uuid} gehört zu mehr als einem verbundenen Miniserver, daher ist unklar, welcher befohlen werden soll. Bestimme einen über das Feld Miniserver."
+      "message": "Die uuid {uuid} gehört zu mehr als einem verbundenen Miniserver, daher ist unklar, welcher angesteuert werden soll. Bestimme einen über das Feld Miniserver."
     },
     "command_value_invalid": {
       "message": "Der Befehl ist kein wohlgeformter Befehlspfad: Verwende die Befehlswörter und Argumente so, wie die Loxone-Dokumente sie schreiben, ohne Leerzeichen oder Webadressen. Es wurde nichts gesendet."
@@ -10,10 +10,10 @@
       "message": "{device_id} adressiert kein Gerät des gewählten Loxone-Miniservers. Wähle ein Gerät oder eine Entität dieser Integration."
     },
     "entry_not_loaded": {
-      "message": "Der gewählte Miniserver ist gerade nicht eingerichtet, er kann daher nicht befohlen werden. Prüfe, ob sein Eintrag aktiviert und geladen ist, und versuche es erneut."
+      "message": "Der gewählte Miniserver ist gerade nicht eingerichtet, er kann daher nicht angesteuert werden. Prüfe, ob sein Eintrag aktiviert und geladen ist, und versuche es erneut."
     },
     "one_target_only": {
-      "message": "Diese Aktion befiehlt eine Steuerung, aber es wurden mehrere angegeben. Nenne genau eine Entität oder ein Gerät. Es wurde nichts gesendet."
+      "message": "Diese Aktion steuert eine Steuerung an, aber es wurden mehrere angegeben. Nenne genau eine Entität oder ein Gerät. Es wurde nichts gesendet."
     },
     "secured_command_invalid_code": {
       "message": "Der Miniserver hat das Visualisierungspasswort verworfen. Prüfe den Code und versuche es erneut."
@@ -30,11 +30,11 @@
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Schaltet die Sonnenautomatik der Jalousie aus. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "description": "Schaltet die Sonnenautomatik der Jalousie aus. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die die Aktion nicht unterstützen, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
       "name": "Sonnenautomatik deaktivieren"
     },
     "enable_sun_automation": {
-      "description": "Schaltet die Sonnenautomatik der Jalousie ein. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die der Aktion nicht können, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
+      "description": "Schaltet die Sonnenautomatik der Jalousie ein. Der angezeigte Zustand folgt dem, was der Miniserver zurückmeldet. Ein benannter Behang ohne die Automatik wird abgelehnt; Behänge, die die Aktion nicht unterstützen, werden stillschweigend übersprungen, wenn sie nur mit einem Bereich, einem Gerät oder 'all' kamen.",
       "name": "Sonnenautomatik aktivieren"
     },
     "quick_shade": {
@@ -45,7 +45,7 @@
       "description": "Sendet einen Roh-Befehlspfad an eine Steuerung des Miniservers und wartet auf die Antwort. Der Notausgang für eine Steuerung, die diese Integration nicht abbildet: Das Ziel muss eine Steuerung des gewählten Miniservers sein, und der Befehl wird vor dem Senden geprüft. Der zurückgegebene Code ist die Quittung des Miniservers für die Anfrage, kein Beweis, dass der Befehl existiert oder gewirkt hat — Zustände folgen nur dem, was der Miniserver meldet. Nur Administratoren.",
       "fields": {
         "config_entry_id": {
-          "description": "Welcher Miniserver befohlen wird. Optional, wenn das Ziel ein Gerät oder eine Entität dieser Integration ist; benennt den Eintrag, wenn eine uuid auf mehr als einem Miniserver existiert.",
+          "description": "Welcher Miniserver angesteuert wird. Optional, wenn das Ziel ein Gerät oder eine Entität dieser Integration ist; benennt den Eintrag, wenn eine uuid auf mehr als einem Miniserver existiert.",
           "name": "Miniserver"
         },
         "device": {
@@ -72,14 +72,14 @@
       "name": "Befehl senden"
     },
     "send_secured_command": {
-      "description": "Sendet einen Roh-Befehlspfad an eine Steuerung, die das Projekt mit dem Visualisierungspasswort sichert, und wartet auf die Antwort. Diese Integration protokolliert, gibt das Passwort nie zurück und speichert es nie: Es reitet nur auf der gesicherten Anfrage und erscheint in keinem Attribut und keinem Fehlertext, den diese Integration schreibt. Ein abgelehntes Passwort wird als falscher Code gemeldet. Der zurückgegebene Code ist eine Quittung, kein Beweis einer Wirkung. Nur Administratoren.",
+      "description": "Sendet einen Roh-Befehlspfad an eine Steuerung, die das Projekt mit dem Visualisierungspasswort sichert, und wartet auf die Antwort. Diese Integration protokolliert das Passwort nie, gibt es nie aus und speichert es nie: Es wird nur mit der gesicherten Anfrage übertragen und erscheint in keinem Attribut und keinem Fehlertext, den diese Integration schreibt. Ein abgelehntes Passwort wird als falscher Code gemeldet. Der zurückgegebene Code ist eine Quittung, kein Beweis einer Wirkung. Nur Administratoren.",
       "fields": {
         "code": {
-          "description": "Das Visualisierungspasswort des Miniservers für diese Steuerung. Diese Integration protokolliert, gibt es nie zurück und speichert es nie. Home Assistant selbst ist weniger leise: ein fehlgeschlagener, ungeprüfter Aufruf wird mit seinen Daten debug-protokolliert, und jeder angenommene Aufruf mit seinen Daten auf den Ereignisbus gefeuert — verwende eine !secret-Referenz. Der Recorder kann nur alle Aktionsaufrufe auf einmal auslassen (den Ereignistyp call_service ausschließen); Automations-Traces behalten den Aufruf in jedem Fall.",
+          "description": "Das Visualisierungspasswort des Miniservers für diese Steuerung. Diese Integration protokolliert es nie, gibt es nie aus und speichert es nie. Home Assistant selbst ist weniger leise: ein Aufruf, der die Validierung nicht besteht, wird mit seinen Daten debug-protokolliert, und jeder angenommene Aufruf mit seinen Daten auf dem Ereignisbus ausgelöst — verwende eine !secret-Referenz. Der Recorder kann nur alle Aktionsaufrufe auf einmal auslassen (den Ereignistyp call_service ausschließen); Automatisierungs-Traces behalten den Aufruf in jedem Fall.",
           "name": "Visualisierungspasswort"
         },
         "config_entry_id": {
-          "description": "Welcher Miniserver befohlen wird. Optional, wenn das Ziel ein Gerät oder eine Entität dieser Integration ist; benennt den Eintrag, wenn eine uuid auf mehr als einem Miniserver existiert.",
+          "description": "Welcher Miniserver angesteuert wird. Optional, wenn das Ziel ein Gerät oder eine Entität dieser Integration ist; benennt den Eintrag, wenn eine uuid auf mehr als einem Miniserver existiert.",
           "name": "Miniserver"
         },
         "device": {

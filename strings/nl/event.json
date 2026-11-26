@@ -34,7 +34,7 @@
               "3": "Optisch",
               "4": "Intern",
               "5": "Extern",
-              "6": "Opvolging"
+              "6": "Doormelding"
             }
           }
         }
@@ -53,7 +53,7 @@
           },
           "event_type": {
             "state": {
-              "ring": "Gaan"
+              "ring": "Aanbellen"
             }
           }
         }

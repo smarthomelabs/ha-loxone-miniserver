@@ -4,10 +4,10 @@
       "message": "Deze poort kan nog niet naar een positie worden bewogen: de positieopdracht is voor poorten niet bevestigd. Gebruik open, sluit of stop."
     },
     "quick_shade_unsupported": {
-      "message": "Snelschaduw heeft een jaloezie met lamellen nodig; deze jaloezie heeft er geen."
+      "message": "Snelschaduw heeft een jaloezie met lamellen nodig; deze zonwering heeft er geen."
     },
     "sun_automation_unsupported": {
-      "message": "Deze zonwering heeft geen zonautomatisering: hij is in Loxone Config niet als automatisch beschermingsblok geconfigureerd."
+      "message": "Deze zonwering heeft geen zonautomatisering: hij is in Loxone Config niet als automatisch zonweringsblok geconfigureerd."
     }
   }
 }

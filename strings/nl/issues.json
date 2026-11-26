@@ -1,36 +1,36 @@
 {
   "issues": {
     "certificate_expired": {
-      "description": "De Miniserver meldt dat haar HTTPS-certificaat is verlopen. Versleutelde verbindingen werken alleen door zolang cliënten het certificaat accepteren.\n\nVernieuw het certificaat in Loxone Config.\n\nInstelling: `{entry_id}`",
+      "description": "De Miniserver meldt dat zijn HTTPS-certificaat is verlopen. Versleutelde verbindingen werken alleen door zolang clients het certificaat accepteren.\n\nVernieuw het certificaat in Loxone Config.\n\nItem: `{entry_id}`",
       "title": "Het HTTPS-certificaat van de Miniserver is verlopen ({entry_id})"
     },
     "event_slots_exhausted": {
-      "description": "De Miniserver sloot de eventverbinding omdat al haar eventslots in gebruik zijn - zij bedient maximaal 31 visualisatie-cliënten. Deze integratie ontvangt geen toestandsupdates tot een slot vrijkomt; zij maakt zelf opnieuw verbinding.\n\nSluit visualisatie-cliënten die niet langer nodig zijn.\n\nInstelling: `{entry_id}`",
+      "description": "De Miniserver sloot de eventverbinding omdat al zijn eventslots in gebruik zijn - hij bedient maximaal 31 visualisatie-clients. Deze integratie ontvangt geen toestandsupdates tot een slot vrijkomt; zij maakt zelf opnieuw verbinding.\n\nSluit visualisatie-clients die niet langer nodig zijn.\n\nItem: `{entry_id}`",
       "title": "Geen eventslot vrij op de Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Deze Miniserver wijst verbindingen af omdat haar firmware onder het ondersteunde minimum van 10.2 ligt. Werk haar bij met Loxone Config en herlaad deze integratie-instelling.\n\nInstelling: `{entry_id}`",
+      "description": "Deze Miniserver wijst verbindingen af omdat zijn firmware onder het ondersteunde minimum van 10.2 ligt. Werk hem bij met Loxone Config en herlaad dit integratie-item.\n\nItem: `{entry_id}`",
       "title": "De Miniserver-firmware is te oud ({entry_id})"
     },
     "message_center_entry": {
-      "description": "De Miniserver meldt een open Message Center-item van ernst fout of kritiek:\n\n`{message_uuid}`\n\nLos het op in het Message Center van Loxone Config of de Loxone-app - de bijbehorende sensor toont de aantallen, en deze melding verdwijnt als het item niet meer als open verschijnt.\n\nInstelling: `{entry_id}`",
+      "description": "De Miniserver meldt een open Message Center-item van ernst fout of kritiek:\n\n`{message_uuid}`\n\nLos het op in het Message Center van Loxone Config of de Loxone-app - de bijbehorende sensor toont de aantallen, en deze melding verdwijnt als het item niet meer als open verschijnt.\n\nItem: `{entry_id}`",
       "title": "Message Center-item op de Miniserver ({entry_id})"
     },
     "sys_info_refused": {
-      "description": "De Miniserver weigert het uitlezen van de systeeminformatie (`/jdev/sys/info`) voor het app-token van de gebruiker van deze instelling — haar rechten dekken het niet. Dezelfde gebruiker leest het met een wachtwoord: dit is een rechtenweigering, opnieuw authenticeren verandert niets. De healthsensoren op basis van deze uitlezing blijven niet beschikbaar; de integratie vraagt het pas na een nieuwe verbinding opnieuw.\n\nAlles andere werkt door: entiteiten, acties, het Message Center, firmwaregegevens en diagnostiek.\n\n1. Geef in Loxone Config de gebruiker waarmee Home Assistant zich aanmeldt het recht om de systeeminformatie te lezen, of maak een gebruiker met dat recht en authenticer daarmee opnieuw.\n2. Herlaad deze integratie-instelling.\n\nDe melding verdwijnt en de sensoren zijn weer beschikbaar zodra een uitlezing lukt.\n\nInstelling: `{entry_id}`",
+      "description": "De Miniserver weigert het uitlezen van de systeeminformatie (`/jdev/sys/info`) voor het app-token van de gebruiker van dit item — zijn rechten dekken het niet. Dezelfde gebruiker leest het met een wachtwoord: dit is een rechtenweigering, opnieuw aanmelden verandert niets. De healthsensoren op basis van deze uitlezing blijven niet beschikbaar; de integratie vraagt het pas na een nieuwe verbinding opnieuw.\n\nAl het andere blijft werken: entiteiten, acties, het Message Center, firmwaregegevens en diagnostiek.\n\n1. Geef in Loxone Config de gebruiker waarmee Home Assistant zich aanmeldt het recht om de systeeminformatie te lezen, of maak een gebruiker met dat recht en meld je daarmee opnieuw aan.\n2. Herlaad dit integratie-item.\n\nDe melding verdwijnt en de sensoren zijn weer beschikbaar zodra een uitlezing lukt.\n\nItem: `{entry_id}`",
       "title": "De Miniserver weigert het uitlezen van de systeeminformatie voor deze gebruiker ({entry_id})"
     },
     "weak_password": {
-      "description": "De Miniserver markeerde het wachtwoord waarmee deze integratie zich aanmeldt als onveilig (`unsecurePass` in de tokendata).\n\nKies **Verzenden** om opnieuw te authenticeren: stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config en voer het daarna in in het formulier voor nieuwe authenticatie.\n\nInstelling: `{entry_id}`",
+      "description": "De Miniserver markeerde het wachtwoord waarmee deze integratie zich aanmeldt als onveilig (`unsecurePass` in de tokendata).\n\nKies **Verzenden** om opnieuw aan te melden: stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config en voer het daarna in in het aanmeldformulier.\n\nItem: `{entry_id}`",
       "fix_flow": {
         "abort": {
-          "entry_not_found": "Deze instelling bestaat niet meer, er is dus niets om opnieuw te authenticeren.",
-          "reauth_started": "Het formulier voor nieuwe authenticatie is open - voer daar het nieuwe wachtwoord in."
+          "entry_not_found": "Dit item bestaat niet meer, je hoeft dus niet opnieuw aan te melden.",
+          "reauth_started": "Het aanmeldformulier is open - voer daar het nieuwe wachtwoord in."
         },
         "step": {
           "init": {
-            "description": "Stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config. Verzenden opent het formulier voor nieuwe authenticatie van instelling `{entry_id}`, waar je het invoert.",
-            "title": "Opnieuw authenticeren met een veilig wachtwoord"
+            "description": "Stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config. Verzenden opent het aanmeldformulier van item `{entry_id}`, waar je het invoert.",
+            "title": "Opnieuw aanmelden met een veilig wachtwoord"
           }
         }
       },

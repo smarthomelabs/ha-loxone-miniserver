@@ -18,13 +18,13 @@
       "message": "Die Objektschutztemperaturen können aus Home Assistant noch nicht geändert werden: Ihre Befehle sind auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; ändere sie in der Loxone App."
     },
     "custom_preset_read_only": {
-      "message": "„Custom“ ist eine Temperatur, die der Loxone-Zeitplan oder die App gesetzt hat; sie kann nicht gewählt werden. Wähle stattdessen einen Timer-Modus oder „Zeitplan“."
+      "message": "„Benutzerdefiniert“ ist eine Temperatur, die der Loxone-Zeitplan oder die App gesetzt hat; sie kann nicht gewählt werden. Wähle stattdessen einen Timer-Modus oder „Zeitplan“."
     },
     "economy_offset_unverified": {
       "message": "Die Energiespartemperaturen können aus Home Assistant noch nicht geändert werden: Das Vorzeichen der Spar-Offsets ist auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; ändere sie in der Loxone App."
     },
     "heat_cool_write_unverified": {
-      "message": "Dieser Raumcontroller kann aus Home Assistant noch nicht auf „{mode}“ gesetzt werden: Welcher Betriebsart das entsprechen soll, ist auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; wähle es in der Loxone App oder verwende „auto“ oder „heat_cool“."
+      "message": "Dieser Raumcontroller kann aus Home Assistant noch nicht auf „{mode}“ gesetzt werden: Welche Betriebsart dafür gesendet werden soll, ist auf einem Miniserver nicht bestätigt. Es wurde nichts gesendet; wähle es in der Loxone App oder verwende „auto“ oder „heat_cool“."
     },
     "legacy_room_controller_unverified": {
       "message": "Dieser Raumcontroller (erste Generation) ist in Home Assistant schreibgeschützt: Seine Befehle sind auf einem Miniserver noch nicht bestätigt. Es wurde nichts gesendet."

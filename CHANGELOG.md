@@ -1238,6 +1238,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `component.loxone_miniserver.config.abort.not_implemented`. Bootstrap tests hold
   all three shapes: manifest key order, the strings shape mirrored from hassfest's
   `translations.py`, and the abort key resolving through `async_get_translations`.
+- Translations: nl, de and cs reviewed and corrected (WP-T.1): the stale
+  takeover review texts retranslated from the current English, one term per
+  concept in each language, and the security reading of the de password
+  texts fixed.
 
 ### Fixed
 

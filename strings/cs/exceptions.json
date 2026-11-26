@@ -4,7 +4,7 @@
       "message": "Nelze se připojit k Miniserveru. Home Assistant se na pozadí neustále zkouší znovu."
     },
     "firmware_unsupported": {
-      "message": "Miniserver má firmware starší než 10.2, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Config a integraci znovu načtěte."
+      "message": "Miniserver má firmware starší než 10.2, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Configu a integraci znovu načtěte."
     },
     "invalid_auth": {
       "message": "Miniserver odmítl uživatelské jméno nebo heslo. Zadejte přihlašovací údaje znovu pro opětovné připojení."
@@ -19,7 +19,7 @@
       "message": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zadejte přihlašovací údaje znovu."
     },
     "user_disabled": {
-      "message": "Uživatel Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Config a zadejte přihlašovací údaje znovu."
+      "message": "Uživatel Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Configu a zadejte přihlašovací údaje znovu."
     }
   }
 }

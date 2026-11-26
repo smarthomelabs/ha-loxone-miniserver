@@ -11,7 +11,7 @@
         "name": "Luchtkwaliteit"
       },
       "air_quality_limit": {
-        "name": "Luchtkwaliteitengrens"
+        "name": "Luchtkwaliteitsgrens"
       },
       "airflow_mode": {
         "name": "Luchtstroommodus"
@@ -78,7 +78,7 @@
         "name": "Uitgaande berichten"
       },
       "noise": {
-        "name": "Geraas"
+        "name": "Geluidsniveau"
       },
       "notification": {
         "name": "Melding"
@@ -106,7 +106,7 @@
           "eco_override": "Eco-oversturing",
           "eco_plus_override": "Eco+-oversturing",
           "heating_forbidden": "Verwarmen verboden",
-          "load_shedding": "Lastafwerving",
+          "load_shedding": "Lastafschakeling",
           "locked": "Vergrendeld",
           "low_request": "Lage aanvraag",
           "manual": "Handmatig",
