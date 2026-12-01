@@ -29,9 +29,8 @@ env:
   # the sibling directory. The old second checkout with `path: ../aioloxone`
   # was refused by actions/checkout ("Repository path ... is not under ...",
   # finding I-1): outside the workspace root is not a legal checkout target.
-  # Until aioloxone 0.1.0 is tagged, use main; flip AIOLOXONE_REF to the tag
-  # matching the manifest pin at the switch-over (docs/development.md
-  # "aioloxone in CI").
+  # AIOLOXONE_REF is the tag matching the manifest pin (aioloxone==0.1.0);
+  # keep the two equal (docs/development.md "aioloxone in CI").
   # smarthomelabs: decision D3 (2026-11-01). The library is private, so the
   # library checkout authenticates with the read-only repository secret
   # AIOLOXONE_READ_TOKEN; unset, it falls back to github.token, which starts
@@ -39,7 +38,7 @@ env:
   # Preferred: the read-only deploy key AIOLOXONE_DEPLOY_KEY (one repository,
   # read-only, no expiry); when that secret is set, checkout uses SSH instead.
   AIOLOXONE_REPO: smarthomelabs/aioloxone
-  AIOLOXONE_REF: main
+  AIOLOXONE_REF: v0.1.0
 
 jobs:
   # ---------------------------------------------------------------------------

@@ -58,7 +58,7 @@ fi
 [ -d "$LIBRARY" ] || { echo "cannot locate the aioloxone checkout in use: $LIBRARY" >&2; exit 2; }
 
 ACTUAL=$(git -C "$LIBRARY" rev-parse HEAD)
-WANTED=$(git -C "$EXPECTED_REPO" rev-parse "$EXPECTED_REF")
+WANTED=$(git -C "$EXPECTED_REPO" rev-parse "$EXPECTED_REF^{commit}")  # ^{commit}: an annotated tag (v0.1.0) is a tag object
 
 if [ "$ACTUAL" != "$WANTED" ]; then
   echo "FAIL: aioloxone in use is $LIBRARY at $ACTUAL, but $EXPECTED_REPO@$EXPECTED_REF is $WANTED." >&2

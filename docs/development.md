@@ -542,10 +542,10 @@ outside the workspace root is not a legal target - finding I-1.) The library
 is private (D3), so the checkout authenticates with the read-only repository
 secret `AIOLOXONE_READ_TOKEN` and falls back to `github.token` while it is
 unset; once the library is public the secret can be deleted. Owner setup:
-`docs/provenance/owner-patches/README-F.2.md`. **Switch-over:** while
-aioloxone has no release, `AIOLOXONE_REF: main`; once `v0.1.0` (or the
-version in `manifest.json` `requirements`) is tagged, set
-`AIOLOXONE_REF: v<that version>` and keep it equal to the pin from then on.
+`docs/provenance/owner-patches/README-F.2.md`. **Pin and ref:** since
+aioloxone 0.1.0 is on PyPI, `AIOLOXONE_REF` is the tag of the version in
+`manifest.json` `requirements` (`v0.1.0` now); a pin bump changes both in
+the same commit.
 
 The release zip is built by `scripts/build_release_zip.py` (entries
 relative to the integration directory, so HACS's `extractall` layout works;

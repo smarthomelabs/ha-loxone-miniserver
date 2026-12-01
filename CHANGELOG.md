@@ -10,6 +10,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- Requires `aioloxone` 0.1.0, the library's first release on PyPI
+  (`manifest.json` and `pyproject.toml` pin `aioloxone==0.1.0`). CI checks
+  the library out at the `v0.1.0` tag instead of `main`, so tests run
+  against the code Home Assistant installs, and
+  `scripts/check-aioloxone-ref.sh` now resolves an annotated tag such as
+  `v0.1.0` to its commit instead of failing.
+
 - Connects to the Miniserver; the Miniserver appears as a device (WP-B.3).
   A config entry now logs in through `aioloxone` on Home Assistant's own
   aiohttp session, registers the Miniserver as a hub device named after the

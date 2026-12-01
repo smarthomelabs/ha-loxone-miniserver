@@ -61,7 +61,7 @@ def test_manifest_keys_and_values() -> None:
     assert manifest["dhcp"] == [{"macaddress": "504F94*"}]
     assert manifest["loggers"] == ["custom_components.loxone_miniserver", "aioloxone"]
     # exact pin, matching pyproject; the fork's group/websockets/pycryptodome stay dropped
-    assert manifest["requirements"] == ["aioloxone==0.0.1"]
+    assert manifest["requirements"] == ["aioloxone==0.1.0"]
     # decision I-D2 at the WP-B.30 release gate: two subcategories of hubs_protocols,
     # building_automation first; CI's hassfest judges, and a refusal falls back to the
     # single building_automation (recorded in docs/release-gate.md)

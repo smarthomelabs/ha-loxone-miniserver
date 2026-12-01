@@ -12,9 +12,10 @@ description = "Loxone Miniserver integration for Home Assistant (domain loxone_m
 requires-python = ">=3.14.2" # HA 2026.10/2026.11 declare >=3.14.2; ruff still targets py314 (README §4.3.9, D5)
 dependencies = [
     # The only runtime requirement; manifest.json pins the same exact version.
-    # Until aioloxone is on PyPI, [tool.uv.sources] below resolves it from the
-    # local checkout (see docs/development.md and scripts/link-aioloxone.sh).
-    "aioloxone==0.0.1",
+    # Home Assistant installs it from PyPI; for development and CI,
+    # [tool.uv.sources] below resolves it from the sibling checkout at the
+    # matching tag (see docs/development.md and scripts/link-aioloxone.sh).
+    "aioloxone==0.1.0",
 ]
 
 [dependency-groups]

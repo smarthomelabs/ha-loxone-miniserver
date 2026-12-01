@@ -23,7 +23,7 @@
     "aioloxone"
   ],
   "requirements": [
-    "aioloxone==0.0.1"
+    "aioloxone==0.1.0"
   ],
   "version": "0.1.0"
 }
