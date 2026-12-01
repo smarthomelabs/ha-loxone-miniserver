@@ -646,8 +646,9 @@ async def test_abort_before_confirm_prints_the_reason(tmp_path: Path) -> None:
 
 
 def test_loopback_guard_refuses_everything_off_loopback() -> None:
-    """The audit guard raises on every way out of the machine and names no address;
-    loopback keeps working on every API, `sendto` and `sendmsg` included (round-2 M4/L7)."""
+    """The audit guard raises its own EACCES on every way out of the machine and names no
+    address; loopback keeps working on every API, `sendto` and `sendmsg` included
+    (round-2 M4/L7)."""
     code = (
         "import importlib.util, json, socket, struct, sys\n"
         "spec = importlib.util.spec_from_file_location('tdr', sys.argv[1])\n"
@@ -672,11 +673,16 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
         "probe('nameinfo', lambda: socket.getnameinfo(('192.0.2.1', 80), 0))\n"
         "probe('nameinfo_lb', lambda: socket.getnameinfo(('127.0.0.1', 9), 0))\n"
         "udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+        "udp2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
         "probe('sendto', lambda: udp.sendto(b'x', ('192.0.2.1', 9)))\n"
         "probe('sendto_lb', lambda: udp.sendto(b'x', ('127.0.0.1', 9)))\n"
-        "pkt = [(socket.IPPROTO_IP, socket.IP_TTL, struct.pack('B', 2))]\n"
-        "probe('sendmsg', lambda: udp.sendmsg([b'x'], pkt, 0, ('192.0.2.1', 9)))\n"
-        "probe('sendmsg_lb', lambda: udp.sendmsg([b'x'], pkt, 0, ('127.0.0.1', 9)))\n"
+        # IP_TTL cmsg carries an int (ip(7)): a 1-byte payload dies in the Linux kernel
+        # with EINVAL before the guard is the cause (CI run 46692982163); macOS takes both.
+        # udp2: a late ICMP port-unreachable from the sendto_lb datagram must not make
+        # Linux report ECONNREFUSED on the loopback sendmsg of the same socket.
+        "pkt = [(socket.IPPROTO_IP, socket.IP_TTL, struct.pack('I', 2))]\n"
+        "probe('sendmsg', lambda: udp2.sendmsg([b'x'], pkt, 0, ('192.0.2.1', 9)))\n"
+        "probe('sendmsg_lb', lambda: udp2.sendmsg([b'x'], pkt, 0, ('127.0.0.1', 9)))\n"
         "srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen()\n"
         "cli = socket.create_connection(srv.getsockname(), timeout=2)\n"
         "out['loopback'] = 'allowed'\n"
@@ -711,9 +717,12 @@ def test_loopback_guard_refuses_everything_off_loopback() -> None:
         "nameinfo",
         "sendto",
         "sendmsg",
-        "aiohttp",
     ):
-        assert out[key].startswith("refused"), out[key]
+        # the refusal must carry the guard's own EACCES reason: a kernel error (an EINVAL
+        # from a non-portable cmsg, an ECONNREFUSED from ICMP) must never pass as one.
+        assert out[key].startswith("refused: [Errno 13] takeover dry run:"), out[key]
+        assert "loopback only" in out[key], out[key]
+    assert out["aiohttp"].startswith("refused"), out["aiohttp"]
     for key in ("byname_lb", "nameinfo_lb", "sendto_lb", "sendmsg_lb", "loopback"):
         assert out[key] == "allowed", out[key]
     # the refusals name nothing: no host, no address (review L7)
