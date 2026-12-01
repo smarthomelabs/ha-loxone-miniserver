@@ -73,3 +73,20 @@ correctly on both platforms.
 
 Known flaky `tests/takeover/test_shims_events.py:302` did not fire. No strings/translations files
 touched (WP-CI.1 owns them). No product/guard/library change; no unique_id, snapshot or workflow touch.
+
+## Review fixes (integrator, after the Opus review)
+
+- The `connect` probe uses `create_connection`, which resolves first, so the guard's DNS
+  branch refused it and the `socket.connect` branch was never exercised. New probe
+  `connect_raw` (`socket.socket().connect(...)`) reaches that branch.
+- Every off-loopback refusal is now pinned to the branch that must refuse it
+  (`DNS lookup of`, `socket.connect to`, `socket.bind to`, `socket.getnameinfo for`,
+  `socket.sendto to`, `socket.sendmsg to`), and the aiohttp refusal must carry the
+  guard's `DNS lookup of` reason, not just any `refused`.
+- `nameinfo_lb` uses `NI_NUMERICHOST | NI_NUMERICSERV`, so it never does a reverse
+  lookup of 127.0.0.1 that could leave the machine unseen by the audit hook.
+- Correction to the udp2 reasoning above: an unconnected UDP socket without `IP_RECVERR`
+  never sees the ICMP error, so there was no ECONNREFUSED race. udp2 stays as a defensive
+  choice only.
+- Result: test file `24 passed` on macOS; the loopback test `1 passed` in
+  `python:3.14-slim` on Linux.
