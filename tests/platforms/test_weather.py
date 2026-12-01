@@ -49,7 +49,16 @@ from homeassistant.components.weather import (
 )
 from homeassistant.components.weather.const import DATA_COMPONENT as WEATHER_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_STATE_REPORTED, STATE_UNKNOWN, Platform
+from homeassistant.const import (
+    EVENT_STATE_REPORTED,
+    STATE_UNKNOWN,
+    Platform,
+    UnitOfLength,
+    UnitOfPrecipitationDepth,
+    UnitOfPressure,
+    UnitOfSpeed,
+    UnitOfTemperature,
+)
 from homeassistant.core import Event, State, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -57,6 +66,7 @@ from homeassistant.helpers.entity_platform import async_get_platforms
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import FAKE_SERIAL
 from tests.helpers import wait_for_connection, wait_until
+from tests.snapshot_compat import HA_STORES_2026_12_CAPABILITIES
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -1068,3 +1078,54 @@ async def test_snapshot(
     )
     await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
     await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.skipif(
+    not HA_STORES_2026_12_CAPABILITIES,
+    reason="core#191533 moved the weather units into the capability attributes for Home Assistant 2026.12",
+)
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_home_assistant_2026_12_stores_the_units_in_the_registry_capabilities(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Pin what HA 2026.12 really stores (core#191533, [D] installed source 2026.12.0b3).
+
+    The five units are the instance's unit system, not anything the
+    Miniserver reports — which is why ``tests/snapshot_compat.py``
+    normalizes them; this test is why that list cannot rot.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=21.3)))
+    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
+    registry_entry = er.async_get(hass).async_get(_entity_id(hass))
+    assert registry_entry is not None
+    assert registry_entry.capabilities == {
+        "temperature_unit": UnitOfTemperature.CELSIUS,
+        "pressure_unit": UnitOfPressure.HPA,
+        "wind_speed_unit": UnitOfSpeed.KILOMETERS_PER_HOUR,
+        "visibility_unit": UnitOfLength.KILOMETERS,
+        "precipitation_unit": UnitOfPrecipitationDepth.MILLIMETERS,
+    }
+
+
+@pytest.mark.skipif(
+    HA_STORES_2026_12_CAPABILITIES,
+    reason="before core#191533 (Home Assistant 2026.12) a weather entity had no capability attributes at all",
+)
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_home_assistant_2026_11_keeps_the_units_out_of_the_registry_capabilities(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Pin the floor behaviour the 2026.12 pin above contrasts with (core#191533, [D] installed source 2026.11.0)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, temperature=21.3)))
+    await wait_until(lambda: _state(hass).state == ATTR_CONDITION_SUNNY)
+    registry_entry = er.async_get(hass).async_get(_entity_id(hass))
+    assert registry_entry is not None
+    assert registry_entry.capabilities is None

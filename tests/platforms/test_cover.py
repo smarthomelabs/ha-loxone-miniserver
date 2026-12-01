@@ -36,6 +36,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import initial_states
 from tests.helpers import wait_until
+from tests.snapshot_compat import COVER_CLOSED_TILT_POSITIONS, COVER_OPEN_TILT_POSITION, HA_STORES_2026_12_CAPABILITIES
 
 if TYPE_CHECKING:
     from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
@@ -576,6 +577,47 @@ async def test_every_cover_entity(
     await _push(hass, loxone_harness, GATE, GATE_ACTIVE, 1.0)
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.skipif(
+    not HA_STORES_2026_12_CAPABILITIES,
+    reason="core#193982 added the cover tilt capability attributes for Home Assistant 2026.12",
+)
+async def test_home_assistant_2026_12_stores_the_tilt_defaults_in_the_registry_capabilities(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Pin what HA 2026.12 stores for a ``SET_TILT_POSITION`` cover (core#193982, [D] installed source 2026.12.0b3).
+
+    The values are core's defaults (100 and ``[0]``), not this
+    integration's — which is why ``tests/snapshot_compat.py`` normalizes
+    them; this test is why that list cannot rot.
+    """
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _push(hass, loxone_harness, BLIND, BLIND_POSITION, 0.25)
+    registry_entry = er.async_get(hass).async_get(_entity_id(hass, BLIND))
+    assert registry_entry is not None
+    assert registry_entry.capabilities == {COVER_OPEN_TILT_POSITION: 100, COVER_CLOSED_TILT_POSITIONS: [0]}
+
+
+@pytest.mark.skipif(
+    HA_STORES_2026_12_CAPABILITIES,
+    reason="before core#193982 (Home Assistant 2026.12) a cover stored capabilities only for supported speeds",
+)
+async def test_home_assistant_2026_11_keeps_tilt_out_of_the_registry_capabilities(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Pin the floor behaviour the 2026.12 pin above contrasts with (core#193982, [D] installed source 2026.11.0)."""
+    await _set_up(hass, mock_config_entry, setup_integration)
+    await _push(hass, loxone_harness, BLIND, BLIND_POSITION, 0.25)
+    registry_entry = er.async_get(hass).async_get(_entity_id(hass, BLIND))
+    assert registry_entry is not None
+    assert registry_entry.capabilities is None
 
 
 # ------------------------------------------------------------------- helpers
