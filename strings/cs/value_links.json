@@ -1,52 +1,50 @@
 {
-  "config": {
-    "config_subentries": {
-      "value_link": {
-        "abort": {
-          "value_link_no_targets": "Tento Miniserver nemá žádný virtuální vstup, do kterého by propojení mohlo zapisovat. Přidejte jej v Loxone Configu — virtuální vstup zobrazený jako posuvník, vypínač, tlačítko, textový vstup nebo páčkový vypínač — a začněte znovu.",
-          "value_link_target_unavailable": "Tento vstup již nelze propojit: opustil hlášenou strukturu, nebo jej logika či projekt uzamkla nebo nastavila jen pro čtení. Zvolte vstup znovu."
-        },
-        "entry_type": "Propojení hodnot",
-        "initiate_flow": {
-          "user": "Přidat propojení hodnot"
-        },
-        "step": {
-          "target": {
-            "data": {
-              "target_uuid": "Vstup Loxone"
-            },
-            "data_description": {
-              "target_uuid": "Virtuální vstup, který hodnotu přijímá. Jeho místnost se zobrazuje vedle názvu, a tato vazba nic ve vašem programu Loxone nemění."
-            },
-            "description": "Objevují se zde pouze vstupy, na kterých váš program Loxone dokáže přijmout hodnotu, a pouze ty, které Miniserver umožňuje zapisovat: prvek jen pro čtení nebo uzamčený logikou se nenabízí.",
-            "title": "Zvolte vstup Loxone"
+  "config_subentries": {
+    "value_link": {
+      "abort": {
+        "value_link_no_targets": "Tento Miniserver nemá žádný virtuální vstup, do kterého by propojení mohlo zapisovat. Přidejte jej v Loxone Configu — virtuální vstup zobrazený jako posuvník, vypínač, tlačítko, textový vstup nebo páčkový vypínač — a začněte znovu.",
+        "value_link_target_unavailable": "Tento vstup již nelze propojit: opustil hlášenou strukturu, nebo jej logika či projekt uzamkla nebo nastavila jen pro čtení. Zvolte vstup znovu."
+      },
+      "entry_type": "Propojení hodnot",
+      "initiate_flow": {
+        "user": "Přidat propojení hodnot"
+      },
+      "step": {
+        "target": {
+          "data": {
+            "target_uuid": "Vstup Loxone"
           },
-          "transform": {
-            "data": {
-              "min_interval": "Nejkratší interval",
-              "offset": "Posun",
-              "scale": "Škálování"
-            },
-            "data_description": {
-              "min_interval": "Nejkratší čas mezi dvěma odesláními tohoto propojení. Změny, které přijdou uvnitř něj, se zadrží a pošle se pouze poslední.",
-              "offset": "Přičte se po škálování, například 32 pro posun Fahrenheit.",
-              "scale": "Nejprve se vynásobí zdrojovou hodnotou, například 1,8 pro převod stupňů Celsia na Fahrenheita. Ponechte na 1, chcete-li posílat číslo nezměněné."
-            },
-            "description": "Hodnota se připraví pro daný vstup: číslo se škáluje a posune a poté drží uvnitř rozsahu a kroku vstupu; booleovská hodnota se stane zapnuto nebo vypnuto, a tlačítko dostane impuls, když se hodnota přepne na zapnuto; text se zkrátí na délku, kterou vstup dovoluje.",
-            "title": "Upravit hodnotu"
+          "data_description": {
+            "target_uuid": "Virtuální vstup, který hodnotu přijímá. Jeho místnost se zobrazuje vedle názvu, a tato vazba nic ve vašem programu Loxone nemění."
           },
-          "user": {
-            "data": {
-              "source_attribute": "Atribut",
-              "source_entity": "Zdrojová entita"
-            },
-            "data_description": {
-              "source_attribute": "Nepovinný atribut této entity, který se pošle místo jejího stavu. Ponechte prázdné pro odeslání stavu.",
-              "source_entity": "Libovolná entita Home Assistant: senzor, číselný nebo booleovský pomocník, entita počasí. Integrace zdroj nevytváří, pouze jej čte."
-            },
-            "description": "Zvolte entitu Home Assistant, jejíž hodnota jde do Miniserveru. Odešle se při změně; opakující se hodnota se neodesílá znovu a neznámý nebo nedostupný zdroj se neposílá nikdy.",
-            "title": "Zvolte hodnotu k odeslání"
-          }
+          "description": "Objevují se zde pouze vstupy, na kterých váš program Loxone dokáže přijmout hodnotu, a pouze ty, které Miniserver umožňuje zapisovat: prvek jen pro čtení nebo uzamčený logikou se nenabízí.",
+          "title": "Zvolte vstup Loxone"
+        },
+        "transform": {
+          "data": {
+            "min_interval": "Nejkratší interval",
+            "offset": "Posun",
+            "scale": "Škálování"
+          },
+          "data_description": {
+            "min_interval": "Nejkratší čas mezi dvěma odesláními tohoto propojení. Změny, které přijdou uvnitř něj, se zadrží a pošle se pouze poslední.",
+            "offset": "Přičte se po škálování, například 32 pro posun Fahrenheit.",
+            "scale": "Nejprve se vynásobí zdrojovou hodnotou, například 1,8 pro převod stupňů Celsia na Fahrenheita. Ponechte na 1, chcete-li posílat číslo nezměněné."
+          },
+          "description": "Hodnota se připraví pro daný vstup: číslo se škáluje a posune a poté drží uvnitř rozsahu a kroku vstupu; booleovská hodnota se stane zapnuto nebo vypnuto, a tlačítko dostane impuls, když se hodnota přepne na zapnuto; text se zkrátí na délku, kterou vstup dovoluje.",
+          "title": "Upravit hodnotu"
+        },
+        "user": {
+          "data": {
+            "source_attribute": "Atribut",
+            "source_entity": "Zdrojová entita"
+          },
+          "data_description": {
+            "source_attribute": "Nepovinný atribut této entity, který se pošle místo jejího stavu. Ponechte prázdné pro odeslání stavu.",
+            "source_entity": "Libovolná entita Home Assistant: senzor, číselný nebo booleovský pomocník, entita počasí. Integrace zdroj nevytváří, pouze jej čte."
+          },
+          "description": "Zvolte entitu Home Assistant, jejíž hodnota jde do Miniserveru. Odešle se při změně; opakující se hodnota se neodesílá znovu a neznámý nebo nedostupný zdroj se neposílá nikdy.",
+          "title": "Zvolte hodnotu k odeslání"
         }
       }
     }

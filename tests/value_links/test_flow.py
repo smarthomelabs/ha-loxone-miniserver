@@ -444,7 +444,7 @@ async def test_every_field_of_the_three_steps_is_translated(
     source_step = await start_flow(hass, mock_config_entry.entry_id)
     target_step = await submit(hass, source_step["flow_id"], **{CONF_SOURCE_ENTITY: SOURCE})
     transform_step = await submit(hass, target_step["flow_id"], **{CONF_TARGET_UUID: SLIDER})
-    section = json.loads(EN_JSON.read_text(encoding="utf-8"))["config"]["config_subentries"]["value_link"]["step"]
+    section = json.loads(EN_JSON.read_text(encoding="utf-8"))["config_subentries"]["value_link"]["step"]
 
     for step in (source_step, target_step, transform_step):
         for field in form_fields(step):
@@ -457,10 +457,10 @@ async def test_the_two_aborts_have_their_own_text(
 ) -> None:
     """Both aborts are shown to the owner, so both exist as translated text and not only as a reason string."""
     await setup_integration(hass, mock_config_entry)
-    translations = await async_get_translations(hass, "en", "config", [DOMAIN])
+    translations = await async_get_translations(hass, "en", "config_subentries", [DOMAIN])
 
     for reason in ("value_link_no_targets", "value_link_target_unavailable"):
-        assert translations[f"component.{DOMAIN}.config.config_subentries.{SUBENTRY_TYPE}.abort.{reason}"]
+        assert translations[f"component.{DOMAIN}.config_subentries.{SUBENTRY_TYPE}.abort.{reason}"]
 
 
 # ------------------------------------------------------------------ helpers
