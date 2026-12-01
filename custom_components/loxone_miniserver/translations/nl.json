@@ -186,6 +186,7 @@
       },
       "entry_type": "Waardekoppeling",
       "initiate_flow": {
+        "reconfigure": "Waardekoppeling opnieuw configureren",
         "user": "Waardekoppeling toevoegen"
       },
       "step": {

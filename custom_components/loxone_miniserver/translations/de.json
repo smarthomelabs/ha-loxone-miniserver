@@ -186,6 +186,7 @@
       },
       "entry_type": "Werteverknüpfung",
       "initiate_flow": {
+        "reconfigure": "Werteverknüpfung neu konfigurieren",
         "user": "Werteverknüpfung hinzufügen"
       },
       "step": {

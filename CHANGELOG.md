@@ -1288,6 +1288,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `tests/test_issues_schema.py` pins both rules without hassfest, and
   hassfest now reports `Invalid integrations: 0`.
 
+- The value-link subentry's "Reconfigure" menu entry is named in all four
+  languages (WP-CI.3). Home Assistant offers a subentry reconfigure because
+  the flow implements `async_step_reconfigure`, and the subentry row
+  localizes `config_subentries.value_link.initiate_flow.reconfigure`
+  (falling back to a bare "Configure"); the texts now say what it does:
+  "Reconfigure value link" and its de, nl and cs equivalents.
+
 - The value-link subentry texts were not where Home Assistant reads them
   (WP-CI.1, CI hassfest run 46692982163). The generator nested
   `config_subentries` under `config` in `strings.json` and the shipped

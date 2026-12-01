@@ -481,6 +481,11 @@ async def test_home_assistant_resolves_the_subentry_entry_texts(
     prefix = f"component.{DOMAIN}.config_subentries.{SUBENTRY_TYPE}"
     assert translations[f"{prefix}.entry_type"] == "Value link"
     assert translations[f"{prefix}.initiate_flow.user"] == "Add a value link"
+    # The subentry row's second menu entry renders initiate_flow.reconfigure
+    # (fallback "Configure"); our flow implements async_step_reconfigure, so
+    # core's ``supports_reconfigure`` (``config_entries.py:684``) offers it
+    # and the owner must see what it does (WP-CI.3).
+    assert translations[f"{prefix}.initiate_flow.reconfigure"] == "Reconfigure value link"
 
 
 # ------------------------------------------------------------------ helpers

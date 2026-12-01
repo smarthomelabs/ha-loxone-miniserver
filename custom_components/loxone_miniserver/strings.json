@@ -186,6 +186,7 @@
       },
       "entry_type": "Value link",
       "initiate_flow": {
+        "reconfigure": "Reconfigure value link",
         "user": "Add a value link"
       },
       "step": {

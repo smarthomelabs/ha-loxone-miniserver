@@ -186,6 +186,7 @@
       },
       "entry_type": "Propojení hodnot",
       "initiate_flow": {
+        "reconfigure": "Přenastavit propojení hodnot",
         "user": "Přidat propojení hodnot"
       },
       "step": {
