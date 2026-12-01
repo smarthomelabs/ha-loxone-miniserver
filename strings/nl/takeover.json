@@ -1,4 +1,35 @@
 {
+  "common": {
+    "takeover_review_advice_data_key": "De compatibiliteitsbrug speelt precies de gedocumenteerde sleutels plus entry_id na; een sleutel buiten die komt nooit aan - laat het lezen vallen of bouw de trigger om.",
+    "takeover_review_advice_device_automation": "Kies het apparaat opnieuw in de automatiseringseditor; de nieuwe apparaten dragen dezelfde aansturingen, ruimtes en namen.",
+    "takeover_review_advice_event_fire": "De oude integratie luisterde naar deze opdracht-events; roep in plaats daarvan direct loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
+    "takeover_review_advice_event_trigger": "Hier staan twee soorten: loxone_event en loxone_nfc_auth worden door de overname alleen nagespeeld zolang de optie terugwaartse compatibiliteit van het item aan staat, en alleen met de gedocumenteerde inhoud - stap over naar de nieuwe event-entiteiten of toestands-triggers. loxone_send en loxone_send_secured zijn inkomende opdrachten die je zelf verzond, geen toestand die de overname naspelt - roep in plaats daarvan loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
+    "takeover_review_advice_group": "De nieuwe integratie maakt geen automatische groepen: de Loxone-ruimte is het gebied van het apparaat, en een gebied of een groep die je zelf maakt vervangt de opgeslagen weergave.",
+    "takeover_review_advice_select_option": "De zonautomatisering-keuzelijst gebruikt nu de optiewaarden off, auto en shade.",
+    "takeover_review_advice_service": "Vervang de aanroep door de nieuwe actie die op de regel staat genoemd.",
+    "takeover_review_advice_template": "integration_entities('loxone') antwoordt na de overname met niets - noem de nieuwe integratie, en lees het eigen domein van de entiteit in plaats van het platformattribuut.",
+    "takeover_review_advice_yaml_sensor": "Verwijder het blok platform: loxone uit configuration.yaml en verwijder de achtergebleven entiteit zodra haar geschiedenis niet langer nodig is.",
+    "takeover_review_group_area": "{group} (gebied: {area})",
+    "takeover_review_kind_data_key": "Triggers die eventgegevenssleutels lezen die de overname niet naspelt",
+    "takeover_review_kind_device_automation": "Apparaatautomatiseringen op de oude Loxone-apparaten",
+    "takeover_review_kind_event_fire": "Events verzonden voor de oude integratie",
+    "takeover_review_kind_event_trigger": "Triggers op de oude loxone-events",
+    "takeover_review_kind_group": "De oude automatische groepen",
+    "takeover_review_kind_select_option": "Zonautomatisering-keuzelijsten met de oude optiewaarden",
+    "takeover_review_kind_service": "Automatiseringen en scripts die nog de oude integratie aanroepen",
+    "takeover_review_kind_template": "Templates die feiten van de oude integratie lezen",
+    "takeover_review_kind_yaml_sensor": "In configuration.yaml geconfigureerde entiteiten voor de oude integratie",
+    "takeover_review_more": "en {count} meer",
+    "takeover_review_services_loxone_disable_sun_automation": "gebruik loxone_miniserver.disable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_enable_sun_automation": "gebruik loxone_miniserver.enable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_event_secured_websocket_command": "vervang door loxone_miniserver.send_secured_command; de code wordt nooit gelogd",
+    "takeover_review_services_loxone_event_websocket_command": "vervang door loxone_miniserver.send_command",
+    "takeover_review_services_loxone_quick_shade": "gebruik loxone_miniserver.quick_shade, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_refresh_token": "niets meer om aan te roepen: de nieuwe sessie ververst haar eigen token, en de compatibiliteitsalias antwoordt alleen",
+    "takeover_review_services_loxone_reload": "roep homeassistant.reload_config_entry aan, of de knop Herladen op de integratiepagina",
+    "takeover_review_services_loxone_sync_areas": "ruimtes worden automatisch gebieden; de opties van het item zeggen of ze aangemaakt moeten worden",
+    "takeover_review_services_other": "deze oude service heeft geen equivalent in het nieuwe domein; doe de stap opnieuw met de nieuwe acties of entiteiten"
+  },
   "config": {
     "abort": {
       "smartmacherei_not_supported": "Deze Loxone-configuratie komt van de smartmacherei-distributie, die haar entiteiten per hardware in plaats van per aansturing groepeert. Overname wordt nog niet ondersteund. Stel de Miniserver in als een nieuw Loxone Miniserver-item; overname voor deze distributie kan in een latere versie komen.",
@@ -27,17 +58,6 @@
       "title": "De overname is klaar: rond haar af door het oude item te verwijderen"
     },
     "takeover_review": {
-      "advice": {
-        "data_key": "De compatibiliteitsbrug speelt precies de gedocumenteerde sleutels plus entry_id na; een sleutel buiten die komt nooit aan - laat het lezen vallen of bouw de trigger om.",
-        "device_automation": "Kies het apparaat opnieuw in de automatiseringseditor; de nieuwe apparaten dragen dezelfde aansturingen, ruimtes en namen.",
-        "event_fire": "De oude integratie luisterde naar deze opdracht-events; roep in plaats daarvan direct loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
-        "event_trigger": "Hier staan twee soorten: loxone_event en loxone_nfc_auth worden door de overname alleen nagespeeld zolang de optie terugwaartse compatibiliteit van het item aan staat, en alleen met de gedocumenteerde inhoud - stap over naar de nieuwe event-entiteiten of toestands-triggers. loxone_send en loxone_send_secured zijn inkomende opdrachten die je zelf verzond, geen toestand die de overname naspelt - roep in plaats daarvan loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
-        "group": "De nieuwe integratie maakt geen automatische groepen: de Loxone-ruimte is het gebied van het apparaat, en een gebied of een groep die je zelf maakt vervangt de opgeslagen weergave.",
-        "select_option": "De zonautomatisering-keuzelijst gebruikt nu de optiewaarden off, auto en shade.",
-        "service": "Vervang de aanroep door de nieuwe actie die op de regel staat genoemd.",
-        "template": "integration_entities('loxone') antwoordt na de overname met niets - noem de nieuwe integratie, en lees het eigen domein van de entiteit in plaats van het platformattribuut.",
-        "yaml_sensor": "Verwijder het blok platform: loxone uit configuration.yaml en verwijder de achtergebleven entiteit zodra haar geschiedenis niet langer nodig is."
-      },
       "description": "Dit item heeft je vorige Loxone-configuratie overgenomen; elke verplaatste entiteit behield haar entiteit-id, en haar geschiedenis gaat door tenzij ze hieronder staat vermeld als van type veranderd of achtergebleven. Wat er nog te doen is, opnieuw opgebouwd telkens als de automatiseringen of scripts herladen worden:\n\n{findings}\n\n- Opties die de overname niet heeft overgenomen (ze zijn vervangen of uitgefaseerd): {dropped_options}.\n- Records die de nieuwe integratie niet voortzet (ze zijn behouden, niet verwijderd; de reden van elk wordt vermeld): {not_continued}.\n- Records die de overname niet kon verplaatsen - deze worden niet automatisch opnieuw geprobeerd: ze blijven aan het oude Loxone-item gekoppeld, en als je dat item verwijdert, worden ze mee verwijderd, terwijl de aansturing zelf bediend blijft door een nieuw record van de nieuwe integratie - of nieuwe records die ze moest verwijderen zodat de overgenomen verder konden (wat je verliest is alleen het duplicaat, nooit de geschiedenis): {not_moved}.\n- De automatische groepen die de overname liet vallen (ze maakt er geen: de Loxone-ruimte is het gebied van het apparaat; het gebied wordt genoemd als alle lid-apparaten van een groep één delen): {dropped_groups}.\n\nKies Verzenden als je dit hebt gelezen: het accepteert de \"niet voortgezette\" records en de weggevallen groepen zolang de scanlijst hierboven leeg is, en dit rapport sluit zichzelf zodra elke lijst erop leeg loopt. Terwijl de optie terugwaartse compatibiliteit van dit item aan staat, blijven de oude servicenamen antwoorden en worden de oude loxone-events nagespeeld; de integratie zet ze nooit zelf uit: één Home Assistant-minorversie na deze overname vraagt een melding onder Reparaties je om ze te hernoemen, en pas een latere integratieversie verwijdert ze. Werk de lijsten hierboven af zolang die waarschuwingsperiode je nog dekt. Buiten deze lijsten is er niets verwijderd.",
       "fix_flow": {
         "abort": {
@@ -49,30 +69,6 @@
             "title": "De overnamecontrole opnieuw uitvoeren"
           }
         }
-      },
-      "group_area": "{group} (gebied: {area})",
-      "kind": {
-        "data_key": "Triggers die eventgegevenssleutels lezen die de overname niet naspelt",
-        "device_automation": "Apparaatautomatiseringen op de oude Loxone-apparaten",
-        "event_fire": "Events verzonden voor de oude integratie",
-        "event_trigger": "Triggers op de oude loxone-events",
-        "group": "De oude automatische groepen",
-        "select_option": "Zonautomatisering-keuzelijsten met de oude optiewaarden",
-        "service": "Automatiseringen en scripts die nog de oude integratie aanroepen",
-        "template": "Templates die feiten van de oude integratie lezen",
-        "yaml_sensor": "In configuration.yaml geconfigureerde entiteiten voor de oude integratie"
-      },
-      "more": "en {count} meer",
-      "services": {
-        "loxone_disable_sun_automation": "gebruik loxone_miniserver.disable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
-        "loxone_enable_sun_automation": "gebruik loxone_miniserver.enable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
-        "loxone_event_secured_websocket_command": "vervang door loxone_miniserver.send_secured_command; de code wordt nooit gelogd",
-        "loxone_event_websocket_command": "vervang door loxone_miniserver.send_command",
-        "loxone_quick_shade": "gebruik loxone_miniserver.quick_shade, of de zonautomatisering-keuzelijst-entiteit",
-        "loxone_refresh_token": "niets meer om aan te roepen: de nieuwe sessie ververst haar eigen token, en de compatibiliteitsalias antwoordt alleen",
-        "loxone_reload": "roep homeassistant.reload_config_entry aan, of de knop Herladen op de integratiepagina",
-        "loxone_sync_areas": "ruimtes worden automatisch gebieden; de opties van het item zeggen of ze aangemaakt moeten worden",
-        "other": "deze oude service heeft geen equivalent in het nieuwe domein; doe de stap opnieuw met de nieuwe acties of entiteiten"
       },
       "title": "De overgenomen Loxone-configuratie controleren"
     },

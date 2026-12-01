@@ -172,3 +172,63 @@ def test_generated_files_place_config_subentries_at_the_top_level() -> None:
         assert value_link["entry_type"], path
         assert value_link["initiate_flow"]["user"], path
         assert "config_subentries" not in tree.get("config", {}), path
+
+
+#: The kinds the review lists, in :class:`FindingKind` spelling, minus
+#: ``not_continued`` (a notice, never a list group).
+_REPORT_KINDS = (
+    "service",
+    "event_trigger",
+    "event_fire",
+    "device_automation",
+    "template",
+    "group",
+    "data_key",
+    "select_option",
+    "yaml_sensor",
+)
+
+#: The legacy services with a named replacement, plus the ``other`` fallback.
+_REPORT_SERVICES = (
+    "loxone_event_websocket_command",
+    "loxone_event_secured_websocket_command",
+    "loxone_sync_areas",
+    "loxone_reload",
+    "loxone_refresh_token",
+    "loxone_enable_sun_automation",
+    "loxone_disable_sun_automation",
+    "loxone_quick_shade",
+    "other",
+)
+
+#: The flat ``common`` slugs the takeover review scanner reads at runtime
+#: (``takeover/scanner._t``, WP-CI.3): the 29 report pieces of
+#: ``takeover_review`` moved out of the issue verbatim.
+REVIEW_REPORT_TEXTS = (
+    "takeover_review_group_area",
+    "takeover_review_more",
+    *(f"takeover_review_kind_{kind}" for kind in _REPORT_KINDS),
+    *(f"takeover_review_advice_{kind}" for kind in _REPORT_KINDS),
+    *(f"takeover_review_services_{service}" for service in _REPORT_SERVICES),
+)
+
+
+def test_generated_files_place_the_review_report_texts_in_the_common_category() -> None:
+    """The review's runtime texts are flat ``common`` slugs in every generated file.
+
+    The hassfest issues schema allows only ``title``, ``short_title`` and one
+    of ``description``/``fix_flow`` under an issue, so the report pieces the
+    scanner renders into the ``findings`` placeholder live in ``common`` —
+    the category core itself reads at runtime (``media_source/models.py``)
+    and that HA's translation helper exposes like any other (WP-CI.3).
+    """
+    integration = REPO_ROOT / "custom_components" / "loxone_miniserver"
+    generated = [
+        integration / "strings.json",
+        *(integration / "translations" / f"{lang}.json" for lang in builder.LANGUAGES),
+    ]
+    for path in generated:
+        tree = json.loads(path.read_text(encoding="utf-8"))
+        common = tree["common"]
+        missing = sorted(slug for slug in REVIEW_REPORT_TEXTS if not common.get(slug))
+        assert missing == [], f"{path.name}: report texts missing from common: {missing}"

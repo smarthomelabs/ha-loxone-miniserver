@@ -438,7 +438,7 @@ async def async_render_dropped_groups(hass: HomeAssistant, entry: LoxoneConfigEn
     themselves.
     """
     scan = await async_scan(hass)
-    translations = await _async_issue_translations(hass)
+    translations = await _async_report_texts(hass)
     return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or NONE_TEXT
 
 
@@ -785,16 +785,22 @@ def _issue_id(entry_id: str) -> str:
     return f"{ISSUE_KEY_REVIEW}_{entry_id}"
 
 
-async def _async_issue_translations(hass: HomeAssistant) -> Mapping[str, str]:
-    """Return this language's ``issues`` translations for the domain.
+async def _async_report_texts(hass: HomeAssistant) -> Mapping[str, str]:
+    """Return this language's ``common`` translations for the domain.
 
-    Only this integration's own ``issues`` category is needed; the fetch is
-    bounded to the domain so it never pulls the full component catalog. A
-    failure to load is never fatal: an empty catalog falls back to the keys.
+    The review's report pieces (kind headers, advice lines, the service
+    replacement table, ``more`` and ``group_area``) are runtime texts, not
+    issue fields: the hassfest issues schema allows only ``title``,
+    ``short_title`` and one of ``description``/``fix_flow`` under an issue
+    (WP-CI.3), so they live in ``common`` — the category core itself reads at
+    runtime (``media_source/models.py``). Only this integration's own
+    category is needed; the fetch is bounded to the domain so it never pulls
+    the full component catalog. A failure to load is never fatal: an empty
+    catalog falls back to the keys.
     """
     if not async_translations_loaded(hass, {DOMAIN}):
-        await async_get_translations(hass, hass.config.language, "issues", {DOMAIN})
-    return async_get_cached_translations(hass, hass.config.language, "issues", DOMAIN)
+        await async_get_translations(hass, hass.config.language, "common", {DOMAIN})
+    return async_get_cached_translations(hass, hass.config.language, "common", DOMAIN)
 
 
 async def async_setup_scanner(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -880,7 +886,7 @@ async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     number where the list belongs.
     """
     scan = await async_scan(hass)
-    translations = await _async_issue_translations(hass)
+    translations = await _async_report_texts(hass)
     return _render_findings(_open_findings(scan, entry), translations) or NONE_TEXT
 
 
@@ -990,7 +996,7 @@ async def _async_apply_review(
     accepted = accept_not_continued or record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
     scan = await async_scan(hass)
     open_items = _open_findings(scan, entry)
-    translations = await _async_issue_translations(hass)
+    translations = await _async_report_texts(hass)
     dropped_groups = _dropped_group_lines(hass, scan, entry, translations)
     not_moved = _live_not_moved_lines(hass, record)
     not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
@@ -1096,8 +1102,13 @@ def _source_file(finding: Finding) -> str:
 
 
 def _t(translations: Mapping[str, str], key: str) -> str:
-    """One short explanation of the review, with the key itself as the safety net."""
-    return translations.get(f"component.{DOMAIN}.issues.{ISSUE_KEY_REVIEW}.{key}", key)
+    """One short explanation of the review, with the key itself as the safety net.
+
+    The report pieces are flat ``common`` slugs (WP-CI.3): the dotted report
+    key becomes one slug, so ``kind.service`` reads
+    ``takeover_review_kind_service``.
+    """
+    return translations.get(f"component.{DOMAIN}.common.takeover_review_{key.replace('.', '_')}", key)
 
 
 # ---------------------------------------------------------------------- fix flow

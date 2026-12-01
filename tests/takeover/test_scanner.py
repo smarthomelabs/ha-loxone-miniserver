@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import hashlib
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -57,6 +58,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
 from tests.takeover.customise import UUID_DIMMER1, YAML_ENTITY_ID
@@ -385,12 +387,12 @@ def test_refresh_token_call_records_its_field_names() -> None:
 
 def test_render_groups_names_and_caps_the_issue_body() -> None:
     """The body groups by kind, names every finding on its own line, and caps the list."""
-    prefix = f"component.{DOMAIN}.issues.takeover_review"
+    prefix = f"component.{DOMAIN}.common"
     catalog = {
-        f"{prefix}.kind.service": "Old calls",
-        f"{prefix}.advice.service": "replace them",
-        f"{prefix}.services.loxone_s0": "use the new action",
-        f"{prefix}.more": "and {count} more",
+        f"{prefix}.takeover_review_kind_service": "Old calls",
+        f"{prefix}.takeover_review_advice_service": "replace them",
+        f"{prefix}.takeover_review_services_loxone_s0": "use the new action",
+        f"{prefix}.takeover_review_more": "and {count} more",
     }
     findings = [
         Finding(FindingKind.SERVICE, FindingSource.AUTOMATION, f"a{i}", f"A{i}", "$.x", f"loxone.s{i}", None)
@@ -405,11 +407,11 @@ def test_render_groups_names_and_caps_the_issue_body() -> None:
 
 def test_owner_aliases_are_escaped_before_the_markdown_line() -> None:
     """An alias is owner text: brackets, stars and backticks may not break the link (review L6)."""
-    prefix = f"component.{DOMAIN}.issues.takeover_review"
+    prefix = f"component.{DOMAIN}.common"
     catalog = {
-        f"{prefix}.kind.service": "Old calls",
-        f"{prefix}.advice.service": "fix them",
-        f"{prefix}.services.loxone_x": "use the new action",
+        f"{prefix}.takeover_review_kind_service": "Old calls",
+        f"{prefix}.takeover_review_advice_service": "fix them",
+        f"{prefix}.takeover_review_services_loxone_x": "use the new action",
     }
     linked = Finding(
         FindingKind.SERVICE,
@@ -1377,3 +1379,89 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
     assert result["type"] == "create_entry"
     assert key not in ir.async_get(hass).issues
     assert not takeover_review_open(hass, cast("LoxoneConfigEntry", entry))  # the cleanup gate opens
+
+
+#: sha256 of the review surface the repairs frontend actually shows for a
+#: fixable issue - the list row ``title`` plus the fix-flow dialog body
+#: ``fix_flow.step.takeover_review.description``, both formatted with the
+#: issue's placeholders - per language, for the fixed scenario below (the
+#: takeover house plus ``AUTOMATION_YAML`` reloaded). Captured before
+#: WP-CI.3 moved the report texts out of the issue and pinned so the move is
+#: proven to change nothing the owner reads.
+REVIEW_RENDER_SHA256 = {
+    "en": "0c5a9fda4c5a9f2bc5823a050e489d99a80509b88063c070c4793f125bf20e9f",
+    "de": "1b03978b320b26a524f356c8c4727f2d92e95dcfc0be0a831f548d21fe76e85c",
+}
+
+#: The ``kind`` header and ``advice`` line the render must contain: two of
+#: the moved report texts, verbatim per language.
+RENDER_SPOT_CHECKS = {
+    "en": (
+        "Automations and scripts still calling the old integration",
+        "Replace the call with the new action named on the line.",
+    ),
+    "de": (
+        "Automatisierungen und Skripte, die noch die alte Integration aufrufen",
+        "Ersetze den Aufruf durch die neue, in der Zeile genannte Aktion.",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("legacy_storage", "language"),
+    [
+        pytest.param("legacy_v5", "en", id="en"),
+        pytest.param("legacy_v5", "de", id="de"),
+    ],
+    indirect=["legacy_storage"],
+)
+async def test_the_review_renders_the_same_bytes_before_and_after_the_texts_move(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+    language: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner's rendered review (title + fix-flow body, en and de) is byte-identical.
+
+    WP-CI.3 moved the review's report texts (kind, advice, services, more,
+    group_area) from the issue into the ``common`` category because the
+    hassfest issues schema forbids extra keys there; the scan and the render
+    ride on them. This boots the takeover house with one legacy automation,
+    rebuilds the review like a reload does, and renders the surface the
+    repairs frontend shows for a fixable issue (``ha-config-repairs.ts:136``:
+    the list ``title`` and the fix-flow dialog's one step ``description``,
+    formatted with the issue's placeholders): the sha256 is the captured
+    one, in English and in German.
+    """
+    monkeypatch.setattr(hass.config, "language", language)
+    await _write_config_dir(config_house, AUTOMATION_YAML)
+    (config_house / "configuration.yaml").write_text("automation: !include automations.yaml\n", encoding="utf-8")
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    conf = await conf_util.async_hass_config_yaml(hass)
+    assert await async_setup_component(hass, "automation", conf)
+    await hass.async_block_till_done()
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+
+    issue = _review(hass, entry)
+    assert issue.is_fixable
+    placeholders = issue.translation_placeholders or {}
+    translations = await async_get_translations(hass, language, "issues", {DOMAIN})
+    prefix = f"component.{DOMAIN}.issues.takeover_review"
+    rendered = "\n".join(
+        text.format(**placeholders)
+        for text in (
+            translations[f"{prefix}.title"],
+            translations[f"{prefix}.fix_flow.step.takeover_review.description"],
+        )
+    )
+    digest = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
+    assert digest == REVIEW_RENDER_SHA256[language]
+    # spot checks in plain text: the moved kind header and advice line are
+    # really in the render (the sha256 alone would not name them)
+    kind_header, advice_line = RENDER_SPOT_CHECKS[language]
+    assert kind_header in rendered
+    assert advice_line in rendered

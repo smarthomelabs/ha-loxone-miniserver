@@ -1,4 +1,35 @@
 {
+  "common": {
+    "takeover_review_advice_data_key": "Most kompatibility přehrává přesně zdokumentované klíče plus entry_id; klíč mimo ně nikdy nedorazí - vzdejte se čtení, nebo spouštěč přepracujte.",
+    "takeover_review_advice_device_automation": "Zvolte zařízení v editoru automatizací znovu; nová zařízení nesou stejné prvky, místnosti a názvy.",
+    "takeover_review_advice_event_fire": "Stará integrace poslouchala tyto příkazové události; volejte místo toho přímo loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
+    "takeover_review_advice_event_trigger": "Jsou zde dva druhy: loxone_event a loxone_nfc_auth převzetí přehrává pouze pokud je volba zpětné kompatibility položky zapnuta, a pouze se zdokumentovaným obsahem - přejděte na nové entity událostí nebo spouštěče stavu. loxone_send a loxone_send_secured jsou příchozí příkazy, které jste vyvolali sami, nikoli stav, který převzetí přehrává - volejte místo toho loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
+    "takeover_review_advice_group": "Nová integrace nevytváří automatické skupiny: místnost Loxone je oblastí zařízení, a oblast nebo skupina, kterou vytvoříte sami, nahrazuje uložený pohled.",
+    "takeover_review_advice_select_option": "Výběr sluneční automatiky nyní používá hodnoty voleb off, auto a shade.",
+    "takeover_review_advice_service": "Nahraďte volání novou akcí uvedenou na řádku.",
+    "takeover_review_advice_template": "integration_entities('loxone') po převzetí neodpoví nic - pojmenujte novou integraci a čtěte vlastní doménu entity místo atributu platformy.",
+    "takeover_review_advice_yaml_sensor": "Odstraňte blok platform: loxone z configuration.yaml a smažte přebytečnou entitu, jakmile její historii již nepotřebujete.",
+    "takeover_review_group_area": "{group} (oblast: {area})",
+    "takeover_review_kind_data_key": "Spouštěče čtoucí klíče dat událostí, které převzetí nepřehrává",
+    "takeover_review_kind_device_automation": "Automatizace zařízení na starých zařízeních Loxone",
+    "takeover_review_kind_event_fire": "Události vyvolávané pro starou integraci",
+    "takeover_review_kind_event_trigger": "Spouštěče na starých událostech loxone",
+    "takeover_review_kind_group": "Staré automatické skupiny",
+    "takeover_review_kind_select_option": "Výběry sluneční automatiky používající staré hodnoty voleb",
+    "takeover_review_kind_service": "Automatizace a skripty stále volající starou integraci",
+    "takeover_review_kind_template": "Šablony čtoucí skutečnosti staré integrace",
+    "takeover_review_kind_yaml_sensor": "Entity nastavené v configuration.yaml pro starou integraci",
+    "takeover_review_more": "a {count} dalších",
+    "takeover_review_services_loxone_disable_sun_automation": "použijte loxone_miniserver.disable_sun_automation, nebo entitu výběru sluneční automatiky",
+    "takeover_review_services_loxone_enable_sun_automation": "použijte loxone_miniserver.enable_sun_automation, nebo entitu výběru sluneční automatiky",
+    "takeover_review_services_loxone_event_secured_websocket_command": "nahraďte za loxone_miniserver.send_secured_command; kód se nikdy neloguje",
+    "takeover_review_services_loxone_event_websocket_command": "nahraďte za loxone_miniserver.send_command",
+    "takeover_review_services_loxone_quick_shade": "použijte loxone_miniserver.quick_shade, nebo entitu výběru sluneční automatiky",
+    "takeover_review_services_loxone_refresh_token": "nic se již volat nemá: nová relace si obnovuje vlastní token, a kompatibilní alias pouze odpovídá",
+    "takeover_review_services_loxone_reload": "volejte homeassistant.reload_config_entry, nebo tlačítko Znovu načíst na stránce integrace",
+    "takeover_review_services_loxone_sync_areas": "místnosti se automaticky stávají oblastmi; volby položky říkají, zda se mají vytvářet",
+    "takeover_review_services_other": "tato stará služba nemá v nové doméně ekvivalent; proveďte krok znovu s novými akcemi nebo entitami"
+  },
   "config": {
     "abort": {
       "smartmacherei_not_supported": "Tato konfigurace Loxone pochází z distribuce smartmacherei, která seskupuje entity podle hardwaru místo podle prvků. Její převzetí zatím není podporováno. Nastavte Miniserver raději jako novou položku Loxone Miniserver; převzetí pro tuto distribuci může přijít v pozdější verzi.",
@@ -27,17 +58,6 @@
       "title": "Převzetí je hotové: dokončete ho odebráním staré položky"
     },
     "takeover_review": {
-      "advice": {
-        "data_key": "Most kompatibility přehrává přesně zdokumentované klíče plus entry_id; klíč mimo ně nikdy nedorazí - vzdejte se čtení, nebo spouštěč přepracujte.",
-        "device_automation": "Zvolte zařízení v editoru automatizací znovu; nová zařízení nesou stejné prvky, místnosti a názvy.",
-        "event_fire": "Stará integrace poslouchala tyto příkazové události; volejte místo toho přímo loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
-        "event_trigger": "Jsou zde dva druhy: loxone_event a loxone_nfc_auth převzetí přehrává pouze pokud je volba zpětné kompatibility položky zapnuta, a pouze se zdokumentovaným obsahem - přejděte na nové entity událostí nebo spouštěče stavu. loxone_send a loxone_send_secured jsou příchozí příkazy, které jste vyvolali sami, nikoli stav, který převzetí přehrává - volejte místo toho loxone_miniserver.send_command nebo loxone_miniserver.send_secured_command.",
-        "group": "Nová integrace nevytváří automatické skupiny: místnost Loxone je oblastí zařízení, a oblast nebo skupina, kterou vytvoříte sami, nahrazuje uložený pohled.",
-        "select_option": "Výběr sluneční automatiky nyní používá hodnoty voleb off, auto a shade.",
-        "service": "Nahraďte volání novou akcí uvedenou na řádku.",
-        "template": "integration_entities('loxone') po převzetí neodpoví nic - pojmenujte novou integraci a čtěte vlastní doménu entity místo atributu platformy.",
-        "yaml_sensor": "Odstraňte blok platform: loxone z configuration.yaml a smažte přebytečnou entitu, jakmile její historii již nepotřebujete."
-      },
       "description": "Tato položka převzala vaši předchozí konfiguraci Loxone; každá přesunutá entita si ponechala své ID entity, a její historie pokračuje, pokud níže není uvedena jako entita se změněným typem nebo jako entita, která zůstala pozadu. Co ještě je třeba udělat, znovu sestaveno pokaždé, když se automatizace nebo skripty znovu načtou:\n\n{findings}\n\n- Volby, které převzetí nepřevzalo (jsou nahrazeny nebo vyřazeny): {dropped_options}.\n- Záznamy, v nichž nová integrace nepokračuje (byly ponechány, ne smazány; důvod každého je uveden): {not_continued}.\n- Záznamy, které převzetí nemohlo přesunout - u nich se přesun automaticky neopakuje: zůstávají propojeny se starou položkou Loxone, a odstraněním této položky se odstraní i ony, zatímco sám prvek zůstává obsluhován novým záznamem nové integrace - nebo nové záznamy, které muselo odstranit, aby převzaté mohly pokračovat (co ztrácíte, je pouze duplikát, nikdy historie): {not_moved}.\n- Automatické skupiny, které převzetí zrušilo (nevytváří žádné: místnost Loxone je oblastí zařízení; oblast je pojmenována, když všechna zařízení skupiny sdílejí jednu): {dropped_groups}.\n\nZvolte Odeslat, až jste si toto přečetli: přijme záznamy „nepokračované“ a zrušené skupiny, dokud je seznam skenu nahoře prázdný, a tato zpráva se sama zavře, jakmile se každý seznam v ní vyprázdní. Zatímco je volba zpětné kompatibility této položky zapnuta, staré názvy služeb stále odpovídají a staré události loxone se přehrávají; integrace je nikdy sama nevypne: jedno vedlejší vydání Home Assistantu po tomto převzetí vás oprava v sekci Opravy vyzve k jejich přejmenování, a teprve pozdější vydání integrace je odstraní. Opravte seznamy nahoře, dokud vás toto varovné období ještě kryje. Mimo tyto seznamy nic odstraněno nebylo.",
       "fix_flow": {
         "abort": {
@@ -49,30 +69,6 @@
             "title": "Znovu zkontrolovat přehled převzetí"
           }
         }
-      },
-      "group_area": "{group} (oblast: {area})",
-      "kind": {
-        "data_key": "Spouštěče čtoucí klíče dat událostí, které převzetí nepřehrává",
-        "device_automation": "Automatizace zařízení na starých zařízeních Loxone",
-        "event_fire": "Události vyvolávané pro starou integraci",
-        "event_trigger": "Spouštěče na starých událostech loxone",
-        "group": "Staré automatické skupiny",
-        "select_option": "Výběry sluneční automatiky používající staré hodnoty voleb",
-        "service": "Automatizace a skripty stále volající starou integraci",
-        "template": "Šablony čtoucí skutečnosti staré integrace",
-        "yaml_sensor": "Entity nastavené v configuration.yaml pro starou integraci"
-      },
-      "more": "a {count} dalších",
-      "services": {
-        "loxone_disable_sun_automation": "použijte loxone_miniserver.disable_sun_automation, nebo entitu výběru sluneční automatiky",
-        "loxone_enable_sun_automation": "použijte loxone_miniserver.enable_sun_automation, nebo entitu výběru sluneční automatiky",
-        "loxone_event_secured_websocket_command": "nahraďte za loxone_miniserver.send_secured_command; kód se nikdy neloguje",
-        "loxone_event_websocket_command": "nahraďte za loxone_miniserver.send_command",
-        "loxone_quick_shade": "použijte loxone_miniserver.quick_shade, nebo entitu výběru sluneční automatiky",
-        "loxone_refresh_token": "nic se již volat nemá: nová relace si obnovuje vlastní token, a kompatibilní alias pouze odpovídá",
-        "loxone_reload": "volejte homeassistant.reload_config_entry, nebo tlačítko Znovu načíst na stránce integrace",
-        "loxone_sync_areas": "místnosti se automaticky stávají oblastmi; volby položky říkají, zda se mají vytvářet",
-        "other": "tato stará služba nemá v nové doméně ekvivalent; proveďte krok znovu s novými akcemi nebo entitami"
       },
       "title": "Zkontrolovat převzatou konfiguraci Loxone"
     },

@@ -1,4 +1,35 @@
 {
+  "common": {
+    "takeover_review_advice_data_key": "Die Kompatibilitätsbrücke spielt genau die dokumentierten Schlüssel plus entry_id nach; ein Schlüssel außerhalb davon kommt nie an - entferne den Lesezugriff oder baue den Auslöser um.",
+    "takeover_review_advice_device_automation": "Wähle das Gerät im Automatisierungs-Editor neu; die neuen Geräte tragen dieselben Steuerungen, Räume und Namen.",
+    "takeover_review_advice_event_fire": "Die alte Integration lauschte auf diese Befehlsereignisse; rufe stattdessen direkt loxone_miniserver.send_command oder loxone_miniserver.send_secured_command auf.",
+    "takeover_review_advice_event_trigger": "Hier sind zwei Arten: loxone_event und loxone_nfc_auth spielt die Übernahme nur nach, solange die Option zur Kompatibilität mit der alten Integration des Eintrags an ist, und nur mit dem dokumentierten Inhalt - wechsle zu den neuen Ereignis-Entitäten oder Zustands-Auslösern. loxone_send und loxone_send_secured sind eingehende Befehle, die du selbst gefeuert hast, kein Zustand, den die Übernahme nachspielt - rufe stattdessen loxone_miniserver.send_command oder loxone_miniserver.send_secured_command auf.",
+    "takeover_review_advice_group": "Die neue Integration legt keine automatischen Gruppen an: der Loxone-Raum ist der Bereich des Geräts, und ein Bereich oder eine von dir selbst angelegte Gruppe ersetzt die gespeicherte Ansicht.",
+    "takeover_review_advice_select_option": "Die Sonnenautomatik-Auswahl verwendet jetzt die Optionswerte off, auto und shade.",
+    "takeover_review_advice_service": "Ersetze den Aufruf durch die neue, in der Zeile genannte Aktion.",
+    "takeover_review_advice_template": "integration_entities('loxone') antwortet nach der Übernahme mit nichts - nenne die neue Integration und lies die Domäne der Entität selbst statt des Plattform-Attributs.",
+    "takeover_review_advice_yaml_sensor": "Entferne den Block platform: loxone aus configuration.yaml und lösche die überzählige Entität, sobald ihr Verlauf nicht mehr gebraucht wird.",
+    "takeover_review_group_area": "{group} (Bereich: {area})",
+    "takeover_review_kind_data_key": "Auslöser, die Ereignisdaten-Schlüssel lesen, die die Übernahme nicht nachspielt",
+    "takeover_review_kind_device_automation": "Geräte-Automatisierungen auf den alten Loxone-Geräten",
+    "takeover_review_kind_event_fire": "Für die alte Integration gefeuerte Ereignisse",
+    "takeover_review_kind_event_trigger": "Auslöser auf den alten loxone-Ereignissen",
+    "takeover_review_kind_group": "Die alten automatischen Gruppen",
+    "takeover_review_kind_select_option": "Sonnenautomatik-Auswahlen mit den alten Optionswerten",
+    "takeover_review_kind_service": "Automatisierungen und Skripte, die noch die alte Integration aufrufen",
+    "takeover_review_kind_template": "Vorlagen, die Fakten der alten Integration lesen",
+    "takeover_review_kind_yaml_sensor": "In configuration.yaml für die alte Integration konfigurierte Entitäten",
+    "takeover_review_more": "und {count} weitere",
+    "takeover_review_services_loxone_disable_sun_automation": "verwende loxone_miniserver.disable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
+    "takeover_review_services_loxone_enable_sun_automation": "verwende loxone_miniserver.enable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
+    "takeover_review_services_loxone_event_secured_websocket_command": "ersetze durch loxone_miniserver.send_secured_command; der Code wird nie protokolliert",
+    "takeover_review_services_loxone_event_websocket_command": "ersetze durch loxone_miniserver.send_command",
+    "takeover_review_services_loxone_quick_shade": "verwende loxone_miniserver.quick_shade oder die Sonnenautomatik-Auswahl-Entität",
+    "takeover_review_services_loxone_refresh_token": "nichts mehr aufzurufen: Die neue Sitzung erneuert ihr eigenes Token, und der Kompatibilitätsalias antwortet nur",
+    "takeover_review_services_loxone_reload": "rufe homeassistant.reload_config_entry auf oder nutze den Button „Neu laden“ auf der Integrationsseite",
+    "takeover_review_services_loxone_sync_areas": "Räume werden automatisch zu Bereichen; die Optionen des Eintrags sagen, ob sie angelegt werden sollen",
+    "takeover_review_services_other": "dieser alte Dienst hat kein Pendant im neuen Bereich; führe den Schritt mit den neuen Aktionen oder Entitäten erneut aus"
+  },
   "config": {
     "abort": {
       "already_configured": "Dieser Miniserver ist bereits konfiguriert.",
@@ -1046,17 +1077,6 @@
       "title": "Die Übernahme ist fertig: Schließe sie ab, indem du den alten Eintrag entfernst"
     },
     "takeover_review": {
-      "advice": {
-        "data_key": "Die Kompatibilitätsbrücke spielt genau die dokumentierten Schlüssel plus entry_id nach; ein Schlüssel außerhalb davon kommt nie an - entferne den Lesezugriff oder baue den Auslöser um.",
-        "device_automation": "Wähle das Gerät im Automatisierungs-Editor neu; die neuen Geräte tragen dieselben Steuerungen, Räume und Namen.",
-        "event_fire": "Die alte Integration lauschte auf diese Befehlsereignisse; rufe stattdessen direkt loxone_miniserver.send_command oder loxone_miniserver.send_secured_command auf.",
-        "event_trigger": "Hier sind zwei Arten: loxone_event und loxone_nfc_auth spielt die Übernahme nur nach, solange die Option zur Kompatibilität mit der alten Integration des Eintrags an ist, und nur mit dem dokumentierten Inhalt - wechsle zu den neuen Ereignis-Entitäten oder Zustands-Auslösern. loxone_send und loxone_send_secured sind eingehende Befehle, die du selbst gefeuert hast, kein Zustand, den die Übernahme nachspielt - rufe stattdessen loxone_miniserver.send_command oder loxone_miniserver.send_secured_command auf.",
-        "group": "Die neue Integration legt keine automatischen Gruppen an: der Loxone-Raum ist der Bereich des Geräts, und ein Bereich oder eine von dir selbst angelegte Gruppe ersetzt die gespeicherte Ansicht.",
-        "select_option": "Die Sonnenautomatik-Auswahl verwendet jetzt die Optionswerte off, auto und shade.",
-        "service": "Ersetze den Aufruf durch die neue, in der Zeile genannte Aktion.",
-        "template": "integration_entities('loxone') antwortet nach der Übernahme mit nichts - nenne die neue Integration und lies die Domäne der Entität selbst statt des Plattform-Attributs.",
-        "yaml_sensor": "Entferne den Block platform: loxone aus configuration.yaml und lösche die überzählige Entität, sobald ihr Verlauf nicht mehr gebraucht wird."
-      },
       "description": "Dieser Eintrag hat deine bisherige Loxone-Konfiguration übernommen; jede verschobene Entität behielt ihre Entitäts-ID, und ihr Verlauf setzt sich fort, außer sie ist unten als typgeändert oder zurückgelassen aufgeführt. Was noch zu tun ist, jedes Mal neu aufgebaut, wenn die Automatisierungen oder Skripte neu geladen werden:\n\n{findings}\n\n- Optionen, die die Übernahme nicht übernahm (sie sind ersetzt oder entfallen): {dropped_options}.\n- Datensätze, die die neue Integration nicht fortführt (sie wurden behalten, nicht gelöscht; der Grund ist je angegeben): {not_continued}.\n- Datensätze, die die Übernahme nicht verschieben konnte - für diese gibt es keinen automatischen neuen Versuch: sie bleiben mit dem alten Loxone-Eintrag verknüpft, und wenn du ihn entfernst, werden sie mit entfernt, während die Steuerung selbst weiter von einem neuen Datensatz der neuen Integration bedient wird - oder neue Datensätze, die sie entfernen musste, damit die übernommenen weiterlaufen konnten (was du verlierst, ist nur das Duplikat, nie der Verlauf): {not_moved}.\n- Die automatischen Gruppen, die die Übernahme auflöste (sie legt keine an: der Loxone-Raum ist der Bereich des Geräts; der Bereich wird benannt, wenn alle Geräte einer Gruppe einen teilen): {dropped_groups}.\n\nWähle Absenden, wenn du das gelesen hast: Es akzeptiert die „nicht fortgeführten“ Datensätze und die aufgelösten Gruppen, solange die Scanliste oben leer ist, und dieser Bericht schließt sich selbst, sobald jede Liste auf ihm leer läuft. Während die Option zur Kompatibilität mit der alten Integration dieses Eintrags an ist, antworten die alten Dienstnamen weiterhin, und die alten loxone-Ereignisse werden nachgespielt; die Integration schaltet sie nie selbst ab: Eine Home-Assistant-Minor-Version nach dieser Übernahme fordert dich ein Reparaturhinweis auf, sie umzubenennen, und erst eine spätere Integrationsversion entfernt sie. Arbeite die Listen oben ab, solange diese Warnfrist dich noch deckt. Außerhalb dieser Listen wurde nichts entfernt.",
       "fix_flow": {
         "abort": {
@@ -1068,30 +1088,6 @@
             "title": "Übernahmeprüfung erneut ausführen"
           }
         }
-      },
-      "group_area": "{group} (Bereich: {area})",
-      "kind": {
-        "data_key": "Auslöser, die Ereignisdaten-Schlüssel lesen, die die Übernahme nicht nachspielt",
-        "device_automation": "Geräte-Automatisierungen auf den alten Loxone-Geräten",
-        "event_fire": "Für die alte Integration gefeuerte Ereignisse",
-        "event_trigger": "Auslöser auf den alten loxone-Ereignissen",
-        "group": "Die alten automatischen Gruppen",
-        "select_option": "Sonnenautomatik-Auswahlen mit den alten Optionswerten",
-        "service": "Automatisierungen und Skripte, die noch die alte Integration aufrufen",
-        "template": "Vorlagen, die Fakten der alten Integration lesen",
-        "yaml_sensor": "In configuration.yaml für die alte Integration konfigurierte Entitäten"
-      },
-      "more": "und {count} weitere",
-      "services": {
-        "loxone_disable_sun_automation": "verwende loxone_miniserver.disable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
-        "loxone_enable_sun_automation": "verwende loxone_miniserver.enable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
-        "loxone_event_secured_websocket_command": "ersetze durch loxone_miniserver.send_secured_command; der Code wird nie protokolliert",
-        "loxone_event_websocket_command": "ersetze durch loxone_miniserver.send_command",
-        "loxone_quick_shade": "verwende loxone_miniserver.quick_shade oder die Sonnenautomatik-Auswahl-Entität",
-        "loxone_refresh_token": "nichts mehr aufzurufen: Die neue Sitzung erneuert ihr eigenes Token, und der Kompatibilitätsalias antwortet nur",
-        "loxone_reload": "rufe homeassistant.reload_config_entry auf oder nutze den Button „Neu laden“ auf der Integrationsseite",
-        "loxone_sync_areas": "Räume werden automatisch zu Bereichen; die Optionen des Eintrags sagen, ob sie angelegt werden sollen",
-        "other": "dieser alte Dienst hat kein Pendant im neuen Bereich; führe den Schritt mit den neuen Aktionen oder Entitäten erneut aus"
       },
       "title": "Übernommene Loxone-Konfiguration prüfen"
     },
