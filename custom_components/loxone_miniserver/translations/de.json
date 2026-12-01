@@ -1046,7 +1046,6 @@
       "title": "Ein anderer Miniserver-Eintrag besitzt bereits eine übernommene Entität"
     },
     "takeover_finish": {
-      "description": "Die Übernahme ist abgeschlossen, und nichts hängt mehr mit dem alten Loxone-Eintrag zusammen. Wähle Reparieren an dieser Reparatur, um diesen Eintrag aus Home Assistant zu entfernen und die Übernahme als abgeschlossen zu markieren; danach kannst du die alte Loxone-Integration deinstallieren.\n\nDas Sitzungstoken der alten Integration existiert noch auf dem Miniserver: Diese Integration hat es nie kopiert und kann es nicht löschen. In Loxone Config werden gespeicherte Visualisierungs-Tokens aufgelistet und entfernt.",
       "fix_flow": {
         "abort": {
           "legacy_not_found": "Der alte Loxone-Eintrag existiert nicht mehr; es bleibt nichts zu entfernen.",
@@ -1077,7 +1076,6 @@
       "title": "Die Übernahme ist fertig: Schließe sie ab, indem du den alten Eintrag entfernst"
     },
     "takeover_review": {
-      "description": "Dieser Eintrag hat deine bisherige Loxone-Konfiguration übernommen; jede verschobene Entität behielt ihre Entitäts-ID, und ihr Verlauf setzt sich fort, außer sie ist unten als typgeändert oder zurückgelassen aufgeführt. Was noch zu tun ist, jedes Mal neu aufgebaut, wenn die Automatisierungen oder Skripte neu geladen werden:\n\n{findings}\n\n- Optionen, die die Übernahme nicht übernahm (sie sind ersetzt oder entfallen): {dropped_options}.\n- Datensätze, die die neue Integration nicht fortführt (sie wurden behalten, nicht gelöscht; der Grund ist je angegeben): {not_continued}.\n- Datensätze, die die Übernahme nicht verschieben konnte - für diese gibt es keinen automatischen neuen Versuch: sie bleiben mit dem alten Loxone-Eintrag verknüpft, und wenn du ihn entfernst, werden sie mit entfernt, während die Steuerung selbst weiter von einem neuen Datensatz der neuen Integration bedient wird - oder neue Datensätze, die sie entfernen musste, damit die übernommenen weiterlaufen konnten (was du verlierst, ist nur das Duplikat, nie der Verlauf): {not_moved}.\n- Die automatischen Gruppen, die die Übernahme auflöste (sie legt keine an: der Loxone-Raum ist der Bereich des Geräts; der Bereich wird benannt, wenn alle Geräte einer Gruppe einen teilen): {dropped_groups}.\n\nWähle Absenden, wenn du das gelesen hast: Es akzeptiert die „nicht fortgeführten“ Datensätze und die aufgelösten Gruppen, solange die Scanliste oben leer ist, und dieser Bericht schließt sich selbst, sobald jede Liste auf ihm leer läuft. Während die Option zur Kompatibilität mit der alten Integration dieses Eintrags an ist, antworten die alten Dienstnamen weiterhin, und die alten loxone-Ereignisse werden nachgespielt; die Integration schaltet sie nie selbst ab: Eine Home-Assistant-Minor-Version nach dieser Übernahme fordert dich ein Reparaturhinweis auf, sie umzubenennen, und erst eine spätere Integrationsversion entfernt sie. Arbeite die Listen oben ab, solange diese Warnfrist dich noch deckt. Außerhalb dieser Listen wurde nichts entfernt.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Dieser Eintrag existiert nicht mehr, es gibt also nichts mehr zu prüfen."
@@ -1092,7 +1090,6 @@
       "title": "Übernommene Loxone-Konfiguration prüfen"
     },
     "takeover_rollback": {
-      "description": "Die Übernahme deiner bisherigen Loxone-Konfiguration ist fertig. Solange der alte {legacy_domain}-Eintrag noch existiert, kannst du die Übernahme vollständig rückgängig machen: Jede Entität und jedes Gerät geht mit den IDs und Einstellungen von vorher unter diesen Eintrag zurück, der eigene Eintrag der Übernahme wird entfernt – eine Übernahme, die in einen von dir selbst eingerichteten Eintrag zusammengeführt wurde, behält diesen Eintrag – und die alte Integration bedient deinen Miniserver wieder genau wie vor der Übernahme. Ein alter Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück, nicht eingeschaltet. Der Snapshot vor der Übernahme entscheidet, was zurückgeht. Wähle Reparieren an dieser Reparatur, um die Zahlen zu sehen und zu bestätigen; alles, was du seit der Übernahme in der neuen Integration geändert hast, geht verloren. Startet Home Assistant während einer laufenden Rücknahme neu, kann diese Karte verschwunden und beide Einträge deaktiviert sein: aktiviere diesen Eintrag erneut, niemals den alten – die Rücknahme wird dann fertiggestellt, oder der Eintrag kehrt in diesen übernommenen Zustand zurück und diese Karte erscheint erneut. Ist der alte Eintrag erst entfernt, gibt es kein Zurück mehr – dann ist nur noch ein Home-Assistant-Backup der Weg zurück.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "Die alte Loxone-Integration ist nicht mehr installiert, eine Rücknahme würde die verschobenen Entitäten also ohne das zurücklassen, was sie bedient. Installiere sie zuerst erneut, oder entferne den alten Eintrag und schließe stattdessen die Übernahme ab.",
@@ -1103,7 +1100,7 @@
         },
         "step": {
           "confirm": {
-            "description": "Das verschiebt {entity_count} Entitäten und {device_count} Geräte zurück unter den alten Loxone-Eintrag, reaktiviert jenen alten Eintrag und entfernt diesen hier – außer dieser Eintrag existierte schon vor der Übernahme (eine zusammengeführte Übernahme): dann bleibt er und fährt ohne die verschobenen Datensätze fort. Ein alter Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück. Automatisierungen und Skripte, die du seit der Übernahme auf loxone_miniserver gerichtet hast, funktionieren nicht mehr; die alten loxone-Namen bedienen sie wieder. Deine eigenen Änderungen an den neuen Entitäten seit der Übernahme gehen verloren. Wähle Absenden, um es zu tun, Abbrechen, um alles zu lassen wie es ist.",
+            "description": "Das verschiebt {entity_count} Entitäten und {device_count} Geräte zurück unter den alten Loxone-Eintrag, reaktiviert jenen alten Eintrag und entfernt diesen hier – außer dieser Eintrag existierte schon vor der Übernahme (eine zusammengeführte Übernahme): dann bleibt er und fährt ohne die verschobenen Datensätze fort. Ein alter Eintrag, den du selbst deaktiviert hattest, kommt deaktiviert zurück. Automatisierungen und Skripte, die du seit der Übernahme auf loxone_miniserver gerichtet hast, funktionieren nicht mehr; die alten loxone-Namen bedienen sie wieder. Deine eigenen Änderungen an den neuen Entitäten seit der Übernahme gehen verloren. Wähle Absenden, um es zu tun, Abbrechen, um alles zu lassen wie es ist. Startet Home Assistant während einer laufenden Rücknahme neu, kann diese Karte verschwunden und beide Einträge deaktiviert sein: aktiviere diesen Eintrag erneut, niemals den alten – die Rücknahme wird dann fertiggestellt, oder der Eintrag kehrt in diesen übernommenen Zustand zurück und diese Karte erscheint erneut.",
             "title": "Die Übernahme zurückrollen"
           }
         }
@@ -1115,7 +1112,6 @@
       "title": "Das Kompatibilitätsfenster der alten Loxone-Integration ist abgelaufen"
     },
     "weak_password": {
-      "description": "Der Miniserver hat das Passwort, mit dem sich diese Integration anmeldet, als unsicher markiert (`unsecurePass` in den Token-Daten).\n\nWähle **Absenden**, um sich neu anzumelden: Setze zuerst ein besseres Passwort für diesen Benutzer in Loxone Config und gib es dann im Neu-Anmelde-Formular ein.\n\nEintrag: `{entry_id}`",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Dieser Eintrag existiert nicht mehr, es gibt also nichts neu anzumelden.",

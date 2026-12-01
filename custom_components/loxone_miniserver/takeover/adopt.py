@@ -75,6 +75,7 @@ import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
 from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError
+from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.const import __version__ as ha_version
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
@@ -315,16 +316,22 @@ def _create_review_issue(  # noqa: PLR0913 - the review's content fields travel 
 
 
 def _replace_review_issue(hass: HomeAssistant, entry: LoxoneConfigEntry, placeholders: dict[str, str]) -> None:
-    """(Re)create ``takeover_review`` with these exact placeholders - one call site, no copy."""
+    """(Re)create ``takeover_review`` with these exact placeholders - one call site, no copy.
+
+    Fixable, with the entry id in ``data``, exactly like the review's owner
+    (:meth:`scanner._async_apply_review`) creates it: the review always has
+    its fix flow, and the flow reads the entry from ``data`` (WP-CI.3).
+    """
     ir.async_create_issue(
         hass,
         DOMAIN,
         _issue_id(ISSUE_KEY_REVIEW, entry.entry_id),
         config_entry_id=entry.entry_id,
-        is_fixable=False,
+        is_fixable=True,
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_KEY_REVIEW,
         translation_placeholders=placeholders,
+        data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
     )
 
 
@@ -880,8 +887,9 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     # Steps 6 and 7: the YAML scan, the one legacy issue adoption clears, the
     # phase, and the issues the owner acts on. Both are bound to the new
     # entry (services-and-events.md §4); C.4 owns takeover_finish's fix flow
-    # and C.5 the review's finding list, so C.3 creates them unfixable and
-    # with the placeholders it can answer itself - takeover_finish only when
+    # and C.5 the review's finding list, so C.3 creates both fixable (their
+    # strings have no top-level description - the fix-flow step is the body)
+    # and with the placeholders it can answer itself - takeover_finish only when
     # the legacy entry is empty (review 5). Refusals are the **current**
     # state: the adoption runs once, so a boot that ends with phase ``done``
     # never moves them after all (WP-C.3 review r2, finding 4 - the review
@@ -939,10 +947,11 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             DOMAIN,
             _issue_id(ISSUE_KEY_FINISH, entry.entry_id),
             config_entry_id=entry.entry_id,
-            is_fixable=False,
+            is_fixable=True,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_KEY_FINISH,
             translation_placeholders={"legacy_domain": LEGACY_DOMAIN},
+            data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
         )
     _LOGGER.info(
         "Took over the legacy %s entry %s: %s devices and %s entities moved, %s device(s) left in place",

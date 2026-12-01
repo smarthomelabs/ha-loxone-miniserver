@@ -1046,7 +1046,6 @@
       "title": "Another Miniserver entry already owns a taken-over entity"
     },
     "takeover_finish": {
-      "description": "The takeover is complete and nothing is linked to the old Loxone entry any more. Choose Fix on this repair to remove that entry from Home Assistant and mark the takeover as finished; you can then uninstall the old Loxone integration.\n\nThe old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
       "fix_flow": {
         "abort": {
           "legacy_not_found": "The old Loxone entry does not exist any more; there is nothing left to remove.",
@@ -1077,7 +1076,6 @@
       "title": "The takeover is done: finish it by removing the old entry"
     },
     "takeover_review": {
-      "description": "This entry took over your previous Loxone configuration; every moved entity kept its entity id, and its history continues unless it is listed below as having changed type or stayed behind. What still needs doing, rebuilt whenever the automations or scripts reload:\n\n{findings}\n\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move - these are not retried automatically: they stay linked to the old Loxone entry, and removing that entry removes them while the control itself keeps being served by a fresh record of the new integration - or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n- The automatic groups the takeover dropped (it creates none: the Loxone room is the device's area; the area is named when all member devices of a group share one): {dropped_groups}.\n\nChoose Submit when you have read this: it accepts the \"not continued\" records and the dropped groups while the scan list above is empty, and this report closes itself once every list on it runs empty. While this entry's legacy compatibility option is on, the old service names keep answering and the old loxone events replay; the integration never switches them off by itself: one Home Assistant minor release after this takeover a repair issue asks you to rename them, and only a later integration release removes them. Fix the lists above while that warning period still covers you. Nothing outside these lists was removed.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "This entry no longer exists, so there is nothing left to review."
@@ -1092,7 +1090,6 @@
       "title": "Review the taken-over Loxone configuration"
     },
     "takeover_rollback": {
-      "description": "The takeover of your previous Loxone configuration is complete. While the old {legacy_domain} entry still exists, you can undo the takeover completely: every entity and device goes back under that entry with the ids and settings it had before, the takeover's own entry is removed - a takeover merged into an entry you had set up yourself keeps that entry - and the old integration serves your Miniserver again exactly as it did before the takeover. An old entry you had disabled yourself comes back still disabled, not switched on. The pre-takeover snapshot decides what goes back. Choose Fix on this repair to see the counts and confirm; anything you changed in the new integration since the takeover is lost. If Home Assistant restarts while a rollback is running, this card can be gone with both entries left disabled: enable this entry again, never the old one - the rollback then finishes, or the entry returns to this taken-over state and this card stands again. Once the old entry is removed, there is no rollback - a Home Assistant backup is the way back from there.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "The old Loxone integration is no longer installed, so a rollback would leave the moved entities with nothing to serve them. Install it again first, or remove the old entry and finish the takeover instead.",
@@ -1103,7 +1100,7 @@
         },
         "step": {
           "confirm": {
-            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one - unless this entry existed before the takeover (a merged takeover): it stays and continues without the moved records. An old entry you had disabled yourself comes back still disabled. Automations and scripts you pointed at loxone_miniserver since the takeover stop working; the old loxone names serve them again. Your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is.",
+            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one - unless this entry existed before the takeover (a merged takeover): it stays and continues without the moved records. An old entry you had disabled yourself comes back still disabled. Automations and scripts you pointed at loxone_miniserver since the takeover stop working; the old loxone names serve them again. Your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is. If Home Assistant restarts while a rollback is running, this card can be gone with both entries left disabled: enable this entry again, never the old one - the rollback then finishes, or the entry returns to this taken-over state and this card stands again.",
             "title": "Roll the takeover back"
           }
         }
@@ -1115,7 +1112,6 @@
       "title": "The legacy Loxone compatibility window has ended"
     },
     "weak_password": {
-      "description": "The Miniserver flagged the password this integration authenticates with as unsecure (`unsecurePass` in the token data).\n\nChoose **Submit** to re-authenticate: set a better password for this user in Loxone Config first, then enter it in the re-authentication form.\n\nEntry: `{entry_id}`",
       "fix_flow": {
         "abort": {
           "entry_not_found": "This entry no longer exists, so there is nothing to re-authenticate.",

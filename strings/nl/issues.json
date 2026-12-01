@@ -21,7 +21,7 @@
       "title": "De Miniserver weigert het uitlezen van de systeeminformatie voor deze gebruiker ({entry_id})"
     },
     "weak_password": {
-      "description": "De Miniserver markeerde het wachtwoord waarmee deze integratie zich aanmeldt als onveilig (`unsecurePass` in de tokendata).\n\nKies **Verzenden** om opnieuw aan te melden: stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config en voer het daarna in in het aanmeldformulier.\n\nItem: `{entry_id}`",
+      "title": "Het Miniserver-wachtwoord wordt als onveilig beschouwd ({entry_id})",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Dit item bestaat niet meer, je hoeft dus niet opnieuw aan te melden.",
@@ -33,8 +33,7 @@
             "title": "Opnieuw aanmelden met een veilig wachtwoord"
           }
         }
-      },
-      "title": "Het Miniserver-wachtwoord wordt als onveilig beschouwd ({entry_id})"
+      }
     }
   }
 }

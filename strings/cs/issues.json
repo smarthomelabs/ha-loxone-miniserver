@@ -21,7 +21,7 @@
       "title": "Miniserver odepírá čtení systémových informací pro tohoto uživatele ({entry_id})"
     },
     "weak_password": {
-      "description": "Miniserver označil heslo, kterým se tato integrace přihlašuje, jako nezabezpečené (`unsecurePass` v datech tokenu).\n\nZvolte **Odeslat** pro opětovné ověření: nejprve nastavte v Loxone Configu lepší heslo tohoto uživatele a pak jej zadejte ve formuláři opětovného ověření.\n\nPoložka: `{entry_id}`",
+      "title": "Heslo Miniserveru je považováno za nezabezpečené ({entry_id})",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Tato položka již neexistuje, není tedy co znovu ověřovat.",
@@ -33,8 +33,7 @@
             "title": "Znovu se ověřit se zabezpečeným heslem"
           }
         }
-      },
-      "title": "Heslo Miniserveru je považováno za nezabezpečené ({entry_id})"
+      }
     }
   }
 }

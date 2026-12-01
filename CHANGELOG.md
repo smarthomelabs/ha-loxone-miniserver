@@ -1263,6 +1263,31 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The shipped `issues` translations now satisfy hassfest (WP-CI.3, CI
+  hassfest runs on `wp/CI.3-issues-schema`). Two rules were violated in all
+  four languages. First, the takeover review kept its report pieces (the
+  finding-kind headers, per-finding advice, the service replacement table,
+  "and N more" and the group-area line) as free-form keys under
+  `issues.takeover_review`, which the issues schema rejects; they moved
+  verbatim, leaf for leaf, into the `common` category as flat
+  `takeover_review_*` slugs — the category Home Assistant itself reads at
+  runtime (`media_source/models.py`) — and the scanner reads them there.
+  Second, `takeover_finish`, `takeover_review`, `takeover_rollback` and
+  `weak_password` carried both a top-level `description` and a `fix_flow`,
+  which the schema excludes (group `fixable`); the frontend never renders
+  that `description` for a fixable issue (it shows the fix-flow step body),
+  so the four dead paragraphs were removed in all four languages and nothing
+  an owner can see changed: the rendered review (title plus fix-flow body,
+  en and de) is pinned by digest as byte-identical across the move. The one
+  sentence in them no live text carried - the rollback card's restart
+  recovery (WP-C.4b M1) - moved verbatim into the rollback fix flow's
+  confirm step, the text read before the rollback runs. The two issue
+  creators in `takeover/adopt.py` that still created the review and the
+  finish card unfixable, without the `data` their own fix flows need, now
+  create them fixable like the modules that own those issues.
+  `tests/test_issues_schema.py` pins both rules without hassfest, and
+  hassfest now reports `Invalid integrations: 0`.
+
 - The value-link subentry texts were not where Home Assistant reads them
   (WP-CI.1, CI hassfest run 46692982163). The generator nested
   `config_subentries` under `config` in `strings.json` and the shipped

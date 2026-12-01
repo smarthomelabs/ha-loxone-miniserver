@@ -10,7 +10,6 @@
     },
     "weak_password": {
       "title": "The Miniserver password is considered unsecure ({entry_id})",
-      "description": "The Miniserver flagged the password this integration authenticates with as unsecure (`unsecurePass` in the token data).\n\nChoose **Submit** to re-authenticate: set a better password for this user in Loxone Config first, then enter it in the re-authentication form.\n\nEntry: `{entry_id}`",
       "fix_flow": {
         "step": {
           "init": {

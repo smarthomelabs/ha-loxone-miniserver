@@ -1046,7 +1046,6 @@
       "title": "Een ander Miniserver-item bezit al een overgenomen entiteit"
     },
     "takeover_finish": {
-      "description": "De overname is voltooid en niets is nog aan het oude Loxone-item gekoppeld. Kies Repareren bij deze reparatie om dat item uit Home Assistant te verwijderen en de overname als voltooid te markeren; daarna kun je de oude Loxone-integratie verwijderen.\n\nHet sessietoken van de oude integratie bestaat nog op de Miniserver: deze integratie heeft het nooit gekopieerd en kan het niet verwijderen. In Loxone Config worden opgeslagen visualisatietokens vermeld en verwijderd.",
       "fix_flow": {
         "abort": {
           "legacy_not_found": "Het oude Loxone-item bestaat niet meer; er valt niets meer te verwijderen.",
@@ -1077,7 +1076,6 @@
       "title": "De overname is klaar: rond haar af door het oude item te verwijderen"
     },
     "takeover_review": {
-      "description": "Dit item heeft je vorige Loxone-configuratie overgenomen; elke verplaatste entiteit behield haar entiteit-id, en haar geschiedenis gaat door tenzij ze hieronder staat vermeld als van type veranderd of achtergebleven. Wat er nog te doen is, opnieuw opgebouwd telkens als de automatiseringen of scripts herladen worden:\n\n{findings}\n\n- Opties die de overname niet heeft overgenomen (ze zijn vervangen of uitgefaseerd): {dropped_options}.\n- Records die de nieuwe integratie niet voortzet (ze zijn behouden, niet verwijderd; de reden van elk wordt vermeld): {not_continued}.\n- Records die de overname niet kon verplaatsen - deze worden niet automatisch opnieuw geprobeerd: ze blijven aan het oude Loxone-item gekoppeld, en als je dat item verwijdert, worden ze mee verwijderd, terwijl de aansturing zelf bediend blijft door een nieuw record van de nieuwe integratie - of nieuwe records die ze moest verwijderen zodat de overgenomen verder konden (wat je verliest is alleen het duplicaat, nooit de geschiedenis): {not_moved}.\n- De automatische groepen die de overname liet vallen (ze maakt er geen: de Loxone-ruimte is het gebied van het apparaat; het gebied wordt genoemd als alle lid-apparaten van een groep één delen): {dropped_groups}.\n\nKies Verzenden als je dit hebt gelezen: het accepteert de \"niet voortgezette\" records en de weggevallen groepen zolang de scanlijst hierboven leeg is, en dit rapport sluit zichzelf zodra elke lijst erop leeg loopt. Terwijl de optie terugwaartse compatibiliteit van dit item aan staat, blijven de oude servicenamen antwoorden en worden de oude loxone-events nagespeeld; de integratie zet ze nooit zelf uit: één Home Assistant-minorversie na deze overname vraagt een melding onder Reparaties je om ze te hernoemen, en pas een latere integratieversie verwijdert ze. Werk de lijsten hierboven af zolang die waarschuwingsperiode je nog dekt. Buiten deze lijsten is er niets verwijderd.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Dit item bestaat niet meer, er is dus niets meer te controleren."
@@ -1092,7 +1090,6 @@
       "title": "De overgenomen Loxone-configuratie controleren"
     },
     "takeover_rollback": {
-      "description": "De overname van je vorige Loxone-configuratie is voltooid. Zolang het oude {legacy_domain}-item nog bestaat, kun je de overname volledig ongedaan maken: elke entiteit en elk apparaat gaat met de IDs en instellingen van tevoren terug onder dat item, het eigen item van de overname wordt verwijderd – een overname die samengevoegd werd in een item dat je zelf aangemaakt hebt, behoudt dat item – en de oude integratie bedient je Miniserver weer precies zoals voor de overname. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug, niet aan. De snapshot van vóór de overname bepaalt wat er teruggaat. Kies Repareren bij deze reparatie om de aantallen te zien en te bevestigen; alles wat je sinds de overname in de nieuwe integratie veranderde, gaat verloren. Is Home Assistant opnieuw opgestart tijdens een lopend terugdraaien, dan kan deze kaart weg zijn en beide items uitgeschakeld: schakel dit item opnieuw in, nooit het oude – het terugdraaien wordt dan afgemaakt, of het item keert terug naar deze overgenomen status en deze kaart komt terug. Is het oude item eenmaal verwijderd, dan is er geen terugdraaien meer – dan is alleen een Home Assistant-backup de weg terug.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "De oude Loxone-integratie is niet meer geïnstalleerd, dus een terugdraaien zou de verplaatste entiteiten achterlaten zonder iets dat ze bedient. Installeer hem eerst opnieuw, of verwijder het oude item en rond in plaats daarvan de overname af.",
@@ -1103,7 +1100,7 @@
         },
         "step": {
           "confirm": {
-            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automatiseringen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is.",
+            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automatiseringen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is. Is Home Assistant opnieuw opgestart tijdens een lopend terugdraaien, dan kan deze kaart weg zijn en beide items uitgeschakeld: schakel dit item opnieuw in, nooit het oude – het terugdraaien wordt dan afgemaakt, of het item keert terug naar deze overgenomen status en deze kaart komt terug.",
             "title": "De overname terugdraaien"
           }
         }
@@ -1115,7 +1112,6 @@
       "title": "Het compatibiliteitsvenster van de oude Loxone-integratie is verstreken"
     },
     "weak_password": {
-      "description": "De Miniserver markeerde het wachtwoord waarmee deze integratie zich aanmeldt als onveilig (`unsecurePass` in de tokendata).\n\nKies **Verzenden** om opnieuw aan te melden: stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config en voer het daarna in in het aanmeldformulier.\n\nItem: `{entry_id}`",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Dit item bestaat niet meer, je hoeft dus niet opnieuw aan te melden.",
