@@ -1,7 +1,7 @@
 # WP-CI.1 — value-link subentry texts at the top level (report)
 
 Date 2026-12-01, branch `wp/CI.1-subentry-strings` from main `2bfa0e0`,
-library worktree `../aioloxone` at `e4ecd1f` (== `/Users/alexandergeeraerts/github/aioloxone@main` == tag `v0.1.0`;
+library worktree `../aioloxone` at `e4ecd1f` (== `~/github/aioloxone@main` == tag `v0.1.0`;
 `scripts/check-aioloxone-ref.sh`: `OK: aioloxone resolves to … e4ecd1f02160f0cd9a4196d3648641304d01b289`).
 
 CI finding (hassfest run 46692982163 on main `2bfa0e0`):
