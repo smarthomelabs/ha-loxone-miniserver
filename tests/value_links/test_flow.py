@@ -444,7 +444,7 @@ async def test_every_field_of_the_three_steps_is_translated(
     source_step = await start_flow(hass, mock_config_entry.entry_id)
     target_step = await submit(hass, source_step["flow_id"], **{CONF_SOURCE_ENTITY: SOURCE})
     transform_step = await submit(hass, target_step["flow_id"], **{CONF_TARGET_UUID: SLIDER})
-    section = json.loads(EN_JSON.read_text(encoding="utf-8"))["config"]["config_subentries"]["value_link"]["step"]
+    section = json.loads(EN_JSON.read_text(encoding="utf-8"))["config_subentries"]["value_link"]["step"]
 
     for step in (source_step, target_step, transform_step):
         for field in form_fields(step):
@@ -457,10 +457,30 @@ async def test_the_two_aborts_have_their_own_text(
 ) -> None:
     """Both aborts are shown to the owner, so both exist as translated text and not only as a reason string."""
     await setup_integration(hass, mock_config_entry)
-    translations = await async_get_translations(hass, "en", "config", [DOMAIN])
+    translations = await async_get_translations(hass, "en", "config_subentries", [DOMAIN])
 
     for reason in ("value_link_no_targets", "value_link_target_unavailable"):
-        assert translations[f"component.{DOMAIN}.config.config_subentries.{SUBENTRY_TYPE}.abort.{reason}"]
+        assert translations[f"component.{DOMAIN}.config_subentries.{SUBENTRY_TYPE}.abort.{reason}"]
+
+
+async def test_home_assistant_resolves_the_subentry_entry_texts(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """HA reads the subentry texts from the ``config_subentries`` category, not from ``config``.
+
+    ``_build_category_cache`` (``homeassistant/helpers/translation.py``) builds one
+    category per top-level key of ``translations/en.json`` and flattens it under
+    ``component.<domain>.<category>.``, so ``component.loxone_miniserver.config_subentries``
+    only exists when ``config_subentries`` is a top-level key (CI run 46692982163:
+    hassfest rejected the nested shape; the frontend looks the texts up under
+    ``config_subentries.<type>.entry_type`` / ``.initiate_flow.user``).
+    """
+    await setup_integration(hass, mock_config_entry)
+    translations = await async_get_translations(hass, "en", "config_subentries", [DOMAIN])
+
+    prefix = f"component.{DOMAIN}.config_subentries.{SUBENTRY_TYPE}"
+    assert translations[f"{prefix}.entry_type"] == "Value link"
+    assert translations[f"{prefix}.initiate_flow.user"] == "Add a value link"
 
 
 # ------------------------------------------------------------------ helpers

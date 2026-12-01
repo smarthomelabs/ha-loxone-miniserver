@@ -12,56 +12,6 @@
       "unique_id_mismatch": "Ein anderer Miniserver hat geantwortet. Verwende die Adresse des Miniservers, zu dem dieser Eintrag gehört.",
       "unknown_variant_not_supported": "Diese Loxone-Konfiguration wurde von einer Version oder Distribution geschrieben, die diese Übernahme nicht kennt. Es wurde nichts übernommen und nichts geändert. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; Unterstützung für diese Form kann in einer späteren Version kommen."
     },
-    "config_subentries": {
-      "value_link": {
-        "abort": {
-          "value_link_no_targets": "Dieser Miniserver hat keinen virtuellen Eingang, in den eine Verknüpfung schreiben könnte. Lege in Loxone Config einen an - ein virtueller Eingang, der als Slider, Schalter, Taster, Texteingabe oder Wippe angezeigt wird - und beginne erneut.",
-          "value_link_target_unavailable": "Dieser Eingang kann nicht mehr verknüpft werden: Er hat die gemeldete Struktur verlassen, oder die Logik oder das Projekt sperrt ihn bzw. macht ihn nur lesbar. Wähle erneut einen Eingang."
-        },
-        "entry_type": "Werteverknüpfung",
-        "initiate_flow": {
-          "user": "Werteverknüpfung hinzufügen"
-        },
-        "step": {
-          "target": {
-            "data": {
-              "target_uuid": "Loxone-Eingang"
-            },
-            "data_description": {
-              "target_uuid": "Der virtuelle Eingang, der den Wert empfängt. Sein Raum wird neben dem Namen angezeigt, und nichts in deinem Loxone-Programm wird durch diese Verknüpfung geändert."
-            },
-            "description": "Hier erscheinen nur Eingänge, auf denen dein Loxone-Programm Werte empfangen kann, und nur solche, die der Miniserver zum Schreiben zulässt: Eine nur lesbare oder von der Logik gesperrte Steuerung wird nicht angeboten.",
-            "title": "Loxone-Eingang wählen"
-          },
-          "transform": {
-            "data": {
-              "min_interval": "Mindestintervall",
-              "offset": "Verschiebung",
-              "scale": "Skalierung"
-            },
-            "data_description": {
-              "min_interval": "Die kürzeste Zeit zwischen zwei Sendungen dieser Verknüpfung. Änderungen, die innerhalb davon eintreffen, werden zurückgehalten, und nur die letzte wird gesendet.",
-              "offset": "Wird nach der Skalierung addiert, zum Beispiel 32 für die Fahrenheit-Verschiebung.",
-              "scale": "Wird zuerst mit dem Quellenwert multipliziert, zum Beispiel 1,8, um Grad Celsius in Grad Fahrenheit umzuwandeln. Auf 1 lassen, um die Zahl unverändert zu senden."
-            },
-            "description": "Der Wert wird für diesen Eingang vorbereitet: Eine Zahl wird skaliert und verschoben und bleibt dann innerhalb von Bereich und Schritt des Eingangs; ein boolescher Wert wird zu ein oder aus, und ein Taster bekommt einen Impuls, wenn der Wert auf ein geht; Text wird auf die vom Eingang erlaubte Länge gekürzt.",
-            "title": "Wert anpassen"
-          },
-          "user": {
-            "data": {
-              "source_attribute": "Attribut",
-              "source_entity": "Quellentität"
-            },
-            "data_description": {
-              "source_attribute": "Optionales Attribut dieser Entität, das statt ihres Zustands gesendet wird. Leer lassen, um den Zustand zu senden.",
-              "source_entity": "Beliebige Entität von Home Assistant: ein Sensor, ein Zahlen- oder boolescher Helfer, eine Wetter-Entität. Die Integration erstellt die Quelle nicht, sie liest sie nur."
-            },
-            "description": "Wähle die Home-Assistant-Entität, deren Wert an den Miniserver gesendet wird. Er wird bei jeder Änderung gesendet; ein wiederholter Wert wird nicht erneut gesendet, und eine unbekannte oder nicht verfügbare Quelle wird nie gesendet.",
-            "title": "Zu sendenden Wert wählen"
-          }
-        }
-      }
-    },
     "error": {
       "cannot_connect": "Es konnte keine Verbindung zum Miniserver hergestellt werden. Prüfe Host, Port und die HTTPS-Einstellung und ob der Miniserver läuft.",
       "different_miniserver": "{host} hat sich als anderer Miniserver gemeldet als der, für den die alte Konfiguration war. Korrigiere die Adresse oder wähle eine andere Konfiguration; es wurde nichts übernommen.",
@@ -194,6 +144,56 @@
           "takeover_select": "Bestehende Loxone-Konfiguration übernehmen"
         },
         "title": "Mit einem Loxone-Miniserver verbinden"
+      }
+    }
+  },
+  "config_subentries": {
+    "value_link": {
+      "abort": {
+        "value_link_no_targets": "Dieser Miniserver hat keinen virtuellen Eingang, in den eine Verknüpfung schreiben könnte. Lege in Loxone Config einen an - ein virtueller Eingang, der als Slider, Schalter, Taster, Texteingabe oder Wippe angezeigt wird - und beginne erneut.",
+        "value_link_target_unavailable": "Dieser Eingang kann nicht mehr verknüpft werden: Er hat die gemeldete Struktur verlassen, oder die Logik oder das Projekt sperrt ihn bzw. macht ihn nur lesbar. Wähle erneut einen Eingang."
+      },
+      "entry_type": "Werteverknüpfung",
+      "initiate_flow": {
+        "user": "Werteverknüpfung hinzufügen"
+      },
+      "step": {
+        "target": {
+          "data": {
+            "target_uuid": "Loxone-Eingang"
+          },
+          "data_description": {
+            "target_uuid": "Der virtuelle Eingang, der den Wert empfängt. Sein Raum wird neben dem Namen angezeigt, und nichts in deinem Loxone-Programm wird durch diese Verknüpfung geändert."
+          },
+          "description": "Hier erscheinen nur Eingänge, auf denen dein Loxone-Programm Werte empfangen kann, und nur solche, die der Miniserver zum Schreiben zulässt: Eine nur lesbare oder von der Logik gesperrte Steuerung wird nicht angeboten.",
+          "title": "Loxone-Eingang wählen"
+        },
+        "transform": {
+          "data": {
+            "min_interval": "Mindestintervall",
+            "offset": "Verschiebung",
+            "scale": "Skalierung"
+          },
+          "data_description": {
+            "min_interval": "Die kürzeste Zeit zwischen zwei Sendungen dieser Verknüpfung. Änderungen, die innerhalb davon eintreffen, werden zurückgehalten, und nur die letzte wird gesendet.",
+            "offset": "Wird nach der Skalierung addiert, zum Beispiel 32 für die Fahrenheit-Verschiebung.",
+            "scale": "Wird zuerst mit dem Quellenwert multipliziert, zum Beispiel 1,8, um Grad Celsius in Grad Fahrenheit umzuwandeln. Auf 1 lassen, um die Zahl unverändert zu senden."
+          },
+          "description": "Der Wert wird für diesen Eingang vorbereitet: Eine Zahl wird skaliert und verschoben und bleibt dann innerhalb von Bereich und Schritt des Eingangs; ein boolescher Wert wird zu ein oder aus, und ein Taster bekommt einen Impuls, wenn der Wert auf ein geht; Text wird auf die vom Eingang erlaubte Länge gekürzt.",
+          "title": "Wert anpassen"
+        },
+        "user": {
+          "data": {
+            "source_attribute": "Attribut",
+            "source_entity": "Quellentität"
+          },
+          "data_description": {
+            "source_attribute": "Optionales Attribut dieser Entität, das statt ihres Zustands gesendet wird. Leer lassen, um den Zustand zu senden.",
+            "source_entity": "Beliebige Entität von Home Assistant: ein Sensor, ein Zahlen- oder boolescher Helfer, eine Wetter-Entität. Die Integration erstellt die Quelle nicht, sie liest sie nur."
+          },
+          "description": "Wähle die Home-Assistant-Entität, deren Wert an den Miniserver gesendet wird. Er wird bei jeder Änderung gesendet; ein wiederholter Wert wird nicht erneut gesendet, und eine unbekannte oder nicht verfügbare Quelle wird nie gesendet.",
+          "title": "Zu sendenden Wert wählen"
+        }
       }
     }
   },

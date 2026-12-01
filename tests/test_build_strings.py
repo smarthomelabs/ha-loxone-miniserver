@@ -147,3 +147,28 @@ def test_require_complete_without_check_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as exit_info:
         builder.main(["--require-complete", "--root", str(root)])
     assert exit_info.value.code == 2  # argparse usage error: the flag did nothing on its own
+
+
+def test_generated_files_place_config_subentries_at_the_top_level() -> None:
+    """hassfest wants ``config_subentries`` as a top-level category, not under ``config``.
+
+    HA's translation helper builds one category per top-level key of
+    ``translations/<lang>.json`` (``_build_category_cache`` in
+    ``homeassistant/helpers/translation.py``), and core's own subentry
+    integrations (``forecast_solar``) carry the texts there; hassfest rejects
+    the nested shape outright (CI run 46692982163: "not a valid option at
+    'config.config_subentries'"). Every generated file must therefore hold
+    ``config_subentries.value_link`` at the top level and nowhere under
+    ``config``.
+    """
+    integration = REPO_ROOT / "custom_components" / "loxone_miniserver"
+    generated = [
+        integration / "strings.json",
+        *(integration / "translations" / f"{lang}.json" for lang in builder.LANGUAGES),
+    ]
+    for path in generated:
+        tree = json.loads(path.read_text(encoding="utf-8"))
+        value_link = tree["config_subentries"]["value_link"]
+        assert value_link["entry_type"], path
+        assert value_link["initiate_flow"]["user"], path
+        assert "config_subentries" not in tree.get("config", {}), path

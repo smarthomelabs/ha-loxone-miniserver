@@ -12,56 +12,6 @@
       "unique_id_mismatch": "A different Miniserver answered. Use the address of the Miniserver this entry belongs to.",
       "unknown_variant_not_supported": "This Loxone configuration was written by a version or distribution this takeover does not know. Nothing was taken over and nothing was changed. Set the Miniserver up as a new Loxone Miniserver entry instead; support for this shape may come in a later version."
     },
-    "config_subentries": {
-      "value_link": {
-        "abort": {
-          "value_link_no_targets": "This Miniserver has no virtual input a link could write to. Add one in Loxone Config — a virtual input shown as a slider, switch, pushbutton, text input or rocker — and start again.",
-          "value_link_target_unavailable": "That input can no longer be linked into: it left the reported structure, or logic or the project has it locked or read-only. Choose an input again."
-        },
-        "entry_type": "Value link",
-        "initiate_flow": {
-          "user": "Add a value link"
-        },
-        "step": {
-          "target": {
-            "data": {
-              "target_uuid": "Loxone input"
-            },
-            "data_description": {
-              "target_uuid": "The virtual input that receives the value. Its room is shown beside its name, and nothing in your Loxone program is changed by this link."
-            },
-            "description": "Only inputs your Loxone program can receive a value on appear here, and only those the Miniserver allows you to write to: a control that is read-only or locked by logic is not offered.",
-            "title": "Choose the Loxone input"
-          },
-          "transform": {
-            "data": {
-              "min_interval": "Minimum interval",
-              "offset": "Offset",
-              "scale": "Scale"
-            },
-            "data_description": {
-              "min_interval": "The shortest time between two sends of this link. Changes that arrive inside it are held back, and only the last one is sent.",
-              "offset": "Added after the scaling, for example 32 for the Fahrenheit shift.",
-              "scale": "Multiplied with the source value first, for example 1.8 to turn degrees Celsius into degrees Fahrenheit. Leave at 1 to send the number as it is."
-            },
-            "description": "The value is prepared for that input: a number is scaled and shifted, then kept inside the input's own range and step; a boolean becomes on or off, and a pushbutton gets an impulse when the value turns on; text is cut to the length the input allows.",
-            "title": "Adjust the value"
-          },
-          "user": {
-            "data": {
-              "source_attribute": "Attribute",
-              "source_entity": "Source entity"
-            },
-            "data_description": {
-              "source_attribute": "Optional attribute of that entity to send instead of its state. Leave it empty to send the state.",
-              "source_entity": "Any entity of Home Assistant: a sensor, a number or boolean helper, a weather entity. The integration does not create the source, it only reads it."
-            },
-            "description": "Pick the Home Assistant entity whose value goes to the Miniserver. It is sent when it changes; a value that repeats itself is not sent again, and an unknown or unavailable source is never sent.",
-            "title": "Choose the value to send"
-          }
-        }
-      }
-    },
     "error": {
       "cannot_connect": "Could not connect to the Miniserver. Check the host, the port and the HTTPS setting, and that the Miniserver is running.",
       "different_miniserver": "{host} answered as a different Miniserver than the one the old configuration was for. Correct the address or choose another configuration; nothing was taken over.",
@@ -194,6 +144,56 @@
           "takeover_select": "Take over an existing Loxone configuration"
         },
         "title": "Connect to a Loxone Miniserver"
+      }
+    }
+  },
+  "config_subentries": {
+    "value_link": {
+      "abort": {
+        "value_link_no_targets": "This Miniserver has no virtual input a link could write to. Add one in Loxone Config — a virtual input shown as a slider, switch, pushbutton, text input or rocker — and start again.",
+        "value_link_target_unavailable": "That input can no longer be linked into: it left the reported structure, or logic or the project has it locked or read-only. Choose an input again."
+      },
+      "entry_type": "Value link",
+      "initiate_flow": {
+        "user": "Add a value link"
+      },
+      "step": {
+        "target": {
+          "data": {
+            "target_uuid": "Loxone input"
+          },
+          "data_description": {
+            "target_uuid": "The virtual input that receives the value. Its room is shown beside its name, and nothing in your Loxone program is changed by this link."
+          },
+          "description": "Only inputs your Loxone program can receive a value on appear here, and only those the Miniserver allows you to write to: a control that is read-only or locked by logic is not offered.",
+          "title": "Choose the Loxone input"
+        },
+        "transform": {
+          "data": {
+            "min_interval": "Minimum interval",
+            "offset": "Offset",
+            "scale": "Scale"
+          },
+          "data_description": {
+            "min_interval": "The shortest time between two sends of this link. Changes that arrive inside it are held back, and only the last one is sent.",
+            "offset": "Added after the scaling, for example 32 for the Fahrenheit shift.",
+            "scale": "Multiplied with the source value first, for example 1.8 to turn degrees Celsius into degrees Fahrenheit. Leave at 1 to send the number as it is."
+          },
+          "description": "The value is prepared for that input: a number is scaled and shifted, then kept inside the input's own range and step; a boolean becomes on or off, and a pushbutton gets an impulse when the value turns on; text is cut to the length the input allows.",
+          "title": "Adjust the value"
+        },
+        "user": {
+          "data": {
+            "source_attribute": "Attribute",
+            "source_entity": "Source entity"
+          },
+          "data_description": {
+            "source_attribute": "Optional attribute of that entity to send instead of its state. Leave it empty to send the state.",
+            "source_entity": "Any entity of Home Assistant: a sensor, a number or boolean helper, a weather entity. The integration does not create the source, it only reads it."
+          },
+          "description": "Pick the Home Assistant entity whose value goes to the Miniserver. It is sent when it changes; a value that repeats itself is not sent again, and an unknown or unavailable source is never sent.",
+          "title": "Choose the value to send"
+        }
       }
     }
   },

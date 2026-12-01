@@ -1263,6 +1263,16 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The value-link subentry texts were not where Home Assistant reads them
+  (WP-CI.1, CI hassfest run 46692982163). The generator nested
+  `config_subentries` under `config` in `strings.json` and the shipped
+  `translations/<lang>.json`, but Home Assistant reads subentry texts from a
+  top-level `config_subentries` category, so hassfest rejected both files and
+  the entry type, the "Add a value link" menu entry and the flow texts were
+  looked up where they did not exist. The fragments under `strings/<lang>/`
+  now declare `config_subentries` at the top level; every text is unchanged,
+  only its place in the tree moved, and a test asks Home Assistant's own
+  translation helper to resolve them.
 - The health pass degrades cleanly on a Miniserver that refuses the read
   (WP-H.1, `LC-L.1-1`). An older box — the live case was a Gen 1 on firmware
   17.3.11.10 — refuses the system-information read (`/jdev/sys/info`) to the
