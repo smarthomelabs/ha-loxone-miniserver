@@ -463,6 +463,26 @@ async def test_the_two_aborts_have_their_own_text(
         assert translations[f"component.{DOMAIN}.config_subentries.{SUBENTRY_TYPE}.abort.{reason}"]
 
 
+async def test_home_assistant_resolves_the_subentry_entry_texts(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """HA reads the subentry texts from the ``config_subentries`` category, not from ``config``.
+
+    ``_build_category_cache`` (``homeassistant/helpers/translation.py``) builds one
+    category per top-level key of ``translations/en.json`` and flattens it under
+    ``component.<domain>.<category>.``, so ``component.loxone_miniserver.config_subentries``
+    only exists when ``config_subentries`` is a top-level key (CI run 46692982163:
+    hassfest rejected the nested shape; the frontend looks the texts up under
+    ``config_subentries.<type>.entry_type`` / ``.initiate_flow.user``).
+    """
+    await setup_integration(hass, mock_config_entry)
+    translations = await async_get_translations(hass, "en", "config_subentries", [DOMAIN])
+
+    prefix = f"component.{DOMAIN}.config_subentries.{SUBENTRY_TYPE}"
+    assert translations[f"{prefix}.entry_type"] == "Value link"
+    assert translations[f"{prefix}.initiate_flow.user"] == "Add a value link"
+
+
 # ------------------------------------------------------------------ helpers
 
 
