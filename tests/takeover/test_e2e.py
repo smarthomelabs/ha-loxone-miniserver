@@ -74,6 +74,7 @@ from unittest.mock import patch
 import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.health import HEALTH_KEYS, health_state, health_unique_id
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
@@ -348,6 +349,36 @@ def _assert_nothing_else_was_touched(
         assert second.disabled_by is None
 
 
+async def _await_health_sensors(hass: HomeAssistant, entry: ConfigEntry[Any]) -> None:
+    """Wait until every health sensor the last ``/jdev/sys/info`` reply grows is in the registry.
+
+    The health pass is a fire-and-forget background task (``health.py``
+    ``async_setup_health``): after a connection drop the sensor rows it grows
+    for the reported child counters (``_apply_sys_info``) can land during the
+    reload below - that raced this test's baseline on CI's latest row (run
+    46868983389, ``close code 1006; reconnecting`` in the job log). The wait
+    terminates on this fixture: the fake always answers ``/jdev/sys/info``
+    with its two counters (``aioloxone/testing/server.py``) and every
+    session runs one pass after setup (decision D20), so a settled registry
+    is a fact, not a hope. Keys the device does not report stay absent: the
+    predicate derives from the reply, never from ``HEALTH_KEYS``' full length.
+    """
+
+    def _settled() -> bool:
+        state = health_state(entry.entry_id)
+        if state is None or state.sys_info is None:
+            return False
+        registry = er.async_get(hass)
+        serial = entry.runtime_data.serial
+        return all(
+            registry.async_get_entity_id(Platform.SENSOR.value, DOMAIN, health_unique_id(serial, key)) is not None
+            for key in HEALTH_KEYS
+            if key.tag in state.sys_info.known_children
+        )
+
+    await wait_until(_settled, within=15.0)
+
+
 async def _assert_reload_and_saved_storage(
     hass: HomeAssistant,
     entry: ConfigEntry[Any],
@@ -362,6 +393,10 @@ async def _assert_reload_and_saved_storage(
     legacy entry disabled, and every moved entity under the id and unique id the
     registry holds now.
     """
+    # WP-CI.5: a health pass can still be in flight after setup (it is a
+    # background task, and a reconnect kicks a new one); its sensors must
+    # exist in both captures, not only in the second one.
+    await _await_health_sensors(hass, entry)
     entities_before = _entity_fragments(hass)
     devices_before = _device_fragments(hass, entry.entry_id)
     adopted_at = record[TAKEOVER_KEY_ADOPTED_AT]
