@@ -161,3 +161,15 @@ ORPHAN_B5_EXIT=1            2 snapshots passed. 1 snapshot unused.
 | `build_strings.py --check --require-complete` / `gen_entity_names.py --check` / `gen_supported.py --check` / `gen_compat.py --check` | all up to date |
 | `uv run --frozen python scripts/check_coverage.py coverage.json` | `Coverage gate passed for 62 modules.` |
 | `uv run --frozen prek run --all-files` | every hook `Passed` |
+
+## Review fixes (integrator, after the Opus review)
+
+- The same baseline race was in `tests/takeover/test_adopt.py::test_second_boot_changes_nothing`
+  (baseline straight after `_load`, then a reload). `_await_health_sensors` moved to
+  `test_adopt.py` (next to `_entity_fragments`, which `test_e2e.py` already imports) and runs
+  before that baseline too.
+- The wait can no longer pass on nothing: after it, the helper asserts the reply reported at
+  least one health counter.
+- Backlog (product, not this package): after a restart the health sensors are only re-added
+  once a sys_info pass succeeds; a refused read leaves their registry rows orphaned.
+- `tests/takeover/test_e2e.py` + `test_adopt.py`: 45 passed, 4 runs.

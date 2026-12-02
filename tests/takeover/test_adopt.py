@@ -20,6 +20,7 @@ import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT, DOMAIN
 from custom_components.loxone_miniserver.devices import area_store_key
+from custom_components.loxone_miniserver.health import HEALTH_KEYS, health_state, health_unique_id
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
@@ -60,6 +61,7 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 from pytest_homeassistant.common import MockConfigEntry
 from tests.conftest import FakeConfigFactory, Loxapp3With
+from tests.helpers import wait_until
 from tests.takeover.customise import (
     DEVICE_AREA_ID,
     DEVICE_NAME_BY_USER,
@@ -450,6 +452,41 @@ async def test_snapshot_holds_the_pre_takeover_records_and_no_secrets(
     assert loxone_harness.fake.config.credential not in text
 
 
+async def _await_health_sensors(hass: HomeAssistant, entry: ConfigEntry[Any]) -> None:
+    """Wait until every health sensor the last ``/jdev/sys/info`` reply grows is in the registry.
+
+    The health pass is a fire-and-forget background task (``health.py``
+    ``async_setup_health``): after a connection drop the sensor rows it grows
+    for the reported child counters (``_apply_sys_info``) can land during the
+    reload below - that raced the reload tests' baselines on CI's latest row (run
+    46868983389, ``close code 1006; reconnecting`` in the job log). The wait
+    terminates on this fixture: the fake always answers ``/jdev/sys/info``
+    with its two counters (``aioloxone/testing/server.py``) and every
+    session runs one pass after setup (decision D20), so a settled registry
+    is a fact, not a hope. Keys the device does not report stay absent: the
+    predicate derives from the reply, never from ``HEALTH_KEYS``' full length.
+    """
+
+    def _settled() -> bool:
+        state = health_state(entry.entry_id)
+        if state is None or state.sys_info is None:
+            return False
+        registry = er.async_get(hass)
+        serial = entry.runtime_data.serial
+        return all(
+            registry.async_get_entity_id(Platform.SENSOR.value, DOMAIN, health_unique_id(serial, key)) is not None
+            for key in HEALTH_KEYS
+            if key.tag in state.sys_info.known_children
+        )
+
+    await wait_until(_settled, within=15.0)
+    # non-vacuous: the fake reports child counters, so at least one health sensor exists
+    state = health_state(entry.entry_id)
+    assert state is not None
+    assert state.sys_info is not None
+    assert state.sys_info.known_children, "the fake reported no health counters: the wait proved nothing"
+
+
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_second_boot_changes_nothing(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
@@ -461,6 +498,8 @@ async def test_second_boot_changes_nothing(
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
     await _load(hass, entry)
+    # WP-CI.5 review: the health pass is a background task; settle it before the baseline
+    await _await_health_sensors(hass, entry)
     entities_before = _entity_fragments(hass)
     devices_before = _device_fragments(hass, entry.entry_id)
     adopted_at = entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_ADOPTED_AT]
