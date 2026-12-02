@@ -188,6 +188,11 @@ async def test_a_fix_flow_for_a_stale_issue_aborts_without_touching_any_entry(
 
     assert await async_setup_component(hass, "repairs", {})
     await setup_integration(hass, mock_config_entry)
+    # The first health pass is an entry background task whose issue refresh drops a
+    # weak_password issue this entry does not back (no unsecurePass flag); if it ends
+    # after the seed below, the fix flow finds no issue (CI run 46891537631, min row).
+    monitor = health._MONITORS[mock_config_entry.entry_id]  # noqa: SLF001 - the pass owner
+    await wait_until(lambda: monitor.state.sys_info is not None and not monitor._polling)  # noqa: SLF001
     ir.async_create_issue(
         hass,
         DOMAIN,
