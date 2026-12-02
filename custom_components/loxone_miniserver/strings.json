@@ -1051,6 +1051,7 @@
         "abort": {
           "legacy_not_found": "The old Loxone entry does not exist any more; there is nothing left to remove.",
           "not_available": "This repair no longer applies: the takeover was not completed, or it is already finished.",
+          "review_open": "The takeover review is still open. Read that report and let it close first: finishing now would remove the old entry over an unread review.",
           "still_linked": "Something is still linked to the old Loxone entry, so removing it would delete that too. Review the takeover report first."
         },
         "step": {

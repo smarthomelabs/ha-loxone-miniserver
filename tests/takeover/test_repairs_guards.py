@@ -11,7 +11,7 @@ mocked; only the Miniserver is fake and it is served the fixture uuids.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
@@ -24,6 +24,7 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_FINISHED,
 )
+from custom_components.loxone_miniserver.takeover.adopt import _replace_review_issue
 from custom_components.loxone_miniserver.takeover.issues import (
     ISSUE_KEY_FINISH,
     ISSUE_KEY_ROLLBACK,
@@ -42,6 +43,7 @@ from custom_components.loxone_miniserver.takeover.store import SNAPSHOT_VERSION,
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
@@ -57,6 +59,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from aioloxone.testing import MiniserverHarness
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
     from homeassistant.config_entries import ConfigEntry
 
 pytestmark = pytest.mark.parametrize("load_registries", [False])
@@ -379,3 +382,99 @@ async def test_a_record_without_a_usable_legacy_id_reads_and_deletes_nothing(
     finish.data = {}
     final = dict(await finish.async_step_uninstall(None))
     assert final["type"] == "create_entry"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_finish_flow_waits_for_the_review_and_works_after_it_closes(  # noqa: PLR0913
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Q2 at the flow: an unread review aborts the finish; the same dialog proceeds once Submit closed it.
+
+    WP-CI.3 review M1: a ``LoxoneError`` between phase ``done`` and the
+    end-of-setup refresh could leave a working Finish button while the review
+    still stood (the adoption used to create that card itself). Whatever put
+    the card here, the flow itself now holds the removal back: opening it over
+    the open review aborts with ``review_open`` and removes nothing; after the
+    review's own fix flow closed (which is what offers the card for real), the
+    identical dialog shows its form and its submit removes the legacy entry.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    assert (DOMAIN, f"takeover_review_{entry.entry_id}") in ir.async_get(hass).issues  # unread
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+
+    # The crash window, in real state: the card the old adoption creator left
+    # while its review stood (the C.4 refresh never ran - a LoxoneError hit
+    # first), created exactly as a creator standing inside this entry would.
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id(ISSUE_KEY_FINISH, entry.entry_id),
+        config_entry_id=entry.entry_id,
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_KEY_FINISH,
+        translation_placeholders={"legacy_domain": LEGACY_DOMAIN},
+        data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
+    )
+    flow = await _open(client, ISSUE_KEY_FINISH, entry)
+    assert flow["type"] == "abort"
+    assert flow["reason"] == "review_open"
+    assert hass.config_entries.async_get_entry(LEGACY_ID) is not None  # the refusal removed nothing
+
+    await _close_review(hass, hass_client, entry)  # the real path: Submit closes and re-refreshes
+    flow = await _open(client, ISSUE_KEY_FINISH, entry)
+    assert flow["type"] == "form"
+    assert flow["step_id"] == "confirm"
+    final = dict(await process_repair_fix_flow(client, flow["flow_id"], {}))
+    assert final["type"] == "form"
+    assert final["step_id"] == "delete_snapshot"
+    assert hass.config_entries.async_get_entry(LEGACY_ID) is None  # the finish works after the review
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_FINISHED
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_finish_confirm_refuses_when_the_review_reopened_under_it(  # noqa: PLR0913
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    legacy_code: None,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """A review reopened while the finish dialog stood open aborts the submit: C.5 can do exactly that.
+
+    The scan regaining a stranded record recreates ``takeover_review`` over a
+    standing finish card (WP-C.5); the confirm step re-checks the gate the
+    same way it re-checks the phase and the legacy entry, and the rollback
+    anchor survives.
+    """
+    entry, _snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
+    await _close_review(hass, hass_client, entry)
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    flow = await _open(client, ISSUE_KEY_FINISH, entry)
+    assert flow["type"] == "form"
+
+    # the review's real creator stands the report up again while the dialog is open
+    _replace_review_issue(
+        hass,
+        cast("LoxoneConfigEntry", entry),
+        {
+            "findings": "x",
+            "dropped_options": "none",
+            "dropped_groups": "none",
+            "not_continued": "none",
+            "not_moved": "none",
+        },
+    )
+    final = dict(await process_repair_fix_flow(client, flow["flow_id"], {}))
+    assert final["type"] == "abort"
+    assert final["reason"] == "review_open"
+    assert hass.config_entries.async_get_entry(LEGACY_ID) is not None  # nothing was removed
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE

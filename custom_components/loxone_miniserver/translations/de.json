@@ -1051,6 +1051,7 @@
         "abort": {
           "legacy_not_found": "Der alte Loxone-Eintrag existiert nicht mehr; es bleibt nichts zu entfernen.",
           "not_available": "Diese Reparatur gilt nicht mehr: Die Übernahme wurde nicht fertig, oder sie ist schon abgeschlossen.",
+          "review_open": "Der Übernahme-Bericht ist noch offen. Lies ihn zuerst und lass ihn sich schließen: jetzt abzuschließen würde den alten Eintrag über einem ungelesenen Bericht entfernen.",
           "still_linked": "An dem alten Loxone-Eintrag hängt noch etwas, ihn zu entfernen würde das also auch löschen. Prüfe zuerst den Übernahme-Bericht."
         },
         "step": {

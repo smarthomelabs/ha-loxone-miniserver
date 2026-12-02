@@ -1263,21 +1263,24 @@ async def test_the_adopted_review_placeholder_is_fixable_with_the_entry_in_data(
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_the_adoption_finish_card_is_fixable_with_the_entry_in_data(
+async def test_the_adoption_leaves_the_finish_card_to_the_c4_refresh(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """WP-CI.3: the ``takeover_finish`` card the adoption opens is the fixable one.
+    """Q2 (WP-CI.3 review M1): the adoption opens **no** ``takeover_finish`` of its own.
 
-    Same contract as the review: the finish strings have no top-level
-    ``description`` and C.4's fix flow (removing the legacy entry) needs the
-    entry id in ``data``. C.4's end-of-setup refresh replaces this card with
-    its own copy (and retakes it while the review stands, ``test_adopt``
-    Q2 test); silencing just that refresh observes the adoption's creator in
-    the moment it owns the card.
+    The adoption writes its review immediately above, so the review always
+    stands here, and owner decision Q2 forbids a finish card while it does:
+    finishing removes the legacy entry, the rollback anchor, over an unread
+    report. The card belongs to C.4's end-of-setup refresh alone, which
+    gates it on the review (``test_adopt``/``test_finish`` show it appear
+    only after the review closes). Silencing just that refresh simulates
+    the ``LoxoneError`` window between phase ``done`` and the refresh:
+    before WP-CI.3 review M1 the adoption's own creator left a working
+    Finish button standing there; now there is nothing to press.
     """
 
     async def _silent_refresh(hass_arg: HomeAssistant, entry_arg: LoxoneConfigEntry) -> None:
@@ -1287,6 +1290,6 @@ async def test_the_adoption_finish_card_is_fixable_with_the_entry_in_data(
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
     await _load(hass, entry)
-    issue = ir.async_get(hass).issues[(DOMAIN, f"takeover_finish_{entry.entry_id}")]
-    assert issue.is_fixable
-    assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id}
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, f"takeover_review_{entry.entry_id}") in issues  # the unread report
+    assert (DOMAIN, f"takeover_finish_{entry.entry_id}") not in issues

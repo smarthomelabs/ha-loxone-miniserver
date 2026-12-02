@@ -9,6 +9,7 @@
         "abort": {
           "legacy_not_found": "Het oude Loxone-item bestaat niet meer; er valt niets meer te verwijderen.",
           "not_available": "Deze reparatie is niet meer van toepassing: de overname is niet voltooid, of ze is al afgerond.",
+          "review_open": "Het overname-rapport staat nog open. Lees het eerst en laat het sluiten: nu afronden zou het oude item verwijderen terwijl het rapport nog ongelezen is.",
           "still_linked": "Er hangt nog iets aan het oude Loxone-item, dus het verwijderen zou dat ook wissen. Bekijk eerst het overname-rapport."
         },
         "step": {
