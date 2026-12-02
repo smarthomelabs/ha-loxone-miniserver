@@ -100,11 +100,15 @@ decompose exactly:
 
 ## The fourth beta failure is not ours
 
-CI beta also failed `tests/takeover/test_dry_run.py::test_loopback_guard_refuses_everything_off_loopback`
-with `refused: [Errno 22] Invalid argument` — and so did **min and latest**
-(1 failed on each). A CI-runner socket environment issue; the test passes
-locally on all three rows including beta. Out of scope here; worth a separate
-look at how that test binds its loopback listener in CI.
+CI also failed `tests/takeover/test_dry_run.py::test_loopback_guard_refuses_everything_off_loopback`
+with `refused: [Errno 22] Invalid argument` on all three rows. That is not a runner issue:
+the probe sent a 1-byte IP_TTL cmsg that Linux rejects. WP-CI.2 fixed it on main (`0eb15f9`);
+this branch's base (`2bfa0e0`) predates that fix, and this package does not touch `tests/takeover/`.
+(Corrected by the integrator after the Opus review.)
+
+CI's beta row on main `0eb15f9` also failed `tests/registry/test_commands.py::test_an_unconfirmed_write_is_reported_not_raised`
+(`assert 0 == 1`). Not a 2026.12 change: the dispatcher target was a plain lambda, which HA runs in an
+executor thread, so the assert raced it. Fixed here by marking it `@callback`.
 
 ## Mechanism (tests only)
 
