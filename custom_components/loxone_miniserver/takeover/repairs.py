@@ -23,6 +23,11 @@ which lives on the Miniserver and is deleted there in Loxone Config (K-52).
 Sets ``data.takeover.phase = "finished"``; :mod:`.issues`' refresh then
 retires both cards.
 
+Both ``init`` and ``confirm`` abort with ``review_open`` while the takeover
+review still stands (owner decision Q2, enforced at the last moment: the
+adoption no longer creates the card and the scan can reopen the review over
+a standing one — WP-CI.3 review M1).
+
 **Rollback** (:class:`TakeoverRollbackFlow`, R8 §2.5, R6 §6.5): ``confirm``
 lists what goes back (the snapshot's entity and device counts) and refuses
 while the legacy entry or its code is missing — after the legacy entry is
@@ -46,6 +51,7 @@ from typing import TYPE_CHECKING, Any
 import probatio
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from custom_components.loxone_miniserver.repairs import IssueData, register_fix_flow
+from custom_components.loxone_miniserver.stale import takeover_review_open
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.helpers import selector
 
@@ -109,6 +115,12 @@ class TakeoverFinishFlow(_TakeoverFixFlow):
             return self.async_abort(reason="not_available")
         if legacy is None:
             return self.async_abort(reason="legacy_not_found")
+        if takeover_review_open(self.hass, entry):
+            # Owner decision Q2 at the last moment: the card is only offered
+            # once the review closes, and the scan can reopen the review over
+            # a standing card (WP-C.5) - an unread review must hold the
+            # finish back whatever left the card here (WP-CI.3 review M1).
+            return self.async_abort(reason="review_open")
         return self.async_show_form(
             step_id="confirm",
             data_schema=probatio.Schema({}),
@@ -123,6 +135,10 @@ class TakeoverFinishFlow(_TakeoverFixFlow):
             return self.async_abort(reason="not_available")
         if legacy is None:
             return self.async_abort(reason="legacy_not_found")
+        if takeover_review_open(self.hass, entry):
+            # The review reopened while this dialog stood open: do not
+            # remove the rollback anchor over an unread report (Q2).
+            return self.async_abort(reason="review_open")
         if _legacy_holds_records(self.hass, legacy.entry_id):
             # Refused records still live under the legacy entry: removing it
             # now would delete them (core ``_async_clean_up``). The issue's

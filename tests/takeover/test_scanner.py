@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import hashlib
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -57,6 +58,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
 from tests.takeover.customise import UUID_DIMMER1, YAML_ENTITY_ID
@@ -385,12 +387,12 @@ def test_refresh_token_call_records_its_field_names() -> None:
 
 def test_render_groups_names_and_caps_the_issue_body() -> None:
     """The body groups by kind, names every finding on its own line, and caps the list."""
-    prefix = f"component.{DOMAIN}.issues.takeover_review"
+    prefix = f"component.{DOMAIN}.common"
     catalog = {
-        f"{prefix}.kind.service": "Old calls",
-        f"{prefix}.advice.service": "replace them",
-        f"{prefix}.services.loxone_s0": "use the new action",
-        f"{prefix}.more": "and {count} more",
+        f"{prefix}.takeover_review_kind_service": "Old calls",
+        f"{prefix}.takeover_review_advice_service": "replace them",
+        f"{prefix}.takeover_review_services_loxone_s0": "use the new action",
+        f"{prefix}.takeover_review_more": "and {count} more",
     }
     findings = [
         Finding(FindingKind.SERVICE, FindingSource.AUTOMATION, f"a{i}", f"A{i}", "$.x", f"loxone.s{i}", None)
@@ -405,11 +407,11 @@ def test_render_groups_names_and_caps_the_issue_body() -> None:
 
 def test_owner_aliases_are_escaped_before_the_markdown_line() -> None:
     """An alias is owner text: brackets, stars and backticks may not break the link (review L6)."""
-    prefix = f"component.{DOMAIN}.issues.takeover_review"
+    prefix = f"component.{DOMAIN}.common"
     catalog = {
-        f"{prefix}.kind.service": "Old calls",
-        f"{prefix}.advice.service": "fix them",
-        f"{prefix}.services.loxone_x": "use the new action",
+        f"{prefix}.takeover_review_kind_service": "Old calls",
+        f"{prefix}.takeover_review_advice_service": "fix them",
+        f"{prefix}.takeover_review_services_loxone_x": "use the new action",
     }
     linked = Finding(
         FindingKind.SERVICE,
@@ -1377,3 +1379,238 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
     assert result["type"] == "create_entry"
     assert key not in ir.async_get(hass).issues
     assert not takeover_review_open(hass, cast("LoxoneConfigEntry", entry))  # the cleanup gate opens
+
+
+#: sha256 of the review surface the repairs frontend actually shows for a
+#: fixable issue - the list row ``title`` plus the fix-flow dialog body
+#: ``fix_flow.step.takeover_review.description``, both formatted with the
+#: issue's placeholders - per language, for the fixed scenario below (the
+#: takeover house plus ``AUTOMATION_YAML`` reloaded). Captured before
+#: WP-CI.3 moved the report texts out of the issue, re-captured after
+#: review-round-1 M2 put the four lists and the two promises into the body,
+#: and again after review-round-2 item 1 moved the old opening paragraph
+#: back: each re-capture proves nothing *else* about the surface moved.
+REVIEW_RENDER_SHA256 = {
+    "en": "0df2eb1e62dcddb019e11d888d2be9fcb7bbe80a8c9b1172d3cc949fb5dc5353",
+    "de": "999923e8cda1368f3130a3a90f7f0a51a1d6d92ed2c673e8cc71518d99658b92",
+}
+#: The ``kind`` header and ``advice`` line the render must contain: two of
+#: the moved report texts, verbatim per language.
+RENDER_SPOT_CHECKS = {
+    "en": (
+        "Automations and scripts still calling the old integration",
+        "Replace the call with the new action named on the line.",
+    ),
+    "de": (
+        "Automatisierungen und Skripte, die noch die alte Integration aufrufen",
+        "Ersetze den Aufruf durch die neue, in der Zeile genannte Aktion.",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("legacy_storage", "language"),
+    [
+        pytest.param("legacy_v5", "en", id="en"),
+        pytest.param("legacy_v5", "de", id="de"),
+    ],
+    indirect=["legacy_storage"],
+)
+async def test_the_review_surface_renders_the_pinned_digest_in_english_and_german(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+    language: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner's rendered review (title + fix-flow body, en and de) is pinned by digest (round 2 item 4).
+
+    WP-CI.3 moved the review's report texts (kind, advice, services, more,
+    group_area) from the issue into the ``common`` category because the
+    hassfest issues schema forbids extra keys there; the scan and the render
+    ride on them. This boots the takeover house with one legacy automation,
+    rebuilds the review like a reload does, and renders the surface the
+    repairs frontend shows for a fixable issue (``ha-config-repairs.ts:136``:
+    the list ``title`` and the fix-flow dialog's one step ``description``,
+    formatted with the issue's placeholders): the sha256 is the captured
+    one, in English and in German.
+    """
+    monkeypatch.setattr(hass.config, "language", language)
+    await _write_config_dir(config_house, AUTOMATION_YAML)
+    (config_house / "configuration.yaml").write_text("automation: !include automations.yaml\n", encoding="utf-8")
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    conf = await conf_util.async_hass_config_yaml(hass)
+    assert await async_setup_component(hass, "automation", conf)
+    await hass.async_block_till_done()
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+
+    issue = _review(hass, entry)
+    assert issue.is_fixable
+    placeholders = issue.translation_placeholders or {}
+    translations = await async_get_translations(hass, language, "issues", {DOMAIN})
+    prefix = f"component.{DOMAIN}.issues.takeover_review"
+    rendered = "\n".join(
+        text.format(**placeholders)
+        for text in (
+            translations[f"{prefix}.title"],
+            translations[f"{prefix}.fix_flow.step.takeover_review.description"],
+        )
+    )
+    digest = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
+    assert digest == REVIEW_RENDER_SHA256[language]
+    # spot checks in plain text: the moved kind header and advice line are
+    # really in the render (the sha256 alone would not name them)
+    kind_header, advice_line = RENDER_SPOT_CHECKS[language]
+    assert kind_header in rendered
+    assert advice_line in rendered
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_review_body_lists_every_list_and_says_what_is_removed_when(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """WP-CI.3 review M2: the fix-flow body shows everything the deleted description carried.
+
+    When the split removed the review's top-level ``description`` (hassfest
+    group ``fixable``), it took the only visible carrier of the four lists,
+    the "not retried automatically" promise, the legacy-compatibility warning
+    period and the promise that nothing else was removed. They were moved
+    into the fix-flow step - the body the frontend renders for a fixable
+    issue - and this renders that body in English and German exactly as the
+    dialog does (translation formatted with the live issue's placeholders)
+    and shows: every list's line with the filled value, both promises, and
+    no raw placeholder left over (the issue's five placeholders are exactly
+    the step's).
+    """
+    await _write_config_dir(config_house, AUTOMATION_YAML)
+    (config_house / "configuration.yaml").write_text("automation: !include automations.yaml\n", encoding="utf-8")
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    conf = await conf_util.async_hass_config_yaml(hass)
+    assert await async_setup_component(hass, "automation", conf)
+    await hass.async_block_till_done()
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+
+    issue = _review(hass, entry)
+    placeholders = issue.translation_placeholders or {}
+    assert set(placeholders) >= {
+        "findings",
+        "dropped_options",
+        "dropped_groups",
+        "not_continued",
+        "not_moved",
+    }
+    prefix = f"component.{DOMAIN}.issues.takeover_review.fix_flow.step.takeover_review.description"
+    for language, opening, list_lines, promises in (
+        (
+            "en",
+            "This entry took over your previous Loxone configuration; every moved entity kept its entity id,"
+            " and its history continues unless it is listed below",
+            (
+                "- Options the takeover did not carry over (they are replaced or retired): ",
+                "- Records the new integration does not continue (they were kept, not deleted;",
+                "- Records the takeover could not move - these are not retried automatically:",
+                "- The automatic groups the takeover dropped (it creates none: the Loxone room is the device's area;",
+            ),
+            (
+                "While this entry's legacy compatibility option is on, the old service names keep answering",
+                "Nothing outside these lists was removed.",
+            ),
+        ),
+        (
+            "de",
+            "Dieser Eintrag hat deine bisherige Loxone-Konfiguration übernommen;"
+            " jede verschobene Entität behielt ihre Entitäts-ID",
+            (
+                "- Optionen, die die Übernahme nicht übernahm (sie sind ersetzt oder entfallen): ",
+                "- Datensätze, die die neue Integration nicht fortführt (sie wurden behalten,",
+                "- Datensätze, die die Übernahme nicht verschieben konnte - für diese gibt es",
+                "- Die automatischen Gruppen, die die Übernahme auflöste (sie legt keine an:",
+            ),
+            (
+                "Während die Option zur Kompatibilität mit der alten Integration dieses Eintrags an ist",
+                "Außerhalb dieser Listen wurde nichts entfernt.",
+            ),
+        ),
+    ):
+        translations = await async_get_translations(hass, language, "issues", {DOMAIN})
+        body = translations[prefix].format(**placeholders)
+        assert opening in body  # the old opening paragraph, back before the lists (round 2 item 1)
+        assert body.index(opening) < body.index(list_lines[0])
+        for line in list_lines:
+            assert line in body
+        for value in (
+            placeholders["dropped_options"],
+            placeholders["dropped_groups"],
+            placeholders["not_continued"],
+            placeholders["not_moved"],
+        ):
+            assert value in body  # filled, not a raw {placeholder}
+        assert "{" not in body
+        for promise in promises:
+            assert promise in body
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_finish_card_appears_when_the_scan_closes_the_review_itself(  # noqa: PLR0913
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """Q2 lifts the moment the scheduled rebuild closes the review, not at the next setup (round 2 item 2).
+
+    The fix flow runs C.4's refresh when its Submit closes the review, so
+    the finish card appears there; a close the reload-triggered scan does on
+    its own (the last finding fixed, the notices accepted earlier) closed
+    the review silently, and the owner had to reload the entry before
+    ``takeover_finish`` appeared. The whole real journey: accept the
+    notices (card offered), a new stale automation reopens the review and a
+    reload stands the card down again (Q2), then fixing the automation in
+    its file and reloading offers the finish **without another reload**.
+    """
+    await _write_config_dir(config_house, QUIET_AUTOMATION_YAML)
+    (config_house / "configuration.yaml").write_text("automation: !include automations.yaml\n", encoding="utf-8")
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    conf = await conf_util.async_hass_config_yaml(hass)
+    assert await async_setup_component(hass, "automation", conf)
+    await hass.async_block_till_done()
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    finish = (DOMAIN, f"takeover_finish_{entry.entry_id}")
+
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert result["type"] == "form"
+    assert (await process_repair_fix_flow(client, result["flow_id"], {}))["type"] == "create_entry"
+    assert key not in ir.async_get(hass).issues  # notices accepted: the review closed
+    assert finish in ir.async_get(hass).issues  # the Submit's own refresh offered the finish
+
+    # a stale automation reopens the review; the entry reload's refresh then
+    # stands the card down again - no finish over an unread report (Q2)
+    (config_house / "automations.yaml").write_text(AUTOMATION_YAML, encoding="utf-8")
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert key in ir.async_get(hass).issues
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert key in ir.async_get(hass).issues  # still open: the finding stands
+    assert finish not in ir.async_get(hass).issues
+
+    # fix it in its file: the reload-triggered rebuild closes the review by
+    # itself (no findings, notices accepted long ago) and must run C.4's
+    # refresh right there
+    (config_house / "automations.yaml").write_text(QUIET_AUTOMATION_YAML, encoding="utf-8")
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert key not in ir.async_get(hass).issues
+    assert finish in ir.async_get(hass).issues  # without another reload

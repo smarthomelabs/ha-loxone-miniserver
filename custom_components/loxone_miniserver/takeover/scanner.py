@@ -438,7 +438,7 @@ async def async_render_dropped_groups(hass: HomeAssistant, entry: LoxoneConfigEn
     themselves.
     """
     scan = await async_scan(hass)
-    translations = await _async_issue_translations(hass)
+    translations = await _async_report_texts(hass)
     return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or NONE_TEXT
 
 
@@ -785,16 +785,22 @@ def _issue_id(entry_id: str) -> str:
     return f"{ISSUE_KEY_REVIEW}_{entry_id}"
 
 
-async def _async_issue_translations(hass: HomeAssistant) -> Mapping[str, str]:
-    """Return this language's ``issues`` translations for the domain.
+async def _async_report_texts(hass: HomeAssistant) -> Mapping[str, str]:
+    """Return this language's ``common`` translations for the domain.
 
-    Only this integration's own ``issues`` category is needed; the fetch is
-    bounded to the domain so it never pulls the full component catalog. A
-    failure to load is never fatal: an empty catalog falls back to the keys.
+    The review's report pieces (kind headers, advice lines, the service
+    replacement table, ``more`` and ``group_area``) are runtime texts, not
+    issue fields: the hassfest issues schema allows only ``title``,
+    ``short_title`` and one of ``description``/``fix_flow`` under an issue
+    (WP-CI.3), so they live in ``common`` — the category core itself reads at
+    runtime (``media_source/models.py``). Only this integration's own
+    category is needed; the fetch is bounded to the domain so it never pulls
+    the full component catalog. A failure to load is never fatal: an empty
+    catalog falls back to the keys.
     """
     if not async_translations_loaded(hass, {DOMAIN}):
-        await async_get_translations(hass, hass.config.language, "issues", {DOMAIN})
-    return async_get_cached_translations(hass, hass.config.language, "issues", DOMAIN)
+        await async_get_translations(hass, hass.config.language, "common", {DOMAIN})
+    return async_get_cached_translations(hass, hass.config.language, "common", DOMAIN)
 
 
 async def async_setup_scanner(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -865,9 +871,29 @@ def async_schedule_review(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None
     """
     entry.async_create_task(
         hass,
-        _async_apply_review(hass, entry),
+        _async_apply_review_and_offer_finish(hass, entry),
         name=f"{DOMAIN} takeover review {entry.entry_id}",
     )
+
+
+async def _async_apply_review_and_offer_finish(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Rebuild the review, and let C.4 offer the finish when this pass closed it.
+
+    Deleting ``takeover_review`` is what lifts owner decision Q2, and the
+    fix flow runs C.4's refresh when its Submit closes the review - but a
+    close this task does on its own (the last finding fixed, the notices
+    accepted long ago) left the finish card waiting for the next setup
+    (WP-CI.3 review round 2, item 2). Same check as ``_review``: no open
+    items and no issue means this pass just closed it.
+    """
+    open_items, _ = await _async_apply_review(hass, entry)
+    if open_items or ir.async_get(hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id)) is not None:
+        return
+    # Local import: ``issues`` pulls ``stale``, which pulls this package back
+    # in - the ring is broken here, as in ``TakeoverReviewFlow._review``.
+    from .issues import async_refresh_takeover_issues  # noqa: PLC0415 - scanner <-> issues ring
+
+    await async_refresh_takeover_issues(hass, entry)
 
 
 async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
@@ -880,7 +906,7 @@ async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     number where the list belongs.
     """
     scan = await async_scan(hass)
-    translations = await _async_issue_translations(hass)
+    translations = await _async_report_texts(hass)
     return _render_findings(_open_findings(scan, entry), translations) or NONE_TEXT
 
 
@@ -990,7 +1016,7 @@ async def _async_apply_review(
     accepted = accept_not_continued or record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
     scan = await async_scan(hass)
     open_items = _open_findings(scan, entry)
-    translations = await _async_issue_translations(hass)
+    translations = await _async_report_texts(hass)
     dropped_groups = _dropped_group_lines(hass, scan, entry, translations)
     not_moved = _live_not_moved_lines(hass, record)
     not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
@@ -1096,8 +1122,13 @@ def _source_file(finding: Finding) -> str:
 
 
 def _t(translations: Mapping[str, str], key: str) -> str:
-    """One short explanation of the review, with the key itself as the safety net."""
-    return translations.get(f"component.{DOMAIN}.issues.{ISSUE_KEY_REVIEW}.{key}", key)
+    """One short explanation of the review, with the key itself as the safety net.
+
+    The report pieces are flat ``common`` slugs (WP-CI.3): the dotted report
+    key becomes one slug, so ``kind.service`` reads
+    ``takeover_review_kind_service``.
+    """
+    return translations.get(f"component.{DOMAIN}.common.takeover_review_{key.replace('.', '_')}", key)
 
 
 # ---------------------------------------------------------------------- fix flow

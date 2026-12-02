@@ -1,4 +1,35 @@
 {
+  "common": {
+    "takeover_review_advice_data_key": "De compatibiliteitsbrug speelt precies de gedocumenteerde sleutels plus entry_id na; een sleutel buiten die komt nooit aan - laat het lezen vallen of bouw de trigger om.",
+    "takeover_review_advice_device_automation": "Kies het apparaat opnieuw in de automatiseringseditor; de nieuwe apparaten dragen dezelfde aansturingen, ruimtes en namen.",
+    "takeover_review_advice_event_fire": "De oude integratie luisterde naar deze opdracht-events; roep in plaats daarvan direct loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
+    "takeover_review_advice_event_trigger": "Hier staan twee soorten: loxone_event en loxone_nfc_auth worden door de overname alleen nagespeeld zolang de optie terugwaartse compatibiliteit van het item aan staat, en alleen met de gedocumenteerde inhoud - stap over naar de nieuwe event-entiteiten of toestands-triggers. loxone_send en loxone_send_secured zijn inkomende opdrachten die je zelf verzond, geen toestand die de overname naspelt - roep in plaats daarvan loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
+    "takeover_review_advice_group": "De nieuwe integratie maakt geen automatische groepen: de Loxone-ruimte is het gebied van het apparaat, en een gebied of een groep die je zelf maakt vervangt de opgeslagen weergave.",
+    "takeover_review_advice_select_option": "De zonautomatisering-keuzelijst gebruikt nu de optiewaarden off, auto en shade.",
+    "takeover_review_advice_service": "Vervang de aanroep door de nieuwe actie die op de regel staat genoemd.",
+    "takeover_review_advice_template": "integration_entities('loxone') antwoordt na de overname met niets - noem de nieuwe integratie, en lees het eigen domein van de entiteit in plaats van het platformattribuut.",
+    "takeover_review_advice_yaml_sensor": "Verwijder het blok platform: loxone uit configuration.yaml en verwijder de achtergebleven entiteit zodra haar geschiedenis niet langer nodig is.",
+    "takeover_review_group_area": "{group} (gebied: {area})",
+    "takeover_review_kind_data_key": "Triggers die eventgegevenssleutels lezen die de overname niet naspelt",
+    "takeover_review_kind_device_automation": "Apparaatautomatiseringen op de oude Loxone-apparaten",
+    "takeover_review_kind_event_fire": "Events verzonden voor de oude integratie",
+    "takeover_review_kind_event_trigger": "Triggers op de oude loxone-events",
+    "takeover_review_kind_group": "De oude automatische groepen",
+    "takeover_review_kind_select_option": "Zonautomatisering-keuzelijsten met de oude optiewaarden",
+    "takeover_review_kind_service": "Automatiseringen en scripts die nog de oude integratie aanroepen",
+    "takeover_review_kind_template": "Templates die feiten van de oude integratie lezen",
+    "takeover_review_kind_yaml_sensor": "In configuration.yaml geconfigureerde entiteiten voor de oude integratie",
+    "takeover_review_more": "en {count} meer",
+    "takeover_review_services_loxone_disable_sun_automation": "gebruik loxone_miniserver.disable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_enable_sun_automation": "gebruik loxone_miniserver.enable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_event_secured_websocket_command": "vervang door loxone_miniserver.send_secured_command; de code wordt nooit gelogd",
+    "takeover_review_services_loxone_event_websocket_command": "vervang door loxone_miniserver.send_command",
+    "takeover_review_services_loxone_quick_shade": "gebruik loxone_miniserver.quick_shade, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_refresh_token": "niets meer om aan te roepen: de nieuwe sessie ververst haar eigen token, en de compatibiliteitsalias antwoordt alleen",
+    "takeover_review_services_loxone_reload": "roep homeassistant.reload_config_entry aan, of de knop Herladen op de integratiepagina",
+    "takeover_review_services_loxone_sync_areas": "ruimtes worden automatisch gebieden; de opties van het item zeggen of ze aangemaakt moeten worden",
+    "takeover_review_services_other": "deze oude service heeft geen equivalent in het nieuwe domein; doe de stap opnieuw met de nieuwe acties of entiteiten"
+  },
   "config": {
     "abort": {
       "already_configured": "Deze Miniserver is al geconfigureerd.",
@@ -155,6 +186,7 @@
       },
       "entry_type": "Waardekoppeling",
       "initiate_flow": {
+        "reconfigure": "Waardekoppeling opnieuw configureren",
         "user": "Waardekoppeling toevoegen"
       },
       "step": {
@@ -1015,11 +1047,11 @@
       "title": "Een ander Miniserver-item bezit al een overgenomen entiteit"
     },
     "takeover_finish": {
-      "description": "De overname is voltooid en niets is nog aan het oude Loxone-item gekoppeld. Kies Repareren bij deze reparatie om dat item uit Home Assistant te verwijderen en de overname als voltooid te markeren; daarna kun je de oude Loxone-integratie verwijderen.\n\nHet sessietoken van de oude integratie bestaat nog op de Miniserver: deze integratie heeft het nooit gekopieerd en kan het niet verwijderen. In Loxone Config worden opgeslagen visualisatietokens vermeld en verwijderd.",
       "fix_flow": {
         "abort": {
           "legacy_not_found": "Het oude Loxone-item bestaat niet meer; er valt niets meer te verwijderen.",
           "not_available": "Deze reparatie is niet meer van toepassing: de overname is niet voltooid, of ze is al afgerond.",
+          "review_open": "Het overname-rapport staat nog open. Lees het eerst en laat het sluiten: nu afronden zou het oude item verwijderen terwijl het rapport nog ongelezen is.",
           "still_linked": "Er hangt nog iets aan het oude Loxone-item, dus het verwijderen zou dat ook wissen. Bekijk eerst het overname-rapport."
         },
         "step": {
@@ -1046,57 +1078,20 @@
       "title": "De overname is klaar: rond haar af door het oude item te verwijderen"
     },
     "takeover_review": {
-      "advice": {
-        "data_key": "De compatibiliteitsbrug speelt precies de gedocumenteerde sleutels plus entry_id na; een sleutel buiten die komt nooit aan - laat het lezen vallen of bouw de trigger om.",
-        "device_automation": "Kies het apparaat opnieuw in de automatiseringseditor; de nieuwe apparaten dragen dezelfde aansturingen, ruimtes en namen.",
-        "event_fire": "De oude integratie luisterde naar deze opdracht-events; roep in plaats daarvan direct loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
-        "event_trigger": "Hier staan twee soorten: loxone_event en loxone_nfc_auth worden door de overname alleen nagespeeld zolang de optie terugwaartse compatibiliteit van het item aan staat, en alleen met de gedocumenteerde inhoud - stap over naar de nieuwe event-entiteiten of toestands-triggers. loxone_send en loxone_send_secured zijn inkomende opdrachten die je zelf verzond, geen toestand die de overname naspelt - roep in plaats daarvan loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
-        "group": "De nieuwe integratie maakt geen automatische groepen: de Loxone-ruimte is het gebied van het apparaat, en een gebied of een groep die je zelf maakt vervangt de opgeslagen weergave.",
-        "select_option": "De zonautomatisering-keuzelijst gebruikt nu de optiewaarden off, auto en shade.",
-        "service": "Vervang de aanroep door de nieuwe actie die op de regel staat genoemd.",
-        "template": "integration_entities('loxone') antwoordt na de overname met niets - noem de nieuwe integratie, en lees het eigen domein van de entiteit in plaats van het platformattribuut.",
-        "yaml_sensor": "Verwijder het blok platform: loxone uit configuration.yaml en verwijder de achtergebleven entiteit zodra haar geschiedenis niet langer nodig is."
-      },
-      "description": "Dit item heeft je vorige Loxone-configuratie overgenomen; elke verplaatste entiteit behield haar entiteit-id, en haar geschiedenis gaat door tenzij ze hieronder staat vermeld als van type veranderd of achtergebleven. Wat er nog te doen is, opnieuw opgebouwd telkens als de automatiseringen of scripts herladen worden:\n\n{findings}\n\n- Opties die de overname niet heeft overgenomen (ze zijn vervangen of uitgefaseerd): {dropped_options}.\n- Records die de nieuwe integratie niet voortzet (ze zijn behouden, niet verwijderd; de reden van elk wordt vermeld): {not_continued}.\n- Records die de overname niet kon verplaatsen - deze worden niet automatisch opnieuw geprobeerd: ze blijven aan het oude Loxone-item gekoppeld, en als je dat item verwijdert, worden ze mee verwijderd, terwijl de aansturing zelf bediend blijft door een nieuw record van de nieuwe integratie - of nieuwe records die ze moest verwijderen zodat de overgenomen verder konden (wat je verliest is alleen het duplicaat, nooit de geschiedenis): {not_moved}.\n- De automatische groepen die de overname liet vallen (ze maakt er geen: de Loxone-ruimte is het gebied van het apparaat; het gebied wordt genoemd als alle lid-apparaten van een groep één delen): {dropped_groups}.\n\nKies Verzenden als je dit hebt gelezen: het accepteert de \"niet voortgezette\" records en de weggevallen groepen zolang de scanlijst hierboven leeg is, en dit rapport sluit zichzelf zodra elke lijst erop leeg loopt. Terwijl de optie terugwaartse compatibiliteit van dit item aan staat, blijven de oude servicenamen antwoorden en worden de oude loxone-events nagespeeld; de integratie zet ze nooit zelf uit: één Home Assistant-minorversie na deze overname vraagt een melding onder Reparaties je om ze te hernoemen, en pas een latere integratieversie verwijdert ze. Werk de lijsten hierboven af zolang die waarschuwingsperiode je nog dekt. Buiten deze lijsten is er niets verwijderd.",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Dit item bestaat niet meer, er is dus niets meer te controleren."
         },
         "step": {
           "takeover_review": {
-            "description": "Herstel de punten in de automatiserings- en scripteditors en kies dan Verzenden: de lijst wordt opgebouwd uit je huidige automatiseringen en scripts, Verzenden accepteert de \"niet voortgezette\" records en de weggevallen groepen zolang de scanlijst leeg is, en dit rapport sluit als elke lijst erop leeg loopt. Punten die nog op de scanlijst staan worden alleen door de scan beslist: herstel ze en kies opnieuw Verzenden.\n\n{findings}",
+            "description": "Herstel de punten in de automatiserings- en scripteditors en kies dan Verzenden: de lijst wordt opgebouwd uit je huidige automatiseringen en scripts, Verzenden accepteert de \"niet voortgezette\" records en de weggevallen groepen zolang de scanlijst leeg is, en dit rapport sluit als elke lijst erop leeg loopt. Punten die nog op de scanlijst staan worden alleen door de scan beslist: herstel ze en kies opnieuw Verzenden.\n\nDit item heeft je vorige Loxone-configuratie overgenomen; elke verplaatste entiteit behield haar entiteit-id, en haar geschiedenis gaat door tenzij ze hieronder staat vermeld als van type veranderd of achtergebleven. Wat er nog te doen is, opnieuw opgebouwd telkens als de automatiseringen of scripts herladen worden:\n\n{findings}\n\n- Opties die de overname niet heeft overgenomen (ze zijn vervangen of uitgefaseerd): {dropped_options}.\n- Records die de nieuwe integratie niet voortzet (ze zijn behouden, niet verwijderd; de reden van elk wordt vermeld): {not_continued}.\n- Records die de overname niet kon verplaatsen - deze worden niet automatisch opnieuw geprobeerd: ze blijven aan het oude Loxone-item gekoppeld, en als je dat item verwijdert, worden ze mee verwijderd, terwijl de aansturing zelf bediend blijft door een nieuw record van de nieuwe integratie - of nieuwe records die ze moest verwijderen zodat de overgenomen verder konden (wat je verliest is alleen het duplicaat, nooit de geschiedenis): {not_moved}.\n- De automatische groepen die de overname liet vallen (ze maakt er geen: de Loxone-ruimte is het gebied van het apparaat; het gebied wordt genoemd als alle lid-apparaten van een groep één delen): {dropped_groups}.\n\nTerwijl de optie terugwaartse compatibiliteit van dit item aan staat, blijven de oude servicenamen antwoorden en worden de oude loxone-events nagespeeld; de integratie zet ze nooit zelf uit: één Home Assistant-minorversie na deze overname vraagt een melding onder Reparaties je om ze te hernoemen, en pas een latere integratieversie verwijdert ze. Werk de lijsten hierboven af zolang die waarschuwingsperiode je nog dekt. Buiten deze lijsten is er niets verwijderd.",
             "title": "De overnamecontrole opnieuw uitvoeren"
           }
         }
       },
-      "group_area": "{group} (gebied: {area})",
-      "kind": {
-        "data_key": "Triggers die eventgegevenssleutels lezen die de overname niet naspelt",
-        "device_automation": "Apparaatautomatiseringen op de oude Loxone-apparaten",
-        "event_fire": "Events verzonden voor de oude integratie",
-        "event_trigger": "Triggers op de oude loxone-events",
-        "group": "De oude automatische groepen",
-        "select_option": "Zonautomatisering-keuzelijsten met de oude optiewaarden",
-        "service": "Automatiseringen en scripts die nog de oude integratie aanroepen",
-        "template": "Templates die feiten van de oude integratie lezen",
-        "yaml_sensor": "In configuration.yaml geconfigureerde entiteiten voor de oude integratie"
-      },
-      "more": "en {count} meer",
-      "services": {
-        "loxone_disable_sun_automation": "gebruik loxone_miniserver.disable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
-        "loxone_enable_sun_automation": "gebruik loxone_miniserver.enable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
-        "loxone_event_secured_websocket_command": "vervang door loxone_miniserver.send_secured_command; de code wordt nooit gelogd",
-        "loxone_event_websocket_command": "vervang door loxone_miniserver.send_command",
-        "loxone_quick_shade": "gebruik loxone_miniserver.quick_shade, of de zonautomatisering-keuzelijst-entiteit",
-        "loxone_refresh_token": "niets meer om aan te roepen: de nieuwe sessie ververst haar eigen token, en de compatibiliteitsalias antwoordt alleen",
-        "loxone_reload": "roep homeassistant.reload_config_entry aan, of de knop Herladen op de integratiepagina",
-        "loxone_sync_areas": "ruimtes worden automatisch gebieden; de opties van het item zeggen of ze aangemaakt moeten worden",
-        "other": "deze oude service heeft geen equivalent in het nieuwe domein; doe de stap opnieuw met de nieuwe acties of entiteiten"
-      },
       "title": "De overgenomen Loxone-configuratie controleren"
     },
     "takeover_rollback": {
-      "description": "De overname van je vorige Loxone-configuratie is voltooid. Zolang het oude {legacy_domain}-item nog bestaat, kun je de overname volledig ongedaan maken: elke entiteit en elk apparaat gaat met de IDs en instellingen van tevoren terug onder dat item, het eigen item van de overname wordt verwijderd – een overname die samengevoegd werd in een item dat je zelf aangemaakt hebt, behoudt dat item – en de oude integratie bedient je Miniserver weer precies zoals voor de overname. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug, niet aan. De snapshot van vóór de overname bepaalt wat er teruggaat. Kies Repareren bij deze reparatie om de aantallen te zien en te bevestigen; alles wat je sinds de overname in de nieuwe integratie veranderde, gaat verloren. Is Home Assistant opnieuw opgestart tijdens een lopend terugdraaien, dan kan deze kaart weg zijn en beide items uitgeschakeld: schakel dit item opnieuw in, nooit het oude – het terugdraaien wordt dan afgemaakt, of het item keert terug naar deze overgenomen status en deze kaart komt terug. Is het oude item eenmaal verwijderd, dan is er geen terugdraaien meer – dan is alleen een Home Assistant-backup de weg terug.",
       "fix_flow": {
         "abort": {
           "legacy_code_missing": "De oude Loxone-integratie is niet meer geïnstalleerd, dus een terugdraaien zou de verplaatste entiteiten achterlaten zonder iets dat ze bedient. Installeer hem eerst opnieuw, of verwijder het oude item en rond in plaats daarvan de overname af.",
@@ -1107,7 +1102,7 @@
         },
         "step": {
           "confirm": {
-            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automatiseringen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is.",
+            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automatiseringen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is. Is Home Assistant opnieuw opgestart tijdens een lopend terugdraaien, dan kan deze kaart weg zijn en beide items uitgeschakeld: schakel dit item opnieuw in, nooit het oude – het terugdraaien wordt dan afgemaakt, of het item keert terug naar deze overgenomen status en deze kaart komt terug.",
             "title": "De overname terugdraaien"
           }
         }
@@ -1119,7 +1114,6 @@
       "title": "Het compatibiliteitsvenster van de oude Loxone-integratie is verstreken"
     },
     "weak_password": {
-      "description": "De Miniserver markeerde het wachtwoord waarmee deze integratie zich aanmeldt als onveilig (`unsecurePass` in de tokendata).\n\nKies **Verzenden** om opnieuw aan te melden: stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config en voer het daarna in in het aanmeldformulier.\n\nItem: `{entry_id}`",
       "fix_flow": {
         "abort": {
           "entry_not_found": "Dit item bestaat niet meer, je hoeft dus niet opnieuw aan te melden.",

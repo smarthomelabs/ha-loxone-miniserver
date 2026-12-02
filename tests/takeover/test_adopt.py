@@ -20,6 +20,7 @@ import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT, DOMAIN
 from custom_components.loxone_miniserver.devices import area_store_key
+from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
@@ -32,7 +33,8 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_PENDING,
 )
-from custom_components.loxone_miniserver.takeover.adopt import async_finish_after_platforms
+from custom_components.loxone_miniserver.takeover import issues as takeover_issues
+from custom_components.loxone_miniserver.takeover.adopt import _replace_review_issue, async_finish_after_platforms
 from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.takeover.store import (
     SNAPSHOT_VERSION,
@@ -79,6 +81,8 @@ from tests.takeover.test_steps import configure, flush_registry_cleanup, retarge
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
+
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
 pytestmark = pytest.mark.parametrize("load_registries", [False])
 
@@ -1212,16 +1216,82 @@ async def test_refused_records_stay_across_a_second_boot(
     assert (DOMAIN, f"takeover_finish_{entry.entry_id}") not in ir.async_get(hass).issues
 
 
-def test_the_review_text_says_refusals_are_not_retried() -> None:
+def test_the_review_never_promises_a_retry_of_refusals() -> None:
     """Finding 4 (WP-C.3 review r2) text half: the review promises nothing that never runs.
 
     The old text said "keep that entry until this list is empty", implying a
-    retry that never happens (the adoption stops at phase ``done``); it now
-    says the records are not retried and that removing the legacy entry
-    removes them while the fresh record keeps serving the control.
+    retry that never happens (the adoption stops at phase ``done``). WP-CI.3
+    deleted the whole dead top-level ``description`` it sat in (the review is
+    fixable and the repairs frontend renders only the fix-flow step body,
+    ``ha-config-repairs.ts:136``); review round 1 M2 moved the true half
+    ("these are not retried automatically") into that body. So the review
+    now owes both halves at once: the promise that never runs must not
+    appear in any text that ships, and the body must state plainly that the
+    stranded records are not retried (WP-CI.3 review L2).
     """
-    description = json.loads(
-        (Path(__file__).resolve().parents[2] / "strings/en/takeover.json").read_text(encoding="utf-8")
-    )["issues"]["takeover_review"]["description"]
-    assert "not retried automatically" in description
-    assert "keep that entry until this list is empty" not in description
+    issue = json.loads((Path(__file__).resolve().parents[2] / "strings/en/takeover.json").read_text(encoding="utf-8"))[
+        "issues"
+    ]["takeover_review"]
+    assert "keep that entry until this list is empty" not in json.dumps(issue)
+    assert "description" not in issue  # the dead body is gone (WP-CI.3)
+    step = issue["fix_flow"]["step"]["takeover_review"]["description"]
+    assert "these are not retried automatically" in step  # the true half (review L2)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_adopted_review_placeholder_is_fixable_with_the_entry_in_data(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """WP-CI.3: the review C.3 (re)creates is the fixable one the strings describe.
+
+    ``takeover_review`` has no top-level ``description`` (hassfest group
+    ``fixable``: the fix-flow step is the body), so an issue created
+    ``is_fixable=False`` would show the owner a title and nothing else, and
+    its fix flow would never be reachable - the flow also reads the entry
+    from ``data``, which the old creator left empty.
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+    placeholders = {"findings": "x", "dropped_options": "none", "dropped_groups": "none"}
+    _replace_review_issue(hass, cast("LoxoneConfigEntry", entry), dict(placeholders))
+    issue = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+    assert issue.is_fixable
+    assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id}
+    assert issue.translation_placeholders == placeholders
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_adoption_leaves_the_finish_card_to_the_c4_refresh(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Q2 (WP-CI.3 review M1): the adoption opens **no** ``takeover_finish`` of its own.
+
+    The adoption writes its review immediately above, so the review always
+    stands here, and owner decision Q2 forbids a finish card while it does:
+    finishing removes the legacy entry, the rollback anchor, over an unread
+    report. The card belongs to C.4's end-of-setup refresh alone, which
+    gates it on the review (``test_adopt``/``test_finish`` show it appear
+    only after the review closes). Silencing just that refresh simulates
+    the ``LoxoneError`` window between phase ``done`` and the refresh:
+    before WP-CI.3 review M1 the adoption's own creator left a working
+    Finish button standing there; now there is nothing to press.
+    """
+
+    async def _silent_refresh(hass_arg: HomeAssistant, entry_arg: LoxoneConfigEntry) -> None:
+        return None
+
+    monkeypatch.setattr(takeover_issues, "async_refresh_takeover_issues", _silent_refresh)
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, f"takeover_review_{entry.entry_id}") in issues  # the unread report
+    assert (DOMAIN, f"takeover_finish_{entry.entry_id}") not in issues

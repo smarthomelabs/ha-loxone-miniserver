@@ -1095,18 +1095,27 @@ def test_the_rollback_abort_sends_the_owner_to_this_entry_not_the_old_one() -> N
 
 
 def test_the_rollback_card_itself_carries_the_restart_recovery() -> None:
-    """M1: the fix-flow abort never reaches an owner whose rollback died in a restart - only the card does.
+    """M1: the restart recovery must sit in the text read before the rollback runs.
 
-    The rollback repair is non-persistent and a disabled entry never sets up,
-    so after the restart its fix flow (and every abort in it) is gone. The
-    description of the card - the text read before starting the rollback - is
-    the one place inside Home Assistant that can carry the recovery
-    (WP-C.4b review r1, finding M1; pinned straight from the source fragment).
+    An owner whose rollback died in a restart reaches the flow's aborts
+    never; the body they read before choosing Submit carries the recovery
+    (WP-C.4b review r1, finding M1). WP-CI.3 removed the issue's top-level
+    ``description`` - the hassfest issues schema excludes it beside
+    ``fix_flow``, and the repairs frontend shows the fix-flow step body for
+    a fixable issue anyway - and that whole sentence moved verbatim into the
+    confirm step's ``description``, the text of that body in every language.
+    Pinned straight from the source fragment, one exact fragment per language.
     """
-    description = json.loads((REPO_STRINGS / "c4_finish.json").read_text())["issues"]["takeover_rollback"][
-        "description"
-    ]
-    assert "enable this entry again, never the old one" in description
+    tree = json.loads((REPO_STRINGS / "c4_finish.json").read_text())
+    confirm = tree["issues"]["takeover_rollback"]["fix_flow"]["step"]["confirm"]["description"]
+    assert "enable this entry again, never the old one" in confirm
+    for lang, needle in (
+        ("de", "aktiviere diesen Eintrag erneut"),
+        ("nl", "schakel dit item opnieuw in"),
+        ("cs", "povolte znovu tuto položku"),
+    ):
+        other = json.loads((REPO_STRINGS.parent / lang / "c4_finish.json").read_text())
+        assert needle in other["issues"]["takeover_rollback"]["fix_flow"]["step"]["confirm"]["description"]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)

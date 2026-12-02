@@ -7,7 +7,8 @@
       },
       "entry_type": "Value link",
       "initiate_flow": {
-        "user": "Add a value link"
+        "user": "Add a value link",
+        "reconfigure": "Reconfigure value link"
       },
       "step": {
         "target": {

@@ -7,7 +7,8 @@
       },
       "entry_type": "Werteverknüpfung",
       "initiate_flow": {
-        "user": "Werteverknüpfung hinzufügen"
+        "user": "Werteverknüpfung hinzufügen",
+        "reconfigure": "Werteverknüpfung neu konfigurieren"
       },
       "step": {
         "target": {

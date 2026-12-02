@@ -7,7 +7,8 @@
       },
       "entry_type": "Propojení hodnot",
       "initiate_flow": {
-        "user": "Přidat propojení hodnot"
+        "user": "Přidat propojení hodnot",
+        "reconfigure": "Přenastavit propojení hodnot"
       },
       "step": {
         "target": {

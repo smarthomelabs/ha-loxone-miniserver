@@ -1263,6 +1263,52 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The shipped `issues` translations now satisfy hassfest (WP-CI.3, CI
+  hassfest runs on `wp/CI.3-issues-schema`). Two rules were violated in all
+  four languages. First, the takeover review kept its report pieces (the
+  finding-kind headers, per-finding advice, the service replacement table,
+  "and N more" and the group-area line) as free-form keys under
+  `issues.takeover_review`, which the issues schema rejects; they moved
+  verbatim, leaf for leaf, into the `common` category as flat
+  `takeover_review_*` slugs — the category Home Assistant itself reads at
+  runtime (`media_source/models.py`) — and the scanner reads them there.
+  Second, `takeover_finish`, `takeover_review`, `takeover_rollback` and
+  `weak_password` carried both a top-level `description` and a `fix_flow`,
+  which the schema excludes (group `fixable`); for a fixable issue the
+  frontend shows the fix-flow step body, not that `description`. The
+  review's step body now carries everything its dead description carried,
+  verbatim (owner approved, WP-CI.3 review M2; the opening paragraph about
+  kept entity ids and continuing history followed in review round 2): it
+  opens as the description did, and besides the scan list it shows the
+  dropped-options, not-continued, not-moved and dropped-groups lists, that
+  refused records are not retried automatically, the
+  legacy-compatibility warning period, and that nothing outside the lists
+  was removed — all readable in the review step. Only the description's
+  closing "choose Submit" sentence did not move: the step's own first
+  paragraph already makes that point, as a paraphrase.
+  The rollback card's restart-recovery sentence (WP-C.4b M1) moved
+  verbatim into its fix flow's confirm step; the finish and weak-password
+  paragraphs repeated what those flows already show and were removed.
+  Finishing also now waits for the review (owner decision Q2, WP-CI.3
+  review M1): the adoption creates no finish card of its own, and the
+  finish flow itself refuses to remove the legacy entry while the review
+  stands. The review card `takeover/adopt.py` creates is fixable with the
+  `data` its fix flow needs, like the scanner creates it.
+  When a scheduled scan closes a review on its own - the last finding
+  fixed, the notices accepted earlier - the finish card now appears at the
+  same moment as it does after the fix flow's Submit: the rebuild runs the
+  same refresh, so no entry reload is needed first (WP-CI.3 review round 2,
+  item 2).
+  `tests/test_issues_schema.py` pins both schema rules without hassfest,
+  and hassfest now reports `Invalid integrations: 0`.
+
+- The value-link subentry's "Reconfigure" menu entry is named in all four
+  languages (WP-CI.3). Home Assistant offers a subentry reconfigure because
+  the flow implements `async_step_reconfigure`, and the subentry row
+  localizes `config_subentries.value_link.initiate_flow.reconfigure`
+  (falling back to a bare "Configure"); the texts now say what it does:
+  "Reconfigure value link" and its de, nl and cs equivalents.
+
 - The value-link subentry texts were not where Home Assistant reads them
   (WP-CI.1, CI hassfest run 46692982163). The generator nested
   `config_subentries` under `config` in `strings.json` and the shipped
