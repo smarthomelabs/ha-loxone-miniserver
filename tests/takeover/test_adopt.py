@@ -1221,19 +1221,21 @@ def test_the_review_never_promises_a_retry_of_refusals() -> None:
 
     The old text said "keep that entry until this list is empty", implying a
     retry that never happens (the adoption stops at phase ``done``). WP-CI.3
-    removed that whole promise - the positive sentence with it ("these are
-    not retried automatically") had outlived its surface: the review is
-    fixable and the repairs frontend renders only the fix-flow step body for
-    a fixable issue (``ha-config-repairs.ts:136``), so the sentence sat in a
-    top-level ``description`` no owner ever saw. It must not return to any
-    text that ships now: no word of the review may promise the stranded
-    records move on a later attempt.
+    deleted the whole dead top-level ``description`` it sat in (the review is
+    fixable and the repairs frontend renders only the fix-flow step body,
+    ``ha-config-repairs.ts:136``); review round 1 M2 moved the true half
+    ("these are not retried automatically") into that body. So the review
+    now owes both halves at once: the promise that never runs must not
+    appear in any text that ships, and the body must state plainly that the
+    stranded records are not retried (WP-CI.3 review L2).
     """
     issue = json.loads((Path(__file__).resolve().parents[2] / "strings/en/takeover.json").read_text(encoding="utf-8"))[
         "issues"
     ]["takeover_review"]
     assert "keep that entry until this list is empty" not in json.dumps(issue)
     assert "description" not in issue  # the dead body is gone (WP-CI.3)
+    step = issue["fix_flow"]["step"]["takeover_review"]["description"]
+    assert "these are not retried automatically" in step  # the true half (review L2)
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)

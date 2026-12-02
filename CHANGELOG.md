@@ -1274,19 +1274,24 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   runtime (`media_source/models.py`) — and the scanner reads them there.
   Second, `takeover_finish`, `takeover_review`, `takeover_rollback` and
   `weak_password` carried both a top-level `description` and a `fix_flow`,
-  which the schema excludes (group `fixable`); the frontend never renders
-  that `description` for a fixable issue (it shows the fix-flow step body),
-  so the four dead paragraphs were removed in all four languages and nothing
-  an owner can see changed: the rendered review (title plus fix-flow body,
-  en and de) is pinned by digest as byte-identical across the move. The one
-  sentence in them no live text carried - the rollback card's restart
-  recovery (WP-C.4b M1) - moved verbatim into the rollback fix flow's
-  confirm step, the text read before the rollback runs. The two issue
-  creators in `takeover/adopt.py` that still created the review and the
-  finish card unfixable, without the `data` their own fix flows need, now
-  create them fixable like the modules that own those issues.
-  `tests/test_issues_schema.py` pins both rules without hassfest, and
-  hassfest now reports `Invalid integrations: 0`.
+  which the schema excludes (group `fixable`); for a fixable issue the
+  frontend shows the fix-flow step body, not that `description`. The
+  review's step body now carries everything its dead description carried,
+  word for word (owner approved, WP-CI.3 review M2): besides the scan list
+  it shows the dropped-options, not-continued, not-moved and
+  dropped-groups lists, that refused records are not retried
+  automatically, the legacy-compatibility warning period, and that
+  nothing outside the lists was removed — all readable in the review
+  step. The rollback card's restart-recovery sentence (WP-C.4b M1) moved
+  verbatim into its fix flow's confirm step; the finish and weak-password
+  paragraphs repeated what those flows already show and were removed.
+  Finishing also now waits for the review (owner decision Q2, WP-CI.3
+  review M1): the adoption creates no finish card of its own, and the
+  finish flow itself refuses to remove the legacy entry while the review
+  stands. The review card `takeover/adopt.py` creates is fixable with the
+  `data` its fix flow needs, like the scanner creates it.
+  `tests/test_issues_schema.py` pins both schema rules without hassfest,
+  and hassfest now reports `Invalid integrations: 0`.
 
 - The value-link subentry's "Reconfigure" menu entry is named in all four
   languages (WP-CI.3). Home Assistant offers a subentry reconfigure because
