@@ -1556,3 +1556,61 @@ async def test_the_review_body_lists_every_list_and_says_what_is_removed_when(
         assert "{" not in body
         for promise in promises:
             assert promise in body
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_finish_card_appears_when_the_scan_closes_the_review_itself(  # noqa: PLR0913
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_client: Any,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """Q2 lifts the moment the scheduled rebuild closes the review, not at the next setup (round 2 item 2).
+
+    The fix flow runs C.4's refresh when its Submit closes the review, so
+    the finish card appears there; a close the reload-triggered scan does on
+    its own (the last finding fixed, the notices accepted earlier) closed
+    the review silently, and the owner had to reload the entry before
+    ``takeover_finish`` appeared. The whole real journey: accept the
+    notices (card offered), a new stale automation reopens the review and a
+    reload stands the card down again (Q2), then fixing the automation in
+    its file and reloading offers the finish **without another reload**.
+    """
+    await _write_config_dir(config_house, QUIET_AUTOMATION_YAML)
+    (config_house / "configuration.yaml").write_text("automation: !include automations.yaml\n", encoding="utf-8")
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    conf = await conf_util.async_hass_config_yaml(hass)
+    assert await async_setup_component(hass, "automation", conf)
+    await hass.async_block_till_done()
+    assert await async_setup_component(hass, "repairs", {})
+    client = await hass_client()
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    finish = (DOMAIN, f"takeover_finish_{entry.entry_id}")
+
+    result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
+    assert result["type"] == "form"
+    assert (await process_repair_fix_flow(client, result["flow_id"], {}))["type"] == "create_entry"
+    assert key not in ir.async_get(hass).issues  # notices accepted: the review closed
+    assert finish in ir.async_get(hass).issues  # the Submit's own refresh offered the finish
+
+    # a stale automation reopens the review; the entry reload's refresh then
+    # stands the card down again - no finish over an unread report (Q2)
+    (config_house / "automations.yaml").write_text(AUTOMATION_YAML, encoding="utf-8")
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert key in ir.async_get(hass).issues
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert key in ir.async_get(hass).issues  # still open: the finding stands
+    assert finish not in ir.async_get(hass).issues
+
+    # fix it in its file: the reload-triggered rebuild closes the review by
+    # itself (no findings, notices accepted long ago) and must run C.4's
+    # refresh right there
+    (config_house / "automations.yaml").write_text(QUIET_AUTOMATION_YAML, encoding="utf-8")
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert key not in ir.async_get(hass).issues
+    assert finish in ir.async_get(hass).issues  # without another reload

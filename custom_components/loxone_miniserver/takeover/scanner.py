@@ -871,9 +871,29 @@ def async_schedule_review(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None
     """
     entry.async_create_task(
         hass,
-        _async_apply_review(hass, entry),
+        _async_apply_review_and_offer_finish(hass, entry),
         name=f"{DOMAIN} takeover review {entry.entry_id}",
     )
+
+
+async def _async_apply_review_and_offer_finish(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Rebuild the review, and let C.4 offer the finish when this pass closed it.
+
+    Deleting ``takeover_review`` is what lifts owner decision Q2, and the
+    fix flow runs C.4's refresh when its Submit closes the review - but a
+    close this task does on its own (the last finding fixed, the notices
+    accepted long ago) left the finish card waiting for the next setup
+    (WP-CI.3 review round 2, item 2). Same check as ``_review``: no open
+    items and no issue means this pass just closed it.
+    """
+    open_items, _ = await _async_apply_review(hass, entry)
+    if open_items or ir.async_get(hass).async_get_issue(DOMAIN, _issue_id(entry.entry_id)) is not None:
+        return
+    # Local import: ``issues`` pulls ``stale``, which pulls this package back
+    # in - the ring is broken here, as in ``TakeoverReviewFlow._review``.
+    from .issues import async_refresh_takeover_issues  # noqa: PLC0415 - scanner <-> issues ring
+
+    await async_refresh_takeover_issues(hass, entry)
 
 
 async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:

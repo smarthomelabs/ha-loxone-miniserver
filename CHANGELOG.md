@@ -1294,6 +1294,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   finish flow itself refuses to remove the legacy entry while the review
   stands. The review card `takeover/adopt.py` creates is fixable with the
   `data` its fix flow needs, like the scanner creates it.
+  When a scheduled scan closes a review on its own - the last finding
+  fixed, the notices accepted earlier - the finish card now appears at the
+  same moment as it does after the fix flow's Submit: the rebuild runs the
+  same refresh, so no entry reload is needed first (WP-CI.3 review round 2,
+  item 2).
   `tests/test_issues_schema.py` pins both schema rules without hassfest,
   and hassfest now reports `Invalid integrations: 0`.
 
