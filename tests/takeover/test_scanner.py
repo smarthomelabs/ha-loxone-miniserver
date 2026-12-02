@@ -1386,13 +1386,13 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
 #: ``fix_flow.step.takeover_review.description``, both formatted with the
 #: issue's placeholders - per language, for the fixed scenario below (the
 #: takeover house plus ``AUTOMATION_YAML`` reloaded). Captured before
-#: WP-CI.3 moved the report texts out of the issue, re-captured once after
-#: review M2 put the four lists and the two promises into the body on
-#: purpose: the digests then prove that nothing else about the surface
-#: changed.
+#: WP-CI.3 moved the report texts out of the issue, re-captured after
+#: review-round-1 M2 put the four lists and the two promises into the body,
+#: and again after review-round-2 item 1 moved the old opening paragraph
+#: back: each re-capture proves nothing *else* about the surface moved.
 REVIEW_RENDER_SHA256 = {
-    "en": "96f0eee84e85eee5eba580d9b69c892aaa66b828083560cb07a8aa88f91c3562",
-    "de": "6009e1bc7e259cdf6a257c83895ed1c6b6334f526ea63fdc2f82fdcd2e491586",
+    "en": "0df2eb1e62dcddb019e11d888d2be9fcb7bbe80a8c9b1172d3cc949fb5dc5353",
+    "de": "999923e8cda1368f3130a3a90f7f0a51a1d6d92ed2c673e8cc71518d99658b92",
 }
 #: The ``kind`` header and ``advice`` line the render must contain: two of
 #: the moved report texts, verbatim per language.
@@ -1508,9 +1508,11 @@ async def test_the_review_body_lists_every_list_and_says_what_is_removed_when(
         "not_moved",
     }
     prefix = f"component.{DOMAIN}.issues.takeover_review.fix_flow.step.takeover_review.description"
-    for language, list_lines, promises in (
+    for language, opening, list_lines, promises in (
         (
             "en",
+            "This entry took over your previous Loxone configuration; every moved entity kept its entity id,"
+            " and its history continues unless it is listed below",
             (
                 "- Options the takeover did not carry over (they are replaced or retired): ",
                 "- Records the new integration does not continue (they were kept, not deleted;",
@@ -1524,6 +1526,8 @@ async def test_the_review_body_lists_every_list_and_says_what_is_removed_when(
         ),
         (
             "de",
+            "Dieser Eintrag hat deine bisherige Loxone-Konfiguration übernommen;"
+            " jede verschobene Entität behielt ihre Entitäts-ID",
             (
                 "- Optionen, die die Übernahme nicht übernahm (sie sind ersetzt oder entfallen): ",
                 "- Datensätze, die die neue Integration nicht fortführt (sie wurden behalten,",
@@ -1538,6 +1542,8 @@ async def test_the_review_body_lists_every_list_and_says_what_is_removed_when(
     ):
         translations = await async_get_translations(hass, language, "issues", {DOMAIN})
         body = translations[prefix].format(**placeholders)
+        assert opening in body  # the old opening paragraph, back before the lists (round 2 item 1)
+        assert body.index(opening) < body.index(list_lines[0])
         for line in list_lines:
             assert line in body
         for value in (

@@ -265,11 +265,17 @@ The four list lines, the "not retried automatically" clause, the
 legacy-compatibility warning period and "Nothing outside these lists was
 removed." moved **verbatim** from the deleted description (taken from
 `git show c5711c1:strings/<lang>/takeover.json`) into
-`fix_flow.step.takeover_review.description` ×4 languages. The one
-dropped sentence was the closing "Choose Submit…" promise - the step's
-first paragraph already carries it word for word, so no content died
-(the extraction script asserted the dropped sentence contains the Submit
-verb per language). Placeholder coverage checked: the step body uses
+`fix_flow.step.takeover_review.description` ×4 languages - but **not everything**: M2 left the old opening paragraph
+("This entry took over your previous Loxone configuration; every moved
+entity kept its entity id, and its history continues unless it is listed
+below…") out of the body too, and the one sentence M2 did drop, the
+closing "Choose Submit…" promise, is carried by the step's first
+paragraph only as a **paraphrase**, not word for word (the extraction
+script only asserted the dropped sentence contains the Submit verb).
+Review round 2 item 1 moved the opening paragraph verbatim into the body
+as well, before the lists, where the old description had it; the
+paraphrased Submit sentence stays the single deliberate exception.
+Placeholder coverage checked: the step body uses
 exactly `findings`, `dropped_options`, `dropped_groups`,
 `not_continued`, `not_moved`, and **both** creators
 (`adopt._create_review_issue` and `scanner._async_apply_review`) fill
@@ -285,7 +291,10 @@ the takeover did not carry over (they are replaced or retired): ' in
 'Fix the items … {findings}'`.
 
 The digest-pinned render test was re-captured on purpose (the body
-changed): en `96f0eee8…`, de `6009e1bc…`; its comment says why.
+changed): first for M2 (en `96f0eee8…`, de `6009e1bc…`), then for the
+round-2 opening move (en `0df2eb1e…`, de `999923e8…`); its comment says
+why. The extended test asserts the opening paragraph appears in en and
+de, before the list lines.
 
 ### L1 + L2 — truth and the retry sentence (`22e261f`)
 

@@ -1277,12 +1277,16 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   which the schema excludes (group `fixable`); for a fixable issue the
   frontend shows the fix-flow step body, not that `description`. The
   review's step body now carries everything its dead description carried,
-  word for word (owner approved, WP-CI.3 review M2): besides the scan list
-  it shows the dropped-options, not-continued, not-moved and
-  dropped-groups lists, that refused records are not retried
-  automatically, the legacy-compatibility warning period, and that
-  nothing outside the lists was removed — all readable in the review
-  step. The rollback card's restart-recovery sentence (WP-C.4b M1) moved
+  verbatim (owner approved, WP-CI.3 review M2; the opening paragraph about
+  kept entity ids and continuing history followed in review round 2): it
+  opens as the description did, and besides the scan list it shows the
+  dropped-options, not-continued, not-moved and dropped-groups lists, that
+  refused records are not retried automatically, the
+  legacy-compatibility warning period, and that nothing outside the lists
+  was removed — all readable in the review step. Only the description's
+  closing "choose Submit" sentence did not move: the step's own first
+  paragraph already makes that point, as a paraphrase.
+  The rollback card's restart-recovery sentence (WP-C.4b M1) moved
   verbatim into its fix flow's confirm step; the finish and weak-password
   paragraphs repeated what those flows already show and were removed.
   Finishing also now waits for the review (owner decision Q2, WP-CI.3
