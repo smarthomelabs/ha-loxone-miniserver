@@ -40,7 +40,7 @@ import copy
 import json
 from contextlib import AsyncExitStack, ExitStack
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Final, Protocol
 from unittest.mock import patch
 
 import pytest
@@ -125,6 +125,33 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             continue
         position = min(fixturenames.index(name) for name in requested)
         fixturenames.insert(position, "socket_enabled")
+
+
+#: File suffixes syrupy must not scan for during snapshot discovery.
+#: ``scripts/gen_entity_names.py`` writes the takeover oracle
+#: ``tests/snapshots/entity_names.json`` into the same directory syrupy
+#: discovers collections for the ``tests/`` modules, and syrupy 7 (pinned by
+#: every ``pytest-homeassistant`` 2026.12.0b) scans each discovery directory
+#: and counts every unclaimed file as an unused ``unknown snapshot
+#: collection`` - failing the beta session over a file that is not a snapshot
+#: at all (WP-CI.5; syrupy 6.1.1 on min/latest scans only the directories of
+#: asserting modules, where the oracle never sits, which is why the row was
+#: red on beta alone). Setting the option here rather than as a
+#: ``pyproject.toml`` addopt keeps one line for all three CI rows: the option
+#: ``--snapshot-ignore-file-extensions`` exists with identical semantics in
+#: syrupy 6.1.1 and 7.0.2, and both read it from ``config.option`` after this
+#: hook. Only non-snapshot suffixes may be listed: an unused ``.ambr`` entry
+#: must stay discoverable and keep failing the session on every row, and no
+#: snapshot file of this suite has any suffix but ``.ambr``. As a side effect
+#: a ``--snapshot-update`` run can no longer delete the oracle as an "unused
+#: collection".
+SNAPSHOT_DISCOVERY_IGNORED_SUFFIXES: Final = frozenset({"json"})
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Keep the takeover oracle out of syrupy's snapshot discovery (WP-CI.5)."""
+    declared: list[str] = list(getattr(config.option, "ignore_file_extensions", None) or [])
+    config.option.ignore_file_extensions = sorted(set(declared) | SNAPSHOT_DISCOVERY_IGNORED_SUFFIXES)
 
 
 #: Platforms whose Home Assistant component cannot be imported in this test venv.
