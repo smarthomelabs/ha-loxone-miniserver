@@ -106,6 +106,7 @@ from tests.takeover.test_adopt import (
     NOTIFICATIONS_UID,
     V5_NOT_CONTINUED,
     _assert_moved_records_match_snapshot,
+    _await_health_sensors,
     _confirm_takeover,
     _device_fragments,
     _entity_fragments,
@@ -362,6 +363,10 @@ async def _assert_reload_and_saved_storage(
     legacy entry disabled, and every moved entity under the id and unique id the
     registry holds now.
     """
+    # WP-CI.5: a health pass can still be in flight after setup (it is a
+    # background task, and a reconnect kicks a new one); its sensors must
+    # exist in both captures, not only in the second one.
+    await _await_health_sensors(hass, entry)
     entities_before = _entity_fragments(hass)
     devices_before = _device_fragments(hass, entry.entry_id)
     adopted_at = record[TAKEOVER_KEY_ADOPTED_AT]
