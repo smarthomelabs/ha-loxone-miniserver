@@ -1386,13 +1386,14 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
 #: ``fix_flow.step.takeover_review.description``, both formatted with the
 #: issue's placeholders - per language, for the fixed scenario below (the
 #: takeover house plus ``AUTOMATION_YAML`` reloaded). Captured before
-#: WP-CI.3 moved the report texts out of the issue and pinned so the move is
-#: proven to change nothing the owner reads.
+#: WP-CI.3 moved the report texts out of the issue, re-captured once after
+#: review M2 put the four lists and the two promises into the body on
+#: purpose: the digests then prove that nothing else about the surface
+#: changed.
 REVIEW_RENDER_SHA256 = {
-    "en": "0c5a9fda4c5a9f2bc5823a050e489d99a80509b88063c070c4793f125bf20e9f",
-    "de": "1b03978b320b26a524f356c8c4727f2d92e95dcfc0be0a831f548d21fe76e85c",
+    "en": "96f0eee84e85eee5eba580d9b69c892aaa66b828083560cb07a8aa88f91c3562",
+    "de": "6009e1bc7e259cdf6a257c83895ed1c6b6334f526ea63fdc2f82fdcd2e491586",
 }
-
 #: The ``kind`` header and ``advice`` line the render must contain: two of
 #: the moved report texts, verbatim per language.
 RENDER_SPOT_CHECKS = {
@@ -1465,3 +1466,87 @@ async def test_the_review_renders_the_same_bytes_before_and_after_the_texts_move
     kind_header, advice_line = RENDER_SPOT_CHECKS[language]
     assert kind_header in rendered
     assert advice_line in rendered
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_review_body_lists_every_list_and_says_what_is_removed_when(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """WP-CI.3 review M2: the fix-flow body shows everything the deleted description carried.
+
+    When the split removed the review's top-level ``description`` (hassfest
+    group ``fixable``), it took the only visible carrier of the four lists,
+    the "not retried automatically" promise, the legacy-compatibility warning
+    period and the promise that nothing else was removed. They were moved
+    into the fix-flow step - the body the frontend renders for a fixable
+    issue - and this renders that body in English and German exactly as the
+    dialog does (translation formatted with the live issue's placeholders)
+    and shows: every list's line with the filled value, both promises, and
+    no raw placeholder left over (the issue's five placeholders are exactly
+    the step's).
+    """
+    await _write_config_dir(config_house, AUTOMATION_YAML)
+    (config_house / "configuration.yaml").write_text("automation: !include automations.yaml\n", encoding="utf-8")
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    conf = await conf_util.async_hass_config_yaml(hass)
+    assert await async_setup_component(hass, "automation", conf)
+    await hass.async_block_till_done()
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done()
+
+    issue = _review(hass, entry)
+    placeholders = issue.translation_placeholders or {}
+    assert set(placeholders) >= {
+        "findings",
+        "dropped_options",
+        "dropped_groups",
+        "not_continued",
+        "not_moved",
+    }
+    prefix = f"component.{DOMAIN}.issues.takeover_review.fix_flow.step.takeover_review.description"
+    for language, list_lines, promises in (
+        (
+            "en",
+            (
+                "- Options the takeover did not carry over (they are replaced or retired): ",
+                "- Records the new integration does not continue (they were kept, not deleted;",
+                "- Records the takeover could not move - these are not retried automatically:",
+                "- The automatic groups the takeover dropped (it creates none: the Loxone room is the device's area;",
+            ),
+            (
+                "While this entry's legacy compatibility option is on, the old service names keep answering",
+                "Nothing outside these lists was removed.",
+            ),
+        ),
+        (
+            "de",
+            (
+                "- Optionen, die die Übernahme nicht übernahm (sie sind ersetzt oder entfallen): ",
+                "- Datensätze, die die neue Integration nicht fortführt (sie wurden behalten,",
+                "- Datensätze, die die Übernahme nicht verschieben konnte - für diese gibt es",
+                "- Die automatischen Gruppen, die die Übernahme auflöste (sie legt keine an:",
+            ),
+            (
+                "Während die Option zur Kompatibilität mit der alten Integration dieses Eintrags an ist",
+                "Außerhalb dieser Listen wurde nichts entfernt.",
+            ),
+        ),
+    ):
+        translations = await async_get_translations(hass, language, "issues", {DOMAIN})
+        body = translations[prefix].format(**placeholders)
+        for line in list_lines:
+            assert line in body
+        for value in (
+            placeholders["dropped_options"],
+            placeholders["dropped_groups"],
+            placeholders["not_continued"],
+            placeholders["not_moved"],
+        ):
+            assert value in body  # filled, not a raw {placeholder}
+        assert "{" not in body
+        for promise in promises:
+            assert promise in body
