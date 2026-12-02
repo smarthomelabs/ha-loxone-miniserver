@@ -31,7 +31,9 @@ Invalid integrations: 0`.
 Commits: `0240e11` fix (item 1: report texts to `common`), `0073054` fix
 (item 2: description/fix_flow split + the adopt fixable contract +
 CHANGELOG), `47f6f30` fix (item 5: subentry reconfigure texts),
-docs (this report).
+`b8b1b34` docs (this report); review round 1: `91815ab` fix (M1),
+`31275dd` fix (M2), `22e261f` docs (L1, L2) and the docs commit carrying
+the round-1 section below.
 
 ## What Home Assistant actually does (verified, not from memory)
 
@@ -193,7 +195,7 @@ new test): `KeyError:
 | `uv run --frozen python scripts/check_coverage.py` | `Coverage gate passed for 62 modules.` |
 | hassfest rerun | `Integrations: 1`, `Invalid integrations: 0` |
 
-## Owner questions (not fixed here)
+## Owner questions (raised here; answered by review round 1 below)
 
 1. **The review's fix-flow body shows only `{findings}`.** The fixable
    review's step description contains `{findings}` alone; the other four
@@ -204,9 +206,106 @@ new test): `KeyError:
    owner still cannot read those lists in the UI. Pre-existing WP-C.5
    gap; the fix (extending the step description to list them) is a text
    change out of scope for this work package.
+   *Resolved: the owner approved showing the lists; review round 1 M2
+   moved them into the step body.*
+
 2. **`adopt.py`'s finish card is transient by design.** The C.4
    end-of-setup refresh (`takeover/issues.py:async_refresh_takeover_issues`)
    deletes the adoption's finish card whenever the review still stands
    (owner decision Q2), which is correct; the new finish-card test
    silences exactly that refresh to pin the creator's contract. Reported
-   so the interaction is on record, not because it is broken.
+   so the interaction is on record, not because it is broken. Review
+   round 1 removed the transient creator entirely (M1): the adoption
+   creates no finish card any more.
+
+## Review round 1 (Opus: "merge after fixes")
+
+Round-1 commits: `91815ab` fix (M1), `31275dd` fix (M2), `22e261f` docs
+(L1 + L2). Each claim below was proven by hand on a clean `git archive`
+of the pre-round branch head (`/tmp` tree, working test file copied in,
+the branch's own venv), then re-run green in the branch.
+
+### M1 — the finish waits for the review (`91815ab`)
+
+Verified the premise first: `async_adopt_if_needed` writes the review
+(`_create_review_issue`, adopt.py) **always** before its old
+`takeover_finish` creator, and C.4's refresh
+(`takeover/issues.py:async_refresh_takeover_issues`) creates the card
+itself only when `not review_open` - so the adoption's own creator was
+the only way a finish card could stand next to an open review, exactly
+in the `LoxoneError` window between phase `done` (entry.py) and the
+refresh (entry.py).
+
+* (a) the adoption creates no `takeover_finish` at all now (its `ISSUE_KEY_FINISH`
+  creator and key are gone; C.4's refresh owns the card).
+* (b) `TakeoverFinishFlow.async_step_init` and `async_step_confirm` abort
+  with a **new** reason `review_open` while `stale.takeover_review_open`
+  holds, with `fix_flow.abort.review_open` in `strings/<lang>/c4_finish.json`
+  ×4 (en, de, nl, cs) and regenerated shipped files.
+* (c) `test_the_adoption_finish_card_is_fixable_with_the_entry_in_data`
+  replaced by three real-hass tests:
+  `test_the_adoption_leaves_the_finish_card_to_the_c4_refresh` (crash
+  window simulated by silencing only the refresh: review stands, no card),
+  `test_the_finish_flow_waits_for_the_review_and_works_after_it_closes`
+  (card + open review → `abort review_open`, legacy untouched; after the
+  review's own Submit closed it, the same dialog shows `confirm` and its
+  submit removes the legacy entry), and
+  `test_the_finish_confirm_refuses_when_the_review_reopened_under_it`
+  (review recreated under an open dialog - what C.5's scan does - submit
+  aborts, phase stays `done`).
+  Fail-before against the pre-round head: **3 failed** - the two flow
+  tests with `AssertionError: assert 'form' == 'abort'` (HEAD showed the
+  confirm form over the unread review) and the adopt test with
+  `assert ('loxone_miniserver', 'takeover_finish_01M8V11RJ…') not in {…}`
+  (HEAD's adoption left the card).
+
+### M2 — the fix-flow body shows the lists (`31275dd`)
+
+The four list lines, the "not retried automatically" clause, the
+legacy-compatibility warning period and "Nothing outside these lists was
+removed." moved **verbatim** from the deleted description (taken from
+`git show c5711c1:strings/<lang>/takeover.json`) into
+`fix_flow.step.takeover_review.description` ×4 languages. The one
+dropped sentence was the closing "Choose Submit…" promise - the step's
+first paragraph already carries it word for word, so no content died
+(the extraction script asserted the dropped sentence contains the Submit
+verb per language). Placeholder coverage checked: the step body uses
+exactly `findings`, `dropped_options`, `dropped_groups`,
+`not_continued`, `not_moved`, and **both** creators
+(`adopt._create_review_issue` and `scanner._async_apply_review`) fill
+all five; the fix flow shows the form with `issue.translation_placeholders`.
+
+Real-hass test `test_the_review_body_lists_every_list_and_says_what_is_removed_when`:
+boots the takeover house with the legacy automation, renders the step
+body through `async_get_translations` in **en and de** formatted with the
+live issue's placeholders, and asserts every list line, every filled
+value, both promises, and `"{" not in body` (no raw placeholder).
+Fail-before on the pre-round tree: `AssertionError: assert '- Options
+the takeover did not carry over (they are replaced or retired): ' in
+'Fix the items … {findings}'`.
+
+The digest-pinned render test was re-captured on purpose (the body
+changed): en `96f0eee8…`, de `6009e1bc…`; its comment says why.
+
+### L1 + L2 — truth and the retry sentence (`22e261f`)
+
+The CHANGELOG entry no longer claims "nothing an owner can see changed"
+or that only one sentence had no live carrier; it names the lists and
+promises the review step now shows and the fact that finishing waits for
+the review. L2 restored the positive half of the refusals contract:
+`test_the_review_never_promises_a_retry_of_refusals` now also asserts
+`"these are not retried automatically"` in the shipped step description.
+Fail-before on the pre-round tree: `AssertionError: assert 'these are
+not retried automatically' in 'Fix the items … {findings}'`.
+
+### Review round 1 verification (each the last line)
+
+| check | result |
+|---|---|
+| `uv run --frozen pytest` | `2115 passed, 4 skipped, 7 warnings in 383.79s`, `472 snapshots passed` |
+| floor row `pytest-ha202611 -q` (+ `PYTHONPATH=../aioloxone/src:.`) | `2115 passed, 4 skipped, 8 warnings in 387.05s`, `472 snapshots passed` |
+| `prek run --all-files` | all hooks Passed |
+| `uv run --frozen mypy` | `Success: no issues found in 193 source files` |
+| generators (`build_strings --check --require-complete`, `gen_entity_names/gen_supported/gen_compat --check`) | all up to date |
+| `python scripts/check_coverage.py` | `Coverage gate passed for 62 modules.` |
+| `DOCKER_HOST=unix://$HOME/.rd/docker.sock docker run --rm --platform linux/amd64 -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest` | `Integrations: 1`, `Invalid integrations: 0` |
