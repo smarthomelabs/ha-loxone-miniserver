@@ -60,6 +60,7 @@ from custom_components.loxone_miniserver.const import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from pytest_homeassistant.common import MockConfigEntry
+from tests.snapshot_compat import CapabilityNeutralSnapshotExtension
 from yarl import URL
 
 if TYPE_CHECKING:
@@ -67,6 +68,7 @@ if TYPE_CHECKING:
 
     import aiohttp
     from homeassistant.core import HomeAssistant
+    from syrupy.assertion import SnapshotAssertion
 
 #: The fixtures that open a real listening socket and therefore need
 #: ``socket_enabled`` first: the library's kit fixtures (``aioloxone.testing.pytest_plugin``)
@@ -398,3 +400,15 @@ async def setup_integration(hass: HomeAssistant) -> AsyncIterator[SetupIntegrati
         for entry in entries:
             if entry.state is ConfigEntryState.LOADED:
                 await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.fixture
+def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
+    """The plugin's snapshot fixture with the version-neutral serializer (``snapshot_compat``).
+
+    Same pattern as the plugin's own override of syrupy's fixture: request the
+    lower-priority ``snapshot`` (the plugin's, with the Home Assistant
+    extension) and rebind the extension to the capability-neutral one, so a
+    registry snapshot means the same thing on 2026.11 and 2026.12.
+    """
+    return snapshot.use_extension(CapabilityNeutralSnapshotExtension)

@@ -29,6 +29,7 @@ from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import climate
 from custom_components.loxone_miniserver.const import CONF_CLIMATE_AUTO_MODE, DOMAIN
 from homeassistant.components.climate import ClimateEntityFeature, HVACAction, HVACMode
+from homeassistant.components.climate.const import ClimateEntityCapabilityAttribute
 from homeassistant.const import ATTR_TEMPERATURE, STATE_UNKNOWN, Platform, UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError, ServiceNotSupported, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -36,6 +37,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import initial_states
 from tests.helpers import wait_until
+from tests.snapshot_compat import CLIMATE_TEMPERATURE_UNIT, HA_STORES_2026_12_CAPABILITIES
 
 if TYPE_CHECKING:
     from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
@@ -1110,6 +1112,50 @@ async def test_every_climate_entity(
     await _report(hass, loxone_harness, OFFICE_AC, status=1.0, mode=1.0, fan=1.0, ventMode=1.0)
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.skipif(
+    not HA_STORES_2026_12_CAPABILITIES,
+    reason="core#191531 moved the climate temperature unit into the capability attributes for Home Assistant 2026.12",
+)
+@pytest.mark.usefixtures("ready")
+async def test_home_assistant_2026_12_stores_the_temperature_unit_in_the_registry_capabilities(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Pin what HA 2026.12 really stores (core#191531, [D] installed source 2026.12.0b3).
+
+    The snapshot tests normalize this attribute away on purpose
+    (``tests/snapshot_compat.py``); this test is why that list cannot rot:
+    if a future core moves or renames the attribute, it fails here.
+    """
+    await _report(
+        hass, loxone_harness, BATH, tempActual=21.5, operatingMode=0.0, activeMode=1.0, comfortTemperature=21.0
+    )
+    registry_entry = er.async_get(hass).async_get(_entity_id(hass, BATH))
+    assert registry_entry is not None
+    assert registry_entry.capabilities is not None
+    assert registry_entry.capabilities[CLIMATE_TEMPERATURE_UNIT] == UnitOfTemperature.CELSIUS
+
+
+@pytest.mark.skipif(
+    HA_STORES_2026_12_CAPABILITIES,
+    reason="before core#191531 (Home Assistant 2026.12) the climate capability attributes carried no unit",
+)
+@pytest.mark.usefixtures("ready")
+async def test_home_assistant_2026_11_keeps_the_unit_out_of_the_registry_capabilities(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Pin the floor behaviour the 2026.12 pin above contrasts with (core#191531, [D] installed source 2026.11.0)."""
+    await _report(
+        hass, loxone_harness, BATH, tempActual=21.5, operatingMode=0.0, activeMode=1.0, comfortTemperature=21.0
+    )
+    registry_entry = er.async_get(hass).async_get(_entity_id(hass, BATH))
+    assert registry_entry is not None
+    assert registry_entry.capabilities is not None
+    assert CLIMATE_TEMPERATURE_UNIT not in registry_entry.capabilities
+    assert ClimateEntityCapabilityAttribute.HVAC_MODES in registry_entry.capabilities
 
 
 # ------------------------------------------------------------------- helpers

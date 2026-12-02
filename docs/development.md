@@ -391,6 +391,41 @@ and installing the discontinued package is forbidden (AGENTS.md "Never").
 Neither workaround exists in CI. With this runner the floor row runs the real
 plugin, so the `README-G.3.md` J-14 refresh step of the phcc age is dead.
 
+**The beta row locally (WP-CI.4).** The CI `beta` row installs the
+`homeassistant`/`pytest-homeassistant` pair that `scripts/beta_pair.py`
+names — on 2026-12-01 that resolved to `2026.12.0b3` for both. Reproduce it
+with a throwaway venv in the same shared cache (this one is *built*, not
+prebuilt, and is the only place a bare `uv pip install` belongs — outside
+any worktree):
+
+```bash
+D=~/Library/Caches/pyloxone
+uv venv --python 3.14 $D/venv-ha202612b3
+uv pip install --python $D/venv-ha202612b3/bin/python \
+    homeassistant==2026.12.0b3 pytest-homeassistant==2026.12.0b3 \
+    pytest-cov numpy==2.3.2 PyTurboJPEG==1.8.3
+```
+
+Drive it through a `$D/pytest-ha202612b3` runner carrying the same
+import-`homeassistant`-first workaround as `pytest-ha202611`, exactly like
+the floor row above, replacing the pair when `scripts/beta_pair.py` moves.
+
+**Version-dependent snapshot expectations.** A snapshot must mean the same
+thing on every HA version the matrix runs. Home Assistant 2026.12 moved
+three attribute sets into the entity registry's capability attributes
+(core#191531 climate `temperature_unit`, core#193982 cover tilt defaults,
+core#191533 weather units — all instance-level core values, never Miniserver
+evidence). `tests/snapshot_compat.py` normalizes exactly those keys back to
+what 2026.11 snapshotted (registry capabilities drop them; state attributes
+get the climate/weather unit lines re-keyed onto the deprecated state-enum
+members, and the never-before-present cover tilt lines dropped), registered
+through the `snapshot` fixture override in `tests/conftest.py`. Nothing else
+is normalized, and each of `test_climate.py`, `test_cover.py` and
+`test_weather.py` pins what HA actually stores per version — one test for
+2026.12+, one for the floor — so the list in `snapshot_compat.py` cannot rot
+silently. When a HA version moves such an attribute again, fix the pinning
+test and this list; never re-record the `.ambr` files for the other rows.
+
 ## Test toolchain: `pytest-homeassistant`, one version per Home Assistant release
 
 The suite is meant to run on Home Assistant's own test plugin,
