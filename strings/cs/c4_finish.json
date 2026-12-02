@@ -9,7 +9,7 @@
         "abort": {
           "legacy_not_found": "Stará položka Loxone již neexistuje; není co odstranit.",
           "not_available": "Tato oprava se již nevztahuje: převzetí nebylo dokončeno, nebo je již uzavřeno.",
-          "review_open": "Hlášení o převzetí je ještě otevřené. Nejdřív si je přečtěte a nechte ho zavřít: dokončení teď by odstranilo starou položku podle nepřečteného hlášení.",
+          "review_open": "Hlášení o převzetí je ještě otevřené. Nejdřív si je přečtěte a nechte ho zavřít: dokončení teď by starou položku odstranilo, přestože hlášení zůstává nepřečtené.",
           "still_linked": "Ke staré položce Loxone se ještě něco vztahuje, jejím odstraněním by se smazalo i to. Nejdřív zkontrolujte hlášení o převzetí."
         },
         "step": {

@@ -1416,7 +1416,7 @@ RENDER_SPOT_CHECKS = {
     ],
     indirect=["legacy_storage"],
 )
-async def test_the_review_renders_the_same_bytes_before_and_after_the_texts_move(  # noqa: PLR0913 - the fixture set of one booted-house test
+async def test_the_review_surface_renders_the_pinned_digest_in_english_and_german(  # noqa: PLR0913 - the fixture set of one booted-house test
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
     legacy_storage: dict[str, Any],
@@ -1425,7 +1425,7 @@ async def test_the_review_renders_the_same_bytes_before_and_after_the_texts_move
     language: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The owner's rendered review (title + fix-flow body, en and de) is byte-identical.
+    """The owner's rendered review (title + fix-flow body, en and de) is pinned by digest (round 2 item 4).
 
     WP-CI.3 moved the review's report texts (kind, advice, services, more,
     group_area) from the issue into the ``common`` category because the
