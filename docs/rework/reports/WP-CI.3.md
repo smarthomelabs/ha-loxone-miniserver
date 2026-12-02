@@ -33,7 +33,9 @@ Commits: `0240e11` fix (item 1: report texts to `common`), `0073054` fix
 CHANGELOG), `47f6f30` fix (item 5: subentry reconfigure texts),
 `b8b1b34` docs (this report); review round 1: `91815ab` fix (M1),
 `31275dd` fix (M2), `22e261f` docs (L1, L2) and the docs commit carrying
-the round-1 section below.
+the round-1 section below; review round 2: `e2a063e` fix (item 1),
+`d8a88ac` fix (item 2), `a8653ce` fix (items 3 and 4) and the docs commit
+carrying the round-2 section below.
 
 ## What Home Assistant actually does (verified, not from memory)
 
@@ -313,6 +315,86 @@ not retried automatically' in 'Fix the items … {findings}'`.
 |---|---|
 | `uv run --frozen pytest` | `2115 passed, 4 skipped, 7 warnings in 383.79s`, `472 snapshots passed` |
 | floor row `pytest-ha202611 -q` (+ `PYTHONPATH=../aioloxone/src:.`) | `2115 passed, 4 skipped, 8 warnings in 387.05s`, `472 snapshots passed` |
+| `prek run --all-files` | all hooks Passed |
+| `uv run --frozen mypy` | `Success: no issues found in 193 source files` |
+| generators (`build_strings --check --require-complete`, `gen_entity_names/gen_supported/gen_compat --check`) | all up to date |
+| `python scripts/check_coverage.py` | `Coverage gate passed for 62 modules.` |
+| `DOCKER_HOST=unix://$HOME/.rd/docker.sock docker run --rm --platform linux/amd64 -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest` | `Integrations: 1`, `Invalid integrations: 0` |
+
+## Review round 2 (Opus: "merge after small fixes")
+
+Four items: one text that had not finished moving, one behaviour with a
+missing step, two nits. Round-2 commits: `e2a063e` fix (item 1), `d8a88ac`
+fix (item 2), `a8653ce` fix (items 3 and 4). Fail-befores again by hand on
+a clean `git archive` of the pre-item head (`/tmp` tree, working test file
+copied in, the branch's own venv), then green in the branch.
+
+### Item 1 — the opening paragraph follows too (`e2a063e`)
+
+M2 moved the lists but left the deleted description's **opening**
+paragraph - "This entry took over your previous Loxone configuration;
+every moved entity kept its entity id, and its history continues unless
+it is listed below…" - in no shipped text, in any language. It now sits
+verbatim (taken again from `git show c5711c1:strings/<lang>/takeover.json`)
+at the top of `fix_flow.step.takeover_review.description` ×4 (en, de, nl,
+cs), before the findings and lists, where the old description had it. The
+render test gained two per-language anchors - that sentence, formatted as
+shipped, appears in the body **and** before the first list line
+(`body.index(opening) < body.index(list_lines[0])`). Fail-before on the
+pre-round-2 tree: `AssertionError: assert 'This entry took over your
+previous Loxone configuration; every moved entity kept its entity id,' in
+'Fix the items … {findings}'`. The digests re-captured for the new body
+(en `0df2eb1e…`, de `999923e8…`), reason in their comment. CHANGELOG and
+the M2 paragraph above now tell the truth about what moved and what did
+not: the dropped closing "Choose Submit" sentence is carried only as a
+**paraphrase** by the step's own first paragraph.
+
+### Item 2 — the scan's own close offers the finish (`d8a88ac`)
+
+Closing the review lifts owner decision Q2, but only the fix flow's
+Submit ran C.4's refresh afterwards. `async_schedule_review`'s task now
+runs the apply through `_async_apply_review_and_offer_finish`: when no
+item is open and the issue is gone afterwards - the same check
+`TakeoverReviewFlow._review` uses, with the same local import for the
+scanner↔issues ring - it calls `async_refresh_takeover_issues` there, so
+a review the reload-triggered rebuild closes on its own (last finding
+fixed in its file, notices accepted earlier) offers `takeover_finish`
+without an entry reload.
+
+Real-hass test `test_the_finish_card_appears_when_the_scan_closes_the_review_itself`
+walks the whole journey: accept the notices (Submit offers the card), a
+stale automation reopens the review and an entry reload's refresh stands
+the card down again (Q2 holds), then fixing the automation in its file
+and reloading closes the review **and** offers the card with no reload
+in between. Fail-before on the pre-item head: the final assertion fails,
+`tests/takeover/test_scanner.py:1616: AssertionError` - review closed,
+`('loxone_miniserver', 'takeover_finish_01M8V4HRZZ…')` not in the
+registry, which held only core's `integration_not_found.loxone`.
+
+### Items 3 + 4 — the nits (`a8653ce`)
+
+The Czech `takeover_finish` `review_open` abort ended "…dokončení teď by
+odstranilo starou položku **podle nepřečteného hlášení**" - an item is
+never removed "according to" a report and the case grammar does not carry
+that reading either. It now ends "…dokončení teď by starou položku
+odstranilo, přestože hlášení zůstává nepřečtené." (finishing would remove
+the old entry even though the report stays unread); `strings/cs/c4_finish.json`
+is the source, translations rebuilt. No test or doc quoted the old
+phrase (`grep` over `strings/`, `custom_components/`, `tests/`,
+`docs/integration.md`: the only hits were the source and the generated
+file). The render test kept its stale name from the day it compared the
+surface across the text move; since the digests were re-captured it pins
+the digest of the **current** surface, so it is renamed
+`test_the_review_surface_renders_the_pinned_digest_in_english_and_german`
+and its docstring says so.
+
+### Review round 2 verification (each the last line)
+
+| check | result |
+|---|---|
+| `uv run --frozen pytest` | `2116 passed, 4 skipped, 7 warnings in 389.46s (0:06:29)`, `472 snapshots passed` |
+| floor row `scripts/check-aioloxone-ref.sh --path ../aioloxone` | `OK: aioloxone resolves to …e4ecd1f02160f0cd9a4196d3648641304d01b289 == …@main` |
+| floor row `PYTHONPATH=../aioloxone/src:. pytest-ha202611 -q` | `2116 passed, 4 skipped, 8 warnings in 384.38s (0:06:24)`, `472 snapshots passed` |
 | `prek run --all-files` | all hooks Passed |
 | `uv run --frozen mypy` | `Success: no issues found in 193 source files` |
 | generators (`build_strings --check --require-complete`, `gen_entity_names/gen_supported/gen_compat --check`) | all up to date |
