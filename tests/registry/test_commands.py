@@ -32,6 +32,7 @@ from custom_components.loxone_miniserver.commands import CommandErrorKey, signal
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.services import ServiceErrorKey
 from homeassistant.const import STATE_ON, Platform
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -89,7 +90,9 @@ async def test_a_confirmed_write_is_verified(
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
     loxone_harness.echo(HALL, "on", HALL_ACTIVE, 1.0)
     signalled: list[Any] = []
-    async_dispatcher_connect(hass, signal_unverified(mock_config_entry.entry_id), lambda *args: signalled.append(args))
+    async_dispatcher_connect(
+        hass, signal_unverified(mock_config_entry.entry_id), callback(lambda *args: signalled.append(args))
+    )
 
     await _turn(hass, "turn_on")
 
@@ -109,7 +112,9 @@ async def test_an_unconfirmed_write_is_reported_not_raised(
     """``Code 200`` proves nothing (R4 §2.8): no read-back → ``verified`` False, a debug line and the B.29 signal."""
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
     signalled: list[tuple[Any, ...]] = []
-    async_dispatcher_connect(hass, signal_unverified(mock_config_entry.entry_id), lambda *args: signalled.append(args))
+    async_dispatcher_connect(
+        hass, signal_unverified(mock_config_entry.entry_id), callback(lambda *args: signalled.append(args))
+    )
     caplog.set_level("DEBUG", logger="custom_components.loxone_miniserver.commands")
 
     await _turn(hass, "turn_on")
@@ -271,7 +276,9 @@ async def test_a_write_without_read_back_is_unverified_none(
     """``verify=False`` drops the command's read-back: the result says ``verified=None``, not False."""
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
     signalled: list[tuple[Any, ...]] = []
-    async_dispatcher_connect(hass, signal_unverified(mock_config_entry.entry_id), lambda *args: signalled.append(args))
+    async_dispatcher_connect(
+        hass, signal_unverified(mock_config_entry.entry_id), callback(lambda *args: signalled.append(args))
+    )
 
     await _turn(hass, "toggle")
 
