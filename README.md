@@ -1,9 +1,10 @@
 # Loxone Miniserver for Home Assistant
 
-> **Work in progress — not for production.** The integration is being
-> rebuilt from the ground up; today it loads and parks every config entry in
-> "retry" until the real setup (WP-B.3) lands. Do not install it on your
-> live system yet.
+> **Beta.** `0.1.0-beta.1` is the first release for testing. It runs against
+> a real Miniserver, but expect rough edges: make a backup of your Home
+> Assistant configuration before you install it, and certainly before you
+> take over an existing `loxone` (PyLoxone) setup. `LIVE-CHECKS.md` lists
+> which control types have been checked on real hardware.
 
 A custom Home Assistant integration for the Loxone Miniserver: domain
 `loxone_miniserver`, local push over the Miniserver's own websocket, built
@@ -12,7 +13,9 @@ self-assessment (custom integrations always show as "Custom"). The protocol
 lives in the separate Apache-2.0 library
 [`aioloxone`](https://github.com/smarthomelabs/aioloxone).
 
-## Install (once it is usable)
+## Install
+
+While the repository is private, use the release zip (step 2).
 
 1. HACS → Custom repositories → add `https://github.com/smarthomelabs/ha-loxone-miniserver`
    (category: integration) → install "Loxone Miniserver".

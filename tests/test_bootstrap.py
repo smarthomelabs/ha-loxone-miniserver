@@ -66,7 +66,7 @@ def test_manifest_keys_and_values() -> None:
     # building_automation first; CI's hassfest judges, and a refusal falls back to the
     # single building_automation (recorded in docs/release-gate.md)
     assert manifest["categories"] == ["hubs_protocols.building_automation", "hubs_protocols.smart_home_hubs"]
-    assert manifest["version"] == "0.1.0"
+    assert manifest["version"] == "0.1.0-beta.1"
     assert "dependencies" not in manifest
     # R7 §1: custom integrations cannot claim a tier; add "quality_scale" only via B.30
     assert "quality_scale" not in manifest

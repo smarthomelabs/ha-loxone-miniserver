@@ -7,7 +7,7 @@
 name = "ha-loxone-miniserver"
 # Informational here; the shipped version is custom_components/loxone_miniserver/manifest.json
 # ("version"), and release.yml checks the git tag against it (decision D9: SemVer, start 0.1.0).
-version = "0.1.0"
+version = "0.1.0b1"
 description = "Loxone Miniserver integration for Home Assistant (domain loxone_miniserver)"
 requires-python = ">=3.14.2" # HA 2026.10/2026.11 declare >=3.14.2; ruff still targets py314 (README §4.3.9, D5)
 dependencies = [

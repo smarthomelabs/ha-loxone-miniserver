@@ -8,6 +8,16 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ## Unreleased
 
+## 0.1.0-beta.1 - 2026-12-03
+
+The first beta. The integration connects to a Loxone Miniserver over the
+Miniserver's own websocket (through `aioloxone` 0.1.0), builds entities for 41
+control types, and can take over an existing `loxone` (PyLoxone) setup: every
+moved entity keeps its entity id and its history, and the old entry stays as
+the way back until you finish the takeover. It needs Home Assistant 2026.11.0
+or later. Install it from the release zip and keep a backup; not every control
+type has been checked on real hardware yet (`LIVE-CHECKS.md` lists which have).
+
 ### Added
 
 - Requires `aioloxone` 0.1.0, the library's first release on PyPI
