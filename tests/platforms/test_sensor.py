@@ -52,7 +52,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed, snapshot_platform
 from tests.conftest import FAKE_SERIAL, initial_states
-from tests.helpers import wait_until
+from tests.helpers import appender, wait_until
 
 if TYPE_CHECKING:
     from aioloxone.testing import FakeMiniserver, FakeMiniserverConfig, MiniserverHarness
@@ -436,7 +436,7 @@ async def test_nfc_credentials_reach_no_channel(
     """
     caplog.set_level(logging.DEBUG)
     events: list[Event[Any]] = []
-    hass.bus.async_listen(MATCH_ALL, events.append)
+    hass.bus.async_listen(MATCH_ALL, appender(events))
     await _set_up(hass, mock_config_entry, setup_integration)
 
     loxone_harness.push_text(LAST_CODE, SECRET_CODE)

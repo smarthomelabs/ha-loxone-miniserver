@@ -44,7 +44,7 @@ from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry
 from tests.conftest import initial_states, shift_uuids
-from tests.helpers import wait_until
+from tests.helpers import appender, wait_until
 from tests.services.conftest import BLIND, VAULT, writes
 from tests.takeover.shims_helpers import (  # noqa: F401 - loxone_fake_config registers the fixture override
     CODE_DATE,
@@ -94,7 +94,7 @@ async def set_up(  # noqa: PLR0913 - the fixture set plus the two scenario knobs
 def capture(hass: HomeAssistant, event_type: str) -> list[Event]:
     """Collect every future bus event of ``event_type`` into a list."""
     events: list[Event] = []
-    hass.bus.async_listen(event_type, events.append)
+    hass.bus.async_listen(event_type, appender(events))
     return events
 
 

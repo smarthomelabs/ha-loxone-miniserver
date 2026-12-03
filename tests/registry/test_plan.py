@@ -18,6 +18,7 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.platform_setup import EntryPlan, Unplanned, plan_entities, plan_entry
 from custom_components.loxone_miniserver.runtime import LoxoneRuntime
 from homeassistant.const import Platform
+from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED, RegistryEntryDisabler
@@ -347,10 +348,12 @@ def _removals(hass: HomeAssistant) -> list[str]:
     """Collect the entity ids and device ids the registries remove from now on."""
     removed: list[str] = []
 
+    @callback
     def entity(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
         if event.data["action"] == "remove":
             removed.append(event.data["entity_id"])
 
+    @callback
     def device(event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
         if event.data["action"] == "remove":
             removed.append(event.data["device_id"])

@@ -27,7 +27,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import UNDEFINED
 from pytest_homeassistant.common import MockConfigEntry
-from tests.helpers import install_probe_platform, wait_for_connection, wait_until
+from tests.helpers import appender, install_probe_platform, wait_for_connection, wait_until
 
 if TYPE_CHECKING:
     from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory, Loxapp3With, SetupIntegration
@@ -281,7 +281,7 @@ async def test_connection_loss_and_recovery_flip_availability_and_log_once_each(
     await setup_integration(hass, mock_config_entry)
     runtime = mock_config_entry.runtime_data
     flips: list[bool] = []
-    unsubscribe = async_dispatcher_connect(hass, signal_connection(mock_config_entry.entry_id), flips.append)
+    unsubscribe = async_dispatcher_connect(hass, signal_connection(mock_config_entry.entry_id), appender(flips))
     caplog.clear()
     caplog.set_level(logging.DEBUG, logger=_OUR_LOGGER)
 

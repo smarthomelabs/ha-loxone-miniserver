@@ -30,7 +30,7 @@ from custom_components.loxone_miniserver import scene, unique_ids
 from custom_components.loxone_miniserver.const import CONF_EXCLUDED, CONF_GENERATE_SCENES, DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import MATCH_ALL, STATE_UNKNOWN, Platform
-from homeassistant.core import Event
+from homeassistant.core import Event, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -306,6 +306,7 @@ async def test_activating_a_mood_scene_sends_the_command_and_fires_nothing_of_ou
     await _set_up(hass, mock_config_entry, setup_integration)
     seen: list[Event] = []
 
+    @callback
     def record(event: Event) -> None:
         if str(event.event_type).startswith(("loxone", DOMAIN)):  # the MATCH_ALL listener hears every type
             seen.append(event)

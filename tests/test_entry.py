@@ -38,7 +38,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
-from tests.helpers import install_probe_platform, wait_for_connection, wait_until
+from tests.helpers import appender, install_probe_platform, wait_for_connection, wait_until
 
 if TYPE_CHECKING:
     from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory, Loxapp3With, SetupIntegration
@@ -234,7 +234,7 @@ async def test_user_blocked_at_runtime_starts_reauth_without_a_reconnect_storm(
     await setup_integration(hass, mock_config_entry)
     runtime = mock_config_entry.runtime_data
     flips: list[bool] = []
-    unsubscribe = async_dispatcher_connect(hass, signal_connection(mock_config_entry.entry_id), flips.append)
+    unsubscribe = async_dispatcher_connect(hass, signal_connection(mock_config_entry.entry_id), appender(flips))
 
     loxone_harness.inject(Fault.CLOSE_4003)
     await wait_for_connection(runtime.session, ConnectionState.AUTH_REQUIRED)

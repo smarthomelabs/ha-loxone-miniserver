@@ -41,11 +41,12 @@ from homeassistant.const import (
     STATE_UNKNOWN,
     Platform,
 )
+from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import FAKE_SERIAL, initial_states
-from tests.helpers import wait_for_connection, wait_until
+from tests.helpers import appender, wait_for_connection, wait_until
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -209,6 +210,7 @@ class _Fires:
         self._last = current.state if current is not None else None
         self._unsub = hass.bus.async_listen(EVENT_STATE_CHANGED, self._on)
 
+    @callback
     def _on(self, bus_event: Event[Any]) -> None:
         if bus_event.data["entity_id"] != self._entity_id:
             return
@@ -730,7 +732,7 @@ async def test_nfc_credentials_reach_no_channel(
     """
     caplog.set_level(logging.DEBUG)
     bus_events: list[Event] = []
-    hass.bus.async_listen(MATCH_ALL, bus_events.append)
+    hass.bus.async_listen(MATCH_ALL, appender(bus_events))
     _history_handler(loxone_harness.fake, GRANTED)
     await _set_up(hass, mock_config_entry, setup_integration)
 

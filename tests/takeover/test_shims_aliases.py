@@ -16,7 +16,7 @@ from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from custom_components.loxone_miniserver.takeover.shims import async_remove_legacy_aliases
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState, UnknownEntry
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, Platform
-from homeassistant.core import Context, Event, HomeAssistant, ServiceCall
+from homeassistant.core import Context, Event, HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
@@ -234,6 +234,7 @@ async def test_alias_preserves_the_caller_context(
     await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
     captured: list[tuple[str, str, Context]] = []
 
+    @callback
     def capture(event: Event) -> None:
         captured.append((str(event.data.get("domain")), str(event.data.get("service")), event.context))
 
@@ -270,6 +271,7 @@ async def test_device_field_renames_to_the_target_the_new_action_reads(
     await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
     forwarded_data: list[dict[str, Any]] = []
 
+    @callback
     def capture(event: Event) -> None:
         if event.data.get("domain") == "loxone_miniserver" and event.data.get("service") == "send_command":
             forwarded_data.append(dict(event.data.get("service_data") or {}))

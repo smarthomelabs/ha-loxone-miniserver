@@ -85,3 +85,18 @@ async def wait_until(predicate: Callable[[], bool], within: float = 5.0) -> None
     async with asyncio.timeout(within):
         while not predicate():  # noqa: ASYNC110 - the value arrives over a socket, not via an event we own
             await asyncio.sleep(0.01)
+
+
+def appender[T](sink: list[T]) -> Callable[[T], None]:
+    """Return a Home Assistant callback that appends what it receives to *sink*.
+
+    A bare ``sink.append`` (or any listener without ``@callback``) runs as an
+    executor job: two bus events or dispatcher signals can then land in the
+    list out of order, or after the test already asserted on it.
+    """
+
+    @callback
+    def append(item: T) -> None:
+        sink.append(item)
+
+    return append
