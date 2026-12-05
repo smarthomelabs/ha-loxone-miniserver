@@ -47,6 +47,7 @@ from custom_components.loxone_miniserver.const import (
 )
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
     ATTR_FRIENDLY_NAME,
     STATE_OFF,
     STATE_ON,
@@ -483,7 +484,7 @@ async def test_an_unclassified_status_is_still_a_working_sensor(
     """No device class is a display gap, not a broken sensor: it reports what it is told (§3)."""
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert _entity(hass, CELLAR).device_class is None
+    assert ATTR_DEVICE_CLASS not in _state(hass, CELLAR).attributes  # the observable contract (minor m5)
     assert (await _push(hass, loxone_harness, CELLAR_ACTIVE, 1.0, CELLAR)).state == STATE_ON
 
 
@@ -768,7 +769,7 @@ async def test_the_presence_detector_stays_presence(
     """Class ``presence``, never ``occupancy``; the detector's other states build nothing (§1, §2)."""
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert _entity(hass, DETECTOR).device_class is BinarySensorDeviceClass.PRESENCE
+    assert _state(hass, DETECTOR).attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.PRESENCE
     assert _state(hass, DETECTOR).attributes[ATTR_FRIENDLY_NAME] == "Hall Presence"
     assert (await _push(hass, loxone_harness, DETECTOR_ACTIVE, 1.0, DETECTOR)).state == STATE_ON
     assert (await _push(hass, loxone_harness, DETECTOR_ACTIVE, 0.0, DETECTOR)).state == STATE_OFF
@@ -790,7 +791,7 @@ async def test_the_ventilation_presence_is_the_presence_state_uuid(
     await _set_up(hass, mock_config_entry, setup_integration)
 
     assert _registered(hass, AIR_PRESENCE).original_name == "Presence"
-    assert _entity(hass, AIR_PRESENCE).device_class is BinarySensorDeviceClass.PRESENCE
+    assert _state(hass, AIR_PRESENCE).attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.PRESENCE
     assert (await _push(hass, loxone_harness, AIR_PRESENCE, 1.0, AIR_PRESENCE)).state == STATE_ON
     assert (await _push(hass, loxone_harness, AIR_PRESENCE, 0.0, AIR_PRESENCE)).state == STATE_OFF
 
@@ -872,7 +873,7 @@ async def test_the_lock_sensor_appears_only_with_a_lock_bit(
 
     await _push_report(hass, loxone_harness, UNLOCKED, CLOSED)
     assert _state_of(hass, lock).state == STATE_ON  # on means unlocked
-    assert _entity(hass, f"{STUDY_WINDOW}-lock").device_class is BinarySensorDeviceClass.LOCK
+    assert _state(hass, f"{STUDY_WINDOW}-lock").attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.LOCK
     # the contact that never reported a lock bit still has no lock sensor
     assert _lock_id(hass, BALCONY) is None
 
@@ -960,7 +961,7 @@ async def test_a_lock_sensor_the_registry_already_holds_is_built_again(
 
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert _entity(hass, f"{STUDY_WINDOW}-lock").device_class is BinarySensorDeviceClass.LOCK
+    assert _state(hass, f"{STUDY_WINDOW}-lock").attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.LOCK
     assert _state(hass, f"{STUDY_WINDOW}-lock").state == STATE_UNKNOWN
 
 
