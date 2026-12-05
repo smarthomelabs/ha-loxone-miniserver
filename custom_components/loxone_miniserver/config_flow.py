@@ -656,7 +656,11 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
             return None, {"base": "invalid_host"}
         use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
         http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
+        session: MiniserverClient | None = None
         try:
+            # One validation, one broad catch (minor m6): every failure of the
+            # probe or the authenticated session is mapped (and the unexpected
+            # logged) by _flow_error; a serial conflict is an abort, not an error.
             address = parse_url(url)
             probe, _ = await HttpApi(
                 http,
@@ -665,28 +669,28 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
                 sleep=asyncio.sleep,
                 tries=1,
             ).probe_api_key()
-        except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
-            return None, {"base": _flow_error(err)}
-        await self._async_accept_serial(probe.serial)
-        session = MiniserverClient(
-            http,
-            url,
-            user=str(data[CONF_USERNAME]),
-            password=str(data[CONF_PASSWORD]),
-            ssl=None if use_tls else False,
-            auth_failures=ledger,
-        )
-        try:
+            await self._async_accept_serial(probe.serial)
+            session = MiniserverClient(
+                http,
+                url,
+                user=str(data[CONF_USERNAME]),
+                password=str(data[CONF_PASSWORD]),
+                ssl=None if use_tls else False,
+                auth_failures=ledger,
+            )
             await session.connect()
             logged_in = session.probe
             token = session.token
             # The cast is needed: the session types ``structure`` as the contract's
             # protocol, which does not declare ``ms_info`` (mypy strict).
             name = cast("Structure", session.structure).ms_info.ms_name
+        except AbortFlow, _StepTaken:
+            raise
         except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
             return None, {"base": _flow_error(err)}
         finally:
-            await session.close()
+            if session is not None:
+                await session.close()
         if logged_in is None:  # pragma: no cover - connect() returned, so the pass's probe is set
             raise AbortFlow(NO_SERIAL)
         await self._async_accept_serial(logged_in.serial)

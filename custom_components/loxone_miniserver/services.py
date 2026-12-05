@@ -262,13 +262,12 @@ def _translate_service_error(err: LoxoneError) -> HomeAssistantError:
     message (contract CG-F12-2: it never reaches the error).
     """
     if isinstance(err, LoxoneLockedError):
-        if err.reason == "jLocked":
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="control_locked")
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="control_read_only")
+        key = "control_locked" if err.reason == "jLocked" else "control_read_only"
+        return ServiceValidationError(translation_domain=DOMAIN, translation_key=key)
     if isinstance(err, LoxoneSecuredCodeError):
         return _fail("secured_command_invalid_code")
     if isinstance(err, LoxoneUnsupportedError) and err.reason == "secured-control":
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="secured_code_required")
+        return ServiceValidationError(translation_domain=DOMAIN, translation_key="secured_code_required")
     if isinstance(err, LoxoneTimeoutError):
         return _fail("command_timeout")
     if isinstance(err, LoxoneConnectionError):
