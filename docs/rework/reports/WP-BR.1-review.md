@@ -154,3 +154,55 @@ resolve (`CONTRIBUTING.md`, `LICENSE`, `LIVE-CHECKS.md`, `NOTICE`,
 "simply/just/easy", exclamation marks or "we". Every new sentence is 20
 words or fewer. The only longer sentence is in Credits, which the brief
 keeps unchanged.
+
+## Logo v2 (owner-approved)
+
+Commit `0100551`. The owner replaced the light and dark logo pair with one
+Emerald logo for both backgrounds. Input: `../brand-input-v2/` (read only).
+A `diff` of v1 against v2 came first. The icon PNGs and `svg/icon.svg` are
+byte-identical to v1. The logo PNGs and `svg/logo.svg` are new.
+`STYLE_GUIDE.md` and `README-sample.md` changed only in the logo lines.
+
+What changed:
+
+1. **Brand.** `logo.png` (743×192) and `logo@2x.png` (1485×384) are byte
+   copies of v2. `dark_logo.png` and `dark_logo@2x.png` are deleted.
+   `test_brand_png_sizes` lost only the two dark entries. Its docstring now
+   says there are no dark variants and names the new proof. Every other
+   check is unchanged.
+2. **SVG masters.** `docs/assets/logo.svg` was added as a byte copy, and
+   `logo-light.svg` and `logo-dark.svg` were deleted. `docs/assets/` now
+   holds `icon.svg` and `logo.svg`.
+3. **Style guide.** It applies exactly the five v1→v2 hunks: the §1 table
+   row, the §1 single-logo rules (four bullets), the §3 header `<img>`, the
+   §3 "no `<picture>`" bullet and the §6 screenshot wording. The only
+   remaining differences from v2 are the earlier repo-specific ones: the
+   line 6 placeholder example `[STATE BEFORE]`; the paths `docs/assets/...`
+   and `custom_components/loxone_miniserver/brand/*.png` (with that row's
+   Use cell); the filled `smarthomelabs/ha-loxone-miniserver` and
+   `2026.11.0`; and the private-repo badge note.
+4. **README.** The header `<picture>` became the single
+   `<img src="docs/assets/logo.svg" alt="Loxone for Home Assistant" height="72">`.
+   Nothing else changed.
+5. **brand.md and CHANGELOG.** The file list is down to four PNGs. The
+   light and dark paragraph now cites style guide §1: one icon and one logo,
+   no dark variant, and no `dark_` files shipped. The Rules table row for
+   the optional `dark_` variants is kept as Home Assistant's rule, with
+   "not shipped here". The CHANGELOG entry now says "the single logo for
+   light and dark" instead of "the light and dark logos".
+
+Non-vacuity: `logo.png` was patched with `dd` to 743×127. The test failed
+with `AssertionError: logo.png shortest side 127 outside [128, 256]`. The
+file was restored from v2 (`cmp` identical) and the test passed.
+
+Results:
+
+| Check | Result |
+|---|---|
+| `cmp` against `../brand-input-v2/` | `icon.png`, `icon@2x.png`, `logo.png`, `logo@2x.png`, `icon.svg`, `logo.svg`: all OK |
+| `grep -rn "dark_logo\|logo-light\|logo-dark" .` (outside `.git`, `.venv`, `__pycache__`, `htmlcov`, `docs/rework/`) | one hit, `docs/style-guide.md:24`. It is the owner's v2 rule, quoted verbatim: "Do not ship `dark_logo*.png` or `dark_icon*.png`." Expected, and kept. |
+| `pytest -q -p no:cacheprovider tests/test_bootstrap.py` | `10 passed` |
+| `uv run --frozen pytest -q -p no:cacheprovider` | `2119 passed, 7 skipped, 7 warnings in 377.15s (0:06:17)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen prek run --all-files` | all 18 hooks passed. An earlier run reported the fast pytest hook as Failed although every test passed. The report was being edited during that run; the next two runs on an unchanged tree passed all 18 hooks. |
+| release zip into a temp dir, `brand/` entries | `out.zip: 75 entries, 558151 bytes`; `brand/` holds only `icon.png` (7329), `icon@2x.png` (15801), `logo.png` (23990) and `logo@2x.png` (50730) |
