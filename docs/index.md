@@ -43,6 +43,7 @@ entity ids, history and dashboards included. See the
 | know whether my Loxone blocks are supported | [Supported controls](supported-controls.md) |
 | understand the protocol or the library | [Protocol and library](protocol.md) |
 | help develop this integration | [Contributing](contributing.md) |
+| follow the docs look and voice rules | [Style guide](style-guide.md) |
 
 ## Trademark
 

@@ -77,6 +77,10 @@ code and `LIVE-CHECKS.md` support, with evidence tags
 ([D] documented, [O] observed, [R] reverse-engineered, [X] other
 implementation, [I] inferred) where a claim rests on anything but code.
 
+The [documentation style guide](style-guide.md) fixes the brand mark,
+palette, README header, badges, diagrams, screenshots and writing voice
+for these pages and the repository `README.md`.
+
 ## House rules worth knowing before you write code
 
 - Secrets never appear anywhere: passwords, tokens, hashes, NFC codes, real
