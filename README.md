@@ -21,40 +21,38 @@
 
 > This project is independent. It is not affiliated with or endorsed by Loxone or Home Assistant. Loxone and Home Assistant are trademarks of their respective owners.
 
-> **Beta.** `0.1.0-beta.1` is the first release for testing. It runs against
-> a real Miniserver, but expect rough edges: make a backup of your Home
-> Assistant configuration before you install it, and certainly before you
-> take over an existing `loxone` (PyLoxone) setup. `LIVE-CHECKS.md` lists
-> which control types have been checked on real hardware.
+Loxone and Miniserver are trademarks of Loxone Electronics GmbH, which does not support this project.
+"Home Assistant" is a trademark of the Open Home Foundation, used only to describe compatibility.
 
-A custom Home Assistant integration for the Loxone Miniserver: domain
-`loxone_miniserver`, local push over the Miniserver's own websocket, built
-to the Platinum rules of the Integration Quality Scale as a
-self-assessment (custom integrations always show as "Custom"). The protocol
-lives in the separate Apache-2.0 library
-[`aioloxone`](https://github.com/smarthomelabs/aioloxone).
+The integration connects Home Assistant to one Miniserver over its websocket.
+Controls from Loxone Config appear as devices and entities, and update live.
+It needs Home Assistant 2026.11.0 or later and uses the library [`aioloxone`](https://github.com/smarthomelabs/aioloxone) for the protocol.
+
+> [!NOTE]
+> `0.1.0-beta.1` is a beta release, so expect rough edges.
+> Back up Home Assistant before you install it, and certainly before you take over a PyLoxone setup.
+> [`LIVE-CHECKS.md`](LIVE-CHECKS.md) lists which control types were checked on real hardware.
 
 ## Install
 
-While the repository is private, use the release zip (step 2).
+While the repository is private, install from the release zip.
 
-1. HACS → Custom repositories → add `https://github.com/smarthomelabs/ha-loxone-miniserver`
-   (category: integration) → install "Loxone Miniserver".
-2. Or download `loxone_miniserver.zip` from a release, create
-   `config/custom_components/loxone_miniserver/` in your Home Assistant
-   config and unpack the zip's contents into it: the integration files sit
-   at the root of the zip (`manifest.json` at the top), so unpacking into
-   that directory is the whole install.
-3. Restart Home Assistant and add the Miniserver under
-   Settings → Devices & Services.
+1. Download `loxone_miniserver.zip` from a [release](https://github.com/smarthomelabs/ha-loxone-miniserver/releases).
+2. Create the folder `config/custom_components/loxone_miniserver/` in your Home Assistant configuration.
+3. Unpack the zip into that folder. `manifest.json` sits at the top of the zip, so the files go straight in.
+4. Restart Home Assistant.
+5. Go to **Settings** > **Devices & services**.
+6. Select **Add integration**.
+7. Search for **Loxone Miniserver** and follow the dialog.
 
-## Trademarks
+When the repository is public, you can install through HACS instead.
+Add `https://github.com/smarthomelabs/ha-loxone-miniserver` as a custom repository with the category integration.
 
-Loxone and Miniserver are trademarks of Loxone Electronics GmbH. This
-project is not affiliated with, endorsed by or supported by Loxone.
+## Coming from PyLoxone?
 
-"Home Assistant" is a trademark of the Open Home Foundation and is used
-only to describe compatibility.
+The takeover moves an existing `loxone` (PyLoxone) setup to the integration and keeps your entity ids and history.
+The old entry is disabled, not removed, so you can roll back until you finish the takeover.
+The [migration guide](docs/migration.md) has every step and lists the records that cannot move.
 
 ## Credits
 
@@ -66,10 +64,6 @@ checks on real Miniservers.
 
 ## Development
 
-User documentation: **[docs/integration.md](docs/integration.md)**. The user
-pages also build as a MkDocs Material site (`uvx --with 'mkdocs<2' --with
-'mkdocs-material~=9.2' mkdocs build --strict`); hosting on GitHub Pages is a
-later owner step — until it exists the site URL is not linked anywhere.
-See [`docs/development.md`](docs/development.md) for setup, tests and the
-CI matrix, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the ground rules.
-Licensed under Apache-2.0 (see `LICENSE` and `NOTICE`).
+The user documentation is [docs/integration.md](docs/integration.md).
+Setup, tests and the CI matrix are in [docs/development.md](docs/development.md), the ground rules in [CONTRIBUTING.md](CONTRIBUTING.md).
+The integration is licensed under Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).

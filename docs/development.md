@@ -594,6 +594,17 @@ docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest
 
 (Rancher Desktop or any working Docker; otherwise rely on the CI job.)
 
+## User documentation site
+
+The user pages also build as a MkDocs Material site:
+
+```bash
+uvx --with 'mkdocs<2' --with 'mkdocs-material~=9.2' mkdocs build --strict
+```
+
+Hosting on GitHub Pages is a later owner step. Until it exists, the site URL
+is not linked anywhere.
+
 ## Commits
 
 Conventional Commit subjects (`feat:`, `fix:`, `chore:`, `build:`, `ci:`,
