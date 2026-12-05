@@ -46,7 +46,6 @@ from aioloxone.structure import diff
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
-from homeassistant.util.hass_dict import HassKey
 
 from . import stale
 from .const import DOMAIN
@@ -73,16 +72,13 @@ _LOGGER = logging.getLogger(__name__)
 #: a deploy announces itself at all within seconds is ``LC-B.25-1``.
 DEBOUNCE_SECONDS: Final = 5.0
 
-#: The per-load structure watch, one entry per config entry id. Transient
-#: scheduling state, not a live Miniserver object — those all live in
-#: ``entry.runtime_data`` (R7 ``runtime-data``); this typed key mirrors the
-#: 401-ledger pattern of :mod:`.runtime` and is dropped on unload.
-STRUCTURE_WATCH: HassKey[dict[str, _Watch]] = HassKey(f"{DOMAIN}_structure_watch")
-
 
 @dataclass(slots=True)
-class _Watch:
+class StructureWatch:
     """What one loaded entry remembers between structure passes.
+
+    Held on ``entry.runtime_data.structure_watch`` (audit M5: no module-global
+    store; the watch lives and dies with the runtime).
 
     Attributes:
         baseline: The structure the current plan, devices and entities were
@@ -108,11 +104,13 @@ async def async_watch_structure(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     sweep. Also runs the stale sweep against the freshly loaded structure
     (``foundation.md`` §1.3), now that devices, entities and the plan all
     exist.
+
+    (audit M5: the watch lives on ``entry.runtime_data``, not in a typed
+    ``hass.data`` key.)
     """
     runtime = entry.runtime_data
-    watches = hass.data.setdefault(STRUCTURE_WATCH, {})
-    watches[entry.entry_id] = _Watch(baseline=runtime.structure)
-    entry.async_on_unload(_drop_watch(hass, entry.entry_id))
+    runtime.structure_watch = StructureWatch(baseline=runtime.structure)
+    entry.async_on_unload(_drop_watch(entry))
     stale.async_remove_stale(hass, entry, runtime.structure)
 
 
@@ -129,7 +127,7 @@ async def async_handle_structure_changed(
     window and the settled pass diffs against the baseline, never against the
     previous burst member.
     """
-    watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+    watch = entry.runtime_data.structure_watch
     if watch is None:  # pragma: no cover - entry unloaded between event and dispatch
         return
     if watch.timer is not None:
@@ -143,7 +141,7 @@ def _fire(hass: HomeAssistant, entry: LoxoneConfigEntry) -> Callable[[datetime],
 
     @callback
     def fired(_now: datetime) -> None:
-        watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+        watch = entry.runtime_data.structure_watch
         if watch is None:  # pragma: no cover - unloaded while the timer was pending
             return
         watch.timer = None
@@ -166,7 +164,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     a settled pass that changed nothing costs one store read and one registry
     comparison per device, and removes nothing the sweep does not judge stale.
     """
-    watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+    watch = entry.runtime_data.structure_watch
     if watch is None:  # pragma: no cover - unloaded while the pass was pending
         return
     runtime = entry.runtime_data
@@ -279,12 +277,14 @@ async def _async_update_changed_names(
 
 
 @callback
-def _drop_watch(hass: HomeAssistant, entry_id: str) -> Callable[[], None]:
+def _drop_watch(entry: LoxoneConfigEntry) -> Callable[[], None]:
     """Return the unload hook: cancel a pending debounce and forget the watch."""
 
     @callback
     def dropped() -> None:
-        watch = hass.data.get(STRUCTURE_WATCH, {}).pop(entry_id, None)
+        runtime = entry.runtime_data
+        watch = runtime.structure_watch
+        runtime.structure_watch = None
         if watch is not None and watch.timer is not None:
             watch.timer()
 

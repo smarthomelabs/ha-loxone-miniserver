@@ -157,9 +157,6 @@ _NFC_HISTORY_DATE_STATE: Final = "historyDate"
 #: a name a legacy integration took back survives (review H1).
 LEGACY_ALIASES: HassKey[dict[str, Callable[[ServiceCall], Any]]] = HassKey(f"{DOMAIN}_legacy_aliases")
 
-#: The running per-entry legacy event bridges, keyed by entry id.
-LEGACY_BRIDGES: HassKey[dict[str, LegacyEventBridge]] = HassKey(f"{DOMAIN}_legacy_bridges")
-
 
 def _takeover_record(entry: LoxoneConfigEntry) -> dict[str, Any] | None:
     """Return the entry's takeover record, or ``None`` when the entry was never taken over."""
@@ -734,14 +731,24 @@ async def async_setup_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConf
     _async_raise_shims_deprecated(hass, entry, record)
     bridge = LegacyEventBridge(hass, entry)
     bridge.async_setup()
-    hass.data.setdefault(LEGACY_BRIDGES, {})[entry.entry_id] = bridge
+    entry.runtime_data.legacy_bridge = bridge  # audit M5: no module-global store
     entry.async_on_unload(lambda: async_remove_legacy_event_bridge(hass, entry))
 
 
 @callback
-def async_remove_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Remove one entry's legacy events and inbound listeners (R8 §2.5 step 1)."""
-    bridge = hass.data.get(LEGACY_BRIDGES, {}).pop(entry.entry_id, None)
+def async_remove_legacy_event_bridge(
+    hass: HomeAssistant,  # noqa: ARG001 - symmetric with async_setup_legacy_event_bridge
+    entry: LoxoneConfigEntry,
+) -> None:
+    """Remove one entry's legacy events and inbound listeners (R8 §2.5 step 1).
+
+    The rollback (``takeover/rollback.py``) may call this for an entry that is
+    not loaded, where core has no ``runtime_data`` at all: read it defensively.
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    bridge = runtime.legacy_bridge if runtime is not None else None
+    if runtime is not None:
+        runtime.legacy_bridge = None
     if bridge is not None:
         bridge.async_teardown()
 

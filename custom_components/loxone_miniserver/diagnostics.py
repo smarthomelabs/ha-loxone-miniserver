@@ -181,7 +181,7 @@ def _child_counter(nodes: Sequence[SysInfoNode]) -> int | None:
 
 def _health_section(entry: LoxoneConfigEntry) -> dict[str, Any]:
     """Return the health pass facts: counters, the last reply's children, the last errors."""
-    state = health.health_state(entry.entry_id)
+    state = health.health_state(entry)
     if state is None:
         return {"ran": False}
     sys_info = state.sys_info

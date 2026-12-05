@@ -99,7 +99,7 @@ async def test_a_healthy_pass_clears_the_firmware_issue_and_keeps_foreign_keys(
 ) -> None:
     """The refresh drops the stale key (the pass proved the floor is met) and touches no other key."""
     await setup_integration(hass, mock_config_entry)
-    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
+    await wait_until(lambda: health.health_state(mock_config_entry) is not None)
     issues.async_raise_firmware_unsupported(hass, mock_config_entry)
     ir.async_create_issue(
         hass,
@@ -191,7 +191,7 @@ async def test_a_fix_flow_for_a_stale_issue_aborts_without_touching_any_entry(
     # The first health pass is an entry background task whose issue refresh drops a
     # weak_password issue this entry does not back (no unsecurePass flag); if it ends
     # after the seed below, the fix flow finds no issue (CI run 46891537631, min row).
-    monitor = health._MONITORS[mock_config_entry.entry_id]  # noqa: SLF001 - the pass owner
+    monitor = mock_config_entry.runtime_data.health  # the pass owner (audit M5: on the runtime)
     await wait_until(lambda: monitor.state.sys_info is not None and not monitor._polling)  # noqa: SLF001
     ir.async_create_issue(
         hass,
@@ -224,7 +224,7 @@ async def test_event_slots_exhausted_fires_on_4008_and_clears_on_the_next_connec
 ) -> None:
     """Close 4008 (library ``SlotsExhausted``) raises the repair; a fresh CONNECTED clears it."""
     await setup_integration(hass, mock_config_entry)
-    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
+    await wait_until(lambda: health.health_state(mock_config_entry) is not None)
 
     loxone_harness.inject(Fault.CLOSE_4008)
     key = f"event_slots_exhausted_{mock_config_entry.entry_id}"
@@ -334,8 +334,8 @@ async def test_the_pass_re_raises_a_standing_slot_exhaustion(
 ) -> None:
     """The check re-raises a standing exhaustion on every pass and drops it once it is gone."""
     await setup_integration(hass, mock_config_entry)
-    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
-    state = health.health_state(mock_config_entry.entry_id)
+    await wait_until(lambda: health.health_state(mock_config_entry) is not None)
+    state = health.health_state(mock_config_entry)
     assert state is not None
     key = f"event_slots_exhausted_{mock_config_entry.entry_id}"
 
@@ -363,7 +363,7 @@ async def test_a_failing_sys_info_read_does_not_stop_the_mirror(
     entries: dict[str, list[dict[str, Any]]] = copy.deepcopy(ENTRIES)
     _answer_entries(loxone_harness.fake, entries)
     await setup_integration(hass, mock_config_entry)
-    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
+    await wait_until(lambda: health.health_state(mock_config_entry) is not None)
 
     loxone_harness.fake.set_sys_info("this is not xml")  # the health read now always fails
     loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
@@ -371,7 +371,7 @@ async def test_a_failing_sys_info_read_does_not_stop_the_mirror(
     _run_pass(hass)
     mirror = f"message_center.{mock_config_entry.entry_id}:e1"
     await wait_until(lambda: mirror in issues_for(hass, mock_config_entry.entry_id))
-    state = health.health_state(mock_config_entry.entry_id)
+    state = health.health_state(mock_config_entry)
     assert state is not None
     assert state.last_errors  # the sys_info failure is still recorded
 
@@ -426,7 +426,7 @@ async def test_unverified_writes_never_raise_an_issue(
     from homeassistant.helpers.dispatcher import async_dispatcher_send
 
     await setup_integration(hass, mock_config_entry)
-    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
+    await wait_until(lambda: health.health_state(mock_config_entry) is not None)
 
     async_dispatcher_send(
         hass,
@@ -437,7 +437,7 @@ async def test_unverified_writes_never_raise_an_issue(
     )
 
     def unverified() -> int:
-        state = health.health_state(mock_config_entry.entry_id)
+        state = health.health_state(mock_config_entry)
         return -1 if state is None else state.unverified_writes
 
     await wait_until(lambda: unverified() == 1)

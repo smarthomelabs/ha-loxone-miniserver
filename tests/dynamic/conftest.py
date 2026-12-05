@@ -7,8 +7,8 @@ a small, pinned population to judge). The suites deploy structure changes with
 library ``transport.md`` §7.7) — and let the 5 s debounce expire with the
 frozen clock (``ha-testing`` rule 9: ``tick=True``, then
 ``async_fire_time_changed``; never a sleep). The watch state is read through
-:data:`custom_components.loxone_miniserver.dynamic.STRUCTURE_WATCH`, so a test
-can assert *when* a pass was armed and fired, not only what it did.
+``entry.runtime_data.structure_watch`` (audit M5), so a test can assert
+*when* a pass was armed and fired, not only what it did.
 
 Everything a deploy adds is the "Annex Light" switch of :data:`ANNEX`; orphans
 for the stale sweep are built by :func:`add_orphan` before the entry loads.
@@ -142,9 +142,9 @@ async def loaded(
     return mock_config_entry
 
 
-def watch(entry: MockConfigEntry, hass: HomeAssistant) -> dynamic._Watch:
+def watch(entry: MockConfigEntry, _hass: HomeAssistant) -> dynamic.StructureWatch:
     """The entry's live structure watch: ``baseline`` and the debounce ``timer`` handle."""
-    return hass.data[dynamic.STRUCTURE_WATCH][entry.entry_id]
+    return cast("dynamic.StructureWatch", entry.runtime_data.structure_watch)
 
 
 async def settle(hass: HomeAssistant, entry: MockConfigEntry) -> None:

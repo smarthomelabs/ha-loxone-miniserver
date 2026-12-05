@@ -29,7 +29,6 @@ from custom_components.loxone_miniserver.takeover.shims import (
     ATTR_NAME,
     ATTR_USER,
     ATTR_UUID,
-    LEGACY_BRIDGES,
     LEGACY_EVENT_NFC_AUTH,
     LEGACY_EVENT_SEND,
     LEGACY_EVENT_SEND_SECURED,
@@ -528,7 +527,7 @@ async def test_removal_leaves_no_listener_behind(
 ) -> None:
     """The removal API unsubscribes every stream and bus listener (R8 §2.5 step 1)."""
     entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
-    assert entry.entry_id in hass.data[LEGACY_BRIDGES]
+    assert entry.runtime_data.legacy_bridge is not None  # audit M5: on the runtime
     send_listeners = hass.bus.async_listeners().get(LEGACY_EVENT_SEND, 0)
     assert send_listeners >= 1
     async_remove_legacy_event_bridge(hass, entry)

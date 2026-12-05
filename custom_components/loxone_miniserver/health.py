@@ -523,22 +523,20 @@ async def async_setup_health(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     @callback
     def _drop_monitor() -> None:
         # Must return ``None``: ``_async_process_on_unload`` schedules any
-        # truthy return value as a coroutine, so a bare ``lambda: dict.pop``
-        # (returning the monitor) fails the whole unload.
-        _MONITORS.pop(entry.entry_id, None)
+        # truthy return value as a coroutine, so a bare ``lambda: setattr``
+        # of a truthy value would fail the whole unload.
+        entry.runtime_data.health = None
 
-    _MONITORS[entry.entry_id] = monitor
+    entry.runtime_data.health = monitor  # audit M5: no module-global store
     entry.async_on_unload(_drop_monitor)
     monitor.kick()
 
 
-def health_state(entry_id: str) -> HealthState | None:
-    """Return the live health state of one entry, ``None`` while no pass has run for it."""
-    monitor = _MONITORS.get(entry_id)
+def health_state(entry: LoxoneConfigEntry) -> HealthState | None:
+    """Return the live health state of one entry, ``None`` while no pass has run for it.
+
+    Audit M5: the monitor lives on ``entry.runtime_data.health``, not in a
+    module-global store — the state cannot outlive the entry that owns it.
+    """
+    monitor = entry.runtime_data.health
     return None if monitor is None else monitor.state
-
-
-#: One monitor per loaded entry, dropped by the unload handle above. Not
-#: ``hass.data[DOMAIN]``: the state belongs to the health pass, and the pass
-#: owns its lifetime exactly like the entry does.
-_MONITORS: dict[str, HealthMonitor] = {}

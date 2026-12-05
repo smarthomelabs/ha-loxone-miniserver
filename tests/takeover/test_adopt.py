@@ -468,7 +468,7 @@ async def _await_health_sensors(hass: HomeAssistant, entry: ConfigEntry[Any]) ->
     """
 
     def _settled() -> bool:
-        state = health_state(entry.entry_id)
+        state = health_state(entry)
         if state is None or state.sys_info is None:
             return False
         registry = er.async_get(hass)
@@ -481,7 +481,7 @@ async def _await_health_sensors(hass: HomeAssistant, entry: ConfigEntry[Any]) ->
 
     await wait_until(_settled, within=15.0)
     # non-vacuous: the fake reports child counters, so at least one health sensor exists
-    state = health_state(entry.entry_id)
+    state = health_state(entry)
     assert state is not None
     assert state.sys_info is not None
     assert state.sys_info.known_children, "the fake reported no health counters: the wait proved nothing"
