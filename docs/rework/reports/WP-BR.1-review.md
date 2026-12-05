@@ -1,0 +1,112 @@
+# WP-BR.1 review — brand artwork and documentation style guide
+
+Reviewed: `git log main..HEAD` (builder commits `cde5a4f`, `0402681`) and
+`git diff main...HEAD` on `wp/BR.1-brand-style-guide`, against the brief,
+`AGENTS.md` and the builder report `WP-BR.1.md`. Owner input in
+`../brand-input/` (read only, not modified).
+
+## Verdict
+
+The package does what the brief asks. The artwork is byte-identical. The
+test was extended, not loosened, and its non-vacuity was reproduced. The
+generator is gone, no protected path was touched, and the README header
+follows the guide. Three low-severity defects were fixed in three commits.
+Four deliberate deviations were reviewed and kept.
+
+## Evidence per check
+
+1. **Scope and claims.** 19 files changed. All of them are covered by brief
+   items 1–7 or are the report. No library, workflow, `pyproject.toml`,
+   `uv.lock`, `LICENSE` or `docs/spec` change. The report's claims match the
+   diff and the reruns below. One exception: its item 4 cites `[STATUS]`,
+   now corrected (finding 1).
+2. **Brand files.** `cmp` of all six PNGs against `ha-brand/` and all three
+   SVGs against `svg/`: every file reports OK. `file` headers: icon 256×256,
+   icon@2x 512×512, logo and dark_logo 743×192, @2x 1485×384. Every value
+   fits the `docs/brand.md` table (shortest side 192 ∈ [128, 256], 384 ∈
+   [256, 512], landscape). `test_brand_png_sizes` adds the two dark logos to
+   the existing loop with the same bounds; nothing removed. Non-vacuity
+   reproduced: the `dark_logo.png` IHDR height was patched to 127 with `dd`,
+   giving `AssertionError: dark_logo.png shortest side 127 outside [128, 256]`.
+   The file was restored from input (`cmp` identical), and the test passed.
+   Release zip: `out.zip: 77 entries, 630045 bytes`, all six `brand/*.png`
+   present with the input byte sizes. No PNG metadata (tEXt/iTXt/XMP) and
+   no private strings in the SVGs.
+3. **Generator.** `scripts/make_placeholder_brand.py` is deleted. The only
+   references left are the brand.md sentence recording the deletion and three
+   archived WP-B.1 prompts and reports (kept as history). The diff touches no
+   path in `scripts/guard/protected-paths.txt`.
+4. **Style guide vs `STYLE_GUIDE.md`** (`diff` input vs committed), every
+   difference:
+   - line 6: the example placeholder changed (finding 1, now `[STATE BEFORE]`);
+   - lines 12–13: `svg/` → `docs/assets/` (allowed);
+   - line 14: `ha-brand/*.png` → `custom_components/loxone_miniserver/brand/*.png`
+     (allowed), plus a reword of the Use cell (deviation A);
+   - lines 73–74, 76: `[OWNER]/[REPO]` and `[MIN HA VERSION]` filled with
+     `smarthomelabs/ha-loxone-miniserver` and `2026.11.0`. The version was
+     checked against `hacs.json` `"homeassistant": "2026.11.0"` (allowed);
+   - lines 79–87: the private-repo note plus two static badge lines in the
+     same colours (allowed; deviation C).
+   No rule, palette value or status word changed.
+5. **README.** The header, `<picture>`, `<h1>` and description match guide
+   §3 character for character. The badge order is version, Home Assistant,
+   status, license (§4). Badge values: version `0.1.0-beta.1` from
+   `manifest.json`, `2026.11.0+` from `hacs.json`, beta, and Apache-2.0 from
+   `LICENSE`. Colours are 177A53, 5B6672, 9A5B0E and 5B6672 on label 1F2D3D.
+   The independence line matches §7 verbatim. Every relative link resolves:
+   `docs/assets/logo-{light,dark}.svg`, `LIVE-CHECKS.md`, `LICENSE`,
+   `CONTRIBUTING.md`, `docs/development.md` and `docs/integration.md`.
+   Below the new header, the README diff is empty. The only removed line is
+   the old `#` title.
+6. **brand.md and CHANGELOG.** Fixed the wording of the green line and the
+   unresolved branding line (finding 2). The Rules table and the constraint
+   lines are kept. The CHANGELOG has one entry, under `## Unreleased` →
+   `### Added` only.
+7. **Privacy and commits.** The text diff contains no owner name, address,
+   serial, IP, room or `/Users` path. One `~/github/...` path in the report
+   was fixed (finding 3). `git log --format=%B main..HEAD` has no
+   `Co-Authored-By`, `Assisted-by` or `Signed-off-by`.
+
+## Findings
+
+| # | Severity | Finding | Action |
+|---|---|---|---|
+| 1 | Low | `docs/style-guide.md` line 6 named `[STATUS]` as the example placeholder. The guide never uses it; only the README sample does. | Fixed `0cc90b2`: `[STATE BEFORE]`, a placeholder the guide's §5 template carries. |
+| 2 | Low | `docs/brand.md` stated an "Owner decision: Emerald is the project's own colour" in its own words. It also left "no Loxone branding, no Home Assistant branding" unreconciled with a logo whose text names both. | Fixed `55af872`: both points now cite style guide §1: never recolour the tile to lime green, and both names as plain words only, never either project's logo. No new rule. |
+| 3 | Low | The builder report carried a home-directory path (`~/github/wt/BR.1/brand-input/`). | Fixed `f93d8f9`: `../brand-input/`. The floor-row command `~/Library/Caches/...` stays: it is the brief's verbatim command and contains no user name. |
+
+## Deviations reviewed and kept
+
+- **A.** Style guide line 14 Use cell: "Copy into `…/brand/`" became "The PNGs
+  Home Assistant loads (Home Assistant 2026.3 and later)". After the
+  mandated path change, the old text told the reader to copy a directory into
+  itself. The new text is the minimal truthful wording.
+- **B.** The README status badge links `LIVE-CHECKS.md`, not the guide's
+  `#status`. The README has no Status section, and adding one is outside this
+  package. Owner's call: keep it, or point it at a future `## Status`.
+- **C.** The static version badge hard-codes `0.1.0-beta.1` in the README
+  and the guide's private-repo note. Follow-up for the release process: bump
+  it with each release until the repo is public and the dynamic badge
+  returns.
+- **D.** `docs/style-guide.md` is not in the `mkdocs.yml` nav, like the other
+  contributor pages. The archived WP-B.1 reports still name the deleted
+  generator.
+
+## Final check results (after the fixes, rerun by the reviewer)
+
+| Command | Last line |
+|---|---|
+| `uv run --frozen pytest -q -p no:cacheprovider` | `2119 passed, 7 skipped, 7 warnings in 379.04s (0:06:19)` (472 snapshots passed) |
+| `PYTHONPATH=../aioloxone/src:. ~/Library/Caches/pyloxone/pytest-ha202611 -q -p no:cacheprovider` | `2119 passed, 7 skipped, 8 warnings in 371.13s (0:06:11)` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen ruff format --check .` | `192 files already formatted` |
+| `uv run --frozen mypy` | `Success: no issues found in 193 source files` |
+| `build_strings.py --check --require-complete` | `generated translations and icons are up to date` |
+| `gen_entity_names.py --check` | `entity_names.json is up to date` |
+| `gen_supported.py --check` | `docs/supported-controls.md is up to date` |
+| `gen_compat.py --check` | `docs/compatibility.md is current` |
+| `check_coverage.py` | `Coverage gate passed for 62 modules.` |
+| `build_release_zip.py --help`, then a zip into a temp dir | `out.zip: 77 entries, 630045 bytes`, six `brand/*.png` |
+| `uv run --frozen prek run --all-files` | 18 hooks Passed, none failed |
+| hassfest (local Docker image) | `Validating brand_images... done`, `Invalid integrations: 0` |
+| `cmp` of 9 files against `../brand-input/` | all identical |
