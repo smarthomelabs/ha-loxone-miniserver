@@ -267,13 +267,12 @@ def _png_size(path: Path) -> tuple[int, int]:
 def test_brand_png_sizes() -> None:
     """Marketplace brands rules (R7 §4): icon 256², @2x 512², logos landscape.
 
-    The dark logos are checked by the same rule as the light logos
-    (WP-BR.1); the dark icon does not exist — the mark needs no dark
-    variant (docs/style-guide.md §1).
+    There are no dark variants: one icon and one logo serve light and dark
+    (docs/style-guide.md §1).
 
     Proof this is not vacuous: a 255x255 icon.png makes it fail
-    (WP-B.1 non-vacuity run 3); a 127-px-tall dark_logo.png fails the
-    shortest-side bound (WP-BR.1 run).
+    (WP-B.1 non-vacuity run 3); a 127-px-tall logo.png fails the
+    shortest-side bound (WP-BR.1 logo v2 run).
     """
     brand = INTEGRATION / "brand"
     assert _png_size(brand / "icon.png") == (256, 256)
@@ -281,8 +280,6 @@ def test_brand_png_sizes() -> None:
     for name, low, high in (
         ("logo.png", 128, 256),
         ("logo@2x.png", 256, 512),
-        ("dark_logo.png", 128, 256),
-        ("dark_logo@2x.png", 256, 512),
     ):
         width, height = _png_size(brand / name)
         assert width > height, f"{name} must be landscape"

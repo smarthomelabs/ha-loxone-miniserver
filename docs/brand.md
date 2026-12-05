@@ -13,7 +13,7 @@ take precedence over the brands CDN.
 | `icon@2x.png` | 512 × 512 | recommended |
 | `logo.png` | landscape preferred, shortest side 128–256 px | recommended |
 | `logo@2x.png` | shortest side 256–512 px | recommended |
-| `dark_icon.png`, `dark_icon@2x.png`, `dark_logo.png`, `dark_logo@2x.png` | as the light versions | only if the light versions fail on a dark background |
+| `dark_` variants of the four files above | as the light versions | only if the light versions fail on a dark background (not shipped here, see below) |
 
 PNG, lossless, transparent background preferred, trimmed with no padding,
 no Home Assistant branding, no Loxone branding until the trademark question
@@ -32,13 +32,13 @@ real artwork, byte for byte as supplied:
 | `icon@2x.png` | 512 × 512 |
 | `logo.png` | 743 × 192 |
 | `logo@2x.png` | 1485 × 384 |
-| `dark_logo.png` | 743 × 192 |
-| `dark_logo@2x.png` | 1485 × 384 |
 
-There is no dark icon: the mark needs no dark variant; only the logo
-changes text colour on a dark background. The SVG masters — `icon.svg`,
-`logo-light.svg`, `logo-dark.svg` (text outlined, no fonts needed) — live
-in `docs/assets/` and are the source of the PNGs. The generator
+The owner then replaced the first light and dark logo pair with a single
+logo for light and dark backgrounds: its text is Emerald `#1F9D6B`, like the tile. Style
+guide §1 has one icon and one logo, no dark variant, and says not to ship
+`dark_` logo or icon files, so `brand/` carries none. The SVG masters,
+`icon.svg` and `logo.svg` (text outlined, no fonts needed), live in
+`docs/assets/` and are the source of the PNGs. The generator
 `scripts/make_placeholder_brand.py` was deleted with the placeholder.
 
 Usage rules for the mark (clear space, minimum size, palette, never

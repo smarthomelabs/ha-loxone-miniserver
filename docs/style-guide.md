@@ -10,7 +10,7 @@ Placeholders in square brackets, such as `[STATE BEFORE]`, are yours to fill in.
 | File | Use |
 |---|---|
 | `docs/assets/icon.svg` | Master for the square icon. One file for light and dark. |
-| `docs/assets/logo-light.svg`, `docs/assets/logo-dark.svg` | Master for the logo: icon plus "Loxone for Home Assistant". Text is outlined, so no font is needed. |
+| `docs/assets/logo.svg` | Master for the logo: icon plus "Loxone for Home Assistant" in Emerald. One file for light and dark. Text is outlined, so no font is needed. |
 | `custom_components/loxone_miniserver/brand/*.png` | The PNGs Home Assistant loads (Home Assistant 2026.3 and later). |
 
 Rules:
@@ -19,7 +19,10 @@ Rules:
 - Never recolour the tile to a lime green, and never place the mark next to a Loxone or Home Assistant logo.
 - "Loxone" and "Home Assistant" appear as plain words only. No "official", "certified" or "works with".
 - Minimum size 24 px. Keep clear space of a quarter of the icon width on all sides.
-- The icon needs no dark variant. The logo does, because its text changes colour: use `dark_logo*.png` and `logo-dark.svg`.
+- There is one icon and one logo. Neither has a dark variant, so nothing depends on the viewer picking the right file.
+- The logo text is Emerald `#1F9D6B`, the same colour as the tile. Its contrast is 3.45:1 on white, 5.49:1 on `#0d1117` and 6.09:1 on `#000000`. That passes 3:1 for a logo and large text on all three.
+- Do not ship `dark_logo*.png` or `dark_icon*.png`. Do not set the logo text in Ink or white.
+- Because 3.45:1 is below the 4.5:1 needed for small text, never show the logo below 32 px tall on a light background. Use the icon alone instead.
 
 ## 2. Palette
 
@@ -47,11 +50,7 @@ Notes:
 
 ```html
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg">
-    <img src="docs/assets/logo-light.svg" alt="Loxone for Home Assistant" height="72">
-  </picture>
+  <img src="docs/assets/logo.svg" alt="Loxone for Home Assistant" height="72">
 </p>
 
 <h1 align="center">Loxone Miniserver</h1>
@@ -63,6 +62,7 @@ Notes:
 
 - One logo per page, at the top of `README.md` only. Other pages start with a plain `#` heading.
 - Height 72 px in the README. Always give `alt` text.
+- The logo is a single file that works on light and dark, so the header needs no `<picture>` element. Keep `<picture>` with `prefers-color-scheme` for screenshots (section 6).
 
 ## 4. Badges
 
@@ -163,7 +163,7 @@ flowchart TD
 - **Crop:** the card or dialog in question plus 16 px of surrounding UI. No browser chrome, no sidebar unless the step is about the sidebar.
 - **Size:** at most 1600 px wide. Set `width` in the `<img>` tag to half the pixel width.
 - **Frame:** a 1 px border baked into the image, Mist `#D8DEE4` for light and `#30363D` for dark. No drop shadow, no rounded mask, no device frame.
-- **Light and dark:** the first screenshot on a page comes as a pair, shown with `<picture>` as in the header. Step-by-step screenshots are light only.
+- **Light and dark:** the first screenshot on a page comes as a pair, shown with `<picture>` and two `<source media="(prefers-color-scheme: ...)">` entries. Step-by-step screenshots are light only.
 - **Annotation:** numbered markers, Amber deep `#9A5B0E` circle with a white digit, 48 px diameter at 2x. A 4 px Amber deep outline for a region. At most three per image. No arrows and no text in the image: explain each number in a list under it.
 - **Alt text:** say what the reader should see, for example "Add integration dialog with Loxone Miniserver selected".
 - **Files:** PNG, in `docs/images/`, named `<page>-<subject>-light.png` or `-dark.png`.

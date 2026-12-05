@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg">
-    <img src="docs/assets/logo-light.svg" alt="Loxone for Home Assistant" height="72">
-  </picture>
+  <img src="docs/assets/logo.svg" alt="Loxone for Home Assistant" height="72">
 </p>
 
 <h1 align="center">Loxone Miniserver</h1>

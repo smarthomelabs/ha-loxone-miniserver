@@ -11,8 +11,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 ### Added
 
 - The integration now ships the owner's brand artwork (decision D10
-  answered, 2026-12-05): Home Assistant shows the new icon and the light
-  and dark logos from `custom_components/loxone_miniserver/brand/`; the
+  answered, 2026-12-05): Home Assistant shows the new icon and the single
+  logo for light and dark from `custom_components/loxone_miniserver/brand/`; the
   SVG masters live in `docs/assets/`. The documentation style guide
   (`docs/style-guide.md`) fixes the mark's usage rules, the palette, the
   badge row and the writing voice; `README.md` shows the new header.
