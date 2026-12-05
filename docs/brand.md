@@ -45,10 +45,14 @@ Usage rules for the mark (clear space, minimum size, palette, never
 recoloured to a lime green, never next to a Loxone or Home Assistant
 logo) are in the [documentation style guide](style-guide.md).
 
-One old line needs the owner's decision spelled out: the placeholder text
-said the art was "deliberately not green". It meant Loxone's lime green.
-The new tile is Emerald `#1F9D6B` (style guide §2) — not Loxone's green
-and not an imitation of the Loxone wordmark or logo. Owner decision:
-Emerald is the project's own colour; the constraint stands as "never
+The placeholder text called its art "deliberately not green", meaning
+Loxone's lime green. The owner's artwork uses an Emerald tile, `#1F9D6B`
+(style guide §1 and §2), and the owner's rule is "never recolour the tile
+to a lime green" (style guide §1). So the constraint stands as "never
 Loxone's green or logo", plus proposal §8: never "official"/"certified"
 and never the Home Assistant logo.
+
+The logo's text reads "Loxone for Home Assistant". It carries both names
+as plain words only, as style guide §1 requires, and uses neither
+project's logo; this is how the "no Loxone branding, no Home Assistant
+branding" line above applies to the owner's artwork.
