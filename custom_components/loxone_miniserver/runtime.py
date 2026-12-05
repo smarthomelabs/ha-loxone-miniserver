@@ -45,8 +45,9 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+    from .coordinator import LoxoneHealthCoordinator, MessageCenterSensorView
+    from .cover import LoxoneCover
     from .dynamic import StructureWatch
-    from .health import HealthMonitor
     from .platform_setup import EntryPlan
     from .takeover.shims import LegacyEventBridge
 
@@ -84,15 +85,24 @@ class LoxoneRuntime:
             the devices, the platforms, the unmatched list and the stale sweep
             all read it. Set once per setup; WP-B.25 replaces it when the
             structure changes.
-        health: the entry's health pass (``health.py``), set when the platforms
-            are set up and cleared on unload. Audit M5: the health state lives
-            on the entry's runtime, not in a module-global store.
+        health: the entry's health pass, the integration's one coordinator
+            (``coordinator.py``), set when the platforms are set up. Audit
+            M5/M6: the health state lives on the entry's runtime, not in a
+            module-global store; it goes when the runtime goes.
         structure_watch: the entry's structure-change watcher (``dynamic.py``),
             set after the platforms and cleared on unload (audit M5). ``None``
             outside the watch.
         legacy_bridge: the legacy ``loxone_event`` bridge of a taken-over entry
             (``takeover/shims.py``), only while the compat window is open
             (audit M5). ``None`` otherwise.
+        message_center_sensors: the entry's added Message Center sensors by
+            block ``uuidAction`` (``sensor.py`` registers on add, removes on
+            remove); the health pass mirrors their last reply from here
+            (audit M6: no ``entity_component.DATA_INSTANCES`` read).
+        covers: the entry's added cover entities by entity id
+            (``cover.py`` registers on add, removes on remove); the Jalousie
+            actions check the whole named target set through it (audit M6:
+            no ``entity_component`` read in ``services.py``).
     """
 
     session: MiniserverClient
@@ -103,9 +113,11 @@ class LoxoneRuntime:
     add_entities: dict[Platform, AddConfigEntryEntitiesCallback] = field(default_factory=dict)
     unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     plan: EntryPlan = field(default_factory=_no_plan)
-    health: HealthMonitor | None = None
+    health: LoxoneHealthCoordinator | None = None
     structure_watch: StructureWatch | None = None
     legacy_bridge: LegacyEventBridge | None = None
+    message_center_sensors: dict[str, MessageCenterSensorView] = field(default_factory=dict)
+    covers: dict[str, LoxoneCover] = field(default_factory=dict)
 
 
 type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]

@@ -341,6 +341,12 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     assert len(refusal_lines) == 1  # once, not every pass
     assert refusal_lines[0].levelno == logging.WARNING
     assert "Traceback" not in caplog.text
+    # the refusal is the coordinator's honest failure signal (audit M6:
+    # ``UpdateFailed``), with the generic coordinator warning suppressed by
+    # ``async_set_update_error`` so the episode still logs exactly one line
+    health_coordinator = mock_config_entry.runtime_data.health
+    assert health_coordinator is not None
+    assert health_coordinator.last_update_success is False
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
     await hass.async_block_till_done()  # a later pass repeats neither the log nor the issue
@@ -350,6 +356,7 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     loxone_harness.fake.set_read_refusal(None)
     loxone_harness.inject(Fault.CLOSE_CODE, code=1011)  # the reconnect re-reads
     await wait_until(lambda: reboot_state() == "7")
+    assert health_coordinator.last_update_success is True  # the failure is cleared
     await wait_until(lambda: key not in {i.issue_id for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN})
 
 

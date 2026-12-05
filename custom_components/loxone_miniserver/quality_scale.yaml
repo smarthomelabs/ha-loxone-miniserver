@@ -25,11 +25,12 @@ rules:
       (audit M2)."
   appropriate-polling:
     status: done
-    comment: "All control state is push; the only timer is the /jdev/sys/info
-      health pass in health.py (HEALTH_POLL_INTERVAL, every 15 minutes and once
-      after a reconnect; decision D20, sensor.md §8.1). No platform or
-      coordinator polls."
-
+    comment: "All control state is push; the only device-bound timer is the
+      /jdev/sys/info health pass, the one coordinator, in coordinator.py
+      (update_interval = HEALTH_POLL_INTERVAL: every 15 minutes and once after
+      a reconnect; decision D20, sensor.md §8.1). The sampled hub sensors in
+      sensor.py read library counters kept in memory, never the Miniserver;
+      no platform polls."
   brands: done
   common-modules: done
   config-flow-test-coverage: done

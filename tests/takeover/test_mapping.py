@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.health import health_state
 from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_NOT_CONTINUED,
@@ -78,14 +79,19 @@ FABRICATED_MUTE_ENTITY = "switch.hallway_old_intercom_mute"
 FABRICATED_TEXT_SENSOR_UID = "00000000-0000-0000-000000000000b201"
 FABRICATED_TEXT_SENSOR_ENTITY = "sensor.hallway_display_text_legacy_copy"
 
-#: The contract rows without an oracle record: fresh entities the takeover has
-#: no legacy record to move (the fresh buttons and the intercom camera).
+#: The rows a fresh install builds that the legacy storage never carried: the
+#: four device buttons, the intercom camera, and the two frozen-key health
+#: sensors the first ``/jdev/sys/info`` pass reports (audit M6: the pass is a
+#: coordinator now and answers during setup, so its sensors are deterministic
+#: fresh rows on the entry).
 FRESH_ONLY_ROWS = {
     ("button", "00000000-0000-0000-000000000000aa01/confirm"),
     ("button", "00000000-0000-0000-000000000000aa01/mute"),
     ("button", "00000000-0000-0000-000000000000ab01/ack-filter-change"),
     ("button", "00000000-0000-0000-000000000000ad01/quit"),
     ("camera", "00000000-0000-0000-000000000000b501-camera"),
+    ("sensor", "504F94000001-health_watchdog_warnings"),
+    ("sensor", "504F94000001-health_auth_errors"),
 }
 
 #: The mood scenes the scene platform builds once the states have arrived.
@@ -260,6 +266,12 @@ async def test_every_frozen_record_continues_exactly_once(
 
     entry = await _confirm_takeover(hass, loxone_harness, LEGACY_ENTRY_ID)
     await _load(hass, entry)
+    # the health pass is kicked at the end of setup; wait for its first reply so
+    # the two health sensors it adds are settled registry facts before the frozen
+    # fresh-set below is taken (audit M6: the pass answers in milliseconds now;
+    # the final cleanup flush at the end of the test drains what the adds arm)
+    await wait_until(lambda: (state := health_state(entry)) is not None and state.sys_info is not None)
+    await hass.async_block_till_done()
 
     record = entry.data["takeover"]
     assert record[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE
@@ -283,9 +295,9 @@ async def test_every_frozen_record_continues_exactly_once(
     taken_over = {item[0] for item in seeded}
     built = er.async_entries_for_config_entry(registry, entry.entry_id)
     assert {item.entity_id for item in built} >= taken_over  # nothing was dropped
-    # the five fresh-only rows are the only ids that were not seeded: no seeded id was
-    # renamed, suffixed or lost along the way (the ``_2`` ids the oracle itself carries
-    # are ids a fresh install already collided, not takeover damage)
+    # the seven fresh-only rows are the only ids that were not seeded: no seeded id
+    # was renamed, suffixed or lost along the way (the ``_2`` ids the oracle itself
+    # carries are ids a fresh install already collided, not takeover damage)
     fresh_ids = {registry.async_get_entity_id(domain, DOMAIN, uid) for domain, uid in FRESH_ONLY_ROWS}
     assert {item.entity_id for item in built} - taken_over == fresh_ids
     assert None not in fresh_ids

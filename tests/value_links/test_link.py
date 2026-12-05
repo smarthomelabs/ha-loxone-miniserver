@@ -17,7 +17,7 @@ second change of a test that only wants to see one send.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone import ConnectionState
@@ -68,6 +68,7 @@ from tests.value_links.conftest import (
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
     from freezegun.api import FrozenDateTimeFactory
+    from homeassistant.config_entries import ConfigEntries
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers import entity_registry as er
     from pytest_homeassistant.common import MockConfigEntry
@@ -736,3 +737,56 @@ async def test_a_link_added_to_a_loaded_entry_starts_without_a_manual_reload(
     await create_link(hass, mock_config_entry.entry_id, min_interval=0)
 
     await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+
+
+async def test_adding_one_link_reloads_the_entry_exactly_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """One link change is one reload: the watcher never schedules a second one.
+
+    Core dispatches this entry's own ``UPDATED`` while it is being torn down
+    (teardown writes its state), and the watcher used to treat that as a link
+    change — the listener of a dying generation scheduled a second reload behind
+    the running one, whose fresh link start then wrote the level into the house
+    again while the previous session was still open. The reload of an entry that
+    is unloading or stopping is not a change the watcher reacts to.
+    """
+
+    await add_number_helper(hass)
+    await set_value(hass, SOURCE, 21.37)
+    await setup_integration(hass, mock_config_entry)
+
+    teardown = False
+    reloads = 0
+    entries = hass.config_entries
+    original = type(entries).async_reload
+
+    async def counted(self: ConfigEntries, entry_id: str) -> bool:
+        nonlocal reloads
+        if not teardown:
+            reloads += 1
+            if reloads > 1:
+                msg = "the entry reloaded twice before Home Assistant stopped"
+                raise AssertionError(msg)
+        return await original(self, entry_id)
+
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(type(entries), "async_reload", counted)
+    original_stop = hass.async_stop
+
+    async def stop(*args: Any, **kwargs: Any) -> None:
+        nonlocal teardown
+        teardown = True
+        await original_stop(*args, **kwargs)
+
+    monkeypatch.setattr(hass, "async_stop", stop)
+    try:
+        await create_link(hass, mock_config_entry.entry_id, min_interval=0)
+        await wait_until(lambda: write_actions(loxone_harness, SLIDER) == ["21.5"])
+        assert reloads == 1  # exactly the reload that starts the new link
+    finally:
+        teardown = True
+        monkeypatch.undo()

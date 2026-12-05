@@ -26,7 +26,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
-from . import dynamic, health, issues, takeover, unsupported, value_links
+from . import coordinator, dynamic, issues, takeover, unsupported, value_links
 from . import entry as entry_helpers
 from .const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
@@ -126,7 +126,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         await session.start_updates()
         await value_links.async_setup_value_links(hass, entry)
         await unsupported.async_setup_unsupported(hass, entry)
-        await health.async_setup_health(hass, entry)
+        coordinator.async_setup_health(hass, entry)
         # WP-C.5: the takeover scan (no-op on a plain entry); its first pass
         # waits for Home Assistant to be started, so no config is read yet.
         await takeover_scanner.async_setup_scanner(hass, entry)

@@ -323,7 +323,10 @@ async def test_connection_loss_and_recovery_flip_availability_and_log_once_each(
     assert flips == [False, True]
     unsubscribe()
 
-    ours = [record for record in caplog.records if record.name.startswith(_OUR_LOGGER)]
+    # the coordinator's pass bookkeeping (its debug timing line, the debug line for
+    # the read that failed while the session was down) is not entry availability
+    # logging; only the loss and the recovery lines are judged here
+    ours = [r for r in caplog.records if r.name.startswith(_OUR_LOGGER) and r.levelno > logging.DEBUG]
     assert [record.levelno for record in ours] == [logging.INFO, logging.INFO]
     assert "Lost the connection" in ours[0].getMessage()
     assert "is back" in ours[1].getMessage()

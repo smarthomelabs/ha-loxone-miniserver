@@ -78,7 +78,7 @@ from aioloxone import Command, LoxoneError, Snapshot, VerifySpec
 from aioloxone.controls.inputs import Pushbutton, Slider, Switch, TextInput, UpDownAnalog
 from aioloxone.structure import UNLOCKED, LockState, is_writable, parse_lock
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntryChange, ConfigEntryState
 from homeassistant.const import (
     MAX_LENGTH_STATE_STATE,
     STATE_OFF,
@@ -831,7 +831,16 @@ async def async_setup_value_links(hass: HomeAssistant, entry: LoxoneConfigEntry)
     links = _link_state(entry)
 
     async def on_entry_changed(change: ConfigEntryChange, updated: ConfigEntry) -> None:
-        """Reload on a link change only: every entry update and every token write arrive here."""
+        """Reload on a link change only: every entry update and every token write arrive here.
+
+        Never while the entry is unloading. Core dispatches this entry's own
+        ``UPDATED`` while it is being torn down, and a reload scheduled from
+        inside a teardown queues a second teardown-and-setup cycle behind the
+        running one: its fresh link start then sends the level a second time
+        into the house while the previous generation's socket is still open.
+        """
+        if updated.state in (ConfigEntryState.UNLOAD_IN_PROGRESS, ConfigEntryState.FAILED_UNLOAD):
+            return
         if change is ConfigEntryChange.UPDATED and updated.entry_id == entry.entry_id and _link_state(updated) != links:
             hass.config_entries.async_schedule_reload(entry.entry_id)
 

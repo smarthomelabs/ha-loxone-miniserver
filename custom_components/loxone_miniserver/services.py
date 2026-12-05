@@ -60,7 +60,6 @@ from aioloxone import (
     LoxoneTimeoutError,
     LoxoneUnsupportedError,
 )
-from homeassistant.components.cover.const import DATA_COMPONENT as COVER_DATA_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, ENTITY_MATCH_ALL, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
@@ -539,9 +538,11 @@ def _a_named_entity_cannot(call: ServiceCall, entity: Entity, supported: Callabl
     referenced = target_helpers.async_extract_referenced_entity_ids(
         call.hass, target_helpers.TargetSelection(call.data), expand_group=True
     ).referenced
-    component = call.hass.data[COVER_DATA_COMPONENT]
+    # the whole cover entity set, across every loaded entry; the runtime
+    # registry is complete (audit M6: no entity_component read)
+    covers = {eid: cover for loaded in _loaded_entries(call.hass) for eid, cover in loaded.runtime_data.covers.items()}
     for entity_id in referenced - {entity.entity_id}:
-        other = component.get_entity(entity_id)
+        other = covers.get(entity_id)
         if other is None:
             continue
         if not isinstance(other, LoxoneJalousieCover) or not supported(other):
