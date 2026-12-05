@@ -110,3 +110,47 @@ Four deliberate deviations were reviewed and kept.
 | `uv run --frozen prek run --all-files` | 18 hooks Passed, none failed |
 | hassfest (local Docker image) | `Validating brand_images... done`, `Invalid integrations: 0` |
 | `cmp` of 9 files against `../brand-input/` | all identical |
+
+## README follow-up (owner-approved)
+
+Commit `3bfdd0a`. The header, badges and independence line are
+unchanged: lines 1–22 match the previous commit (`diff` empty).
+
+1. **Trademarks.** The bottom section is gone. Its facts now sit in one
+   paragraph under the independence line: Loxone and Miniserver are
+   trademarks of Loxone Electronics GmbH. The paragraph is two sentences,
+   not one. That keeps the old section's "not supported by Loxone" and
+   "Open Home Foundation, only to describe compatibility" facts without
+   breaking the 20-word limit. Dropping them would have weakened the wording.
+2. **Beta notice.** It is now a `> [!NOTE]` of three sentences: the
+   consequence first, then backup advice (certainly before a PyLoxone
+   takeover), then `LIVE-CHECKS.md`. Two normal paragraphs (trademark,
+   intro) separate it from the independence quote.
+3. **Intro.** Three sentences from the sample's wording: one Miniserver over
+   its websocket, devices and entities that update live, Home Assistant
+   2026.11.0 or later, and the `aioloxone` link. The Quality Scale sentence
+   is dropped.
+4. **Install.** Seven numbered steps for the release zip, one action each,
+   with **Settings** > **Devices & services** and **Add integration** as in
+   the style guide. The `manifest.json`-at-the-top fact is kept. HACS moves
+   to a "When the repository is public" sentence with the same URL and
+   category integration.
+5. **Coming from PyLoxone?** Three sentences, all from `docs/migration.md`:
+   entity ids and history kept (§3), the old entry disabled rather than
+   removed and the rollback available until you finish (§3, §5, §6), and a
+   link to the guide, which lists the records that cannot move.
+6. **Development.** Three short sentences linking `docs/integration.md`,
+   `docs/development.md`, `CONTRIBUTING.md`, `LICENSE` and `NOTICE`.
+   `docs/development.md` had no MkDocs or Pages text (`grep`). It gains a
+   "User documentation site" section with the build command and the Pages
+   note.
+
+Checks: `pytest -q -p no:cacheprovider tests/test_bootstrap.py` gave
+`10 passed`, and `ruff check` gave `All checks passed!`. `prek run
+--all-files` result: all 18 hooks passed. All nine relative README links
+resolve (`CONTRIBUTING.md`, `LICENSE`, `LIVE-CHECKS.md`, `NOTICE`,
+`docs/assets/logo-{light,dark}.svg`, `docs/development.md`,
+`docs/integration.md`, `docs/migration.md`). There are no
+"simply/just/easy", exclamation marks or "we". Every new sentence is 20
+words or fewer. The only longer sentence is in Credits, which the brief
+keeps unchanged.
