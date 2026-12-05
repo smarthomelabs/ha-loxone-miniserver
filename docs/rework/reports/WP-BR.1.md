@@ -1,7 +1,7 @@
 # WP-BR.1 — brand artwork and documentation style guide
 
 Branch `wp/BR.1-brand-style-guide` (from main `2b1f6cf`). Owner artwork from
-`~/github/wt/BR.1/brand-input/` (read-only input, untouched).
+`../brand-input/`, next to the worktree (read-only input, untouched).
 
 ## Items
 
