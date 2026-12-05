@@ -619,7 +619,7 @@ class LegacyEventBridge:
         uuid = data.get(FIELD_UUID)
         value = data.get(FIELD_VALUE)
         if not isinstance(uuid, str) or not isinstance(value, str):
-            _LOGGER.warning("A %s event carried no usable uuid/value and was ignored", event.event_type)
+            _LOGGER.info("A %s event carried no usable uuid/value and was ignored", event.event_type)
             return
         secured = event.event_type == LEGACY_EVENT_SEND_SECURED
         code: str | None = None
@@ -627,7 +627,7 @@ class LegacyEventBridge:
             raw_code = data.get(FIELD_CODE)
             if not isinstance(raw_code, str):
                 # The code itself is never logged, echoed or stored (§1).
-                _LOGGER.warning("A loxone_send_secured event carried no string code and was ignored")
+                _LOGGER.info("A loxone_send_secured event carried no string code and was ignored")
                 return
             code = raw_code
         control = self._resolve_target(uuid)
@@ -639,7 +639,7 @@ class LegacyEventBridge:
             # §2: the value is "validated exactly as §1's raw-command actions are" — this is
             # B.28's translated ServiceValidationError, refused before the wire (review M1).
             # A fired event has no caller to raise to, so it lands as the refusal warning.
-            _LOGGER.warning("A %s command for uuid %s was refused: %s", event.event_type, uuid, str(err))
+            _LOGGER.info("A %s command for uuid %s was refused: %s", event.event_type, uuid, str(err))
             return
         try:
             if code is not None:
@@ -647,7 +647,7 @@ class LegacyEventBridge:
             else:
                 await self._entry.runtime_data.session.command(command)
         except LoxoneError as err:
-            _LOGGER.warning(
+            _LOGGER.info(
                 "A %s command for uuid %s failed: %s",
                 event.event_type,
                 uuid,
@@ -669,7 +669,7 @@ class LegacyEventBridge:
             if self._another_entry_owns(uuid):
                 _LOGGER.debug("Uuid %s belongs to another Miniserver entry; not this bridge's to send", uuid)
             else:
-                _LOGGER.warning("A loxone_send event named uuid %s, which this Miniserver does not have", uuid)
+                _LOGGER.info("A loxone_send event named uuid %s, which this Miniserver does not have", uuid)
             return None
         if self._another_entry_owns(uuid):
             _LOGGER.warning("Uuid %s lives in more than one Miniserver; the command was sent to neither", uuid)

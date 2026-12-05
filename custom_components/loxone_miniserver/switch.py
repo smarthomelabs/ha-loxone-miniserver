@@ -415,6 +415,13 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         predicate=_zone_presence_allowed,
     ),
 )
+# A writable switch row must name both builders (minor m9): checked here, at table
+# build, so a missing one can never surface as a runtime NotImplementedError.
+assert all(  # noqa: S101 - a table-build invariant, cheap and loud
+    not d.writes or (d.turn_on_cmd is not _no_command and d.turn_off_cmd is not _no_command)
+    for row in SCHEMAS
+    if isinstance(d := row.description, LoxoneSwitchDescription)
+), "a writable switch row without a command builder"
 
 
 async def async_setup_entry(

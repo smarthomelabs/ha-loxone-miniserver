@@ -69,7 +69,7 @@ class StructureFileStore:
         try:
             data = await self._store.async_load()
         except HomeAssistantError, ValueError:
-            _LOGGER.warning(
+            _LOGGER.info(
                 "The structure cache of entry %s is unreadable and will be rewritten after the next download",
                 self._entry_id,
             )
@@ -78,7 +78,7 @@ class StructureFileStore:
             _LOGGER.debug("structure cache miss: no record stored for entry %s yet", self._entry_id)
             return None
         if not isinstance(data, dict):
-            _LOGGER.warning(
+            _LOGGER.info(
                 "The structure cache of entry %s holds a %s instead of a record and will be rewritten"
                 " after the next download",
                 self._entry_id,

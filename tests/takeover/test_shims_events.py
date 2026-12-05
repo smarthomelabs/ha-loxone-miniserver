@@ -11,7 +11,6 @@ traffic settles with ``wait_until``, silence is proven by a wall-clock pause.
 from __future__ import annotations
 
 import asyncio
-import logging
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -359,9 +358,7 @@ async def test_a_send_to_another_entries_uuid_is_routed_quietly_not_warned(  # n
     hass.bus.async_fire(LEGACY_EVENT_SEND, {"uuid": BLIND, "value": "on"})  # BLIND lives in the first house only
     await settled(hass, lambda: writes(loxone_harness) == [f"{BLIND}/on"])
     assert writes(second) == []
-    loud = [
-        r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING and "does not have" in r.getMessage()
-    ]
+    loud = [r.getMessage() for r in caplog.records if "does not have" in r.getMessage()]
     assert loud == []  # L3: the second entry logged every routed send as a refusal
 
 
