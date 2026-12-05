@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
-from custom_components.loxone_miniserver import entry as entry_module
-from custom_components.loxone_miniserver import options_flow
+from custom_components.loxone_miniserver import async_setup_entry, options_flow
 from custom_components.loxone_miniserver.const import (
     CONF_ALARM_CODE_FORMAT,
     CONF_CLIMATE_AUTO_MODE,
@@ -119,7 +118,7 @@ async def test_a_change_reloads_the_entry(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
     """``OptionsFlowWithReload``: a change reloads the entry once; an unchanged save does not."""
-    with patch("custom_components.loxone_miniserver.async_setup_entry", wraps=entry_module.async_setup_entry) as setups:
+    with patch("custom_components.loxone_miniserver.async_setup_entry", wraps=async_setup_entry) as setups:
         await setup_integration(hass, mock_config_entry)
         assert setups.await_count == 1
 
