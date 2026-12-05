@@ -123,8 +123,11 @@ CONF_EXCLUDED: Final = "excluded"
 # B.4's option keys are above; B.5 owns only what follows
 # (README §2: ``const.py`` is split between the two packages, append-only).
 
-#: Every platform an entry forwards (README §2). ``lock`` and ``valve`` ship with empty
-#: schema tables; B.24 decides what, if anything, they carry (``lock.md``, ``valve.md``).
+#: Every platform an entry forwards (README §2). Audit M9 removed ``lock``,
+#: ``valve`` and ``image``: their schema tables were and are empty, the modules
+#: built nothing, and forwarding a platform that can never build an entity only
+#: costs a setup slot and a docs row. When a work package grows real rows
+#: (``lock.md``), the platform is added back with them.
 PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
     ha_const.Platform.ALARM_CONTROL_PANEL,
     ha_const.Platform.BINARY_SENSOR,
@@ -134,9 +137,7 @@ PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
     ha_const.Platform.COVER,
     ha_const.Platform.EVENT,
     ha_const.Platform.FAN,
-    ha_const.Platform.IMAGE,
     ha_const.Platform.LIGHT,
-    ha_const.Platform.LOCK,
     ha_const.Platform.MEDIA_PLAYER,
     ha_const.Platform.NUMBER,
     ha_const.Platform.SCENE,
@@ -144,7 +145,6 @@ PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
     ha_const.Platform.SENSOR,
     ha_const.Platform.SWITCH,
     ha_const.Platform.TEXT,
-    ha_const.Platform.VALVE,
     ha_const.Platform.WEATHER,
 )
 

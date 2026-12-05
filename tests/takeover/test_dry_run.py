@@ -625,12 +625,12 @@ async def test_dry_run_raises_the_repair_for_a_packaged_platform_block(tmp_path:
 
 
 async def test_dry_run_loads_the_http_dependent_platforms(tmp_path: Path) -> None:
-    """camera/image/media_player set up in the rehearsal, as in a real takeover (round-2 M5)."""
+    """camera/media_player set up in the rehearsal, as in a real takeover (round-2 M5)."""
     storage_dir = _plain_storage_copy(tmp_path)
     result = await asyncio.to_thread(_run_script, storage_dir, "--i-made-a-copy", "--legacy-entry-id", "legacy-v5")
     assert result.returncode == 0, result.stderr[-2000:]
     line = next(line for line in result.stdout.splitlines() if line.startswith("platform components set up:"))
-    for component in ("camera", "image", "media_player"):
+    for component in ("camera", "media_player"):
         assert component in line, line
 
 

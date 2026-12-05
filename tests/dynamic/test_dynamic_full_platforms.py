@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
+from custom_components.loxone_miniserver import unsupported
+from custom_components.loxone_miniserver.const import DOMAIN
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
@@ -264,3 +266,41 @@ async def test_an_arrived_control_lands_live_without_a_reload(
         assert now is not None, entity_id
         assert now.state != STATE_UNAVAILABLE, entity_id
         assert now.state == was.state, entity_id
+
+
+#: A uuid for the unknown-type control of the unsupported-sensor test.
+FUTURE_UUID = "504F9400000100000f001"
+
+#: A control of a type no registry row lists.
+FUTURE_CONTROL: dict[str, object] = {
+    "name": "Time Machine",
+    "type": "MyFutureType",
+    "uuidAction": FUTURE_UUID,
+    "room": "00000000-0000-0000-0000000000000102",
+    "isOnline": True,
+    "details": {},
+}
+
+
+async def test_an_arrived_unknown_type_gets_its_unsupported_sensor_live(
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+) -> None:
+    """Audit M4: an unknown type no registry row lists gets WP-B.26's sensor live."""
+    registry = er.async_get(hass)
+    watch_before = watch(loaded_all, hass)
+    deploy.deploy(lambda doc: doc["controls"].update({FUTURE_UUID: FUTURE_CONTROL}))
+    await settle(hass, loaded_all)
+
+    assert watch(loaded_all, hass) is watch_before  # no reload
+    unique_id = f"{FUTURE_UUID}-{unsupported.UNSUPPORTED_SCHEMA.key}"
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+    assert entity_id is not None
+    record = registry.async_get(entity_id)
+    assert record is not None
+    assert record.disabled_by is not None  # the diagnostic sensor is disabled by default
+    assert record.device_id is not None
+    device = dr.async_get(hass).async_get(record.device_id)
+    assert device is not None
+    assert (DOMAIN, FUTURE_UUID) in device.identifiers

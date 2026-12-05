@@ -17,7 +17,7 @@ import probatio
 import pytest
 from aioloxone.testing import Fault
 from aioloxone.transport import DialTarget, HttpApi, MiniserverClient
-from custom_components.loxone_miniserver import config_flow
+from custom_components.loxone_miniserver import config_flow, loxlive
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -190,11 +190,21 @@ async def test_loxlive_answer_prefills_the_form(hass: HomeAssistant) -> None:
 
 
 async def test_without_a_loxlive_answer_the_form_is_empty(hass: HomeAssistant) -> None:
-    """The default seam answers nothing (no ``aioloxone.discovery`` yet): no host, port 80."""
+    """No LoxLIVE answer (the probe stand-in): the form opens empty, host unset, port 80."""
     result = await start_user(hass)
 
     assert isinstance(marker(result, CONF_HOST).default, probatio.Undefined)
     assert marker(result, CONF_PORT).default() == 80
+
+
+async def test_the_seam_delegates_to_the_library_probe() -> None:
+    """Audit M9: the seam is the library call — same answer, timeout handed through."""
+    from aioloxone.discovery import DiscoveredMiniserver as LibraryFound
+
+    found = LibraryFound(ip="192.0.2.9", port=80)
+    with patch("custom_components.loxone_miniserver.loxlive.discover", AsyncMock(return_value=found)) as probe:
+        assert await loxlive.async_discover(1.5) is found
+    probe.assert_awaited_once_with(1.5)  # the module attribute: what the seam body calls
 
 
 async def test_verify_ssl_is_a_conditional_field(hass: HomeAssistant) -> None:

@@ -46,16 +46,18 @@ from typing import TYPE_CHECKING, Final
 
 from aioloxone.controls.system import MessageCenter
 from aioloxone.structure import diff
+from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
-from . import stale
+from . import selective, stale
 from .const import DOMAIN
 from .devices import async_apply_room_areas, async_setup_control_devices, device_control
-from .platform_setup import device_controls, plan_entry
+from .platform_setup import plan_entry
 from .registry import type_unsupported_controls
+from .unsupported import UNSUPPORTED_SCHEMA, UnsupportedControlSensor
 from .window_contacts import monitored_contacts
 
 if TYPE_CHECKING:
@@ -64,7 +66,6 @@ if TYPE_CHECKING:
 
     from aioloxone.contract import StructureChanged
     from aioloxone.structure import Control, Structure
-    from homeassistant.const import Platform
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from .entity import LoxoneEntity
@@ -199,21 +200,20 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     # a structure caught mid-upload must not empty the registry on the live
     # path either, and while a takeover review is open nothing may go.
     stale.async_remove_stale(hass, entry, new)
-    if kept_rows_moved or extras_moved or _unsupported_added(new, changes.added):
-        # A kept control whose planned rows moved (a type change), a moved
+    if kept_rows_moved or extras_moved:
+        # A kept control whose planned rows moved (a type change) or a moved
         # structure section the platform extras read (``weatherServer``,
-        # ``notifications``, MessageCenter, window contacts; review r2-1) or an
-        # arrived control of a type no registry row lists (its ``Unsupported``
-        # sensor is built by the sensor platform's own pass, not from a plan
-        # row) is a full rebuild: one debounced entry reload *is* the restart
-        # semantics, run at most once per settled burst. The reload rebuilds
-        # the watch with the applied structure as baseline, so it cannot
-        # schedule itself again: no reload loop.
+        # ``notifications``, MessageCenter, window contacts; review r2-1) is a
+        # full rebuild: one debounced entry reload *is* the restart semantics,
+        # run at most once per settled burst. The reload rebuilds the watch
+        # with the applied structure as baseline, so it cannot schedule itself
+        # again: no reload loop.
         hass.config_entries.async_schedule_reload(entry.entry_id)
     elif changes.added:
-        # M4: supported controls arrived and nothing above moved — their rows
-        # land through the stored add-entities callbacks, devices first, in
-        # this pass. Nothing is unloaded, so no entity on the entry blinks
+        # M4: controls arrived and nothing above moved — their rows, and the
+        # ``Unsupported`` sensor of a control whose type no row lists, land
+        # through the stored add-entities callbacks, devices first, in this
+        # pass. Nothing is unloaded, so no entity on the entry blinks
         # unavailable on the way.
         await _async_add_arrived(hass, entry, new_plan, changes.added)
 
@@ -231,34 +231,35 @@ def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
     )
 
 
-def _unsupported_added(new: Structure, added: tuple[str, ...]) -> bool:
-    """Whether an arrived control has a type no registry row lists (WP-B.26's sensor input).
-
-    Its ``Unsupported`` sensor comes from ``unsupported.py``, which runs at
-    setup through the sensor platform's own pass — not from a plan row — so an
-    arrival of that kind still ends in the reload. Selectively excluded
-    controls are counted too (conservatively): reloading for one is cheap.
-    """
-    arrived = set(added)
-    return any(control.uuid_action in arrived for control in type_unsupported_controls(new))
-
-
 async def _async_add_arrived(
     hass: HomeAssistant, entry: LoxoneConfigEntry, new_plan: EntryPlan, added: tuple[str, ...]
 ) -> None:
-    """Build the rows of the arrived controls live and hand them to the platforms (audit M4).
+    """Build the arrived controls' rows live and hand them to the platforms (audit M4).
 
-    Devices first, then entities — the same order as setup (``foundation.md``
-    §1.2/§3), so every entity names a device that already exists. A row whose
-    record already exists (a takeover moved it here) is not re-added, and a
-    platform the entry did not forward has no stored callback and builds
-    nothing, exactly as a reload would leave it.
+    Supported controls come from the plan; a control of a type no registry row
+    lists gets the ``Unsupported`` diagnostic sensor ``unsupported.py`` builds
+    at setup, built here the same way (WP-B.26) so an unknown arrival needs no
+    reload either. Devices first, then entities — the same order as setup
+    (``foundation.md`` §1.2/§3), so every entity names a device that already
+    exists. A row whose record already exists (a takeover moved it here) is
+    not re-added, and a platform the entry did not forward has no stored
+    callback and builds nothing, exactly as a reload would leave it.
     """
     arrived = set(added)
+    runtime = entry.runtime_data
     rows = [item for item in new_plan.entities if item.control.uuid_action in arrived]
-    if not rows:
+    unsupported = [
+        control
+        for control in type_unsupported_controls(runtime.structure)
+        if control.uuid_action in arrived and not selective.is_excluded(entry, control)
+    ]
+    if not rows and not unsupported:
         return
-    await async_setup_control_devices(hass, entry, device_controls(rows))
+    owners = {item.device_control.uuid_action: item.device_control for item in rows}
+    for control in unsupported:
+        owner = device_control(control, runtime.structure)
+        owners.setdefault(owner.uuid_action, owner)
+    await async_setup_control_devices(hass, entry, owners.values())
     registry = er.async_get(hass)
     entities: dict[Platform, list[LoxoneEntity]] = {}
     for item in rows:
@@ -270,8 +271,20 @@ async def _async_add_arrived(
         entities.setdefault(item.schema.platform, []).append(
             item.schema.entity_cls(entry, item.control, item.schema.description, device_control=item.device_control)
         )
+    for control in unsupported:
+        unique_id = UNSUPPORTED_SCHEMA.unique_id_fn(control)
+        if registry.async_get_entity_id(str(Platform.SENSOR), DOMAIN, unique_id) is not None:
+            continue
+        add_entities = runtime.add_entities.get(Platform.SENSOR)
+        if add_entities is None:
+            continue  # the entry did not forward the sensor platform
+        entities.setdefault(Platform.SENSOR, []).append(
+            UnsupportedControlSensor(
+                entry, control, UNSUPPORTED_SCHEMA, device_control=device_control(control, runtime.structure)
+            )
+        )
     for platform, platform_entities in entities.items():
-        entry.runtime_data.add_entities[platform](platform_entities)
+        runtime.add_entities[platform](platform_entities)
 
 
 def _extras_signature(structure: Structure) -> tuple[bool, bool, frozenset[str], frozenset[str]]:
