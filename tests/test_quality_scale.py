@@ -492,6 +492,18 @@ def test_services_registered_in_async_setup() -> None:
     assert not checks.check_action_setup(PACKAGE)
 
 
+def test_setup_services_is_a_callback() -> None:
+    """``action-setup`` (WP-P.2): pylint home-assistant-invalid-setup-services.
+
+    ``async_setup_services`` awaits nothing, so the rule's example shape is a
+    sync ``@callback`` called plainly from ``async_setup``. Non-vacuity: making
+    it ``async def`` again (or dropping the decorator) fails this test; the
+    synthetic pair in ``tests/quality_scale/test_selftest.py`` proves both ends.
+    """
+    require("action-setup")
+    assert not checks.check_setup_services_callback(PACKAGE)
+
+
 # ------------------------------------------------------------------ common layout
 
 

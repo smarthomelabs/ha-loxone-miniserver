@@ -73,7 +73,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
     """Set the domain up: the actions live here, every Miniserver is a config entry."""
-    await async_setup_services(hass)
+    async_setup_services(hass)  # a @callback: action-setup wants it called, not awaited
     # WP-C.6: the legacy `loxone.*` aliases, reassessed (R8 §4.1, review H1:
     # every call both registers and removes); a foreign domain's config-entry
     # states cannot be watched, so the re-checks are this event and our own

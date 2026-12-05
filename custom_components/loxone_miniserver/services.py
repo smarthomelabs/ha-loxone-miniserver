@@ -63,7 +63,7 @@ from aioloxone import (
 from homeassistant.components.cover.const import DATA_COMPONENT as COVER_DATA_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, ENTITY_MATCH_ALL, Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import (
     HomeAssistantError,
     ServiceNotSupported,
@@ -636,13 +636,17 @@ def _raw_command_schema(*, secured: bool) -> probatio.All[Any]:
 # ------------------------------------------------------------------- registration
 
 
-async def async_setup_services(hass: HomeAssistant) -> None:
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
     """Register every action of the domain once, in ``async_setup``, and never remove them.
 
     R7 ``action-setup``: the actions belong to the domain, so they survive
-    unloading the last entry. Admin-only registration guards the raw-command
-    escape hatch (``services-and-events.md`` §1); the entity actions ride the
-    normal entity permissions.
+    unloading the last entry. pylint's ``home-assistant-invalid-setup-services``
+    wants this to be a plain ``@callback`` — it awaits nothing (WP-P.2) — and
+    the check :func:`tests.quality_scale.checks.check_setup_services_callback`
+    pins it. Admin-only registration guards the raw-command escape hatch
+    (``services-and-events.md`` §1); the entity actions ride the normal entity
+    permissions.
     """
     async_register_admin_service(
         hass,
