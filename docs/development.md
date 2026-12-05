@@ -74,7 +74,6 @@ uv run --frozen ruff check . && uv run --frozen ruff format --check .
 uv run --frozen mypy                                   # strict, configured in pyproject
 uv run --frozen python scripts/build_strings.py        # regenerate translations/icons from strings/ + icons/
 uv run --frozen python scripts/build_strings.py --check
-uv run --frozen python scripts/make_placeholder_brand.py   # regenerate placeholder brand art (D10)
 uv run --frozen prek run --all-files
 uv run --frozen python scripts/sync-agent-files.py     # after editing AGENTS.md
 ```
