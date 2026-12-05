@@ -11,10 +11,13 @@ changed controls follow their new name and room; every removal, of diff
 members and leftovers alike, goes through the one gated judgement of
 :func:`.stale.async_remove_stale` (share guard, takeover-review gate, hub
 never judged), so a structure caught mid-upload cannot empty the registry
-on the live path either; and when controls arrive or a kept control's
-planned rows move, the pass ends in one debounced entry reload (review 2)
-— the same build a restart performs, extras of the platform packages
-included, at most once per settled burst.
+on the live path either; supported controls that arrive grow their rows live
+through the stored add-entities callbacks (audit M4), so a plain add costs no
+reload and no existing entity blinks unavailable; and when a kept control's
+planned rows move, a structure section the platform extras read moves, or a
+control of an unknown type arrives, the pass ends in one debounced entry
+reload (review 2) — the same build a restart performs, extras of the platform
+packages included, at most once per settled burst.
 
 Structure pushes arrive in bursts around a Config deploy, so one change is
 not acted on immediately: a 5 s debounce lets the burst settle, and the pass
@@ -45,12 +48,14 @@ from aioloxone.controls.system import MessageCenter
 from aioloxone.structure import diff
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
 from . import stale
 from .const import DOMAIN
-from .devices import async_apply_room_areas, device_control
-from .platform_setup import plan_entry
+from .devices import async_apply_room_areas, async_setup_control_devices, device_control
+from .platform_setup import device_controls, plan_entry
+from .registry import type_unsupported_controls
 from .window_contacts import monitored_contacts
 
 if TYPE_CHECKING:
@@ -59,8 +64,10 @@ if TYPE_CHECKING:
 
     from aioloxone.contract import StructureChanged
     from aioloxone.structure import Control, Structure
+    from homeassistant.const import Platform
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
+    from .entity import LoxoneEntity
     from .platform_setup import EntryPlan
     from .runtime import LoxoneConfigEntry
 
@@ -174,7 +181,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     changes = diff(old, new)
     watch.baseline = new
     new_plan = plan_entry(hass, entry, new)
-    kept_rows_moved = _kept_rows(runtime.plan, new) != _rows(new_plan)
+    kept_rows_moved = _kept_rows(runtime.plan, new) != _kept_rows(new_plan, old)
     extras_moved = _extras_signature(old) != _extras_signature(new)
     if changes.added or changes.removed or changes.changed:
         _LOGGER.info(
@@ -192,18 +199,23 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     # a structure caught mid-upload must not empty the registry on the live
     # path either, and while a takeover review is open nothing may go.
     stale.async_remove_stale(hass, entry, new)
-    if changes.added or kept_rows_moved or extras_moved:
-        # Review 2: a control arrives with everything this integration builds
-        # for it — plan rows plus each platform's own extras (window contacts,
-        # per-platform sensors) — a kept control whose planned rows moved (a
-        # type change) must reconcile too, and structure-level sections the
-        # extras read (``weatherServer``, ``notifications``, MessageCenter,
-        # window contacts; review r2-1) move the same signature. Building a
-        # subset live left the registry behind a restart; one debounced entry
-        # reload *is* the restart semantics, run at most once per settled
-        # burst. The reload rebuilds the watch with the applied structure as
-        # baseline, so it cannot schedule itself again: no reload loop.
+    if kept_rows_moved or extras_moved or _unsupported_added(new, changes.added):
+        # A kept control whose planned rows moved (a type change), a moved
+        # structure section the platform extras read (``weatherServer``,
+        # ``notifications``, MessageCenter, window contacts; review r2-1) or an
+        # arrived control of a type no registry row lists (its ``Unsupported``
+        # sensor is built by the sensor platform's own pass, not from a plan
+        # row) is a full rebuild: one debounced entry reload *is* the restart
+        # semantics, run at most once per settled burst. The reload rebuilds
+        # the watch with the applied structure as baseline, so it cannot
+        # schedule itself again: no reload loop.
         hass.config_entries.async_schedule_reload(entry.entry_id)
+    elif changes.added:
+        # M4: supported controls arrived and nothing above moved — their rows
+        # land through the stored add-entities callbacks, devices first, in
+        # this pass. Nothing is unloaded, so no entity on the entry blinks
+        # unavailable on the way.
+        await _async_add_arrived(hass, entry, new_plan, changes.added)
 
 
 def _rows(plan: EntryPlan) -> frozenset[tuple[str, str]]:
@@ -217,6 +229,49 @@ def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
     return frozenset(
         (str(item.schema.platform), item.unique_id) for item in plan.entities if item.control.uuid_action in kept
     )
+
+
+def _unsupported_added(new: Structure, added: tuple[str, ...]) -> bool:
+    """Whether an arrived control has a type no registry row lists (WP-B.26's sensor input).
+
+    Its ``Unsupported`` sensor comes from ``unsupported.py``, which runs at
+    setup through the sensor platform's own pass — not from a plan row — so an
+    arrival of that kind still ends in the reload. Selectively excluded
+    controls are counted too (conservatively): reloading for one is cheap.
+    """
+    arrived = set(added)
+    return any(control.uuid_action in arrived for control in type_unsupported_controls(new))
+
+
+async def _async_add_arrived(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, new_plan: EntryPlan, added: tuple[str, ...]
+) -> None:
+    """Build the rows of the arrived controls live and hand them to the platforms (audit M4).
+
+    Devices first, then entities — the same order as setup (``foundation.md``
+    §1.2/§3), so every entity names a device that already exists. A row whose
+    record already exists (a takeover moved it here) is not re-added, and a
+    platform the entry did not forward has no stored callback and builds
+    nothing, exactly as a reload would leave it.
+    """
+    arrived = set(added)
+    rows = [item for item in new_plan.entities if item.control.uuid_action in arrived]
+    if not rows:
+        return
+    await async_setup_control_devices(hass, entry, device_controls(rows))
+    registry = er.async_get(hass)
+    entities: dict[Platform, list[LoxoneEntity]] = {}
+    for item in rows:
+        if registry.async_get_entity_id(str(item.schema.platform), DOMAIN, item.unique_id) is not None:
+            continue
+        add_entities = entry.runtime_data.add_entities.get(item.schema.platform)
+        if add_entities is None:
+            continue  # the entry did not forward this platform: a reload builds the row no more than we do
+        entities.setdefault(item.schema.platform, []).append(
+            item.schema.entity_cls(entry, item.control, item.schema.description, device_control=item.device_control)
+        )
+    for platform, platform_entities in entities.items():
+        entry.runtime_data.add_entities[platform](platform_entities)
 
 
 def _extras_signature(structure: Structure) -> tuple[bool, bool, frozenset[str], frozenset[str]]:

@@ -30,9 +30,10 @@ The rules applied in planning, once for every platform:
 Each platform module's ``async_setup_entry`` is one call to
 :func:`async_setup_platform`. It stores the platform's add-entities callback in
 ``runtime.add_entities`` and adds the entry plan's entities of that platform.
-The callback has no reader today: the live structure pass (B.25) adds nothing
-through it and ends in one debounced entry reload instead, so dropping or
-keeping the field is an open follow-up.
+The live structure pass reads those callbacks: controls that arrive with a
+deploy grow their rows through them (``dynamic._async_add_arrived``, audit
+M4); a moved section, a moved plan row or an unknown type still ends in one
+debounced entry reload.
 
 No broad exception is caught: a defect in a schema fails the setup loudly
 instead of disappearing one entity at a time.

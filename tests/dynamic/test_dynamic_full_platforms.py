@@ -18,11 +18,12 @@ from typing import TYPE_CHECKING, Any, Final
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from tests.conftest import FAKE_SERIAL
-from tests.dynamic.conftest import HALL, Deployer, settle, watch
+from tests.dynamic.conftest import ANNEX, ANNEX_CONTROL, HALL, Deployer, settle, watch
 from tests.helpers import wait_until
 
 if TYPE_CHECKING:
@@ -221,3 +222,45 @@ async def test_a_pure_removal_never_reloads_the_entry(
     assert loaded_all.state is ConfigEntryState.LOADED
     # A reload rebuilds the watch on entry setup: the same object means no reload ran.
     assert watch(loaded_all, hass) is watch_before
+
+
+async def test_an_arrived_control_lands_live_without_a_reload(
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Audit M4: a plain arrival builds its rows through the stored callbacks, no reload.
+
+    Devices and entities for the Annex switch appear with the settled pass,
+    the watch object survives (a reload rebuilds it), and no entity of the
+    entry blinks ``unavailable`` on the way — the pass adds, it never unloads.
+    """
+    before = _registry_state(hass, loaded_all)
+    watch_before = watch(loaded_all, hass)
+
+    deploy.deploy(lambda doc: doc["controls"].update(ANNEX_CONTROL))
+    await settle(hass, loaded_all)
+    await wait_until(lambda: ANNEX in {unique_id for _, unique_id, _, _ in _registry_state(hass, loaded_all)[0]})
+
+    assert loaded_all.state is ConfigEntryState.LOADED
+    assert watch(loaded_all, hass) is watch_before  # no reload: the same watch object
+
+    grown = {unique_id for _, unique_id, _, _ in _registry_state(hass, loaded_all)[0]} - {
+        unique_id for _, unique_id, _, _ in before[0]
+    }
+    assert grown == {ANNEX}
+
+    # Every row that had a state before still has its state: the live pass
+    # adds; nothing is unloaded, so nothing blinks unavailable (disabled rows
+    # and rows waiting for their first report carry no state, before and
+    # after alike — the comparison is state-to-state).
+    states_before = {entity_id: hass.states.get(entity_id) for entity_id, *_ in before[0]}
+    for entity_id, *_ in _registry_state(hass, loaded_all)[0]:
+        was = states_before.get(entity_id)
+        if was is None:
+            continue
+        now = hass.states.get(entity_id)
+        assert now is not None, entity_id
+        assert now.state != STATE_UNAVAILABLE, entity_id
+        assert now.state == was.state, entity_id
