@@ -3,7 +3,7 @@
 Visual and writing rules for the `loxone_miniserver` and `aioloxone` docs on GitHub.
 Everything here works in plain GitHub markdown: no custom CSS, no custom fonts.
 
-Placeholders in square brackets, such as `[STATUS]`, are yours to fill in.
+Placeholders in square brackets, such as `[STATE BEFORE]`, are yours to fill in.
 
 ## 1. Brand mark
 
