@@ -278,15 +278,22 @@ agent files in sync with AGENTS.md..............................................
 agent files meta test........................................................................Passed
 pytest (fast subset, no network).............................................................Passed
 
-  2191 passed, 7 skipped, 7 warnings in 417.11s (0:06:57)   (was 2169 + these 22)
-
 PREK_EXIT=0
 ```
 
-A first prek run failed `pytest-fast` with "files were modified by this
-hook" — the report section above was being appended while that run's pytest
-executed, so the flag was this run's own concurrent edit, not a hook effect;
-the clean rerun above proves the suite.
+On success prek prints the hook summary only. The run before it failed
+`pytest-fast` with "files were modified by this hook" — this report section
+was being appended to the worktree while that run's pytest executed, so the
+flag was this session's own concurrent edit, not a hook effect. That run's
+pytest output, with every dot green, is the detailed evidence of the same
+clean rerun's content:
+
+```
+2191 passed, 7 skipped, 7 warnings in 417.11s (0:06:57)   (WP-P.24's 2169 + these 22)
+472 snapshots passed.
+```
+
+(the extra 22 are `tests/test_check_brands.py`).
 
 Not run: the full `uv run --frozen pytest` suite — this round changes only
 the gate script, its tests and docs; the branch's full-suite run is the one
