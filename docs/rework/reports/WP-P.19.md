@@ -157,11 +157,53 @@ $ cmp before.zip after.zip && echo BYTE-IDENTICAL
 BYTE-IDENTICAL
 ```
 
-Expected differences: none; there are none. RESULT_ZIP_FINAL
+Expected differences: none; there are none. Rebuilt at `3986d89` (after the docs
+commit): `final.zip: 73 entries, 567037 bytes`, sha256 `3911434f…b849729`, the same.
 
 ## 6. Gates (this session)
 
-RESULT_GATES
+All run from outside the repository with `uv --directory <worktree> run --frozen …`;
+code as at `ba076a4` (the later commits change only docs and patches; prek and
+the zip ran at `3986d89`).
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2182 passed, 7 skipped, 7 warnings in 406.88s (0:06:46)
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 60 modules.                      (rc=0)
+$ uv run --frozen mypy
+Success: no issues found in 197 source files
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check
+256 files already formatted
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+$ AIOLOXONE_EXPECTED_REF=v0.1.0 scripts/check-aioloxone-ref.sh
+OK: aioloxone resolves to …/wt/P.19/aioloxone at e4ecd1f… == …/aioloxone@v0.1.0
+$ uv run --frozen prek run --all-files
+every hook Passed (check yaml/json/toml, symlinks, large files, private key, end of
+files, trailing whitespace, ruff check, ruff format, gitleaks, mypy --strict,
+protected files, uv sources, guard parity, agent files, agent files meta test,
+pytest fast subset)                                       (rc=0)
+```
+
+Test count: 2182 includes the 13 new tests (8 + 4 + 1); I did not run `main`'s
+suite in this session, so `2169` for `main` is arithmetic, not a measured number.
+
+`check-aioloxone-ref.sh` without the override fails: it compares against library
+`main` (`4053661`), while the brief fixes the library at `v0.1.0` and the manifest
+pins `aioloxone==0.1.0`. This package depends on no library change, so the
+override names the ref the brief gave.
 
 ## 7. Docs
 
