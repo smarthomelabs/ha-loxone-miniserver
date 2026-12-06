@@ -65,7 +65,7 @@ from . import (
     DROPPED_OPTION_KEYS,
     GATE_CLOSED_PHASES,
     ISSUE_KEY_REVIEW,
-    NONE_TEXT,
+    LEGACY_NONE_TEXT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_GROUPS,
@@ -254,6 +254,13 @@ class Finding:
     issue then shows by alias and file. ``entry_id`` names the takeover entry
     a record finding belongs to; a config finding is install-wide and leaves
     it empty.
+
+    ``detail`` is always a neutral token - an identifier, a service name or a
+    stored reason - and never a sentence: the scan runs before any language is
+    known and stays pure (WP-T.2d). A finding whose line needs prose around
+    those tokens carries *detail_text* instead, the ``common`` catalog key of
+    that wording and the values its placeholders take; the issue's renderer
+    fills them in the owner's language (:func:`_detail`).
     """
 
     kind: FindingKind
@@ -264,6 +271,7 @@ class Finding:
     detail: str
     link: str | None
     entry_id: str = ""
+    detail_text: tuple[str, Mapping[str, str]] | None = None
 
 
 def scan_config(
@@ -425,7 +433,7 @@ def _dropped_group_lines(
         if finding.entry_id not in ("", entry.entry_id):
             continue
         area = _shared_area_of_members(hass, _group_members(hass, finding.detail))
-        lines.append(_t(translations, "group_area").format(group=finding.detail, area=area) if area else finding.detail)
+        lines.append(_t(translations, "group_area", group=finding.detail, area=area) if area else finding.detail)
     return lines
 
 
@@ -439,7 +447,7 @@ async def async_render_dropped_groups(hass: HomeAssistant, entry: LoxoneConfigEn
     """
     scan = await async_scan(hass)
     translations = await _async_report_texts(hass)
-    return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or NONE_TEXT
+    return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or _none(translations)
 
 
 async def async_count_findings(hass: HomeAssistant) -> int:
@@ -471,8 +479,14 @@ class _ConfigScanner:
         self._has_loxone_event_trigger = False
         self._has_nfc_trigger = False
 
-    def emit(self, kind: FindingKind, path: str | None, detail: str) -> None:
-        """Record one finding of *kind* at *path*."""
+    def emit(
+        self,
+        kind: FindingKind,
+        path: str | None,
+        detail: str,
+        detail_text: tuple[str, Mapping[str, str]] | None = None,
+    ) -> None:
+        """Record one finding of *kind* at *path*, with its wording when the line needs prose."""
         self.findings.append(
             Finding(
                 kind=kind,
@@ -482,6 +496,7 @@ class _ConfigScanner:
                 path=path,
                 detail=detail,
                 link=self._link,
+                detail_text=detail_text,
             )
         )
 
@@ -532,7 +547,7 @@ class _ConfigScanner:
             if value == SELECT_OPTION_SERVICE:
                 self._select_option_call(node, path)
             elif _LEGACY_SERVICE_CALL.search(value) is not None:
-                self.emit(FindingKind.SERVICE, f"{path}.{key}", _service_detail(value, node))
+                self.emit(FindingKind.SERVICE, f"{path}.{key}", value, detail_text=_service_detail_text(value, node))
         elif key == "event" and value in LEGACY_FIRED_EVENTS:
             self.emit(FindingKind.EVENT_FIRE, f"{path}.event", value)
         elif key == "domain" and value == LEGACY_DOMAIN and _is_device_node(node):
@@ -561,7 +576,13 @@ class _ConfigScanner:
         for entity_id in _as_names(fields.get("entity_id")):
             if entity_id.startswith("select."):
                 self.emit(
-                    FindingKind.SELECT_OPTION, path, f"{entity_id}: option {option} -> {_sun_option_map()[option]}"
+                    FindingKind.SELECT_OPTION,
+                    path,
+                    entity_id,
+                    detail_text=(
+                        "detail_select_option",
+                        {"entity_id": entity_id, "old": option, "new": _sun_option_map()[option]},
+                    ),
                 )
 
     def _state_node(self, node: dict[Any, Any], path: str) -> None:
@@ -577,7 +598,11 @@ class _ConfigScanner:
                 self.emit(
                     FindingKind.SELECT_OPTION,
                     path,
-                    f"{entity_id}: state {literal} -> {_sun_option_map()[literal]}",
+                    entity_id,
+                    detail_text=(
+                        "detail_select_state",
+                        {"entity_id": entity_id, "old": literal, "new": _sun_option_map()[literal]},
+                    ),
                 )
 
     def _walk_string(self, text: str, path: str) -> None:
@@ -586,7 +611,12 @@ class _ConfigScanner:
         if _INTEGRATION_ENTITIES.search(text) is not None:
             self.emit(FindingKind.TEMPLATE, path, "integration_entities('loxone')")
         if any(pattern.search(text) is not None for pattern in _PLATFORM_READS):
-            self.emit(FindingKind.TEMPLATE, path, f"reads the legacy '{LEGACY_DOMAIN}' platform attribute")
+            self.emit(
+                FindingKind.TEMPLATE,
+                path,
+                LEGACY_DOMAIN,
+                detail_text=("detail_platform_attribute", {"legacy_domain": LEGACY_DOMAIN}),
+            )
         for pattern in _TRIGGER_DATA_READS:
             for match in pattern.finditer(text):
                 key = match.group(1)
@@ -630,22 +660,25 @@ def _is_state_uuid_key(key: str) -> bool:
     return token is not None and token == key.lower()
 
 
-def _service_detail(value: str, node: dict[Any, Any]) -> str:
-    """Name the service finding; for ``loxone.refresh_token`` the detail names the call's own fields.
+def _service_detail_text(value: str, node: dict[Any, Any]) -> tuple[str, Mapping[str, str]] | None:
+    """Name the wording of a service finding whose line lists the call's own fields.
 
     `services-and-events.md` §1: the token refresh becomes a no-op alias whose
     only news is that the new session refreshes its own token - and "C.5's
     scanner records what real calls pass", so the field *names* (never values)
-    of the call ride along for that one service.
+    of the call ride along for that one service. Every other service finding
+    needs no wording: the call's own name is the whole line (WP-T.2d).
     """
     if value != "loxone.refresh_token":
-        return value
+        return None
     fields: list[str] = []
     for container in _TARGET_KEYS:
         payload = node.get(container)
         if isinstance(payload, dict):
             fields += sorted(str(name) for name in payload)
-    return f"{value} (call fields: {', '.join(fields)})" if fields else f"{value} (no fields)"
+    if not fields:
+        return ("detail_service_no_fields", {"service": value})
+    return ("detail_service_fields", {"service": value, "fields": ", ".join(fields)})
 
 
 def _automation_identity(entity: Any, raw: dict[str, Any]) -> tuple[str, str, str | None]:
@@ -696,7 +729,10 @@ def _yaml_sensor_findings(hass: HomeAssistant) -> list[Finding]:
     """Registry records of the legacy YAML platform: ``platform == loxone``, no config entry.
 
     They are outside the takeover by definition - a config entry move cannot
-    reach them (``storage-layout.md`` §3, R8 §2.4) - so each is listed.
+    reach them (``storage-layout.md`` §3, R8 §2.4) - so each is listed. The
+    detail is the record's domain alone: the sentence around it is a report
+    text, translated where the line is rendered (:func:`_detail`), so no
+    English prose is frozen into a finding (WP-T.2c, WP-T.2d).
     """
     return [
         Finding(
@@ -705,8 +741,9 @@ def _yaml_sensor_findings(hass: HomeAssistant) -> list[Finding]:
             item_id=record.entity_id,
             alias=record.entity_id,
             path=None,
-            detail=f"{LEGACY_DOMAIN} YAML {record.domain} entity",
+            detail=record.domain,
             link=None,
+            detail_text=("yaml_detail", {"domain": record.domain}),
         )
         for record in er.async_get(hass).entities.values()
         if record.platform == LEGACY_DOMAIN and record.config_entry_id is None
@@ -907,7 +944,7 @@ async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     """
     scan = await async_scan(hass)
     translations = await _async_report_texts(hass)
-    return _render_findings(_open_findings(scan, entry), translations) or NONE_TEXT
+    return _render_findings(_open_findings(scan, entry), translations) or _none(translations)
 
 
 def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Finding]:
@@ -1035,11 +1072,11 @@ async def _async_apply_review(
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_KEY_REVIEW,
         translation_placeholders={
-            "findings": _render_findings(open_items, translations) or NONE_TEXT,
-            "dropped_options": _dropped_options(hass, entry),
-            "dropped_groups": ", ".join(dropped_groups) or NONE_TEXT,
-            "not_continued": ", ".join(not_continued) or NONE_TEXT,
-            "not_moved": ", ".join(not_moved) or NONE_TEXT,
+            "findings": _render_findings(open_items, translations) or _none(translations),
+            "dropped_options": _dropped_options(hass, entry) or _none(translations),
+            "dropped_groups": ", ".join(dropped_groups) or _none(translations),
+            "not_continued": ", ".join(not_continued) or _none(translations),
+            "not_moved": ", ".join(not_moved) or _none(translations),
         },
         data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
     )
@@ -1061,14 +1098,19 @@ def _dropped_options(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
     own placeholders cannot be trusted, because core restores this
     non-persistent issue after a restart with ``translation_placeholders=None``
     (the same trap WP-B.7 review r4, finding A hit).
+
+    An empty list returns ``""``; the caller renders the translated "none".
+    A record from an earlier release may hold the English literal
+    :data:`LEGACY_NONE_TEXT` for that empty list: it is read as empty, so it
+    is shown in the owner's language too, and the record is left as it is.
     """
     record = _takeover_record(entry) or {}
     legacy_id = record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
     legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
     if legacy is not None:
-        return ", ".join(key for key in DROPPED_OPTION_KEYS if key in legacy.options) or NONE_TEXT
+        return ", ".join(key for key in DROPPED_OPTION_KEYS if key in legacy.options)
     stored = record.get(TAKEOVER_KEY_DROPPED_OPTIONS)
-    return stored if isinstance(stored, str) and stored else NONE_TEXT
+    return stored if isinstance(stored, str) and stored != LEGACY_NONE_TEXT else ""
 
 
 def _render_findings(findings: list[Finding], translations: Mapping[str, str]) -> str:
@@ -1085,7 +1127,7 @@ def _render_findings(findings: list[Finding], translations: Mapping[str, str]) -
         lines += [f"- {_render_line(finding, translations)}" for finding in take]
         lines.append("")
     if len(findings) > MAX_LISTED_FINDINGS:
-        lines.append(_t(translations, "more").format(count=len(findings) - MAX_LISTED_FINDINGS))
+        lines.append(_t(translations, "more", count=str(len(findings) - MAX_LISTED_FINDINGS)))
     return "\n".join(lines).strip()
 
 
@@ -1097,8 +1139,12 @@ _MD_ESCAPE = str.maketrans({"[": r"\[", "]": r"\]", "*": r"\*", "`": r"\`"})
 def _render_line(finding: Finding, translations: Mapping[str, str]) -> str:
     """One finding as a Markdown item: link or alias and file, plus the replacement."""
     alias = finding.alias.translate(_MD_ESCAPE)
-    head = f"[{alias}]({finding.link})" if finding.link is not None else f"**{alias}** ({_source_file(finding)})"
-    location = f" at `{finding.path}`" if finding.path else ""
+    head = (
+        f"[{alias}]({finding.link})"
+        if finding.link is not None
+        else f"**{alias}** ({_source_file(finding, translations)})"
+    )
+    location = f" {_t(translations, 'at_path', path=finding.path)}" if finding.path else ""
     if finding.kind is FindingKind.SERVICE:
         key = f"services.{finding.detail.partition(' ')[0].replace('.', '_')}"
         advice = _t(translations, key)
@@ -1106,29 +1152,85 @@ def _render_line(finding: Finding, translations: Mapping[str, str]) -> str:
             advice = _t(translations, "services.other")
     else:
         advice = ""
-    joined = f"{head}{location}: {finding.detail}"
+    joined = f"{head}{location}: {_detail(finding, translations)}"
     return f"{joined} - {advice}" if advice else joined
 
 
-def _source_file(finding: Finding) -> str:
+def _detail(finding: Finding, translations: Mapping[str, str]) -> str:
+    """Return what one line reports, in the owner's language where the scanner wrote prose.
+
+    A finding without *detail_text* names an identifier, a service name or a
+    stored reason: there is nothing around it to translate. The others carry
+    the catalog key of their wording and the values it interpolates, so each
+    language can put them in its own order (WP-T.2d).
+    """
+    if finding.detail_text is None:
+        return finding.detail
+    key, values = finding.detail_text
+    return _t(translations, key, **values)
+
+
+def _source_file(finding: Finding, translations: Mapping[str, str]) -> str:
     """Return the file or store the issue names for a finding without an edit link."""
     if finding.source is FindingSource.AUTOMATION:
         return _AUTOMATION_FILE
     if finding.source is FindingSource.SCRIPT:
         return _SCRIPT_FILE
     if finding.kind is FindingKind.GROUP:
-        return "Home Assistant groups"  # live group states: no registry, no file (review M6)
-    return "entity registry"
+        return _t(translations, "source_groups")  # live group states: no registry, no file (review M6)
+    return _t(translations, "source_registry")
 
 
-def _t(translations: Mapping[str, str], key: str) -> str:
-    """One short explanation of the review, with the key itself as the safety net.
+async def async_render_none(hass: HomeAssistant) -> str:
+    """Return the translated text the review shows for an empty list (``common.takeover_review_none``).
+
+    For the C.3 writers in :mod:`.adopt`, which fill the review before the
+    scanner owns it: every empty placeholder reads the same word in the
+    owner's language.
+    """
+    return _none(await _async_report_texts(hass))
+
+
+def _none(translations: Mapping[str, str]) -> str:
+    """Return the translated "none"; the English key is the safety net, as for every report text."""
+    return _t(translations, "none")
+
+
+#: The data-only shape of every report piece that interpolates a value: the
+#: placeholders of the catalog text and nothing else - no word of prose, no
+#: English to leave behind (hard rule 9). Each one is what a missing
+#: translation falls back to (:func:`_t`), so the owner still sees the action
+#: path, the entity id, the domain and the option values the line exists to
+#: report (WP-T.2d, review T.2c item 2).
+_DATA_ONLY: Final[Mapping[str, str]] = {
+    "at_path": "`{path}`",
+    "detail_platform_attribute": "{legacy_domain}",
+    "detail_select_option": "{entity_id}: {old} -> {new}",
+    "detail_select_state": "{entity_id}: {old} -> {new}",
+    "detail_service_fields": "{service} ({fields})",
+    "detail_service_no_fields": "{service}",
+    "group_area": "{group} ({area})",
+    "more": "{count}",
+    "yaml_detail": "{domain}",
+}
+
+
+def _t(translations: Mapping[str, str], key: str, **values: str) -> str:
+    """One short explanation of the review, in the owner's language, with *values* filled in.
 
     The report pieces are flat ``common`` slugs (WP-CI.3): the dotted report
     key becomes one slug, so ``kind.service`` reads
-    ``takeover_review_kind_service``.
+    ``takeover_review_kind_service``. A piece that interpolates a value the
+    owner acts on - the path of the action, an entity domain - falls back to
+    its data-only shape (:data:`_DATA_ONLY`) rather than to its key, so a
+    catalog that failed to load costs the sentence and never the value; only a
+    piece that interpolates nothing, or has no data-only shape, shows its key
+    (WP-T.2d, review T.2c item 2).
     """
-    return translations.get(f"component.{DOMAIN}.common.takeover_review_{key.replace('.', '_')}", key)
+    text = translations.get(
+        f"component.{DOMAIN}.common.takeover_review_{key.replace('.', '_')}", _DATA_ONLY.get(key, key)
+    )
+    return text.format(**values) if values else text
 
 
 # ---------------------------------------------------------------------- fix flow

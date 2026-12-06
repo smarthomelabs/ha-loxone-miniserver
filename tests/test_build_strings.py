@@ -228,10 +228,24 @@ _REPORT_SERVICES = (
 
 #: The flat ``common`` slugs the takeover review scanner reads at runtime
 #: (``takeover/scanner._t``, WP-CI.3): the 29 report pieces of
-#: ``takeover_review`` moved out of the issue verbatim.
+#: ``takeover_review`` moved out of the issue verbatim, plus the four line
+#: fragments T.2c added (the path prefix, the two source stores and the
+#: YAML-sensor sentence: the words a populated line used to build in English),
+#: plus the five T.2d moved out of the finding producers (the token refresh's
+#: two field-list wordings, the two select details and the platform-attribute
+#: sentence: English prose a populated line still carried).
 REVIEW_REPORT_TEXTS = (
+    "takeover_review_at_path",
+    "takeover_review_detail_platform_attribute",
+    "takeover_review_detail_select_option",
+    "takeover_review_detail_select_state",
+    "takeover_review_detail_service_fields",
+    "takeover_review_detail_service_no_fields",
     "takeover_review_group_area",
     "takeover_review_more",
+    "takeover_review_source_groups",
+    "takeover_review_source_registry",
+    "takeover_review_yaml_detail",
     *(f"takeover_review_kind_{kind}" for kind in _REPORT_KINDS),
     *(f"takeover_review_advice_{kind}" for kind in _REPORT_KINDS),
     *(f"takeover_review_services_{service}" for service in _REPORT_SERVICES),

@@ -9,6 +9,12 @@
     "takeover_review_advice_service": "Ersetze den Aufruf durch die neue, in der Zeile genannte Aktion.",
     "takeover_review_advice_template": "integration_entities('loxone') antwortet nach der Übernahme mit nichts - nenne die neue Integration und lies die Domäne der Entität selbst statt des Plattform-Attributs.",
     "takeover_review_advice_yaml_sensor": "Entferne den Block platform: loxone aus configuration.yaml und lösche die überzählige Entität, sobald ihr Verlauf nicht mehr gebraucht wird.",
+    "takeover_review_at_path": "unter `{path}`",
+    "takeover_review_detail_platform_attribute": "liest das Attribut `platform` der alten Integration `{legacy_domain}`",
+    "takeover_review_detail_select_option": "{entity_id}: Option {old} -> {new}",
+    "takeover_review_detail_select_state": "{entity_id}: Status {old} -> {new}",
+    "takeover_review_detail_service_fields": "{service} (Felder des Aufrufs: {fields})",
+    "takeover_review_detail_service_no_fields": "{service} (keine Felder)",
     "takeover_review_group_area": "{group} (Bereich: {area})",
     "takeover_review_kind_data_key": "Auslöser, die Ereignisdaten-Schlüssel lesen, die die Übernahme nicht nachspielt",
     "takeover_review_kind_device_automation": "Geräte-Automatisierungen auf den alten Loxone-Geräten",
@@ -20,6 +26,7 @@
     "takeover_review_kind_template": "Vorlagen, die Fakten der alten Integration lesen",
     "takeover_review_kind_yaml_sensor": "In configuration.yaml für die alte Integration konfigurierte Entitäten",
     "takeover_review_more": "und {count} weitere",
+    "takeover_review_none": "keine",
     "takeover_review_services_loxone_disable_sun_automation": "verwende loxone_miniserver.disable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
     "takeover_review_services_loxone_enable_sun_automation": "verwende loxone_miniserver.enable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
     "takeover_review_services_loxone_event_secured_websocket_command": "ersetze durch loxone_miniserver.send_secured_command; der Code wird nie protokolliert",
@@ -28,7 +35,10 @@
     "takeover_review_services_loxone_refresh_token": "nichts mehr aufzurufen: Die neue Sitzung erneuert ihr eigenes Token, und der Kompatibilitätsalias antwortet nur",
     "takeover_review_services_loxone_reload": "rufe homeassistant.reload_config_entry auf oder nutze den Button „Neu laden“ auf der Integrationsseite",
     "takeover_review_services_loxone_sync_areas": "Räume werden automatisch zu Bereichen; die Optionen des Eintrags sagen, ob sie angelegt werden sollen",
-    "takeover_review_services_other": "dieser alte Dienst hat kein Pendant im neuen Bereich; führe den Schritt mit den neuen Aktionen oder Entitäten erneut aus"
+    "takeover_review_services_other": "dieser alte Dienst hat kein Pendant im neuen Bereich; führe den Schritt mit den neuen Aktionen oder Entitäten erneut aus",
+    "takeover_review_source_groups": "Home-Assistant-Gruppen",
+    "takeover_review_source_registry": "Entitätsregistrierung",
+    "takeover_review_yaml_detail": "Loxone-Entität der Domäne {domain}, über YAML konfiguriert"
   },
   "config": {
     "abort": {

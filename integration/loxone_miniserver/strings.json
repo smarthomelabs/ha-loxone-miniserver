@@ -949,7 +949,7 @@
             "data_description": {
               "password": "Verified first: nothing changes unless the Miniserver accepts it."
             },
-            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password for the account {username} in this form. Use the account on the new Miniserver. Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
             "title": "Adopt the new Miniserver"
           }
         }

@@ -9,6 +9,12 @@
     "takeover_review_advice_service": "Nahraďte volání novou akcí uvedenou na řádku.",
     "takeover_review_advice_template": "integration_entities('loxone') po převzetí neodpoví nic - pojmenujte novou integraci a čtěte vlastní doménu entity místo atributu platformy.",
     "takeover_review_advice_yaml_sensor": "Odstraňte blok platform: loxone z configuration.yaml a smažte přebytečnou entitu, jakmile její historii již nepotřebujete.",
+    "takeover_review_at_path": "na cestě `{path}`",
+    "takeover_review_detail_platform_attribute": "čte atribut `platform` staré integrace `{legacy_domain}`",
+    "takeover_review_detail_select_option": "{entity_id}: volba {old} -> {new}",
+    "takeover_review_detail_select_state": "{entity_id}: stav {old} -> {new}",
+    "takeover_review_detail_service_fields": "{service} (pole volání: {fields})",
+    "takeover_review_detail_service_no_fields": "{service} (bez polí)",
     "takeover_review_group_area": "{group} (oblast: {area})",
     "takeover_review_kind_data_key": "Spouštěče čtoucí klíče dat událostí, které převzetí nepřehrává",
     "takeover_review_kind_device_automation": "Automatizace zařízení na starých zařízeních Loxone",
@@ -20,6 +26,7 @@
     "takeover_review_kind_template": "Šablony čtoucí skutečnosti staré integrace",
     "takeover_review_kind_yaml_sensor": "Entity nastavené v configuration.yaml pro starou integraci",
     "takeover_review_more": "a {count} dalších",
+    "takeover_review_none": "žádné",
     "takeover_review_services_loxone_disable_sun_automation": "použijte loxone_miniserver.disable_sun_automation, nebo entitu výběru sluneční automatiky",
     "takeover_review_services_loxone_enable_sun_automation": "použijte loxone_miniserver.enable_sun_automation, nebo entitu výběru sluneční automatiky",
     "takeover_review_services_loxone_event_secured_websocket_command": "nahraďte za loxone_miniserver.send_secured_command; kód se nikdy neloguje",
@@ -28,7 +35,10 @@
     "takeover_review_services_loxone_refresh_token": "nic se již volat nemá: nová relace si obnovuje vlastní token, a kompatibilní alias pouze odpovídá",
     "takeover_review_services_loxone_reload": "volejte homeassistant.reload_config_entry, nebo tlačítko Znovu načíst na stránce integrace",
     "takeover_review_services_loxone_sync_areas": "místnosti se automaticky stávají oblastmi; volby položky říkají, zda se mají vytvářet",
-    "takeover_review_services_other": "tato stará služba nemá v nové doméně ekvivalent; proveďte krok znovu s novými akcemi nebo entitami"
+    "takeover_review_services_other": "tato stará služba nemá v nové doméně ekvivalent; proveďte krok znovu s novými akcemi nebo entitami",
+    "takeover_review_source_groups": "skupiny Home Assistant",
+    "takeover_review_source_registry": "registr entit",
+    "takeover_review_yaml_detail": "Entita Loxone v doméně {domain}, nastavená v YAML"
   },
   "config": {
     "abort": {

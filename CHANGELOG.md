@@ -10,6 +10,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The brands assets for the future Home Assistant core integration are staged
+  in `docs/core/brands/core_integrations/loxone_miniserver/` — the four
+  owner-approved PNGs, byte for byte as in the custom build's `brand/`
+  folder — together with the owner's pull-request text for the
+  `home-assistant/brands` PR (core plan §2.2) and an offline checker,
+  `scripts/check_brands.py`, for the staged Loxone assets: PNG format and
+  integrity, sizes, transparency, trim and file size.
+
 - The integration now ships the owner's brand artwork (decision D10
   answered, 2026-12-05): Home Assistant shows the new icon and the single
   logo for light and dark from `custom_components/loxone_miniserver/brand/`; the
@@ -87,6 +95,27 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   waits for.
 
 ### Fixed
+
+- The *Miniserver replaced* repair card, its form and errors, the matching
+  setup error and the "a different Miniserver answered" abort of the
+  reconfigure step are now in Dutch, German and Czech instead of English; the
+  reconfigure description in those languages points to the repair the entry
+  offers.
+
+- The takeover review now shows an empty list as "none" in your language
+  (Dutch "geen", German "keine", Czech "žádné") instead of the English word,
+  also for a takeover done with an earlier release. The Dutch texts now call a
+  Home Assistant area a "ruimte" throughout, and the replaced-Miniserver
+  texts say plainly that you enter the password of the account on the new
+  Miniserver.
+
+- Every word of a finding line in the takeover review is now in your language
+  too: the action path ("bij ..." in Dutch, "unter ..." in German, "na cestě
+  ..." in Czech), the store a leftover record lives in (the entity registry, or
+  the old Loxone groups), the sentence that names a `sensor:`-style leftover
+  of the old YAML platform, the field list that an old token refresh passed,
+  the option or state a sun-automation select still carries, and the sentence
+  that names a read of the legacy `platform` attribute. English is unchanged.
 
 - The *Miniserver replaced* repair form now shows a readable text for every
   error it can raise (a blocked or disabled user and too old firmware

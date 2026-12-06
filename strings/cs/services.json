@@ -49,7 +49,7 @@
           "name": "Miniserver"
         },
         "device": {
-          "description": "Zastaralý zápis ponechaný během období zastarání; staré legacy pole device pojmenovávalo entitu staré integrace, takže zde je přijato ID entity. Jeho použití vyvolá oznámení opravy odkazující na entity_id.",
+          "description": "Tento zastaralý název je k dispozici po dobu postupného ukončování podpory. Pole `device` odkazovalo na entitu staré integrace. Proto zde můžete zadat ID entity. Při použití tohoto pole se zobrazí oprava s odkazem na `entity_id`.",
           "name": "Zařízení (zastaralé pole)"
         },
         "device_id": {
@@ -83,7 +83,7 @@
           "name": "Miniserver"
         },
         "device": {
-          "description": "Zastaralý zápis ponechaný během období zastarání; staré legacy pole device pojmenovávalo entitu staré integrace, takže zde je přijato ID entity. Jeho použití vyvolá oznámení opravy odkazující na entity_id.",
+          "description": "Tento zastaralý název je k dispozici po dobu postupného ukončování podpory. Pole `device` odkazovalo na entitu staré integrace. Proto zde můžete zadat ID entity. Při použití tohoto pole se zobrazí oprava s odkazem na `entity_id`.",
           "name": "Zařízení (zastaralé pole)"
         },
         "device_id": {

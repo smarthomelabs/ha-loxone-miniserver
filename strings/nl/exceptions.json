@@ -19,7 +19,7 @@
       "message": "De Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en voer de aanmeldgegevens opnieuw in."
     },
     "miniserver_replaced": {
-      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+      "message": "Op het adres van dit item antwoordde een andere Miniserver. Bij dit item staat een reparatie voor de vervanging van de Miniserver. Gebruik die om het item over te zetten naar het nieuwe apparaat."
     }
   }
 }
