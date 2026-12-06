@@ -77,8 +77,10 @@ it) and enforces R7 §5.1 exactly:
 * **every module strictly above 95.0 %** — per module, not the average, and
   not rounded — fails only while `test-coverage` is `done` (WP-B.30 flips
   it); until then the table prints and the exit code stays 0.
-* **100 % files**: `config_flow.py`, `options_flow.py`, `subentry_flow.py`
-  and `takeover/flow.py` (owned by `config-flow-test-coverage`, WP-B.4) and
+* **100 % files**: `config_flow.py`, `options_flow.py`, `subentry_flow.py`,
+  their core-bound copies `_core/config_flow.py` and `_core/options_flow.py`
+  (WP-P.20) and `compat/takeover/flow.py` (owned by
+  `config-flow-test-coverage`, WP-B.4) and
   `diagnostics.py` (owned by `diagnostics`, WP-B.29) — enforced as soon as
   the file exists in the report *and* its rule is done.
 * an empty report always fails: the suite never imported the package.

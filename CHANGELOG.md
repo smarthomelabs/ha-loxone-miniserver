@@ -38,6 +38,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   byte for byte the same. Running `scripts/build_strings.py` now always
   regenerates that tree and `--check` verifies it too, so shipped translations
   cannot drift silently (WP-P.19b).
+- The takeover, the `loxone.*` shims and the legacy state attributes moved to
+  `custom/overlay/compat/`, the config and options flows' takeover parts to
+  overlay `config_flow.py`/`options_flow.py` that subclass the core-bound flows,
+  and the takeover and compat texts out of the core-bound `strings.json` into
+  `custom/strings/` (WP-P.20a, core plan §1.3). Nothing changes for users: the
+  flows, the translations and every stored key are the same.
 - The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
   Assistant component and built no entities, so controls of those kinds simply
   follow the unsupported-control rules, as the docs already said (audit M9).
