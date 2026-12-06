@@ -12,6 +12,9 @@
   "dhcp": [
     {
       "macaddress": "504F94*"
+    },
+    {
+      "registered_devices": true
     }
   ],
   "documentation": "https://github.com/smarthomelabs/ha-loxone-miniserver/blob/main/docs/integration.md",

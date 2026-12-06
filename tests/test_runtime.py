@@ -26,6 +26,7 @@ from custom_components.loxone_miniserver.takeover import shims
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import UNDEFINED
 from pytest_homeassistant.common import MockConfigEntry
@@ -103,7 +104,7 @@ async def test_hub_device_fields(
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """The hub is a main device keyed by the probe serial, with no MAC/IP connection (O1)."""
+    """The hub is a main device keyed by the probe serial; its connection is the MAC the serial is (D-2)."""
     await setup_integration(hass, mock_config_entry)
 
     registry = dr.async_get(hass)
@@ -114,7 +115,7 @@ async def test_hub_device_fields(
     assert hub.config_entry_id == mock_config_entry.entry_id
     assert hub.identifiers == {(DOMAIN, "504F94000001")}
     assert hub.serial_number == "504F94000001"
-    assert hub.connections == set()
+    assert hub.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}  # the serial, spelled as a MAC
     assert hub.manufacturer == MANUFACTURER
     assert hub.model == "Miniserver (Gen 2)"  # fixture msInfo.miniserverType 2
     assert hub.name == "Test Miniserver"
@@ -133,19 +134,19 @@ async def test_hub_device_info_leaves_unset_fields_undefined(
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
-    """The ``DeviceInfo`` dataclass sets no connection and no area: those fields read ``UNDEFINED``."""
+    """Area and parent stay unset (``UNDEFINED``); the MAC connection is set (D-2)."""
     await setup_integration(hass, mock_config_entry)
     runtime = mock_config_entry.runtime_data
     assert runtime.session.probe is not None
 
     info = hub_device_info(runtime.session.probe, runtime.structure, mock_config_entry)
 
-    assert info.connections is UNDEFINED
+    assert info.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
     assert info.suggested_area is UNDEFINED
     assert info.via_device_id is UNDEFINED
     assert info.identifiers == {(DOMAIN, "504F94000001")}
     assert info.as_dict()["serial_number"] == "504F94000001"
-    assert "connections" not in info.as_dict()
+    assert info.as_dict()["connections"] == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
 
 
 @pytest.mark.parametrize(

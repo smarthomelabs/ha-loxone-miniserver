@@ -25,6 +25,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The user step's LoxLIVE prefill is live: the form is now filled from a real
   LoxLIVE broadcast answer when a Miniserver answers within two seconds
   (`aioloxone.discovery`, shipped since 0.1.0) instead of always opening empty.
+- A Miniserver registered in Home Assistant is now followed to a new address even
+  when its MAC sits outside the advertised `504F94*` prefix: the manifest also
+  accepts `registered_devices` advertisements, and the hub device registers the
+  MAC its serial is as a network connection (owner decision D-2, audit M7).
 - A structure change that only adds controls no longer reloads the entry: the
   arrived controls' devices and entities are built live, including the
   diagnostic sensor for a control type this integration does not know; a
