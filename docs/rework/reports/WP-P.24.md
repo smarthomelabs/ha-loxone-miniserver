@@ -145,3 +145,170 @@ No action needed unless the owner knows a hard limit.
   in the brands PR's CI.
 - How the artwork looks; whether a dark variant is ever wanted (style guide §1
   says no — encoded as a rule, so a stray `dark_*` file fails the checker).
+
+# P.24b — fix round for the P.24 review
+
+Branch `wp/P.24-brands` after `f9ffdce`; `git status --short` clean at start.
+Fixes every item of `~/github/wt/P.0/reports/P.24-review.md` (reviewed at
+`f9ffdce`). Only commits added; nothing pushed.
+
+## Item → commit
+
+| Review item | Where it landed |
+|---|---|
+| 1 — artwork-origin claims and authorship placeholder out of the draft PR text | `2065efc` `brands: drop artwork-origin claims from the PR draft` |
+| 2 — automated CLI tests for `scripts/check_brands.py`, non-vacuity recorded | `c1e730d` `brands: harden the offline checker and give it CLI tests` |
+| 3 — palette transparency resolved to an alpha band; no-alpha is a failure, not a crash | `c1e730d` |
+| 4 — `Image.verify()` before the pixel checks; invalid chunks are a file failure | `c1e730d` |
+| 5 — "transparent background" = transparent pixel touching the canvas edge | `c1e730d` |
+| 6 — landscape check for both logo sizes; 743x192 → 1485x384 still passes | `c1e730d` |
+| 7 — directory entries checked first; exactly four regular PNG files | `c1e730d` |
+| 8 — CHANGELOG wording: the offline checker for the staged Loxone assets | `2065efc` |
+| this report | the commit that adds this section |
+
+## The checker (`scripts/check_brands.py`)
+
+- **Palette transparency (item 3).** A `P` image whose `info` carries
+  `"transparency"` is resolved with `convert("RGBA")` before any channel
+  access (note: "palette transparency resolved to an alpha band"); `LA` is
+  resolved the same way. Any image that still has no alpha — `RGB`, plain
+  indexed — gets `no alpha channel (mode …)` and its alpha-dependent checks
+  (background, trim) are skipped instead of raising.
+- **Integrity first (item 4).** `check_file` opens the file, records the
+  header dimensions, calls `Image.verify()`, and returns a `invalid PNG
+  data: …` failure on any error before reopening for the pixel checks. A
+  flipped IDAT byte now fails (`broken PNG file (bad header checksum in
+  b'IDAT')`) instead of passing.
+- **Edge-connected transparency (item 5).** "Transparent background" now
+  means a pixel below `ALPHA_THRESHOLD` on the canvas border
+  (`_edge_transparent`). The review's false pass — 256x256 opaque with one
+  transparent centre pixel — is reported: `no transparent background (no
+  transparent pixel touches the canvas edge)`.
+- **Landscape for both logos (item 6).** `logo@2x.png` is checked like
+  `logo.png` (`logo@2x is not landscape (width <= height)`); the approved
+  743x192 → 1485x384 pair still passes with its 1 px rounding note.
+- **Entries first (item 7).** `check_folder` classifies every directory
+  entry before opening anything: the four names must be regular files (a
+  symlink standing in for an asset, or a directory using an asset name,
+  fails `not a regular file …`), and any other entry — extra file,
+  subdirectory, broken symlink — is `unexpected entry in the brands
+  folder …`.
+
+The README now describes the check as covering "format, integrity, sizes,
+transparency (a transparent pixel touching the canvas edge), trim and file
+size".
+
+## Automated CLI tests (`tests/test_check_brands.py`, 22 tests)
+
+Every rule runs against generated PNGs under `tmp_path` (repository tree
+untouched), asserting the CLI exit status and the expected `PROBLEM:`
+reason text: format (garbage signature, JPEG content), integrity (flipped
+IDAT byte), transparency (opaque, centre hole, all-transparent, palette
+with and without tRNS, `LA`), exact icon sizes, both ends of each logo's
+shortest-side range with matching @2x pairs, landscape for both logos
+including the review's 129x128 / 257x257 false pass, the @2x ratio, the
+100 kB limit inclusive (a valid PNG padded with a CRC-correct ancillary
+chunk to exactly 100000 passes, 100001 fails), unexpected entries (extra
+file, subdirectory, broken symlink), symlinked and directory assets, and
+missing files. A passing run uses the CLI's default path on the staged
+folder of record, and a generated good folder pins the approved
+743x192 → 1485x384 rounding pair.
+
+Command of record:
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider tests/test_check_brands.py
+22 passed, 5 warnings in 5.01s
+```
+
+## Non-vacuity (AGENTS.md rule 5, review item 2)
+
+Defect reintroduced: the edge-connected rule (item 5) was reverted to the
+old "any pixel below `ALPHA_THRESHOLD` counts as transparent background"
+behaviour — exactly the false pass the review demonstrated with the opaque
+icon and a punched-out centre pixel. Patch `/tmp/p24b-defect.patch`
+(created from a scratch copy of the script; not committed):
+
+```diff
+-        elif not _edge_transparent(alpha):
+-            _fail(report, "no transparent background (no transparent pixel touches the canvas edge)")
+```
+
+```
+$ UV_FROZEN=1 bash .agents/skills/ha-testing/scripts/prove_nonvacuous.sh \
+    /tmp/p24b-defect.patch \
+    tests/test_check_brands.py::test_transparent_center_pixel_is_not_a_background
+Non-vacuous: tests/test_check_brands.py::test_transparent_center_pixel_is_not_a_background fails with p24b-defect.patch applied (1 failed, 5 warnings in 0.31s), passes without it (1 passed, 5 warnings in 0.21s).
+```
+
+(`UV_FROZEN=1` because the proof script's plain `uv run` must not touch the
+protected `uv.lock`, J-3; `git status` confirmed nothing was modified by the
+run.)
+
+## Gates
+
+| Command | Result |
+|---|---|
+| `uv run --frozen pytest -q -p no:cacheprovider tests/test_check_brands.py` | `22 passed, 5 warnings in 5.01s` |
+| `uv run --frozen prek run --all-files` | see below |
+| `uv run --frozen ruff check scripts/check_brands.py tests/test_check_brands.py` | `All checks passed!` |
+| `uv run --frozen ruff format --check scripts/check_brands.py tests/test_check_brands.py` | clean after one reformat |
+| `uv run --frozen mypy scripts/check_brands.py tests/test_check_brands.py` | `Success: no issues found in 2 source files` |
+| `uv run --frozen python scripts/check_brands.py` | exit 0, the four staged files OK (unchanged output) |
+
+```
+$ uv run --frozen prek run --all-files
+
+check yaml...................................................................................Passed
+check json...................................................................................Passed
+check toml...................................................................................Passed
+check for broken symlinks....................................................................Passed
+check for added large files..................................................................Passed
+detect private key...........................................................................Passed
+fix end of files.............................................................................Passed
+trim trailing whitespace.....................................................................Passed
+ruff check...................................................................................Passed
+ruff format..................................................................................Passed
+Detect hardcoded secrets.....................................................................Passed
+mypy --strict................................................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG).......................Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4).........................Passed
+guard parity (scripts/guard/* against PARITY.sha256).........................................Passed
+agent files in sync with AGENTS.md...........................................................Passed
+agent files meta test........................................................................Passed
+pytest (fast subset, no network).............................................................Passed
+
+  2191 passed, 7 skipped, 7 warnings in 417.11s (0:06:57)   (was 2169 + these 22)
+
+PREK_EXIT=0
+```
+
+A first prek run failed `pytest-fast` with "files were modified by this
+hook" — the report section above was being appended while that run's pytest
+executed, so the flag was this run's own concurrent edit, not a hook effect;
+the clean rerun above proves the suite.
+
+Not run: the full `uv run --frozen pytest` suite — this round changes only
+the gate script, its tests and docs; the branch's full-suite run is the one
+recorded above in WP-P.24 (`2169 passed` at `f9ffdce`), and the review's
+scratch-clone failures (`PermissionError` binding the fake Miniserver) are
+environmental, not of this branch.
+
+## Environment notes
+
+- The git hooks in this worktree were installed from the C.11 worktree and
+  their hardcoded `PREK=` path does not exist here; the commit therefore ran
+  with this worktree's `.venv/bin` prepended to `PATH` so the intended hooks
+  (including `pytest-fast`) executed. No hook was skipped or bypassed and
+  `--no-verify` was never used.
+- The first commit attempt ran past the 300 s command limit and was stopped
+  mid-`pytest-fast`. prek stashes unstaged changes while hooks run, and the
+  killed run lost the still-uncommitted README/CHANGELOG edits; they were
+  re-applied unchanged and are what commit `2065efc` contains. The staged
+  checker and test files were unaffected (they were already in the index).
+
+## Questions
+
+None — every review item was actionable as written. One note for the
+orchestrator: the review's isolated probes found the symlink, subdirectory
+and square-@2x cases returning exit 0 at `f9ffdce`; all three now fail.
