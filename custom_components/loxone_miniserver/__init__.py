@@ -88,6 +88,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa:
     return True
 
 
+def _check_identity(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, probe: ApiKeyInfo, *, cause: LoxoneError | None = None
+) -> None:
+    """Fail the setup with the replaced card when *probe* names another serial than the entry's (D-3).
+
+    The entry's own serial answering (again) retires a card an earlier pass
+    raised — the address was fixed, a DHCP update found the old box — so a
+    fixable card asking for a password never stands on a healthy entry
+    (audit P.2 M-1). On a failed pass (*cause*) only the mismatch acts: the
+    retirement waits for a setup that gets past the login.
+    """
+    if not same_serial(probe.serial, entry.unique_id):
+        issues.async_raise_miniserver_replaced(hass, entry, new_serial=probe.serial)
+        raise MiniserverReplacedError from cause
+    if cause is None:
+        issues.async_delete_miniserver_replaced(hass, entry)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Connect to the Miniserver, register the hub, forward the platforms, start the push stream.
 
@@ -110,9 +128,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         # answering at the stored address is another device's data, and the
         # entry's own registries are not this one's to fill (D-3, audit M1).
         probe = cast("ApiKeyInfo", session.probe)
-        if not same_serial(probe.serial, entry.unique_id):
-            issues.async_raise_miniserver_replaced(hass, entry, new_serial=probe.serial)
-            raise MiniserverReplacedError
+        _check_identity(hass, entry, probe)
         await takeover.async_adopt_if_needed(hass, entry)
         # connect() returned, so the pass's structure is set too.
         structure = cast("Structure", session.structure)
@@ -154,6 +170,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         async_note_legacy_entry(hass, entry.entry_id)
         await async_setup_legacy_event_bridge(hass, entry)
     except LoxoneError as err:
+        # The library sets the probe before any login, so a swapped box that
+        # also refuses the stored credentials is still recognised by its serial
+        # (audit P.2 M-2): the replaced card is the user's way out, not reauth,
+        # whose serial check would only abort.
+        if (refused_by := session.probe) is not None:
+            _check_identity(hass, entry, refused_by, cause=err)
         if forwarded:
             # A retry forwards again; platforms left loaded would refuse that.
             await hass.config_entries.async_unload_platforms(entry, entry_helpers.PLATFORMS)

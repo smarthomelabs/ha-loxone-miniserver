@@ -107,11 +107,13 @@ rules:
     comment: "Every issue of this integration is bound with config_entry_id=,
       and the recurring checks are cleared by ir.async_refresh_issues with the
       issue module's own pattern, not by hand (audit m1: the wording here used
-      to claim nothing deletes issues directly). The two direct
+      to claim nothing deletes issues directly). The three direct
       ir.async_delete_issue calls are exactly the retire-one-card exceptions:
-      devices.py retires its unique-id clash card once the clash is gone, and
+      devices.py retires its unique-id clash card once the clash is gone,
       takeover/adopt.py retires the auth-failed card of the foreign legacy
-      loxone domain whose entry this integration took over."
+      loxone domain whose entry this integration took over, and entry setup
+      (issues.async_delete_miniserver_replaced) retires the miniserver_replaced
+      card once the entry's own serial answers again."
 
   stale-devices: done
 

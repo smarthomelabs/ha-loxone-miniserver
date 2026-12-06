@@ -147,6 +147,16 @@ def async_raise_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEntr
     )
 
 
+def async_delete_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Retire the replaced card once setup met the entry's own serial again (audit P.2 M-1).
+
+    The health refresh never touches this key (it is outside
+    :data:`ISSUE_ID_PATTERN`); the identity check that raised it is the one
+    place that knows it no longer holds. A no-op when no card stands.
+    """
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_REPLACED, entry))
+
+
 def async_raise_event_slots_exhausted(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Raise the event-slot repair on a ``SlotsExhausted`` event (close 4008 / LL 901 [D])."""
     _create(hass, entry, _issue_id("event_slots_exhausted", entry), "event_slots_exhausted")
@@ -244,6 +254,7 @@ async def async_run_issue_checks(hass: HomeAssistant, entry: LoxoneConfigEntry, 
 __all__ = [
     "ISSUE_ID_PATTERN",
     "ISSUE_KEY_REPLACED",
+    "async_delete_miniserver_replaced",
     "async_raise_event_slots_exhausted",
     "async_raise_firmware_unsupported",
     "async_raise_miniserver_replaced",

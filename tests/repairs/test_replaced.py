@@ -12,13 +12,15 @@ hardware swap looks like from the integration's side.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Final
+from unittest.mock import patch
 
-from aioloxone.testing import Fault
+import pytest
+from aioloxone.testing import Fault, LlCode401
 from custom_components.loxone_miniserver import issues
 from custom_components.loxone_miniserver import repairs as integration_repairs
 from custom_components.loxone_miniserver.const import CONF_PASSWORD, CONF_TOKEN, DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -92,6 +94,126 @@ async def test_setup_with_a_different_serial_fails_the_entry_and_raises_the_card
     registry = dr.async_get(hass)
     assert dr.async_entries_for_config_entry(registry, entry.entry_id) == []
     assert registry.async_get_device_by_identifier((DOMAIN, FAKE_SERIAL), entry.entry_id) is None
+
+
+def _entry_state(entry: ConfigEntry) -> ConfigEntryState:
+    """The entry's state read through a call, so a second check after a reload is not narrowed away."""
+    return entry.state
+
+
+def _card_stands(hass: HomeAssistant, entry_id: str) -> bool:
+    """Whether the replaced card of *entry_id* is in the issue registry."""
+    return (DOMAIN, _issue_id(entry_id)) in ir.async_get(hass).issues
+
+
+async def _set_up_again(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Run the next setup attempt of *entry* now (a reload: what a fix or the retry timer does)."""
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_the_card_goes_once_the_entrys_own_serial_answers_again(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+) -> None:
+    """Wrong box → card; the own box answers again (address fixed, DHCP update) → loaded, card gone.
+
+    Audit P.2 M-1 (E2): the card is fixable and asks for a password, so it must
+    not outlive the problem on a healthy entry.
+    """
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    loxone_harness.fake.config.serial = NEW_SERIAL  # another box answers at the stored address
+    with patch("custom_components.loxone_miniserver.entry.PLATFORMS", [Platform.SENSOR]):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.SETUP_ERROR
+        assert _card_stands(hass, entry.entry_id)
+
+        loxone_harness.fake.config.serial = FAKE_SERIAL  # the entry's own box is back
+        await _set_up_again(hass, entry)
+
+        assert _entry_state(entry) is ConfigEntryState.LOADED
+        assert not _card_stands(hass, entry.entry_id)
+        assert entry.unique_id == FAKE_SERIAL
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("login", ["token", "password"])
+async def test_a_swapped_box_refusing_the_login_still_raises_the_card(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    login: str,
+) -> None:
+    """A new box that refuses the stored token and password is recognised by its probe serial (M-2).
+
+    The library sets the probe before any login, so the failed pass still
+    knows which Miniserver answered: the entry fails with the replaced error
+    and the card, never a retry loop or a reauth that would only abort
+    ``unique_id_mismatch``.
+    """
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry, platforms=[Platform.SENSOR])
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    if login == "token":
+        assert CONF_TOKEN in entry.data
+    else:
+        hass.config_entries.async_update_entry(
+            entry, data={key: value for key, value in entry.data.items() if key != CONF_TOKEN}
+        )
+    loxone_harness.fake.config.serial = NEW_SERIAL
+    loxone_harness.fake.config.ll_code_401 = LlCode401(count=10_000)  # every token and password login refused
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == ISSUE_KEY_REPLACED
+    issue = ir.async_get(hass).issues.get((DOMAIN, _issue_id(entry.entry_id)))
+    assert issue is not None
+    assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id, "new_serial": NEW_SERIAL}
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []  # no reauth
+
+
+async def test_the_whole_circle_setup_fails_card_fix_loaded(
+    hass: HomeAssistant,
+    hass_client: Any,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Swap → setup fails and raises the card → fix flow → loaded; entity ids survive (audit 7a, E5).
+
+    The card here is raised by setup itself, not by hand: the hub and the
+    serial-keyed rows built on the old box carry over to the new serial.
+    """
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry, platforms=[Platform.SENSOR])
+    registry = er.async_get(hass)
+    entity_ids = {record.entity_id for record in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    serial_records = _serial_records(hass, entry.entry_id, FAKE_SERIAL)
+    assert serial_records
+
+    loxone_harness.fake.config.serial = NEW_SERIAL  # the hardware swap
+    await _set_up_again(hass, entry)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert _card_stands(hass, entry.entry_id)
+
+    client, result = await _open_fix_flow(hass, hass_client, entry.entry_id)
+    final = dict(await process_repair_fix_flow(client, result["flow_id"], {CONF_PASSWORD: "test"}))
+    await hass.async_block_till_done()
+
+    assert final["type"] == "create_entry"
+    assert _entry_state(entry) is ConfigEntryState.LOADED
+    assert entry.unique_id == NEW_SERIAL
+    assert not _card_stands(hass, entry.entry_id)
+    after = {record.entity_id for record in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert after == entity_ids
+    assert set(_serial_records(hass, entry.entry_id, NEW_SERIAL)) == set(serial_records)
+    assert _serial_records(hass, entry.entry_id, FAKE_SERIAL) == {}
 
 
 async def test_the_card_is_fixable_without_the_entry_being_loaded(hass: HomeAssistant) -> None:
