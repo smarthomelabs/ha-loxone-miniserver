@@ -245,3 +245,53 @@ def test_build_regenerates_the_custom_tree(tmp_path: Path) -> None:
     assert json.loads((shipped / "strings.json").read_text(encoding="utf-8")) == {"config": {"title": "Loxone"}}
     assert (shipped / "translations" / "en.json").read_bytes() == (shipped / "strings.json").read_bytes()
     assert (shipped / "manifest.json").is_file()
+
+
+def _full_mini_repo(tmp_path: Path) -> Path:
+    """A mini repo with the core-bound manifest, so the custom stage runs."""
+    root = _mini_repo(tmp_path, {"config": {"config": {"title": "Loxone"}}})
+    core = root / "integration" / "loxone_miniserver"
+    core.mkdir(parents=True)
+    (core / "manifest.json").write_text('{"domain": "loxone_miniserver", "name": "Loxone"}\n', encoding="utf-8")
+    return root
+
+
+def test_build_rebuilds_the_custom_stage_after_a_failed_run(tmp_path: Path) -> None:
+    """WP-P.19b (review M-4): a retry after a failed second stage finishes the chain.
+
+    The first run merges the fragments and then build_custom fails (the
+    same non-.py file in both source trees is a LayoutError). The retry
+    has nothing left to write in the first stage; the old code then
+    skipped the custom build and exited 0 while custom_components/ was
+    still missing.
+    """
+    root = _full_mini_repo(tmp_path)
+    overlay = root / "custom" / "overlay"
+    overlay.mkdir(parents=True)
+    (root / "integration" / "loxone_miniserver" / "README.md").write_text("core\n", encoding="utf-8")
+    (overlay / "README.md").write_text("custom\n", encoding="utf-8")
+    assert builder.main(["--root", str(root)]) == 2, "the collision must fail the build"
+    shipped = root / "custom_components" / "loxone_miniserver"
+    assert not shipped.is_dir()
+    assert (root / "integration" / "loxone_miniserver" / "strings.json").is_file(), "stage one wrote"
+    (root / "integration" / "loxone_miniserver" / "README.md").unlink()
+    (overlay / "README.md").unlink()
+    assert builder.main(["--root", str(root)]) == 0
+    assert json.loads((shipped / "strings.json").read_text(encoding="utf-8")) == {"config": {"title": "Loxone"}}
+
+
+def test_check_flags_stale_shipped_translations(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """WP-P.19b (review M-4): an edited shipped translations/en.json fails --check.
+
+    The shipped files are build_custom's output, invisible to a
+    fragments-only check; --check therefore delegates to
+    `build_custom.py --check` on a full checkout, and a plain build heals it.
+    """
+    root = _full_mini_repo(tmp_path)
+    assert builder.main(["--root", str(root)]) == 0
+    shipped_en = root / "custom_components" / "loxone_miniserver" / "translations" / "en.json"
+    shipped_en.write_text(shipped_en.read_text(encoding="utf-8") + " \n", encoding="utf-8")
+    assert builder.main(["--check", "--root", str(root)]) == 1
+    assert "translations/en.json" in capsys.readouterr().out
+    assert builder.main(["--root", str(root)]) == 0
+    assert builder.main(["--check", "--root", str(root)]) == 0
