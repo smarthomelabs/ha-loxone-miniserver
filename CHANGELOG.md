@@ -17,6 +17,45 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   (`docs/style-guide.md`) fixes the mark's usage rules, the palette, the
   badge row and the writing voice; `README.md` shows the new header.
 
+### Changed
+
+- The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
+  Assistant component and built no entities, so controls of those kinds simply
+  follow the unsupported-control rules, as the docs already said (audit M9).
+- The user step's LoxLIVE prefill is live: the form is now filled from a real
+  LoxLIVE broadcast answer when a Miniserver answers within two seconds
+  (`aioloxone.discovery`, shipped since 0.1.0) instead of always opening empty.
+- A structure change that only adds controls no longer reloads the entry: the
+  arrived controls' devices and entities are built live, including the
+  diagnostic sensor for a control type this integration does not know; a
+  reload happens only when a kept control's type changes or a structure
+  section the platforms read moves (audit M4).
+- The health pass now runs as one coordinator (`coordinator.py`); the refusal
+  of the `/jdev/sys/info` read raises one repair issue and is logged once
+  instead of every pass (audit M6).
+- The user-facing documentation names no internal check or work-package ids
+  any more; each limitation says in plain words which hardware evidence it
+  waits for.
+
+### Fixed
+
+- Adding or removing a value link no longer writes the linked value into the
+  house twice: the structure-change watcher no longer schedules a second
+  entry reload while an unload driven by the same change is in flight (found
+  while landing M6; the double reload and the second physical write were
+  present since value links landed).
+- A config entry unload no longer races itself into a double reload through
+  the same path.
+- Mistyped legacy compatibility events and a self-healing structure cache
+  read log at info instead of warning; the service error table returns its
+  translated error on every branch, so the failing command is in the
+  exception chain; the config flow validates through one broad catch that
+  keeps aborts and the replacement seam on their control flow (audit m2, m4,
+  m6).
+- A writable switch, button or scene row without its command builder, or a
+  generic event row without an edge rule, now fails at import instead of
+  raising at the first command (audit m9).
+
 ## 0.1.0-beta.1 - 2026-12-03
 
 The first beta. The integration connects to a Loxone Miniserver over the
