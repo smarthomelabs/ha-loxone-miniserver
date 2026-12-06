@@ -61,7 +61,9 @@ def test_manifest_keys_and_values() -> None:
     # D-2 (core plan P.15): the OUI matcher plus registered_devices, so a Miniserver
     # is followed to a new address through its registered MAC even outside 504F94*.
     assert manifest["dhcp"] == [{"macaddress": "504F94*"}, {"registered_devices": True}]
-    assert manifest["loggers"] == ["custom_components.loxone_miniserver", "aioloxone"]
+    # the requirement's loggers only (audit P.2 minor 2, plan P.12): core's manifest
+    # schema lists the third-party libraries an integration uses, never its own package
+    assert manifest["loggers"] == ["aioloxone"]
     # exact pin, matching pyproject; the fork's group/websockets/pycryptodome stay dropped
     assert manifest["requirements"] == ["aioloxone==0.1.0"]
     # decision I-D2 at the WP-B.30 release gate: two subcategories of hubs_protocols,
