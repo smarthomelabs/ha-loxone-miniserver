@@ -319,3 +319,122 @@ environmental, not of this branch.
 None — every review item was actionable as written. One note for the
 orchestrator: the review's isolated probes found the symlink, subdirectory
 and square-@2x cases returning exit 0 at `f9ffdce`; all three now fail.
+
+# P.24c — fix round for the P.24b review
+
+Branch `wp/P.24-brands` after `3f98168`; `git status --short` clean at start.
+Fixes items 1–4 of `~/github/wt/P.0/reports/P.24b-review.md` (reviewed at
+`3f98168`). Only commits added; nothing pushed.
+
+## Item → commit
+
+| Review item | Where it landed |
+|---|---|
+| 1 [PROBLEM] — an unreadable file (any `OSError`) is reported as `PROBLEM: unreadable image` per file, the folder summary still prints, no traceback | `0a412ec` `brands: report unreadable files and validate every PNG chunk CRC` |
+| 2 [PROBLEM] — every PNG chunk's CRC is recomputed with `zlib.crc32` (walk: length, type, data, CRC), `IEND` required present and last with nothing after it; a flipped IEND CRC or a truncated file fails with a clear reason | `0a412ec` |
+| 3 [NIT] — `LA` keeps its own alpha band instead of being converted to `RGBA` under the palette note | `0a412ec` |
+| 4 [NIT] — the 129x128 / 257x257 test comment now says the base render is landscape and the @2x render is square | `0a412ec` |
+| this report | the commit that adds this section |
+
+## What changed
+
+`scripts/check_brands.py`:
+
+- `check_file` reads `stat()` and the file bytes inside the handled path; any
+  `OSError` becomes `PROBLEM: unreadable image: …` for that file and returns,
+  so the per-file line and the folder summary still print.
+- New `_chunk_problems` walks the file after the signature: each chunk's
+  length, type, payload and CRC (`zlib.crc32` over type + payload), with
+  `IEND` required present, last and with no bytes after it. Problems found
+  there are the file's reason and skip the Pillow pass — Pillow 13.0.0 stops
+  verification at the `IEND` header without checking it, which is exactly the
+  false pass the review found. `Image.verify()` stays as a second net.
+- `_to_alpha_image` returns an `LA` image as it is, so its own alpha band is
+  inspected and the palette-conversion note is no longer printed for it.
+- The per-name size rules moved into `_check_size_rules` (ruff C901/PLR0912
+  after the first two changes; behaviour unchanged).
+
+`tests/test_check_brands.py`: five new CLI cases — `chmod 000` (skipped when
+running as root), flipped IEND CRC, file truncated inside `IEND`, file ending
+before `IEND`, bytes after `IEND`; the LA test now asserts the palette note is
+absent; the corrupt-IDAT test renamed (`test_corrupt_idat_payload_byte_fails`)
+since the catch now comes from the checker's own CRC walk; the item-4 comment
+fixed.
+
+## Check output (command of record)
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider tests/test_check_brands.py
+27 passed, 5 warnings in 5.74s
+```
+
+```
+$ uv run --frozen prek run --all-files
+check yaml...................................................Passed
+check json...................................................Passed
+check toml...................................................Passed
+check for broken symlinks....................................Passed
+check for added large files..................................Passed
+detect private key...........................................Passed
+fix end of files.............................................Passed
+trim trailing whitespace.....................................Passed
+ruff check...................................................Passed
+ruff format..................................................Passed
+Detect hardcoded secrets.....................................Passed
+mypy --strict................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG).Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4).Passed
+guard parity (scripts/guard/* against PARITY.sha256).........Passed
+agent files in sync with AGENTS.md...........................Passed
+agent files meta test........................................Passed
+pytest (fast subset, no network).............................Passed
+
+PREK_EXIT=0
+```
+
+Staged folder of record still passes:
+
+```
+icon.png: OK 256x256 7329 bytes
+icon@2x.png: OK 512x512 15801 bytes
+logo.png: OK 743x192 23990 bytes
+logo@2x.png: OK 1485x384 50730 bytes
+    @2x sits 1x0 px off exact double 1486x384 (rasteriser rounding, within tolerance)
+Brands check passed for 4 files in docs/core/brands/core_integrations/loxone_miniserver.
+```
+
+## Non-vacuity (AGENTS.md rule 5)
+
+Against the committed tree (`0a412ec`), each defect reintroduced, the named
+tests run, the checker restored with `git checkout --`:
+
+- Mutant A — the `stat()`/`read_bytes()` pair moved back outside the handled
+  path: `test_unreadable_file_is_reported_not_crashing` failed with
+  `assert 'PROBLEM: unreadable image' in ''` (empty stdout — the CLI died
+  before printing anything). `1 failed, 5 warnings in 0.27s`.
+- Mutant B — `_chunk_problems` neutered to `return []`: all four new
+  integrity tests failed on `returncode == 0` (the CLI accepted a flipped
+  IEND CRC, a truncated file, a missing `IEND` and bytes after `IEND`).
+  `4 failed, 5 warnings in 0.56s`.
+- Restored: `27 passed, 5 warnings in 3.54s`.
+
+## Environment notes
+
+- As in P.24b, the commit hooks' hardcoded `prek` path does not exist in this
+  worktree; the commit ran with this worktree's `.venv/bin` prepended to
+  `PATH`. No hook skipped or bypassed, `--no-verify` never used.
+- A first commit attempt was killed at the 60 s shell limit mid-`pytest-fast`.
+  The staged index was intact afterwards (nothing unstaged existed) and the
+  rerun committed cleanly; the same applied to an earlier `prek` run that
+  failed `ruff check` (C901, PLR0912, PLR2004) before the refactor above.
+
+## Not run
+
+The full `uv run --frozen pytest` suite — this round changes only the gate
+script, its tests and this report; the branch's full-suite run is the one
+recorded in P.24b. `tests/meta` and the other brand tests run inside the prek
+fast subset above.
+
+## Questions
+
+None — every review item was actionable as written.
