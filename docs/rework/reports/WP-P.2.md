@@ -216,3 +216,132 @@ branch — the built entity set is identical; only oracle *timings* changed (M6
 section). `CHANGELOG.md` `## Unreleased` carries the user-visible items.
 The baseline-comparison worktree `../P2-base-check` was removed after the
 baseline reload-count experiment.
+
+---
+
+# P.3 — owner decisions D-2/D-3/D-4 and audit M1/M2/M3/M7 (2026-12-06)
+
+Four items, four commits, on top of `c210ea0`. Everything below ran on the
+pinned HA versions with `uv --frozen`.
+
+## P.15 — follow registered Miniservers outside the OUI prefix (`683dfd7`, D-2/M7)
+
+`manifest.json` `dhcp` now carries `{"registered_devices": true}` beside the
+`504F94*` OUI entry, and `devices.hub_device_info` registers the hub device's
+MAC connection as `(CONNECTION_NETWORK_MAC, format_mac(probe.serial))` — the
+serial *is* the MAC — so DHCP advertisements of a known device match the
+registry even when the prefix does not. `takeover/rollback.py` restores
+`connections` on rollback (it was the one device field not rolled back).
+
+Tests: `test_a_registered_miniserver_outside_the_prefix_is_followed_to_its_new_address`
+(`tests/config_flow/test_dhcp.py`), `test_hub_device_fields` and
+`test_hub_device_info_leaves_unset_fields_undefined` (`tests/test_runtime.py`)
+and the manifest pin test. Non-vacuity (m7a: manifest flag removed; m7b: MAC
+connection removed) — the address-change test fails with each reverted,
+passes with the branch code. No snapshot changed (the hub device is not in an
+`entity_names.json` row).
+
+## P.16 — repair a replaced Miniserver (`62039e6`, D-2/D-3/M1)
+
+The nested replace flow (`SOURCE_REPLACE`, `_ReplacePlan`,
+`async_step_replaced_confirm`, `async_step_replace`, …) is deleted; reconfigure
+aborts `unique_id_mismatch` before login like every other foreign serial.
+Setup now compares the probe serial with the entry unique id after connect: a
+different box answering fails the entry with one info log and raises the
+fixable `miniserver_replaced` card (`issues.async_raise_miniserver_replaced`,
+bound with `config_entry_id=`). The card's fix is a real `RepairsFlow`
+(`replaced.MiniserverReplacedFixFlow`, registered with
+`register_fix_flow`): asks the new box's password, probes first and aborts
+`already_configured` without logging in when another entry claims the serial,
+then `async_adopt_serial` re-keys the hub device (identifiers, `serial_number`,
+MAC connections) and every `<old>-…` unique id of the entry via
+`async_update_entity(new_unique_id=…)` — entity ids, history and statistics
+stay (D-3) — stores a fresh token and reloads.
+
+Tests: `tests/repairs/test_replaced.py` (10 tests, through the real repairs
+UI: `start_repair_fix_flow`/`process_repair_fix_flow`; the integration is
+really set up, the fake answers with `NEW_SERIAL` or a 500 on
+`/jdev/cfg/apiKey`), `tests/config_flow/test_reconfigure.py` rewritten (3
+tests: mismatch aborts, same serial reconfigures, no nested flow).
+Non-vacuity: p16a (setup identity check removed → the setup-fails-and-raises
+test fails), p16b (adopt call removed → the repair test fails). New strings in
+`strings/{en,de,nl,cs}/issues.json` + `exceptions.json` + `config.json`;
+de/nl/cs carry **English text and need translation review** (owner
+instruction). Docs: reconfigure paragraph + troubleshooting row in
+`docs/integration.md`.
+
+## P.17 — the state carries only the lock attributes (`5ad7953`, D-4/M3)
+
+`entity.py` splits the shared attributes: `STATIC_ATTRIBUTES` (`uuid`,
+`device_type`, `state_uuid`, `room`, `category`) leave every entity state;
+`LOCK_ATTRIBUTES` and each platform's own extras stay. `SHARED_ATTRIBUTES`
+(recorder exclusion) is unchanged. The static five stay on states **only** for
+a taken-over entry with *Legacy compatibility* on — one predicate,
+`takeover.legacy.legacy_compat_enabled`, is the whole seam. The device
+diagnostics download now carries `attributes` (`uuid`, `device_type`,
+`state_uuid`) per entity row, matched from the runtime plan by unique id
+(room/category stay out of diagnostics: project text, SR-7.5).
+
+Snapshot explanation (reviewed): `tests/snapshots/*` platform snapshots lost
+exactly 1055 lines = `uuid`+`room`+`device_type`+`category` × 216 entities +
+`state_uuid` × 191 (25 entities have no state uuid); zero other keys changed.
+`tests/diagnostics` `.ambr` gained 25 lines (5 keypad rows × the `attributes`
+dict). `docs/decisions/B.5-attributes.md` carries a dated amendment.
+
+Tests: the shared-attributes test split into plain/compat tests; 14 tests
+re-pointed at the new `legacy_compat_entry` fixture (root `tests/conftest.py`);
+recorder tests plain + compat; unsupported-control test asserts `device_type`
+absent. Non-vacuity: p17a (static attrs unconditional → plain test fails),
+p17b (predicate always False → compat test fails), p17c (diagnostics attach
+dropped → device diagnostics snapshot fails).
+
+## P.18 — the legacy aliases get one home that listens (`2a73627`, M2)
+
+`async_setup_services` was already the sync `@callback` (rule satisfied).
+The whole `loxone.*` alias lifecycle now lives in
+`takeover/shims.async_setup_legacy_shims`, called once from `async_setup`:
+initial reassessment, the started re-check (was `_started_recheck` in
+`__init__.py`) and a new `SIGNAL_CONFIG_ENTRY_CHANGED` dispatcher listener, so
+a foreign `loxone` entry being added or disabled re-decides the aliases at
+once instead of at the next hook. Entry setup/unload forward only the load-state
+moment core emits no signal for, through `async_note_legacy_entry` — the
+single named seam the custom overlay takes over at P.20 (config-entry *state*
+changes have no public listener; `SIGNAL_CONFIG_ENTRY_CHANGED` is
+ADDED/REMOVED/UPDATED only, verified at `config_entries.py:2387,2440,2711`).
+`quality_scale.yaml` `action-setup` now records the owner decision: met for
+`loxone_miniserver.*` only, the aliases outside the claim, moving to the
+overlay at P.20.
+
+Test: `test_the_alias_home_reacts_to_the_config_entry_signals_alone` (real
+`async_add` + `async_set_disabled_by`, no started event, no entry hook).
+Non-vacuity p18a (dispatcher listener removed → the test fails).
+
+## Skipped by owner instruction
+
+`validate_command_path()` (P.18's second half) waits for the aioloxone 0.2.0
+path-validation API; nothing here validates paths against the structure.
+
+## Gate, P.3 final
+
+```text
+uv run --frozen pytest -q -p no:cacheprovider
+  472 snapshots passed.
+  2133 passed, 7 skipped, 7 warnings in 379.86s (0:06:19)
+uv run --frozen python scripts/check_coverage.py
+  100 % file diagnostics.py: enforced
+  Coverage gate passed for 61 modules.
+uv run --frozen mypy                      Success: no issues found in 194 source files
+uv run --frozen ruff check .              All checks passed!
+uv run --frozen ruff format --check .     193 files already formatted
+scripts/build_strings.py --check --require-complete   generated translations and icons are up to date
+scripts/gen_entity_names.py --check       entity_names.json is up to date
+scripts/gen_supported.py --check          docs/supported-controls.md is up to date
+scripts/gen_compat.py --check             docs/compatibility.md is current
+uv run --frozen prek run --all-files      every hook Passed
+```
+
+Every non-vacuity proof ran with
+`ALLOW_DIRTY=1 .agents/skills/ha-testing/scripts/prove_nonvacuous.sh` on the
+production-code revert patch only (m7a, m7b, p16a, p16b, p17a, p17b, p17c,
+p18a); the revert was applied, the named test failed, the revert was undone
+and the test passed.
