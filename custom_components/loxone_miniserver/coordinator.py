@@ -154,6 +154,7 @@ class LoxoneHealthCoordinator(DataUpdateCoordinator[HealthState]):
         self._polling = False
         self._rerun = False
         self._sys_info_retry = False
+        self._pending_refusal: UpdateFailed | None = None
 
     def start(self) -> list[CALLBACK_TYPE]:
         """Subscribe to the events; return the teardown handles. The timer is the coordinator's own."""
@@ -195,6 +196,14 @@ class LoxoneHealthCoordinator(DataUpdateCoordinator[HealthState]):
         """
         if not self._shutdown_requested and not self.hass.is_stopping:
             self._schedule_refresh()
+        if (refusal := self._pending_refusal) is not None:
+            # The pass succeeded on transport but the read was refused: fail
+            # the episode without the base's generic error line (see
+            # _signal_refusal); the base compares against the previous
+            # success, so the listeners below still see the flip.
+            self._pending_refusal = None
+            self.last_exception = refusal
+            self.last_update_success = False
 
     @callback
     def _unschedule_refresh(self) -> None:
@@ -231,22 +240,23 @@ class LoxoneHealthCoordinator(DataUpdateCoordinator[HealthState]):
             self.state.unverified_writes,
         )
 
-    def async_set_update_error(self, err: Exception) -> None:
-        """Keep the base logging, except for the standing refusal: that episode owns its one line.
+    @callback
+    def _signal_refusal(self, err: UpdateFailed) -> None:
+        """Flip the failure state for a refusal episode without a second log line.
 
-        ``DataUpdateCoordinator`` logs the first failure of an episode; for a
-        rights refusal the episode already left its exact warning with the LL
-        code in :meth:`_refuse_sys_info` (WP-H.1), and the back-off lets no
-        second refusal be seen before a reconnect. The generic line would add
-        nothing, so only the state flip is taken from the base.
+        ``DataUpdateCoordinator`` in this Home Assistant build handles
+        ``UpdateFailed`` inline in ``_async_refresh`` and logs a generic
+        ``Error fetching <name> data`` line for every episode - it never
+        routes through ``async_set_update_error``, and the success path of a
+        pass that returned would set ``last_update_success`` back to true.
+        The rights refusal owns its exact warning with the LL code in
+        :meth:`_refuse_sys_info` (WP-H.1) and the back-off lets no second
+        refusal be seen before a reconnect, so the generic line would be the
+        episode's second, redundant one: the pass parks the error here and
+        :meth:`_async_refresh_finished` applies the flip after the base's
+        own bookkeeping, before it notifies the listeners.
         """
-        if isinstance(err, UpdateFailed) and self.state.sys_info_refused:
-            self.last_exception = err
-            if self.last_update_success:
-                self.last_update_success = False
-                self.async_update_listeners()
-            return
-        super().async_set_update_error(err)
+        self._pending_refusal = err
 
     async def _async_update_data(self) -> HealthState:
         """Fetch ``/jdev/sys/info``, take the Message Center entries, then run the issue checks."""
@@ -275,9 +285,11 @@ class LoxoneHealthCoordinator(DataUpdateCoordinator[HealthState]):
         except Exception:  # an issue check must not fail the health data itself
             _LOGGER.exception("The issue checks of entry %s failed", self._entry.entry_id)
         if refusal is not None:
-            # Audit M6: the refusal is the coordinator's honest failure signal;
-            # ``async_set_update_error`` keeps it to the episode's one line.
-            raise UpdateFailed(str(refusal)) from refusal
+            # Audit M6: the refusal is the coordinator's honest failure signal,
+            # parked for _async_refresh_finished rather than raised - this HA
+            # build logs a second, generic line for every UpdateFailed that
+            # escapes, and its success path would undo a flip applied here.
+            self._signal_refusal(UpdateFailed(str(refusal)))
         return self.state
 
     def _refuse_sys_info(self, err: LoxoneCommandRejected) -> None:

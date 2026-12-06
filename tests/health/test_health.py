@@ -347,6 +347,9 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     health_coordinator = mock_config_entry.runtime_data.health
     assert health_coordinator is not None
     assert health_coordinator.last_update_success is False
+    # the episode owns its one line: the coordinator adds no generic
+    # "Error fetching ... data" line on top of the refusal warning
+    assert not [r for r in caplog.records if "Error fetching" in r.getMessage()]
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
     await hass.async_block_till_done()  # a later pass repeats neither the log nor the issue
