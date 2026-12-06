@@ -127,7 +127,7 @@ command passes there):
 | Patch | sha256 | Files | What |
 |---|---|---|---|
 | `P.19-custom-build-gate.patch` | `7bbcdf6ce2a067e23ca350db285161c27f9f3d165771051031af49413d7fbb69` | `.github/workflows/ci.yaml`, `.github/workflows/release.yml`, `.pre-commit-config.yaml` | `build_custom.py --check` as a CI lint step, before the release zip is built, and as a prek hook on `integration/`, `custom/`, `custom_components/` |
-| `P.19-agents-md-layout.patch` | `62b15bb61259940ec31d3b911a85a7b1ba4f33822db33db82f2fe834172c9744` | `AGENTS.md`, `.github/copilot-instructions.md` (regenerated with `sync-agent-files.py`) | repository map names the three trees; `build_custom.py` in Commands |
+| `P.19-agents-md-layout.patch` | `132e2c722c670bd6beb5d1a902e381d986cf5d17c114401789cf522a77b279f8` | `AGENTS.md`, `.github/copilot-instructions.md` (regenerated with `sync-agent-files.py`) | repository map names the three trees; `build_custom.py` in Commands. **Replaced in P.19b** (base `00ac49a`): the shorter map keeps AGENTS.md at 10,218 bytes under the 10,240 limit; the P.19b section has the proof.
 
 Apply: `git apply docs/provenance/proposed-patches/P.19-custom-build-gate.patch` and
 `…/P.19-agents-md-layout.patch`, then `uv run --frozen python scripts/sync-agent-files.py --check`.
@@ -217,3 +217,107 @@ override names the ref the brief gave.
 - P.20: replacement files and the empty allow-list; the `strings.json` split; §2.2 above.
 - P.21: `export_core.py`, `sync_from_core.py`, `core-checks.yml` on the core tree.
 - `git log --follow` on a moved source file stops at this commit (git records the sources as new files because the generated copies stay at the old paths); `git log -- custom_components/loxone_miniserver/<file>` keeps the full history.
+
+## 9. P.19b — fix round for the review (FIX FIRST items 1–5)
+
+Reviewed `b9366fe` (report `~/github/wt/P.0/reports/P.19-review.md`); work on
+`wp/P.19-repo-layout` from `00ac49a`, additions only.
+
+### Item 1 (blocker): the AGENTS.md owner patch exceeded the size limit
+
+- Change: `docs/provenance/proposed-patches/P.19-agents-md-layout.patch` replaced with a
+  shorter repository map (three one-line entries) and a shorter Commands comment. The
+  copilot copy in the patch is the `sync-agent-files.py` regeneration of the new AGENTS.md.
+  Base `00ac49a`; sha256 `132e2c722c670bd6beb5d1a902e381d986cf5d17c114401789cf522a77b279f8`.
+- Proof (scratch clone at `00ac49a`, python 3.14 + the package venv): the old patch grew
+  AGENTS.md to 10,468 bytes (the review's number, reproduced); the new patch leaves
+  `AGENTS.md` at 10,218 ≤ 10,240. In the applied scratch tree
+  `scripts/sync-agent-files.py --check` exits 0 and `pytest tests/meta` gives
+  `25 passed, 5 skipped` (the 5 skips are the vendored-library comparisons with no
+  `../aioloxone` sibling in the scratch; the size test ran and passed).
+- The hooks chewed the patch file itself, exactly as the brief warned: `trailing-whitespace`
+  rewrote `" "` context lines to empty lines and `end-of-file-fixer` deleted a final blank
+  context line of the skill patch, corrupting its last hunk. Both committed copies now end
+  their hunks on non-blank context, both pass the two hooks repeatedly without being
+  modified, and `git apply --check` passes on the committed bytes of both (shown above).
+
+### Item 2: boundary check missed new couplings (tests/test_core_boundary.py, commit a11ef23)
+
+- Relative imports resolve against the importing module's package at any level
+  (`_resolved_prefix`); `from .<pkg> import <name>` records `<pkg>.<name>` when `<name>`
+  is a submodule of the overlay package (or the package does not exist on disk yet, so
+  `compat` lines land per-name from P.20); absolute self-imports are offenders in both
+  spellings, including `from homeassistant.components import loxone_miniserver` and
+  `import loxone_miniserver.const`; any relative import resolving above the package is an
+  offender at any depth. `ALLOWED_COUPLING` re-recorded at name granularity (13 keys, all
+  matching the real tree).
+- Tests: `test_escape_submodule_name_of_an_allowed_package`,
+  `test_escape_parent_relative_from_a_nested_module`, `test_escape_absolute_self_imports`,
+  `test_escape_relative_import_above_the_package_at_depth`; updated
+  `test_detector_sees_every_import_form` (`compat.legacy` now recorded).
+- Non-vacuity (old checker = `b9366fe` of the same file, same fixtures):
+  escape1 old `{("__init__.py","takeover")}` vs new 3 keys; escape2 old `{}` vs new 2 keys;
+  escapes 3+4: old `test_core_tree_imports_itself_relatively` PASSED over both absolute
+  self-imports, new reports both as offenders.
+
+### Item 3: boundary check rejected P.20's replacement files (same commit)
+
+- `custom_only()` compares module paths in the two source trees: custom-only means
+  "exists in `custom/overlay/`, not in `integration/loxone_miniserver/`". With
+  `custom/overlay/entity.py` present, core-bound `from .entity import …` is clean; an
+  overlay-only module still couples.
+- Tests: `test_shared_overlay_replacement_is_not_a_coupling`,
+  `test_overlay_only_module_still_fails`.
+- Non-vacuity (old checker): shared replacement old `{("sensor.py","entity")}` (false
+  positive) vs new `{}`; overlay-only old `{("sensor.py","entity"),("sensor.py","legacy_shim")}`
+  vs new `{("sensor.py","legacy_shim")}`.
+
+### Item 4: build_strings reported success over a stale shipped tree (commit 00ac49a)
+
+- `scripts/build_strings.py`: the custom stage runs on every invocation of a full checkout
+  (`_run_custom_stage`), not only when the fragments stage wrote something, and `--check`
+  carries `--check` to `build_custom.py` so shipped-file drift fails it.
+- Tests: `test_build_rebuilds_the_custom_stage_after_a_failed_run` (collision fails run 1
+  with exit 2, retry heals), `test_check_flags_stale_shipped_translations`.
+- Non-vacuity:
+  `Non-vacuous: …test_build_rebuilds_the_custom_stage_after_a_failed_run fails with p19b-defect-strings.patch applied (1 failed, 5 warnings in 0.24s), passes without it (1 passed, 5 warnings in 0.20s).`
+  `Non-vacuous: …test_check_flags_stale_shipped_translations fails with p19b-defect-strings.patch applied (1 failed, 5 warnings in 0.22s), passes without it (1 passed, 5 warnings in 0.31s).`
+
+### Item 5: release bump paths documented
+
+- `docs/development.md` (CI section, after the release-zip paragraph): `version` bumps in
+  `custom/overlay/manifest.json`, the `aioloxone==x.y.z` pin in
+  `integration/loxone_miniserver/manifest.json`, regeneration with `build_custom.py` before
+  tagging, and that an unregenerated bump fails the gate as `stale: manifest.json`.
+- Owner patch `docs/provenance/proposed-patches/P.19b-release-skill.patch` (base `00ac49a`,
+  sha256 `e0442dc5185bf19c231d6b7a0f5d21323c0921045c61bf7623acb9b94b641da8`,
+  `git apply --check` in scratch and in the worktree, hook-stable) rewrites the same
+  contract into the three places of `.agents/skills/release/SKILL.md` that still name the
+  package manifest. The skill is vendored from aioloxone: the owner must apply the same
+  change in the library (or re-vendor), or `test_vendored_skills_match_the_library` fails
+  once the sibling is checked out.
+- Defending test: `tests/test_custom_build.py::test_release_version_bump_needs_a_regeneration`
+  — overlay bump reaches the generated manifest only through a build, and the gate reports
+  the unregenerated tree as exactly `["stale: manifest.json"]`, the failure the review
+  produced by editing the generated version alone. It fails if the overlay merge or the
+  manifest comparison ever stops holding.
+
+### Gates (this session, python 3.14 / HA 2026.11.0 venv, `-p no:cacheprovider`)
+
+```
+uv run --frozen pytest -q                     2191 passed, 7 skipped in 421.62s; 472 snapshots passed
+uv run --frozen python scripts/check_coverage.py   Coverage gate passed for 60 modules.
+uv run --frozen mypy                          Success: no issues found in 197 source files
+uv run --frozen ruff check                    All checks passed!
+uv run --frozen ruff format --check           256 files already formatted
+uv run --frozen python scripts/build_strings.py --check --require-complete   (both current lines, exit 0)
+gen_entity_names/gen_supported/gen_compat/gen_entity_contract --check        all exit 0
+scripts/check-aioloxone-ref.sh (AIOLOXONE_EXPECTED_REF=v0.1.0)               OK at e4ecd1f
+uv run --frozen python scripts/build_custom.py --check                       is current, exit 0
+uv run --frozen prek run --all-files           all Passed after the two patch files were
+                                               whitespace-fixed (see item 1); re-run of both
+                                               whitespace hooks on them: Passed, files stable
+```
+
+`gen_parity_pending` still has no `--check` mode (unchanged from P.19). No new English
+strings; nothing for nl/de/cs review. No questions.
