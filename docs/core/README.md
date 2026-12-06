@@ -17,7 +17,7 @@ The numbers are the rows of section 3 of the core plan.
 
 | Page part | Core PR | Notes |
 |---|---|---|
-| Front matter: `title`, `description`, `ha_category` (`Hub`, `Switch`), `ha_iot_class`, `ha_config_flow`, `ha_codeowners`, `ha_domain`, `ha_integration_type`, `ha_platforms: [switch]` | 1 | Each platform PR adds its `ha_category` and `ha_platforms` entries. |
+| Front matter: `title`, `description`, `ha_categories` (the manifest's `categories`), `ha_iot_class`, `ha_config_flow`, `ha_codeowners`, `ha_domain`, `ha_integration_type`, `ha_platforms: [switch]` | 1 | Each platform PR adds its `ha_platforms` entry. |
 | `ha_release`, `ha_quality_scale` | 1 | Placeholders: the merge release and the tier in the merged manifest. Silver, Gold and Platinum follow the plan's tier steps. |
 | `ha_dhcp: true` | 2 | Not set in PR 1: it also switches on the "auto-discovered" text of the config flow include. |
 | Introduction, supported and unsupported devices, prerequisites | 1 | |

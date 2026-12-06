@@ -1,9 +1,9 @@
 ---
 title: Loxone Miniserver
 description: Instructions on how to integrate a Loxone Miniserver with Home Assistant.
-ha_category:
-  - Hub
-  - Switch
+ha_categories:
+  - hubs_protocols.building_automation
+  - hubs_protocols.smart_home_hubs
 # Placeholder: the release that merges the first core pull request sets this.
 ha_release: "2027.x"
 ha_iot_class: Local Push
@@ -34,8 +34,9 @@ Home Assistant adds dashboards, automations, and devices that Loxone does not su
 The integration works with every Miniserver generation that serves the local API:
 
 - Miniserver (Gen 1)
-- Miniserver Gen 2
-- Miniserver Go
+- Miniserver Go (Gen 1)
+- Miniserver (Gen 2)
+- Miniserver Go (Gen 2)
 - Miniserver Compact
 
 The Miniserver must run firmware 10.2 or newer.
@@ -105,7 +106,9 @@ While a control is locked, the entity also shows `locked_by` and `lock_reason`.
 A locked control refuses commands with an error.
 When the Miniserver reports who holds the lock, the error names it.
 
-## Examples
+## Loxone Miniserver automation examples
+
+{% include docs/paste_yaml_tip.md %}
 
 ### Automation: Turn on a Loxone switch at sunset
 
@@ -138,7 +141,7 @@ A command never changes the state shown in Home Assistant: the state follows the
 
 The integration keeps the connection alive every 30 seconds.
 When nothing arrives for 90 seconds, the integration treats the connection as lost and reconnects.
-The wait between attempts starts at one second and grows to a five-minute cap.
+The wait between attempts grows from about a second to at most five minutes.
 While the connection is down, the entities show as unavailable.
 They come back by themselves when the connection returns.
 Losing and restoring the connection are each logged once.

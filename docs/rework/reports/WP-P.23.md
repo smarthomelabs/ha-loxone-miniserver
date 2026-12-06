@@ -21,7 +21,7 @@ No Python, `strings.json`, translations or protected path touched. No owner patc
   - `source/_includes/integrations/config_flow.md` — renders `## Configuration`; `page.ha_dhcp` switches on the "auto-discovered" text.
   - `source/_includes/integrations/remove_device_service.md` and `remove_device_service_steps.md`.
   - `source/_integrations/nanoleaf.markdown` — a synced page, for the shape of a live page.
-  - Note from the template: "The title and the ha_ keys, except ha_domain and ha_release, come from the integration manifest in core. A new page needs them until its integration is synced from core, the sync then removes them." So the brief's full front matter is right for a new page.
+  - Note from the template: "The title and the ha_ keys, except ha_domain and ha_release, come from the integration manifest in core. A new page needs them until its integration is synced from core, the sync then removes them." Those keys stay valid for a page that is not yet synced from core (PR #49883, `plugins/integration_metadata.rb` `SYNCED_KEYS`), with one exception: `ha_category` was removed. Since 2026-10-18 (`plugins/integration_categories.rb`, PRs #49332 and #49436) the build raises on that key and the page uses `ha_categories` instead, taking 1 to 3 slugs from `source/_data/integration_categories.json`.
 - `docs/style-guide.md` section 7 (voice, 20-word sentences, bold UI labels, banned words).
 - Integration code at `854245c` and `../aioloxone` (library) for every claim below. No other web source.
 
@@ -29,7 +29,7 @@ No Python, `strings.json`, translations or protected path touched. No owner patc
 
 | Key | Value | Why |
 |---|---|---|
-| `ha_category` | `Hub`, `Switch` | Hub integration; PR 1 ships the switch platform only. |
+| `ha_categories` | `hubs_protocols.building_automation`, `hubs_protocols.smart_home_hubs` | The manifest's own `categories`, both slugs present in `source/_data/integration_categories.json`. A platform PR adds no category. |
 | `ha_release` | `"2027.x"` | Placeholder (brief). |
 | `ha_iot_class` | `Local Push` | `manifest.json` `iot_class: local_push`. |
 | `ha_config_flow` | `true` | `manifest.json`. |
@@ -47,7 +47,7 @@ No Python, `strings.json`, translations or protected path touched. No owner patc
 | Local web service and websocket at the address you enter | `config_flow.py:352-417` (`HttpApi.probe_api_key`, `MiniserverClient(url)`), `devices.py:99-108` (`miniserver_url`) |
 | Push, no polling | `manifest.json` `local_push`; `__init__.py:154` `session.start_updates()`; switch reads only reported values `switch.py:280-283` |
 | Firmware 10.2 or newer | `aioloxone/structure/firmware.py:57` `MINIMUM_SUPPORTED_FIRMWARE = (10, 2, 0)`; `config_flow.py:491-505`; `__init__.py:189-195` |
-| Four generations | `devices.py:110-121` (`hub_model` from the library's generation table); `strings.json` `ssl` data_description |
+| Five generations, named as the hub device shows them | `devices.py:110-121` (`hub_model` from the library's `MiniserverType`: `Miniserver (Gen 1)`, `Miniserver Go (Gen 1)`, `Miniserver (Gen 2)`, `Miniserver Go (Gen 2)`, `Miniserver Compact`, `aioloxone/structure/model.py:58-70`); `strings.json` `ssl` data_description |
 | Audioserver/Intercom stand-alone and Loxone Cloud unsupported | Core plan section 4 point 2 (scope statement, not code). See Q2. |
 | Prerequisites: user, case-sensitive names | `strings.json` `config.step.user.data_description.username`; error `invalid_auth` |
 | Ports 80 / 443, HTTPS only Gen 2 and Compact | `const.py:83` `DEFAULT_PORT = 80`; `strings.json` `port` and `ssl` data_description |
@@ -66,7 +66,7 @@ No Python, `strings.json`, translations or protected path touched. No owner patc
 | `locked` always; `locked_by`, `lock_reason` while locked | `entity.py:331-347` |
 | Locked control refuses; error names the holder when known | `commands.py:128-147`, `commands.py:205`; exceptions `control_locked`, `control_locked_by_logic`, `control_locked_by_visualisation` |
 | Read-only and timeout errors | `commands.py:150-162`; exceptions `control_read_only`, `command_timeout` |
-| Keepalive 30 s, 90 s silence, back-off one second to five minutes | `aioloxone/transport/tuning.py:44,48,86-89` |
+| Keepalive 30 s, 90 s silence, back-off about a second to at most five minutes (jittered, so 0.5 to 1 s at first and the cap at 150 to 300 s) | `aioloxone/transport/tuning.py:44,48,86-89`; `transport/policy.py:403-405` (`jitter_bounds`) |
 | Unavailable while disconnected, back by itself | `entity.py:321-329` (`self._runtime.connected`) |
 | Loss and recovery logged once | `entry.py:244-255` (`_LOGGER.info`) |
 | Setup form errors and their texts | `config_flow.py:133-138`, `config_flow.py:491-505`; `strings.json` `config.error` |
