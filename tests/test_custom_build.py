@@ -118,9 +118,38 @@ def test_colliding_core_init_becomes_the_core_copy_package(tmp_path: Path) -> No
 
 
 def test_non_python_collision_is_refused(tmp_path: Path) -> None:
-    """Two strings.json have no merge rule: the builder stops instead of picking one."""
-    root = _tree(tmp_path, {"strings.json": "{}\n"}, {"strings.json": "{}\n"})
-    with pytest.raises(builder.LayoutError, match=r"strings\.json"):
+    """Two icons.json have no merge rule: the builder stops instead of picking one.
+
+    (``strings.json`` was the probe until WP-P.20 gave it a merge rule.)
+    """
+    root = _tree(tmp_path, {"icons.json": "{}\n"}, {"icons.json": "{}\n"})
+    with pytest.raises(builder.LayoutError, match=r"icons\.json"):
+        builder.build_tree(root)
+
+
+def test_overlay_strings_are_deep_merged_onto_the_core_strings(tmp_path: Path) -> None:
+    """WP-P.20: the overlay strings.json adds the custom-only texts; the result is sorted like build_strings."""
+    core = {"config": {"step": {"user": {"title": "Connect"}}}, "exceptions": {"boom": {"message": "ow"}}}
+    overlay = {
+        "config": {"step": {"takeover_select": {"title": "Pick"}}},
+        "issues": {"takeover_review": {"title": "R"}},
+    }
+    root = _tree(tmp_path, {"strings.json": json.dumps(core)}, {"strings.json": json.dumps(overlay)})
+    merged = builder.build_tree(root)["strings.json"].decode()
+    assert json.loads(merged) == {
+        "config": {"step": {"takeover_select": {"title": "Pick"}, "user": {"title": "Connect"}}},
+        "exceptions": {"boom": {"message": "ow"}},
+        "issues": {"takeover_review": {"title": "R"}},
+    }
+    assert merged == json.dumps(json.loads(merged), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def test_a_text_both_trees_define_is_refused(tmp_path: Path) -> None:
+    """A key path in the core and the overlay strings.json is an error, never a silent override."""
+    core = {"config": {"step": {"user": {"title": "Connect"}}}}
+    overlay = {"config": {"step": {"user": {"title": "Take over"}}}}
+    root = _tree(tmp_path, {"strings.json": json.dumps(core)}, {"strings.json": json.dumps(overlay)})
+    with pytest.raises(builder.LayoutError, match=r"config\.step\.user\.title"):
         builder.build_tree(root)
 
 

@@ -1,0 +1,222 @@
+{
+  "common": {
+    "takeover_review_advice_data_key": "The compatibility bridge replays exactly the documented keys plus entry_id; a key outside them never arrives - drop the read or rework the trigger.",
+    "takeover_review_advice_device_automation": "Re-pick the device in the automation editor; the new devices carry the same controls, rooms and names.",
+    "takeover_review_advice_event_fire": "The old integration listened for these command events; call loxone_miniserver.send_command or loxone_miniserver.send_secured_command directly instead.",
+    "takeover_review_advice_event_trigger": "Two kinds are here: loxone_event and loxone_nfc_auth are replayed by the takeover only while the entry's legacy compatibility option is on, and only with the documented payload - move to the new event entities or state triggers. loxone_send and loxone_send_secured are inbound commands you fired yourself, not state the takeover replays - call loxone_miniserver.send_command or loxone_miniserver.send_secured_command instead.",
+    "takeover_review_advice_group": "The new integration creates no automatic groups: the Loxone room is the device's area, and an area or a group you make yourself replaces the saved view.",
+    "takeover_review_advice_select_option": "The sun-automation select now uses the option values off, auto and shade.",
+    "takeover_review_advice_service": "Replace the call with the new action named on the line.",
+    "takeover_review_advice_template": "integration_entities('loxone') answers nothing after the takeover - name the new integration, and read the entity's own domain instead of the platform attribute.",
+    "takeover_review_advice_yaml_sensor": "Remove the platform: loxone block from configuration.yaml and delete the leftover entity once its history is no longer needed.",
+    "takeover_review_group_area": "{group} (area: {area})",
+    "takeover_review_kind_data_key": "Triggers reading event data keys the takeover does not replay",
+    "takeover_review_kind_device_automation": "Device automations on the old Loxone devices",
+    "takeover_review_kind_event_fire": "Events fired for the old integration",
+    "takeover_review_kind_event_trigger": "Triggers on the old loxone events",
+    "takeover_review_kind_group": "The old automatic groups",
+    "takeover_review_kind_select_option": "Sun-automation selects using the old option values",
+    "takeover_review_kind_service": "Automations and scripts still calling the old integration",
+    "takeover_review_kind_template": "Templates reading facts of the old integration",
+    "takeover_review_kind_yaml_sensor": "Entities configured in configuration.yaml for the old integration",
+    "takeover_review_more": "and {count} more",
+    "takeover_review_services_loxone_disable_sun_automation": "use loxone_miniserver.disable_sun_automation, or the sun-automation select entity",
+    "takeover_review_services_loxone_enable_sun_automation": "use loxone_miniserver.enable_sun_automation, or the sun-automation select entity",
+    "takeover_review_services_loxone_event_secured_websocket_command": "replace with loxone_miniserver.send_secured_command; the code is never logged",
+    "takeover_review_services_loxone_event_websocket_command": "replace with loxone_miniserver.send_command",
+    "takeover_review_services_loxone_quick_shade": "use loxone_miniserver.quick_shade, or the sun-automation select entity",
+    "takeover_review_services_loxone_refresh_token": "nothing to call any more: the new session refreshes its own token, and the compatibility alias only answers",
+    "takeover_review_services_loxone_reload": "call homeassistant.reload_config_entry, or the Reload button on the integration page",
+    "takeover_review_services_loxone_sync_areas": "rooms become areas automatically; the entry's options say whether to create them",
+    "takeover_review_services_other": "this old service has no new-domain equivalent; re-do the step with the new actions or entities"
+  },
+  "config": {
+    "abort": {
+      "legacy_entry_loaded_elsewhere": "This old Loxone configuration is already recorded as taken over by another Loxone Miniserver entry. Nothing was changed.",
+      "legacy_entry_missing": "There is no old Loxone configuration to take over: it was removed while this flow was open, or the request did not name a stored one. Nothing was changed.",
+      "smartmacherei_not_supported": "This Loxone configuration comes from the smartmacherei distribution, which groups its entities by hardware instead of by control. Taking it over is not supported yet. Set the Miniserver up as a new Loxone Miniserver entry instead; a takeover for this distribution may come in a later version.",
+      "takeover_merged": "The takeover was recorded on the Loxone Miniserver entry that already owns this Miniserver, and Home Assistant was asked to reload that entry; the old configuration was disabled, not removed. No second entry was created.",
+      "unknown_variant_not_supported": "This Loxone configuration was written by a version or distribution this takeover does not know. Nothing was taken over and nothing was changed. Set the Miniserver up as a new Loxone Miniserver entry instead; support for this shape may come in a later version."
+    },
+    "error": {
+      "different_miniserver": "{host} answered as a different Miniserver than the one the old configuration was for. Correct the address or choose another configuration; nothing was taken over.",
+      "password_required": "You changed the address, so type the password again: the password the old configuration stored is never sent to an address you typed."
+    },
+    "step": {
+      "setup": {
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "username": "Username",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "password": "The password of that Miniserver user.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        },
+        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
+        "title": "Connect to a Loxone Miniserver"
+      },
+      "takeover_confirm": {
+        "description": "Home Assistant has logged in to {host} with the stored credentials to confirm them and will now create a new Loxone Miniserver entry. The old configuration ({variant}) is disabled, not removed; its {entities} entities on {devices} devices stay registered in the meantime. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}.",
+        "title": "Take over {title}"
+      },
+      "takeover_credentials": {
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "username": "Username"
+        },
+        "data_description": {
+          "host": "Only shown when the Miniserver could not be reached: the address the new entry should use.",
+          "password": "The password of that Miniserver user. Leave empty to keep the password in use so far: what the old configuration stored, unless you replaced it in this flow. After you change the address, typing it is required - the stored password is never sent to an address you typed.",
+          "port": "Only shown when the Miniserver could not be reached: the port the new entry should use.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+        },
+        "description": "Home Assistant could not use the settings the old configuration ({title}) stored for {host}: it could not reach that address or the Miniserver refused the sign-in - the error above says which. Confirm or correct the values below. The password field starts empty and never shows the stored password; leaving it empty keeps the password in use so far, but after you change the address the password must be typed again.",
+        "title": "Check the credentials"
+      },
+      "takeover_merge": {
+        "description": "A Loxone Miniserver entry for this Miniserver already exists: {entry_title}. Continuing does not create a second entry: it records this takeover on that entry, disables the old configuration ({variant} at {host}, {entities} entities on {devices} devices) without removing it, and reloads the entry. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}.",
+        "title": "Merge into the existing entry"
+      },
+      "takeover_select": {
+        "data": {
+          "legacy_entry": "Existing configuration"
+        },
+        "data_description": {
+          "legacy_entry": "Each choice shows the stored title, the address and the distribution that wrote the configuration. One that another entry already took over says so on its label: choosing it ends this flow with nothing changed."
+        },
+        "description": "Choose the existing Loxone configuration to take over. Home Assistant reads the address, user name and password stored by the old integration; it never copies the old session token.",
+        "title": "Take over an existing Loxone configuration"
+      },
+      "user": {
+        "menu_options": {
+          "setup": "Set up a Miniserver",
+          "takeover_select": "Take over an existing Loxone configuration"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "rollback_finishing": {
+      "message": "A rollback that a restart interrupted is being completed: this entry is removed now, and the old Loxone entry keeps serving your Miniserver."
+    },
+    "takeover_blocked": {
+      "message": "The takeover did not run because the old Loxone integration is still enabled; two integrations cannot serve the same Miniserver at once. Disable the old Loxone entry, then reload this one."
+    },
+    "takeover_conflict": {
+      "message": "Another Loxone Miniserver entry already owns the unique id {unique_id}, and the takeover keeps ids unchanged, so it moved nothing. Two entries cannot share one set of taken-over entities."
+    }
+  },
+  "issues": {
+    "takeover_blocked": {
+      "description": "The old Loxone integration is still enabled, so this entry did not start: two integrations cannot serve the same Miniserver, and the takeover refuses to move records while the old entry could still load them. Setup fails and is retried on every start; nothing was changed and no entity was duplicated. Disable the old Loxone entry, then reload this one; the takeover runs on the next start and continues your entities where they are.",
+      "title": "The old Loxone integration is still enabled"
+    },
+    "takeover_conflict": {
+      "description": "This entry did not take over anything: the old Loxone entities it was about to move are already registered under another Loxone Miniserver entry (unique id {unique_id}). The takeover keeps entity ids unchanged, so two entries cannot share them, and it stopped before moving a single record - nothing was changed. This is what a second Miniserver running a copy of the same project looks like. Remove or reconfigure the other entry, then reload this one; the takeover retries on the next start.",
+      "title": "Another Miniserver entry already owns a taken-over entity"
+    },
+    "takeover_finish": {
+      "fix_flow": {
+        "abort": {
+          "legacy_not_found": "The old Loxone entry does not exist any more; there is nothing left to remove.",
+          "not_available": "This repair no longer applies: the takeover was not completed, or it is already finished.",
+          "review_open": "The takeover review is still open. Read that report and let it close first: finishing now would remove the old entry over an unread review.",
+          "still_linked": "Something is still linked to the old Loxone entry, so removing it would delete that too. Review the takeover report first."
+        },
+        "step": {
+          "confirm": {
+            "description": "Nothing is linked to the old {legacy_domain} entry any more. This removes that entry - it holds no entities and no devices - and marks the takeover as finished; you can then uninstall the old Loxone integration in Settings under Devices & Services (Marketplace). Choose Submit to continue.",
+            "title": "Finish the takeover"
+          },
+          "delete_snapshot": {
+            "data": {
+              "delete_snapshot": "Delete the snapshot"
+            },
+            "data_description": {
+              "delete_snapshot": "Off (the default) keeps the snapshot as the audit trail. Turn it on to delete it now."
+            },
+            "description": "The old entry is gone with the step before, so rolling this takeover back is no longer possible: the snapshot is now only the audit trail of what was moved. Keeping it costs a little storage.",
+            "title": "Keep or delete the pre-takeover snapshot"
+          },
+          "uninstall": {
+            "description": "The takeover is finished and the old entry is gone. To uninstall the old Loxone integration, remove it in Settings under Devices & Services (Marketplace). The old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
+            "title": "One thing is left for you"
+          }
+        }
+      },
+      "title": "The takeover is done: finish it by removing the old entry"
+    },
+    "takeover_review": {
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "This entry no longer exists, so there is nothing left to review."
+        },
+        "step": {
+          "takeover_review": {
+            "description": "Fix the items in the automation and script editors, then choose Submit: the list is rebuilt from your current automations and scripts, Submit accepts the \"not continued\" records and the dropped groups while the scan list is empty, and this report closes when every list on it runs empty. Items still on the scan list are decided by the scan alone: fix them and Submit again.\n\nThis entry took over your previous Loxone configuration; every moved entity kept its entity id, and its history continues unless it is listed below as having changed type or stayed behind. What still needs doing, rebuilt whenever the automations or scripts reload:\n\n{findings}\n\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move - these are not retried automatically: they stay linked to the old Loxone entry, and removing that entry removes them while the control itself keeps being served by a fresh record of the new integration - or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n- The automatic groups the takeover dropped (it creates none: the Loxone room is the device's area; the area is named when all member devices of a group share one): {dropped_groups}.\n\nWhile this entry's legacy compatibility option is on, the old service names keep answering and the old loxone events replay; the integration never switches them off by itself: one Home Assistant minor release after this takeover a repair issue asks you to rename them, and only a later integration release removes them. Fix the lists above while that warning period still covers you. Nothing outside these lists was removed.",
+            "title": "Re-check the takeover review"
+          }
+        }
+      },
+      "title": "Review the taken-over Loxone configuration"
+    },
+    "takeover_rollback": {
+      "fix_flow": {
+        "abort": {
+          "legacy_code_missing": "The old Loxone integration is no longer installed, so a rollback would leave the moved entities with nothing to serve them. Install it again first, or remove the old entry and finish the takeover instead.",
+          "legacy_not_found": "The old Loxone entry does not exist any more. A Home Assistant backup is the only way back from there.",
+          "not_available": "This repair no longer applies: the takeover is not in a state to be rolled back.",
+          "rollback_failed": "The rollback did not complete; some records may already be back under the old entry. Choose Fix on this repair again to complete it: every step picks up where the last attempt stopped. If Home Assistant restarted during the rollback, enable this entry again, not the old one: with every record already back the rollback finishes right there, otherwise the entry returns to the taken-over state and offers this repair again. Check the Home Assistant log for the reason.",
+          "snapshot_missing": "The pre-takeover snapshot is gone, so the rollback would not know what to restore."
+        },
+        "step": {
+          "confirm": {
+            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one - unless this entry existed before the takeover (a merged takeover): it stays and continues without the moved records. An old entry you had disabled yourself comes back still disabled. Automations and scripts you pointed at loxone_miniserver since the takeover stop working; the old loxone names serve them again. Your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is. If Home Assistant restarts while a rollback is running, this card can be gone with both entries left disabled: enable this entry again, never the old one - the rollback then finishes, or the entry returns to this taken-over state and this card stands again.",
+            "title": "Roll the takeover back"
+          }
+        }
+      },
+      "title": "The old Loxone entry is still there: you can roll the takeover back"
+    },
+    "takeover_shims_deprecated": {
+      "description": "This entry took over an old Loxone configuration, and the compatibility window of one Home Assistant release after the takeover is now past. The loxone.* service calls, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands still work — nothing stops them and they are not tied to any Home Assistant version — but a future release of the Loxone Miniserver integration will remove them. Rename every loxone.* service call to its loxone_miniserver replacement and trigger automations on the new event entities, then switch legacy compatibility off in the integration options; that also closes this message. The migration guide lists every old name and its replacement: {migration_url}.",
+      "title": "The legacy Loxone compatibility window has ended"
+    },
+    "yaml_config_present": {
+      "description": "Your configuration.yaml still configures a ``{legacy_domain}`` platform. The Loxone Miniserver integration has no YAML mode, and the takeover cannot move YAML entities (they belong to no config entry). Remove the ``platform: {legacy_domain}`` blocks from configuration.yaml and delete the entities they leave behind once you no longer need their history.",
+      "title": "Old Loxone YAML configuration is still present"
+    }
+  },
+  "options": {
+    "abort": {
+      "not_taken_over": "Legacy compatibility options exist only for a configuration taken over from the old Loxone integration."
+    },
+    "step": {
+      "compat": {
+        "data": {
+          "legacy_compat": "Keep the old Loxone actions and events"
+        },
+        "data_description": {
+          "legacy_compat": "Keep the old Loxone integration's interface for this Miniserver: the loxone.* actions answer as forwarding aliases, loxone_event and loxone_nfc_auth fire, and loxone_send / loxone_send_secured events are honoured. Turn it off as soon as your automations use the new entities and actions — everything compatibility-related disappears with it."
+        },
+        "description": "Keep the interface of the old Loxone integration alive for automations this entry took over: the old loxone.* actions, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands. Events never carry NFC codes, tags or other credential states. This switch exists to buy time: one Home Assistant minor release after the takeover a repair issue asks you to rename your automations; the integration never switches it off by itself.",
+        "title": "Legacy compatibility"
+      },
+      "init": {
+        "menu_options": {
+          "compat": "Legacy compatibility"
+        }
+      }
+    }
+  }
+}

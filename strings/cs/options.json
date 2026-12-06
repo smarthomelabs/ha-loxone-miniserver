@@ -1,8 +1,5 @@
 {
   "options": {
-    "abort": {
-      "not_taken_over": "Volby kompatibility se starou integrací Loxone existují pouze pro konfiguraci převzatou ze staré integrace Loxone."
-    },
     "step": {
       "areas": {
         "data": {
@@ -13,16 +10,6 @@
         },
         "description": "Zařízení následují svou místnost Loxone do odpovídající oblasti Home Assistant, dokud je nepřesunete sami.",
         "title": "Oblasti"
-      },
-      "compat": {
-        "data": {
-          "legacy_compat": "Ponechat staré akce a události Loxone"
-        },
-        "data_description": {
-          "legacy_compat": "Ponechat rozhraní staré integrace Loxone pro tento Miniserver: akce loxone.* odpovídají jako přeposílající aliasy, generují se události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured se uplatňují. Vypněte jakmile vaše automatizace používají nové entity a akce — vše spojené s kompatibilitou tím zmizí."
-        },
-        "description": "Udržet rozhraní staré integrace Loxone v chodu pro automatizace, které tato položka převzala: staré akce loxone.*, události loxone_event a loxone_nfc_auth a příchozí příkazy loxone_send / loxone_send_secured. Události nikdy nepřenášejí kódy NFC, tagy ani jiné stavy přihlášení. Tento přepínač existuje, aby vám poskytl čas: jedno vedlejší vydání Home Assistantu po převzetí vás oprava v sekci Opravy vyzve k přejmenování automatizací; integrace jej nikdy nevypíná sama.",
-        "title": "Zpětná kompatibilita"
       },
       "entities": {
         "data": {
@@ -45,7 +32,6 @@
       "init": {
         "menu_options": {
           "areas": "Oblasti",
-          "compat": "Zpětná kompatibilita",
           "entities": "Entity"
         },
         "title": "Volby Miniserveru"

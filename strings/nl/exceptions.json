@@ -9,9 +9,6 @@
     "invalid_auth": {
       "message": "De Miniserver weigerde de gebruikersnaam of het wachtwoord. Voer de aanmeldgegevens opnieuw in om verbinding te maken."
     },
-    "rollback_finishing": {
-      "message": "Een terugdraaien dat door een herstart werd onderbroken, wordt afgemaakt: dit item wordt nu verwijderd en het oude Loxone-item bedient je Miniserver verder."
-    },
     "unknown_entry_version": {
       "message": "Dit Miniserver-item is opgeslagen door een nieuwere versie van de integratie (itemversie {version}). Werk de integratie bij, of verwijder de Miniserver en voeg hem opnieuw toe."
     },

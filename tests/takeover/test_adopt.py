@@ -1272,9 +1272,9 @@ def test_the_review_never_promises_a_retry_of_refusals() -> None:
     appear in any text that ships, and the body must state plainly that the
     stranded records are not retried (WP-CI.3 review L2).
     """
-    issue = json.loads((Path(__file__).resolve().parents[2] / "strings/en/takeover.json").read_text(encoding="utf-8"))[
-        "issues"
-    ]["takeover_review"]
+    issue = json.loads(
+        (Path(__file__).resolve().parents[2] / "custom/strings/en/takeover.json").read_text(encoding="utf-8")
+    )["issues"]["takeover_review"]
     assert "keep that entry until this list is empty" not in json.dumps(issue)
     assert "description" not in issue  # the dead body is gone (WP-CI.3)
     step = issue["fix_flow"]["step"]["takeover_review"]["description"]

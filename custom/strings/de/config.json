@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "setup": {
+        "data": {
+          "host": "Host",
+          "password": "Passwort",
+          "port": "Port",
+          "ssl": "HTTPS verwenden",
+          "username": "Benutzername",
+          "verify_ssl": "Zertifikat überprüfen"
+        },
+        "data_description": {
+          "host": "Der Hostname oder die IP-Adresse des Miniservers in deinem Netzwerk. Verwende für eine verschlüsselte Verbindung (HTTPS) den Dynamic-DNS-Namen des Miniservers: Sein Zertifikat gilt nicht für eine IP-Adresse.",
+          "password": "Das Passwort dieses Miniserver-Benutzers.",
+          "port": "Der Port des Webservers des Miniservers, meist 80 für HTTP oder 443 für HTTPS. Der Port entscheidet nicht über die Verschlüsselung: Die wählst du unten.",
+          "ssl": "Verbindung über HTTPS und einen verschlüsselten WebSocket. Nur Miniserver Gen 2 und Compact bieten das; der Miniserver Gen 1 spricht einfaches HTTP und verschlüsselt nur die Anmeldung selbst.",
+          "username": "Ein in Loxone Config für Home Assistant angelegter Miniserver-Benutzer. Benutzernamen unterscheiden Groß-/Kleinschreibung: ein falsch geschriebener Name wird wie ein falsches Passwort abgelehnt.",
+          "verify_ssl": "Das HTTPS-Zertifikat des Miniservers prüfen. Schalte dies nur aus, wenn der Miniserver ein Zertifikat verwendet, dem deine Home-Assistant-Instanz nicht vertraut."
+        },
+        "description": "Gib an, wie Home Assistant den Miniserver erreicht und als welcher Benutzer es sich anmeldet. Die Integration verbindet sich und meldet sich an, bevor etwas gespeichert wird.",
+        "title": "Mit einem Loxone-Miniserver verbinden"
+      },
+      "user": {
+        "menu_options": {
+          "setup": "Miniserver einrichten",
+          "takeover_select": "Bestehende Loxone-Konfiguration übernehmen"
+        }
+      }
+    }
+  }
+}

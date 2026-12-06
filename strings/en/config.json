@@ -20,30 +20,6 @@
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust.",
           "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
           "password": "The password of that Miniserver user."
-        },
-        "menu_options": {
-          "setup": "Set up a Miniserver",
-          "takeover_select": "Take over an existing Loxone configuration"
-        }
-      },
-      "setup": {
-        "title": "Connect to a Loxone Miniserver",
-        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
-        "data": {
-          "host": "Host",
-          "port": "Port",
-          "ssl": "Use HTTPS",
-          "verify_ssl": "Verify the certificate",
-          "username": "Username",
-          "password": "Password"
-        },
-        "data_description": {
-          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
-          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
-          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
-          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust.",
-          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
-          "password": "The password of that Miniserver user."
         }
       },
       "discovery_confirm": {

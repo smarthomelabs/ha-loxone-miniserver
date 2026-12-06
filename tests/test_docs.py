@@ -36,7 +36,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -48,6 +48,27 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
 DOCS = REPO_ROOT / "docs"
 STRINGS_EN = REPO_ROOT / "strings" / "en"
+#: The custom build's own English texts (takeover, compat step), split from the
+#: core fragments in WP-P.20; the docs describe the custom build, so both count.
+CUSTOM_STRINGS_EN = REPO_ROOT / "custom" / "strings" / "en"
+
+
+def _english_fragment(name: str) -> dict[str, Any]:
+    """The English fragment *name* as the custom build ships it: core and custom-only halves merged."""
+
+    def merge(into: dict[str, Any], extra: dict[str, Any]) -> None:
+        for key, value in extra.items():
+            if isinstance(value, dict) and isinstance(into.get(key), dict):
+                merge(into[key], value)
+            else:
+                into[key] = value
+
+    tree: dict[str, Any] = {}
+    for base in (STRINGS_EN, CUSTOM_STRINGS_EN):
+        if (base / name).is_file():
+            merge(tree, json.loads((base / name).read_text(encoding="utf-8")))
+    return tree
+
 
 #: §1's ``areas`` is realised as this form key (``const.CONF_CREATE_AREAS``);
 #: ``climate_override_duration`` is no form key at all — the comfort override
@@ -134,7 +155,7 @@ def options_section(integration_doc: str) -> str:
 
 def _form_option_keys() -> frozenset[str]:
     """Every field key any options-flow step renders, from the English strings."""
-    raw = json.loads((STRINGS_EN / "options.json").read_text(encoding="utf-8"))
+    raw = _english_fragment("options.json")
     steps = raw["options"]["step"]
     return frozenset(key for step in steps.values() for key in (step.get("data") or {}))
 
@@ -214,7 +235,7 @@ def test_documented_option_keys_equal_the_spec_list(options_section: str) -> Non
 
 def test_documented_options_pages_are_the_flow_steps(options_section: str) -> None:
     """``docs-configuration-parameters`` content: each options step's own title names its page."""
-    raw = json.loads((STRINGS_EN / "options.json").read_text(encoding="utf-8"))
+    raw = _english_fragment("options.json")
     steps = {step: data for step, data in raw["options"]["step"].items() if step != "init"}  # init is the menu
     titles = [data["title"] for data in steps.values() if data.get("title")]
     assert len(titles) >= 3
@@ -415,7 +436,7 @@ def test_rule_installation_instructions(integration_doc: str) -> None:
 def test_rule_installation_parameters(integration_doc: str) -> None:
     """``docs-installation-parameters``: every field of the user step, titled as the flow titles it."""
     section = _section(integration_doc, "Configuration")
-    raw = json.loads((STRINGS_EN / "config.json").read_text(encoding="utf-8"))
+    raw = _english_fragment("config.json")
     user_data = raw["config"]["step"]["user"]["data"]
     for label in user_data.values():
         assert str(label) in section, f"the config flow field {label!r} is not documented"

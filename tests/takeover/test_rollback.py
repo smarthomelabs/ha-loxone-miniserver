@@ -78,7 +78,7 @@ LEGACY_ID = "legacy-v5"
 
 #: The English string fragments (the review texts are pinned straight from the
 #: source fragments, as ``tests/test_docs.py`` pins the docs against them).
-REPO_STRINGS = Path(__file__).resolve().parents[2] / "strings" / "en"
+REPO_STRINGS = Path(__file__).resolve().parents[2] / "custom" / "strings" / "en"
 
 #: Fields the rollback itself rewrites or core derives at load: every other
 #: field of a restored record must be byte for byte the snapshot's. Measured

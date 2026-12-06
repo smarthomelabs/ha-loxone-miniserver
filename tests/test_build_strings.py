@@ -39,6 +39,31 @@ def _mini_repo(tmp_path: Path, fragments: dict[str, dict[str, object]]) -> Path:
     return tmp_path
 
 
+def test_custom_only_fragments_stay_out_of_the_core_strings(tmp_path: Path) -> None:
+    """WP-P.20: custom/strings fragments reach the overlay strings.json and the translations, never core."""
+    _mini_repo(tmp_path, {"config": {"config": {"step": {"user": {"title": "Connect"}}}}})
+    custom = tmp_path / "custom" / "strings" / "en" / "takeover.json"
+    custom.parent.mkdir(parents=True, exist_ok=True)
+    custom.write_text(json.dumps({"config": {"step": {"takeover_select": {"title": "Pick"}}}}), encoding="utf-8")
+    targets = builder.build_targets(tmp_path)
+    core = json.loads(targets[tmp_path / "integration/loxone_miniserver/strings.json"])
+    overlay = json.loads(targets[tmp_path / "custom/overlay/strings.json"])
+    english = json.loads(targets[tmp_path / "custom/overlay/translations/en.json"])
+    assert core == {"config": {"step": {"user": {"title": "Connect"}}}}
+    assert overlay == {"config": {"step": {"takeover_select": {"title": "Pick"}}}}
+    assert english == {"config": {"step": {"takeover_select": {"title": "Pick"}, "user": {"title": "Connect"}}}}
+
+
+def test_a_key_in_a_core_and_a_custom_fragment_is_refused(tmp_path: Path) -> None:
+    """The shadow rule spans both trees: a custom fragment may not redefine a core text."""
+    _mini_repo(tmp_path, {"config": {"config": {"step": {"user": {"title": "Connect"}}}}})
+    custom = tmp_path / "custom" / "strings" / "en" / "config.json"
+    custom.parent.mkdir(parents=True, exist_ok=True)
+    custom.write_text(json.dumps({"config": {"step": {"user": {"title": "Other"}}}}), encoding="utf-8")
+    with pytest.raises(builder.DuplicateKeyError, match=r"config\.step\.user\.title"):
+        builder.build_targets(tmp_path)
+
+
 def test_merges_two_fragments(tmp_path: Path) -> None:
     """Two fragments in one language merge into one tree; en also lands in strings.json."""
     _mini_repo(

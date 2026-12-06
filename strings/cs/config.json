@@ -55,26 +55,6 @@
         "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž. Pokud odpoví jiný Miniserver, průvodce se ukončí a nic se nezmění. Vyměněný Miniserver místo toho převezmete přes jeho kartu opravy.",
         "title": "Změnit připojení k Miniserveru"
       },
-      "setup": {
-        "data": {
-          "host": "Hostitel",
-          "password": "Heslo",
-          "port": "Port",
-          "ssl": "Použít HTTPS",
-          "username": "Uživatelské jméno",
-          "verify_ssl": "Ověřit certifikát"
-        },
-        "data_description": {
-          "host": "Název hostitele nebo IP adresa Miniserveru ve vaší síti. Pro šifrované připojení (HTTPS) použijte dynamic-DNS název Miniserveru: jeho certifikát se nevztahuje na IP adresu.",
-          "password": "Heslo tohoto uživatele Miniserveru.",
-          "port": "Port webového serveru Miniserveru, obvykle 80 pro HTTP nebo 443 pro HTTPS. Port nerozhoduje o šifrování: to zvolte níže.",
-          "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
-          "username": "Uživatel Miniserveru vytvořený v Loxone Configu pro Home Assistant. Uživatelská jména rozlišují velká a malá písmena: špatně zapsané jméno je odmítnuto jako špatné heslo.",
-          "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
-        },
-        "description": "Zadejte, jak Home Assistant dosáhne na Miniserver a pod jakým uživatelem se přihlašuje. Integrace se připojí a přihlásí, než něco uloží.",
-        "title": "Připojit se k Loxone Miniserveru"
-      },
       "user": {
         "data": {
           "host": "Hostitel",
@@ -93,10 +73,6 @@
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
         "description": "Zadejte, jak Home Assistant dosáhne na Miniserver a pod jakým uživatelem se přihlašuje. Integrace se připojí a přihlásí, než něco uloží.",
-        "menu_options": {
-          "setup": "Nastavit Miniserver",
-          "takeover_select": "Převzít stávající konfiguraci Loxone"
-        },
         "title": "Připojit se k Loxone Miniserveru"
       }
     }

@@ -15,6 +15,10 @@ Rules, in this order:
 * ``manifest.json`` in the overlay is a set of keys, not a whole manifest: each
   key replaces the core manifest's key (``null`` removes it), and the result is
   written in hassfest's order (``domain``, ``name``, then the rest sorted).
+* ``strings.json`` in the overlay holds the custom-only texts (the takeover, the
+  compat step; WP-P.20): it is deep-merged onto the core ``strings.json`` and
+  written sorted, as ``scripts/build_strings.py`` writes it. A key path both
+  define is an error, never an override.
 * An overlay ``.py`` file that collides with a core ``.py`` file replaces it, and
   the core file is copied to ``_core/<same path>`` so the replacement can import
   and wrap it. Its relative imports gain one leading dot, so ``from .const import
@@ -48,6 +52,7 @@ OVERLAY_DIR = Path("custom") / "overlay"
 OUTPUT_DIR = Path("custom_components") / DOMAIN
 CORE_COPY = "_core"
 MANIFEST = "manifest.json"
+STRINGS = "strings.json"
 SKIP_DIRS = frozenset({"__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache"})
 SKIP_FILES = frozenset({".DS_Store"})
 #: hassfest's manifest order: these first, the remaining keys sorted.
@@ -93,6 +98,27 @@ def merge_manifest(core: bytes, overlay: bytes) -> bytes:
     return (json.dumps(head | tail, indent=2, ensure_ascii=False) + "\n").encode()
 
 
+def _merge_strings_into(target: dict[str, Any], source: dict[str, Any], path: tuple[str, ...]) -> None:
+    for key, value in source.items():
+        where = (*path, key)
+        if key not in target:
+            target[key] = value
+        elif isinstance(target[key], dict) and isinstance(value, dict):
+            _merge_strings_into(target[key], value, where)
+        else:
+            raise LayoutError(f"{STRINGS}: {'.'.join(where)} is defined in the core tree and in the overlay")
+
+
+def merge_strings(core: bytes, overlay: bytes) -> bytes:
+    """Deep-merge the overlay's custom-only texts onto the core ``strings.json``; a shared leaf is an error."""
+    merged = json.loads(core)
+    additions = json.loads(overlay)
+    if not isinstance(merged, dict) or not isinstance(additions, dict):
+        raise LayoutError(f"{STRINGS} must be a JSON object on both sides")
+    _merge_strings_into(merged, additions, ())
+    return (json.dumps(merged, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
+
+
 def deepen_relative_imports(source: bytes) -> bytes:
     """Give every relative ``from`` import one more leading dot (a core module moved into ``_core/``)."""
     text = source.decode()
@@ -125,12 +151,16 @@ def build_tree(root: Path) -> dict[str, bytes]:
             tree[name] = content
         elif name == MANIFEST:
             tree[name] = merge_manifest(tree[name], content)
+        elif name == STRINGS:
+            tree[name] = merge_strings(tree[name], content)
         elif name.endswith(".py"):
             tree[f"{CORE_COPY}/{name}"] = CORE_COPY_HEADER + deepen_relative_imports(tree[name])
             tree[name] = content
             wrapped.append(name)
         else:
-            raise LayoutError(f"{name} exists in {CORE_DIR} and {OVERLAY_DIR}; only .py files and {MANIFEST} merge")
+            raise LayoutError(
+                f"{name} exists in {CORE_DIR} and {OVERLAY_DIR}; only .py files, {MANIFEST} and {STRINGS} merge"
+            )
     if wrapped and "__init__.py" not in wrapped:
         tree[f"{CORE_COPY}/__init__.py"] = _CORE_INIT_STUB
     return dict(sorted(tree.items()))

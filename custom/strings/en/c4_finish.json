@@ -1,0 +1,52 @@
+{
+  "issues": {
+    "takeover_finish": {
+      "fix_flow": {
+        "abort": {
+          "legacy_not_found": "The old Loxone entry does not exist any more; there is nothing left to remove.",
+          "not_available": "This repair no longer applies: the takeover was not completed, or it is already finished.",
+          "review_open": "The takeover review is still open. Read that report and let it close first: finishing now would remove the old entry over an unread review.",
+          "still_linked": "Something is still linked to the old Loxone entry, so removing it would delete that too. Review the takeover report first."
+        },
+        "step": {
+          "confirm": {
+            "description": "Nothing is linked to the old {legacy_domain} entry any more. This removes that entry - it holds no entities and no devices - and marks the takeover as finished; you can then uninstall the old Loxone integration in Settings under Devices & Services (Marketplace). Choose Submit to continue.",
+            "title": "Finish the takeover"
+          },
+          "delete_snapshot": {
+            "data": {
+              "delete_snapshot": "Delete the snapshot"
+            },
+            "data_description": {
+              "delete_snapshot": "Off (the default) keeps the snapshot as the audit trail. Turn it on to delete it now."
+            },
+            "description": "The old entry is gone with the step before, so rolling this takeover back is no longer possible: the snapshot is now only the audit trail of what was moved. Keeping it costs a little storage.",
+            "title": "Keep or delete the pre-takeover snapshot"
+          },
+          "uninstall": {
+            "description": "The takeover is finished and the old entry is gone. To uninstall the old Loxone integration, remove it in Settings under Devices & Services (Marketplace). The old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
+            "title": "One thing is left for you"
+          }
+        }
+      }
+    },
+    "takeover_rollback": {
+      "fix_flow": {
+        "abort": {
+          "legacy_code_missing": "The old Loxone integration is no longer installed, so a rollback would leave the moved entities with nothing to serve them. Install it again first, or remove the old entry and finish the takeover instead.",
+          "legacy_not_found": "The old Loxone entry does not exist any more. A Home Assistant backup is the only way back from there.",
+          "not_available": "This repair no longer applies: the takeover is not in a state to be rolled back.",
+          "rollback_failed": "The rollback did not complete; some records may already be back under the old entry. Choose Fix on this repair again to complete it: every step picks up where the last attempt stopped. If Home Assistant restarted during the rollback, enable this entry again, not the old one: with every record already back the rollback finishes right there, otherwise the entry returns to the taken-over state and offers this repair again. Check the Home Assistant log for the reason.",
+          "snapshot_missing": "The pre-takeover snapshot is gone, so the rollback would not know what to restore."
+        },
+        "step": {
+          "confirm": {
+            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one - unless this entry existed before the takeover (a merged takeover): it stays and continues without the moved records. An old entry you had disabled yourself comes back still disabled. Automations and scripts you pointed at loxone_miniserver since the takeover stop working; the old loxone names serve them again. Your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is. If Home Assistant restarts while a rollback is running, this card can be gone with both entries left disabled: enable this entry again, never the old one - the rollback then finishes, or the entry returns to this taken-over state and this card stands again.",
+            "title": "Roll the takeover back"
+          }
+        }
+      },
+      "title": "The old Loxone entry is still there: you can roll the takeover back"
+    }
+  }
+}
