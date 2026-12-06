@@ -422,13 +422,21 @@ def test_entry_hooks_are_defined_in_init() -> None:
     The gate here is therefore the strict one: every entry hook's ``__module__``
     is the integration package itself. Non-vacuity: re-exporting any hook from
     ``entry.py`` again fails this test.
+
+    In the custom build (WP-P.20) the core-bound ``__init__.py`` is
+    ``_core/__init__.py`` and the overlay ``__init__.py`` wraps it: the core
+    hooks must be defined in the core copy, and the package must expose a hook
+    of each name defined either there or in the overlay ``__init__.py`` itself.
     """
     require("runtime-data", "config-entry-unloading", "test-before-setup")
     import custom_components.loxone_miniserver as integration
+    from custom_components.loxone_miniserver import _core as core_init
 
     for name in ("async_setup_entry", "async_unload_entry", "async_migrate_entry", "async_remove_entry"):
-        hook = getattr(integration, name)
-        assert hook.__module__ == integration.__name__, f"{name} is defined in {hook.__module__}"
+        hook = getattr(core_init, name)
+        assert hook.__module__ == core_init.__name__, f"{name} is defined in {hook.__module__}"
+        exposed = getattr(integration, name)
+        assert exposed.__module__ in {integration.__name__, core_init.__name__}, name
 
 
 def test_appropriate_polling() -> None:

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .ast_helpers import (
+    CORE_COPY,
     PLACEHOLDER_RE,
     FoundFunction,
     Tree,
@@ -403,7 +404,10 @@ def entry_functions(
     if "__init__.py" not in tree:
         return [], [f"__init__.py is missing; cannot resolve the {_ENTRY_NOUNS[want]}"]
     resolver = _EntryResolver(tree, platform_names, want, _ENTRY_NOUNS[want], seen=set())
-    return resolver.resolve("__init__.py")
+    # WP-P.20: in the custom build the overlay ``__init__.py`` wraps the core hooks,
+    # which the build ships as ``_core/__init__.py``; the core rules judge those.
+    core_init = f"{CORE_COPY}/__init__.py"
+    return resolver.resolve(core_init if core_init in tree else "__init__.py")
 
 
 def entry_setup_functions(tree: Tree, platform_names: frozenset[str]) -> tuple[list[FoundFunction], list[str]]:

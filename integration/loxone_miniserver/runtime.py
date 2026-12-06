@@ -45,7 +45,6 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .compat.takeover.shims import LegacyEventBridge
     from .coordinator import LoxoneHealthCoordinator, MessageCenterSensorView
     from .cover import LoxoneCover
     from .dynamic import StructureWatch
@@ -93,9 +92,6 @@ class LoxoneRuntime:
         structure_watch: the entry's structure-change watcher (``dynamic.py``),
             set after the platforms and cleared on unload (audit M5). ``None``
             outside the watch.
-        legacy_bridge: the legacy ``loxone_event`` bridge of a taken-over entry
-            (``takeover/shims.py``), only while the compat window is open
-            (audit M5). ``None`` otherwise.
         message_center_sensors: the entry's added Message Center sensors by
             block ``uuidAction`` (``sensor.py`` registers on add, removes on
             remove); the health pass mirrors their last reply from here
@@ -116,7 +112,6 @@ class LoxoneRuntime:
     plan: EntryPlan = field(default_factory=_no_plan)
     health: LoxoneHealthCoordinator | None = None
     structure_watch: StructureWatch | None = None
-    legacy_bridge: LegacyEventBridge | None = None
     message_center_sensors: dict[str, MessageCenterSensorView] = field(default_factory=dict)
     covers: dict[str, LoxoneCover] = field(default_factory=dict)
 

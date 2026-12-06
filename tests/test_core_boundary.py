@@ -68,20 +68,8 @@ _SELF_IMPORT_CONTAINERS: Final = ("custom_components", "homeassistant.components
 #: deleted import.
 ALLOWED_COUPLING: Final = frozenset(
     {
-        # adoption before the hub device, finish after the platforms, takeover issues,
-        # scanner, legacy shims and the event bridge: the overlay __init__.py wrapper
-        ("__init__.py", "compat.takeover"),
-        ("__init__.py", "compat.takeover.issues"),
-        ("__init__.py", "compat.takeover.scanner"),
-        ("__init__.py", "compat.takeover.shims:async_note_legacy_entry"),
-        ("__init__.py", "compat.takeover.shims:async_setup_legacy_event_bridge"),
-        ("__init__.py", "compat.takeover.shims:async_setup_legacy_shims"),
         # legacy static attributes for legacy_compat entries (D-4): the overlay entity.py
         ("entity.py", "compat.legacy_attributes:legacy_attributes_wanted"),
-        # registers the takeover repair flows' issue prefix: the overlay registers it itself
-        ("repairs.py", "compat.takeover.repairs"),
-        # LegacyEventBridge type of a runtime field (TYPE_CHECKING only)
-        ("runtime.py", "compat.takeover.shims:LegacyEventBridge"),
         # first-mood-list judgement and the late "not continued" report: the overlay scene.py
         ("scene.py", "compat.takeover.adopt"),
         ("scene.py", "compat.takeover.adopt:NOT_CONTINUED_NO_PLAN_ROW"),

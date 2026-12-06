@@ -1,4 +1,3 @@
-# ruff: noqa: INP001, RUF100 - temporary until the overlay __init__.py (WP-P.20 step 4); unused in the built tree
 """The custom build's options flow: the core steps plus ``compat`` (WP-P.20, core plan §1.3).
 
 The core-bound flow (``_core/options_flow.py`` in the custom build) offers the

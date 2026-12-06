@@ -89,7 +89,6 @@ async def test_the_transient_state_lives_on_the_runtime_not_in_module_stores(
     runtime = mock_config_entry.runtime_data
     assert runtime.health is not None  # the health pass, once the first pass started
     assert runtime.structure_watch is not None  # the debounce watch, armed at setup
-    assert runtime.legacy_bridge is None  # only a taken-over entry with compat gets one
     for module in (health, dynamic, shims):
         for name in ("_MONITORS", "STRUCTURE_WATCH", "LEGACY_BRIDGES"):
             assert not hasattr(module, name), f"{module.__name__} still keeps {name}"

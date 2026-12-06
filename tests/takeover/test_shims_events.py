@@ -35,6 +35,7 @@ from custom_components.loxone_miniserver.compat.takeover.shims import (
     MIGRATION_URL,
     _value_streams,
     async_remove_legacy_event_bridge,
+    legacy_event_bridge,
 )
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant import const as ha_const
@@ -525,10 +526,14 @@ async def test_removal_leaves_no_listener_behind(
 ) -> None:
     """The removal API unsubscribes every stream and bus listener (R8 §2.5 step 1)."""
     entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
-    assert entry.runtime_data.legacy_bridge is not None  # audit M5: on the runtime
+    # audit M5 / WP-P.20: per loaded entry under a typed hass.data key, never a
+    # module global and never a field of the core-bound runtime.
+    assert legacy_event_bridge(hass, entry.entry_id) is not None
+    assert not hasattr(entry.runtime_data, "legacy_bridge")
     send_listeners = hass.bus.async_listeners().get(LEGACY_EVENT_SEND, 0)
     assert send_listeners >= 1
     async_remove_legacy_event_bridge(hass, entry)
+    assert legacy_event_bridge(hass, entry.entry_id) is None
     assert hass.bus.async_listeners().get(LEGACY_EVENT_SEND, 0) == send_listeners - 1
     events = capture(hass, LEGACY_EVENT_STATE)
     loxone_harness.push(DEVICE_STATE, 5.0)

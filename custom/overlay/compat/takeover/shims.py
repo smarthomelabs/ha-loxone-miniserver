@@ -162,6 +162,17 @@ _NFC_HISTORY_DATE_STATE: Final = "historyDate"
 #: so :func:`async_remove_legacy_aliases` removes only what it still owns —
 #: a name a legacy integration took back survives (review H1).
 LEGACY_ALIASES: HassKey[dict[str, Callable[[ServiceCall], Any]]] = HassKey(f"{DOMAIN}_legacy_aliases")
+#: The running legacy event bridge per loaded entry id (WP-P.20: the core-bound
+#: ``LoxoneRuntime`` carries no takeover field). Not a module global (audit M5):
+#: it lives in ``hass.data`` under a typed key, an entry's bridge is added as the
+#: last setup step and removed by that entry's own unload callback, so it never
+#: outlives the entry's load.
+LEGACY_BRIDGE_DATA: HassKey[dict[str, LegacyEventBridge]] = HassKey(f"{DOMAIN}_legacy_bridges")
+
+
+def legacy_event_bridge(hass: HomeAssistant, entry_id: str) -> LegacyEventBridge | None:
+    """Return the running legacy event bridge of the loaded entry *entry_id*, if it has one."""
+    return hass.data.get(LEGACY_BRIDGE_DATA, {}).get(entry_id)
 
 
 def _takeover_record(entry: LoxoneConfigEntry) -> dict[str, Any] | None:
@@ -792,24 +803,18 @@ async def async_setup_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConf
     _async_raise_shims_deprecated(hass, entry, record)
     bridge = LegacyEventBridge(hass, entry)
     bridge.async_setup()
-    entry.runtime_data.legacy_bridge = bridge  # audit M5: no module-global store
+    hass.data.setdefault(LEGACY_BRIDGE_DATA, {})[entry.entry_id] = bridge  # audit M5: no module global
     entry.async_on_unload(lambda: async_remove_legacy_event_bridge(hass, entry))
 
 
 @callback
-def async_remove_legacy_event_bridge(
-    hass: HomeAssistant,  # noqa: ARG001 - symmetric with async_setup_legacy_event_bridge
-    entry: LoxoneConfigEntry,
-) -> None:
+def async_remove_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Remove one entry's legacy events and inbound listeners (R8 §2.5 step 1).
 
     The rollback (``takeover/rollback.py``) may call this for an entry that is
-    not loaded, where core has no ``runtime_data`` at all: read it defensively.
+    not loaded, which has no bridge: then nothing happens.
     """
-    runtime = getattr(entry, "runtime_data", None)
-    bridge = runtime.legacy_bridge if runtime is not None else None
-    if runtime is not None:
-        runtime.legacy_bridge = None
+    bridge = hass.data.get(LEGACY_BRIDGE_DATA, {}).pop(entry.entry_id, None)
     if bridge is not None:
         bridge.async_teardown()
 

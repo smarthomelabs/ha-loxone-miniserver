@@ -10,6 +10,11 @@ are reached through the module, so a test that patches
 ``entry.PLATFORMS`` or ``entry.KILL_TOKEN_TIMEOUT`` still steers this code.
 ``async_setup`` stays the domain-level hook; WP-B.28 registers the services
 there. Setup order and error mapping: ``entry.py``'s module docstring.
+
+:func:`async_setup_entry` takes two keyword-only extra steps
+(``after_platforms``, ``after_start``) for a build that wraps these hooks
+(WP-P.20: the custom distribution's own ``__init__.py``); Home Assistant calls
+the hook with two positional arguments, so both are ``None`` here.
 """
 
 from __future__ import annotations
@@ -26,14 +31,6 @@ from homeassistant.helpers.storage import Store
 
 from . import coordinator, dynamic, issues, unsupported, value_links
 from . import entry as entry_helpers
-from .compat import takeover
-from .compat.takeover import issues as takeover_issues
-from .compat.takeover import scanner as takeover_scanner
-from .compat.takeover.shims import (
-    async_note_legacy_entry,
-    async_setup_legacy_event_bridge,
-    async_setup_legacy_shims,
-)
 from .const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from .entry import _async_run_session, _auth_failure_key, _build_session, _SessionEvents
@@ -51,6 +48,8 @@ from .stale import async_remove_config_entry_device as _remove_config_entry_devi
 from .structure_cache import async_remove_structure_store
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from aioloxone.structure import Structure
     from aioloxone.transport import ApiKeyInfo
     from homeassistant.core import HomeAssistant
@@ -58,6 +57,9 @@ if TYPE_CHECKING:
     from homeassistant.helpers.typing import ConfigType
 
     from .runtime import LoxoneConfigEntry
+
+    #: One extra setup step a wrapping build runs inside the setup's error mapping.
+    type SetupStep = Callable[[HomeAssistant, LoxoneConfigEntry], Awaitable[None]]
 
 __all__ = [
     "CONFIG_SCHEMA",
@@ -81,11 +83,6 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
     """Set the domain up: the actions live here, every Miniserver is a config entry."""
     async_setup_services(hass)  # a @callback: action-setup wants it called, not awaited
-    # WP-C.6 / audit M2 (P.18): the whole `loxone.*` alias home — the initial
-    # reassessment, the started re-check and the config-entry-change listener —
-    # is set up once here; the only thing the entry lifecycle still forwards is
-    # the load-state moment core emits no signal for (async_note_legacy_entry).
-    async_setup_legacy_shims(hass)
     return True
 
 
@@ -107,12 +104,26 @@ def _check_identity(
         issues.async_delete_miniserver_replaced(hass, entry)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    *,
+    after_platforms: SetupStep | None = None,
+    after_start: SetupStep | None = None,
+) -> None:
     """Connect to the Miniserver, register the hub, forward the platforms, start the push stream.
 
     Setup order, error mapping and the token rules are documented in
     :mod:`.entry` (WP-B.3, ``foundation.md`` §3); the hook itself is here
     because Home Assistant's checks read ``__init__.py`` (module docstring).
+
+    ``after_platforms`` runs once the platforms are forwarded and before the
+    structure watch and the push stream start, so nothing the Miniserver
+    pushes reaches an entity before it; ``after_start`` runs once everything
+    else is set up, before the session task starts. Both run inside the same
+    error mapping as the rest of the setup (a library error becomes the same
+    translated ``ConfigEntry*`` error). Home Assistant passes neither; the
+    custom build's overlay ``__init__.py`` uses them (WP-P.20).
     """
     session = _build_session(hass, entry)
     events = _SessionEvents(hass, entry)
@@ -130,7 +141,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         # entry's own registries are not this one's to fill (D-3, audit M1).
         probe = cast("ApiKeyInfo", session.probe)
         _check_identity(hass, entry, probe)
-        await takeover.async_adopt_if_needed(hass, entry)
         # connect() returned, so the pass's structure is set too.
         structure = cast("Structure", session.structure)
         hub = dr.async_get(hass).async_get_or_create_from_info(
@@ -150,26 +160,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
         await hass.config_entries.async_forward_entry_setups(entry, entry_helpers.PLATFORMS)
         forwarded = True
-        await takeover.async_finish_after_platforms(hass, entry, runtime.plan)
+        if after_platforms is not None:
+            await after_platforms(hass, entry)
         await dynamic.async_watch_structure(hass, entry)
         await session.start_updates()
         await value_links.async_setup_value_links(hass, entry)
         await unsupported.async_setup_unsupported(hass, entry)
         coordinator.async_setup_health(hass, entry)
-        # WP-C.5: the takeover scan (no-op on a plain entry); its first pass
-        # waits for Home Assistant to be started, so no config is read yet.
-        await takeover_scanner.async_setup_scanner(hass, entry)
-        # WP-C.4: the finish/rollback cards, re-checked on every setup inside
-        # their own issue refresh - the refresh wraps the check, never the
-        # platform forward above (services-and-events.md §4). No-op on a
-        # plain entry.
-        await takeover_issues.async_refresh_takeover_issues(hass, entry)
-        # WP-C.6 compat shims last (nothing after them may fail the setup): the
-        # alias re-check covers a foreign `loxone` entry that unloaded since the
-        # last check, and the bridge starts the legacy events / inbound
-        # listeners for a taken-over entry whose option is on.
-        async_note_legacy_entry(hass, entry.entry_id)
-        await async_setup_legacy_event_bridge(hass, entry)
+        if after_start is not None:
+            await after_start(hass, entry)
     except LoxoneError as err:
         # The library sets the probe before any login, so a swapped box that
         # also refuses the stored credentials is still recognised by its serial
@@ -205,13 +204,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     await runtime.session.close()
     for unsub in runtime.unsubs:
         unsub()
-    # WP-C.6, review L5: unloading can end the compatibility window — the
-    # removed entry is unloaded before removal completes, and an options-
-    # reload's unload may drop the last compat-wanting entry — so the alias
-    # reassessment runs here too (idempotent: it keeps what another loaded
-    # entry still wants). The bridge itself goes with the entry's own unload
-    # callbacks (shims.py).
-    async_note_legacy_entry(hass, entry.entry_id, unloading=True)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
