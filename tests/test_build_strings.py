@@ -280,18 +280,24 @@ def test_build_rebuilds_the_custom_stage_after_a_failed_run(tmp_path: Path) -> N
     assert json.loads((shipped / "strings.json").read_text(encoding="utf-8")) == {"config": {"title": "Loxone"}}
 
 
-def test_check_flags_stale_shipped_translations(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_check_flags_stale_shipped_translations(tmp_path: Path, capfd: pytest.CaptureFixture[str]) -> None:
     """WP-P.19b (review M-4): an edited shipped translations/en.json fails --check.
 
     The shipped files are build_custom's output, invisible to a
     fragments-only check; --check therefore delegates to
     `build_custom.py --check` on a full checkout, and a plain build heals it.
+    The drift line is printed by that child process, so ``capfd`` (file
+    descriptors, not ``sys.stdout``) captures it, and the capture is
+    cleared after the setup build so its ``wrote …`` lines cannot satisfy
+    the assertion (WP-P.19c, review P.19b minor 5).
     """
     root = _full_mini_repo(tmp_path)
     assert builder.main(["--root", str(root)]) == 0
     shipped_en = root / "custom_components" / "loxone_miniserver" / "translations" / "en.json"
     shipped_en.write_text(shipped_en.read_text(encoding="utf-8") + " \n", encoding="utf-8")
+    capfd.readouterr()
     assert builder.main(["--check", "--root", str(root)]) == 1
-    assert "translations/en.json" in capsys.readouterr().out
+    stale_line = "custom_components/loxone_miniserver: stale: translations/en.json"
+    assert stale_line in capfd.readouterr().out.splitlines()
     assert builder.main(["--root", str(root)]) == 0
     assert builder.main(["--check", "--root", str(root)]) == 0
