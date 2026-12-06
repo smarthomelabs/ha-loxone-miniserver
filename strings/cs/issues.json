@@ -45,7 +45,7 @@
         "step": {
           "confirm": {
             "title": "Převzít nový Miniserver",
-            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Zadejte heslo uživatele {username} na tomto zařízení: Home Assistant jej ověří dříve, než se cokoli změní, a poté přenese identitu položky na nové sériové číslo — ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
+            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Do tohoto formuláře zadejte heslo k účtu {username} nového Miniserveru. Home Assistant heslo ověří, než provede jakékoli změny. Poté přenese identitu položky na nové sériové číslo. ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
             "data": {
               "password": "Heslo"
             },
@@ -55,12 +55,12 @@
           }
         },
         "error": {
-          "cannot_connect": "Na adrese položky není dosažitelný žádný Miniserver. Zkontrolujte zařízení a adresu; nic se nezměnilo.",
+          "cannot_connect": "Na adrese této položky se nepodařilo připojit k žádnému Miniserveru. Zkontrolujte zařízení a adresu. Nic se nezměnilo.",
           "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Configu.",
           "invalid_auth": "Nový Miniserver toto uživatelské jméno a heslo odmítl; nic se nezměnilo.",
           "unknown": "Neočekávaná chyba. Podrobnosti najdete v protokolu Home Assistantu.",
           "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
-          "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
+          "user_disabled": "Tento uživatelský účet na Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Configu a zkuste to znovu."
         }
       }
     }

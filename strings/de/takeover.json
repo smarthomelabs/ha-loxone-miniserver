@@ -20,6 +20,7 @@
     "takeover_review_kind_template": "Vorlagen, die Fakten der alten Integration lesen",
     "takeover_review_kind_yaml_sensor": "In configuration.yaml für die alte Integration konfigurierte Entitäten",
     "takeover_review_more": "und {count} weitere",
+    "takeover_review_none": "keine",
     "takeover_review_services_loxone_disable_sun_automation": "verwende loxone_miniserver.disable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
     "takeover_review_services_loxone_enable_sun_automation": "verwende loxone_miniserver.enable_sun_automation oder die Sonnenautomatik-Auswahl-Entität",
     "takeover_review_services_loxone_event_secured_websocket_command": "ersetze durch loxone_miniserver.send_secured_command; der Code wird nie protokolliert",

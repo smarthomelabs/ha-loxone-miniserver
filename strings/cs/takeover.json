@@ -20,6 +20,7 @@
     "takeover_review_kind_template": "Šablony čtoucí skutečnosti staré integrace",
     "takeover_review_kind_yaml_sensor": "Entity nastavené v configuration.yaml pro starou integraci",
     "takeover_review_more": "a {count} dalších",
+    "takeover_review_none": "žádné",
     "takeover_review_services_loxone_disable_sun_automation": "použijte loxone_miniserver.disable_sun_automation, nebo entitu výběru sluneční automatiky",
     "takeover_review_services_loxone_enable_sun_automation": "použijte loxone_miniserver.enable_sun_automation, nebo entitu výběru sluneční automatiky",
     "takeover_review_services_loxone_event_secured_websocket_command": "nahraďte za loxone_miniserver.send_secured_command; kód se nikdy neloguje",

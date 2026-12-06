@@ -26,6 +26,7 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_GROUPS,
+    TAKEOVER_KEY_DROPPED_OPTIONS,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
@@ -1193,6 +1194,62 @@ async def test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_an_empty_review_list_reads_none_in_the_owners_language_also_from_an_old_record(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every empty review list shows ``common.takeover_review_none`` in the owner's language.
+
+    New takeover records store an empty dropped-options text (language-
+    independent); a record from an earlier release holds the English literal
+    ``"none"``. Both render as the Dutch "geen" here, and the old record is
+    read, never rewritten.
+    """
+    monkeypatch.setattr(hass.config, "language", "nl")
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
+    await _load(hass, entry)
+
+    record = entry.data[TAKEOVER_DATA_KEY]
+    assert record[TAKEOVER_KEY_DROPPED_OPTIONS] == ""  # v5 stores no dropped key: nothing language-bound is stored
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    fresh = ir.async_get(hass).issues[key]
+    placeholders = fresh.translation_placeholders or {}
+    for name in ("findings", "dropped_options", "dropped_groups", "not_moved"):
+        assert placeholders[name] == "geen", name  # as the scanner rebuilt it after adoption
+    # the C.3 writer itself (adopt.py), before the scanner owns the issue
+    await adopt._async_create_review_issue(  # noqa: SLF001 - the writer the scanner overwrites at once
+        hass,
+        cast("LoxoneConfigEntry", entry),
+        findings="-",
+        dropped_options=record[TAKEOVER_KEY_DROPPED_OPTIONS],
+        dropped_groups="-",
+        not_continued=(),
+    )
+    written = ir.async_get(hass).issues[key].translation_placeholders or {}
+    for name in ("dropped_options", "not_continued", "not_moved"):
+        assert written[name] == "geen", name
+
+    # An earlier release stored the English literal; then the legacy entry
+    # goes (takeover_finish) and a restart drops the issue's placeholders.
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, TAKEOVER_DATA_KEY: {**record, TAKEOVER_KEY_DROPPED_OPTIONS: "none"}}
+    )
+    await hass.config_entries.async_remove("legacy-v5")
+    ir.async_get(hass).issues[key] = dataclasses.replace(fresh, active=False, translation_placeholders=None)
+    async_schedule_review(hass, cast("LoxoneConfigEntry", entry))
+    await hass.async_block_till_done()
+
+    rebuilt = ir.async_get(hass).issues[key].translation_placeholders or {}
+    for name in ("findings", "dropped_options", "dropped_groups", "not_moved"):
+        assert rebuilt[name] == "geen", name  # the scanner writer, reading the old record
+    assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_DROPPED_OPTIONS] == "none"  # user data left as it was
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
 async def test_the_confirm_dry_run_counts_only_automation_and_script_references(
     boot: Callable[[dict[str, Any]], Awaitable[None]],
     hass: HomeAssistant,
@@ -1390,9 +1447,12 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
 #: review-round-1 M2 put the four lists and the two promises into the body,
 #: and again after review-round-2 item 1 moved the old opening paragraph
 #: back: each re-capture proves nothing *else* about the surface moved.
+#: Re-captured for de after T.2b translated the empty-list word: with its
+#: three "keine" placeholders mapped back to "none" the render hashes to the
+#: previous digest ``999923e8…658b92`` exactly.
 REVIEW_RENDER_SHA256 = {
     "en": "0df2eb1e62dcddb019e11d888d2be9fcb7bbe80a8c9b1172d3cc949fb5dc5353",
-    "de": "999923e8cda1368f3130a3a90f7f0a51a1d6d92ed2c673e8cc71518d99658b92",
+    "de": "e3ed5a92fc0f183b1ac0d3f95e4e2150d1c9fa91e8d9f9d7b8847471cbcf6fbf",
 }
 #: The ``kind`` header and ``advice`` line the render must contain: two of
 #: the moved report texts, verbatim per language.

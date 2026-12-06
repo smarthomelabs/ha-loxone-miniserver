@@ -36,7 +36,7 @@
       }
     },
     "miniserver_replaced": {
-      "title": "Ein anderer Miniserver hat geantwortet als der, zu dem dieser Eintrag gehört ({entry_id})",
+      "title": "Der Miniserver, der geantwortet hat, gehört nicht zu diesem Eintrag ({entry_id})",
       "fix_flow": {
         "abort": {
           "already_configured": "Die Seriennummer {new_serial} gehört zu einem anderen konfigurierten Eintrag. Entferne diesen Eintrag zuerst oder konfiguriere ihn neu; hier wurde nichts geändert.",
@@ -45,7 +45,7 @@
         "step": {
           "confirm": {
             "title": "Neuen Miniserver übernehmen",
-            "description": "Der Miniserver, der unter der Adresse dieses Eintrags antwortet, meldet die Seriennummer {new_serial} statt {old_serial}. Gib das Passwort des Benutzers {username} auf diesem Gerät ein: Home Assistant prüft es, bevor sich etwas ändert, und überträgt dann die Identität des Eintrags auf die neue Seriennummer — Entitäts-IDs, Verlauf, Bereiche und Werteverknüpfungen bleiben erhalten.",
+            "description": "Der Miniserver, der unter der Adresse dieses Eintrags antwortet, meldet die Seriennummer {new_serial} statt {old_serial}. Gib in diesem Formular das Passwort ein, das zum Benutzerkonto {username} auf dem neuen Miniserver gehört. Home Assistant prüft das Passwort, bevor sich etwas ändert. Danach überträgt Home Assistant die Identität des Eintrags auf die neue Seriennummer. Entitäts-IDs, Verlauf, Bereiche und Werteverknüpfungen bleiben erhalten.",
             "data": {
               "password": "Passwort"
             },

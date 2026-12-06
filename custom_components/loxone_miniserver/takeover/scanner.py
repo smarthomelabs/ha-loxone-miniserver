@@ -65,7 +65,7 @@ from . import (
     DROPPED_OPTION_KEYS,
     GATE_CLOSED_PHASES,
     ISSUE_KEY_REVIEW,
-    NONE_TEXT,
+    LEGACY_NONE_TEXT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_GROUPS,
@@ -439,7 +439,7 @@ async def async_render_dropped_groups(hass: HomeAssistant, entry: LoxoneConfigEn
     """
     scan = await async_scan(hass)
     translations = await _async_report_texts(hass)
-    return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or NONE_TEXT
+    return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or _none(translations)
 
 
 async def async_count_findings(hass: HomeAssistant) -> int:
@@ -907,7 +907,7 @@ async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     """
     scan = await async_scan(hass)
     translations = await _async_report_texts(hass)
-    return _render_findings(_open_findings(scan, entry), translations) or NONE_TEXT
+    return _render_findings(_open_findings(scan, entry), translations) or _none(translations)
 
 
 def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Finding]:
@@ -1035,11 +1035,11 @@ async def _async_apply_review(
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_KEY_REVIEW,
         translation_placeholders={
-            "findings": _render_findings(open_items, translations) or NONE_TEXT,
-            "dropped_options": _dropped_options(hass, entry),
-            "dropped_groups": ", ".join(dropped_groups) or NONE_TEXT,
-            "not_continued": ", ".join(not_continued) or NONE_TEXT,
-            "not_moved": ", ".join(not_moved) or NONE_TEXT,
+            "findings": _render_findings(open_items, translations) or _none(translations),
+            "dropped_options": _dropped_options(hass, entry) or _none(translations),
+            "dropped_groups": ", ".join(dropped_groups) or _none(translations),
+            "not_continued": ", ".join(not_continued) or _none(translations),
+            "not_moved": ", ".join(not_moved) or _none(translations),
         },
         data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
     )
@@ -1061,14 +1061,19 @@ def _dropped_options(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
     own placeholders cannot be trusted, because core restores this
     non-persistent issue after a restart with ``translation_placeholders=None``
     (the same trap WP-B.7 review r4, finding A hit).
+
+    An empty list returns ``""``; the caller renders the translated "none".
+    A record from an earlier release may hold the English literal
+    :data:`LEGACY_NONE_TEXT` for that empty list: it is read as empty, so it
+    is shown in the owner's language too, and the record is left as it is.
     """
     record = _takeover_record(entry) or {}
     legacy_id = record.get(TAKEOVER_KEY_LEGACY_ENTRY_ID)
     legacy = hass.config_entries.async_get_entry(legacy_id) if isinstance(legacy_id, str) else None
     if legacy is not None:
-        return ", ".join(key for key in DROPPED_OPTION_KEYS if key in legacy.options) or NONE_TEXT
+        return ", ".join(key for key in DROPPED_OPTION_KEYS if key in legacy.options)
     stored = record.get(TAKEOVER_KEY_DROPPED_OPTIONS)
-    return stored if isinstance(stored, str) and stored else NONE_TEXT
+    return stored if isinstance(stored, str) and stored != LEGACY_NONE_TEXT else ""
 
 
 def _render_findings(findings: list[Finding], translations: Mapping[str, str]) -> str:
@@ -1119,6 +1124,21 @@ def _source_file(finding: Finding) -> str:
     if finding.kind is FindingKind.GROUP:
         return "Home Assistant groups"  # live group states: no registry, no file (review M6)
     return "entity registry"
+
+
+async def async_render_none(hass: HomeAssistant) -> str:
+    """Return the translated text the review shows for an empty list (``common.takeover_review_none``).
+
+    For the C.3 writers in :mod:`.adopt`, which fill the review before the
+    scanner owns it: every empty placeholder reads the same word in the
+    owner's language.
+    """
+    return _none(await _async_report_texts(hass))
+
+
+def _none(translations: Mapping[str, str]) -> str:
+    """Return the translated "none"; the English key is the safety net, as for every report text."""
+    return _t(translations, "none")
 
 
 def _t(translations: Mapping[str, str], key: str) -> str:

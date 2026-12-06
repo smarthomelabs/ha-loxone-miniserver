@@ -20,6 +20,7 @@
     "takeover_review_kind_template": "Šablony čtoucí skutečnosti staré integrace",
     "takeover_review_kind_yaml_sensor": "Entity nastavené v configuration.yaml pro starou integraci",
     "takeover_review_more": "a {count} dalších",
+    "takeover_review_none": "žádné",
     "takeover_review_services_loxone_disable_sun_automation": "použijte loxone_miniserver.disable_sun_automation, nebo entitu výběru sluneční automatiky",
     "takeover_review_services_loxone_enable_sun_automation": "použijte loxone_miniserver.enable_sun_automation, nebo entitu výběru sluneční automatiky",
     "takeover_review_services_loxone_event_secured_websocket_command": "nahraďte za loxone_miniserver.send_secured_command; kód se nikdy neloguje",
@@ -39,7 +40,7 @@
       "not_loxone_miniserver": "Nalezené zařízení Loxone není Miniserver.",
       "smartmacherei_not_supported": "Tato konfigurace Loxone pochází z distribuce smartmacherei, která seskupuje entity podle hardwaru místo podle prvků. Její převzetí zatím není podporováno. Nastavte Miniserver raději jako novou položku Loxone Miniserver; převzetí pro tuto distribuci může přijít v pozdější verzi.",
       "takeover_merged": "Převzetí bylo zaznamenáno na položce Loxone Miniserver, která tento Miniserver již vlastní, a Home Assistant byl požádán o znovu načtení této položky; stará konfigurace byla zakázána, ne odstraněna. Nebyla vytvořena druhá položka.",
-      "unique_id_mismatch": "Na této adrese odpověděl jiný Miniserver: není to ten, ke kterému patří tato položka. Pokud je starý Miniserver stále v provozu, opravte adresu. Pokud jste hardware vyměnili, ponechte tuto položku: nabídne opravu pro vyměněný Miniserver, která ji přesune na nové zařízení.",
+      "unique_id_mismatch": "Na této adrese odpověděl jiný Miniserver než ten, ke kterému patří tato položka. Pokud je starý Miniserver stále v provozu, opravte adresu. Pokud jste hardware vyměnili, ponechte tuto položku. U položky se zobrazí oprava. Pomocí této opravy převedete položku na nové zařízení.",
       "unknown_variant_not_supported": "Tuto konfiguraci Loxone zapsala verze nebo distribuce, kterou toto převzetí nezná. Nic se nepřevzalo a nic se nezměnilo. Nastavte Miniserver raději jako novou položku Loxone Miniserver; podpora tohoto tvaru může přijít v pozdější verzi."
     },
     "error": {
@@ -51,7 +52,7 @@
       "password_required": "Změnili jste adresu, zadejte heslo znovu: heslo uložené ve staré konfiguraci se nikdy neposílá na vámi zadanou adresu.",
       "unknown": "Neočekávaná chyba. Podrobnosti najdete v protokolu Home Assistantu.",
       "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
-      "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
+      "user_disabled": "Tento uživatelský účet na Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Configu a zkuste to znovu."
     },
     "flow_title": "Miniserver {serial} ({host})",
     "step": {
@@ -90,7 +91,7 @@
           "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
-        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž: pokud odpoví jiný Miniserver, průvodce se ukončí a nic se nezmění. Vyměněný Miniserver místo toho převezmete přes opravu, kterou k tomu tato položka nabízí.",
+        "description": "Změňte adresu nebo šifrování připojení. Na nové adrese musí odpovědět stejný Miniserver jako dosud. Pokud odpoví jiný Miniserver, průvodce se ukončí a nic se nezmění. Pokud jste Miniserver vyměnili, převezměte nový Miniserver pomocí opravy u této položky.",
         "title": "Změnit připojení k Miniserveru"
       },
       "setup": {
@@ -935,7 +936,7 @@
       "message": "Místní regulátor zatím neoznámil, která z jeho teplot je aktivní, takže není známo, kterou změnit. Nic se neposlalo."
     },
     "miniserver_replaced": {
-      "message": "Na adrese této položky odpověděl jiný Miniserver. Pomocí opravy pro vyměněný Miniserver, kterou tato položka nabízí, ji přesuňte na nové zařízení."
+      "message": "Na adrese této položky odpověděl jiný Miniserver. U položky je k dispozici oprava po výměně Miniserveru. Pomocí této opravy převeďte položku na nové zařízení."
     },
     "mode_not_supported": {
       "message": "Toto zařízení nelze nastavit na „{mode}“. Nic se neposlalo."
@@ -1039,12 +1040,12 @@
           "entry_not_found": "Tato položka již neexistuje, není tedy co převést."
         },
         "error": {
-          "cannot_connect": "Na adrese položky není dosažitelný žádný Miniserver. Zkontrolujte zařízení a adresu; nic se nezměnilo.",
+          "cannot_connect": "Na adrese této položky se nepodařilo připojit k žádnému Miniserveru. Zkontrolujte zařízení a adresu. Nic se nezměnilo.",
           "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Configu.",
           "invalid_auth": "Nový Miniserver toto uživatelské jméno a heslo odmítl; nic se nezměnilo.",
           "unknown": "Neočekávaná chyba. Podrobnosti najdete v protokolu Home Assistantu.",
           "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
-          "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
+          "user_disabled": "Tento uživatelský účet na Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Configu a zkuste to znovu."
         },
         "step": {
           "confirm": {
@@ -1054,7 +1055,7 @@
             "data_description": {
               "password": "Nejprve se ověří: nic se nezmění, dokud jej Miniserver nepřijme."
             },
-            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Zadejte heslo uživatele {username} na tomto zařízení: Home Assistant jej ověří dříve, než se cokoli změní, a poté přenese identitu položky na nové sériové číslo — ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
+            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Do tohoto formuláře zadejte heslo k účtu {username} nového Miniserveru. Home Assistant heslo ověří, než provede jakékoli změny. Poté přenese identitu položky na nové sériové číslo. ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
             "title": "Převzít nový Miniserver"
           }
         }
@@ -1272,7 +1273,7 @@
           "name": "Miniserver"
         },
         "device": {
-          "description": "Zastaralý zápis ponechaný během období zastarání; staré legacy pole device pojmenovávalo entitu staré integrace, takže zde je přijato ID entity. Jeho použití vyvolá oznámení opravy odkazující na entity_id.",
+          "description": "Tento zastaralý název je k dispozici po dobu postupného ukončování podpory. Pole `device` odkazovalo na entitu staré integrace. Proto zde můžete zadat ID entity. Při použití tohoto pole se zobrazí oprava s odkazem na `entity_id`.",
           "name": "Zařízení (zastaralé pole)"
         },
         "device_id": {
@@ -1306,7 +1307,7 @@
           "name": "Miniserver"
         },
         "device": {
-          "description": "Zastaralý zápis ponechaný během období zastarání; staré legacy pole device pojmenovávalo entitu staré integrace, takže zde je přijato ID entity. Jeho použití vyvolá oznámení opravy odkazující na entity_id.",
+          "description": "Tento zastaralý název je k dispozici po dobu postupného ukončování podpory. Pole `device` odkazovalo na entitu staré integrace. Proto zde můžete zadat ID entity. Při použití tohoto pole se zobrazí oprava s odkazem na `entity_id`.",
           "name": "Zařízení (zastaralé pole)"
         },
         "device_id": {

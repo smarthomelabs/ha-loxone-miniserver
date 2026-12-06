@@ -30,15 +30,15 @@
   },
   "services": {
     "disable_sun_automation": {
-      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een ruimte, een apparaat of 'all' meekwamen.",
       "name": "Zonautomatisering uitschakelen"
     },
     "enable_sun_automation": {
-      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een ruimte, een apparaat of 'all' meekwamen.",
       "name": "Zonautomatisering inschakelen"
     },
     "quick_shade": {
-      "description": "Beweegt de jaloezie één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
+      "description": "Beweegt de jaloezie één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een ruimte, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
       "name": "Snelschaduw"
     },
     "send_command": {
@@ -49,7 +49,7 @@
           "name": "Miniserver"
         },
         "device": {
-          "description": "Verouderde spelling, behouden tijdens de deprecatieperiode; het oude legacy-veld device noemde een entiteit van de oude integratie, dus een entiteit-id wordt hier geaccepteerd. Het gebruik ervan roept een reparatie op die naar entity_id verwijst.",
+          "description": "Deze verouderde veldnaam blijft beschikbaar tijdens de uitfaseringsperiode. Het veld `device` verwees naar een entiteit van de oude integratie. Daarom kun je hier een entiteit-id opgeven. Gebruik van dit veld leidt tot een reparatiemelding die naar `entity_id` verwijst.",
           "name": "Apparaat (verouderd veld)"
         },
         "device_id": {
@@ -83,7 +83,7 @@
           "name": "Miniserver"
         },
         "device": {
-          "description": "Verouderde spelling, behouden tijdens de deprecatieperiode; het oude legacy-veld device noemde een entiteit van de oude integratie, dus een entiteit-id wordt hier geaccepteerd. Het gebruik ervan roept een reparatie op die naar entity_id verwijst.",
+          "description": "Deze verouderde veldnaam blijft beschikbaar tijdens de uitfaseringsperiode. Het veld `device` verwees naar een entiteit van de oude integratie. Daarom kun je hier een entiteit-id opgeven. Gebruik van dit veld leidt tot een reparatiemelding die naar `entity_id` verwijst.",
           "name": "Apparaat (verouderd veld)"
         },
         "device_id": {

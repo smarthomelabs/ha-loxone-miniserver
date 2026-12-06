@@ -4,7 +4,7 @@
       "already_configured": "Dieser Miniserver ist bereits konfiguriert.",
       "no_serial": "Das Gerät hat keine Seriennummer gemeldet, es kann daher nicht als Miniserver hinzugefügt werden.",
       "not_loxone_miniserver": "Das gefundene Loxone-Gerät ist kein Miniserver.",
-      "unique_id_mismatch": "Unter dieser Adresse hat ein anderer Miniserver geantwortet: nicht der, zu dem dieser Eintrag gehört. Korrigiere die Adresse, wenn der alte Miniserver noch in Betrieb ist. Hast du die Hardware ausgetauscht, behalte diesen Eintrag: Er bietet eine Reparatur für einen ausgetauschten Miniserver an, die ihn auf das neue Gerät umstellt."
+      "unique_id_mismatch": "Der Miniserver, der unter dieser Adresse geantwortet hat, gehört nicht zu diesem Eintrag. Korrigiere die Adresse, wenn der alte Miniserver noch in Betrieb ist. Wenn du die Hardware ausgetauscht hast, behalte diesen Eintrag. Für diesen Eintrag wird eine Reparatur angeboten. Damit stellst du den Eintrag auf das neue Gerät um."
     },
     "error": {
       "cannot_connect": "Es konnte keine Verbindung zum Miniserver hergestellt werden. Prüfe Host, Port und die HTTPS-Einstellung und ob der Miniserver läuft.",
@@ -52,7 +52,7 @@
           "ssl": "Verbindung über HTTPS und einen verschlüsselten WebSocket. Nur Miniserver Gen 2 und Compact bieten das; der Miniserver Gen 1 spricht einfaches HTTP und verschlüsselt nur die Anmeldung selbst.",
           "verify_ssl": "Das HTTPS-Zertifikat des Miniservers prüfen. Schalte dies nur aus, wenn der Miniserver ein Zertifikat verwendet, dem deine Home-Assistant-Instanz nicht vertraut."
         },
-        "description": "Ändere die Adresse oder die Verschlüsselung der Verbindung. Der Miniserver unter der neuen Adresse muss derselbe sein: Antwortet ein anderer Miniserver, bricht der Vorgang ab und nichts ändert sich. Einen ausgetauschten Miniserver übernimmst du stattdessen über die Reparatur, die dieser Eintrag dafür anbietet.",
+        "description": "Ändere die Adresse oder die Verschlüsselung der Verbindung. Unter der neuen Adresse muss derselbe Miniserver antworten. Antwortet ein anderer Miniserver, wird der Vorgang abgebrochen und es ändert sich nichts. Wenn du den Miniserver ausgetauscht hast, übernimm den neuen Miniserver über die Reparatur zu diesem Eintrag.",
         "title": "Miniserver-Verbindung ändern"
       },
       "setup": {

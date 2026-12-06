@@ -9,7 +9,7 @@
       "title": "Geen eventslot vrij op de Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Deze Miniserver wijst verbindingen af omdat zijn firmware onder het ondersteunde minimum van 10.2 ligt. Werk hem bij met Loxone Config en herlaad dit integratie-item.\n\nItem: `{entry_id}`",
+      "description": "Deze Miniserver wijst verbindingen af omdat zijn firmware onder het ondersteunde minimum van 10.2 ligt. Werk de firmware bij met Loxone Config en herlaad dit integratie-item.\n\nItem: `{entry_id}`",
       "title": "De Miniserver-firmware is te oud ({entry_id})"
     },
     "message_center_entry": {
@@ -36,7 +36,7 @@
       }
     },
     "miniserver_replaced": {
-      "title": "Er antwoordde een andere Miniserver dan die van dit item ({entry_id})",
+      "title": "De Miniserver die antwoordde, hoort niet bij dit item ({entry_id})",
       "fix_flow": {
         "abort": {
           "already_configured": "Serienummer {new_serial} hoort bij een ander geconfigureerd item. Verwijder dat item eerst of configureer het opnieuw; hier is niets gewijzigd.",
@@ -45,7 +45,7 @@
         "step": {
           "confirm": {
             "title": "Nieuwe Miniserver overnemen",
-            "description": "De Miniserver die op het adres van dit item antwoordt, meldt serienummer {new_serial} in plaats van {old_serial}. Voer het wachtwoord van gebruiker {username} op dat apparaat in: Home Assistant controleert het voordat er iets verandert en zet daarna de identiteit van het item over naar het nieuwe serienummer — entiteit-ids, geschiedenis, ruimtes en waardekoppelingen blijven behouden.",
+            "description": "De Miniserver die op het adres van dit item antwoordt, meldt serienummer {new_serial} in plaats van {old_serial}. Voer in dit formulier het wachtwoord in van het account {username} van de nieuwe Miniserver. Home Assistant controleert dit wachtwoord voordat er iets verandert. Daarna koppelt Home Assistant de identiteit van dit item aan het nieuwe serienummer. Entiteit-ids, geschiedenis, ruimtes en waardekoppelingen blijven behouden.",
             "data": {
               "password": "Wachtwoord"
             },
@@ -55,8 +55,8 @@
           }
         },
         "error": {
-          "cannot_connect": "Op het adres van het item is geen Miniserver bereikbaar. Controleer het apparaat en het adres; er is niets gewijzigd.",
-          "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk hem bij met Loxone Config.",
+          "cannot_connect": "Er kon geen verbinding worden gemaakt met een Miniserver op het adres van dit item. Controleer het apparaat en het adres. Er is niets gewijzigd.",
+          "firmware_unsupported": "De Miniserver draait firmware die ouder is dan {minimum_firmware}. Deze integratie ondersteunt die firmware niet. Werk de firmware eerst bij met Loxone Config.",
           "invalid_auth": "De nieuwe Miniserver weigerde die gebruikersnaam en dat wachtwoord; er is niets gewijzigd.",
           "unknown": "Onverwachte fout. Het Home Assistant-logboek bevat de details.",
           "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",

@@ -91,7 +91,6 @@ from . import (
     DROPPED_OPTION_KEYS,
     GATE_CLOSED_PHASES,
     ISSUE_KEY_REVIEW,
-    NONE_TEXT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
@@ -109,7 +108,7 @@ from . import (
     TAKEOVER_PHASE_ROLLBACK,
 )
 from .legacy import LEGACY_DOMAIN
-from .scanner import async_render_dropped_groups, async_render_findings, async_schedule_review
+from .scanner import async_render_dropped_groups, async_render_findings, async_render_none, async_schedule_review
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records
 
 if TYPE_CHECKING:
@@ -247,12 +246,13 @@ def _dropped_options(legacy: ConfigEntry | None) -> str:
 
     ``generate_groups`` names the affected group names as the scanner's job
     (C.5): the initial content lists the option itself, the group objects are
-    not in any registry (R8 §2.4).
+    not in any registry (R8 §2.4). An empty list is ``""``, also in the
+    stored record: the review renders the translated "none" at display time,
+    so the stored value stays language-independent.
     """
     if legacy is None:
-        return NONE_TEXT
-    dropped = [key for key in DROPPED_OPTION_KEYS if key in legacy.options]
-    return ", ".join(dropped) or NONE_TEXT
+        return ""
+    return ", ".join(key for key in DROPPED_OPTION_KEYS if key in legacy.options)
 
 
 def _dropped_groups_snapshot(hass: HomeAssistant) -> dict[str, list[str]]:
@@ -276,7 +276,7 @@ def _dropped_groups_snapshot(hass: HomeAssistant) -> dict[str, list[str]]:
     return snapshot
 
 
-def _create_review_issue(  # noqa: PLR0913 - the review's content fields travel together
+async def _async_create_review_issue(  # noqa: PLR0913 - the review's content fields travel together
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     *,
@@ -298,15 +298,16 @@ def _create_review_issue(  # noqa: PLR0913 - the review's content fields travel 
     collisions and the devices/entities that stayed behind - §4: never a
     silent event).
     """
+    none = await async_render_none(hass)
     _replace_review_issue(
         hass,
         entry,
         {
             "findings": findings,
-            "dropped_options": dropped_options,
+            "dropped_options": dropped_options or none,
             "dropped_groups": dropped_groups,
-            "not_continued": ", ".join(not_continued) or NONE_TEXT,
-            "not_moved": ", ".join(not_moved) or NONE_TEXT,
+            "not_continued": ", ".join(not_continued) or none,
+            "not_moved": ", ".join(not_moved) or none,
         },
     )
 
@@ -920,7 +921,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             TAKEOVER_KEY_DROPPED_GROUPS: _dropped_groups_snapshot(hass),
         },
     )
-    _create_review_issue(
+    await _async_create_review_issue(
         hass,
         entry,
         findings=await async_render_findings(hass, entry),
@@ -1097,7 +1098,7 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
     # From ``done`` on C.5's scanner owns the issue and replaces this shape.
     if (DOMAIN, review_id) in ir.async_get(hass).issues or result.not_continued:
         legacy = hass.config_entries.async_get_entry(old_id)
-        _create_review_issue(
+        await _async_create_review_issue(
             hass,
             entry,
             findings=await async_render_findings(hass, entry),

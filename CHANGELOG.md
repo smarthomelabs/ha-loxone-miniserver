@@ -80,6 +80,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   reconfigure description in those languages points to the repair the entry
   offers.
 
+- The takeover review now shows an empty list as "none" in your language
+  (Dutch "geen", German "keine", Czech "žádné") instead of the English word,
+  also for a takeover done with an earlier release. The Dutch texts now call a
+  Home Assistant area a "ruimte" throughout, and the replaced-Miniserver
+  texts say plainly that you enter the password of the account on the new
+  Miniserver.
+
 - The *Miniserver replaced* repair form now shows a readable text for every
   error it can raise (a blocked or disabled user and too old firmware
   included), and its "already configured" message names the serial; the
