@@ -120,34 +120,6 @@ async def test_every_form_field_is_translated(hass: HomeAssistant, loxone_harnes
     assert checks.check_flow_fields_translated({"config": config, "options": options}, en) == []
 
 
-async def test_reconfigure_hands_a_new_serial_to_the_replaced_seam(
-    hass: HomeAssistant,
-    loxone_harness: MiniserverHarness,
-) -> None:
-    """``_async_reconfigure_serial_changed`` (WP-C.4) may take over when another serial answers."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id="504F94000002",
-        data={**user_input(loxone_harness)},
-    )
-    entry.add_to_hass(hass)
-
-    async def replaced(flow: LoxoneConfigFlow, *_: Any) -> Any:
-        return flow.async_abort(reason="miniserver_replaced")
-
-    with patch.object(LoxoneConfigFlow, "_async_reconfigure_serial_changed", replaced):
-        result = dict(await entry.start_reconfigure_flow(hass))
-        result = await submit(
-            hass,
-            result["flow_id"],
-            {CONF_HOST: address(loxone_harness).host, CONF_PORT: address(loxone_harness).port, "ssl": False},
-        )
-
-    assert result["reason"] == "miniserver_replaced"
-    assert entry.unique_id == "504F94000002"
-    assert loxone_harness.fake.issued_tokens == ()  # the seam runs before any login
-
-
 @pytest.mark.parametrize(
     ("left", "right", "same"),
     [

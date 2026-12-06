@@ -37,10 +37,9 @@
       "legacy_entry_missing": "Es gibt keine alte Loxone-Konfiguration zur Übernahme: Sie wurde entfernt, während dieser Dialog offen war, oder die Anfrage hat keine gespeicherte benannt. Es wurde nichts geändert.",
       "no_serial": "Das Gerät hat keine Seriennummer gemeldet, es kann daher nicht als Miniserver hinzugefügt werden.",
       "not_loxone_miniserver": "Das gefundene Loxone-Gerät ist kein Miniserver.",
-      "replaced": "Der neue Miniserver wurde eingerichtet und der Eintrag für den alten wurde entfernt.",
       "smartmacherei_not_supported": "Diese Loxone-Konfiguration stammt aus der smartmacherei-Distribution, deren Entitäten nach Hardware statt nach Steuerung gruppiert sind. Eine Übernahme wird noch nicht unterstützt. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; eine Übernahme für diese Distribution kann in einer späteren Version kommen.",
       "takeover_merged": "Die Übernahme wurde auf dem Loxone-Miniserver-Eintrag vermerkt, dem dieser Miniserver bereits gehört, und Home Assistant wurde gebeten, diesen Eintrag neu zu laden; die alte Konfiguration wurde deaktiviert, nicht entfernt. Es wurde kein zweiter Eintrag angelegt.",
-      "unique_id_mismatch": "Ein anderer Miniserver hat geantwortet. Verwende die Adresse des Miniservers, zu dem dieser Eintrag gehört.",
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device.",
       "unknown_variant_not_supported": "Diese Loxone-Konfiguration wurde von einer Version oder Distribution geschrieben, die diese Übernahme nicht kennt. Es wurde nichts übernommen und nichts geändert. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; Unterstützung für diese Form kann in einer späteren Version kommen."
     },
     "error": {
@@ -93,10 +92,6 @@
         },
         "description": "Adresse oder Verschlüsselung der Verbindung ändern. Der Miniserver unter der neuen Adresse muss derselbe sein. Antwortet ein anderer Miniserver, wirst du gefragt, bevor sich etwas ändert.",
         "title": "Miniserver-Verbindung ändern"
-      },
-      "replaced_confirm": {
-        "description": "Unter der neuen Adresse hat ein anderer Miniserver geantwortet: {new_serial} statt {old_serial}. Wenn du die Hardware ersetzt hast, entfernt Home Assistant den Eintrag für „{title}“ und richtet den neuen Miniserver als neuen Eintrag ein. Steuerungen desselben Loxone-Projekts kommen unter denselben Entitäts-IDs zurück, ihre Historie läuft weiter; Steuerungen, die der neue Miniserver nicht meldet, fallen mit dem alten Eintrag weg – ihre Historie bleibt in deinem Recorder. Deine Werteverknüpfungen werden auf den neuen Eintrag übernommen: Eine Verknüpfung, deren virtueller Eingang der neue Miniserver nicht meldet, sendet nichts und bleibt beim Eintrag, damit du sie auf einen anderen Eingang richten kannst. Wenn du abbrichst, bleibt der Eintrag, wie er ist; dann korrigierst du stattdessen die Adresse.",
-        "title": "Miniserver ersetzt?"
       },
       "setup": {
         "data": {
@@ -939,6 +934,9 @@
     "legacy_target_index_unknown": {
       "message": "Der Raumcontroller hat noch nicht gemeldet, welche seiner Temperaturen aktiv ist, daher ist unklar, welche geändert werden soll. Es wurde nichts gesendet."
     },
+    "miniserver_replaced": {
+      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+    },
     "mode_not_supported": {
       "message": "Dieses Gerät kann nicht auf „{mode}“ gesetzt werden. Es wurde nichts gesendet."
     },
@@ -1033,6 +1031,32 @@
     "message_center_entry": {
       "description": "Der Miniserver meldet einen offenen Message-Center-Eintrag der Schweregrade Fehler oder kritisch:\n\n`{message_uuid}`\n\nBehebe ihn im Message Center von Loxone Config oder der Loxone App — der zugehörige Sensor zeigt die Zählstände, und diese Meldung verschwindet, wenn der Eintrag nicht mehr als offen erscheint.\n\nEintrag: `{entry_id}`",
       "title": "Message-Center-Eintrag auf dem Miniserver ({entry_id})"
+    },
+    "miniserver_replaced": {
+      "fix_flow": {
+        "abort": {
+          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+        },
+        "step": {
+          "confirm": {
+            "data": {
+              "password": "Password"
+            },
+            "data_description": {
+              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+            },
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "error": {
+              "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+              "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+              "unknown": "Unexpected error. The Home Assistant log has the details."
+            },
+            "title": "Adopt the new Miniserver"
+          }
+        }
+      },
+      "title": "A different Miniserver answered than this entry belongs to ({entry_id})"
     },
     "sys_info_refused": {
       "description": "Der Miniserver verweigert die Abfrage der Systeminformationen (`/jdev/sys/info`) für das App-Token des Benutzers dieses Eintrags — die Rechte dieses Benutzers decken das nicht ab. Derselbe Benutzer liest sie mit Passwort: Das ist eine Rechte-Ablehnung, eine erneute Anmeldung ändert nichts. Die Gesundheitssensoren auf Basis dieser Abfrage bleiben nicht verfügbar; die Integration fragt erst nach einer neuen Verbindung wieder nach.\n\nAlles andere funktioniert weiter: Entitäten, Aktionen, das Message Center, Firmware-Informationen und Diagnosen.\n\n1. Gib in Loxone Config dem Benutzer, mit dem sich Home Assistant anmeldet, das Recht, die Systeminformationen zu lesen, oder lege einen Benutzer mit diesem Recht an und melde dich damit neu an.\n2. Lade diesen Integrations-Eintrag neu.\n\nDie Meldung verschwindet und die Sensoren sind wieder verfügbar, sobald eine Abfrage gelingt.\n\nEintrag: `{entry_id}`",

@@ -340,14 +340,16 @@ PROBE_ONLY_SERIAL = "504F940000FF"
 
 async def test_hub_serial_comes_from_the_probe_not_from_msinfo(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
     """The probe's ``snr`` is the identity; ``msInfo.serialNr`` never is (``foundation.md`` §1.2).
 
     The fake keeps ``msInfo.serialNr`` equal to its ``serial``, so the probe
-    route answers a different ``snr`` here through ``fake.add_handler``.
+    route answers a different ``snr`` here through ``fake.add_handler``. The
+    entry already belongs to that probe serial: a probe that disagrees with the
+    entry is a hardware swap (D-3), not a spelling of the same box.
     Non-vacuity: keying the hub on ``structure.ms_info.serial_nr`` fails this test.
     """
     config = loxone_harness.fake.config
@@ -359,10 +361,14 @@ async def test_hub_serial_comes_from_the_probe_not_from_msinfo(
         )
 
     loxone_harness.fake.add_handler("jdev/cfg/apiKey", api_key)
+    base = loxone_entry_factory(loxone_harness)
+    entry = MockConfigEntry(
+        domain=DOMAIN, entry_id="probe-only", title="Test Miniserver", unique_id=PROBE_ONLY_SERIAL, data=dict(base.data)
+    )
 
-    await setup_integration(hass, mock_config_entry)
+    await setup_integration(hass, entry)
 
-    runtime = mock_config_entry.runtime_data
+    runtime = entry.runtime_data
     assert runtime.structure.ms_info.serial_nr == config.serial  # the structure still says 504F94000001
     assert runtime.serial == PROBE_ONLY_SERIAL
     hub = dr.async_get(hass).async_get(runtime.hub_device_id)

@@ -20,6 +20,9 @@
     },
     "user_disabled": {
       "message": "Uživatel Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Configu a zadejte přihlašovací údaje znovu."
+    },
+    "miniserver_replaced": {
+      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
     }
   }
 }

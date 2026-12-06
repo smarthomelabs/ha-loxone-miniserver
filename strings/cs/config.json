@@ -4,7 +4,7 @@
       "already_configured": "Tento Miniserver je již nastaven.",
       "no_serial": "Zařízení neoznámilo sériové číslo, nelze jej tedy přidat jako Miniserver.",
       "not_loxone_miniserver": "Nalezené zařízení Loxone není Miniserver.",
-      "unique_id_mismatch": "Odpověděl jiný Miniserver. Použijte adresu Miniserveru, ke kterému tato položka patří."
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device."
     },
     "error": {
       "cannot_connect": "Nelze se připojit k Miniserveru. Zkontrolujte hostitele, port a nastavení HTTPS a zda Miniserver běží.",

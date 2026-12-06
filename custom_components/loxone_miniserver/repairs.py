@@ -143,6 +143,7 @@ async def async_create_fix_flow(
         # ``takeover_rollback_…``, WP-C.4) are registered: a repair can be
         # opened on a fresh Home Assistant before this integration's setup
         # has imported them. The import registers into ``FIX_FLOWS``.
+        from . import replaced as _replaced  # noqa: F401, PLC0415 - side effect: prefix registration
         from .takeover import repairs as _takeover_repairs  # noqa: F401, PLC0415 - side effect: prefix registration
 
         prefix = _match_prefix(issue_id)

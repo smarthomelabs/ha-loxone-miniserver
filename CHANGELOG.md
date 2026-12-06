@@ -17,6 +17,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   (`docs/style-guide.md`) fixes the mark's usage rules, the palette, the
   badge row and the writing voice; `README.md` shows the new header.
 
+- A replaced Miniserver is now repaired, not silently adopted: when a *different*
+  Miniserver answers at an entry's stored address, the entry fails to load with
+  one info log and a fixable `miniserver_replaced` card appears. The card's fix
+  asks for the new box's password, moves the hub device and every entity of the
+  entry onto the new serial in place (entity ids, history and statistics stay),
+  stores a fresh token and reloads; if another entry already claims the new
+  serial the fix aborts without logging in (owner decision D-2, audit M1).
+
 ### Changed
 
 - The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
@@ -37,6 +45,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The health pass now runs as one coordinator (`coordinator.py`); the refusal
   of the `/jdev/sys/info` read raises one repair issue and is logged once
   instead of every pass (audit M6).
+- Reconfigure only moves an entry to another address of the *same* Miniserver:
+  when another serial answers at the typed address the flow aborts
+  `unique_id_mismatch` before any login, and the replace path added in P.18
+  (a nested second flow that disabled the old entry and handed the new box to
+  the user flow) is gone; the hardware swap is the `miniserver_replaced`
+  repair's job (owner decision D-3, audit M1).
 - The user-facing documentation names no internal check or work-package ids
   any more; each limitation says in plain words which hardware evidence it
   waits for.

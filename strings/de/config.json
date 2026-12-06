@@ -4,7 +4,7 @@
       "already_configured": "Dieser Miniserver ist bereits konfiguriert.",
       "no_serial": "Das Gerät hat keine Seriennummer gemeldet, es kann daher nicht als Miniserver hinzugefügt werden.",
       "not_loxone_miniserver": "Das gefundene Loxone-Gerät ist kein Miniserver.",
-      "unique_id_mismatch": "Ein anderer Miniserver hat geantwortet. Verwende die Adresse des Miniservers, zu dem dieser Eintrag gehört."
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device."
     },
     "error": {
       "cannot_connect": "Es konnte keine Verbindung zum Miniserver hergestellt werden. Prüfe Host, Port und die HTTPS-Einstellung und ob der Miniserver läuft.",

@@ -31,9 +31,15 @@ from . import entry as entry_helpers
 from .const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from .entry import _async_run_session, _auth_failure_key, _build_session, _SessionEvents
-from .exceptions import CannotConnectError, FirmwareUnsupportedError, UnknownEntryVersionError
+from .exceptions import (
+    CannotConnectError,
+    FirmwareUnsupportedError,
+    MiniserverReplacedError,
+    UnknownEntryVersionError,
+)
 from .platform_setup import async_remove_unplanned, plan_entry
 from .runtime import LoxoneRuntime, drop_auth_failure_ledger
+from .serial import same_serial
 from .services import async_setup_services
 from .stale import async_remove_config_entry_device as _remove_config_entry_device
 from .structure_cache import async_remove_structure_store
@@ -100,9 +106,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
     forwarded = False
     try:
         await session.connect()
-        await takeover.async_adopt_if_needed(hass, entry)
-        # connect() returned, so the pass's probe and structure are set.
+        # connect() returned, so the pass's probe is set. The identity check
+        # runs before anything else touches the device: a *different* Miniserver
+        # answering at the stored address is another device's data, and the
+        # entry's own registries are not this one's to fill (D-3, audit M1).
         probe = cast("ApiKeyInfo", session.probe)
+        if not same_serial(probe.serial, entry.unique_id):
+            issues.async_raise_miniserver_replaced(hass, entry, new_serial=probe.serial)
+            raise MiniserverReplacedError
+        await takeover.async_adopt_if_needed(hass, entry)
+        # connect() returned, so the pass's structure is set too.
         structure = cast("Structure", session.structure)
         hub = dr.async_get(hass).async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=hub_device_info(probe, structure, entry)

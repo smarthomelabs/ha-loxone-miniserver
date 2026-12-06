@@ -34,6 +34,32 @@
     "sys_info_refused": {
       "title": "The Miniserver refuses the system-information read for this user ({entry_id})",
       "description": "The Miniserver refuses the read of the system information (`/jdev/sys/info`) for the app token of this entry's user — the user's rights do not cover it. The same user reading with a password gets the information: this is a rights refusal, so re-authenticating changes nothing. The health sensors built on this read stay unavailable; the integration asks again only after a reconnect.\n\nNothing else is affected: entities, actions, the Message Center, firmware facts and diagnostics keep working.\n\n1. In Loxone Config, give the user Home Assistant signs in with the rights to read the system information, or create a user that has them and re-authenticate with that user.\n2. Reload this integration entry.\n\nThe repair disappears and the sensors become available again as soon as a read succeeds.\n\nEntry: `{entry_id}`"
+    },
+    "miniserver_replaced": {
+      "title": "A different Miniserver answered than this entry belongs to ({entry_id})",
+      "fix_flow": {
+        "abort": {
+          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+        },
+        "step": {
+          "confirm": {
+            "title": "Adopt the new Miniserver",
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "data": {
+              "password": "Password"
+            },
+            "data_description": {
+              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+            },
+            "error": {
+              "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+              "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+              "unknown": "Unexpected error. The Home Assistant log has the details."
+            }
+          }
+        }
+      }
     }
   }
 }
