@@ -125,14 +125,13 @@ async def test_known_serial_with_a_new_ip_updates_the_host(hass: HomeAssistant, 
 async def test_a_registered_miniserver_outside_the_prefix_is_followed_to_its_new_address(
     hass: HomeAssistant,
 ) -> None:
-    """D-2 (P.15): a ``registered_devices`` advertisement with a MAC outside ``504F94*`` updates the entry.
+    """D-2 (P.15), the flow half: a known serial outside ``504F94*`` reaching the flow updates the entry.
 
-    Home Assistant forwards such an advertisement because the hub device carries
-    ``connections={(CONNECTION_NETWORK_MAC, format_mac(serial))}`` (asserted in
-    ``tests/test_runtime.py::test_hub_device_fields``); the flow then treats it like
-    any known serial: the host moves, nothing else does and no second entry appears.
-    Here the serial itself is outside the prefix, which is exactly the case the
-    matcher alone would miss.
+    This test starts the flow by hand, so it proves only what the flow does once
+    core has forwarded the advertisement: the host moves, nothing else does and
+    no second entry appears. Whether core forwards it at all (the manifest's
+    ``registered_devices`` matcher plus the hub device's MAC connection) is
+    ``tests/config_flow/test_dhcp_matching.py`` (audit P.2 M-3).
     """
     foreign_serial = "ac87a8112233"
     entry = MockConfigEntry(
