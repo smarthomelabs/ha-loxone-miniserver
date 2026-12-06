@@ -123,3 +123,49 @@ None blocks this package. For the orchestrator or the owner:
   Options: (a) keep as is and fix the plan wording (recommended, no cost); (b) add `Pushbutton` to PR 1 as the button platform, which adds `button` to `ha_platforms` and a section, and grows PR 1.
 - **Q2 — Unsupported devices.** "Audioserver and Intercom as stand-alone devices" and "Loxone Cloud services" come from plan section 4, not from code. Options: (a) keep (recommended; reviewers ask what the domain scope is); (b) drop the two bullets and keep only the firmware floor.
 - **Q3 — Placeholders.** `ha_release` and `ha_quality_scale` need the real values when the core PR merges; `ha_codeowners` waits for OS-6.
+
+## P.23b — review fixes
+
+Review: `P.23-review.md`, verdict FIX FIRST. One blocker and four minors, all fixed; nothing else touched.
+No Python, `strings.json`, translation or protected path in the diff.
+
+| Review item | Fix |
+|---|---|
+| Blocker: `ha_category` fails the site build | `docs/core/loxone_miniserver.markdown:4-6` carries `ha_categories` with the manifest's own two slugs. `docs/core/README.md:20` names the new key and says a platform PR adds an `ha_platforms` entry, not a category. |
+| Minor 1: examples heading and tip | `## Loxone Miniserver automation examples`, then `{% include docs/paste_yaml_tip.md %}`. |
+| Minor 2: generation list | Five names as the hub device shows them. |
+| Minor 3: back-off wording | "The wait between attempts grows from about a second to at most five minutes." |
+| Minor 4: "Sources consulted" note | Rewritten, and the front-matter table below corrected with it. |
+
+Slugs, names and timing were read here, not quoted from the review:
+
+- `custom_components/loxone_miniserver/manifest.json:4-7` `categories`: `hubs_protocols.building_automation`, `hubs_protocols.smart_home_hubs`.
+- `aioloxone/structure/model.py:58-70` `MiniserverType`: `Miniserver (Gen 1)`, `Miniserver Go (Gen 1)`, `Miniserver (Gen 2)`, `Miniserver Go (Gen 2)`, `Miniserver Compact`; `devices.py:110-121` puts the value in the hub's `model`.
+- `aioloxone/transport/tuning.py:86-89` `BACKOFF_BASE_SECONDS = 1.0`, `BACKOFF_CAP_SECONDS = 300.0`, jitter 0.5 to 1.0; `transport/policy.py:402-405` `jitter_bounds`. The first wait is 0.5 to 1 s and the cap is reached at 150 to 300 s, so the page now names no exact value.
+
+The evidence for the removed key (`plugins/integration_categories.rb`, PRs #49332 and #49436, `source/_data/integration_categories.json`) is the reviewer's. This run had no network and no `home-assistant.io` checkout, so the front matter follows the review rather than a fresh read of the site source; the two slugs it asks for are the manifest's, so they were checked here.
+
+### Gate output (P.23b)
+
+```
+$ uv run --frozen prek run --all-files
+check yaml / json / toml / broken symlinks / large files / private key ....... Passed
+fix end of files / trim trailing whitespace .................................. Passed
+ruff check / ruff format / Detect hardcoded secrets / mypy --strict .......... Passed
+protected files / aioloxone uv source / guard parity ......................... Passed
+agent files in sync / agent files meta test / pytest (fast subset) ........... Passed
+exit 0
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+$ uv run --frozen pytest -q -p no:cacheprovider tests/docs tests/test_docs.py tests/test_build_strings.py
+41 passed, 1 skipped, 5 warnings in 1.98s
+```
+
+The skipped test is still `test_mkdocs_build_strict`. Two notes for the owner:
+
+- The pre-commit hook in `.git/hooks/pre-commit` hard-codes a `prek` path from another worktree that no longer exists, so it falls back to a bare `prek` that is not on `PATH`. The commit ran with this worktree's `.venv/bin` prepended to `PATH`; the hook itself was not bypassed. Regenerating the hook with `uv run --frozen prek install` fixes it.
+- Core plan section 2.3 still says `ha_category`. That is the orchestrator's correction, not this branch's.
