@@ -247,10 +247,10 @@ async def test_the_alarm_panel_inventory(
 
 
 async def test_a_panel_is_unknown_until_the_miniserver_reports(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
+    hass: HomeAssistant, legacy_compat_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
     """Nothing received yet → ``unknown``, never ``disarmed``: a defaulted "disarmed" would be a safety lie (§2)."""
-    await _set_up(hass, mock_config_entry, setup_integration)
+    await _set_up(hass, legacy_compat_entry, setup_integration)
     state = _state(hass, HOUSE)
 
     assert state.state == STATE_UNKNOWN

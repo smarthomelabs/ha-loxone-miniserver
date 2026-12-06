@@ -511,6 +511,14 @@ Miniserver → Configure → *Legacy compatibility*). While it is on:
 * Events you fire yourself — `loxone_send` and `loxone_send_secured` — are
   honoured again, with the new validation: an unknown uuid, an ambiguous uuid
   (present on two Miniservers) or a malformed value sends nothing and says so.
+* The entities of this entry carry the fixed attributes the old integration
+  put on every state — `uuid`, `device_type`, `state_uuid`, `room`, `category`
+  — so automations that read them keep working. A fresh installation does not
+  show them on the state: they never change and belong to the device, so they
+  travel in the device's **diagnostics download** instead; the states carry
+  the lock attributes (`locked`, and `locked_by` and `lock_reason` while
+  locked) and each platform's own. None of these names is ever recorded in
+  the history.
 
 While an old `loxone` entry is loaded or enabled, it keeps its
 own name space: the aliases do not register beside it, and the compat events

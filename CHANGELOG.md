@@ -45,6 +45,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The health pass now runs as one coordinator (`coordinator.py`); the refusal
   of the `/jdev/sys/info` read raises one repair issue and is logged once
   instead of every pass (audit M6).
+- Entity states no longer carry the five attributes that never change
+  (`uuid`, `device_type`, `state_uuid`, `room`, `category`): they travel in the
+  device's diagnostics download now, and states keep only the lock attributes
+  and each platform's own. An entry taken over from the old integration keeps
+  all eight on its states while *Legacy compatibility* is on, so automations
+  written against the old attributes are unaffected until it is switched off
+  (owner decision D-4, audit M3).
 - Reconfigure only moves an entry to another address of the *same* Miniserver:
   when another serial answers at the typed address the flow aborts
   `unique_id_mismatch` before any login, and the replace path added in P.18

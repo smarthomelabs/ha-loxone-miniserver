@@ -39,17 +39,12 @@
 # name: test_the_binary_sensor_platform[binary_sensor.balcony_door-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Balcony Door',
       'install_place': 'Balcony',
       'locked': False,
       'monitor': 'Windows',
       'raw_state': 2,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d702',
-      'uuid': '00000000-0000-0000-000000000000d701',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.balcony_door',
@@ -99,15 +94,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.hallway_front_door_contact-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'opening',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'InfoOnlyDigital',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Contact',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-0000000000004002',
-      'uuid': '00000000-0000-0000-0000000000004001',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.hallway_front_door_contact',
@@ -157,15 +147,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.hallway_hall_presence-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'presence',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'presence',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Presence',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d662',
-      'uuid': '00000000-0000-0000-000000000000d661',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.hallway_hall_presence',
@@ -215,14 +200,9 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_air_handler_presence-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'presence',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Presence',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d672',
-      'uuid': '00000000-0000-0000-000000000000d671',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_air_handler_presence',
@@ -272,15 +252,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_attic_detector-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Detector',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d652',
-      'uuid': '00000000-0000-0000-000000000000d651',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_attic_detector',
@@ -330,15 +305,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_attic_hatch-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'door',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'InfoOnlyDigital',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Hatch',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d602',
-      'uuid': '00000000-0000-0000-000000000000d601',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_attic_hatch',
@@ -391,16 +361,11 @@
       'alarm_cause': list([
         'smoke',
       ]),
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Basement Detector',
       'level': 2.0,
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d622',
-      'uuid': '00000000-0000-0000-000000000000d621',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_basement_detector',
@@ -450,15 +415,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_basement_detector_smoke_cause-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Basement Detector Smoke cause',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d623',
-      'uuid': '00000000-0000-0000-000000000000d621',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_basement_detector_smoke_cause',
@@ -508,14 +468,9 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_cellar_status-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'InfoOnlyDigital',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Status',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d612',
-      'uuid': '00000000-0000-0000-000000000000d611',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_cellar_status',
@@ -565,15 +520,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Detector',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d632',
-      'uuid': '00000000-0000-0000-000000000000d631',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_kitchen_detector',
@@ -623,15 +573,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector_smoke_cause-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'smoke',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Detector Smoke cause',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d633',
-      'uuid': '00000000-0000-0000-000000000000d631',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_kitchen_detector_smoke_cause',
@@ -681,15 +626,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_kitchen_detector_water_cause-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'moisture',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Detector Water cause',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d633',
-      'uuid': '00000000-0000-0000-000000000000d631',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_kitchen_detector_water_cause',
@@ -739,15 +679,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_study_detector-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Detector',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d642',
-      'uuid': '00000000-0000-0000-000000000000d641',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_study_detector',
@@ -797,15 +732,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.living_room_study_detector_arc_fault_cause-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
-      'device_type': 'digital_sensor',
       'device_type_sub': 'smoke',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Detector Arc fault cause',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d643',
-      'uuid': '00000000-0000-0000-000000000000d641',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.living_room_study_detector_arc_fault_cause',
@@ -855,15 +785,10 @@
 # name: test_the_binary_sensor_platform[binary_sensor.roof_light-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Roof Light',
       'locked': False,
       'monitor': 'Central Monitor',
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d722',
-      'uuid': '00000000-0000-0000-000000000000d721',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.roof_light',
@@ -913,17 +838,12 @@
 # name: test_the_binary_sensor_platform[binary_sensor.study_window-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Window',
       'install_place': 'Study',
       'locked': False,
       'monitor': 'Windows',
       'raw_state': 12,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d702',
-      'uuid': '00000000-0000-0000-000000000000d701',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.study_window',
@@ -973,17 +893,12 @@
 # name: test_the_binary_sensor_platform[binary_sensor.study_window_lock-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'lock',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Window Lock',
       'install_place': 'Study',
       'locked': False,
       'monitor': 'Windows',
       'raw_state': 12,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d702',
-      'uuid': '00000000-0000-0000-000000000000d701',
     }),
     'context': <ANY>,
     'entity_id': 'binary_sensor.study_window_lock',

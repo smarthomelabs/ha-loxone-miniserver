@@ -325,12 +325,12 @@ async def test_jalousie_motion_comes_from_up_and_down(
 
 async def test_jalousie_attributes(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
     """Raw-scale target and position, the two flags, and the automation from ``autoActive`` - not ``mode`` (§6)."""
-    await _set_up(hass, mock_config_entry, setup_integration)
+    await _set_up(hass, legacy_compat_entry, setup_integration)
     await _push(hass, loxone_harness, BLIND, BLIND_POSITION, 0.25)
     await _push(hass, loxone_harness, BLIND, BLIND_TARGET, 0.4)
     await _push(hass, loxone_harness, BLIND, BLIND_SAFETY, 1.0)

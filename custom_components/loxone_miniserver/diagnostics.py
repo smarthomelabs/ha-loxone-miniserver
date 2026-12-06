@@ -46,6 +46,9 @@ from homeassistant.loader import async_get_integration
 
 from . import health, unsupported
 from .const import (
+    ATTR_DEVICE_TYPE,
+    ATTR_STATE_UUID,
+    ATTR_UUID,
     CONF_HOST,
     CONF_PASSWORD,
     CONF_TOKEN,
@@ -56,6 +59,7 @@ from .const import (
     DOMAIN,
 )
 from .devices import hub_model
+from .entity import static_attributes_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -324,20 +328,36 @@ def _device_states(runtime: LoxoneRuntime, control: Control | None) -> dict[str,
 
 
 def _device_entities(hass: HomeAssistant, entry: LoxoneConfigEntry, device: dr.DeviceEntry) -> list[dict[str, Any]]:
-    """Registry rows of the device: ids and options, no names (project text stays out)."""
+    """Registry rows of the device: ids, options and the technical static attributes; no names.
+
+    Owner decision D-4 (audit M3): the five static §8 attributes left the
+    entity state and are looked up here instead — through the entry's plan, so
+    no live entity is needed. ``room`` and ``category`` are the two of the five
+    that carry project text: their names stay out of the payload exactly as in
+    the control section above (SR-7.5 personal fields), so each row ships the
+    three technical ones. A row whose twin is not in the plan (a taken-over
+    legacy unique id, or a row another build made) carries no attributes.
+    """
     registry = er.async_get(hass)
+    runtime = entry.runtime_data
+    planned = {item.unique_id: item for item in runtime.plan.entities}
     rows = []
     for row in er.async_entries_for_device(registry, device.id, include_disabled_entities=True):
         if row.config_entry_id != entry.entry_id:
             continue
-        rows.append(
-            {
-                "platform": row.platform,
-                "unique_id": row.unique_id,
-                "translation_key": row.translation_key,
-                "disabled_by": None if row.disabled_by is None else row.disabled_by.value,
-                "entity_category": None if row.entity_category is None else row.entity_category.value,
-                "options": dict(row.options),
+        data: dict[str, Any] = {
+            "platform": row.platform,
+            "unique_id": row.unique_id,
+            "translation_key": row.translation_key,
+            "disabled_by": None if row.disabled_by is None else row.disabled_by.value,
+            "entity_category": None if row.entity_category is None else row.entity_category.value,
+            "options": dict(row.options),
+        }
+        # the unique id is the entry-domain key of the registry and of the plan alike
+        if (item := planned.get(str(row.unique_id))) is not None:
+            attributes = static_attributes_of(item.control, item.schema.description, runtime.structure)
+            data["attributes"] = {
+                key: value for key, value in attributes.items() if key in {ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID}
             }
-        )
+        rows.append(data)
     return sorted(rows, key=lambda row: (row["platform"], str(row["unique_id"])))

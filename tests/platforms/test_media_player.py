@@ -278,12 +278,12 @@ async def test_the_audio_zone_inventory(
 
 async def test_a_zone_is_unavailable_until_the_miniserver_reports(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
     """No connection state seen: unavailable, and never a defaulted off or idle (§2)."""
-    await _set_up(hass, mock_config_entry, setup_integration)
+    await _set_up(hass, legacy_compat_entry, setup_integration)
     assert _state(hass, STUDY).state == STATE_UNAVAILABLE
 
     # both words online but no play state yet: the player is reachable and *unknown*.

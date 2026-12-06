@@ -141,7 +141,9 @@ async def test_the_enabled_sensor_shows_the_type_and_the_state_names(
     assert state is not None
     assert state.state == "Sauna"
     assert state.attributes["states"] == ["active", "temp"]
-    assert state.attributes["device_type"] == "Sauna"
+    assert (
+        "device_type" not in state.attributes
+    )  # D-4: the static five are diagnostics now; the state itself names the type
     # the names of the *values* never appear: neither of the control's state uuids
     # is in the attributes, and no ``state_uuid`` is claimed (nothing is subscribed)
     dumped = json.dumps(dict(state.attributes))

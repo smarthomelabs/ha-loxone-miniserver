@@ -44,16 +44,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_attic_manager_grid_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'EnergyManager2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Manager Grid Power',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f042',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f041',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_attic_manager_grid_power',
@@ -108,14 +103,9 @@
 # name: test_the_energy_snapshot[sensor.hallway_attic_meter_actual-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Meter Actual',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0a2',
-      'uuid': '00000000-0000-0000-000000000000f0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_attic_meter_actual',
@@ -170,14 +160,9 @@
 # name: test_the_energy_snapshot[sensor.hallway_attic_meter_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Meter Total',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0a3',
-      'uuid': '00000000-0000-0000-000000000000f0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_attic_meter_total',
@@ -229,16 +214,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_backup_unit_battery-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Battery',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f066',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f061',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_backup_unit_battery',
@@ -293,16 +273,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_1-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Charge Power 1',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f063',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f061',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_backup_unit_charge_power_1',
@@ -357,16 +332,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_2-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Charge Power 2',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f064',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f061',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_backup_unit_charge_power_2',
@@ -421,16 +391,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_backup_unit_charge_power_3-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Charge Power 3',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f065',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f061',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_backup_unit_charge_power_3',
@@ -485,16 +450,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_backup_unit_output_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Output Power',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f062',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f061',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_backup_unit_output_power',
@@ -544,14 +504,9 @@
 # name: test_the_energy_snapshot[sensor.hallway_backup_unit_supply_time_remaining-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Backup Unit Supply Time Remaining',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000f067',
-      'uuid': '00000000-0000-0000-000000000000f061',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_backup_unit_supply_time_remaining',
@@ -606,14 +561,9 @@
 # name: test_the_energy_snapshot[sensor.hallway_bike_wallbox_actual-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bike Wallbox Actual',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0b2',
-      'uuid': '00000000-0000-0000-000000000000f0b1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_bike_wallbox_actual',
@@ -665,14 +615,9 @@
 # name: test_the_energy_snapshot[sensor.hallway_bike_wallbox_price_per_kwh-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Wallbox2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bike Wallbox Price per kWh',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0b3',
-      'uuid': '00000000-0000-0000-000000000000f0b1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_bike_wallbox_price_per_kwh',
@@ -727,15 +672,10 @@
 # name: test_the_energy_snapshot[sensor.hallway_broken_store_meter_level-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Broken Store Meter Level',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0f2',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f0f1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_broken_store_meter_level',
@@ -790,16 +730,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_car_wallbox_actual-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Actual',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f072',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_car_wallbox_actual',
@@ -854,16 +789,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_car_wallbox_charge_power_limit-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'Wallbox',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Charge Power Limit',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f074',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_car_wallbox_charge_power_limit',
@@ -918,14 +848,9 @@
 # name: test_the_energy_snapshot[sensor.hallway_car_wallbox_price_per_hour-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Wallbox',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Price per Hour',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f075',
-      'uuid': '00000000-0000-0000-000000000000f071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_car_wallbox_price_per_hour',
@@ -980,14 +905,9 @@
 # name: test_the_energy_snapshot[sensor.hallway_car_wallbox_price_per_kwh-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Wallbox',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Price per kWh',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f076',
-      'uuid': '00000000-0000-0000-000000000000f071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_car_wallbox_price_per_kwh',
@@ -1042,16 +962,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_car_wallbox_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Car Wallbox Total',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f073',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_car_wallbox_total',
@@ -1106,15 +1021,10 @@
 # name: test_the_energy_snapshot[sensor.hallway_cellar_counter_level-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Counter Level',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f023',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f021',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_cellar_counter_level',
@@ -1169,16 +1079,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_cellar_counter_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Counter Total',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f022',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f021',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_cellar_counter_total',
@@ -1233,16 +1138,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_cellar_counter_total_neg-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Counter Total Neg',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f024',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f021',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_cellar_counter_total_neg',
@@ -1294,16 +1194,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_cellar_unit_battery-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Unit Battery',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0c3',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f0c1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_cellar_unit_battery',
@@ -1358,16 +1253,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_cellar_unit_output_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'PowerUnit',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Unit Output Power',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0c2',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f0c1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_cellar_unit_output_power',
@@ -1422,16 +1312,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_actual-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Actual',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f082',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_wallbox_actual',
@@ -1486,16 +1371,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_charge_power_limit-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'Wallbox2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Charge Power Limit',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f084',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_wallbox_charge_power_limit',
@@ -1550,16 +1430,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_price_per_kwh-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'monetary',
-      'device_type': 'Wallbox2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Price per kWh',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL: 'total'>,
-      'state_uuid': '00000000-0000-0000-000000000000f085',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '€',
-      'uuid': '00000000-0000-0000-000000000000f081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_wallbox_price_per_kwh',
@@ -1614,16 +1489,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_garage_wallbox_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Wallbox Total',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f083',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_wallbox_total',
@@ -1678,16 +1548,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_loft_meter_actual-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Loft Meter Actual',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0f5',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f0f4',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_loft_meter_actual',
@@ -1742,16 +1607,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_loft_meter_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Loft Meter Total',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0f6',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f0f4',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_loft_meter_total',
@@ -1806,15 +1666,10 @@
 # name: test_the_energy_snapshot[sensor.hallway_yard_meter_level-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Yard Meter Level',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0e3',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f0e1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_yard_meter_level',
@@ -1869,16 +1724,11 @@
 # name: test_the_energy_snapshot[sensor.hallway_yard_meter_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Yard Meter Total',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f0e2',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f0e1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_yard_meter_total',
@@ -1933,16 +1783,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_actual-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Battery Store Meter Actual',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f012',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f011',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_battery_store_meter_actual',
@@ -1997,16 +1842,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_level-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Battery Store Meter Level',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f014',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f011',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_battery_store_meter_level',
@@ -2061,16 +1901,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_battery_store_meter_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Battery Store Meter Total',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f013',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f011',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_battery_store_meter_total',
@@ -2125,16 +1960,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_energy_manager_consumed_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'EnergyManager2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Consumed Power',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f034',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f031',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_energy_manager_consumed_power',
@@ -2189,16 +2019,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_energy_manager_grid_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'EnergyManager2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Grid Power',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f032',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f031',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_energy_manager_grid_power',
@@ -2253,16 +2078,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_energy_manager_maximum_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'EnergyManager2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Maximum Power',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f037',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f031',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_energy_manager_maximum_power',
@@ -2314,16 +2134,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_energy_manager_minimum_state_of_charge-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
-      'device_type': 'EnergyManager2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Minimum State of Charge',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f036',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f031',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_energy_manager_minimum_state_of_charge',
@@ -2378,16 +2193,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_energy_manager_provided_power-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'EnergyManager2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager Provided Power',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f033',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f031',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_energy_manager_provided_power',
@@ -2439,16 +2249,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_energy_manager_state_of_charge-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'battery',
-      'device_type': 'EnergyManager2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Energy Manager State of Charge',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f035',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f031',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_energy_manager_state_of_charge',
@@ -2503,16 +2308,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_actual-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'power',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Actual',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000f002',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfPower.KILO_WATT: 'kW'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_actual',
@@ -2567,16 +2367,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f003',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total',
@@ -2631,16 +2426,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_day-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Day',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f005',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_day',
@@ -2695,16 +2485,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_month-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Month',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f007',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_month',
@@ -2759,16 +2544,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f004',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_neg',
@@ -2823,16 +2603,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_day-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Day',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f009',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_neg_day',
@@ -2887,16 +2662,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_month-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Month',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f00b',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_neg_month',
@@ -2951,16 +2721,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_week-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Week',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f00a',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_neg_week',
@@ -3015,16 +2780,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_neg_year-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Neg Year',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f00c',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_neg_year',
@@ -3079,16 +2839,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_week-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Week',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f006',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_week',
@@ -3143,16 +2898,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_grid_meter_total_year-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'energy',
-      'device_type': 'analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Grid Meter Total Year',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.TOTAL_INCREASING: 'total_increasing'>,
-      'state_uuid': '00000000-0000-0000-000000000000f008',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfEnergy.KILO_WATT_HOUR: 'kWh'>,
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_grid_meter_total_year',
@@ -3202,13 +2952,8 @@
 # name: test_the_energy_snapshot[sensor.living_room_house_status-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'TextState',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'House Status',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-0000000000006002',
-      'uuid': '00000000-0000-0000-0000000000006001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_house_status',
@@ -3263,16 +3008,11 @@
 # name: test_the_energy_snapshot[sensor.living_room_outdoor_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Sensor analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Outdoor Temperature',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-0000000000003002',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-0000000000003001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_outdoor_temperature',

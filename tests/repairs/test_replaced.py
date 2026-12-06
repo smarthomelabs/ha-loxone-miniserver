@@ -304,3 +304,51 @@ async def test_a_wrong_password_shows_the_form_again_and_changes_nothing(
     assert entry.unique_id == FAKE_SERIAL
     assert _serial_records(hass, entry.entry_id, FAKE_SERIAL) == serial_records
     assert (DOMAIN, _issue_id(entry.entry_id)) in ir.async_get(hass).issues
+
+
+async def test_a_card_naming_no_usable_entry_aborts_before_any_form(
+    hass: HomeAssistant,
+    hass_client: Any,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Foreign issue data: no string entry id in it, so there is nothing to fix and no form shows."""
+    await setup_integration(hass, loxone_entry_factory(loxone_harness), platforms=[Platform.SENSOR])
+    await async_setup_component(hass, "repairs", {})
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        "miniserver_replaced_noid",
+        is_fixable=True,
+        is_persistent=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key="miniserver_replaced",
+        translation_placeholders={"old_serial": NEW_SERIAL, "new_serial": "504F94009999"},
+        data={ISSUE_DATA_ENTRY_ID: 7},
+    )
+    view = await hass_client()
+    started = await start_repair_fix_flow(view, DOMAIN, "miniserver_replaced_noid")
+    assert started["type"] == "abort"
+    assert started["reason"] == "entry_not_found"
+
+
+async def test_an_entry_removed_between_form_and_submit_aborts(
+    hass: HomeAssistant,
+    hass_client: Any,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The owner removes the entry while the form is open: the submit aborts, it does not crash."""
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry, platforms=[Platform.SENSOR])
+    issues.async_raise_miniserver_replaced(hass, entry, new_serial=NEW_SERIAL)
+    await async_setup_component(hass, "repairs", {})
+    view = await hass_client()
+    started = await start_repair_fix_flow(view, DOMAIN, _issue_id(entry.entry_id))
+    assert started["step_id"] == "confirm"
+    await hass.config_entries.async_remove(entry.entry_id)
+    final = await process_repair_fix_flow(view, started["flow_id"], {"password": "test"})
+    assert final["type"] == "abort"
+    assert final["reason"] == "entry_not_found"

@@ -146,18 +146,13 @@
 # name: test_every_media_player_entity[media_player.living_room_study_speaker-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       'client_state': 'online',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'speaker',
-      'device_type': 'AudioZoneV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Speaker',
       'group_name': 'Whole house',
       'locked': False,
-      'room': 'Living Room',
       'server_state': 'online',
-      'state_uuid': '00000000-0000-0000-000000000000d602',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <MediaPlayerEntityFeature: 22069>,
-      'uuid': '00000000-0000-0000-000000000000d601',
       'valid_outputs': True,
       <MediaPlayerEntityStateAttribute.MEDIA_VOLUME_LEVEL: 'volume_level'>: 0.45,
     }),

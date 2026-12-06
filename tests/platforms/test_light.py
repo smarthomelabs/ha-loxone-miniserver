@@ -512,12 +512,12 @@ async def test_controller_brightness_reads_master_position_and_writes_it(
 
 async def test_a_dimmer_writes_and_reads_on_its_own_span(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
     """On a 50-100 circuit, 128 is sent as 75 and 75 reads as 128; 50 reads as brightness 1, on (§3) [O]."""
-    await _set_up(hass, mock_config_entry, setup_integration, CIRCUITS_ON)
+    await _set_up(hass, legacy_compat_entry, setup_integration, CIRCUITS_ON)
     loxone_harness.push(DOWNLIGHT_MIN, 50.0)
     loxone_harness.push(DOWNLIGHT_MAX, 100.0)
     state = await _push(hass, loxone_harness, DOWNLIGHT, DOWNLIGHT_POSITION, 60.0)
@@ -554,12 +554,12 @@ async def test_a_dimmer_echo_moves_the_state(
 
 async def test_a_dimmer_floors_brightness_one_and_sends_on_and_off(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
     """Brightness 1 never becomes 0 = off; plain on/off are ``on``/``off`` [D p. 60]; no span: straight percent."""
-    await _set_up(hass, mock_config_entry, setup_integration)
+    await _set_up(hass, legacy_compat_entry, setup_integration)
 
     await _call(hass, "turn_on", LIVING_DIMMER, brightness=1)
     await _call(hass, "turn_on", LIVING_DIMMER, brightness=128)

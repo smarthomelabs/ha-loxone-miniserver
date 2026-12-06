@@ -49,9 +49,7 @@
 # name: test_every_climate_entity[climate.living_room_attic_ac-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'AcControl',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic AC',
       <ClimateEntityStateAttribute.HVAC_ACTION: 'hvac_action'>: <HVACAction.OFF: 'off'>,
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
@@ -64,13 +62,10 @@
       <ClimateEntityCapabilityAttribute.MAX_TEMP: 'max_temp'>: 40.0,
       <ClimateEntityCapabilityAttribute.MIN_TEMP: 'min_temp'>: 5.0,
       'operating_mode': 0,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e954',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 385>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: 0.0,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e951',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_attic_ac',
@@ -138,9 +133,7 @@
   StateSnapshot({
     'attributes': ReadOnlyDict({
       'active_mode': 1,
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 21.5,
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bath Climate',
       <ClimateEntityStateAttribute.HVAC_ACTION: 'hvac_action'>: <HVACAction.IDLE: 'idle'>,
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
@@ -161,15 +154,12 @@
         'Building protection',
         'schedule',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e902',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 403>,
       <ClimateEntityStateAttribute.TARGET_TEMP_HIGH: 'target_temp_high'>: 0.0,
       <ClimateEntityStateAttribute.TARGET_TEMP_LOW: 'target_temp_low'>: 21.0,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: 0.0,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e901',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_bath_climate',
@@ -229,9 +219,7 @@
 # name: test_every_climate_entity[climate.living_room_cabin_ac-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'AcControl',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cabin AC',
       <ClimateEntityStateAttribute.HVAC_ACTION: 'hvac_action'>: <HVACAction.OFF: 'off'>,
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
@@ -243,13 +231,10 @@
       'locked': False,
       <ClimateEntityCapabilityAttribute.MAX_TEMP: 'max_temp'>: 40.0,
       <ClimateEntityCapabilityAttribute.MIN_TEMP: 'min_temp'>: 5.0,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e9a4',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 385>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: None,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e9a1',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_cabin_ac',
@@ -308,9 +293,7 @@
 # name: test_every_climate_entity[climate.living_room_cellar_climate-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'RoomController',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Climate',
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
         <HVACMode.OFF: 'off'>,
@@ -321,14 +304,11 @@
       <ClimateEntityCapabilityAttribute.MAX_TEMP: 'max_temp'>: 40.0,
       <ClimateEntityCapabilityAttribute.MIN_TEMP: 'min_temp'>: 5.0,
       'operating_mode': 0,
-      'room': 'Living Room',
       'service_mode': 0,
-      'state_uuid': '00000000-0000-0000-000000000000e932',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 1>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: 0.0,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e931',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_cellar_climate',
@@ -395,9 +375,7 @@
 # name: test_every_climate_entity[climate.living_room_garage_ac-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'AcControl',
       <ClimateEntityStateAttribute.FAN_MODE: 'fan_mode'>: None,
       <ClimateEntityCapabilityAttribute.FAN_MODES: 'fan_modes'>: list([
         'Auto',
@@ -417,13 +395,10 @@
       'locked': False,
       <ClimateEntityCapabilityAttribute.MAX_TEMP: 'max_temp'>: 40.0,
       <ClimateEntityCapabilityAttribute.MIN_TEMP: 'min_temp'>: 5.0,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e964',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 393>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: None,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e961',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_garage_ac',
@@ -487,9 +462,7 @@
 # name: test_every_climate_entity[climate.living_room_guest_climate-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Guest Climate',
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
         <HVACMode.OFF: 'off'>,
@@ -505,15 +478,12 @@
       <ClimateEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
         'schedule',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e972',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 403>,
       <ClimateEntityStateAttribute.TARGET_TEMP_HIGH: 'target_temp_high'>: None,
       <ClimateEntityStateAttribute.TARGET_TEMP_LOW: 'target_temp_low'>: None,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: 0.0,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e971',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_guest_climate',
@@ -579,9 +549,7 @@
   StateSnapshot({
     'attributes': ReadOnlyDict({
       'active_mode': 0,
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Climate',
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
         <HVACMode.OFF: 'off'>,
@@ -599,13 +567,10 @@
         'Building protection',
         'schedule',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e922',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 401>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: 0.0,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e921',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_hall_climate',
@@ -668,9 +633,7 @@
 # name: test_every_climate_entity[climate.living_room_loft_climate-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Loft Climate',
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
         <HVACMode.OFF: 'off'>,
@@ -685,13 +648,10 @@
       <ClimateEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
         'schedule',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e982',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 401>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: None,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e981',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_loft_climate',
@@ -760,9 +720,7 @@
 # name: test_every_climate_entity[climate.living_room_office_ac-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'AcControl',
       <ClimateEntityStateAttribute.FAN_MODE: 'fan_mode'>: 'Auto',
       <ClimateEntityCapabilityAttribute.FAN_MODES: 'fan_modes'>: list([
         'Auto',
@@ -782,8 +740,6 @@
       <ClimateEntityCapabilityAttribute.MIN_TEMP: 'min_temp'>: 5.0,
       'operating_mode': 1,
       'operating_mode_name': 'Automatic',
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e949',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 425>,
       <ClimateEntityStateAttribute.SWING_MODE: 'swing_mode'>: 'Fixed',
       <ClimateEntityCapabilityAttribute.SWING_MODES: 'swing_modes'>: list([
@@ -793,7 +749,6 @@
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: 0.0,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e941',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_office_ac',
@@ -853,9 +808,7 @@
 # name: test_every_climate_entity[climate.living_room_porch_climate-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Porch Climate',
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
         <HVACMode.OFF: 'off'>,
@@ -867,13 +820,10 @@
       <ClimateEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
         'schedule',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e992',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 145>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: None,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e991',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_porch_climate',
@@ -935,9 +885,7 @@
 # name: test_every_climate_entity[climate.living_room_studio_climate-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <ClimateEntityStateAttribute.CURRENT_TEMPERATURE: 'current_temperature'>: 0.0,
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Studio Climate',
       <ClimateEntityCapabilityAttribute.HVAC_MODES: 'hvac_modes'>: list([
         <HVACMode.OFF: 'off'>,
@@ -951,13 +899,10 @@
       <ClimateEntityCapabilityAttribute.PRESET_MODES: 'preset_modes'>: list([
         'schedule',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e9b2',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <ClimateEntityFeature: 401>,
       <ClimateEntityCapabilityAttribute.TARGET_TEMP_STEP: 'target_temp_step'>: 0.5,
       <ClimateEntityStateAttribute.TARGET_TEMPERATURE: 'temperature'>: None,
       <ClimateEntityStateAttribute.TEMPERATURE_UNIT: 'temperature_unit'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000e9b1',
     }),
     'context': <ANY>,
     'entity_id': 'climate.living_room_studio_climate',

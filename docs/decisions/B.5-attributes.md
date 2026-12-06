@@ -29,3 +29,16 @@ rewrite drops (`foundation.md` §8). A platform's extra attributes come from
 `attrs_fn` and can never overwrite one of the eight.
 
 The attribute spellings are legacy user-visible data [I] → `F#28`.
+
+## Amendment (P.17, owner decision D-4, audit M3) — 2026-12-06
+
+The five static attributes (`uuid`, `device_type`, `state_uuid`, `room`,
+`category`) never change at runtime, and core treats static data in
+`extra_state_attributes` as wrong: they leave the state. The three technical
+ones travel in the device's diagnostics download; the room and category names
+stay redacted project text there as everywhere. Only the three lock attributes
+stay on every state. An entry carrying takeover data with `legacy_compat` on
+keeps all eight on its states while the switch is on, because automations
+written against the old integration may read them; that path is temporary and
+moves to the custom overlay in P.20. The recorder exclusion covers all eight
+on both paths.

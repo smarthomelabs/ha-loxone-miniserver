@@ -69,7 +69,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from aioloxone import Command, LoxoneError
 from aioloxone.controls.security import NfcCodeTouch, nfc_timestamp
-from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT, DOMAIN
+from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_setup_control_devices
 from custom_components.loxone_miniserver.runtime import signal_connection
 from custom_components.loxone_miniserver.services import (
@@ -100,7 +100,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util.hass_dict import HassKey
 
 from . import TAKEOVER_DATA_KEY, TAKEOVER_KEY_HA_VERSION, TAKEOVER_KEY_LEGACY_ENTRY_ID
-from .legacy import LEGACY_DOMAIN
+from .legacy import LEGACY_DOMAIN, legacy_compat_enabled
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -165,15 +165,8 @@ def _takeover_record(entry: LoxoneConfigEntry) -> dict[str, Any] | None:
 
 
 def _legacy_compat_enabled(entry: LoxoneConfigEntry) -> bool:
-    """Whether this entry keeps the legacy compat (D11: default on, taken-over entries only).
-
-    A fresh entry never has compat on: the options flow hides the switch
-    unless the entry carries takeover data, and an entry without that data
-    gets no bridge even if a stray stored option names the key.
-    """
-    if _takeover_record(entry) is None:
-        return False
-    return bool(entry.options.get(CONF_LEGACY_COMPAT, True))
+    """Whether this entry keeps the legacy compat: the one predicate in :mod:`legacy` (D11)."""
+    return legacy_compat_enabled(entry)
 
 
 # ------------------------------------------------------------------------ service aliases

@@ -39,12 +39,8 @@
 # name: test_every_scene_entity[scene.living_room_kitchen_all_off-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'LightControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen All off',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000e701',
     }),
     'context': <ANY>,
     'entity_id': 'scene.living_room_kitchen_all_off',
@@ -94,12 +90,8 @@
 # name: test_every_scene_entity[scene.living_room_kitchen_bright-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'LightControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Bright',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000e701',
     }),
     'context': <ANY>,
     'entity_id': 'scene.living_room_kitchen_bright',
@@ -149,12 +141,8 @@
 # name: test_every_scene_entity[scene.living_room_kitchen_cosy-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'LightControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Cosy',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000e701',
     }),
     'context': <ANY>,
     'entity_id': 'scene.living_room_kitchen_cosy',
@@ -204,12 +192,8 @@
 # name: test_every_scene_entity[scene.living_room_kitchen_off-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'LightControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Off',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000e701',
     }),
     'context': <ANY>,
     'entity_id': 'scene.living_room_kitchen_off',
@@ -259,12 +243,8 @@
 # name: test_every_scene_entity[scene.living_room_movie_scene-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Movie Scene',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000e731',
     }),
     'context': <ANY>,
     'entity_id': 'scene.living_room_movie_scene',

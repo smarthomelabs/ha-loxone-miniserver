@@ -273,6 +273,12 @@ async def test_device_diagnostics_snapshot(
     assert "lastuser" in states  # a shown state stays
     for name in CREDENTIAL_STATES:  # the five are structurally absent, not redacted (§10)
         assert name not in states
+    rows = payload["entities"]
+    with_attributes = [row for row in rows if "attributes" in row]
+    assert with_attributes  # D-4: the static attributes a planned row explains travel here
+    for row in with_attributes:
+        assert set(row["attributes"]) <= {"uuid", "device_type", "state_uuid"}  # room/category names stay out
+        assert row["attributes"]["uuid"] == KEYPAD
 
 
 async def test_no_personal_value_survives_either_payload(

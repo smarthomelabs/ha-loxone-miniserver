@@ -39,12 +39,8 @@
 # name: test_every_button_entity[button.hallway_doorbell_button-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Doorbell Button',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d501',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_doorbell_button',
@@ -94,12 +90,8 @@
 # name: test_every_button_entity[button.hallway_front_door_answer-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'IntercomV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Answer',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d561',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_front_door_answer',
@@ -149,12 +141,8 @@
 # name: test_every_button_entity[button.hallway_front_door_buzzer-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Buzzer',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d561/S1',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_front_door_buzzer',
@@ -204,12 +192,8 @@
 # name: test_every_button_entity[button.hallway_front_door_garage_release-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Front Door Garage Release',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d561/S2',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_front_door_garage_release',
@@ -259,12 +243,8 @@
 # name: test_every_button_entity[button.hallway_hallway_button-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hallway Button',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-0000000000005001',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_hallway_button',
@@ -314,12 +294,8 @@
 # name: test_every_button_entity[button.hallway_house_alarm_acknowledge-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Alarm',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'House Alarm Acknowledge',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d591',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_house_alarm_acknowledge',
@@ -369,12 +345,8 @@
 # name: test_every_button_entity[button.hallway_locked_button-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Locked Button',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d5c1',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_locked_button',
@@ -424,12 +396,8 @@
 # name: test_every_button_entity[button.hallway_old_entry_answer-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Intercom',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Old Entry Answer',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d551',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_old_entry_answer',
@@ -479,12 +447,8 @@
 # name: test_every_button_entity[button.hallway_old_entry_door_strike-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Old Entry Door Strike',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d551/S1',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_old_entry_door_strike',
@@ -534,12 +498,8 @@
 # name: test_every_button_entity[button.hallway_virtual_input-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'Pushbutton',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Virtual Input',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d521',
     }),
     'context': <ANY>,
     'entity_id': 'button.hallway_virtual_input',
@@ -589,12 +549,8 @@
 # name: test_every_button_entity[button.living_room_bathroom_vent_acknowledge_filter_change-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bathroom Vent Acknowledge filter change',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000d5b1',
     }),
     'context': <ANY>,
     'entity_id': 'button.living_room_bathroom_vent_acknowledge_filter_change',
@@ -644,12 +600,8 @@
 # name: test_every_button_entity[button.living_room_blind_rocker_down-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'UpDownDigital',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Blind Rocker Down',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000d541',
     }),
     'context': <ANY>,
     'entity_id': 'button.living_room_blind_rocker_down',
@@ -699,12 +651,8 @@
 # name: test_every_button_entity[button.living_room_blind_rocker_up-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'UpDownDigital',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Blind Rocker Up',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000d541',
     }),
     'context': <ANY>,
     'entity_id': 'button.living_room_blind_rocker_up',
@@ -754,12 +702,8 @@
 # name: test_every_button_entity[button.living_room_kitchen_smoke_confirm_alarm-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'digital_sensor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Smoke Confirm alarm',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000d571',
     }),
     'context': <ANY>,
     'entity_id': 'button.living_room_kitchen_smoke_confirm_alarm',
@@ -809,12 +753,8 @@
 # name: test_every_button_entity[button.living_room_kitchen_smoke_mute_siren-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'digital_sensor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Smoke Mute siren',
       'locked': False,
-      'room': 'Living Room',
-      'uuid': '00000000-0000-0000-000000000000d571',
     }),
     'context': <ANY>,
     'entity_id': 'button.living_room_kitchen_smoke_mute_siren',

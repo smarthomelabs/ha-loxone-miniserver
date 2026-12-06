@@ -45,9 +45,7 @@
 # name: test_snapshot[sensor.bath_window_position-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bath Window Position',
       'locked': False,
       'monitor': 'Window Monitor',
@@ -57,9 +55,6 @@
         'open',
       ]),
       'raw_state': 2,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d0a2',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.bath_window_position',
@@ -111,15 +106,10 @@
 # name: test_snapshot[sensor.hallway_air_handler_absence_maximum-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Absence maximum',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d10c',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_absence_maximum',
@@ -171,15 +161,10 @@
 # name: test_snapshot[sensor.hallway_air_handler_absence_minimum-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Absence minimum',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d10b',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_absence_minimum',
@@ -231,16 +216,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_air_quality-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'carbon_dioxide',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Air quality',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d107',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfRatio.PARTS_PER_MILLION: 'ppm'>,
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_air_quality',
@@ -292,16 +272,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_air_quality_limit-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'carbon_dioxide',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Air quality limit',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d108',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfRatio.PARTS_PER_MILLION: 'ppm'>,
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_air_quality_limit',
@@ -351,13 +326,8 @@
 # name: test_snapshot[sensor.hallway_air_handler_airflow_mode-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Airflow mode',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d110',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_airflow_mode',
@@ -412,16 +382,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_frost_protection-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Frost protection',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d10d',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_frost_protection',
@@ -473,16 +438,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_humidity-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'humidity',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Humidity',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d105',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_humidity',
@@ -534,16 +494,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_humidity_limit-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'humidity',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Humidity limit',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d106',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_humidity_limit',
@@ -598,16 +553,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_indoor_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Indoor temperature',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d102',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_indoor_temperature',
@@ -662,16 +612,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_outdoor_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Outdoor temperature',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d103',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_outdoor_temperature',
@@ -721,14 +666,9 @@
 # name: test_snapshot[sensor.hallway_air_handler_override_end-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Override end',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d10e',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_override_end',
@@ -780,15 +720,10 @@
 # name: test_snapshot[sensor.hallway_air_handler_presence_maximum-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Presence maximum',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d10a',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_presence_maximum',
@@ -840,15 +775,10 @@
 # name: test_snapshot[sensor.hallway_air_handler_presence_minimum-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Presence minimum',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d109',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_presence_minimum',
@@ -905,9 +835,7 @@
 # name: test_snapshot[sensor.hallway_air_handler_service_message-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Service message',
       'locked': False,
       <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -916,9 +844,6 @@
         'warning',
         'info',
       ]),
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d111',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_service_message',
@@ -973,16 +898,11 @@
 # name: test_snapshot[sensor.hallway_air_handler_target_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Target temperature',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d104',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_target_temperature',
@@ -1044,9 +964,7 @@
 # name: test_snapshot[sensor.hallway_air_handler_ventilation_reason-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Air Handler Ventilation reason',
       'locked': False,
       <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -1060,9 +978,6 @@
         'fall_asleep',
         'frost_protection',
       ]),
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d10f',
-      'uuid': '00000000-0000-0000-000000000000d101',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_air_handler_ventilation_reason',
@@ -1112,13 +1027,8 @@
 # name: test_snapshot[sensor.hallway_alarm_status-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'TextState',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Alarm Status',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d062',
-      'uuid': '00000000-0000-0000-000000000000d061',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_alarm_status',
@@ -1173,16 +1083,11 @@
 # name: test_snapshot[sensor.hallway_attic_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Sensor analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Temperature',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d012',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d011',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_attic_temperature',
@@ -1237,16 +1142,11 @@
 # name: test_snapshot[sensor.hallway_bathroom_humidity-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'humidity',
-      'device_type': 'Sensor analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bathroom Humidity',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d032',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000d031',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_bathroom_humidity',
@@ -1301,16 +1201,11 @@
 # name: test_snapshot[sensor.hallway_bedroom_climate_comfort_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Climate Comfort temperature',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d072',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_bedroom_climate_comfort_temperature',
@@ -1365,16 +1260,11 @@
 # name: test_snapshot[sensor.hallway_bedroom_climate_comfort_temperature_cool-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Climate Comfort temperature (cool)',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d073',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_bedroom_climate_comfort_temperature_cool',
@@ -1448,9 +1338,7 @@
 # name: test_snapshot[sensor.hallway_bedroom_climate_override_reason-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Climate Override reason',
       'locked': False,
       <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -1476,9 +1364,6 @@
         'device_offline',
         'different_from_central',
       ]),
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d074',
-      'uuid': '00000000-0000-0000-000000000000d071',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_bedroom_climate_override_reason',
@@ -1528,13 +1413,8 @@
 # name: test_snapshot[sensor.hallway_code_display-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Sensor analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Code Display',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d022',
-      'uuid': '00000000-0000-0000-000000000000d021',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_code_display',
@@ -1584,13 +1464,8 @@
 # name: test_snapshot[sensor.hallway_door_log-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Tracker',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Door Log',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d0e2',
-      'uuid': '00000000-0000-0000-000000000000d0e1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_door_log',
@@ -1640,13 +1515,8 @@
 # name: test_snapshot[sensor.hallway_garage_keypad-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'NfcCodeTouch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Keypad',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d082',
-      'uuid': '00000000-0000-0000-000000000000d081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_keypad',
@@ -1696,14 +1566,9 @@
 # name: test_snapshot[sensor.hallway_garage_keypad_codes_last_changed-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
-      'device_type': 'NfcCodeTouch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Keypad Codes last changed',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d083',
-      'uuid': '00000000-0000-0000-000000000000d081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_keypad_codes_last_changed',
@@ -1753,13 +1618,8 @@
 # name: test_snapshot[sensor.hallway_garage_keypad_device_state-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'NfcCodeTouch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Keypad Device state',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d085',
-      'uuid': '00000000-0000-0000-000000000000d081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_keypad_device_state',
@@ -1809,14 +1669,9 @@
 # name: test_snapshot[sensor.hallway_garage_keypad_last_access-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
-      'device_type': 'NfcCodeTouch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Keypad Last access',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d084',
-      'uuid': '00000000-0000-0000-000000000000d081',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_garage_keypad_last_access',
@@ -1868,14 +1723,9 @@
 # name: test_snapshot[sensor.hallway_heat_pump-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'ClimateController',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Heat Pump',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d0f2',
-      'uuid': '00000000-0000-0000-000000000000d0f1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_heat_pump',
@@ -1925,13 +1775,8 @@
 # name: test_snapshot[sensor.hallway_house_alarm_sensors-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Tracker',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'House Alarm Sensors',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d144',
-      'uuid': '00000000-0000-0000-000000000000d143',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_house_alarm_sensors',
@@ -1981,13 +1826,8 @@
 # name: test_snapshot[sensor.hallway_info_text-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'InfoOnlyText',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Info Text',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d052',
-      'uuid': '00000000-0000-0000-000000000000d051',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_info_text',
@@ -2039,16 +1879,11 @@
 # name: test_snapshot[sensor.hallway_office_motion_illuminance-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'illuminance',
-      'device_type': 'digital_sensor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Office Motion Illuminance',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d133',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'lx',
-      'uuid': '00000000-0000-0000-000000000000d131',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_office_motion_illuminance',
@@ -2103,16 +1938,11 @@
 # name: test_snapshot[sensor.hallway_office_motion_noise-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'sound_pressure',
-      'device_type': 'digital_sensor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Office Motion Noise',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d134',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfSoundPressure.DECIBEL: 'dB'>,
-      'uuid': '00000000-0000-0000-000000000000d131',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_office_motion_noise',
@@ -2164,14 +1994,9 @@
 # name: test_snapshot[sensor.hallway_rain_gauge-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Sensor analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Rain Gauge',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d042',
-      'uuid': '00000000-0000-0000-000000000000d041',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_rain_gauge',
@@ -2221,12 +2046,8 @@
 # name: test_snapshot[sensor.hallway_side_keypad-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'NfcCodeTouch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Side Keypad',
       'locked': False,
-      'room': 'Hallway',
-      'uuid': '00000000-0000-0000-000000000000d091',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_side_keypad',
@@ -2276,14 +2097,9 @@
 # name: test_snapshot[sensor.hallway_side_keypad_codes_last_changed-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'timestamp',
-      'device_type': 'NfcCodeTouch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Side Keypad Codes last changed',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d092',
-      'uuid': '00000000-0000-0000-000000000000d091',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_side_keypad_codes_last_changed',
@@ -2335,14 +2151,9 @@
 # name: test_snapshot[sensor.hallway_window_monitor_closed-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Window Monitor Closed',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d0a5',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_window_monitor_closed',
@@ -2394,14 +2205,9 @@
 # name: test_snapshot[sensor.hallway_window_monitor_locked-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Window Monitor Locked',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d0a6',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_window_monitor_locked',
@@ -2453,14 +2259,9 @@
 # name: test_snapshot[sensor.hallway_window_monitor_offline-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Window Monitor Offline',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d0a8',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_window_monitor_offline',
@@ -2512,14 +2313,9 @@
 # name: test_snapshot[sensor.hallway_window_monitor_open-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Window Monitor Open',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d0a3',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_window_monitor_open',
@@ -2571,14 +2367,9 @@
 # name: test_snapshot[sensor.hallway_window_monitor_tilted-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Window Monitor Tilted',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d0a4',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_window_monitor_tilted',
@@ -2630,14 +2421,9 @@
 # name: test_snapshot[sensor.hallway_window_monitor_unlocked-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Window Monitor Unlocked',
       'locked': False,
-      'room': 'Hallway',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d0a7',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.hallway_window_monitor_unlocked',
@@ -2693,9 +2479,7 @@
 # name: test_snapshot[sensor.kitchen_window_position-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
-      'device_type': 'WindowMonitor',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Window Position',
       'install_place': 'North wall',
       'locked': False,
@@ -2706,9 +2490,6 @@
         'open',
       ]),
       'raw_state': 1,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d0a2',
-      'uuid': '00000000-0000-0000-000000000000d0a1',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.kitchen_window_position',
@@ -2758,13 +2539,8 @@
 # name: test_snapshot[sensor.living_room_house_status-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'TextState',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'House Status',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-0000000000006002',
-      'uuid': '00000000-0000-0000-0000000000006001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_house_status',
@@ -2819,16 +2595,11 @@
 # name: test_snapshot[sensor.living_room_living_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Sensor analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living Temperature',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-000000000000d002',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-000000000000d001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_living_temperature',
@@ -2883,16 +2654,11 @@
 # name: test_snapshot[sensor.living_room_outdoor_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'temperature',
-      'device_type': 'Sensor analog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Outdoor Temperature',
       'locked': False,
-      'room': 'Living Room',
       <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
-      'state_uuid': '00000000-0000-0000-0000000000003002',
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfTemperature.CELSIUS: '°C'>,
-      'uuid': '00000000-0000-0000-0000000000003001',
     }),
     'context': <ANY>,
     'entity_id': 'sensor.living_room_outdoor_temperature',

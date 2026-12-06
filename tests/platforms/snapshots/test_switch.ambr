@@ -39,13 +39,8 @@
 # name: test_every_switch_entity[switch.hallway_door_intercom_mute-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'IntercomV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Door Intercom Mute',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d452',
-      'uuid': '00000000-0000-0000-000000000000d451',
     }),
     'context': <ANY>,
     'entity_id': 'switch.hallway_door_intercom_mute',
@@ -95,13 +90,8 @@
 # name: test_every_switch_entity[switch.hallway_hall_light-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'Switch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Light',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-0000000000001002',
-      'uuid': '00000000-0000-0000-0000000000001001',
     }),
     'context': <ANY>,
     'entity_id': 'switch.hallway_hall_light',
@@ -151,13 +141,8 @@
 # name: test_every_switch_entity[switch.hallway_old_timer-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'TimeSwitch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Old Timer',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d422',
-      'uuid': '00000000-0000-0000-000000000000d421',
     }),
     'context': <ANY>,
     'entity_id': 'switch.hallway_old_timer',
@@ -207,13 +192,8 @@
 # name: test_every_switch_entity[switch.hallway_porch_switch-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'Switch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Porch Switch',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d432',
-      'uuid': '00000000-0000-0000-000000000000d431',
     }),
     'context': <ANY>,
     'entity_id': 'switch.hallway_porch_switch',
@@ -263,15 +243,10 @@
 # name: test_every_switch_entity[switch.hallway_stairwell-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
       'deactivation_delay': 45.0,
       'deactivation_delay_total': 120.0,
-      'device_type': 'TimeSwitch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Stairwell',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d402',
-      'uuid': '00000000-0000-0000-000000000000d401',
     }),
     'context': <ANY>,
     'entity_id': 'switch.hallway_stairwell',
@@ -321,13 +296,8 @@
 # name: test_every_switch_entity[switch.living_room_bath_speaker_presence-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'AudioZoneV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bath Speaker Presence',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d493',
-      'uuid': '00000000-0000-0000-000000000000d491',
     }),
     'context': <ANY>,
     'entity_id': 'switch.living_room_bath_speaker_presence',
@@ -377,13 +347,8 @@
 # name: test_every_switch_entity[switch.living_room_bathroom_fan-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'TimeSwitch',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bathroom Fan',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d412',
-      'uuid': '00000000-0000-0000-000000000000d411',
     }),
     'context': <ANY>,
     'entity_id': 'switch.living_room_bathroom_fan',
@@ -433,13 +398,8 @@
 # name: test_every_switch_entity[switch.living_room_bedroom_climate_comfort_override-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Climate Comfort override',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d462',
-      'uuid': '00000000-0000-0000-000000000000d461',
     }),
     'context': <ANY>,
     'entity_id': 'switch.living_room_bedroom_climate_comfort_override',
@@ -489,13 +449,8 @@
 # name: test_every_switch_entity[switch.living_room_lounge_presence-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'LightControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Lounge Presence',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d484',
-      'uuid': '00000000-0000-0000-000000000000d481',
     }),
     'context': <ANY>,
     'entity_id': 'switch.living_room_lounge_presence',
@@ -545,13 +500,8 @@
 # name: test_every_switch_entity[switch.living_room_study_climate_comfort_override-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'IRoomControllerV2',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Study Climate Comfort override',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d472',
-      'uuid': '00000000-0000-0000-000000000000d471',
     }),
     'context': <ANY>,
     'entity_id': 'switch.living_room_study_climate_comfort_override',

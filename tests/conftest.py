@@ -57,6 +57,12 @@ from custom_components.loxone_miniserver.const import (
     DOMAIN,
     PLATFORMS,
 )
+from custom_components.loxone_miniserver.takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_DONE,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from pytest_homeassistant.common import MockConfigEntry
@@ -404,6 +410,31 @@ def loxone_entry_factory() -> EntryFactory:
         )
 
     return build
+
+
+@pytest.fixture
+def legacy_compat_entry(loxone_entry_factory: EntryFactory, loxone_harness: MiniserverHarness) -> MockConfigEntry:
+    """A taken-over entry that keeps ``legacy_compat`` on: its states keep the frozen §8 static set (D-4).
+
+    The record names a legacy entry and the phase is ``done``, so the adoption
+    gate is closed and setup builds the normal plan on the fake; the compat
+    predicate in :mod:`takeover.legacy` reads exactly this shape.
+    """
+    base = loxone_entry_factory(loxone_harness)
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title=base.title,
+        data={
+            **base.data,
+            TAKEOVER_DATA_KEY: {
+                TAKEOVER_KEY_PHASE: TAKEOVER_PHASE_DONE,
+                TAKEOVER_KEY_LEGACY_ENTRY_ID: "legacy-loxone-entry",
+            },
+        },
+        version=CONFIG_ENTRY_VERSION,
+        minor_version=CONFIG_ENTRY_MINOR_VERSION,
+        unique_id=base.unique_id,
+    )
 
 
 @pytest.fixture

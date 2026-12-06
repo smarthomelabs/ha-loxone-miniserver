@@ -369,16 +369,16 @@ async def test_the_contact_entity_rides_the_contacts_own_device(
 )
 async def test_the_device_type_keeps_the_frozen_legacy_label_and_its_refinement(  # noqa: PLR0913 - the entity, its label and its refinement
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     uid: str,
     device_type: str,
     sub: str | None,
 ) -> None:
     """The legacy label stays in ``device_type``, the real kind in ``device_type_sub`` (§9)."""
-    await _set_up(hass, mock_config_entry, setup_integration)
+    await _set_up(hass, legacy_compat_entry, setup_integration)
     if "-cause_" in uid:
-        await _enable(hass, mock_config_entry, uid)
+        await _enable(hass, legacy_compat_entry, uid)
 
     attributes = _state(hass, uid).attributes
     assert attributes["device_type"] == device_type
