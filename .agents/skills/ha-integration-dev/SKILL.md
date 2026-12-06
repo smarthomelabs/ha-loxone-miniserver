@@ -12,7 +12,7 @@ metadata:
 
 ## File locations
 
-- Integration: `custom_components/loxone_miniserver/` (domain `loxone_miniserver`; the legacy domain `LEGACY_DOMAIN = "loxone"` lives in `takeover/legacy.py`).
+- Integration: `custom_components/loxone_miniserver/` (domain `loxone_miniserver`; the legacy domain `LEGACY_DOMAIN = "loxone"` lives in `takeover/legacy.py`) is **generated** since WP-P.19: edit the core-bound source in `integration/loxone_miniserver/` or the custom-only source in `custom/overlay/` (`takeover/`, `translations/`, `brand/`, custom manifest keys), then run `uv run --frozen python scripts/build_custom.py`. A core-bound file never imports `takeover`/`compat` (`tests/test_core_boundary.py`); the layout is in `docs/development.md`.
 - Tests: `tests/` (see the `ha-testing` skill). Quality-scale proof: `tests/test_quality_scale.py` (see `ha-quality-scale`).
 - Protocol code lives in the `aioloxone` library, never here.
 

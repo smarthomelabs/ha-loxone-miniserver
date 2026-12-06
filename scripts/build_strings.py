@@ -4,9 +4,15 @@
 Parallel platform work packages must never edit the same generated JSON
 (prompts README §2). They edit their own fragment instead:
 
-    strings/<lang>/<area>.json   ->  custom_components/loxone_miniserver/
-        merged (deep, sorted)     translations/<lang>.json   and strings.json
-    icons/<area>.json             custom_components/loxone_miniserver/icons.json
+    strings/<lang>/<area>.json   ->  custom/overlay/translations/<lang>.json
+        merged (deep, sorted)     and integration/loxone_miniserver/strings.json
+    icons/<area>.json             integration/loxone_miniserver/icons.json
+
+``strings.json`` and ``icons.json`` are core-bound; the four translation files
+are custom-only (core gets its languages from Lokalise), so they sit in the
+custom overlay (WP-P.19). A build always regenerates ``custom_components/``
+with ``scripts/build_custom.py`` (and ``--check`` checks it), so the shipped
+tree follows at once even after a run whose second stage failed (WP-P.19b, M-4).
 
 ``strings.json`` is the English merge (HA's source of truth); the CI
 ``translations`` job requires ``translations/en.json`` to equal it, so this
@@ -32,12 +38,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
+CORE = Path("integration") / "loxone_miniserver"
+OVERLAY = Path("custom") / "overlay"
 
 LANGUAGES = ("en", "de", "nl", "cs")
 AREAS = (
@@ -120,15 +128,15 @@ def render(tree: dict[str, Any]) -> str:
 
 def build_targets(root: Path) -> dict[Path, str]:
     """Return every generated file path and its expected content, given a repo root."""
-    integration = root / "custom_components" / "loxone_miniserver"
+    core, overlay = root / CORE, root / OVERLAY
     strings_dir, icons_dir = root / "strings", root / "icons"
     targets: dict[Path, str] = {}
     for lang in LANGUAGES:
         merged = merge_fragments(_load_fragments(strings_dir / lang))
         if lang == "en":
-            targets[integration / "strings.json"] = render(merged)
-        targets[integration / "translations" / f"{lang}.json"] = render(merged)
-    targets[integration / "icons.json"] = render(merge_fragments(_load_fragments(icons_dir)))
+            targets[core / "strings.json"] = render(merged)
+        targets[overlay / "translations" / f"{lang}.json"] = render(merged)
+    targets[core / "icons.json"] = render(merge_fragments(_load_fragments(icons_dir)))
     return targets
 
 
@@ -210,6 +218,47 @@ def _report_completeness(root: Path) -> int:
     return sum(len(gaps) for gaps in incomplete.values()) + sum(len(extras) for extras in orphans.values())
 
 
+def _check_fragments_stage(root: Path) -> int:
+    """Report generated fragment files that drifted; 1 when any does."""
+    stale = check(root)
+    for path in stale:
+        print(f"stale generated file: {path.relative_to(root)}")
+    if stale:
+        print("run `uv run python scripts/build_strings.py` and commit the result")
+        return 1
+    return 0
+
+
+def _finish_check(args: argparse.Namespace) -> int:
+    """After the shipped tree passed: language completeness, then the green line."""
+    if args.require_complete:
+        total = _report_completeness(args.root)
+        if total:
+            print(f"{total} key mismatch(es) in the non-English languages")
+            return 1
+    print("generated translations and icons are up to date")
+    return 0
+
+
+def _run_custom_stage(root: Path, *, check: bool) -> int:
+    """Run the second stage, ``scripts/build_custom.py``, on a full checkout; 0 without a core tree.
+
+    Run on every invocation, not only when the fragments stage wrote something:
+    after a run whose second stage failed the merged files are already on disk,
+    and skipping the second stage then would report success over a stale shipped
+    tree (WP-P.19b, review M-4). In check mode the call carries ``--check``: the
+    shipped translations are build_custom's output, so its drift check covers the
+    shipped-file case a fragments-only check misses.
+    """
+    if not (root / CORE / "manifest.json").is_file():
+        return 0
+    builder = Path(__file__).resolve().parent / "build_custom.py"
+    command = [sys.executable, str(builder), "--root", str(root)]
+    if check:
+        command.append("--check")
+    return subprocess.run(command, check=False).returncode  # noqa: S603 - our own script, no shell
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the build (default) or the drift check (``--check``)."""
     parser = argparse.ArgumentParser(description=__doc__ or None)
@@ -228,23 +277,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--require-complete only has a meaning with --check")
     try:
         if args.check:
-            stale = check(args.root)
-            for path in stale:
-                print(f"stale generated file: {path.relative_to(args.root)}")
-            if stale:
-                print("run `uv run python scripts/build_strings.py` and commit the result")
-                return 1
-            if args.require_complete:
-                total = _report_completeness(args.root)
-                if total:
-                    print(f"{total} key mismatch(es) in the non-English languages")
-                    return 1
-            print("generated translations and icons are up to date")
-            return 0
-        changed = generate(args.root)
-        for path in changed:
-            print(f"wrote {path.relative_to(args.root)}")
-        return 0
+            returncode = _check_fragments_stage(args.root)
+        else:
+            for path in generate(args.root):
+                print(f"wrote {path.relative_to(args.root)}")
+            returncode = 0
+        if returncode == 0:
+            returncode = _run_custom_stage(args.root, check=args.check)
+        if returncode:
+            return returncode
+        return _finish_check(args) if args.check else 0
     except DuplicateKeyError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2

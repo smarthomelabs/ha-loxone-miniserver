@@ -1,0 +1,387 @@
+{
+  "entity": {
+    "button": {
+      "acknowledge_alarm": {
+        "default": "mdi:shield-check"
+      },
+      "acknowledge_filter": {
+        "default": "mdi:air-filter"
+      },
+      "answer": {
+        "default": "mdi:phone-in-talk"
+      },
+      "confirm_smoke_alarm": {
+        "default": "mdi:check-circle"
+      },
+      "down": {
+        "default": "mdi:arrow-down"
+      },
+      "mute_smoke_alarm": {
+        "default": "mdi:volume-off"
+      },
+      "up": {
+        "default": "mdi:arrow-up"
+      }
+    },
+    "climate": {
+      "room_controller": {
+        "state_attributes": {
+          "preset_mode": {
+            "default": "mdi:thermostat",
+            "state": {
+              "custom": "mdi:thermometer-lines",
+              "schedule": "mdi:calendar-clock"
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "access": {
+        "default": "mdi:nfc-variant"
+      },
+      "alarm": {
+        "default": "mdi:alarm-light"
+      },
+      "doorbell": {
+        "default": "mdi:doorbell"
+      },
+      "entries": {
+        "default": "mdi:format-list-text"
+      },
+      "notifications": {
+        "default": "mdi:bell-alert"
+      },
+      "press": {
+        "default": "mdi:gesture-tap-button"
+      }
+    },
+    "fan": {
+      "ventilation": {
+        "default": "mdi:fan",
+        "state": {
+          "off": "mdi:fan-off"
+        },
+        "state_attributes": {
+          "preset_mode": {
+            "default": "mdi:timer-outline",
+            "state": {
+              "automatic": "mdi:fan-auto"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "scene": {
+        "default": "mdi:movie-open"
+      },
+      "sun_automation": {
+        "default": "mdi:weather-sunny",
+        "state": {
+          "auto": "mdi:auto-fix",
+          "off": "mdi:weather-sunny-off",
+          "shade": "mdi:blur"
+        }
+      }
+    },
+    "sensor": {
+      "actual": {
+        "default": "mdi:flash"
+      },
+      "airflow_mode": {
+        "default": "mdi:fan"
+      },
+      "auth_errors": {
+        "default": "mdi:account-key"
+      },
+      "battery": {
+        "default": "mdi:battery"
+      },
+      "boot_area_errors": {
+        "default": "mdi:harddisk"
+      },
+      "carrier_errors": {
+        "default": "mdi:access-point-network"
+      },
+      "charge_power_1": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_2": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_3": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_4": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_5": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_6": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_7": {
+        "default": "mdi:power-plug"
+      },
+      "charge_power_limit": {
+        "default": "mdi:speedometer"
+      },
+      "closed_count": {
+        "default": "mdi:window-closed-variant"
+      },
+      "code_date": {
+        "default": "mdi:calendar-edit"
+      },
+      "consumed_power": {
+        "default": "mdi:lightning-bolt-circle"
+      },
+      "crashed_pico_c": {
+        "default": "mdi:language-c"
+      },
+      "device_state": {
+        "default": "mdi:nfc-variant",
+        "state": {
+          "offline": "mdi:nfc-variant-off"
+        }
+      },
+      "filesystem_errors": {
+        "default": "mdi:folder-alert"
+      },
+      "firmware_version": {
+        "default": "mdi:chip"
+      },
+      "grid_power": {
+        "default": "mdi:transmission-tower"
+      },
+      "history_date": {
+        "default": "mdi:account-clock"
+      },
+      "lan": {
+        "default": "mdi:lan"
+      },
+      "last_state_message": {
+        "default": "mdi:heart-pulse"
+      },
+      "last_time_changed": {
+        "default": "mdi:clock-fast"
+      },
+      "level": {
+        "default": "mdi:battery-heart-variant"
+      },
+      "link": {
+        "default": "mdi:link"
+      },
+      "locked_count": {
+        "default": "mdi:lock"
+      },
+      "mail_errors": {
+        "default": "mdi:email-alert"
+      },
+      "max_heap": {
+        "default": "mdi:database"
+      },
+      "maximum_power": {
+        "default": "mdi:speedometer-medium"
+      },
+      "messages_in": {
+        "default": "mdi:download"
+      },
+      "messages_out": {
+        "default": "mdi:upload"
+      },
+      "minimum_state_of_charge": {
+        "default": "mdi:battery-alert"
+      },
+      "missing_file_errors": {
+        "default": "mdi:file-remove"
+      },
+      "notification": {
+        "default": "mdi:message-text"
+      },
+      "ntp_errors": {
+        "default": "mdi:clock-alert-outline"
+      },
+      "offline_count": {
+        "default": "mdi:lan-disconnect"
+      },
+      "open_count": {
+        "default": "mdi:window-open-variant"
+      },
+      "output_power": {
+        "default": "mdi:flash"
+      },
+      "override_reason": {
+        "default": "mdi:thermostat"
+      },
+      "price_per_hour": {
+        "default": "mdi:cash-clock"
+      },
+      "price_per_kwh": {
+        "default": "mdi:cash"
+      },
+      "protocol_errors": {
+        "default": "mdi:swap-horizontal"
+      },
+      "provided_power": {
+        "default": "mdi:solar-power"
+      },
+      "rd_perf": {
+        "default": "mdi:download"
+      },
+      "reboot_reason": {
+        "default": "mdi:restart-alert"
+      },
+      "resolv_errors": {
+        "default": "mdi:dns"
+      },
+      "sd_errors": {
+        "default": "mdi:sd"
+      },
+      "sd_locks": {
+        "default": "mdi:lock-check"
+      },
+      "sd_usage": {
+        "default": "mdi:chart-line"
+      },
+      "service_message": {
+        "default": "mdi:information",
+        "state": {
+          "error": "mdi:alert-circle",
+          "warning": "mdi:alert"
+        }
+      },
+      "sia_errors": {
+        "default": "mdi:shield-off"
+      },
+      "socket_errors": {
+        "default": "mdi:power-socket"
+      },
+      "state_of_charge": {
+        "default": "mdi:battery-medium"
+      },
+      "supply_time_remaining": {
+        "default": "mdi:clock-fast"
+      },
+      "suspicious": {
+        "default": "mdi:shield-alert"
+      },
+      "system_status": {
+        "default": "mdi:information",
+        "state": {
+          "critical": "mdi:alert-circle",
+          "error": "mdi:alert-circle",
+          "warning": "mdi:alert"
+        }
+      },
+      "tilted_count": {
+        "default": "mdi:window-open"
+      },
+      "too_less_memory_errors": {
+        "default": "mdi:memory"
+      },
+      "total": {
+        "default": "mdi:meter-electric"
+      },
+      "total_day": {
+        "default": "mdi:calendar-today"
+      },
+      "total_month": {
+        "default": "mdi:calendar-month"
+      },
+      "total_neg": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "total_neg_day": {
+        "default": "mdi:calendar-today"
+      },
+      "total_neg_month": {
+        "default": "mdi:calendar-month"
+      },
+      "total_neg_week": {
+        "default": "mdi:calendar-week"
+      },
+      "total_neg_year": {
+        "default": "mdi:calendar-range"
+      },
+      "total_week": {
+        "default": "mdi:calendar-week"
+      },
+      "total_year": {
+        "default": "mdi:calendar-range"
+      },
+      "unlocked_count": {
+        "default": "mdi:lock-open-variant"
+      },
+      "unsupported_control": {
+        "default": "mdi:help-box"
+      },
+      "value_link": {
+        "default": "mdi:transmission-tower-import"
+      },
+      "ventilation_reason": {
+        "default": "mdi:fan-clock"
+      },
+      "watchdog_warnings": {
+        "default": "mdi:watch-vibrate"
+      },
+      "weather_errors": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "window_position": {
+        "default": "mdi:window-closed-variant",
+        "state": {
+          "open": "mdi:window-open-variant",
+          "tilted": "mdi:window-open"
+        }
+      },
+      "wr_perf": {
+        "default": "mdi:upload"
+      }
+    },
+    "switch": {
+      "comfort_override": {
+        "default": "mdi:thermometer-auto",
+        "state": {
+          "on": "mdi:sofa"
+        }
+      },
+      "mute": {
+        "default": "mdi:bell-ring",
+        "state": {
+          "on": "mdi:bell-off"
+        }
+      },
+      "presence_detection": {
+        "default": "mdi:motion-sensor-off",
+        "state": {
+          "on": "mdi:motion-sensor"
+        }
+      },
+      "presence_simulation": {
+        "default": "mdi:home-outline",
+        "state": {
+          "on": "mdi:home-account"
+        }
+      }
+    }
+  },
+  "services": {
+    "disable_sun_automation": {
+      "service": "mdi:weather-sunny-off"
+    },
+    "enable_sun_automation": {
+      "service": "mdi:weather-sunny"
+    },
+    "quick_shade": {
+      "service": "mdi:blinds"
+    },
+    "send_command": {
+      "service": "mdi:console"
+    },
+    "send_secured_command": {
+      "service": "mdi:lock-check"
+    }
+  }
+}

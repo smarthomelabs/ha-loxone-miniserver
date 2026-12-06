@@ -1,0 +1,29 @@
+{
+  "domain": "loxone_miniserver",
+  "name": "Loxone Miniserver",
+  "categories": [
+    "hubs_protocols.building_automation",
+    "hubs_protocols.smart_home_hubs"
+  ],
+  "codeowners": [
+    "@alxzndr"
+  ],
+  "config_flow": true,
+  "dhcp": [
+    {
+      "macaddress": "504F94*"
+    },
+    {
+      "registered_devices": true
+    }
+  ],
+  "documentation": "https://www.home-assistant.io/integrations/loxone_miniserver",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "loggers": [
+    "aioloxone"
+  ],
+  "requirements": [
+    "aioloxone==0.1.0"
+  ]
+}
