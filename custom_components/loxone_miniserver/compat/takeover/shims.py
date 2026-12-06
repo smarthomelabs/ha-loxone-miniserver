@@ -19,10 +19,10 @@ Three surfaces, three gates:
   enabled-and-about-to-load (the startup race, review H1); per name the
   name must be **free** (``hass.services.has_service``) and the reclaim
   removes only names whose handler is still ours. The alias table is
-  B.28's :data:`~.services.LEGACY_SERVICE_MAP` and its field renames; this
-  module registers from it and owns no second
-  copy. The forwarder calls the target with ``blocking=True`` and the
-  caller's ``context`` (R8 §4.1).
+  :data:`LEGACY_SERVICE_MAP` below (B.28's table, moved here from the
+  core-bound ``services.py`` in WP-P.20) and its field renames; the module
+  registers from it and owns no second copy. The forwarder calls the
+  target with ``blocking=True`` and the caller's ``context`` (R8 §4.1).
 * **Legacy events** (``services-and-events.md`` §2, E-25): the same event
   *types* ``loxone_event`` and ``loxone_nfc_auth`` — users' ``recorder:
   exclude: event_types:`` lines keep working (R8 §4.2) — fired only for a
@@ -73,10 +73,10 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_setup_control_devices
 from custom_components.loxone_miniserver.runtime import signal_connection
 from custom_components.loxone_miniserver.services import (
+    _LEGACY_FIELD_RENAMES,
     FIELD_CODE,
     FIELD_UUID,
     FIELD_VALUE,
-    LEGACY_SERVICE_MAP,
     _control_by_uuid,
     _translate_service_error,
     validate_command_value,
@@ -155,6 +155,51 @@ MIGRATION_URL: Final = (
 #: fires nothing"); the compat event rides the same stream as the new NFC
 #: access event entity.
 _NFC_HISTORY_DATE_STATE: Final = "historyDate"
+
+# ------------------------------------------------------------------- the alias table
+
+
+#: What each legacy ``loxone`` service becomes (C.6 builds its alias
+#: registrations from this table and puts no logic of its own in it; the field
+#: aliases themselves live on the new actions, Goal 5). Written by WP-B.28 in
+#: ``services.py``; moved here in WP-P.20 (review P.20 item 3): core has no
+#: ``loxone`` aliases, so the core-bound tree keeps no table of them. The
+#: rename column still references the core actions' one field-rename table,
+#: ``services._LEGACY_FIELD_RENAMES`` (review M2/Q1: one table, never two).
+#: Each row is ``(target domain, target service, field renames)``:
+#:
+#: * ``target domain`` ``None`` — a **no-op alias** that returns success:
+#:   ``loxone.refresh_token`` (C.6's no-op target, owner decision O5 default:
+#:   the new session's supervisor refreshes its own token, there is nothing
+#:   left to call).
+#: * ``target service`` ``None`` (``sync_areas``) — not a service: the alias
+#:   runs the ``foundation.md`` §1.4 area pass once
+#:   (``.devices.async_setup_control_devices``), honouring the call's own
+#:   ``create_areas`` for that run; the alias owns no logic beyond invoking it
+#:   and reports what it applied (``services-and-events.md`` §1).
+#: * ``reload`` — Home Assistant's own entry reload; while ``legacy_compat``
+#:   is on, the id names the **legacy** entry (C.6 resolves it, K-14; absent
+#:   means every entry of the domain). The new domain ships no action of
+#:   either name (K-23).
+#:
+#: The three cover entity services keep name and target; their field set is
+#: the entity target itself. There is no ``play_favorite`` row: favourites
+#: play through ``media_player.play_media`` (``media_player.md`` §5).
+LEGACY_SERVICE_MAP: Final[Mapping[str, tuple[str | None, str | None, Mapping[str, str]]]] = {
+    # The rename column is the one _LEGACY_FIELD_RENAMES table (owner decision,
+    # review M2/Q1): the legacy ``device`` field held an entity id, so both the
+    # repair and the forwarded call say ``entity_id`` — two tables stating the
+    # same rename drifted apart (this row said device_id), so there is one now.
+    "event_websocket_command": (DOMAIN, "send_command", _LEGACY_FIELD_RENAMES),
+    "event_secured_websocket_command": (DOMAIN, "send_secured_command", _LEGACY_FIELD_RENAMES),
+    "enable_sun_automation": (DOMAIN, "enable_sun_automation", {}),
+    "disable_sun_automation": (DOMAIN, "disable_sun_automation", {}),
+    "quick_shade": (DOMAIN, "quick_shade", {}),
+    "reload": ("homeassistant", "reload_config_entry", {"entry_id": "entry_id"}),
+    "sync_areas": (DOMAIN, None, {"create_areas": "create_areas"}),
+    "refresh_token": (None, None, {}),
+}
+
 
 # ----------------------------------------------------------------------- tracked state
 

@@ -11,10 +11,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from custom_components.loxone_miniserver import services
 from custom_components.loxone_miniserver.compat.takeover import CONF_LEGACY_COMPAT
-from custom_components.loxone_miniserver.compat.takeover.shims import async_remove_legacy_aliases
+from custom_components.loxone_miniserver.compat.takeover.shims import LEGACY_SERVICE_MAP, async_remove_legacy_aliases
 from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS
-from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState, UnknownEntry
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import Context, Event, HomeAssistant, ServiceCall, callback
@@ -83,6 +83,43 @@ async def fire_started(hass: HomeAssistant) -> None:
 def new_writes(harness: MiniserverHarness, before: int) -> list[str]:
     """The plain io writes the device received since ``before = len(writes(harness))``."""
     return writes(harness)[before:]
+
+
+def test_the_legacy_service_map_is_c6_whole_table() -> None:
+    """C.6 builds every alias from this table — rows, targets and field renames included (§1).
+
+    Moved from ``tests/services/test_registration.py`` with the table (WP-P.20,
+    review P.20 item 3): the table lives in the shim now.
+    """
+    assert LEGACY_SERVICE_MAP == {
+        # device -> entity_id: the legacy field held an entity id (owner decision, review M2/Q1);
+        # the rename is the one _LEGACY_FIELD_RENAMES table, referenced here, not restated.
+        "event_websocket_command": ("loxone_miniserver", "send_command", {"device": "entity_id"}),
+        "event_secured_websocket_command": ("loxone_miniserver", "send_secured_command", {"device": "entity_id"}),
+        "enable_sun_automation": ("loxone_miniserver", "enable_sun_automation", {}),
+        "disable_sun_automation": ("loxone_miniserver", "disable_sun_automation", {}),
+        "quick_shade": ("loxone_miniserver", "quick_shade", {}),
+        # HA's own entry reload; the id naming follows §2 (legacy id while legacy_compat is on).
+        "reload": ("homeassistant", "reload_config_entry", {"entry_id": "entry_id"}),
+        # Not a service: the alias runs the foundation §1.4 area pass once, honouring its own
+        # create_areas (devices.async_setup_control_devices); the alias owns no logic (§1).
+        "sync_areas": ("loxone_miniserver", None, {"create_areas": "create_areas"}),
+        # The no-op alias (owner decision O5 default): nothing to refresh in the new session.
+        "refresh_token": (None, None, {}),
+    }
+
+
+def test_the_alias_table_lives_in_the_shim_and_core_keeps_none() -> None:
+    """Review P.20 item 3: the core-bound ``services.py`` names no ``loxone`` alias table.
+
+    Only the shim reads the table, so it moved with the shim; the rename
+    column still *is* the core actions' one rename table (review M2/Q1), not
+    a copy of it. Non-vacuous: with the table back in ``services.py`` the
+    first assertion fails.
+    """
+    assert not hasattr(services, "LEGACY_SERVICE_MAP")
+    for row in ("event_websocket_command", "event_secured_websocket_command"):
+        assert LEGACY_SERVICE_MAP[row][2] is services._LEGACY_FIELD_RENAMES  # noqa: SLF001 - the one shared table
 
 
 async def test_every_alias_is_registered_for_a_taken_over_entry(
