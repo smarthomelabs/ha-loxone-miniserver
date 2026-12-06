@@ -53,6 +53,12 @@ Build and tooling changes that carry the layout:
 
 ## 2. Remaining allow-list (`tests/test_core_boundary.py`), 14 keys
 
+> **Status after the fix rounds: the allow-list is empty.** The table is the
+> P.20a state, kept as history. The fix round (`6a2b576`) removed the
+> `__init__.py`, `repairs.py` and `runtime.py` keys; fix round 2 (`a171a29`)
+> removed the `entity.py`, `scene.py` and `stale.py` keys. See
+> "P.20a fix round" and "P.20a fix round 2" at the end.
+
 | Core file | Key(s) | Who removes it |
 |---|---|---|
 | `__init__.py` | `compat.takeover`, `compat.takeover.issues`, `compat.takeover.scanner`, `compat.takeover.shims:{async_note_legacy_entry, async_setup_legacy_event_bridge, async_setup_legacy_shims}` | P.20a after **Q1** (overlay `__init__.py`) |
@@ -68,12 +74,15 @@ from 16 to 14 keys.
 
 Coupling without an import, still in core, for P.20b and P.21:
 
-- `platform_setup.py` calls `stale.takeover_review_open`, and `scene.py` calls it too (P.20b: overlay `platform_setup.py` and `scene.py`).
-- `stale.py` holds `TAKEOVER_REVIEW_ISSUE` and the gate itself (P.20b).
 - `config_flow._SOURCES_WINNING_OVER_PROGRESS` names `SOURCE_INTEGRATION_DISCOVERY` for the bridge card. That is harmless in core, but it is takeover knowledge. Moving it means an overlay override of `_async_claim_serial`. Left for P.21's core trim.
-- `services.py` keeps `LEGACY_SERVICE_MAP` (the shim's registration table) and the `legacy_field_device` rename repair (P.21: O-4 decides `send_command`).
+- `services.py` keeps the `legacy_field_device` rename repair (P.21: O-4 decides `send_command`).
 - Core `options_flow.LoxoneOptionsFlow._visible_steps()` is a two-line method that exists for the overlay to extend. The overlay calls it through `super()`, so it is covered at 100 %. P.21 may inline it if core review objects, and then the overlay overrides `async_step_init`.
-- The boundary test's two escape probes moved to lines that stay until P.20b (`scene.py`, `stale.py`). P.20b has to move them again.
+
+Done since P.20a and moved out of this list:
+
+- `platform_setup.py` and `scene.py` calling `stale.takeover_review_open`, and `stale.py` holding `TAKEOVER_REVIEW_ISSUE` and the gate: fix round 2. Core now asks `stale.cleanup_held`, which answers through `extension.py`; the gate is `compat/takeover/gate.py`.
+- `services.py`'s `LEGACY_SERVICE_MAP`: fix round (`f520cac`), now in `compat/takeover/shims.py`.
+- The boundary test's two escape probes that rode on allow-listed lines: fix round 2 rewrote them to add their own overlay imports, since no allow-listed line is left.
 
 ## 3. Tests touched, and why
 
@@ -240,8 +249,180 @@ uv sources, guard parity, agent files, agent files meta test, pytest fast subset
 
 ## 7. Not done, and new strings
 
-- The overlay `__init__.py`, and with it the `repairs.py`/`runtime.py` couplings: Q1.
-- P.20b: overlay `entity.py`, `stale.py`, `platform_setup.py`, `scene.py`; the bridge repair issue for `legacy_compat` entries (§1.4 item 4).
+- Still open for P.20b: the bridge repair issue for `legacy_compat` entries (§1.4 item 4).
+- Done since P.20a, out of this list: the overlay `__init__.py` and the `repairs.py`/`runtime.py` couplings (fix round, Q1 settled by the two setup steps below); the `entity.py`, `stale.py`, `platform_setup.py` and `scene.py` couplings (fix round 2, through `extension.py` instead of overlay replacement files).
 - No new English strings: the 112 key paths only moved, verbatim in all four languages, so there is nothing for nl/de/cs review.
 - No owner patch. No protected path needed a change: the ruff exemption for `_core/` is a generated header, not a `pyproject.toml` entry.
 - One flaky observation: `tests/repairs/test_repairs.py::test_a_failing_sys_info_read_does_not_stop_the_mirror` failed once under `pytest -n 8`. It passed alone three times, in its module, and in every later full run; it looks timing-dependent under parallel load and is unrelated to this package.
+
+## P.20a fix round
+
+Brief: the review of P.20a (FIX FIRST, items 1 to 5), after merging `main`
+(T.2 translations, P.24 brands) at `efae7e1`. Commits `efae7e1..b9916a9`.
+This section was missing after the round (review P.20a-fix item 3) and is
+written in fix round 2; the round's own gate transcripts were not recorded,
+so the gates that cover these commits are the fix round 2 runs below, at a
+head that contains every commit listed here.
+
+| Item | Change | Commit | Tests |
+|---|---|---|---|
+| merge | `main` merged; T.2's `custom/overlay/takeover/` changes carried to `compat/takeover/`, strings and custom tree rebuilt | `efae7e1` | the reviewer compared T.2's delta file by file: scanner byte-identical, translations byte-identical to `main` |
+| 1 | overlay `custom/overlay/__init__.py` wraps the core hooks: adoption **before** the session is built, then the core `async_setup_entry` with two keyword-only steps, `after_platforms` (the "not continued" finish, between the platform forward and `start_updates()`) and `after_start` (scanner, takeover issues, alias re-check, legacy event bridge); `repairs.py` and `runtime.py` lose their couplings | `6a2b576`, `b9916a9` | `tests/takeover/test_setup_order.py` (both tests), `tests/test_core_standalone.py` (strict xfail in this round) |
+| 2 | boundary checker resolves every relative import against both trees; the moved `takeover` root stays reserved | `589320e` | `tests/test_core_boundary.py::test_escape_stale_import_of_the_moved_takeover_root`, `::test_unresolved_relative_imports_are_named` |
+| 3 | `LEGACY_SERVICE_MAP` moved from core `services.py` to `compat/takeover/shims.py` | `f520cac` | `tests/takeover/test_shims_aliases.py` |
+| 4 | CHANGELOG names the new takeover logger path and the root filter that covers it | `047c0de` | `tests/docs/test_p20_docs.py::test_changelog_names_the_changed_logger_names`, `::test_takeover_loggers_follow_their_module` |
+| 5 | repository-relative paths in this report | `047c0de` | `tests/docs/test_p20_docs.py::test_the_package_report_has_no_personal_paths` |
+
+**Q1 closed.** The implemented answer is neither A nor C of §Questions and
+lighter than B: core `async_setup_entry` takes two keyword-only steps,
+`after_platforms` and `after_start`, which Home Assistant never passes (it
+calls the hook with two positional arguments) and which run inside the
+core's own error mapping. The overlay passes the finish as `after_platforms`,
+so it runs exactly where it ran before (after the forward, before
+`dynamic.async_watch_structure` and `session.start_updates()`), and no step
+order is duplicated. Adoption runs before connect, as the brief asked; §4.1
+had shown that order passes the takeover suite.
+
+**Remaining standalone blocker after this round:** `stale.py`, `scene.py`,
+`entity.py` (and `platform_setup.py` through `stale`) still imported `compat`
+at module load, so `tests/test_core_standalone.py` stayed a strict xfail
+(review P.20a-fix item 1). Fix round 2 removes it.
+
+Non-vacuity of the setup-order tests (proved in fix round 2 at `cfd9f7f`;
+the defect moves `async_adopt_if_needed` from the start of the overlay
+`async_setup_entry` into `after_platforms`, i.e. after connect and the
+identity check, the pre-P.20a order):
+
+```
+Non-vacuous: tests/takeover/test_setup_order.py::test_a_failed_connect_still_adopts_and_the_retry_finishes fails with defect_adopt_after_connect.patch applied (1 failed, 5 warnings in 3.36s), passes without it (1 passed, 5 warnings in 3.67s).
+Non-vacuous: tests/takeover/test_setup_order.py::test_a_different_miniserver_answering_still_adopts fails with defect_adopt_after_connect.patch applied (1 failed, 5 warnings in 0.47s), passes without it (1 passed, 5 warnings in 0.45s).
+```
+
+Items 2 to 5 were proved non-vacuous by the reviewer of this round against
+the pre-fix tree (review P.20a-fix, "What I ran": the three stale imports
+`1 passed` at `4e7f7d7` and `1 failed` at the fix head; the two wording tests
+`2 failed` on the old documents and `2 passed` on the new ones).
+
+## P.20a fix round 2
+
+Brief: review P.20a-fix (FIX FIRST, items 1 to 4). Commits `a171a29..HEAD`.
+
+### Item 1: the core-bound tree imports and sets an entry up on its own (`a171a29`)
+
+Every import-time and setup-time dependency of the core tree on the overlay
+was a judgement core asked the takeover for. The direction is inverted: the
+core tree has a new module `extension.py` with four seams, each with the
+core answer, and the overlay registers the takeover's answers into it at
+package import. Core never names the overlay.
+
+| Seam | Core answer | Overlay answer (`compat/hooks.py`) | Core readers |
+|---|---|---|---|
+| `cleanup_held` | `False` | `compat/takeover/gate.py:takeover_review_open` (moved verbatim from core `stale.py`, with `TAKEOVER_REVIEW_ISSUE` replaced by the takeover's own `ISSUE_KEY_REVIEW`, same string) | `stale.cleanup_held` → `stale.async_remove_stale`, `platform_setup.async_remove_unplanned`, `scene` (both sweeps) |
+| `judge_first_mood_list` | `False` | `adopt.judge_first_mood_list` | `scene._MoodScenes._sweep_rows_outside_the_list` |
+| `report_unbacked_mood_row` | no-op | `adopt.report_late_not_continued(…, NOT_CONTINUED_NO_PLAN_ROW, first_list=…)` | same |
+| `legacy_state_attributes` | `False` | `compat/legacy_attributes.legacy_attributes_wanted` | `entity._legacy_state_attributes_wanted` |
+
+- Registration: overlay `__init__.py` calls `extension.register(COMPAT_EXTENSION)` at import. Home Assistant imports the integration package before any platform, flow or repairs module, and a test importing any submodule imports the package first, so the answers are in place before the first reader.
+- Overlay `issues.py` and `repairs.py` import the gate from `.gate` instead of the core `stale` module. Three test modules import it from `compat.takeover.gate` (`tests/dynamic/test_stale.py`, `tests/takeover/test_scanner.py`, `tests/takeover/test_rollback.py`); no assertion changed.
+- `tests/test_core_boundary.py`: `ALLOWED_COUPLING` is empty. The two escape probes that rode on allow-listed lines (`test_escape_new_name_from_an_overlay_module`, `test_escape_widened_symbol_import`) now add their own overlay imports and assert the per-name keys.
+- `tests/test_core_standalone.py`: the strict `xfail` is gone. The child (real `hass` fixture, only the core-bound package copied, fake Miniserver) sets an entry up, asserts `LOADED`, a light entity, no `compat` or `_core` module in `sys.modules`, `extension.current() is extension.CORE`, and unloads.
+- `tests/test_extension.py` (`3dbb6f0`): checks the core answers in-process on an entry the takeover would hold, checks that the custom build registered its answers, and checks that `register()` is what the core readers see.
+- The custom build behaves the same as before: the same functions answer, now called through the registry. No snapshot changed.
+- Commit `1d4aa80` points the overlay `issues.py` docstring at the moved gate.
+
+### Item 2: an initializer's own stale import is no binding (`56cc430`)
+
+`_top_level_names` now skips `from . import …` inside a package's
+`__init__.py`: there that line binds a name only when the name is a
+submodule, which `_is_any_module` already decides. Regression
+`tests/test_core_boundary.py::test_package_initializer_does_not_vouch_for_its_own_stale_import`
+uses the reviewer's scratch shape (`probe_core/__init__.py` with only
+`from . import moved_module`), plus the same line in the top-level
+initializer and a sibling relying on it; a real submodule and a defined name
+still resolve.
+
+### Item 3: this report
+
+The "P.20a fix round" section above; the done items moved out of §2's
+coupling list and §7's open list.
+
+### Item 4: CHANGELOG (`cfd9f7f`)
+
+"follows on the first setup that reaches the Miniserver" → "follows once a
+setup has checked the Miniserver's identity and forwarded the platforms",
+which is where `integration/loxone_miniserver/__init__.py` runs `after_platforms`.
+
+### Non-vacuity
+
+```
+Non-vacuous: tests/test_core_standalone.py::test_the_core_bound_tree_sets_an_entry_up_without_the_overlay fails with defect_core_imports_compat.patch applied (1 failed, 5 warnings in 2.25s), passes without it (1 passed, 5 warnings in 2.78s).
+Non-vacuous: tests/test_extension.py::test_the_core_answers_hold_nothing_and_judge_nothing fails with defect_core_holds.patch applied (1 failed, 5 warnings in 0.18s), passes without it (1 passed, 5 warnings in 0.09s).
+```
+
+Defects: `defect_core_imports_compat` makes core `stale.py` import
+`GATE_CLOSED_PHASES` from `.compat.takeover` again; `defect_core_holds`
+makes the core `cleanup_held` answer `True`.
+
+By hand (the script refuses patches under `tests/`, and the registration
+defect touches a whole suite rather than one node):
+
+- Overlay registration removed (`_register_extension(COMPAT_EXTENSION)` replaced by `pass` in the generated `__init__.py`): `tests/takeover tests/dynamic -n auto` gave `20 failed, 532 passed, 65 warnings, 12 errors`. Restored: green (see the flake note below).
+- Checker fix reverted (the two `continue` lines removed from `_top_level_names`): `FAILED tests/test_core_boundary.py::test_package_initializer_does_not_vouch_for_its_own_stale_import`, `1 failed, 17 passed`. Restored: `18 passed`.
+
+### Gates (this session)
+
+All at `3dbb6f0` (the head before this report commit), serially, plus
+the uncommitted report only. An earlier full run at `cfd9f7f` gave `2 failed`:
+`tests/test_bootstrap.py::test_generated_files_are_current` and
+`tests/test_custom_build.py::test_committed_custom_build_is_current`. Both
+came from an overlay docstring edit made while that run was going and not
+yet rebuilt; `1d4aa80` rebuilt the tree. The next full run passed, but the
+coverage gate then found `extension.py` at 82.61 %, because the core answers
+ran only in the standalone child process. `3dbb6f0` added `tests/test_extension.py`.
+The runs below are after that.
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2255 passed, 7 skipped, 7 warnings in 435.28s (0:07:15)
+$ uv run --frozen python scripts/check_coverage.py
+100 % file diagnostics.py: enforced
+Coverage gate passed for 69 modules.
+$ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/takeover
+488 passed, 5 warnings in 100.04s (0:01:40)
+$ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_core_standalone.py tests/test_core_boundary.py tests/test_extension.py
+22 passed, 5 warnings in 3.49s
+$ uv run --frozen mypy
+Success: no issues found in 212 source files
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check
+280 files already formatted
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+$ uv run --frozen python scripts/gen_entity_contract.py --check      (silent, rc=0)
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+$ AIOLOXONE_EXPECTED_REF=v0.1.0 scripts/check-aioloxone-ref.sh     (at cfd9f7f; no dependency change since)
+OK: aioloxone resolves to <worktree>/aioloxone at e4ecd1f02160f0cd9a4196d3648641304d01b289 == <aioloxone checkout>@v0.1.0
+$ uv run --frozen prek run --all-files
+prek rc=0: no hook reported anything but Passed or Skipped
+$ DOCKER_HOST=unix://$HOME/.rd/docker.sock docker run --rm --platform linux/amd64 -v "$PWD:/github/workspace:ro" ghcr.io/home-assistant/hassfest
+Integrations: 1
+Invalid integrations: 0
+```
+
+The commit hooks (prek's commit stage, fast pytest subset included) passed
+on every commit of this round.
+
+### Notes
+
+- Flake: `tests/takeover/test_boot.py::test_fixture_boots_and_the_reader_classifies_it[legacy_v5-False]` failed once in eight `tests/takeover tests/dynamic -n auto` runs (the run right after the registration defect was reverted; that run also showed one more failure that did not reproduce). It passed in the seven other parallel runs and three serial runs. The test boots legacy storage only and loads no code of this package; its "no warning logged" assertion is the likely load-sensitive part. Recorded, not changed.
+- No new English strings; nothing for nl/de/cs review. No owner patch; no protected path changed.
