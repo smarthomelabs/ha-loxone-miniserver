@@ -155,6 +155,9 @@ class LoxoneHealthCoordinator(DataUpdateCoordinator[HealthState]):
         self._rerun = False
         self._sys_info_retry = False
         self._pending_refusal: UpdateFailed | None = None
+        #: The failure of the refusal episode that stands (audit P.2 minor 1): kept
+        #: so every later pass of the episode fails with it, not only the first.
+        self._standing_refusal: UpdateFailed | None = None
 
     def start(self) -> list[CALLBACK_TYPE]:
         """Subscribe to the events; return the teardown handles. The timer is the coordinator's own."""
@@ -285,11 +288,23 @@ class LoxoneHealthCoordinator(DataUpdateCoordinator[HealthState]):
         except Exception:  # an issue check must not fail the health data itself
             _LOGGER.exception("The issue checks of entry %s failed", self._entry.entry_id)
         if refusal is not None:
-            # Audit M6: the refusal is the coordinator's honest failure signal,
-            # parked for _async_refresh_finished rather than raised - this HA
-            # build logs a second, generic line for every UpdateFailed that
-            # escapes, and its success path would undo a flip applied here.
-            self._signal_refusal(UpdateFailed(str(refusal)))
+            self._standing_refusal = UpdateFailed(str(refusal))
+        elif not self.state.sys_info_refused:
+            self._standing_refusal = None
+        if (standing := self._standing_refusal) is not None:
+            if self.last_update_success:
+                # Audit M6: the episode's first failing pass is parked for
+                # _async_refresh_finished rather than raised - this HA build
+                # logs a generic line for an UpdateFailed that escapes a
+                # successful state, and its success path would undo a flip
+                # applied here.
+                self._signal_refusal(standing)
+            else:
+                # Audit P.2 minor 1: every later pass of a standing refusal
+                # fails too. Returning would let the base flip the state back
+                # and log "data recovered" at info while nothing recovered;
+                # raised on an already failed state, the base logs nothing.
+                raise standing
         return self.state
 
     def _refuse_sys_info(self, err: LoxoneCommandRejected) -> None:

@@ -342,8 +342,8 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     assert refusal_lines[0].levelno == logging.WARNING
     assert "Traceback" not in caplog.text
     # the refusal is the coordinator's honest failure signal (audit M6:
-    # ``UpdateFailed``), with the generic coordinator warning suppressed by
-    # ``async_set_update_error`` so the episode still logs exactly one line
+    # ``UpdateFailed``); its first pass is parked so the base's generic error
+    # line never doubles the episode's one warning
     health_coordinator = mock_config_entry.runtime_data.health
     assert health_coordinator is not None
     assert health_coordinator.last_update_success is False
@@ -351,10 +351,18 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     # "Error fetching ... data" line on top of the refusal warning
     assert not [r for r in caplog.records if "Error fetching" in r.getMessage()]
 
+    caplog.set_level(logging.DEBUG, logger="custom_components.loxone_miniserver.coordinator")
+    passes = len([r for r in caplog.records if "Finished fetching" in r.getMessage()])
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
     await hass.async_block_till_done()  # a later pass repeats neither the log nor the issue
     assert len([record for record in caplog.records if "/jdev/sys/info" in record.getMessage()]) == 1
     assert key in {i.issue_id for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN}
+    # audit P.2 minor 1: the later pass still fails while the refusal stands, so
+    # the base logs no false "data recovered" line and no generic error either
+    assert health_coordinator.last_update_success is False
+    assert not [r for r in caplog.records if "recovered" in r.getMessage()]
+    assert not [r for r in caplog.records if "Error fetching" in r.getMessage()]
+    assert len([r for r in caplog.records if "Finished fetching" in r.getMessage()]) > passes  # a pass ran
 
     loxone_harness.fake.set_read_refusal(None)
     loxone_harness.inject(Fault.CLOSE_CODE, code=1011)  # the reconnect re-reads
