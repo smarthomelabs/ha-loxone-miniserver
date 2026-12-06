@@ -88,8 +88,7 @@ __all__ = [
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set the domain up as core does, then the ``loxone.*`` alias home (WP-C.6)."""
-    if not await _core_async_setup(hass, config):
-        return False
+    await _core_async_setup(hass, config)  # always True: the actions cannot fail to register
     async_setup_legacy_shims(hass)
     return True
 
