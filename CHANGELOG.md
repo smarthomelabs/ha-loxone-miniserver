@@ -10,6 +10,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- The brands assets for the future Home Assistant core integration are staged
+  in `docs/core/brands/core_integrations/loxone_miniserver/` — the four
+  owner-approved PNGs, byte for byte as in the custom build's `brand/`
+  folder — together with the owner's pull-request text for the
+  `home-assistant/brands` PR (core plan §2.2) and an offline checker,
+  `scripts/check_brands.py`, that verifies PNG format, sizes, transparency,
+  trim and file size for any brands asset folder.
+
 - The integration now ships the owner's brand artwork (decision D10
   answered, 2026-12-05): Home Assistant shows the new icon and the single
   logo for light and dark from `custom_components/loxone_miniserver/brand/`; the

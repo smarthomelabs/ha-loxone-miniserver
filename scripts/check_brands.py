@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Offline check of a home-assistant/brands asset folder (WP-P.24, core plan §2.2).
+
+The brands repository (home-assistant/brands) validates every PR with its own
+CI, which we cannot run offline. This script checks the rules we can verify
+from the files alone — the same table ``docs/brand.md`` records for the
+artwork, which the owner approved (decision D10, 2026-12-05):
+
+* ``icon.png`` is a square PNG, exactly 256 x 256; ``icon@2x.png`` exactly
+  512 x 512 (the @2x of the icon).
+* ``logo.png`` is landscape with its shortest side between 128 and 256 px;
+  ``logo@2x.png`` has double the logo's dimensions (a 1 px per-side
+  rounding tolerance, see ``DOUBLE_TOLERANCE_PX``) and a shortest side
+  between 256 and 512 px.
+* every file is a real PNG with an alpha channel and a transparent
+  background (at least one near-invisible pixel per image).
+* no large empty borders: the visible artwork (alpha at or above
+  ``ALPHA_THRESHOLD``) must come within ``TRIM_MAX_FRACTION`` of every edge.
+* file sizes stay under ``MAX_BYTES`` (our sanity limit; the brands repo's
+  own size rule is not verifiable offline).
+
+``dark_`` variants are legal in the brands repo, but the style guide (§1)
+says this mark has none, so any other file name in the folder is a failure.
+
+Usage::
+
+    uv run --frozen python scripts/check_brands.py            # the folder of record
+    uv run --frozen python scripts/check_brands.py <dir>      # another folder
+
+Exit code 0 when every check passes, 1 otherwise. Pillow is used for the
+pixel checks; it is already in the environment as a Home Assistant runtime
+dependency, so the script adds no dependency of its own.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from PIL import Image
+
+#: The folder the brands PR ships, relative to the repository root.
+DEFAULT_FOLDER = "docs/core/brands/core_integrations/loxone_miniserver"
+
+#: Exact pixel sizes the brands repo expects for the icons.
+ICON_SIZES = {"icon.png": (256, 256), "icon@2x.png": (512, 512)}
+
+#: Shortest-side bounds (minimum, maximum) for the logo and its @2x.
+LOGO_SHORTEST = (128, 256)
+LOGO2X_SHORTEST = (256, 512)
+
+#: Files that may exist besides the four assets (nothing today: the mark has
+#: no dark variant, style guide §1).
+ALLOWED_EXTRA_FILES: frozenset[str] = frozenset()
+
+#: A pixel counts as artwork once its alpha reaches this value; below it the
+#: pixel is background or invisible anti-aliasing.
+ALPHA_THRESHOLD = 8
+
+#: The visible artwork must come within this fraction of a side, or within
+#: ``TRIM_MIN_MARGIN_PX`` pixels of it — whichever is larger — or the image
+#: carries an empty border that should be trimmed away.
+TRIM_MAX_FRACTION = 0.02
+TRIM_MIN_MARGIN_PX = 2
+
+#: How far an @2x render may sit from exactly double the base size, per
+#: side. The logo and its @2x are rasterised from the same SVG master
+#: (``docs/assets/logo.svg``) at their own heights, so an odd master width
+#: rounds to a half-pixel: 743 x 2 = 1486, the master's 1485/384 ratio at
+#: height 192 gives 742.5 -> 743. The shipped pair (owner artwork, D10) is
+#: 743x192 and 1485x384, exactly this case; anything beyond 1 px is a
+#: mismatched pair and fails.
+DOUBLE_TOLERANCE_PX = 1
+
+#: Sanity limit per file; sizes here are an order of magnitude below it.
+MAX_BYTES = 100_000
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+@dataclass
+class FileReport:
+    """What one asset file was and what failed for it."""
+
+    name: str
+    size_bytes: int
+    dimensions: str
+    problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        """True when the file broke no rule."""
+        return not self.problems
+
+
+def _fail(report: FileReport, problem: str) -> None:
+    report.problems.append(problem)
+
+
+def _alpha_margins(image: Image.Image) -> tuple[int, int, int, int]:
+    """Return the empty (left, top, right, bottom) margins of the artwork.
+
+    The margin is the distance from each canvas edge to the nearest pixel
+    whose alpha is at least ``ALPHA_THRESHOLD``.
+    """
+    width, height = image.size
+    alpha = image.getchannel("A").point(lambda v: 255 if v >= ALPHA_THRESHOLD else 0)
+    bbox = alpha.getbbox()
+    if bbox is None:  # completely transparent image
+        return (width, height, width, height)
+    left, top, right, bottom = bbox
+    return (left, top, width - right, height - bottom)
+
+
+def _check_common(report: FileReport, path: Path, image: Image.Image) -> None:
+    """Rules every brands asset obeys: format, transparency, trim, size."""
+    if path.read_bytes()[: len(PNG_SIGNATURE)] != PNG_SIGNATURE:
+        _fail(report, "not a PNG file (bad signature)")
+    if image.format != "PNG":
+        _fail(report, f"not a PNG image (Pillow says {image.format})")
+    has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
+    if not has_alpha:
+        _fail(report, f"no alpha channel (mode {image.mode})")
+    else:
+        histogram = image.getchannel("A").histogram()
+        alpha_min = next(count for count, pixels in enumerate(histogram) if pixels)
+        if alpha_min >= ALPHA_THRESHOLD:
+            _fail(report, f"no transparent background (lowest alpha {alpha_min})")
+        else:
+            report.notes.append(f"transparent background (lowest alpha {alpha_min})")
+    margins = _alpha_margins(image)
+    width, height = image.size
+    allowed = max(round(min(width, height) * TRIM_MAX_FRACTION), TRIM_MIN_MARGIN_PX)
+    sides = ("left", "top", "right", "bottom")
+    for side, margin in zip(sides, margins, strict=True):
+        if margin > allowed:
+            _fail(
+                report,
+                f"untrimmed empty border: {side} margin {margin} px "
+                f"(more than the allowed {allowed} px) — trim the image",
+            )
+    report.notes.append(f"empty margins l={margins[0]} t={margins[1]} r={margins[2]} b={margins[3]}")
+    if report.size_bytes > MAX_BYTES:
+        _fail(report, f"file is {report.size_bytes} bytes (sanity limit {MAX_BYTES})")
+
+
+def _check_exact(report: FileReport, width: int, height: int, expected: tuple[int, int]) -> None:
+    if (width, height) != expected:
+        _fail(report, f"size {width}x{height}, brands expects exactly {expected[0]}x{expected[1]}")
+
+
+def _check_shortest(report: FileReport, width: int, height: int, bounds: tuple[int, int]) -> None:
+    shortest = min(width, height)
+    if not bounds[0] <= shortest <= bounds[1]:
+        _fail(
+            report,
+            f"shortest side {shortest} px outside {bounds[0]}-{bounds[1]} px",
+        )
+
+
+def _check_double(report: FileReport, width: int, height: int, base: tuple[int, int]) -> None:
+    """Check an @2x render against its base size, up to rasteriser rounding."""
+    expected = (base[0] * 2, base[1] * 2)
+    delta_w, delta_h = abs(width - expected[0]), abs(height - expected[1])
+    if delta_w > DOUBLE_TOLERANCE_PX or delta_h > DOUBLE_TOLERANCE_PX:
+        _fail(
+            report,
+            f"size {width}x{height} is not double the logo's {base[0]}x{base[1]} "
+            f"(expected within {DOUBLE_TOLERANCE_PX} px of {expected[0]}x{expected[1]})",
+        )
+    elif delta_w or delta_h:
+        report.notes.append(
+            f"@2x sits {delta_w}x{delta_h} px off exact double "
+            f"{expected[0]}x{expected[1]} (rasteriser rounding, within tolerance)"
+        )
+
+
+def check_file(path: Path) -> FileReport:
+    """Run every offline rule against one asset file."""
+    stat = path.stat()
+    report = FileReport(name=path.name, size_bytes=stat.st_size, dimensions="unreadable")
+    try:
+        with Image.open(path) as image:
+            image.load()
+            width, height = image.size
+            report.dimensions = f"{width}x{height}"
+            if path.name in ICON_SIZES:
+                _check_exact(report, width, height, ICON_SIZES[path.name])
+            elif path.name == "logo.png":
+                if width <= height:
+                    _fail(report, "logo is not landscape (width <= height)")
+                _check_shortest(report, width, height, LOGO_SHORTEST)
+            elif path.name == "logo@2x.png":
+                logo = path.with_name("logo.png")
+                if logo.is_file():
+                    with Image.open(logo) as logo_image:
+                        _check_double(report, width, height, (logo_image.width, logo_image.height))
+                else:
+                    report.notes.append("logo.png missing, @2x ratio not checked")
+                _check_shortest(report, width, height, LOGO2X_SHORTEST)
+            else:
+                _fail(report, "not one of the four brands asset names")
+            _check_common(report, path, image)
+    except OSError as exc:
+        _fail(report, f"unreadable image: {exc}")
+    return report
+
+
+def check_folder(folder: Path) -> list[FileReport]:
+    """Check the folder of record: the four assets and nothing else."""
+    reports: list[FileReport] = []
+    present = {entry.name for entry in folder.iterdir() if entry.is_file()}
+    for name in (*ICON_SIZES, "logo.png", "logo@2x.png"):
+        path = folder / name
+        if not path.is_file():
+            reports.append(FileReport(name=name, size_bytes=0, dimensions="missing", problems=["missing file"]))
+            continue
+        reports.append(check_file(path))
+    unexpected = present - set(ICON_SIZES) - {"logo.png", "logo@2x.png"} - ALLOWED_EXTRA_FILES
+    reports.extend(
+        FileReport(
+            name=name,
+            size_bytes=(folder / name).stat().st_size,
+            dimensions="n/a",
+            problems=[
+                "unexpected file in the brands folder (the mark has no dark "
+                "variant; only icon, icon@2x, logo and logo@2x belong here)"
+            ],
+        )
+        for name in sorted(unexpected)
+    )
+    return reports
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Print one line per asset and fail when any rule is broken."""
+    parser = argparse.ArgumentParser(description=__doc__.partition("\n\n")[0])
+    parser.add_argument(
+        "folder",
+        nargs="?",
+        default=DEFAULT_FOLDER,
+        type=Path,
+        help=f"brands asset folder (default: {DEFAULT_FOLDER})",
+    )
+    args = parser.parse_args(argv)
+    if not args.folder.is_dir():
+        print(f"brands check: {args.folder} is not a directory", file=sys.stderr)
+        return 1
+    reports = check_folder(args.folder)
+    for report in reports:
+        state = "OK" if report.ok else "FAIL"
+        line = f"{report.name}: {state} {report.dimensions} {report.size_bytes} bytes"
+        print(line)
+        for note in report.notes:
+            print(f"    {note}")
+        for problem in report.problems:
+            print(f"    PROBLEM: {problem}")
+    failed = sum(1 for report in reports if not report.ok)
+    if failed:
+        print(f"Brands check FAILED for {failed} of {len(reports)} files in {args.folder}.")
+        return 1
+    print(f"Brands check passed for {len(reports)} files in {args.folder}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
