@@ -306,12 +306,12 @@ async def test_entity_id_change_in_place_keeps_the_subscriptions(
 
 async def test_a_late_entity_seeds_from_the_snapshot(
     hass: HomeAssistant,
-    legacy_compat_entry: MockConfigEntry,
+    mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
     """An entity added after ``CONNECTED`` (B.25's path) shows the snapshot value without waiting for a push (§3)."""
-    await _load(hass, legacy_compat_entry, setup_integration)
-    runtime = legacy_compat_entry.runtime_data
+    await _load(hass, mock_config_entry, setup_integration)
+    runtime = mock_config_entry.runtime_data
     hall = runtime.structure.all_controls[HALL]
     description = DummyReadingDescription(
         key="late",
@@ -324,13 +324,13 @@ async def test_a_late_entity_seeds_from_the_snapshot(
     assert runtime.session.snapshot() is not None
 
     runtime.add_entities[Platform.BINARY_SENSOR](
-        [DummyReading(legacy_compat_entry, hall, description, device_control=hall)]
+        [DummyReading(mock_config_entry, hall, description, device_control=hall)]
     )
     await hass.async_block_till_done()
 
     state = state_of(hass, "binary_sensor.hallway_hall_light_late")
     assert state.state == STATE_OFF
-    assert state.attributes["device_type"] == "digital_sensor"  # foundation.md §9: a platform's frozen label
+    assert "device_type" not in state.attributes  # compat entries only (D-4)
 
 
 async def test_an_unplaced_control_on_its_own_address(
@@ -431,12 +431,12 @@ def _deploy_without(harness: MiniserverHarness, uuid: str) -> None:
 
 async def test_late_entities_without_a_snapshot_value_or_a_parent(
     hass: HomeAssistant,
-    legacy_compat_entry: MockConfigEntry,
+    mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
     """A stream the snapshot lacks stays unknown; a sub-control whose parent is gone has no room or category."""
-    await _load(hass, legacy_compat_entry, setup_integration)
-    runtime = legacy_compat_entry.runtime_data
+    await _load(hass, mock_config_entry, setup_integration)
+    runtime = mock_config_entry.runtime_data
     circuit = runtime.structure.all_controls[DOWNLIGHT_UUID]
     controller = runtime.structure.all_controls[KITCHEN]
     # Still in the structure (same file key), but its parent key names no control.
@@ -449,8 +449,8 @@ async def test_late_entities_without_a_snapshot_value_or_a_parent(
         value_fn=is_on_from("position"),
     )
     late = [
-        DummyReading(legacy_compat_entry, circuit, description, device_control=controller),
-        DummyReading(legacy_compat_entry, orphan, description, device_control=controller),
+        DummyReading(mock_config_entry, circuit, description, device_control=controller),
+        DummyReading(mock_config_entry, orphan, description, device_control=controller),
     ]
 
     runtime.add_entities[Platform.BINARY_SENSOR](late)
@@ -458,10 +458,10 @@ async def test_late_entities_without_a_snapshot_value_or_a_parent(
 
     assert late[0].values == {}  # 8011 was never pushed, so the snapshot has no value for it
     assert state_of(hass, late[0].entity_id).state == STATE_UNKNOWN
-    orphan_attributes = state_of(hass, late[1].entity_id).attributes
-    assert orphan_attributes["uuid"] == "orphan/AI9"  # available: the shared attributes are written
-    assert "room" not in orphan_attributes
-    assert "category" not in orphan_attributes
+    orphan = state_of(hass, late[1].entity_id)
+    assert orphan.state != STATE_UNAVAILABLE  # an orphan still gets a state
+    assert "room" not in orphan.attributes
+    assert "category" not in orphan.attributes
 
 
 async def test_a_platform_cannot_override_a_shared_attribute(

@@ -141,14 +141,14 @@ async def _push(hass: HomeAssistant, harness: MiniserverHarness, uid: str, uuid:
 
 
 async def test_the_switch_inventory(
-    hass: HomeAssistant, legacy_compat_entry: MockConfigEntry, setup_integration: SetupIntegration
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, setup_integration: SetupIntegration
 ) -> None:
     """``switch.md`` §1: frozen ids, names, categories; the read-only, presence-less and denied ones are absent."""
-    await _set_up(hass, legacy_compat_entry, setup_integration)
+    await _set_up(hass, mock_config_entry, setup_integration)
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
 
-    entries = er.async_entries_for_config_entry(entities, legacy_compat_entry.entry_id)
+    entries = er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)
     built = {entry.unique_id: entry for entry in entries}
 
     assert set(built) == {
@@ -177,11 +177,24 @@ async def test_the_switch_inventory(
     for uid, (key, name, category, owner) in expected.items():
         entry = built[uid]
         assert (entry.translation_key, entry.original_name, entry.entity_category) == (key, name, category)
-        device = devices.async_get_device_by_identifier((DOMAIN, owner), legacy_compat_entry.entry_id)
+        device = devices.async_get_device_by_identifier((DOMAIN, owner), mock_config_entry.entry_id)
         assert device is not None
         assert entry.device_id == device.id  # rides its control's own device, no device of its own (I-D1)
         assert entry.disabled_by is None
-    assert _state(hass, STAIRWELL).attributes["device_type"] == "TimeSwitch"  # foundation.md §9, frozen
+    assert "device_type" not in _state(hass, STAIRWELL).attributes  # compat entries only (D-4)
+
+
+async def test_a_compat_switch_keeps_the_frozen_device_type(
+    hass: HomeAssistant, legacy_compat_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """The stairwell timer keeps ``TimeSwitch`` on a compat entry (``foundation.md`` §9, frozen).
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
+    assert _state(hass, STAIRWELL).attributes["device_type"] == "TimeSwitch"
 
 
 # ------------------------------------------------------- read back, never optimistic

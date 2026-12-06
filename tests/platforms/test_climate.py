@@ -218,15 +218,15 @@ async def _report(hass: HomeAssistant, harness: MiniserverHarness, uid: str, **v
 
 async def test_one_climate_per_controller_on_its_own_device(
     hass: HomeAssistant,
-    legacy_compat_entry: MockConfigEntry,
+    mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
     """Every room controller and AC unit is one main entity on its own device; a schedule is none (§1)."""
-    await _set_up(hass, legacy_compat_entry, setup_integration)
+    await _set_up(hass, mock_config_entry, setup_integration)
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
 
-    built = {entry.unique_id for entry in er.async_entries_for_config_entry(entities, legacy_compat_entry.entry_id)}
+    built = {entry.unique_id for entry in er.async_entries_for_config_entry(entities, mock_config_entry.entry_id)}
 
     assert built == {BATH, HALL, GUEST, LOFT, PORCH, STUDIO, CELLAR, OFFICE_AC, ATTIC_AC, GARAGE_AC, CABIN_AC}
     assert BATH_SCHEDULE not in built
@@ -238,6 +238,21 @@ async def test_one_climate_per_controller_on_its_own_device(
         assert isinstance(device, dr.DeviceEntry)
         assert device.identifiers == {(DOMAIN, uid)}
         assert device.model == model
+    assert "device_type" not in _state(hass, CELLAR).attributes  # compat entries only (D-4)
+
+
+async def test_a_compat_climate_keeps_the_frozen_device_type(
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The old room controller keeps its frozen ``RoomController`` label on a compat entry.
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
     assert _state(hass, CELLAR).attributes["device_type"] == "RoomController"
 
 

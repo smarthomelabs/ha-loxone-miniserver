@@ -223,7 +223,8 @@ def _legacy_state_attributes_wanted(entry: LoxoneConfigEntry) -> bool:
     P.20): automations written against the legacy integration may read them,
     so an entry carrying takeover data with ``legacy_compat`` on keeps the
     frozen §8 set on its states. A plain entry carries only the lock
-    attributes; the static five travel in device diagnostics.
+    attributes; ``uuid``, ``device_type`` and ``state_uuid`` travel in device
+    diagnostics, ``room`` and ``category`` (project text) nowhere else.
     """
     from .takeover.legacy import legacy_compat_enabled  # noqa: PLC0415 - the overlay seam, see the docstring
 
