@@ -45,6 +45,8 @@ from custom_components.loxone_miniserver.takeover.scanner import (
     _render_findings,
     _source_file,
     async_count_findings,
+    async_render_findings,
+    async_render_none,
     async_scan,
     async_schedule_review,
     scan_config,
@@ -180,8 +182,10 @@ SUN_SELECT = "select.living_room_sun_automation"
             },
             [
                 ("template", "integration_entities('loxone')"),
-                ("template", "platform"),
-                ("template", "platform"),
+                # the platform-attribute read names the legacy domain itself; the
+                # sentence around it is a catalog string (T.2d)
+                ("template", LEGACY_DOMAIN),
+                ("template", LEGACY_DOMAIN),
             ],
             id="template-reads-of-the-old-interface",
         ),
@@ -236,14 +240,14 @@ SUN_SELECT = "select.living_room_sun_automation"
                     {"action": "select.select_option", "target": {"entity_id": SUN_SELECT}, "data": {"option": "Off"}}
                 ]
             },
-            [("select_option", f"{SUN_SELECT}: option Off -> off")],
+            [("select_option", SUN_SELECT)],
             id="select-option-old-value",
         ),
         pytest.param(
             {"triggers": [{"trigger": "state", "entity_id": SUN_SELECT, "to": ["Auto", "Shade"]}]},
             [
-                ("select_option", f"{SUN_SELECT}: state Auto -> auto"),
-                ("select_option", f"{SUN_SELECT}: state Shade -> shade"),
+                ("select_option", SUN_SELECT),
+                ("select_option", SUN_SELECT),
             ],
             id="stored-literals-in-a-state-trigger",
         ),
@@ -378,12 +382,44 @@ def test_refresh_token_call_records_its_field_names() -> None:
     """``loxone.refresh_token`` becomes a no-op alias; §1 says the scanner records what real calls pass.
 
     Only the field *names* ride into the finding: a value could carry a session
-    token and never leaves the config (hard rule 2).
+    token and never leaves the config (hard rule 2). The names travel as the
+    values of a catalog key, not as an English sentence, so the line reads in
+    the owner's language (T.2d).
     """
     (finding,) = scan_config({"actions": [{"service": "loxone.refresh_token", "data": {"session": "never-logged"}}]})
-    assert finding.detail == "loxone.refresh_token (call fields: session)"
+    assert finding.detail == "loxone.refresh_token"
+    assert finding.detail_text == ("detail_service_fields", {"service": "loxone.refresh_token", "fields": "session"})
+    assert "never-logged" not in repr(finding)  # the value never enters a finding
     (bare,) = scan_config({"actions": [{"service": "loxone.refresh_token"}]})
-    assert bare.detail == "loxone.refresh_token (no fields)"
+    assert bare.detail == "loxone.refresh_token"
+    assert bare.detail_text == ("detail_service_no_fields", {"service": "loxone.refresh_token"})
+
+
+def test_every_finding_whose_line_needs_words_carries_its_key_and_values() -> None:
+    """The prose producers hand the renderer a catalog key and values, never English (T.2d).
+
+    ``detail`` stays the neutral token the registry checks and the advice key
+    read; the wording around it is filled in by ``_detail`` from ``common``.
+    A producer that starts writing a sentence again fails here.
+    """
+    option_call = {"action": "select.select_option", "target": {"entity_id": SUN_SELECT}, "data": {"option": "Off"}}
+    state_trigger = {"trigger": "state", "entity_id": SUN_SELECT, "to": "Shade"}
+    platform_read = {"condition": "template", "value": "{{ state_attr('light.x', 'platform') }}"}
+    option: dict[str, Any] = {"actions": [option_call]}
+    state: dict[str, Any] = {"triggers": [state_trigger]}
+    platform_attribute: dict[str, Any] = {"conditions": [platform_read]}
+    cases = [
+        (option, ("detail_select_option", {"entity_id": SUN_SELECT, "old": "Off", "new": "off"})),
+        (state, ("detail_select_state", {"entity_id": SUN_SELECT, "old": "Shade", "new": "shade"})),
+        (platform_attribute, ("detail_platform_attribute", {"legacy_domain": LEGACY_DOMAIN})),
+    ]
+    for config, expected in cases:
+        (finding,) = scan_config(config)
+        assert finding.detail_text == expected, config
+        assert finding.detail_text[0] not in finding.detail  # the key is not prose in the token
+    # a finding with nothing to say around its token carries no wording at all
+    (plain,) = scan_config({"actions": [{"service": "loxone.reload"}]})
+    assert plain.detail_text is None
 
 
 def test_render_groups_names_and_caps_the_issue_body() -> None:
@@ -427,75 +463,6 @@ def test_owner_aliases_are_escaped_before_the_markdown_line() -> None:
     rendered = _render_findings([linked, unlinked], catalog)
     assert r"[Alarm \] \[ \* \`hot\`](/config/automation/edit/id-1)" in rendered
     assert r"**Loud \] \* one**" in rendered
-
-
-#: One populated line of the review, whole, per language: a service finding
-#: with an action path (the fragment that used to be the English word "at")
-#: and the legacy YAML-platform record, which has no edit link (the registry
-#: and YAML fragments). Every prose word in them is a catalog string now, so
-#: an English fragment left in the renderer fails the line in nl, de or cs
-#: (T.2c item 2).
-SERVICE_FINDING = Finding(
-    FindingKind.SERVICE,
-    FindingSource.AUTOMATION,
-    "fixed-id-1",
-    "Old Alarm Watcher",
-    "$.actions[0]",
-    "loxone.miniserver_message",
-    "/config/automation/edit/fixed-id-1",
-)
-YAML_SENSOR_FINDING = Finding(
-    FindingKind.YAML_SENSOR,
-    FindingSource.REGISTRY,
-    YAML_ENTITY_ID,
-    YAML_ENTITY_ID,
-    None,
-    Platform.SENSOR.value,
-    None,
-)
-POPULATED_LINES = {
-    "en": (
-        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) at `$.actions[0]`: loxone.miniserver_message"
-        " - this old service has no new-domain equivalent; re-do the step with the new actions or entities",
-        f"- **{YAML_ENTITY_ID}** (entity registry): loxone YAML sensor entity",
-    ),
-    "nl": (
-        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) bij `$.actions[0]`: loxone.miniserver_message"
-        " - deze oude service heeft geen equivalent in het nieuwe domein;"
-        " doe de stap opnieuw met de nieuwe acties of entiteiten",
-        f"- **{YAML_ENTITY_ID}** (entiteitenregister): Loxone-entiteit van het domein sensor, ingesteld via YAML",
-    ),
-    "de": (
-        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) unter `$.actions[0]`: loxone.miniserver_message"
-        " - dieser alte Dienst hat kein Pendant im neuen Bereich;"
-        " führe den Schritt mit den neuen Aktionen oder Entitäten erneut aus",
-        f"- **{YAML_ENTITY_ID}** (Entitätsregistrierung): Loxone-Entität der Domäne sensor, über YAML konfiguriert",
-    ),
-    "cs": (
-        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) na cestě `$.actions[0]`: loxone.miniserver_message"
-        " - tato stará služba nemá v nové doméně ekvivalent;"
-        " proveďte krok znovu s novými akcemi nebo entitami",
-        f"- **{YAML_ENTITY_ID}** (registr entit): Entita Loxone v doméně sensor, nastavená v YAML",
-    ),
-}
-
-
-@pytest.mark.parametrize("language", ["en", "nl", "de", "cs"])
-async def test_a_populated_review_line_speaks_the_owners_language(hass: HomeAssistant, language: str) -> None:
-    """A line with a filled value holds no English prose in nl, de or cs (T.2c item 2).
-
-    The review renders the path of a broken call and the file of a record
-    without an edit link; both used to be English words built into
-    ``scanner._render_line`` (" at ``$.actions[0]``", "entity registry",
-    "loxone YAML sensor entity"), so a Dutch, German or Czech owner read a
-    translated body with English pieces in it. Each fragment is a catalog
-    string now, with the path or domain interpolated unchanged.
-    """
-    translations = await async_get_translations(hass, language, "common", {DOMAIN})
-    rendered = _render_findings([SERVICE_FINDING, YAML_SENSOR_FINDING], translations).splitlines()
-    service_line, yaml_line = POPULATED_LINES[language]
-    assert service_line in rendered
-    assert yaml_line in rendered
 
 
 # ----------------------------------------------------------- a booted install
@@ -726,7 +693,11 @@ async def test_select_option_finding_needs_a_taken_over_select(
 
     findings = await async_scan(hass)
     select_findings = [f for f in findings if f.kind is FindingKind.SELECT_OPTION]
-    assert [f.detail for f in select_findings] == [f"{ours.entity_id}: option Off -> off"]
+    assert [f.detail for f in select_findings] == [ours.entity_id]
+    assert select_findings[0].detail_text == (
+        "detail_select_option",
+        {"entity_id": ours.entity_id, "old": "Off", "new": "off"},
+    )
     assert select_findings[0].link == "/config/automation/edit/select-id-1"
 
 
@@ -1619,6 +1590,250 @@ async def test_the_review_surface_renders_the_pinned_digest_in_english_and_germa
     assert kind_header in rendered
     assert advice_line in rendered
     assert path_fragment in rendered
+
+
+#: The taken-over sun-automation select the locale house lists (B.17): the one
+#: ``select.*`` whose stored ``Off``/``Auto``/``Shade`` became option keys.
+LOCALE_SUN_SELECT = "locale-sun-automation"
+#: The YAML platform record the legacy integration left behind: no config
+#: entry, so no takeover can move it and the review names it (R8 §2.4).
+LOCALE_YAML_SENSOR = "locale-yaml-sensor"
+
+#: One automation per producer of a populated review line: a service with a
+#: named replacement and one without, the token refresh with and without
+#: fields, both select details, the platform-attribute read, a template naming
+#: ``integration_entities('loxone')``, a group reference and an event-data key
+#: the bridge does not replay. The language test drives these through the real
+#: scan of a loaded config, not through hand-built findings (T.2d item 3).
+LOCALE_AUTOMATIONS_YAML = """\
+- id: locale-id-1
+  alias: Old Alarm Watcher
+  triggers:
+    - trigger: event
+      event_type: loxone_event
+  conditions:
+    - condition: template
+      value_template: "{{ trigger.event.data['button'] == 1 }}"
+    - condition: template
+      value_template: "{{ state_attr('sensor.custom_loxone_value', 'platform') == 'loxone' }}"
+    - condition: template
+      value_template: "{{ integration_entities('loxone') | count > 0 }}"
+  actions:
+    - service: loxone.miniserver_message
+      data:
+        message: alarm
+    - service: loxone.reload
+    - service: loxone.refresh_token
+      data:
+        session: never-logged
+    - service: select.select_option
+      target:
+        entity_id: select.sun_automation
+      data:
+        option: "Off"
+    - service: homeassistant.turn_on
+      target:
+        entity_id: group.loxone_home
+- id: locale-id-2
+  alias: Shade Watcher
+  triggers:
+    - trigger: state
+      entity_id: select.sun_automation
+      to: Shade
+  actions:
+    - service: loxone.refresh_token
+"""
+
+
+async def _locale_house(  # noqa: PLR0913 - the fixture set of one booted house
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+    language: str,
+) -> ConfigEntry:
+    """Load the locale house: the owner's language, the takeover, the two records, the automations.
+
+    The takeover runs for real (the fixture storage, the fake Miniserver), so
+    the registries the scan reads are the ones Home Assistant sets up, and the
+    entry carries a takeover record - the same house the other review-body
+    tests boot. On top of it: the taken-over sun-automation select the B.17
+    rule needs, the YAML-platform record no takeover can move, and one
+    automation per producer of a populated line.
+    """
+    hass.config.language = language
+    entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
+    registry = er.async_get(hass)
+    registry.async_get_or_create(
+        "select",
+        DOMAIN,
+        LOCALE_SUN_SELECT,
+        config_entry=entry,
+        translation_key="sun_automation",
+        suggested_object_id="sun_automation",
+    )
+    registry.async_get_or_create("sensor", LEGACY_DOMAIN, LOCALE_YAML_SENSOR, suggested_object_id="custom_loxone_value")
+    await _write_config_dir(config_house, LOCALE_AUTOMATIONS_YAML)
+    await _setup_automations_and_scripts(hass)
+    return entry
+
+
+#: The wording each producer's line has to show, per language: the fragment
+#: that used to be English prose built into the scanner (the token refresh's
+#: field list, both select details, the platform-attribute sentence) and the
+#: YAML-sensor sentence T.2c moved out. A missing or English-fallback entry
+#: fails the positive half; an English word that survived in the body fails
+#: the negative one (T.2d items 1 and 3).
+LOCALE_WORDING = {
+    "en": (
+        "(call fields: session)",
+        "loxone.refresh_token (no fields)",
+        "select.sun_automation: option Off -> off",
+        "select.sun_automation: state Shade -> shade",
+        "reads the legacy 'loxone' platform attribute",
+        "loxone YAML sensor entity",
+    ),
+    "nl": (
+        "(velden van de aanroep: session)",
+        "loxone.refresh_token (geen velden)",
+        "select.sun_automation: optie Off -> off",
+        "select.sun_automation: status Shade -> shade",
+        "leest het platformattribuut 'loxone' van de oude integratie",
+        "Loxone-entiteit van het domein sensor, ingesteld via YAML",
+    ),
+    "de": (
+        "(Felder des Aufrufs: session)",
+        "loxone.refresh_token (keine Felder)",
+        "select.sun_automation: Option Off -> off",
+        "select.sun_automation: Status Shade -> shade",
+        "liest das Plattform-Attribut 'loxone' der alten Integration",
+        "Loxone-Entität der Domäne sensor, über YAML konfiguriert",
+    ),
+    "cs": (
+        "(pole volání: session)",
+        "loxone.refresh_token (bez polí)",
+        "select.sun_automation: volba Off -> off",
+        "select.sun_automation: stav Shade -> shade",
+        "čte atribut platformy 'loxone' staré integrace",
+        "Entita Loxone v doméně sensor, nastavená v YAML",
+    ),
+}
+
+#: The English the scanner used to write into populated lines, one fragment per
+#: producer. None of it may appear in a translated body; the configuration
+#: tokens a line legitimately carries (entity ids, ``Off``/``off``, the domain,
+#: ``loxone_event``, the ``integration_entities`` call) are not in this list.
+ENGLISH_IN_LINES = ("call fields", "no fields", "reads the legacy", " option ", " state ")
+
+#: What every line still has to carry, in any language: identifiers, the action
+#: path and both option values are configuration tokens and are never
+#: translated (T.2d item 2's contract, seen through the real render).
+CARRIED_BY_LINES = (
+    "$.actions[0].action",  # core's schema renames the old ``service:`` key on load
+    "$.triggers[0]",
+    "loxone.miniserver_message",
+    "loxone.refresh_token",
+    "loxone_event",
+    "integration_entities('loxone')",
+    "button",
+    "group.loxone_home",
+    "select.sun_automation",
+    "Off -> off",
+    "Shade -> shade",
+    "**sensor.custom_loxone_value**",
+)
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+@pytest.mark.parametrize("language", ["nl", "de", "cs"])
+async def test_every_populated_review_line_speaks_the_owners_language(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+    language: str,
+) -> None:
+    """A review line with a filled value holds no English prose in nl, de or cs (T.2d items 1 and 3).
+
+    The renderer used to write English into populated lines - the token
+    refresh's field list, ``option``/``state`` before the old option value, the
+    platform-attribute sentence - so a Dutch, German or Czech owner read a
+    translated body with English pieces in it. Each of those is a ``common``
+    string now and the producers carry only the values, so the whole body is
+    asserted three times: every translated fragment is found, no English
+    fragment from the list survives anywhere in it, and every configuration
+    token the lines report is still there.
+    """
+    entry = await _locale_house(boot, hass, legacy_storage, loxone_harness, config_house, language)
+    body = await async_render_findings(hass, entry)
+
+    assert body != await async_render_none(hass)  # the house really lists something
+    for fragment in LOCALE_WORDING[language]:
+        assert fragment in body, f"{language}: {fragment!r} missing from {body!r}"
+    surviving = [marker for marker in ENGLISH_IN_LINES if marker in body]
+    assert surviving == [], f"{language}: English left in the review: {surviving}"
+    for token in CARRIED_BY_LINES:
+        assert token in body, f"{language}: {token!r} lost from {body!r}"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_english_body_shows_the_very_fragments_the_other_languages_must_not(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """English is the control: the markers the other languages are checked against really are in it.
+
+    Without this the absence check above could pass over an empty or unchanged
+    body. English is what those lines said before the fragments were moved into
+    the catalog (T.2d), so it has to still say it.
+    """
+    entry = await _locale_house(boot, hass, legacy_storage, loxone_harness, config_house, "en")
+    body = await async_render_findings(hass, entry)
+
+    for fragment in LOCALE_WORDING["en"]:
+        assert fragment in body, f"en: {fragment!r} missing from {body!r}"
+    for marker in ENGLISH_IN_LINES:
+        assert marker in body, f"en: {marker!r} missing from {body!r}"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_a_catalog_that_failed_to_load_keeps_the_path_the_domain_and_the_values(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing translation costs the sentence, never the value (T.2d item 2).
+
+    Home Assistant always overlays the requested language on English, so the
+    renderer only meets an empty catalog when the catalog itself failed to
+    load. Then the report pieces fall back to their data-only shape: the
+    action path, the entity id, the domain and both option values stay, and no
+    bare key appears where a value belongs.
+    """
+    entry = await _locale_house(boot, hass, legacy_storage, loxone_harness, config_house, "en")
+
+    async def _no_catalog(_hass: HomeAssistant) -> dict[str, str]:
+        """Stand in for the loader of a broken install: no report text at all."""
+        return {}
+
+    monkeypatch.setattr(sc, "_async_report_texts", _no_catalog)
+    body = await async_render_findings(hass, entry)
+
+    assert "$.actions[0].action" in body  # the path of the action survives
+    assert "sensor.custom_loxone_value" in body
+    assert "loxone YAML sensor entity" not in body  # the sentence is what is lost
+    assert "select.sun_automation: Off -> off" in body  # a data-only select line
+    assert "loxone.refresh_token (session)" in body  # the field name survives
+    for key in ("at_path", "yaml_detail", "group_area", "detail_"):
+        assert key not in body, f"bare catalog key {key!r} in {body!r}"
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)

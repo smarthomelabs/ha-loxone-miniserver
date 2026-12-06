@@ -362,7 +362,8 @@ scan time (`scanner.py:633`), before any language is read, because
 `scan_config` is a pure walk with no `hass`. Translating it means handing the
 catalog to `scan_config` and making `Finding.detail` language-bound. Proposed
 for a later package rather than smuggled into this one; every other prose word
-in a populated line is translated now.
+in a populated line is translated now. **Closed in T.2d** (below): the scan
+keeps its pure token and the renderer translates.
 
 ### Item 3: the reviewer's lighter phrasings, verbatim
 
@@ -381,8 +382,12 @@ in a populated line is translated now.
 `issues.miniserver_replaced.fix_flow.step.confirm.description` (en): the
 serial comparison stays first, then "Enter the password for the account
 {username} in this form. Use the account on the new Miniserver.", then the
-verification and the identity transfer unchanged. nl, de and cs already said
-this since T.2b and are untouched.
+verification and the identity transfer unchanged. nl and de already said this
+since T.2b and are untouched. cs is **not** untouched: item 3 reworded its
+password sentence (the account is now named in the nominative, "heslo k účtu
+{username}, který je nastavený na novém Miniserveru"), so the Czech entry
+carries the two sentences in the same order with that fix in place. It was the
+only Czech edit in this round besides the digest-neutral strings listed below.
 
 ### Changed strings (T.2c)
 
@@ -443,3 +448,200 @@ private key, end-of-file, trailing whitespace, ruff check, ruff format, gitleaks
 mypy --strict, protected files, J-4 source, guard parity, agent files, agent meta,
 pytest fast subset)
 ```
+
+## T.2d: every fragment on a populated line, and the fallback that dropped the value
+
+Fix round for the four items of the T.2c review (`FIX FIRST`). The round
+touches `takeover/scanner.py`, the four `strings/<lang>/takeover.json`
+fragments (regenerated into `strings.json` and `translations/*.json`),
+`CHANGELOG.md`, `tests/takeover/test_scanner.py` and the slug list of
+`tests/test_build_strings.py`. No protected path, no recorded fixture, no
+registry identifier, no dependency, no protocol code.
+
+### Item 1: the fragments, one by one
+
+The audit grepped `_render_findings`, `_render_line`, `_detail`, `_source_file`
+and **every** producer in the module (the config walk, the registry producers,
+the group and "not continued" producers) for literal English. Five fragments
+were prose that could reach a populated line; all five are catalog strings now,
+and the producers carry only values:
+
+| # | Producer (base `154a924`) | English the line carried | Catalog key |
+|---|---|---|---|
+| 1 | `scanner.py:648` `_service_detail` | `loxone.refresh_token (call fields: session)` | `detail_service_fields` |
+| 2 | `scanner.py:648` `_service_detail` | `loxone.refresh_token (no fields)` | `detail_service_no_fields` |
+| 3 | `scanner.py:564` `_select_option_call` | `select.x: option Off -> off` | `detail_select_option` |
+| 4 | `scanner.py:580` `_state_node` | `select.x: state Shade -> shade` | `detail_select_state` |
+| 5 | `scanner.py:589` `_walk_string` | `reads the legacy 'loxone' platform attribute` | `detail_platform_attribute` |
+
+Shape of the fix (T.2c's own suggestion: pass neutral data, translate at the
+renderer): `Finding.detail` stays a neutral token - an identifier, a service
+name, a stored reason - and a new optional `Finding.detail_text` carries
+`(catalog key, {placeholder: value})` (`scanner.py:274`). `scan_config` stays
+pure and language-free; `_detail` (`scanner.py:1159`) fills the key through
+`_t`. The six producers that needed it: `_service_detail_text`
+(`scanner.py:663`, token refresh), `_select_option_call` and `_state_node`
+(both select details), `_walk_string` (platform attribute),
+`_yaml_sensor_findings` (`scanner.py:746`, moved to the same path so `_detail`
+has exactly one branch) and `emit` (`scanner.py:487`).
+
+Checked and deliberately **not** moved:
+
+- `integration_entities('loxone')` - a template function call the owner has to
+  search for in the editor. A code literal, not prose; translating it would
+  send the owner looking for a Dutch function name.
+- Service names, entity ids, entity domains (`sensor`), the legacy domain
+  token `loxone`, the event names (`loxone_event`), the old option tokens
+  (`Off`/`Auto`/`Shade`), the new ones (`off`/`auto`/`shade`), JSON paths and
+  the file names `automations.yaml`/`scripts.yaml` - configuration tokens.
+- `kind.*`, `advice.*`, `source_*`, `none`, `more`, `at_path`, `group_area`,
+  `yaml_detail` - already translated in T.2c.
+- The four `not_continued` reason slugs (`domain_change`, `no_plan_row`,
+  `option_disabled`, `text_sensor_duplicate`, `adopt.py:160-163`).
+
+**English that is still there, and why it is not in this item:**
+`adopt.py:1081` freezes a sentence into the stored "not continued" lines -
+`" (served by {entity} from now on; history and statistics do not continue
+there)"` and `" (nothing serves the new domain under this id)"`. Those lines
+render in the `{not_continued}` bullet of the review body, **not** in the
+findings list: `_open_findings` drops `FindingKind.NOT_CONTINUED`
+(`scanner.py:950`), so the findings renderer this item names cannot show them.
+Moving them means changing what the takeover stores (entity id, reason and the
+serving entity instead of a frozen sentence) plus a reader for records written
+by earlier releases - a stored-format change, so it is proposed here rather
+than smuggled into a fix round. It is also why item 4 narrows the changelog
+claim instead of promising "every word of every filled line".
+
+### Item 2: the fallback keeps the value
+
+`_t` (`scanner.py:1218`) now takes the piece's values and falls back to a
+*data-only* template from `_DATA_ONLY` (`scanner.py:1205`) before the key:
+`` `{path}` `` for a path, `{domain}` for a YAML domain, the entity id and both
+option values for a select line, `{service} ({fields})` for the token refresh,
+`{group} ({area})` and `{count}`. The table holds placeholders and punctuation
+only - no word of prose, so hard rule 9 stays satisfied - and the four call
+sites that used to `.format()` outside `_t` (`_dropped_group_lines`,
+`_render_findings`, `_render_line`, `_detail`) now pass their values in, so one
+helper owns the contract. With an empty catalog the English base behaviour is
+back: the path, the domain and the option values survive; only the sentence
+around them is gone.
+
+### Item 3: the locale test goes through the public path
+
+`test_a_populated_review_line_speaks_the_owners_language` (private
+`_render_findings` with two handcrafted findings) is gone. In its place, on a
+really booted house (`_locale_house`, the fixture storage and the fake
+Miniserver, the same house the other review-body tests use):
+
+- `LOCALE_AUTOMATIONS_YAML` - one automation per producer: three services
+  (one with a named replacement, one without, the token refresh with fields),
+  a bare token refresh in a second automation, both select details, the
+  platform-attribute read, `integration_entities('loxone')`, a group
+  reference, an event-data key; plus the taken-over sun-automation select
+  record and the YAML-platform record in the registry.
+- `test_every_populated_review_line_speaks_the_owners_language` (nl, de, cs)
+  renders through `async_render_findings` with the *configured language* and
+  the *production* catalog, then asserts three things: every translated
+  fragment of `LOCALE_WORDING` is on the body, no marker of `ENGLISH_IN_LINES`
+  survives anywhere in it, and every configuration token of `CARRIED_BY_LINES`
+  is still there.
+- `test_the_english_body_shows_the_very_fragments_the_other_languages_must_not`
+  is the control: it proves the markers the other three are checked against
+  really are in the English render, so the absence assertion cannot pass over
+  an empty or unchanged body.
+- `test_a_catalog_that_failed_to_load_keeps_the_path_the_domain_and_the_values`
+  empties the catalog (`_async_report_texts` -> `{}`, which is what a broken
+  install hands the renderer: Home Assistant always overlays the requested
+  language on English, `helpers/translation.py:231` and `274-280`, so no real
+  language produces an empty one) and asserts item 2's contract end to end.
+
+The three `scan_config`-level tests that pinned the old English details were
+updated to the neutral token, and `test_every_finding_whose_line_needs_words_carries_its_key_and_values`
+pins each producer's key and values (including that a plain service finding
+carries no wording at all).
+
+### Item 4: the changelog claim
+
+The bullet promised that every word of a *filled line of the takeover review*
+is translated. That was untrue in both directions - it named only three of the
+eight fragments, and the `not_continued` bullet still carries English prose
+written at adoption time (see item 1). It now says *finding line* and lists all
+of them: the action path, the store, the YAML-leftover sentence, the token
+refresh's field list, the select option or state, and the platform-attribute
+sentence. The report's own item-4 note is corrected too: the Czech
+confirmation was **not** untouched in T.2c - item 3 reworded its password
+sentence - so the note no longer claims it was.
+
+### Changed strings (T.2d)
+
+| Key | English | nl | de | cs |
+|---|---|---|---|---|
+| `common.takeover_review_detail_service_fields` (new) | {service} (call fields: {fields}) | {service} (velden van de aanroep: {fields}) | {service} (Felder des Aufrufs: {fields}) | {service} (pole volání: {fields}) |
+| `common.takeover_review_detail_service_no_fields` (new) | {service} (no fields) | {service} (geen velden) | {service} (keine Felder) | {service} (bez polí) |
+| `common.takeover_review_detail_select_option` (new) | {entity_id}: option {old} -> {new} | {entity_id}: optie {old} -> {new} | {entity_id}: Option {old} -> {new} | {entity_id}: volba {old} -> {new} |
+| `common.takeover_review_detail_select_state` (new) | {entity_id}: state {old} -> {new} | {entity_id}: status {old} -> {new} | {entity_id}: Status {old} -> {new} | {entity_id}: stav {old} -> {new} |
+| `common.takeover_review_detail_platform_attribute` (new) | reads the legacy '{legacy_domain}' platform attribute | leest het platformattribuut '{legacy_domain}' van de oude integratie | liest das Plattform-Attribut '{legacy_domain}' der alten Integration | čte atribut platformy '{legacy_domain}' staré integrace |
+
+Placeholders are byte-identical in all four languages (`{service}`, `{fields}`,
+`{entity_id}`, `{old}`, `{new}`, `{legacy_domain}`); `build_strings.py --check
+--require-complete` proves no key is missing and none is dead weight. The German
+`Option`/`Status` are capitalised because German capitalises nouns there; the
+Dutch and Czech wordings follow Home Assistant's own vocabulary for the same
+concept (`optie`/`status`, `volba`/`stav`) and reuse the platform wording those
+languages already had in `advice_template`.
+
+**needs a native reader:** none of the five is a guess about the concept, but
+two read a little long: nl "velden van de aanroep" (an alternative is
+"aanroepvelden") and cs "pole volání". Both say the same as the English.
+
+### Non-vacuity (each defect re-introduced by hand, the test run, the file restored)
+
+`prove_nonvacuous.sh` runs `uv run pytest` without `--frozen`; the brief's
+frozen rule applies to every `uv` command here, so the four runs were made with
+`UV_FROZEN=1 ALLOW_DIRTY=1` (uv's own switch, no `uv.lock` change - `git status
+uv.lock` empty after every run). The script hash-checked the touched file
+before and after each revert.
+
+| Defect | Test | Result |
+|---|---|---|
+| `_detail` composes `"{entity_id}: option {old} -> {new}"` again for select findings (the T.2c defect) | `test_every_populated_review_line_speaks_the_owners_language` | fails with the defect (nl: `' option '` survives), passes without it |
+| `_t` falls back to the bare key again (drops the path/domain) | `test_a_catalog_that_failed_to_load_keeps_the_path_the_domain_and_the_values` | fails with the defect (`$.actions[0].action` lost), passes without it |
+| `_async_report_texts` always reads `en`, ignoring `hass.config.language` | `test_every_populated_review_line_speaks_the_owners_language` | fails with the defect, passes without it - the integration regression the private test would have missed |
+| `_service_detail_text` stops carrying the refresh-token wording | `test_refresh_token_call_records_its_field_names` | fails with the defect, passes without it |
+
+```text
+Non-vacuous: tests/takeover/test_scanner.py::test_every_populated_review_line_speaks_the_owners_language fails with defect1-english-select-detail.patch applied (1 failed, 5 warnings in 0.63s), passes without it (3 passed, 5 warnings in 1.18s).
+Non-vacuous: tests/takeover/test_scanner.py::test_a_catalog_that_failed_to_load_keeps_the_path_the_domain_and_the_values fails with defect2-bare-key-fallback.patch applied (1 failed, 5 warnings in 0.77s), passes without it (1 passed, 5 warnings in 0.52s).
+Non-vacuous: tests/takeover/test_scanner.py::test_every_populated_review_line_speaks_the_owners_language fails with defect3-configured-language-ignored.patch applied (1 failed, 5 warnings in 0.71s), passes without it (3 passed, 5 warnings in 1.19s).
+Non-vacuous: tests/takeover/test_scanner.py::test_refresh_token_call_records_its_field_names fails with defect4-refresh-token-wording-dropped.patch applied (1 failed, 5 warnings in 0.22s), passes without it (1 passed, 5 warnings in 0.12s).
+```
+
+### Gates (T.2d, run in this session, every `uv` command with `--frozen`)
+
+```text
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+$ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/docs tests/test_docs.py tests/test_build_strings.py
+41 passed, 1 skipped, 5 warnings in 0.67s
+$ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/takeover/test_scanner.py
+59 passed, 5 warnings in 9.49s
+$ uv run --frozen mypy
+Success: no issues found in 194 source files
+$ uv run --frozen pytest -q -p no:cacheprovider
+2176 passed, 7 skipped, 7 warnings in 418.71s (0:06:58)
+472 snapshots passed.
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 60 modules.
+$ uv run --frozen prek run --all-files
+every hook Passed on the first run (check yaml/json/toml, symlinks, large files,
+private key, end-of-file, trailing whitespace, ruff check, ruff format, gitleaks,
+mypy --strict, protected files, J-4 source, guard parity, agent files, agent meta,
+pytest fast subset)
+```
+
+`git status --short` after the hook run lists only the files this round edits;
+no hook rewrote anything, and `uv.lock` is untouched.

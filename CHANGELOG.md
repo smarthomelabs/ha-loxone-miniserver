@@ -87,11 +87,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   texts say plainly that you enter the password of the account on the new
   Miniserver.
 
-- Every word of a filled line of the takeover review is now in your language
+- Every word of a finding line in the takeover review is now in your language
   too: the action path ("bij ..." in Dutch, "unter ..." in German, "na cestě
-  ..." in Czech), the store a leftover record lives in (the entity registry,
-  or the old Loxone groups) and the sentence that names a `sensor:`-style
-  leftover of the old YAML platform. English is unchanged.
+  ..." in Czech), the store a leftover record lives in (the entity registry, or
+  the old Loxone groups), the sentence that names a `sensor:`-style leftover
+  of the old YAML platform, the field list that an old token refresh passed,
+  the option or state a sun-automation select still carries, and the sentence
+  that names a read of the legacy `platform` attribute. English is unchanged.
 
 - The *Miniserver replaced* repair form now shows a readable text for every
   error it can raise (a blocked or disabled user and too old firmware
