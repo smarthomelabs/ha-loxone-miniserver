@@ -294,7 +294,8 @@ async def test_config_flow_fields_translated(hass: HomeAssistant, loxone_harness
     loopback; without it the test would open a blocked socket.
     """
     assert await async_setup_component(hass, DOMAIN, {})
-    with patch("custom_components.loxone_miniserver.config_flow.DHCP_PROBE_PORT", URL(loxone_harness.fake.url).port):
+    port = URL(loxone_harness.fake.url).port
+    with patch("custom_components.loxone_miniserver._core.config_flow.DHCP_PROBE_PORT", port):
         steps, skipped, start_problems = await _flow_form_fields(hass, DOMAIN)
     listed = ", ".join(skipped) if skipped else "none"
     assert not start_problems, f"sources the handler defines but that cannot be started: {start_problems}"

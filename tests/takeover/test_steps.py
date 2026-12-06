@@ -23,7 +23,7 @@ from unittest.mock import AsyncMock, patch
 import probatio
 import pytest
 from aioloxone.testing import Fault
-from custom_components.loxone_miniserver import config_flow
+from custom_components.loxone_miniserver._core import config_flow
 from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,

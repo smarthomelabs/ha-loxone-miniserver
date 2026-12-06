@@ -19,6 +19,7 @@ import pytest
 from aioloxone.testing import Fault
 from aioloxone.transport import DialTarget, HttpApi, MiniserverClient
 from custom_components.loxone_miniserver import config_flow
+from custom_components.loxone_miniserver._core import config_flow as core_config_flow
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -240,8 +241,8 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(
 
     result = await start_user(hass)
     with (
-        patch.object(config_flow, "MiniserverClient", side_effect=build),
-        patch.object(config_flow, "HttpApi", side_effect=probe),
+        patch.object(core_config_flow, "MiniserverClient", side_effect=build),
+        patch.object(core_config_flow, "HttpApi", side_effect=probe),
     ):
         result = await submit(
             hass, result["flow_id"], user_input(loxone_harness, **{CONF_SSL: True, CONF_VERIFY_SSL: False})
@@ -275,7 +276,7 @@ async def test_a_pending_discovery_does_not_end_a_manual_add(
 ) -> None:
     """A DHCP card for the same Miniserver is pending: the manual add still creates the entry, and the card goes."""
     where = address(loxone_harness)
-    with patch.object(config_flow, "DHCP_PROBE_PORT", where.port):
+    with patch.object(core_config_flow, "DHCP_PROBE_PORT", where.port):
         card = await hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": SOURCE_DHCP},

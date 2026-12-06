@@ -16,10 +16,10 @@ D7: permission 4, revoked only on removal, aioloxone ``auth.md`` §4.8). Reauth
 and reconfigure replace the token keys **as a set**: the old token never
 survives in ``entry.data``.
 
-Extension points: :class:`~.takeover.flow.TakeoverFlowMixin` (WP-C.2) turns
-the user step into a menu; :meth:`LoxoneConfigFlow._async_reconfigure_serial_changed`
-a different serial on reconfigure aborts (D-3; the replacement is the
-:minmod:`.replaced` repair); options live in
+Extension points: the custom build's own ``config_flow.py`` (custom overlay,
+WP-P.20) subclasses :class:`LoxoneConfigFlow` with the takeover steps and turns
+the user step into a menu; a different serial on reconfigure aborts (D-3; the
+replacement is the :minmod:`.replaced` repair); options live in
 :mod:`.options_flow`, subentries in :mod:`.subentry_flow`. The user form
 opens empty: a LoxLIVE broadcast prefill waits until the library's probe runs
 on the event loop (``create_datagram_endpoint``) instead of a worker thread
@@ -71,7 +71,6 @@ from homeassistant.helpers.selector import (
 )
 
 from . import subentry_flow
-from .compat.takeover.flow import TakeoverFlowMixin
 from .const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -158,7 +157,7 @@ class ValidatedMiniserver:
     token: Mapping[str, Any] = field(default_factory=dict)
 
 
-class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
+class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up a Miniserver: connect, authenticate, claim its serial."""
 
     VERSION = CONFIG_ENTRY_VERSION
@@ -186,14 +185,8 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
 
     @override
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Ask for the Miniserver, or offer the takeover first while WP-C.2 says there is one."""
-        if user_input is None and self._takeover_available():
-            return self.async_show_menu(step_id="user", menu_options=["setup", "takeover_select"])
+        """Ask for the Miniserver's address and credentials."""
         return await self._async_connection_form("user", user_input)
-
-    async def async_step_setup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show the connection form, reached from the user menu while a takeover is offered."""
-        return await self._async_connection_form("setup", user_input)
 
     async def _async_connection_form(self, step_id: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         """Show the connection form; on submit validate, claim the serial and create the entry."""

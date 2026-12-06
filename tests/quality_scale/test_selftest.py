@@ -119,6 +119,27 @@ def test_flow_steps_detects_missing_steps_and_unpaired_unique_id() -> None:
     assert checks.check_flow_steps(_tree(config_flow=_FLOW_HEAD)) == []
 
 
+_OVERLAY_FLOW = """
+class LoxoneConfigFlow(TakeoverFlowMixin, CoreLoxoneConfigFlow, domain=DOMAIN):
+    async def async_step_user(self, user_input=None):
+        return await super().async_step_user(user_input)
+"""
+
+
+def test_flow_steps_read_the_core_copy_when_the_overlay_replaces_the_flow() -> None:
+    """WP-P.20: the custom build ships the core flow as ``_core/config_flow.py``; the rule reads that one.
+
+    The overlay ``config_flow.py`` defines only what the takeover adds, so
+    reading it would report every core step missing; a core copy that lacks
+    a step must still be reported.
+    """
+    core = parse_sources({"config_flow.py": _OVERLAY_FLOW, "_core/config_flow.py": _FLOW_HEAD})
+    assert checks.check_flow_steps(core) == []
+    missing_dhcp = _FLOW_HEAD.replace("async_step_dhcp", "async_step_zeroconf")
+    broken = parse_sources({"config_flow.py": _OVERLAY_FLOW, "_core/config_flow.py": missing_dhcp})
+    assert any("async_step_dhcp" in p for p in checks.check_flow_steps(broken))
+
+
 def test_flow_fields_detect_missing_data_description() -> None:
     steps = {"config": {"user": ["host", "password"]}}
     en = {

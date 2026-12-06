@@ -104,7 +104,7 @@ def test_colliding_core_module_moves_to_core_copy_with_deeper_imports(tmp_path: 
         .replace("from . import unique_ids", "from .. import unique_ids")
         .replace("from .registry", "from ..registry")
     )
-    assert tree["_core/entity.py"].decode() == expected
+    assert tree["_core/entity.py"].decode() == builder.CORE_COPY_HEADER.decode() + expected
     assert tree["_core/__init__.py"].startswith(b'"""')
     assert "const.py" in tree
 
@@ -113,7 +113,7 @@ def test_colliding_core_init_becomes_the_core_copy_package(tmp_path: Path) -> No
     """When __init__.py collides, _core/__init__.py is the core one, not the stub."""
     root = _tree(tmp_path, {"__init__.py": "from .const import X\n"}, {"__init__.py": "from ._core import X\n"})
     tree = builder.build_tree(root)
-    assert tree["_core/__init__.py"] == b"from ..const import X\n"
+    assert tree["_core/__init__.py"] == builder.CORE_COPY_HEADER + b"from ..const import X\n"
     assert tree["__init__.py"] == b"from ._core import X\n"
 
 

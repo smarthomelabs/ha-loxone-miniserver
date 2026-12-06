@@ -76,8 +76,6 @@ ALLOWED_COUPLING: Final = frozenset(
         ("__init__.py", "compat.takeover.shims:async_note_legacy_entry"),
         ("__init__.py", "compat.takeover.shims:async_setup_legacy_event_bridge"),
         ("__init__.py", "compat.takeover.shims:async_setup_legacy_shims"),
-        # TakeoverFlowMixin: the overlay config_flow.py
-        ("config_flow.py", "compat.takeover.flow:TakeoverFlowMixin"),
         # legacy static attributes for legacy_compat entries (D-4): the overlay entity.py
         ("entity.py", "compat.legacy_attributes:legacy_attributes_wanted"),
         # TAKEOVER_DATA_KEY for the compat step: the overlay options_flow.py

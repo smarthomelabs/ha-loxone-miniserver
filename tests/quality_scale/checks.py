@@ -38,6 +38,7 @@ from .ast_helpers import (
     call_name_value,
     calls_in,
     class_level_attr_stores,
+    core_module,
     decorator_names,
     find_class,
     find_functions,
@@ -182,7 +183,7 @@ def check_flow_steps(tree: Tree) -> list[str]:
     every call to ``async_set_unique_id`` is paired with a call to
     ``_abort_if_unique_id_configured`` in the same function.
     """
-    module = tree.get("config_flow.py")
+    module = core_module(tree, "config_flow.py")
     if module is None:
         return ["config_flow.py is missing"]
     required_steps = ("async_step_user", "async_step_dhcp", "async_step_reauth", "async_step_reconfigure")

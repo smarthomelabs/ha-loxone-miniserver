@@ -20,6 +20,7 @@ import pytest
 from aioloxone.testing import Fault, LlCode401
 from custom_components.loxone_miniserver import config_flow, issues
 from custom_components.loxone_miniserver import repairs as integration_repairs
+from custom_components.loxone_miniserver._core import config_flow as core_config_flow
 from custom_components.loxone_miniserver.const import CONF_PASSWORD, CONF_TOKEN, DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -493,7 +494,7 @@ def test_every_error_the_fix_flow_can_show_has_a_text() -> None:
     """
     strings = json.loads(STRINGS.read_text(encoding="utf-8"))
     fix_flow = strings["issues"][ISSUE_KEY_REPLACED]["fix_flow"]
-    possible = {key for _kind, key in config_flow._AUTH_ERROR_KEYS} | {  # noqa: SLF001 - the flow's own table is the oracle
+    possible = {key for _kind, key in core_config_flow._AUTH_ERROR_KEYS} | {  # noqa: SLF001 - the flow's own table is the oracle
         "cannot_connect",
         "firmware_unsupported",
         "unknown",
