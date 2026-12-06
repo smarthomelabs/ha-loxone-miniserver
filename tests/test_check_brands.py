@@ -14,12 +14,14 @@ catch) is recorded in the P.24b section of ``docs/rework/reports/WP-P.24.md``.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
 import zlib
 from pathlib import Path
 
+import pytest
 from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -185,8 +187,8 @@ def test_jpeg_content_is_a_format_failure(tmp_path: Path) -> None:
     _assert_problem(result, "not a PNG image (Pillow says JPEG)")
 
 
-def test_corrupt_idat_checksum_fails_after_verify(tmp_path: Path) -> None:
-    """A flipped byte inside IDAT must fail via Image.verify(), not pass."""
+def test_corrupt_idat_payload_byte_fails(tmp_path: Path) -> None:
+    """A flipped byte inside IDAT must fail, not pass (caught by CRC check)."""
     folder = _good_folder(tmp_path)
     raw = bytearray((folder / "icon.png").read_bytes())
     raw[raw.index(b"IDAT") + 8] ^= 0xFF  # a payload byte, not the type or CRC
@@ -194,6 +196,60 @@ def test_corrupt_idat_checksum_fails_after_verify(tmp_path: Path) -> None:
     result = _run(folder)
     assert result.returncode == 1, result.stdout
     assert "PROBLEM: invalid PNG data" in result.stdout
+
+
+def _flip_last_crc(path: Path, chunk_type: bytes) -> None:
+    raw = bytearray(path.read_bytes())
+    raw[raw.index(chunk_type) + 4] ^= 0xFF  # the first byte of the chunk's CRC
+    path.write_bytes(bytes(raw))
+
+
+def test_flipped_iend_crc_fails(tmp_path: Path) -> None:
+    """A flipped IEND CRC fails: Pillow stops at the IEND header, we recompute it."""
+    folder = _good_folder(tmp_path)
+    _flip_last_crc(folder / "icon.png", b"IEND")
+    result = _run(folder)
+    _assert_problem(result, "invalid PNG data: bad CRC in chunk b'IEND'")
+
+
+def test_truncated_file_fails(tmp_path: Path) -> None:
+    """A file cut short inside the IEND chunk fails as truncated, not as OK."""
+    folder = _good_folder(tmp_path)
+    raw = (folder / "icon.png").read_bytes()
+    (folder / "icon.png").write_bytes(raw[:-4])  # part of the IEND CRC is gone
+    result = _run(folder)
+    _assert_problem(result, "invalid PNG data: truncated chunk b'IEND' at offset")
+
+
+def test_missing_iend_fails(tmp_path: Path) -> None:
+    """A file that ends after the last IDAT has no IEND chunk and fails."""
+    folder = _good_folder(tmp_path)
+    raw = (folder / "icon.png").read_bytes()
+    (folder / "icon.png").write_bytes(raw[: raw.index(b"IEND") - 4])
+    result = _run(folder)
+    _assert_problem(result, "invalid PNG data: no IEND chunk")
+
+
+def test_bytes_after_iend_fail(tmp_path: Path) -> None:
+    """Trailing bytes after a complete IEND chunk fail; IEND must be last."""
+    folder = _good_folder(tmp_path)
+    path = folder / "icon.png"
+    path.write_bytes(path.read_bytes() + b"\x00\x00\x00\x00junk")
+    result = _run(folder)
+    _assert_problem(result, "invalid PNG data: 8 bytes after the IEND chunk")
+
+
+def test_unreadable_file_is_reported_not_crashing(tmp_path: Path) -> None:
+    """A mode-000 icon.png yields its diagnostic and the summary, no traceback."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("chmod 000 does not block a root read")
+    folder = _good_folder(tmp_path)
+    (folder / "icon.png").chmod(0o000)
+    result = _run(folder)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "PROBLEM: unreadable image" in result.stdout, result.stdout
+    assert "Brands check FAILED for 1 of 4 files" in result.stdout
+    assert "Traceback" not in result.stderr, result.stderr
 
 
 # --- transparency and alpha -------------------------------------------------------------
@@ -224,10 +280,12 @@ def test_palette_transparency_is_resolved_and_passes(tmp_path: Path) -> None:
 
 
 def test_la_mode_passes(tmp_path: Path) -> None:
+    """An LA PNG keeps its own alpha band: no palette-conversion note (P.24c item 3)."""
     folder = _good_folder(tmp_path)
     _replace(folder, "icon.png", (256, 256), mode="LA")
     result = _run(folder)
     _assert_ok(result)
+    assert "palette transparency resolved to an alpha band" not in result.stdout
 
 
 def test_indexed_png_without_transparency_has_no_alpha(tmp_path: Path) -> None:
@@ -320,8 +378,9 @@ def test_both_logos_must_be_landscape(tmp_path: Path) -> None:
     result = _run(folder)
     _assert_problem(result, "logo@2x is not landscape (width <= height)")
 
-    # The review's false pass: both @2x dimensions within 1 px of double, but
-    # neither render is landscape.
+    # The review's false pass: the 129x128 base logo is landscape, but its
+    # 257x257 @2x render is square (width <= height), and the old code
+    # accepted a square @2x.
     folder = _good_folder(tmp_path)
     _replace(folder, "logo.png", (129, 128))
     _replace(folder, "logo@2x.png", (257, 257))

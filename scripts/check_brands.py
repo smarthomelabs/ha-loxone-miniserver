@@ -12,10 +12,12 @@ artwork, which the owner approved (decision D10, 2026-12-05):
   ``logo@2x.png`` is landscape and has double the logo's dimensions (a 1 px
   per-side rounding tolerance, see ``DOUBLE_TOLERANCE_PX``) and a shortest
   side between 256 and 512 px.
-* every file is a complete PNG (chunk checksums verified with Pillow's
-  ``Image.verify()``) with an alpha channel — palette transparency is
-  resolved to an alpha band — and a transparent background: a pixel below
-  ``ALPHA_THRESHOLD`` that touches the canvas edge.
+* every file is a complete PNG — every chunk's CRC is recomputed here with
+  ``zlib.crc32`` and ``IEND`` must be present, last and intact — with an
+  alpha channel (a palette PNG's tRNS transparency is resolved to an alpha
+  band; an LA PNG's own alpha band is used directly) and a transparent
+  background: a pixel below ``ALPHA_THRESHOLD`` that touches the canvas
+  edge.
 * no large empty borders: the visible artwork (alpha at or above
   ``ALPHA_THRESHOLD``) must come within ``TRIM_MAX_FRACTION`` of every edge.
 * file sizes stay under ``MAX_BYTES`` (our sanity limit; the brands repo's
@@ -39,7 +41,9 @@ dependency, so the script adds no dependency of its own.
 from __future__ import annotations
 
 import argparse
+import struct
 import sys
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -82,6 +86,9 @@ DOUBLE_TOLERANCE_PX = 1
 MAX_BYTES = 100_000
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+#: A PNG chunk's fixed header: a 4-byte length and a 4-byte type.
+CHUNK_HEADER_BYTES = 8
 
 
 @dataclass
@@ -135,17 +142,18 @@ def _edge_transparent(alpha: Image.Image) -> bool:
 
 
 def _to_alpha_image(image: Image.Image) -> tuple[Image.Image, bool]:
-    """Return (image to inspect, has alpha); palette/LA transparency resolved.
+    """Return (image to inspect, has alpha); palette transparency resolved.
 
     A palette PNG carries its transparency as a table entry, not a channel,
     so ``getchannel("A")`` would crash on it; resolve it to an alpha band.
-    An image without alpha at all is reported by the caller and its
-    alpha-dependent checks are skipped.
+    An LA image already has an alpha band and is used as it is. An image
+    without alpha at all is reported by the caller and its alpha-dependent
+    checks are skipped.
     """
     if image.mode == "P" and "transparency" in image.info:
         return image.convert("RGBA"), True
     if image.mode == "LA":
-        return image.convert("RGBA"), True
+        return image, True
     return image, image.mode == "RGBA"
 
 
@@ -215,12 +223,78 @@ def _check_double(report: FileReport, width: int, height: int, base: tuple[int, 
         )
 
 
+def _chunk_problems(data: bytes) -> list[str]:
+    """Walk every PNG chunk and recompute its CRC with ``zlib.crc32``.
+
+    Pillow's ``Image.verify()`` stops at the ``IEND`` header without
+    checking it (WP-P.24c review item 2), so the file framing is checked
+    here in full: each chunk's length, type, payload and CRC, with ``IEND``
+    present, last and with nothing after it. One problem string per defect;
+    an empty list means the file is a structurally complete PNG.
+    """
+    problems: list[str] = []
+    offset = len(PNG_SIGNATURE)
+    while True:
+        if len(data) - offset < CHUNK_HEADER_BYTES:
+            if offset == len(data):
+                problems.append("invalid PNG data: no IEND chunk")
+            else:
+                problems.append(f"invalid PNG data: truncated chunk header at offset {offset}")
+            return problems
+        (length,) = struct.unpack(">I", data[offset : offset + 4])
+        ctype = data[offset + 4 : offset + CHUNK_HEADER_BYTES]
+        end = offset + 8 + length + 4
+        if len(data) < end:
+            problems.append(f"invalid PNG data: truncated chunk {ctype!r} at offset {offset}")
+            return problems
+        if zlib.crc32(data[offset + 4 : end - 4]) != int.from_bytes(data[end - 4 : end], "big"):
+            problems.append(f"invalid PNG data: bad CRC in chunk {ctype!r}")
+        if ctype == b"IEND":
+            if end != len(data):
+                problems.append(f"invalid PNG data: {len(data) - end} bytes after the IEND chunk")
+            return problems
+        offset = end
+
+
+def _check_size_rules(report: FileReport, path: Path, width: int, height: int) -> None:
+    """The per-name size rules: exact icons, landscape logos, the @2x ratio."""
+    if path.name in ICON_SIZES:
+        _check_exact(report, width, height, ICON_SIZES[path.name])
+    elif path.name == "logo.png":
+        if width <= height:
+            _fail(report, "logo is not landscape (width <= height)")
+        _check_shortest(report, width, height, LOGO_SHORTEST)
+    elif path.name == "logo@2x.png":
+        if width <= height:
+            _fail(report, "logo@2x is not landscape (width <= height)")
+        logo = path.with_name("logo.png")
+        if logo.is_file() and not logo.is_symlink():
+            with Image.open(logo) as logo_image:
+                _check_double(report, width, height, (logo_image.width, logo_image.height))
+        else:
+            report.notes.append("logo.png missing, @2x ratio not checked")
+        _check_shortest(report, width, height, LOGO2X_SHORTEST)
+    else:
+        _fail(report, "not one of the four brands asset names")
+
+
 def check_file(path: Path) -> FileReport:
     """Run every offline rule against one asset file."""
-    stat = path.stat()
-    report = FileReport(name=path.name, size_bytes=stat.st_size, dimensions="unreadable")
-    if path.read_bytes()[: len(PNG_SIGNATURE)] != PNG_SIGNATURE:
+    report = FileReport(name=path.name, size_bytes=0, dimensions="unreadable")
+    try:
+        report.size_bytes = path.stat().st_size
+        data = path.read_bytes()
+    except OSError as exc:
+        _fail(report, f"unreadable image: {exc}")
+        return report
+    if data[: len(PNG_SIGNATURE)] != PNG_SIGNATURE:
         _fail(report, "not a PNG file (bad signature)")
+    else:
+        problems = _chunk_problems(data)
+        for problem in problems:
+            _fail(report, problem)
+        if problems:
+            return report
     try:
         with Image.open(path) as image:
             width, height = image.size
@@ -232,24 +306,7 @@ def check_file(path: Path) -> FileReport:
     try:
         with Image.open(path) as image:
             image.load()
-            if path.name in ICON_SIZES:
-                _check_exact(report, width, height, ICON_SIZES[path.name])
-            elif path.name == "logo.png":
-                if width <= height:
-                    _fail(report, "logo is not landscape (width <= height)")
-                _check_shortest(report, width, height, LOGO_SHORTEST)
-            elif path.name == "logo@2x.png":
-                if width <= height:
-                    _fail(report, "logo@2x is not landscape (width <= height)")
-                logo = path.with_name("logo.png")
-                if logo.is_file() and not logo.is_symlink():
-                    with Image.open(logo) as logo_image:
-                        _check_double(report, width, height, (logo_image.width, logo_image.height))
-                else:
-                    report.notes.append("logo.png missing, @2x ratio not checked")
-                _check_shortest(report, width, height, LOGO2X_SHORTEST)
-            else:
-                _fail(report, "not one of the four brands asset names")
+            _check_size_rules(report, path, width, height)
             _check_common(report, image)
     except OSError as exc:
         _fail(report, f"unreadable image: {exc}")
