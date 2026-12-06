@@ -90,7 +90,7 @@
           "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
         },
-        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one; if a different Miniserver answers, you are asked before anything changes.",
+        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one; if a different Miniserver answers, the flow stops and nothing changes. A replaced Miniserver is taken over through its repair card instead.",
         "title": "Change the Miniserver connection"
       },
       "setup": {
@@ -1038,6 +1038,14 @@
           "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
           "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
         },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
+          "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."
+        },
         "step": {
           "confirm": {
             "data": {
@@ -1047,11 +1055,6 @@
               "password": "Verified first: nothing changes unless the Miniserver accepts it."
             },
             "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
-            "error": {
-              "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
-              "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
-              "unknown": "Unexpected error. The Home Assistant log has the details."
-            },
             "title": "Adopt the new Miniserver"
           }
         }

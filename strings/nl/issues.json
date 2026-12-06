@@ -51,13 +51,16 @@
             },
             "data_description": {
               "password": "Verified first: nothing changes unless the Miniserver accepts it."
-            },
-            "error": {
-              "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
-              "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
-              "unknown": "Unexpected error. The Home Assistant log has the details."
             }
           }
+        },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk hem bij met Loxone Config.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",
+          "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en probeer het opnieuw."
         }
       }
     }

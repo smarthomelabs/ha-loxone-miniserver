@@ -90,7 +90,7 @@
           "ssl": "Verbindung über HTTPS und einen verschlüsselten WebSocket. Nur Miniserver Gen 2 und Compact bieten das; der Miniserver Gen 1 spricht einfaches HTTP und verschlüsselt nur die Anmeldung selbst.",
           "verify_ssl": "Das HTTPS-Zertifikat des Miniservers prüfen. Schalte dies nur aus, wenn der Miniserver ein Zertifikat verwendet, dem deine Home-Assistant-Instanz nicht vertraut."
         },
-        "description": "Adresse oder Verschlüsselung der Verbindung ändern. Der Miniserver unter der neuen Adresse muss derselbe sein. Antwortet ein anderer Miniserver, wirst du gefragt, bevor sich etwas ändert.",
+        "description": "Adresse oder Verschlüsselung der Verbindung ändern. Der Miniserver unter der neuen Adresse muss derselbe sein. Antwortet ein anderer Miniserver, bricht der Vorgang ab und nichts ändert sich. Einen ausgetauschten Miniserver übernimmst du stattdessen über seine Reparaturkarte.",
         "title": "Miniserver-Verbindung ändern"
       },
       "setup": {
@@ -1038,6 +1038,14 @@
           "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
           "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
         },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "Der Miniserver läuft mit einer älteren Firmware als {minimum_firmware}, die diese Integration nicht unterstützt. Aktualisiere sie zuerst mit Loxone Config.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "Der Miniserver hat diesen Benutzer nach fehlgeschlagenen Anmeldungen vorübergehend gesperrt. Warte, bis die Sperre abläuft, und versuche es erneut.",
+          "user_disabled": "Dieser Miniserver-Benutzer ist deaktiviert oder abgelaufen. Aktiviere ihn in Loxone Config und versuche es erneut."
+        },
         "step": {
           "confirm": {
             "data": {
@@ -1047,11 +1055,6 @@
               "password": "Verified first: nothing changes unless the Miniserver accepts it."
             },
             "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
-            "error": {
-              "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
-              "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
-              "unknown": "Unexpected error. The Home Assistant log has the details."
-            },
             "title": "Adopt the new Miniserver"
           }
         }

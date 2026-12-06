@@ -11,12 +11,14 @@ hardware swap looks like from the integration's side.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import Fault, LlCode401
-from custom_components.loxone_miniserver import issues
+from custom_components.loxone_miniserver import config_flow, issues
 from custom_components.loxone_miniserver import repairs as integration_repairs
 from custom_components.loxone_miniserver.const import CONF_PASSWORD, CONF_TOKEN, DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
@@ -34,6 +36,9 @@ from tests.conftest import FAKE_SERIAL
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
     from tests.conftest import EntryFactory, SetupIntegration
+
+#: The English strings Home Assistant renders.
+STRINGS: Final = Path(config_flow.__file__).parent / "strings.json"
 
 #: A second synthetic serial: what a swapped box reports (same fixture house).
 NEW_SERIAL: Final = "504F94000002"
@@ -399,6 +404,8 @@ async def test_a_serial_claimed_by_another_entry_aborts_the_fix_and_changes_noth
 
     assert final["type"] == "abort"
     assert final["reason"] == "already_configured"
+    # the abort text names the claimed serial (audit P.2 minor 3: it rendered a raw {new_serial})
+    assert final["description_placeholders"] == {"new_serial": FAKE_SERIAL}
     assert entry.unique_id == NEW_SERIAL  # nothing moved
     assert len(loxone_harness.fake.issued_tokens) == tokens_before  # the box was never logged into
     assert (DOMAIN, _issue_id(entry.entry_id)) in ir.async_get(hass).issues  # the card keeps standing
@@ -423,6 +430,7 @@ async def test_a_wrong_password_shows_the_form_again_and_changes_nothing(
 
     assert refused["type"] == "form"
     assert refused["errors"] == {"base": "invalid_auth"}
+    assert set(refused["description_placeholders"]) >= {"username", "old_serial", "new_serial", "minimum_firmware"}
     assert entry.unique_id == FAKE_SERIAL
     assert _serial_records(hass, entry.entry_id, FAKE_SERIAL) == serial_records
     assert (DOMAIN, _issue_id(entry.entry_id)) in ir.async_get(hass).issues
@@ -474,3 +482,23 @@ async def test_an_entry_removed_between_form_and_submit_aborts(
     final = await process_repair_fix_flow(view, started["flow_id"], {"password": "test"})
     assert final["type"] == "abort"
     assert final["reason"] == "entry_not_found"
+
+
+def test_every_error_the_fix_flow_can_show_has_a_text() -> None:
+    """Audit P.2 minor 3: each key ``_flow_error`` can return is under ``fix_flow.error``.
+
+    Home Assistant reads a repair form's errors from ``issues.<key>.fix_flow.error``
+    (not from the step), so a key missing there shows its raw name. The set is
+    built from the flow's own table plus the three fixed keys it returns.
+    """
+    strings = json.loads(STRINGS.read_text(encoding="utf-8"))
+    fix_flow = strings["issues"][ISSUE_KEY_REPLACED]["fix_flow"]
+    possible = {key for _kind, key in config_flow._AUTH_ERROR_KEYS} | {  # noqa: SLF001 - the flow's own table is the oracle
+        "cannot_connect",
+        "firmware_unsupported",
+        "unknown",
+    }
+    assert possible <= set(fix_flow["error"])
+    assert "error" not in fix_flow["step"]["confirm"]  # a step-level block is never read
+    placeholders = {"{" + name + "}" for name in ("minimum_firmware",)}
+    assert all(name in fix_flow["error"]["firmware_unsupported"] for name in placeholders)

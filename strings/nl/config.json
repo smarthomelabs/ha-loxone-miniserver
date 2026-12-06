@@ -52,7 +52,7 @@
           "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
           "verify_ssl": "Controleer het HTTPS-certificaat van de Miniserver. Zet dit alleen uit als de Miniserver een certificaat gebruikt dat jouw Home Assistant niet vertrouwt."
         },
-        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, wordt het je gevraagd voordat er iets verandert.",
+        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, stopt de flow en verandert er niets. Een vervangen Miniserver neem je in plaats daarvan over via zijn herstelkaart.",
         "title": "Miniserver-verbinding wijzigen"
       },
       "setup": {

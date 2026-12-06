@@ -59,7 +59,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .config_flow import NO_SERIAL, _flow_error, _without_token
+from .config_flow import NO_SERIAL, _flow_error, _placeholders, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
 from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
@@ -131,12 +131,16 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         return cast("LoxoneConfigEntry | None", entry)
 
     def _placeholders(self, entry: ConfigEntry) -> dict[str, str]:
-        """Return the description placeholders of the password form (never a credential)."""
-        return {
-            "username": str(entry.data.get(CONF_USERNAME, "")),
-            "old_serial": str(entry.unique_id or ""),
-            "new_serial": str((self.data or {}).get("new_serial", "")),
-        }
+        """Return the description placeholders of the password form (never a credential).
+
+        The firmware floor rides along for the ``firmware_unsupported`` error
+        text, the one error of :func:`._flow_error` that names a value.
+        """
+        return _placeholders(
+            username=str(entry.data.get(CONF_USERNAME, "")),
+            old_serial=str(entry.unique_id or ""),
+            new_serial=str((self.data or {}).get("new_serial", "")),
+        )
 
     async def async_step_init(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
         """Ask for the new Miniserver's password."""
@@ -183,7 +187,7 @@ class MiniserverReplacedFixFlow(RepairsFlow):
             serial = probe.serial
             if not same_serial(serial, entry.unique_id) and _entry_with_serial(self.hass, serial) is not None:
                 # A box configured elsewhere already: no login, no token (the flow's rule).
-                return self.async_abort(reason="already_configured")
+                return self.async_abort(reason="already_configured", description_placeholders={"new_serial": serial})
             session = MiniserverClient(
                 http,
                 url,

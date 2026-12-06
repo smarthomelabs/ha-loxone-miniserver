@@ -70,7 +70,7 @@
       },
       "reconfigure": {
         "title": "Change the Miniserver connection",
-        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one; if a different Miniserver answers, you are asked before anything changes.",
+        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one; if a different Miniserver answers, the flow stops and nothing changes. A replaced Miniserver is taken over through its repair card instead.",
         "data": {
           "host": "Host",
           "port": "Port",
