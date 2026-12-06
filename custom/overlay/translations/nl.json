@@ -1,0 +1,1332 @@
+{
+  "common": {
+    "takeover_review_advice_data_key": "De compatibiliteitsbrug speelt precies de gedocumenteerde sleutels plus entry_id na; een sleutel buiten die komt nooit aan - laat het lezen vallen of bouw de trigger om.",
+    "takeover_review_advice_device_automation": "Kies het apparaat opnieuw in de automatiseringseditor; de nieuwe apparaten dragen dezelfde aansturingen, ruimtes en namen.",
+    "takeover_review_advice_event_fire": "De oude integratie luisterde naar deze opdracht-events; roep in plaats daarvan direct loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
+    "takeover_review_advice_event_trigger": "Hier staan twee soorten: loxone_event en loxone_nfc_auth worden door de overname alleen nagespeeld zolang de optie terugwaartse compatibiliteit van het item aan staat, en alleen met de gedocumenteerde inhoud - stap over naar de nieuwe event-entiteiten of toestands-triggers. loxone_send en loxone_send_secured zijn inkomende opdrachten die je zelf verzond, geen toestand die de overname naspelt - roep in plaats daarvan loxone_miniserver.send_command of loxone_miniserver.send_secured_command aan.",
+    "takeover_review_advice_group": "De nieuwe integratie maakt geen automatische groepen: de Loxone-ruimte is het gebied van het apparaat, en een gebied of een groep die je zelf maakt vervangt de opgeslagen weergave.",
+    "takeover_review_advice_select_option": "De zonautomatisering-keuzelijst gebruikt nu de optiewaarden off, auto en shade.",
+    "takeover_review_advice_service": "Vervang de aanroep door de nieuwe actie die op de regel staat genoemd.",
+    "takeover_review_advice_template": "integration_entities('loxone') antwoordt na de overname met niets - noem de nieuwe integratie, en lees het eigen domein van de entiteit in plaats van het platformattribuut.",
+    "takeover_review_advice_yaml_sensor": "Verwijder het blok platform: loxone uit configuration.yaml en verwijder de achtergebleven entiteit zodra haar geschiedenis niet langer nodig is.",
+    "takeover_review_group_area": "{group} (gebied: {area})",
+    "takeover_review_kind_data_key": "Triggers die eventgegevenssleutels lezen die de overname niet naspelt",
+    "takeover_review_kind_device_automation": "Apparaatautomatiseringen op de oude Loxone-apparaten",
+    "takeover_review_kind_event_fire": "Events verzonden voor de oude integratie",
+    "takeover_review_kind_event_trigger": "Triggers op de oude loxone-events",
+    "takeover_review_kind_group": "De oude automatische groepen",
+    "takeover_review_kind_select_option": "Zonautomatisering-keuzelijsten met de oude optiewaarden",
+    "takeover_review_kind_service": "Automatiseringen en scripts die nog de oude integratie aanroepen",
+    "takeover_review_kind_template": "Templates die feiten van de oude integratie lezen",
+    "takeover_review_kind_yaml_sensor": "In configuration.yaml geconfigureerde entiteiten voor de oude integratie",
+    "takeover_review_more": "en {count} meer",
+    "takeover_review_services_loxone_disable_sun_automation": "gebruik loxone_miniserver.disable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_enable_sun_automation": "gebruik loxone_miniserver.enable_sun_automation, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_event_secured_websocket_command": "vervang door loxone_miniserver.send_secured_command; de code wordt nooit gelogd",
+    "takeover_review_services_loxone_event_websocket_command": "vervang door loxone_miniserver.send_command",
+    "takeover_review_services_loxone_quick_shade": "gebruik loxone_miniserver.quick_shade, of de zonautomatisering-keuzelijst-entiteit",
+    "takeover_review_services_loxone_refresh_token": "niets meer om aan te roepen: de nieuwe sessie ververst haar eigen token, en de compatibiliteitsalias antwoordt alleen",
+    "takeover_review_services_loxone_reload": "roep homeassistant.reload_config_entry aan, of de knop Herladen op de integratiepagina",
+    "takeover_review_services_loxone_sync_areas": "ruimtes worden automatisch gebieden; de opties van het item zeggen of ze aangemaakt moeten worden",
+    "takeover_review_services_other": "deze oude service heeft geen equivalent in het nieuwe domein; doe de stap opnieuw met de nieuwe acties of entiteiten"
+  },
+  "config": {
+    "abort": {
+      "already_configured": "Deze Miniserver is al geconfigureerd.",
+      "legacy_entry_loaded_elsewhere": "Deze oude Loxone-configuratie staat al geregistreerd als overgenomen door een ander Loxone Miniserver-item. Er is niets gewijzigd.",
+      "legacy_entry_missing": "Er is geen oude Loxone-configuratie om over te nemen: die werd verwijderd terwijl dit venster open was, of het verzoek noemde geen opgeslagen configuratie. Er is niets gewijzigd.",
+      "no_serial": "Het apparaat meldde geen serienummer, het kan daarom niet als Miniserver worden toegevoegd.",
+      "not_loxone_miniserver": "Het gevonden Loxone-apparaat is geen Miniserver.",
+      "smartmacherei_not_supported": "Deze Loxone-configuratie komt van de smartmacherei-distributie, die haar entiteiten per hardware in plaats van per aansturing groepeert. Overname wordt nog niet ondersteund. Stel de Miniserver in als een nieuw Loxone Miniserver-item; overname voor deze distributie kan in een latere versie komen.",
+      "takeover_merged": "De overname is geregistreerd op het Loxone Miniserver-item dat deze Miniserver al bezit, en Home Assistant is verzocht dat item opnieuw te laden; de oude configuratie is uitgeschakeld, niet verwijderd. Er is geen tweede item aangemaakt.",
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device.",
+      "unknown_variant_not_supported": "Deze Loxone-configuratie is geschreven door een versie of distributie die deze overname niet kent. Er is niets overgenomen en niets gewijzigd. Stel de Miniserver in als een nieuw Loxone Miniserver-item; ondersteuning voor deze vorm kan in een latere versie komen."
+    },
+    "error": {
+      "cannot_connect": "Kon geen verbinding maken met de Miniserver. Controleer host, poort en de HTTPS-instelling, en of de Miniserver draait.",
+      "different_miniserver": "{host} antwoordde als een andere Miniserver dan waar de oude configuratie voor was. Verbeter het adres of kies een andere configuratie; er is niets overgenomen.",
+      "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk hem bij met Loxone Config.",
+      "invalid_auth": "De Miniserver weigerde de gebruikersnaam of het wachtwoord. Gebruikersnamen zijn hoofdlettergevoelig.",
+      "invalid_host": "Dit is geen geldige hostnaam of IP-adres.",
+      "password_required": "Je hebt het adres gewijzigd, typ het wachtwoord opnieuw: het wachtwoord dat de oude configuratie opsloeg, wordt nooit naar een door jou getypt adres gestuurd.",
+      "unknown": "Onverwachte fout. Het Home Assistant-logboek bevat de details.",
+      "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",
+      "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en probeer het opnieuw."
+    },
+    "flow_title": "Miniserver {serial} ({host})",
+    "step": {
+      "discovery_confirm": {
+        "data": {
+          "password": "Wachtwoord",
+          "username": "Gebruikersnaam"
+        },
+        "data_description": {
+          "password": "Het wachtwoord van die Miniserver-gebruiker.",
+          "username": "Een in Loxone Config voor Home Assistant aangemaakte Miniserver-gebruiker. Gebruikersnamen zijn hoofdlettergevoelig: een verkeerd geschreven naam wordt geweigerd zoals een verkeerd wachtwoord."
+        },
+        "description": "Een Loxone Miniserver is gevonden op {host}. Voer de gebruiker in waarmee Home Assistant zich aanmeldt.",
+        "title": "Gevonden Miniserver toevoegen"
+      },
+      "reauth_confirm": {
+        "data": {
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "password": "Het huidige wachtwoord van de hierboven genoemde Miniserver-gebruiker."
+        },
+        "description": "De Miniserver weigerde de opgeslagen aanmeldgegevens van de gebruiker {username}. Voer het huidige wachtwoord van die gebruiker in.",
+        "title": "Opnieuw aanmelden bij de Miniserver"
+      },
+      "reconfigure": {
+        "data": {
+          "host": "Host",
+          "port": "Poort",
+          "ssl": "HTTPS gebruiken",
+          "verify_ssl": "Certificaat controleren"
+        },
+        "data_description": {
+          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: zijn certificaat dekt geen IP-adres.",
+          "port": "De poort van de webserver van de Miniserver, meestal 80 voor HTTP of 443 voor HTTPS. De poort bepaalt de versleuteling niet: die kies je hieronder.",
+          "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
+          "verify_ssl": "Controleer het HTTPS-certificaat van de Miniserver. Zet dit alleen uit als de Miniserver een certificaat gebruikt dat jouw Home Assistant niet vertrouwt."
+        },
+        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, stopt de flow en verandert er niets. Een vervangen Miniserver neem je in plaats daarvan over via zijn herstelkaart.",
+        "title": "Miniserver-verbinding wijzigen"
+      },
+      "setup": {
+        "data": {
+          "host": "Host",
+          "password": "Wachtwoord",
+          "port": "Poort",
+          "ssl": "HTTPS gebruiken",
+          "username": "Gebruikersnaam",
+          "verify_ssl": "Certificaat controleren"
+        },
+        "data_description": {
+          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: zijn certificaat dekt geen IP-adres.",
+          "password": "Het wachtwoord van die Miniserver-gebruiker.",
+          "port": "De poort van de webserver van de Miniserver, meestal 80 voor HTTP of 443 voor HTTPS. De poort bepaalt de versleuteling niet: die kies je hieronder.",
+          "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
+          "username": "Een in Loxone Config voor Home Assistant aangemaakte Miniserver-gebruiker. Gebruikersnamen zijn hoofdlettergevoelig: een verkeerd geschreven naam wordt geweigerd zoals een verkeerd wachtwoord.",
+          "verify_ssl": "Controleer het HTTPS-certificaat van de Miniserver. Zet dit alleen uit als de Miniserver een certificaat gebruikt dat jouw Home Assistant niet vertrouwt."
+        },
+        "description": "Voer in hoe Home Assistant de Miniserver bereikt en als welke gebruiker het zich aanmeldt. De integratie maakt verbinding en meldt aan voordat er iets wordt opgeslagen.",
+        "title": "Verbinden met een Loxone Miniserver"
+      },
+      "takeover_confirm": {
+        "description": "Home Assistant heeft zich met de opgeslagen aanmeldgegevens aangemeld op {host} om ze te bevestigen en maakt nu een nieuw Loxone Miniserver-item aan. De oude configuratie ({variant}) wordt uitgeschakeld, niet verwijderd; haar {entities} entiteiten op {devices} apparaten blijven zolang geregistreerd. Het oude sessietoken wordt nooit gekopieerd. Automatiseringen, scripts en dashboards die loxone-services aanroepen, loxone-events ontvangen of apparaattriggers van de oude apparaten gebruiken, moeten mogelijk worden aangepast. Bevindingen van de automatiserings- en scriptcontrole (proefrun): {findings}.",
+        "title": "{title} overnemen"
+      },
+      "takeover_credentials": {
+        "data": {
+          "host": "Host",
+          "password": "Wachtwoord",
+          "port": "Poort",
+          "username": "Gebruikersnaam"
+        },
+        "data_description": {
+          "host": "Alleen zichtbaar als de Miniserver niet bereikbaar was: het adres dat het nieuwe item moet gebruiken.",
+          "password": "Het wachtwoord van die Miniserver-gebruiker. Laat leeg om het tot nu toe gebruikte wachtwoord te behouden: wat de oude configuratie opsloeg, tenzij je het in dit venster hebt vervangen. Na een wijziging van het adres moet het opnieuw worden getypt - het opgeslagen wachtwoord wordt nooit naar een door jou getypt adres gestuurd.",
+          "port": "Alleen zichtbaar als de Miniserver niet bereikbaar was: de poort die het nieuwe item moet gebruiken.",
+          "username": "Een in Loxone Config voor Home Assistant aangemaakte Miniserver-gebruiker. Gebruikersnamen zijn hoofdlettergevoelig: een verkeerd geschreven naam wordt geweigerd zoals een verkeerd wachtwoord."
+        },
+        "description": "Home Assistant kon de instellingen die de oude configuratie ({title}) voor {host} opsloeg niet gebruiken: dat adres was niet bereikbaar of de Miniserver weigerde de aanmelding - de fout hierboven zegt welke. Bevestig of verbeter de waarden hieronder. Het wachtwoordveld begint leeg en toont nooit het opgeslagen wachtwoord; leeg laten behoudt het tot nu toe gebruikte wachtwoord, maar na een wijziging van het adres moet het wachtwoord opnieuw worden getypt.",
+        "title": "Aanmeldgegevens controleren"
+      },
+      "takeover_merge": {
+        "description": "Een Loxone Miniserver-item voor deze Miniserver bestaat al: {entry_title}. Doorgaan maakt geen tweede item: het registreert deze overname op dat item, schakelt de oude configuratie uit ({variant} op {host}, {entities} entiteiten op {devices} apparaten) zonder haar te verwijderen, en herlaadt het item. Het oude sessietoken wordt nooit gekopieerd. Automatiseringen, scripts en dashboards die loxone-services aanroepen, loxone-events ontvangen of apparaattriggers van de oude apparaten gebruiken, moeten mogelijk worden aangepast. Bevindingen van de automatiserings- en scriptcontrole (proefrun): {findings}.",
+        "title": "Samenvoegen met het bestaande item"
+      },
+      "takeover_select": {
+        "data": {
+          "legacy_entry": "Bestaande configuratie"
+        },
+        "data_description": {
+          "legacy_entry": "Elke keuze toont de opgeslagen titel, het adres en de distributie die de configuratie schreef. Eén die een ander item al heeft overgenomen, zegt dat op haar label: die kiezen beëindigt dit venster zonder wijzigingen."
+        },
+        "description": "Kies de bestaande Loxone-configuratie om over te nemen. Home Assistant leest het adres, de gebruikersnaam en het wachtwoord dat de oude integratie opslaat; het kopieert nooit het oude sessietoken.",
+        "title": "Bestaande Loxone-configuratie overnemen"
+      },
+      "user": {
+        "data": {
+          "host": "Host",
+          "password": "Wachtwoord",
+          "port": "Poort",
+          "ssl": "HTTPS gebruiken",
+          "username": "Gebruikersnaam",
+          "verify_ssl": "Certificaat controleren"
+        },
+        "data_description": {
+          "host": "De hostnaam of het IP-adres van de Miniserver in je netwerk. Gebruik voor een versleutelde verbinding (HTTPS) de dynamic-DNS-naam van de Miniserver: zijn certificaat dekt geen IP-adres.",
+          "password": "Het wachtwoord van die Miniserver-gebruiker.",
+          "port": "De poort van de webserver van de Miniserver, meestal 80 voor HTTP of 443 voor HTTPS. De poort bepaalt de versleuteling niet: die kies je hieronder.",
+          "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
+          "username": "Een in Loxone Config voor Home Assistant aangemaakte Miniserver-gebruiker. Gebruikersnamen zijn hoofdlettergevoelig: een verkeerd geschreven naam wordt geweigerd zoals een verkeerd wachtwoord.",
+          "verify_ssl": "Controleer het HTTPS-certificaat van de Miniserver. Zet dit alleen uit als de Miniserver een certificaat gebruikt dat jouw Home Assistant niet vertrouwt."
+        },
+        "description": "Voer in hoe Home Assistant de Miniserver bereikt en als welke gebruiker het zich aanmeldt. De integratie maakt verbinding en meldt aan voordat er iets wordt opgeslagen.",
+        "menu_options": {
+          "setup": "Miniserver instellen",
+          "takeover_select": "Bestaande Loxone-configuratie overnemen"
+        },
+        "title": "Verbinden met een Loxone Miniserver"
+      }
+    }
+  },
+  "config_subentries": {
+    "value_link": {
+      "abort": {
+        "value_link_no_targets": "Deze Miniserver heeft geen virtuele ingang waarin een koppeling zou kunnen schrijven. Voeg er een toe in Loxone Config - een virtuele ingang weergegeven als schuifregelaar, schakelaar, drukknop, tekstinvoer of tuimelschakelaar - en begin opnieuw.",
+        "value_link_target_unavailable": "Die ingang kan niet meer gekoppeld worden: hij heeft de gemelde structuur verlaten, of logica of het project vergrendelt hem of maakt hem alleen-lezen. Kies opnieuw een ingang."
+      },
+      "entry_type": "Waardekoppeling",
+      "initiate_flow": {
+        "reconfigure": "Waardekoppeling opnieuw configureren",
+        "user": "Waardekoppeling toevoegen"
+      },
+      "step": {
+        "target": {
+          "data": {
+            "target_uuid": "Loxone-ingang"
+          },
+          "data_description": {
+            "target_uuid": "De virtuele ingang die de waarde ontvangt. Zijn ruimte wordt naast zijn naam getoond, en niets in je Loxone-programma wordt door deze koppeling gewijzigd."
+          },
+          "description": "Hier verschijnen alleen ingangen waarop je Loxone-programma een waarde kan ontvangen, en alleen die de Miniserver je laat schrijven: een aansturing die alleen-lezen of door logica vergrendeld is, wordt niet aangeboden.",
+          "title": "Kies de Loxone-ingang"
+        },
+        "transform": {
+          "data": {
+            "min_interval": "Minimaal interval",
+            "offset": "Verschuiving",
+            "scale": "Schaal"
+          },
+          "data_description": {
+            "min_interval": "De kortste tijd tussen twee zendingen van deze koppeling. Wijzigingen die binnen die tijd aankomen worden tegengehouden, en alleen de laatste wordt gestuurd.",
+            "offset": "Opgeteld na het schalen, bijvoorbeeld 32 voor de Fahrenheit-verschuiving.",
+            "scale": "Eerst vermenigvuldigd met de bronwaarde, bijvoorbeeld 1,8 om graden Celsius in graden Fahrenheit om te zetten. Laat op 1 om het getal onveranderd te sturen."
+          },
+          "description": "De waarde wordt voorbereid voor die ingang: een getal wordt geschaald en verschoven en blijft dan binnen het bereik en de stap van de ingang; een booleaan wordt aan of uit, en een drukknop krijgt een impuls wanneer de waarde op aan gaat; tekst wordt ingekort tot de lengte die de ingang toestaat.",
+          "title": "Pas de waarde aan"
+        },
+        "user": {
+          "data": {
+            "source_attribute": "Attribuut",
+            "source_entity": "Bronentiteit"
+          },
+          "data_description": {
+            "source_attribute": "Optioneel attribuut van die entiteit dat in plaats van haar toestand wordt gestuurd. Laat leeg om de toestand te sturen.",
+            "source_entity": "Elke entiteit van Home Assistant: een sensor, een numerieke of booleaanse helper, een weerentiteit. De integratie maakt de bron niet, ze leest haar alleen."
+          },
+          "description": "Kies de Home Assistant-entiteit waarvan de waarde naar de Miniserver gaat. Ze wordt gestuurd als ze verandert; een waarde die zich herhaalt wordt niet opnieuw gestuurd, en een onbekende of niet-beschikbare bron wordt nooit gestuurd.",
+          "title": "Kies de waarde om te sturen"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "cause_arc_fault": {
+        "name": "Oorzaak lichtboog"
+      },
+      "cause_smoke": {
+        "name": "Oorzaak rook"
+      },
+      "cause_temperature": {
+        "name": "Oorzaak temperatuur"
+      },
+      "cause_water": {
+        "name": "Oorzaak water"
+      },
+      "lock": {
+        "name": "Vergrendeling"
+      },
+      "presence": {
+        "name": "Aanwezigheid"
+      },
+      "smoke_alarm": {
+        "state_attributes": {
+          "alarm_cause": {
+            "name": "Alarmoorzaak"
+          }
+        }
+      }
+    },
+    "button": {
+      "acknowledge_alarm": {
+        "name": "Bevestigen"
+      },
+      "acknowledge_filter": {
+        "name": "Filterwijziging bevestigen"
+      },
+      "answer": {
+        "name": "Opnemen"
+      },
+      "confirm_smoke_alarm": {
+        "name": "Alarm bevestigen"
+      },
+      "down": {
+        "name": "Omlaag"
+      },
+      "mute_smoke_alarm": {
+        "name": "Sirene dempen"
+      },
+      "up": {
+        "name": "Omhoog"
+      }
+    },
+    "camera": {
+      "camera": {
+        "name": "Camera"
+      }
+    },
+    "climate": {
+      "room_controller": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "custom": "Aangepast",
+              "schedule": "Rooster"
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "access": {
+        "name": "Toegang",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access": "Toegang",
+              "access_denied": "Toegang geweigerd",
+              "access_first_factor": "Eerste factor geaccepteerd",
+              "access_granted": "Toegang verleend"
+            }
+          },
+          "user": {
+            "name": "Gebruiker"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "cleared": "Opgeheven"
+            }
+          },
+          "level": {
+            "name": "Niveau",
+            "state": {
+              "1": "Stil",
+              "2": "Akoestisch",
+              "3": "Optisch",
+              "4": "Intern",
+              "5": "Extern",
+              "6": "Doormelding"
+            }
+          }
+        }
+      },
+      "doorbell": {
+        "name": "Deurbel",
+        "state_attributes": {
+          "device_state": {
+            "name": "Apparaattoestand",
+            "state": {
+              "initializing": "Initialiseren",
+              "ok": "OK",
+              "rebooting": "Herstarten",
+              "unknown": "Onbekend"
+            }
+          },
+          "event_type": {
+            "state": {
+              "ring": "Aanbellen"
+            }
+          }
+        }
+      },
+      "entries": {
+        "name": "Binnenkomsten",
+        "state_attributes": {
+          "entry": {
+            "name": "Binnenkomst"
+          },
+          "event_type": {
+            "state": {
+              "entry": "Binnenkomst"
+            }
+          }
+        }
+      },
+      "notifications": {
+        "name": "Meldingen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "notification": "Melding"
+            }
+          },
+          "level": {
+            "name": "Niveau",
+            "state": {
+              "1": "Info",
+              "2": "Fout",
+              "3": "Systeemfout"
+            }
+          },
+          "message": {
+            "name": "Bericht"
+          },
+          "title": {
+            "name": "Titel"
+          },
+          "uuid": {
+            "name": "Aansturing"
+          }
+        }
+      },
+      "press": {
+        "name": "Drukken",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Drukken"
+            }
+          }
+        }
+      }
+    },
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "automatic": "Automatisch"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "scene": {
+        "name": "Scène"
+      },
+      "sun_automation": {
+        "name": "Zonautomatisering",
+        "state": {
+          "auto": "Auto",
+          "off": "Uit",
+          "shade": "Schaduwen"
+        }
+      }
+    },
+    "sensor": {
+      "absence_maximum": {
+        "name": "Afwezigheid maximum"
+      },
+      "absence_minimum": {
+        "name": "Afwezigheid minimum"
+      },
+      "actual": {
+        "name": "Actueel",
+        "state_attributes": {
+          "session": {
+            "name": "Laadsessie"
+          }
+        }
+      },
+      "air_quality": {
+        "name": "Luchtkwaliteit"
+      },
+      "air_quality_limit": {
+        "name": "Luchtkwaliteitsgrens"
+      },
+      "airflow_mode": {
+        "name": "Luchtstroommodus"
+      },
+      "auth_errors": {
+        "name": "Authenticatiefouten"
+      },
+      "battery": {
+        "name": "Batterij"
+      },
+      "boot_area_errors": {
+        "name": "Fouten in startgebied"
+      },
+      "carrier_errors": {
+        "name": "Carrier-fouten"
+      },
+      "charge_power_1": {
+        "name": "Laadvermogen 1"
+      },
+      "charge_power_2": {
+        "name": "Laadvermogen 2"
+      },
+      "charge_power_3": {
+        "name": "Laadvermogen 3"
+      },
+      "charge_power_4": {
+        "name": "Laadvermogen 4"
+      },
+      "charge_power_5": {
+        "name": "Laadvermogen 5"
+      },
+      "charge_power_6": {
+        "name": "Laadvermogen 6"
+      },
+      "charge_power_7": {
+        "name": "Laadvermogen 7"
+      },
+      "charge_power_limit": {
+        "name": "Laadvermogengrens"
+      },
+      "client_state": {
+        "name": "Clienttoestand",
+        "state": {
+          "initialising": "Initialiseren",
+          "not_reachable": "Niet bereikbaar",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Herstarten",
+          "updating": "Bijwerken"
+        }
+      },
+      "closed_count": {
+        "name": "Gesloten"
+      },
+      "code_date": {
+        "name": "Codes laatst gewijzigd"
+      },
+      "comfort_temperature": {
+        "name": "Comforttemperatuur"
+      },
+      "comfort_temperature_cool": {
+        "name": "Comforttemperatuur (koelen)"
+      },
+      "consumed_power": {
+        "name": "Verbruikt vermogen"
+      },
+      "crashed_pico_c": {
+        "name": "Gecrashte PicoC"
+      },
+      "device_state": {
+        "name": "Apparaattoestand",
+        "state": {
+          "offline": "Offline",
+          "online": "Online"
+        },
+        "state_attributes": {
+          "flags": {
+            "name": "Vlaggen",
+            "state": {
+              "dummy": "Dummy",
+              "nfc_unavailable": "NFC niet beschikbaar"
+            }
+          }
+        }
+      },
+      "filesystem_errors": {
+        "name": "Bestandssysteemfouten"
+      },
+      "firmware_version": {
+        "name": "Firmwareversie"
+      },
+      "frost_protection": {
+        "name": "Vorstbescherming"
+      },
+      "grid_power": {
+        "name": "Netvermogen"
+      },
+      "history_date": {
+        "name": "Laatste toegang"
+      },
+      "humidity": {
+        "name": "Luchtvochtigheid"
+      },
+      "humidity_limit": {
+        "name": "Vochtigheidsgrens"
+      },
+      "illuminance": {
+        "name": "Verlichtingssterkte"
+      },
+      "indoor_temperature": {
+        "name": "Binnentemperatuur"
+      },
+      "lan": {
+        "name": "LAN"
+      },
+      "last_state_message": {
+        "name": "Laatste statusmelding"
+      },
+      "last_time_changed": {
+        "name": "Laatste tijdwijziging"
+      },
+      "level": {
+        "name": "Peil"
+      },
+      "link": {
+        "name": "Verbinding"
+      },
+      "locked_count": {
+        "name": "Vergrendeld"
+      },
+      "mail_errors": {
+        "name": "E-mailfouten"
+      },
+      "max_heap": {
+        "name": "Maximale heap"
+      },
+      "maximum_power": {
+        "name": "Maximaal vermogen"
+      },
+      "messages_in": {
+        "name": "Binnenkomende berichten"
+      },
+      "messages_out": {
+        "name": "Uitgaande berichten"
+      },
+      "minimum_state_of_charge": {
+        "name": "Minimale laadstatus"
+      },
+      "missing_file_errors": {
+        "name": "Fouten ontbrekend bestand"
+      },
+      "noise": {
+        "name": "Geluidsniveau"
+      },
+      "notification": {
+        "name": "Melding"
+      },
+      "ntp_errors": {
+        "name": "NTP-fouten"
+      },
+      "offline_count": {
+        "name": "Offline"
+      },
+      "open_count": {
+        "name": "Open"
+      },
+      "outdoor_temperature": {
+        "name": "Buitentemperatuur"
+      },
+      "output_power": {
+        "name": "Afgegeven vermogen",
+        "state_attributes": {
+          "device_info_flags": {
+            "name": "Apparaatinformatievlaggen"
+          },
+          "fuse_outputs": {
+            "name": "Zekeringuitgangen"
+          }
+        }
+      },
+      "override_end": {
+        "name": "Einde oversturing"
+      },
+      "override_reason": {
+        "name": "Reden oversturing",
+        "state": {
+          "comfort_override": "Comfortoversturing",
+          "cooling_forbidden": "Koelen verboden",
+          "device_offline": "Apparaat offline",
+          "different_from_central": "Modus wijkt af van de centrale",
+          "different_mode": "Andere modus",
+          "eco_override": "Eco-oversturing",
+          "eco_plus_override": "Eco+-oversturing",
+          "heating_forbidden": "Verwarmen verboden",
+          "load_shedding": "Lastafschakeling",
+          "locked": "Vergrendeld",
+          "low_request": "Lage aanvraag",
+          "manual": "Handmatig",
+          "no_cooling": "Geen koeling beschikbaar",
+          "no_heating": "Geen verwarming beschikbaar",
+          "none": "Geen",
+          "overridden_by_source": "Vraag van de bron",
+          "pause_timer": "Pauzetijdregeling",
+          "prepare_cool": "Voorbereiden koelen",
+          "prepare_heat": "Voorbereiden verwarmen",
+          "presence_comfort": "Aanwezig: comfort",
+          "window_eco": "Raam open: eco+"
+        }
+      },
+      "presence_maximum": {
+        "name": "Aanwezigheid maximum"
+      },
+      "presence_minimum": {
+        "name": "Aanwezigheid minimum"
+      },
+      "price_per_hour": {
+        "name": "Prijs per uur"
+      },
+      "price_per_kwh": {
+        "name": "Prijs per kWh"
+      },
+      "protocol_errors": {
+        "name": "Protocolfouten"
+      },
+      "provided_power": {
+        "name": "Geleverd vermogen"
+      },
+      "rd_perf": {
+        "name": "Leesprestatie"
+      },
+      "reboot_reason": {
+        "name": "Herstartreden"
+      },
+      "resolv_errors": {
+        "name": "Fouten in DNS-Resolver"
+      },
+      "sd_errors": {
+        "name": "sd-fouten"
+      },
+      "sd_locks": {
+        "name": "sd-vergrendelingen"
+      },
+      "sd_usage": {
+        "name": "Gebruik sd-kaart"
+      },
+      "server_state": {
+        "name": "Servertoestand",
+        "state": {
+          "initialising": "Initialiseren",
+          "not_reachable": "Niet bereikbaar",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Herstarten"
+        }
+      },
+      "service_message": {
+        "name": "Servicemelding",
+        "state": {
+          "error": "Fout",
+          "info": "Info",
+          "ok": "OK",
+          "warning": "Waarschuwing"
+        }
+      },
+      "sia_errors": {
+        "name": "SIA-fouten"
+      },
+      "socket_errors": {
+        "name": "Socketfouten"
+      },
+      "state_of_charge": {
+        "name": "Laadstatus"
+      },
+      "supply_time_remaining": {
+        "name": "Resterende levertijd"
+      },
+      "suspicious": {
+        "name": "Verdachte events"
+      },
+      "system_status": {
+        "name": "Systeemstatus",
+        "state": {
+          "critical": "Kritiek",
+          "error": "Fout",
+          "info": "Info",
+          "warning": "Waarschuwing"
+        },
+        "state_attributes": {
+          "critical": {
+            "name": "Kritiek"
+          },
+          "error": {
+            "name": "Fouten"
+          },
+          "info": {
+            "name": "Info"
+          },
+          "warning": {
+            "name": "Waarschuwingen"
+          }
+        }
+      },
+      "target_temperature": {
+        "name": "Doeltemperatuur"
+      },
+      "tilted_count": {
+        "name": "Gekanteld"
+      },
+      "too_less_memory_errors": {
+        "name": "Fouten te weinig geheugen"
+      },
+      "total": {
+        "name": "Totaal"
+      },
+      "total_day": {
+        "name": "Totaal dag"
+      },
+      "total_month": {
+        "name": "Totaal maand"
+      },
+      "total_neg": {
+        "name": "Totaal neg"
+      },
+      "total_neg_day": {
+        "name": "Totaal neg dag"
+      },
+      "total_neg_month": {
+        "name": "Totaal neg maand"
+      },
+      "total_neg_week": {
+        "name": "Totaal neg week"
+      },
+      "total_neg_year": {
+        "name": "Totaal neg jaar"
+      },
+      "total_week": {
+        "name": "Totaal week"
+      },
+      "total_year": {
+        "name": "Totaal jaar"
+      },
+      "unlocked_count": {
+        "name": "Ontgrendeld"
+      },
+      "unsupported_control": {
+        "name": "Niet-ondersteund: {type}"
+      },
+      "value_link": {
+        "name": "Waardekoppeling"
+      },
+      "ventilation_reason": {
+        "name": "Ventilatiereden",
+        "state": {
+          "basic": "Basisventilatie",
+          "exhaust": "Afuigen",
+          "fall_asleep": "Inslapen",
+          "frost_protection": "Vorstbescherming",
+          "increased": "Verhoogde ventilatie",
+          "manual": "Handmatig",
+          "stop": "Stop",
+          "turbo": "Turbo",
+          "window_open": "Raam open"
+        }
+      },
+      "watchdog_warnings": {
+        "name": "Watchdog-waarschuwingen"
+      },
+      "weather_errors": {
+        "name": "Weerfouten"
+      },
+      "window_position": {
+        "name": "Positie",
+        "state": {
+          "closed": "Gesloten",
+          "open": "Open",
+          "tilted": "Gekanteld"
+        }
+      },
+      "wr_perf": {
+        "name": "Schrijfprestatie"
+      }
+    },
+    "switch": {
+      "comfort_override": {
+        "name": "Comfortoversturing"
+      },
+      "mute": {
+        "name": "Dempen"
+      },
+      "presence_detection": {
+        "name": "Aanwezigheid"
+      },
+      "presence_simulation": {
+        "name": "Aanwezigheid"
+      }
+    },
+    "weather": {
+      "weather": {
+        "name": "Weer",
+        "state_attributes": {
+          "last_update": {
+            "name": "Laatste update"
+          },
+          "solar_radiation": {
+            "name": "Zonnestraling"
+          },
+          "weather_type": {
+            "name": "Weertype"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ambiguous_target": {
+      "message": "De uuid {uuid} behoort tot meer dan één verbonden Miniserver, dus het is onduidelijk welke moet worden aangestuurd. Bepaal er een met het veld Miniserver."
+    },
+    "building_protection_target_unverified": {
+      "message": "De objectbeschermingstemperaturen kunnen vanuit Home Assistant nog niet worden gewijzigd: hun opdrachten zijn op een Miniserver niet bevestigd. Er is niets gestuurd; wijzig ze in de Loxone-app."
+    },
+    "cannot_connect": {
+      "message": "Kon geen verbinding maken met de Miniserver. Home Assistant blijft op de achtergrond proberen."
+    },
+    "code_required": {
+      "message": "Dit alarm is beveiligd met een visualisatiewachtwoord. Voer de code in om het scherp of onscherp te stellen."
+    },
+    "command_argument_invalid": {
+      "message": "De Miniserver kan deze waarde voor de aansturing niet aannemen. Controleer de waarde en probeer het opnieuw."
+    },
+    "command_failed": {
+      "message": "De Miniserver weigerde de opdracht. Controleer de aansturing in Loxone Config en probeer het opnieuw."
+    },
+    "command_timeout": {
+      "message": "De Miniserver beantwoordde de opdracht niet op tijd. Controleer de verbinding met de Miniserver en probeer het opnieuw."
+    },
+    "command_value_invalid": {
+      "message": "De opdracht is geen welgevormd commandopad: gebruik de commandowoorden en argumenten zoals de Loxone-documenten ze schrijven, zonder spaties of webadressen. Er is niets gestuurd."
+    },
+    "control_locked": {
+      "message": "De aansturing is vergrendeld en neemt geen opdrachten aan. Ontgrendel haar in de Loxone-app of in het programma Loxone Config en probeer het opnieuw."
+    },
+    "control_locked_by_logic": {
+      "message": "De aansturing is vergrendeld door het programma in Loxone Config en neemt geen opdrachten aan (reden: {reason}). De vergrendeling wordt opgeheven door de logica van dat programma."
+    },
+    "control_locked_by_visualisation": {
+      "message": "De aansturing is vergrendeld in de Loxone-visualisatie en neemt geen opdrachten aan (reden: {reason}). Ontgrendel haar in de Loxone-app en probeer het opnieuw."
+    },
+    "control_read_only": {
+      "message": "De aansturing is alleen-lezen voor deze gebruiker. Sta opdrachten ervoor toe in Loxone Config en probeer het opnieuw."
+    },
+    "custom_preset_read_only": {
+      "message": "„Aangepast“ is een temperatuur die het Loxone-rooster of de app heeft ingesteld; ze kan niet worden gekozen. Kies in plaats daarvan een timermodus of „Rooster“."
+    },
+    "device_not_loxone": {
+      "message": "{device_id} adresseert geen apparaat van de gekozen Loxone Miniserver. Kies een apparaat of entiteit van deze integratie."
+    },
+    "economy_offset_unverified": {
+      "message": "De besparingstemperaturen kunnen vanuit Home Assistant nog niet worden gewijzigd: het teken van de besparingsoffsets is op een Miniserver niet bevestigd. Er is niets gestuurd; wijzig ze in de Loxone-app."
+    },
+    "effect_unknown": {
+      "message": "De lichtregelaar heeft geen stemming genaamd „{effect}“. Kies een van de effecten die het licht toont."
+    },
+    "entry_not_loaded": {
+      "message": "De gekozen Miniserver is nu niet ingesteld, hij kan daarom niet worden aangestuurd. Controleer of zijn item is ingeschakeld en geladen, en probeer het opnieuw."
+    },
+    "favorite_unknown": {
+      "message": "Een Loxone-audiozone speelt haar favorieten alleen op nummer af: geef het nummer van de favoriet op als media-inhoud-id met media-inhoudtype „favorite“. Favorietennamen zijn projectgegevens die deze integratie niet kan opzoeken."
+    },
+    "firmware_unsupported": {
+      "message": "De Miniserver draait firmware ouder dan 10.2, die deze integratie niet ondersteunt. Werk de Miniserver bij met Loxone Config en herlaad de integratie."
+    },
+    "gate_position_unverified": {
+      "message": "Deze poort kan nog niet naar een positie worden bewogen: de positieopdracht is voor poorten niet bevestigd. Gebruik open, sluit of stop."
+    },
+    "heat_cool_write_unverified": {
+      "message": "Deze kamercontroller kan vanuit Home Assistant nog niet op „{mode}“ worden gezet: welke bedrijfsmodus dat zou moeten sturen is op een Miniserver niet bevestigd. Er is niets gestuurd; kies het in de Loxone-app, of gebruik „auto“ of „heat_cool“."
+    },
+    "invalid_auth": {
+      "message": "De Miniserver weigerde de gebruikersnaam of het wachtwoord. Voer de aanmeldgegevens opnieuw in om verbinding te maken."
+    },
+    "invalid_code": {
+      "message": "De Miniserver verwierp het visualisatiewachtwoord voor dit alarm. Controleer de code en probeer het opnieuw."
+    },
+    "legacy_room_controller_unverified": {
+      "message": "Deze kamercontroller (eerste generatie) is alleen-lezen in Home Assistant: zijn opdrachten zijn op een Miniserver nog niet bevestigd. Er is niets gestuurd."
+    },
+    "legacy_target_index_unknown": {
+      "message": "De kamercontroller heeft nog niet gemeld welke van zijn temperaturen actief is, dus het is onbekend welke moet worden gewijzigd. Er is niets gestuurd."
+    },
+    "miniserver_replaced": {
+      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+    },
+    "mode_not_supported": {
+      "message": "Dit apparaat kan niet op „{mode}“ worden gezet. Er is niets gestuurd."
+    },
+    "not_connected": {
+      "message": "Home Assistant is niet verbonden met de Miniserver. Wacht tot de verbinding terugkeert en probeer het opnieuw."
+    },
+    "one_target_only": {
+      "message": "Deze actie stuurt één aansturing aan, maar er werden er meerdere opgegeven. Noem één entiteit of apparaat. Er is niets gestuurd."
+    },
+    "option_not_available": {
+      "message": "„{option}“ is geen van de opties die deze aansturing meldt. Er is niets gestuurd."
+    },
+    "quick_shade_unsupported": {
+      "message": "Snelschaduw heeft een jaloezie met lamellen nodig; deze zonwering heeft er geen."
+    },
+    "rollback_finishing": {
+      "message": "Een terugdraaien dat door een herstart werd onderbroken, wordt afgemaakt: dit item wordt nu verwijderd en het oude Loxone-item bedient je Miniserver verder."
+    },
+    "scene_selection_read_only": {
+      "message": "De scènelijst van „{control}“ wordt vooralsnog alleen getoond, maar een scène kiezen wordt nog niet ondersteund: een live-controle moet bevestigen hoe een scènelicht de opdracht aanvaardt. Er is niets gestuurd."
+    },
+    "secured_code_required": {
+      "message": "De aansturing is beveiligd met een visualisatiewachtwoord. Voer de code in om deze opdracht te sturen."
+    },
+    "secured_code_wrong": {
+      "message": "De Miniserver weigerde het visualisatiewachtwoord. Voer de juiste code in en probeer het opnieuw."
+    },
+    "secured_command_invalid_code": {
+      "message": "De Miniserver verwierp het visualisatiewachtwoord. Controleer de code en probeer het opnieuw."
+    },
+    "sun_automation_unsupported": {
+      "message": "Deze zonwering heeft geen zonautomatisering: hij is in Loxone Config niet als automatisch zonweringsblok geconfigureerd."
+    },
+    "takeover_blocked": {
+      "message": "De overname liep niet omdat de oude Loxone-integratie nog ingeschakeld is; twee integraties kunnen niet tegelijk dezelfde Miniserver bedienen. Schakel het oude Loxone-item uit en herlaad dit item."
+    },
+    "takeover_conflict": {
+      "message": "Een ander Loxone Miniserver-item bezit al de unieke id {unique_id}, en de overname houdt ids onveranderd, ze heeft dus niets verplaatst. Twee items kunnen niet één set overgenomen entiteiten delen."
+    },
+    "temperature_out_of_range": {
+      "message": "{temperature} valt buiten het bereik van dit apparaat van {min_temp} tot {max_temp}. Er is niets gestuurd."
+    },
+    "timed_switch_kind_unknown": {
+      "message": "Deze tijdschakelaar publiceerde „{detail}“ niet, dus het is onbekend of het een trappenhuislicht of een comfortschakelaar is. Er is niets gestuurd: op een comfortschakelaar schakelt de trappenhuisopdracht het licht uit."
+    },
+    "unknown_entry_version": {
+      "message": "Dit Miniserver-item is opgeslagen door een nieuwere versie van de integratie (itemversie {version}). Werk de integratie bij, of verwijder de Miniserver en voeg hem opnieuw toe."
+    },
+    "user_blocked": {
+      "message": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en voer de aanmeldgegevens opnieuw in."
+    },
+    "user_disabled": {
+      "message": "De Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en voer de aanmeldgegevens opnieuw in."
+    },
+    "uuid_not_in_structure": {
+      "message": "{uuid} is geen aansturing van de gekozen Miniserver, dus het is onduidelijk waar de opdracht heen zou gaan. Er is niets gestuurd."
+    },
+    "ventilation_mode_not_listed": {
+      "message": "De ventilatie meldt luchtstroommodus {mode}, die geen van haar geconfigureerde modi is. Er is niets gestuurd: een standoversturing moet de huidige luchtstroommodus behouden."
+    },
+    "ventilation_mode_unknown": {
+      "message": "De ventilatie heeft haar huidige luchtstroommodus nog niet gemeld. Er is niets gestuurd: een standoversturing moet de huidige luchtstroommodus behouden, probeer het opnieuw zodra de modus bekend is."
+    },
+    "ventilation_profile_incomplete": {
+      "message": "Het ventilatieprofiel „{profile}“ heeft in zijn Loxone-Config-instellingen geen bruikbaar „{detail}“, het kan daarom niet vanuit Home Assistant worden gestart. Er is niets gestuurd."
+    },
+    "volume_absolute_unsupported": {
+      "message": "Het volume van deze zone wordt aangestuurd door externe op/neer-pulsen, een absoluut volume zou daarom stilzwijgend niets doen. Verhoog of verlaag het volume in plaats daarvan met één stap."
+    }
+  },
+  "issues": {
+    "certificate_expired": {
+      "description": "De Miniserver meldt dat zijn HTTPS-certificaat is verlopen. Versleutelde verbindingen werken alleen door zolang clients het certificaat accepteren.\n\nVernieuw het certificaat in Loxone Config.\n\nItem: `{entry_id}`",
+      "title": "Het HTTPS-certificaat van de Miniserver is verlopen ({entry_id})"
+    },
+    "duplicate_uuid_across_miniservers": {
+      "description": "De aansturing \"{control}\" (uniek ID {unique_id}) wordt al door item {other_entry} bediend, dus dit item laat hem over: twee Miniservers melden dezelfde aansturing-UUID, dat gebeurt als een Loxone-project naar een tweede Miniserver gekopieerd wordt. Welk item het ID als eerste registreerde, bedient het; dit item maakt ervoor geen entiteit en geen apparaat. Geef de tweede Miniserver een eigen project (upload het vanuit Loxone Config) om dit te beëindigen.",
+      "title": "Een aansturing van deze Miniserver wordt al door een ander item bediend"
+    },
+    "event_slots_exhausted": {
+      "description": "De Miniserver sloot de eventverbinding omdat al zijn eventslots in gebruik zijn - hij bedient maximaal 31 visualisatie-clients. Deze integratie ontvangt geen toestandsupdates tot een slot vrijkomt; zij maakt zelf opnieuw verbinding.\n\nSluit visualisatie-clients die niet langer nodig zijn.\n\nItem: `{entry_id}`",
+      "title": "Geen eventslot vrij op de Miniserver ({entry_id})"
+    },
+    "firmware_unsupported": {
+      "description": "Deze Miniserver wijst verbindingen af omdat zijn firmware onder het ondersteunde minimum van 10.2 ligt. Werk hem bij met Loxone Config en herlaad dit integratie-item.\n\nItem: `{entry_id}`",
+      "title": "De Miniserver-firmware is te oud ({entry_id})"
+    },
+    "legacy_field_device": {
+      "description": "Een automatisering of script riep een Loxone Miniserver-actie aan met het verouderde veld `device`. Hernoem het naar `{new_field}`; de oude naam werkt tijdens het compatibiliteitsvenster en wordt ermee verwijderd. De aanroep zelf kwam nog steeds door.",
+      "title": "Een Loxone Miniserver-actie gebruikte een verouderde veldnaam"
+    },
+    "message_center_entry": {
+      "description": "De Miniserver meldt een open Message Center-item van ernst fout of kritiek:\n\n`{message_uuid}`\n\nLos het op in het Message Center van Loxone Config of de Loxone-app - de bijbehorende sensor toont de aantallen, en deze melding verdwijnt als het item niet meer als open verschijnt.\n\nItem: `{entry_id}`",
+      "title": "Message Center-item op de Miniserver ({entry_id})"
+    },
+    "miniserver_replaced": {
+      "fix_flow": {
+        "abort": {
+          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+        },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk hem bij met Loxone Config.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",
+          "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en probeer het opnieuw."
+        },
+        "step": {
+          "confirm": {
+            "data": {
+              "password": "Password"
+            },
+            "data_description": {
+              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+            },
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "title": "Adopt the new Miniserver"
+          }
+        }
+      },
+      "title": "A different Miniserver answered than this entry belongs to ({entry_id})"
+    },
+    "sys_info_refused": {
+      "description": "De Miniserver weigert het uitlezen van de systeeminformatie (`/jdev/sys/info`) voor het app-token van de gebruiker van dit item — zijn rechten dekken het niet. Dezelfde gebruiker leest het met een wachtwoord: dit is een rechtenweigering, opnieuw aanmelden verandert niets. De healthsensoren op basis van deze uitlezing blijven niet beschikbaar; de integratie vraagt het pas na een nieuwe verbinding opnieuw.\n\nAl het andere blijft werken: entiteiten, acties, het Message Center, firmwaregegevens en diagnostiek.\n\n1. Geef in Loxone Config de gebruiker waarmee Home Assistant zich aanmeldt het recht om de systeeminformatie te lezen, of maak een gebruiker met dat recht en meld je daarmee opnieuw aan.\n2. Herlaad dit integratie-item.\n\nDe melding verdwijnt en de sensoren zijn weer beschikbaar zodra een uitlezing lukt.\n\nItem: `{entry_id}`",
+      "title": "De Miniserver weigert het uitlezen van de systeeminformatie voor deze gebruiker ({entry_id})"
+    },
+    "takeover_blocked": {
+      "description": "De oude Loxone-integratie is nog ingeschakeld, dit item is daarom niet gestart: twee integraties kunnen dezelfde Miniserver niet bedienen, en de overname weigert records te verplaatsen zolang het oude item ze nog zou kunnen laden. Het instellen faalt en wordt bij elke start opnieuw geprobeerd; er is niets gewijzigd en geen entiteit gedupliceerd. Schakel het oude Loxone-item uit en herlaad dit item; de overname draait bij de volgende start en gaat verder met je entiteiten waar ze staan.",
+      "title": "De oude Loxone-integratie is nog ingeschakeld"
+    },
+    "takeover_conflict": {
+      "description": "Dit item heeft niets overgenomen: de oude Loxone-entiteiten die het wilde verplaatsen zijn al onder een ander Loxone Miniserver-item geregistreerd (unieke id {unique_id}). De overname houdt entiteit-ids onveranderd, twee items kunnen ze dus niet delen, en ze stopte voordat er één record verplaatst werd - er is niets gewijzigd. Dit is hoe een tweede Miniserver eruitziet die een kopie van hetzelfde project draait. Verwijder of herconfigureer het andere item en herlaad dit item; de overname probeert het bij de volgende start opnieuw.",
+      "title": "Een ander Miniserver-item bezit al een overgenomen entiteit"
+    },
+    "takeover_finish": {
+      "fix_flow": {
+        "abort": {
+          "legacy_not_found": "Het oude Loxone-item bestaat niet meer; er valt niets meer te verwijderen.",
+          "not_available": "Deze reparatie is niet meer van toepassing: de overname is niet voltooid, of ze is al afgerond.",
+          "review_open": "Het overname-rapport staat nog open. Lees het eerst en laat het sluiten: nu afronden zou het oude item verwijderen terwijl het rapport nog ongelezen is.",
+          "still_linked": "Er hangt nog iets aan het oude Loxone-item, dus het verwijderen zou dat ook wissen. Bekijk eerst het overname-rapport."
+        },
+        "step": {
+          "confirm": {
+            "description": "Er hangt niets meer aan het oude {legacy_domain}-item. Dit verwijdert dat item – het bevat geen entiteiten en geen apparaten – en markeert de overname als voltooid; daarna kun je de oude Loxone-integratie verwijderen via Instellingen → Apparaten & diensten (Marktplaats). Kies Verzenden om verder te gaan.",
+            "title": "De overname afronden"
+          },
+          "delete_snapshot": {
+            "data": {
+              "delete_snapshot": "De snapshot verwijderen"
+            },
+            "data_description": {
+              "delete_snapshot": "Uit (de standaard) bewaart de snapshot als spoor. Zet het aan om hem nu te verwijderen."
+            },
+            "description": "Het oude item is met de vorige stap weg, deze overname terugdraaien kan daardoor niet meer: de snapshot is nu alleen nog het spoor van wat er verplaatst werd. Bewaren kost weinig opslag.",
+            "title": "De snapshot van vóór de overname bewaren of verwijderen"
+          },
+          "uninstall": {
+            "description": "De overname is afgerond en het oude item is weg. Om de oude Loxone-integratie te verwijderen, verwijder je hem via Instellingen → Apparaten & diensten (Marktplaats). Het sessietoken van de oude integratie staat nog op de Miniserver: deze integratie heeft het nooit gekopieerd en kan het niet wissen. In Loxone Config staat welke visualisatietokens opgeslagen zijn en daar worden ze verwijderd.",
+            "title": "Er is nog één ding voor je te doen"
+          }
+        }
+      },
+      "title": "De overname is klaar: rond haar af door het oude item te verwijderen"
+    },
+    "takeover_review": {
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "Dit item bestaat niet meer, er is dus niets meer te controleren."
+        },
+        "step": {
+          "takeover_review": {
+            "description": "Herstel de punten in de automatiserings- en scripteditors en kies dan Verzenden: de lijst wordt opgebouwd uit je huidige automatiseringen en scripts, Verzenden accepteert de \"niet voortgezette\" records en de weggevallen groepen zolang de scanlijst leeg is, en dit rapport sluit als elke lijst erop leeg loopt. Punten die nog op de scanlijst staan worden alleen door de scan beslist: herstel ze en kies opnieuw Verzenden.\n\nDit item heeft je vorige Loxone-configuratie overgenomen; elke verplaatste entiteit behield haar entiteit-id, en haar geschiedenis gaat door tenzij ze hieronder staat vermeld als van type veranderd of achtergebleven. Wat er nog te doen is, opnieuw opgebouwd telkens als de automatiseringen of scripts herladen worden:\n\n{findings}\n\n- Opties die de overname niet heeft overgenomen (ze zijn vervangen of uitgefaseerd): {dropped_options}.\n- Records die de nieuwe integratie niet voortzet (ze zijn behouden, niet verwijderd; de reden van elk wordt vermeld): {not_continued}.\n- Records die de overname niet kon verplaatsen - deze worden niet automatisch opnieuw geprobeerd: ze blijven aan het oude Loxone-item gekoppeld, en als je dat item verwijdert, worden ze mee verwijderd, terwijl de aansturing zelf bediend blijft door een nieuw record van de nieuwe integratie - of nieuwe records die ze moest verwijderen zodat de overgenomen verder konden (wat je verliest is alleen het duplicaat, nooit de geschiedenis): {not_moved}.\n- De automatische groepen die de overname liet vallen (ze maakt er geen: de Loxone-ruimte is het gebied van het apparaat; het gebied wordt genoemd als alle lid-apparaten van een groep één delen): {dropped_groups}.\n\nTerwijl de optie terugwaartse compatibiliteit van dit item aan staat, blijven de oude servicenamen antwoorden en worden de oude loxone-events nagespeeld; de integratie zet ze nooit zelf uit: één Home Assistant-minorversie na deze overname vraagt een melding onder Reparaties je om ze te hernoemen, en pas een latere integratieversie verwijdert ze. Werk de lijsten hierboven af zolang die waarschuwingsperiode je nog dekt. Buiten deze lijsten is er niets verwijderd.",
+            "title": "De overnamecontrole opnieuw uitvoeren"
+          }
+        }
+      },
+      "title": "De overgenomen Loxone-configuratie controleren"
+    },
+    "takeover_rollback": {
+      "fix_flow": {
+        "abort": {
+          "legacy_code_missing": "De oude Loxone-integratie is niet meer geïnstalleerd, dus een terugdraaien zou de verplaatste entiteiten achterlaten zonder iets dat ze bedient. Installeer hem eerst opnieuw, of verwijder het oude item en rond in plaats daarvan de overname af.",
+          "legacy_not_found": "Het oude Loxone-item bestaat niet meer. Een Home Assistant-backup is van hier af de enige weg terug.",
+          "not_available": "Deze reparatie is niet meer van toepassing: de overname is niet in een staat om terug te draaien.",
+          "rollback_failed": "Het terugdraaien is niet afgemaakt; sommige records zijn misschien al terug onder het oude item. Kies Repareren bij deze reparatie opnieuw om het af te maken: elke stap gaat verder waar de vorige poging stopte. Is Home Assistant tijdens het terugdraaien opnieuw opgestart? Schakel dan dit item opnieuw in, niet het oude: als elke record al terug is, wordt het terugdraaien daar afgemaakt; anders keert het item terug naar de overgenomen status en biedt het deze reparatie opnieuw aan. Bekijk het Home Assistant-logboek voor de reden.",
+          "snapshot_missing": "De snapshot van vóór de overname is weg, dus het terugdraaien zou niet weten wat het moet herstellen."
+        },
+        "step": {
+          "confirm": {
+            "description": "Dit verplaatst {entity_count} entiteiten en {device_count} apparaten terug onder het oude Loxone-item, schakelt dat item weer in en verwijdert dit – behalve als dit item al vóór de overname bestond (een samengevoegde overname): dan blijft het en gaat het verder zonder de verplaatste records. Een oud item dat je zelf uitgeschakeld had, komt uitgeschakeld terug. Automatiseringen en scripts die je sinds de overname op loxone_miniserver richtte, werken niet meer; de oude loxone-namen bedienen ze weer. Je eigen wijzigingen aan de nieuwe entiteiten sinds de overname gaan verloren. Kies Verzenden om het te doen, Annuleren om alles te laten zoals het is. Is Home Assistant opnieuw opgestart tijdens een lopend terugdraaien, dan kan deze kaart weg zijn en beide items uitgeschakeld: schakel dit item opnieuw in, nooit het oude – het terugdraaien wordt dan afgemaakt, of het item keert terug naar deze overgenomen status en deze kaart komt terug.",
+            "title": "De overname terugdraaien"
+          }
+        }
+      },
+      "title": "Het oude Loxone-item bestaat nog: je kunt de overname terugdraaien"
+    },
+    "takeover_shims_deprecated": {
+      "description": "Dit item heeft een oude Loxone-configuratie overgenomen, en het compatibiliteitsvenster van één Home Assistant-versie na de overname is nu verstreken. De loxone.*-serviceaanroepen, de loxone_event- en loxone_nfc_auth-events en de inkomende opdrachten loxone_send / loxone_send_secured werken nog - niets stopt ze en ze zijn aan geen Home Assistant-versie gebonden - maar een toekomstige versie van de Loxone Miniserver-integratie zal ze verwijderen. Hernoem elke loxone.*-serviceaanroep naar zijn loxone_miniserver-vervanging en laat automatiseringen op de nieuwe event-entiteiten triggeren, zet daarna terugwaartse compatibiliteit uit in de integratie-opties; dat sluit ook dit bericht. De migratieleidraad noemt elke oude naam en zijn vervanging: {migration_url}.",
+      "title": "Het compatibiliteitsvenster van de oude Loxone-integratie is verstreken"
+    },
+    "weak_password": {
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "Dit item bestaat niet meer, je hoeft dus niet opnieuw aan te melden.",
+          "reauth_started": "Het aanmeldformulier is open - voer daar het nieuwe wachtwoord in."
+        },
+        "step": {
+          "init": {
+            "description": "Stel eerst een beter wachtwoord voor deze gebruiker in in Loxone Config. Verzenden opent het aanmeldformulier van item `{entry_id}`, waar je het invoert.",
+            "title": "Opnieuw aanmelden met een veilig wachtwoord"
+          }
+        }
+      },
+      "title": "Het Miniserver-wachtwoord wordt als onveilig beschouwd ({entry_id})"
+    },
+    "yaml_config_present": {
+      "description": "Je configuration.yaml configureert nog een ``{legacy_domain}``-platform. De Loxone Miniserver-integratie heeft geen YAML-modus, en de overname kan YAML-entiteiten niet verplaatsen (ze behoren tot geen enkel configuratie-item). Verwijder de ``platform: {legacy_domain}``-blokken uit configuration.yaml en verwijder de entiteiten die ze achterlaten zodra je hun geschiedenis niet meer nodig hebt.",
+      "title": "Een oude Loxone-YAML-configuratie is nog aanwezig"
+    }
+  },
+  "options": {
+    "abort": {
+      "not_taken_over": "Opties voor terugwaartse compatibiliteit bestaan alleen voor een configuratie die van de oude Loxone-integratie is overgenomen."
+    },
+    "step": {
+      "areas": {
+        "data": {
+          "create_areas": "Ontbrekende gebieden aanmaken"
+        },
+        "data_description": {
+          "create_areas": "Maak een Home Assistant-gebied aan voor een Loxone-ruimte die er nog geen heeft. Als dit uit staat, sluiten apparaten zich alleen bij bestaande gebieden aan."
+        },
+        "description": "Apparaten volgen hun Loxone-ruimte naar het bijbehorende Home Assistant-gebied totdat je ze zelf verplaatst.",
+        "title": "Gebieden"
+      },
+      "compat": {
+        "data": {
+          "legacy_compat": "De oude Loxone-acties en -events behouden"
+        },
+        "data_description": {
+          "legacy_compat": "Behoud de interface van de oude Loxone-integratie voor deze Miniserver: de loxone.*-acties antwoorden als doorgevende aliassen, loxone_event en loxone_nfc_auth worden verzonden, en loxone_send / loxone_send_secured-events worden gehonoreerd. Zet dit uit zodra je automatiseringen de nieuwe entiteiten en acties gebruiken - alles wat met compatibiliteit te maken heeft verdwijnt ermee."
+        },
+        "description": "Houd de interface van de oude Loxone-integratie in stand voor automatiseringen die dit item heeft overgenomen: de oude loxone.*-acties, de loxone_event- en loxone_nfc_auth-events en de inkomende opdrachten loxone_send / loxone_send_secured. Events dragen nooit NFC-codes, tags of andere aanmeldtoestanden. Deze schakelaar bestaat om tijd te winnen: één Home Assistant-minorversie na de overname vraagt een melding onder Reparaties je om je automatiseringen te hernoemen; de integratie zet hem nooit zelf uit.",
+        "title": "Terugwaartse compatibiliteit"
+      },
+      "entities": {
+        "data": {
+          "alarm_code_format": "Codeformaat van beveiligde alarmen",
+          "climate_auto_mode": "Bedrijfsmodus voor „auto“",
+          "fan_override_duration": "Duur van ventilatieoversturing",
+          "generate_lightcontroller_subcontrols": "Eén licht per lichtregelaar-uitgang",
+          "generate_scenes": "Scènes voor lichtstemmingen"
+        },
+        "data_description": {
+          "alarm_code_format": "Wat een beveiligd alarm vraagt bij scherp- of onscherp stellen: willekeurige tekst, of alleen cijfers.",
+          "climate_auto_mode": "Welke automatische bedrijfsmodus een kamercontroller kiest als je haar in Home Assistant op „auto“ zet.",
+          "fan_override_duration": "Hoe lang een vanuit Home Assistant ingestelde ventilatiestand blijft voordat de ventilatie terugkeert naar automatisch, in seconden.",
+          "generate_lightcontroller_subcontrols": "Maak voor elke uitgang van een lichtregelaar een licht aan, naast de regelaar zelf.",
+          "generate_scenes": "Maak voor elke stemming van een lichtregelaar een scène aan."
+        },
+        "description": "Welke entiteiten de Miniserver aanmaakt, en hoe sommige zich gedragen. Een wijziging herlaadt de integratie.",
+        "title": "Entiteiten"
+      },
+      "import": {
+        "data": {
+          "rooms": "Uit te sluiten ruimtes",
+          "types": "Uit te sluiten aansturingstypen"
+        },
+        "data_description": {
+          "rooms": "Aansturingen in een afgevinkte ruimte krijgen geen entiteiten; hun apparaten worden verwijderd. Ruimtes worden op identiteit onthouden, dus een ruimte hernoemen in Loxone importeert haar niet stilletjes opnieuw.",
+          "types": "Aansturingen van een afgevinkt type krijgen geen entiteiten, waar ze ook staan."
+        },
+        "description": "De Miniserver meldt {total} gevisualiseerde aansturingen; {imported} worden geïmporteerd. Vink de ruimtes of aansturingstypen af die je niet in Home Assistant wilt - elk item toont hoeveel aansturingen en entiteiten het bevat. De volgende pagina biedt de individuele aansturingen; standaard wordt er niets uitgesloten.",
+        "title": "Selectieve import"
+      },
+      "import_controls": {
+        "data": {
+          "controls": "Uit te sluiten aansturingen"
+        },
+        "data_description": {
+          "controls": "Elke aansturing toont de entiteiten die ze zou aanmaken. De entiteiten en apparaten van een uitgesloten aansturing worden verwijderd bij de herlaad die deze stap uitvoert, en komen terug als ze weer wordt opgenomen."
+        },
+        "description": "Na de ruimtes en types blijven {offered} aansturingen over; {left} daarvan worden geïmporteerd. Vink de individuele aansturingen af die je niet wilt; opslaan past beide pagina's tegelijk toe en herlaadt de integratie.",
+        "title": "Individuele aansturingen"
+      },
+      "init": {
+        "menu_options": {
+          "areas": "Gebieden",
+          "compat": "Terugwaartse compatibiliteit",
+          "entities": "Entiteiten",
+          "import": "Te importeren aansturingen"
+        },
+        "title": "Miniserver-opties"
+      }
+    }
+  },
+  "selector": {
+    "alarm_code_format": {
+      "options": {
+        "number": "Getal",
+        "text": "Tekst"
+      }
+    },
+    "climate_auto_mode": {
+      "options": {
+        "0": "Automatisch, verwarmen en koelen",
+        "1": "Automatisch, alleen verwarmen",
+        "2": "Automatisch, alleen koelen"
+      }
+    }
+  },
+  "services": {
+    "disable_sun_automation": {
+      "description": "Schakelt de zonautomatisering van de jaloezieën uit. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "name": "Zonautomatisering uitschakelen"
+    },
+    "enable_sun_automation": {
+      "description": "Schakelt de zonautomatisering van de jaloezieën in. De getoonde toestand volgt wat de Miniserver terugmeldt. Een benoemde jaloezie zonder de automatisering wordt geweigerd; jaloezieën die de actie niet kunnen, worden stilzwijgend overgeslagen als ze alleen met een gebied, een apparaat of 'all' meekwamen.",
+      "name": "Zonautomatisering inschakelen"
+    },
+    "quick_shade": {
+      "description": "Beweegt de jaloezie één keer naar haar schaduwpositie, alleen jaloezieën met lamellen. Een benoemde jaloezie die dat niet kan, wordt geweigerd met een fout die zegt waarom; jaloezieën die alleen met een gebied, een apparaat of 'all' meekwamen, worden stilzwijgend overgeslagen.",
+      "name": "Snelschaduw"
+    },
+    "send_command": {
+      "description": "Stuurt een rauw commandopad naar één aansturing van de Miniserver en wacht op het antwoord. Het noodluik voor een aansturing die deze integratie niet modelleert: het doel moet een aansturing van de gekozen Miniserver zijn, en de opdracht wordt vóór het versturen gecontroleerd. De teruggegeven code is de ontvangstbevestiging van de Miniserver voor het verzoek, geen bewijs dat de opdracht bestaat of heeft gewerkt - toestanden volgen alleen wat de Miniserver meldt. Alleen beheerders.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt het item als een uuid op meer dan één Miniserver bestaat.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Verouderde spelling, behouden tijdens de deprecatieperiode; het oude legacy-veld device noemde een entiteit van de oude integratie, dus een entiteit-id wordt hier geaccepteerd. Het gebruik ervan roept een reparatie op die naar entity_id verwijst.",
+          "name": "Apparaat (verouderd veld)"
+        },
+        "device_id": {
+          "description": "Een Loxone Miniserver-apparaat; de opdracht gaat naar de aansturing erachter.",
+          "name": "Apparaat"
+        },
+        "entity_id": {
+          "description": "Een entiteit van deze integratie; de opdracht gaat naar de aansturing erachter.",
+          "name": "Entiteit"
+        },
+        "uuid": {
+          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals het structuurbestand hem schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
+          "name": "Uuid van de aansturing"
+        },
+        "value": {
+          "description": "Het te sturen commandopad, bijvoorbeeld manualPosition/50. Padsegmenten moeten welgevormd zijn, spaties en aanmeldmateriaal worden geweigerd, en een numeriek argument moet parsebaar zijn.",
+          "name": "Opdracht"
+        }
+      },
+      "name": "Opdracht sturen"
+    },
+    "send_secured_command": {
+      "description": "Stuurt een rauw commandopad naar een aansturing die het project met het visualisatiewachtwoord beveiligt, en wacht op het antwoord. Deze integratie logt, echoot of bewaart het wachtwoord nooit: het reist alleen mee op het beveiligde verzoek en verschijnt in geen enkel attribuut of fouttekst die deze integratie schrijft. Een geweigerd wachtwoord wordt als een verkeerde code gemeld. De teruggegeven code is een kwitantie, geen bewijs van een gevolg. Alleen beheerders.",
+      "fields": {
+        "code": {
+          "description": "Het visualisatiewachtwoord van de Miniserver voor deze aansturing. Deze integratie logt, echoot of bewaart het nooit. Home Assistant zelf is minder stil: een aanroep die de controle niet doorstaat wordt met haar gegevens op debugniveau gelogd, en elke aanvaarde aanroep met haar gegevens op de eventbus verzonden - gebruik een !secret-verwijzing. De recorder kan alleen alle actieaanroepen tegelijk weglaten (sluit het eventtype call_service uit); automatiseringstraces houden de aanroep in elk geval.",
+          "name": "Visualisatiewachtwoord"
+        },
+        "config_entry_id": {
+          "description": "Welke Miniserver wordt aangestuurd. Optioneel als het doel een apparaat of entiteit van deze integratie is; noemt het item als een uuid op meer dan één Miniserver bestaat.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Verouderde spelling, behouden tijdens de deprecatieperiode; het oude legacy-veld device noemde een entiteit van de oude integratie, dus een entiteit-id wordt hier geaccepteerd. Het gebruik ervan roept een reparatie op die naar entity_id verwijst.",
+          "name": "Apparaat (verouderd veld)"
+        },
+        "device_id": {
+          "description": "Een Loxone Miniserver-apparaat; de opdracht gaat naar de aansturing erachter.",
+          "name": "Apparaat"
+        },
+        "entity_id": {
+          "description": "Een entiteit van deze integratie; de opdracht gaat naar de aansturing erachter.",
+          "name": "Entiteit"
+        },
+        "uuid": {
+          "description": "De uuid van de aansturing (of haar opdracht-uuid) precies zoals het structuurbestand hem schrijft. Ze moet bij de gekozen Miniserver horen; een onbekende uuid wordt geweigerd en er wordt niets gestuurd.",
+          "name": "Uuid van de aansturing"
+        },
+        "value": {
+          "description": "Het te sturen commandopad. Padsegmenten moeten welgevormd zijn, spaties en aanmeldmateriaal worden geweigerd, en een numeriek argument moet parsebaar zijn.",
+          "name": "Opdracht"
+        }
+      },
+      "name": "Beveiligde opdracht sturen"
+    }
+  }
+}

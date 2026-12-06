@@ -4,9 +4,15 @@
 Parallel platform work packages must never edit the same generated JSON
 (prompts README §2). They edit their own fragment instead:
 
-    strings/<lang>/<area>.json   ->  custom_components/loxone_miniserver/
-        merged (deep, sorted)     translations/<lang>.json   and strings.json
-    icons/<area>.json             custom_components/loxone_miniserver/icons.json
+    strings/<lang>/<area>.json   ->  custom/overlay/translations/<lang>.json
+        merged (deep, sorted)     and integration/loxone_miniserver/strings.json
+    icons/<area>.json             integration/loxone_miniserver/icons.json
+
+``strings.json`` and ``icons.json`` are core-bound; the four translation files
+are custom-only (core gets its languages from Lokalise), so they sit in the
+custom overlay (WP-P.19). A build that changed a file also regenerates
+``custom_components/`` with ``scripts/build_custom.py``, so the shipped tree
+follows at once.
 
 ``strings.json`` is the English merge (HA's source of truth); the CI
 ``translations`` job requires ``translations/en.json`` to equal it, so this
@@ -32,12 +38,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-INTEGRATION = REPO_ROOT / "custom_components" / "loxone_miniserver"
+CORE = Path("integration") / "loxone_miniserver"
+OVERLAY = Path("custom") / "overlay"
 
 LANGUAGES = ("en", "de", "nl", "cs")
 AREAS = (
@@ -120,15 +128,15 @@ def render(tree: dict[str, Any]) -> str:
 
 def build_targets(root: Path) -> dict[Path, str]:
     """Return every generated file path and its expected content, given a repo root."""
-    integration = root / "custom_components" / "loxone_miniserver"
+    core, overlay = root / CORE, root / OVERLAY
     strings_dir, icons_dir = root / "strings", root / "icons"
     targets: dict[Path, str] = {}
     for lang in LANGUAGES:
         merged = merge_fragments(_load_fragments(strings_dir / lang))
         if lang == "en":
-            targets[integration / "strings.json"] = render(merged)
-        targets[integration / "translations" / f"{lang}.json"] = render(merged)
-    targets[integration / "icons.json"] = render(merge_fragments(_load_fragments(icons_dir)))
+            targets[core / "strings.json"] = render(merged)
+        targets[overlay / "translations" / f"{lang}.json"] = render(merged)
+    targets[core / "icons.json"] = render(merge_fragments(_load_fragments(icons_dir)))
     return targets
 
 
@@ -244,6 +252,11 @@ def main(argv: list[str] | None = None) -> int:
         changed = generate(args.root)
         for path in changed:
             print(f"wrote {path.relative_to(args.root)}")
+        if changed and (args.root / CORE / "manifest.json").is_file():
+            # custom_components/ is generated from the files just written (WP-P.19).
+            builder = Path(__file__).resolve().parent / "build_custom.py"
+            command = [sys.executable, str(builder), "--root", str(args.root)]
+            return subprocess.run(command, check=False).returncode  # noqa: S603 - our own script, no shell
         return 0
     except DuplicateKeyError as err:
         print(f"error: {err}", file=sys.stderr)

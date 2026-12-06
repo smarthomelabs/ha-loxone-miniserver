@@ -1,0 +1,1335 @@
+{
+  "common": {
+    "takeover_review_advice_data_key": "The compatibility bridge replays exactly the documented keys plus entry_id; a key outside them never arrives - drop the read or rework the trigger.",
+    "takeover_review_advice_device_automation": "Re-pick the device in the automation editor; the new devices carry the same controls, rooms and names.",
+    "takeover_review_advice_event_fire": "The old integration listened for these command events; call loxone_miniserver.send_command or loxone_miniserver.send_secured_command directly instead.",
+    "takeover_review_advice_event_trigger": "Two kinds are here: loxone_event and loxone_nfc_auth are replayed by the takeover only while the entry's legacy compatibility option is on, and only with the documented payload - move to the new event entities or state triggers. loxone_send and loxone_send_secured are inbound commands you fired yourself, not state the takeover replays - call loxone_miniserver.send_command or loxone_miniserver.send_secured_command instead.",
+    "takeover_review_advice_group": "The new integration creates no automatic groups: the Loxone room is the device's area, and an area or a group you make yourself replaces the saved view.",
+    "takeover_review_advice_select_option": "The sun-automation select now uses the option values off, auto and shade.",
+    "takeover_review_advice_service": "Replace the call with the new action named on the line.",
+    "takeover_review_advice_template": "integration_entities('loxone') answers nothing after the takeover - name the new integration, and read the entity's own domain instead of the platform attribute.",
+    "takeover_review_advice_yaml_sensor": "Remove the platform: loxone block from configuration.yaml and delete the leftover entity once its history is no longer needed.",
+    "takeover_review_group_area": "{group} (area: {area})",
+    "takeover_review_kind_data_key": "Triggers reading event data keys the takeover does not replay",
+    "takeover_review_kind_device_automation": "Device automations on the old Loxone devices",
+    "takeover_review_kind_event_fire": "Events fired for the old integration",
+    "takeover_review_kind_event_trigger": "Triggers on the old loxone events",
+    "takeover_review_kind_group": "The old automatic groups",
+    "takeover_review_kind_select_option": "Sun-automation selects using the old option values",
+    "takeover_review_kind_service": "Automations and scripts still calling the old integration",
+    "takeover_review_kind_template": "Templates reading facts of the old integration",
+    "takeover_review_kind_yaml_sensor": "Entities configured in configuration.yaml for the old integration",
+    "takeover_review_more": "and {count} more",
+    "takeover_review_services_loxone_disable_sun_automation": "use loxone_miniserver.disable_sun_automation, or the sun-automation select entity",
+    "takeover_review_services_loxone_enable_sun_automation": "use loxone_miniserver.enable_sun_automation, or the sun-automation select entity",
+    "takeover_review_services_loxone_event_secured_websocket_command": "replace with loxone_miniserver.send_secured_command; the code is never logged",
+    "takeover_review_services_loxone_event_websocket_command": "replace with loxone_miniserver.send_command",
+    "takeover_review_services_loxone_quick_shade": "use loxone_miniserver.quick_shade, or the sun-automation select entity",
+    "takeover_review_services_loxone_refresh_token": "nothing to call any more: the new session refreshes its own token, and the compatibility alias only answers",
+    "takeover_review_services_loxone_reload": "call homeassistant.reload_config_entry, or the Reload button on the integration page",
+    "takeover_review_services_loxone_sync_areas": "rooms become areas automatically; the entry's options say whether to create them",
+    "takeover_review_services_other": "this old service has no new-domain equivalent; re-do the step with the new actions or entities"
+  },
+  "config": {
+    "abort": {
+      "already_configured": "This Miniserver is already configured.",
+      "legacy_entry_loaded_elsewhere": "This old Loxone configuration is already recorded as taken over by another Loxone Miniserver entry. Nothing was changed.",
+      "legacy_entry_missing": "There is no old Loxone configuration to take over: it was removed while this flow was open, or the request did not name a stored one. Nothing was changed.",
+      "no_serial": "The device did not report a serial number, so it cannot be added as a Miniserver.",
+      "not_loxone_miniserver": "The discovered Loxone device is not a Miniserver.",
+      "smartmacherei_not_supported": "This Loxone configuration comes from the smartmacherei distribution, which groups its entities by hardware instead of by control. Taking it over is not supported yet. Set the Miniserver up as a new Loxone Miniserver entry instead; a takeover for this distribution may come in a later version.",
+      "takeover_merged": "The takeover was recorded on the Loxone Miniserver entry that already owns this Miniserver, and Home Assistant was asked to reload that entry; the old configuration was disabled, not removed. No second entry was created.",
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device.",
+      "unknown_variant_not_supported": "This Loxone configuration was written by a version or distribution this takeover does not know. Nothing was taken over and nothing was changed. Set the Miniserver up as a new Loxone Miniserver entry instead; support for this shape may come in a later version."
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the Miniserver. Check the host, the port and the HTTPS setting, and that the Miniserver is running.",
+      "different_miniserver": "{host} answered as a different Miniserver than the one the old configuration was for. Correct the address or choose another configuration; nothing was taken over.",
+      "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
+      "invalid_auth": "The Miniserver refused the user name or password. User names are case-sensitive.",
+      "invalid_host": "This is not a valid host name or IP address.",
+      "password_required": "You changed the address, so type the password again: the password the old configuration stored is never sent to an address you typed.",
+      "unknown": "Unexpected error. The Home Assistant log has the details.",
+      "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
+      "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."
+    },
+    "flow_title": "Miniserver {serial} ({host})",
+    "step": {
+      "discovery_confirm": {
+        "data": {
+          "password": "Password",
+          "username": "Username"
+        },
+        "data_description": {
+          "password": "The password of that Miniserver user.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+        },
+        "description": "A Loxone Miniserver was found at {host}. Enter the user Home Assistant logs in as.",
+        "title": "Add the discovered Miniserver"
+      },
+      "reauth_confirm": {
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The current password of the Miniserver user named above."
+        },
+        "description": "The Miniserver refused the stored credentials of the user {username}. Enter that user's current password.",
+        "title": "Log in to the Miniserver again"
+      },
+      "reconfigure": {
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        },
+        "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one; if a different Miniserver answers, the flow stops and nothing changes. A replaced Miniserver is taken over through its repair card instead.",
+        "title": "Change the Miniserver connection"
+      },
+      "setup": {
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "username": "Username",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "password": "The password of that Miniserver user.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        },
+        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
+        "title": "Connect to a Loxone Miniserver"
+      },
+      "takeover_confirm": {
+        "description": "Home Assistant has logged in to {host} with the stored credentials to confirm them and will now create a new Loxone Miniserver entry. The old configuration ({variant}) is disabled, not removed; its {entities} entities on {devices} devices stay registered in the meantime. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}.",
+        "title": "Take over {title}"
+      },
+      "takeover_credentials": {
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "username": "Username"
+        },
+        "data_description": {
+          "host": "Only shown when the Miniserver could not be reached: the address the new entry should use.",
+          "password": "The password of that Miniserver user. Leave empty to keep the password in use so far: what the old configuration stored, unless you replaced it in this flow. After you change the address, typing it is required - the stored password is never sent to an address you typed.",
+          "port": "Only shown when the Miniserver could not be reached: the port the new entry should use.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+        },
+        "description": "Home Assistant could not use the settings the old configuration ({title}) stored for {host}: it could not reach that address or the Miniserver refused the sign-in - the error above says which. Confirm or correct the values below. The password field starts empty and never shows the stored password; leaving it empty keeps the password in use so far, but after you change the address the password must be typed again.",
+        "title": "Check the credentials"
+      },
+      "takeover_merge": {
+        "description": "A Loxone Miniserver entry for this Miniserver already exists: {entry_title}. Continuing does not create a second entry: it records this takeover on that entry, disables the old configuration ({variant} at {host}, {entities} entities on {devices} devices) without removing it, and reloads the entry. The old session token is never copied. Automations, scripts and dashboards that call loxone services, listen for loxone events or use device triggers of the old devices may need to be updated. Findings from the automation and script check (dry run): {findings}.",
+        "title": "Merge into the existing entry"
+      },
+      "takeover_select": {
+        "data": {
+          "legacy_entry": "Existing configuration"
+        },
+        "data_description": {
+          "legacy_entry": "Each choice shows the stored title, the address and the distribution that wrote the configuration. One that another entry already took over says so on its label: choosing it ends this flow with nothing changed."
+        },
+        "description": "Choose the existing Loxone configuration to take over. Home Assistant reads the address, user name and password stored by the old integration; it never copies the old session token.",
+        "title": "Take over an existing Loxone configuration"
+      },
+      "user": {
+        "data": {
+          "host": "Host",
+          "password": "Password",
+          "port": "Port",
+          "ssl": "Use HTTPS",
+          "username": "Username",
+          "verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "password": "The password of that Miniserver user.",
+          "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
+          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
+        },
+        "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
+        "menu_options": {
+          "setup": "Set up a Miniserver",
+          "takeover_select": "Take over an existing Loxone configuration"
+        },
+        "title": "Connect to a Loxone Miniserver"
+      }
+    }
+  },
+  "config_subentries": {
+    "value_link": {
+      "abort": {
+        "value_link_no_targets": "This Miniserver has no virtual input a link could write to. Add one in Loxone Config — a virtual input shown as a slider, switch, pushbutton, text input or rocker — and start again.",
+        "value_link_target_unavailable": "That input can no longer be linked into: it left the reported structure, or logic or the project has it locked or read-only. Choose an input again."
+      },
+      "entry_type": "Value link",
+      "initiate_flow": {
+        "reconfigure": "Reconfigure value link",
+        "user": "Add a value link"
+      },
+      "step": {
+        "target": {
+          "data": {
+            "target_uuid": "Loxone input"
+          },
+          "data_description": {
+            "target_uuid": "The virtual input that receives the value. Its room is shown beside its name, and nothing in your Loxone program is changed by this link."
+          },
+          "description": "Only inputs your Loxone program can receive a value on appear here, and only those the Miniserver allows you to write to: a control that is read-only or locked by logic is not offered.",
+          "title": "Choose the Loxone input"
+        },
+        "transform": {
+          "data": {
+            "min_interval": "Minimum interval",
+            "offset": "Offset",
+            "scale": "Scale"
+          },
+          "data_description": {
+            "min_interval": "The shortest time between two sends of this link. Changes that arrive inside it are held back, and only the last one is sent.",
+            "offset": "Added after the scaling, for example 32 for the Fahrenheit shift.",
+            "scale": "Multiplied with the source value first, for example 1.8 to turn degrees Celsius into degrees Fahrenheit. Leave at 1 to send the number as it is."
+          },
+          "description": "The value is prepared for that input: a number is scaled and shifted, then kept inside the input's own range and step; a boolean becomes on or off, and a pushbutton gets an impulse when the value turns on; text is cut to the length the input allows.",
+          "title": "Adjust the value"
+        },
+        "user": {
+          "data": {
+            "source_attribute": "Attribute",
+            "source_entity": "Source entity"
+          },
+          "data_description": {
+            "source_attribute": "Optional attribute of that entity to send instead of its state. Leave it empty to send the state.",
+            "source_entity": "Any entity of Home Assistant: a sensor, a number or boolean helper, a weather entity. The integration does not create the source, it only reads it."
+          },
+          "description": "Pick the Home Assistant entity whose value goes to the Miniserver. It is sent when it changes; a value that repeats itself is not sent again, and an unknown or unavailable source is never sent.",
+          "title": "Choose the value to send"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "cause_arc_fault": {
+        "name": "Arc fault cause"
+      },
+      "cause_smoke": {
+        "name": "Smoke cause"
+      },
+      "cause_temperature": {
+        "name": "Temperature cause"
+      },
+      "cause_water": {
+        "name": "Water cause"
+      },
+      "lock": {
+        "name": "Lock"
+      },
+      "presence": {
+        "name": "Presence"
+      },
+      "smoke_alarm": {
+        "state_attributes": {
+          "alarm_cause": {
+            "name": "Alarm cause"
+          }
+        }
+      }
+    },
+    "button": {
+      "acknowledge_alarm": {
+        "name": "Acknowledge"
+      },
+      "acknowledge_filter": {
+        "name": "Acknowledge filter change"
+      },
+      "answer": {
+        "name": "Answer"
+      },
+      "confirm_smoke_alarm": {
+        "name": "Confirm alarm"
+      },
+      "down": {
+        "name": "Down"
+      },
+      "mute_smoke_alarm": {
+        "name": "Mute siren"
+      },
+      "up": {
+        "name": "Up"
+      }
+    },
+    "camera": {
+      "camera": {
+        "name": "Camera"
+      }
+    },
+    "climate": {
+      "room_controller": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "custom": "Custom",
+              "schedule": "Schedule"
+            }
+          }
+        }
+      }
+    },
+    "event": {
+      "access": {
+        "name": "Access",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access": "Access",
+              "access_denied": "Access denied",
+              "access_first_factor": "First factor accepted",
+              "access_granted": "Access granted"
+            }
+          },
+          "user": {
+            "name": "User"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "alarm": "Alarm",
+              "cleared": "Cleared"
+            }
+          },
+          "level": {
+            "name": "Level",
+            "state": {
+              "1": "Silent",
+              "2": "Acoustic",
+              "3": "Optical",
+              "4": "Internal",
+              "5": "External",
+              "6": "Remote"
+            }
+          }
+        }
+      },
+      "doorbell": {
+        "name": "Doorbell",
+        "state_attributes": {
+          "device_state": {
+            "name": "Device state",
+            "state": {
+              "initializing": "Initializing",
+              "ok": "OK",
+              "rebooting": "Rebooting",
+              "unknown": "Unknown"
+            }
+          },
+          "event_type": {
+            "state": {
+              "ring": "Ring"
+            }
+          }
+        }
+      },
+      "entries": {
+        "name": "Entries",
+        "state_attributes": {
+          "entry": {
+            "name": "Entry"
+          },
+          "event_type": {
+            "state": {
+              "entry": "Entry"
+            }
+          }
+        }
+      },
+      "notifications": {
+        "name": "Notifications",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "notification": "Notification"
+            }
+          },
+          "level": {
+            "name": "Level",
+            "state": {
+              "1": "Info",
+              "2": "Error",
+              "3": "System error"
+            }
+          },
+          "message": {
+            "name": "Message"
+          },
+          "title": {
+            "name": "Title"
+          },
+          "uuid": {
+            "name": "Control"
+          }
+        }
+      },
+      "press": {
+        "name": "Press",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Press"
+            }
+          }
+        }
+      }
+    },
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "automatic": "Automatic"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "scene": {
+        "name": "Scene"
+      },
+      "sun_automation": {
+        "name": "Sun automation",
+        "state": {
+          "auto": "Auto",
+          "off": "Off",
+          "shade": "Shade"
+        }
+      }
+    },
+    "sensor": {
+      "absence_maximum": {
+        "name": "Absence maximum"
+      },
+      "absence_minimum": {
+        "name": "Absence minimum"
+      },
+      "actual": {
+        "name": "Actual",
+        "state_attributes": {
+          "session": {
+            "name": "Charging session"
+          }
+        }
+      },
+      "air_quality": {
+        "name": "Air quality"
+      },
+      "air_quality_limit": {
+        "name": "Air quality limit"
+      },
+      "airflow_mode": {
+        "name": "Airflow mode"
+      },
+      "auth_errors": {
+        "name": "Authentication errors"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "boot_area_errors": {
+        "name": "Boot area errors"
+      },
+      "carrier_errors": {
+        "name": "Carrier errors"
+      },
+      "charge_power_1": {
+        "name": "Charge Power 1"
+      },
+      "charge_power_2": {
+        "name": "Charge Power 2"
+      },
+      "charge_power_3": {
+        "name": "Charge Power 3"
+      },
+      "charge_power_4": {
+        "name": "Charge Power 4"
+      },
+      "charge_power_5": {
+        "name": "Charge Power 5"
+      },
+      "charge_power_6": {
+        "name": "Charge Power 6"
+      },
+      "charge_power_7": {
+        "name": "Charge Power 7"
+      },
+      "charge_power_limit": {
+        "name": "Charge Power Limit"
+      },
+      "client_state": {
+        "name": "Client state",
+        "state": {
+          "initialising": "Initialising",
+          "not_reachable": "Not reachable",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Rebooting",
+          "updating": "Updating"
+        }
+      },
+      "closed_count": {
+        "name": "Closed"
+      },
+      "code_date": {
+        "name": "Codes last changed"
+      },
+      "comfort_temperature": {
+        "name": "Comfort temperature"
+      },
+      "comfort_temperature_cool": {
+        "name": "Comfort temperature (cool)"
+      },
+      "consumed_power": {
+        "name": "Consumed Power"
+      },
+      "crashed_pico_c": {
+        "name": "Crashed PicoC"
+      },
+      "device_state": {
+        "name": "Device state",
+        "state": {
+          "offline": "Offline",
+          "online": "Online"
+        },
+        "state_attributes": {
+          "flags": {
+            "name": "Flags",
+            "state": {
+              "dummy": "Dummy",
+              "nfc_unavailable": "NFC unavailable"
+            }
+          }
+        }
+      },
+      "filesystem_errors": {
+        "name": "Filesystem errors"
+      },
+      "firmware_version": {
+        "name": "Firmware version"
+      },
+      "frost_protection": {
+        "name": "Frost protection"
+      },
+      "grid_power": {
+        "name": "Grid Power"
+      },
+      "history_date": {
+        "name": "Last access"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "humidity_limit": {
+        "name": "Humidity limit"
+      },
+      "illuminance": {
+        "name": "Illuminance"
+      },
+      "indoor_temperature": {
+        "name": "Indoor temperature"
+      },
+      "lan": {
+        "name": "LAN"
+      },
+      "last_state_message": {
+        "name": "Last state message"
+      },
+      "last_time_changed": {
+        "name": "Last time change"
+      },
+      "level": {
+        "name": "Level"
+      },
+      "link": {
+        "name": "Link"
+      },
+      "locked_count": {
+        "name": "Locked"
+      },
+      "mail_errors": {
+        "name": "Mail errors"
+      },
+      "max_heap": {
+        "name": "Maximum heap"
+      },
+      "maximum_power": {
+        "name": "Maximum Power"
+      },
+      "messages_in": {
+        "name": "Messages in"
+      },
+      "messages_out": {
+        "name": "Messages out"
+      },
+      "minimum_state_of_charge": {
+        "name": "Minimum State of Charge"
+      },
+      "missing_file_errors": {
+        "name": "Missing file errors"
+      },
+      "noise": {
+        "name": "Noise"
+      },
+      "notification": {
+        "name": "Notification"
+      },
+      "ntp_errors": {
+        "name": "NTP errors"
+      },
+      "offline_count": {
+        "name": "Offline"
+      },
+      "open_count": {
+        "name": "Open"
+      },
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "output_power": {
+        "name": "Output Power",
+        "state_attributes": {
+          "device_info_flags": {
+            "name": "Device info flags"
+          },
+          "fuse_outputs": {
+            "name": "Fuse outputs"
+          }
+        }
+      },
+      "override_end": {
+        "name": "Override end"
+      },
+      "override_reason": {
+        "name": "Override reason",
+        "state": {
+          "comfort_override": "Comfort override",
+          "cooling_forbidden": "Cooling forbidden",
+          "device_offline": "Device offline",
+          "different_from_central": "Mode differs from the central one",
+          "different_mode": "Different mode",
+          "eco_override": "Eco override",
+          "eco_plus_override": "Eco+ override",
+          "heating_forbidden": "Heating forbidden",
+          "load_shedding": "Load shedding",
+          "locked": "Locked",
+          "low_request": "Low request",
+          "manual": "Manual",
+          "no_cooling": "No cooling available",
+          "no_heating": "No heating available",
+          "none": "None",
+          "overridden_by_source": "Source demand",
+          "pause_timer": "Pause timer",
+          "prepare_cool": "Preparing to cool",
+          "prepare_heat": "Preparing to heat",
+          "presence_comfort": "Presence: comfort",
+          "window_eco": "Window open: eco+"
+        }
+      },
+      "presence_maximum": {
+        "name": "Presence maximum"
+      },
+      "presence_minimum": {
+        "name": "Presence minimum"
+      },
+      "price_per_hour": {
+        "name": "Price per Hour"
+      },
+      "price_per_kwh": {
+        "name": "Price per kWh"
+      },
+      "protocol_errors": {
+        "name": "Protocol errors"
+      },
+      "provided_power": {
+        "name": "Provided Power"
+      },
+      "rd_perf": {
+        "name": "Read performance"
+      },
+      "reboot_reason": {
+        "name": "Reboot reason"
+      },
+      "resolv_errors": {
+        "name": "DNS resolver errors"
+      },
+      "sd_errors": {
+        "name": "SD errors"
+      },
+      "sd_locks": {
+        "name": "SD locks"
+      },
+      "sd_usage": {
+        "name": "SD card usage"
+      },
+      "server_state": {
+        "name": "Server state",
+        "state": {
+          "initialising": "Initialising",
+          "not_reachable": "Not reachable",
+          "offline": "Offline",
+          "online": "Online",
+          "rebooting": "Rebooting"
+        }
+      },
+      "service_message": {
+        "name": "Service message",
+        "state": {
+          "error": "Error",
+          "info": "Info",
+          "ok": "OK",
+          "warning": "Warning"
+        }
+      },
+      "sia_errors": {
+        "name": "SIA errors"
+      },
+      "socket_errors": {
+        "name": "Socket errors"
+      },
+      "state_of_charge": {
+        "name": "State of Charge"
+      },
+      "supply_time_remaining": {
+        "name": "Supply Time Remaining"
+      },
+      "suspicious": {
+        "name": "Suspicious events"
+      },
+      "system_status": {
+        "name": "System status",
+        "state": {
+          "critical": "Critical",
+          "error": "Error",
+          "info": "Info",
+          "warning": "Warning"
+        },
+        "state_attributes": {
+          "critical": {
+            "name": "Critical"
+          },
+          "error": {
+            "name": "Errors"
+          },
+          "info": {
+            "name": "Info"
+          },
+          "warning": {
+            "name": "Warnings"
+          }
+        }
+      },
+      "target_temperature": {
+        "name": "Target temperature"
+      },
+      "tilted_count": {
+        "name": "Tilted"
+      },
+      "too_less_memory_errors": {
+        "name": "Low memory errors"
+      },
+      "total": {
+        "name": "Total"
+      },
+      "total_day": {
+        "name": "Total Day"
+      },
+      "total_month": {
+        "name": "Total Month"
+      },
+      "total_neg": {
+        "name": "Total Neg"
+      },
+      "total_neg_day": {
+        "name": "Total Neg Day"
+      },
+      "total_neg_month": {
+        "name": "Total Neg Month"
+      },
+      "total_neg_week": {
+        "name": "Total Neg Week"
+      },
+      "total_neg_year": {
+        "name": "Total Neg Year"
+      },
+      "total_week": {
+        "name": "Total Week"
+      },
+      "total_year": {
+        "name": "Total Year"
+      },
+      "unlocked_count": {
+        "name": "Unlocked"
+      },
+      "unsupported_control": {
+        "name": "Unsupported {type}"
+      },
+      "value_link": {
+        "name": "Value link"
+      },
+      "ventilation_reason": {
+        "name": "Ventilation reason",
+        "state": {
+          "basic": "Basic ventilation",
+          "exhaust": "Exhaust",
+          "fall_asleep": "Fall asleep",
+          "frost_protection": "Frost protection",
+          "increased": "Increased ventilation",
+          "manual": "Manual",
+          "stop": "Stop",
+          "turbo": "Turbo",
+          "window_open": "Window open"
+        }
+      },
+      "watchdog_warnings": {
+        "name": "Watchdog warnings"
+      },
+      "weather_errors": {
+        "name": "Weather errors"
+      },
+      "window_position": {
+        "name": "Position",
+        "state": {
+          "closed": "Closed",
+          "open": "Open",
+          "tilted": "Tilted"
+        }
+      },
+      "wr_perf": {
+        "name": "Write performance"
+      }
+    },
+    "switch": {
+      "comfort_override": {
+        "name": "Comfort override"
+      },
+      "mute": {
+        "name": "Mute"
+      },
+      "presence_detection": {
+        "name": "Presence"
+      },
+      "presence_simulation": {
+        "name": "Presence"
+      }
+    },
+    "weather": {
+      "weather": {
+        "name": "Weather",
+        "state_attributes": {
+          "last_update": {
+            "name": "Last update"
+          },
+          "solar_radiation": {
+            "name": "Solar radiation"
+          },
+          "weather_type": {
+            "name": "Weather type"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ambiguous_target": {
+      "message": "The uuid {uuid} belongs to more than one connected Miniserver, so it is not clear which one to command. Pick one with the Miniserver field."
+    },
+    "building_protection_target_unverified": {
+      "message": "The building protection temperatures cannot be changed from Home Assistant yet: their commands are not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
+    },
+    "cannot_connect": {
+      "message": "Could not connect to the Miniserver. Home Assistant keeps retrying in the background."
+    },
+    "code_required": {
+      "message": "This alarm is secured with a visualisation password. Enter the code to arm or disarm it."
+    },
+    "command_argument_invalid": {
+      "message": "The Miniserver cannot accept this value for the control. Check the value and try again."
+    },
+    "command_failed": {
+      "message": "The Miniserver refused the command. Check the control in Loxone Config, then try again."
+    },
+    "command_timeout": {
+      "message": "The Miniserver did not answer the command in time. Check the connection to the Miniserver, then try again."
+    },
+    "command_value_invalid": {
+      "message": "The command is not a well-formed command path: use the command words and arguments as the Loxone documents spell them, without spaces or web addresses. Nothing was sent."
+    },
+    "control_locked": {
+      "message": "The control is locked and does not accept commands. Unlock it in the Loxone app or in the Loxone Config program, then try again."
+    },
+    "control_locked_by_logic": {
+      "message": "The control is locked by the Loxone Config program and does not accept commands (reason: {reason}). The lock is lifted by that program's logic."
+    },
+    "control_locked_by_visualisation": {
+      "message": "The control is locked in the Loxone visualisation and does not accept commands (reason: {reason}). Unlock it in the Loxone app, then try again."
+    },
+    "control_read_only": {
+      "message": "The control is read-only for this user. Allow commands for it in Loxone Config, then try again."
+    },
+    "custom_preset_read_only": {
+      "message": "\"Custom\" is a temperature the Loxone schedule or app set; it cannot be selected. Choose a timer mode or \"Schedule\" instead."
+    },
+    "device_not_loxone": {
+      "message": "{device_id} does not address a device of the selected Loxone Miniserver. Pick a device or entity of this integration."
+    },
+    "economy_offset_unverified": {
+      "message": "The economy temperatures cannot be changed from Home Assistant yet: the sign of the economy offsets is not confirmed on a Miniserver. Nothing was sent; change them in the Loxone app."
+    },
+    "effect_unknown": {
+      "message": "The lighting controller has no mood named \"{effect}\". Pick one of the effects the light lists."
+    },
+    "entry_not_loaded": {
+      "message": "The selected Miniserver is not set up right now, so it cannot be commanded. Check that its entry is enabled and loaded, then try again."
+    },
+    "favorite_unknown": {
+      "message": "A Loxone audio zone plays its favourites by number only: pass the favourite's number as the media content id with media content type \"favorite\". Favourite names are project data this integration cannot look up."
+    },
+    "firmware_unsupported": {
+      "message": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
+    },
+    "gate_position_unverified": {
+      "message": "This gate cannot be moved to a position yet: the position command is not confirmed for gates. Use open, close or stop."
+    },
+    "heat_cool_write_unverified": {
+      "message": "This room controller cannot be set to \"{mode}\" from Home Assistant yet: which operating mode that should send is not confirmed on a Miniserver. Nothing was sent; choose it in the Loxone app, or use \"auto\" or \"heat_cool\"."
+    },
+    "invalid_auth": {
+      "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
+    },
+    "invalid_code": {
+      "message": "The Miniserver rejected the visualisation password for this alarm. Check the code and try again."
+    },
+    "legacy_room_controller_unverified": {
+      "message": "This room controller (first generation) is read-only in Home Assistant: its commands are not confirmed on a Miniserver yet. Nothing was sent."
+    },
+    "legacy_target_index_unknown": {
+      "message": "The room controller has not reported which of its temperatures is active yet, so it is unknown which one to change. Nothing was sent."
+    },
+    "miniserver_replaced": {
+      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+    },
+    "mode_not_supported": {
+      "message": "This device cannot be set to \"{mode}\". Nothing was sent."
+    },
+    "not_connected": {
+      "message": "Home Assistant is not connected to the Miniserver. Wait for the connection to return, then try again."
+    },
+    "one_target_only": {
+      "message": "This action commands one control, but several were given. Name a single entity or device. Nothing was sent."
+    },
+    "option_not_available": {
+      "message": "\"{option}\" is not one of the options this control reports. Nothing was sent."
+    },
+    "quick_shade_unsupported": {
+      "message": "Quick shade needs a blind with slats; this cover has none."
+    },
+    "rollback_finishing": {
+      "message": "A rollback that a restart interrupted is being completed: this entry is removed now, and the old Loxone entry keeps serving your Miniserver."
+    },
+    "scene_selection_read_only": {
+      "message": "The scene list of \"{control}\" is shown for now, but choosing a scene is not supported yet: a live check has to confirm how a scene light takes the command. Nothing was sent."
+    },
+    "secured_code_required": {
+      "message": "The control is secured with a visualisation password. Enter the code to send this command."
+    },
+    "secured_code_wrong": {
+      "message": "The Miniserver refused the visualisation password. Enter the correct code and try again."
+    },
+    "secured_command_invalid_code": {
+      "message": "The Miniserver rejected the visualisation password. Check the code and try again."
+    },
+    "sun_automation_unsupported": {
+      "message": "This cover has no sun automation: it is not configured as an automatic shading block in Loxone Config."
+    },
+    "takeover_blocked": {
+      "message": "The takeover did not run because the old Loxone integration is still enabled; two integrations cannot serve the same Miniserver at once. Disable the old Loxone entry, then reload this one."
+    },
+    "takeover_conflict": {
+      "message": "Another Loxone Miniserver entry already owns the unique id {unique_id}, and the takeover keeps ids unchanged, so it moved nothing. Two entries cannot share one set of taken-over entities."
+    },
+    "temperature_out_of_range": {
+      "message": "{temperature} is outside this device's range of {min_temp} to {max_temp}. Nothing was sent."
+    },
+    "timed_switch_kind_unknown": {
+      "message": "This timed switch does not publish \"{detail}\", so it is unknown whether it is a stairwell light or a comfort switch. Nothing was sent: on a comfort switch the stairwell command turns the light off."
+    },
+    "unknown_entry_version": {
+      "message": "This Miniserver entry was saved by a newer version of the integration (entry version {version}). Update the integration, or remove and add the Miniserver again."
+    },
+    "user_blocked": {
+      "message": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then enter the credentials again."
+    },
+    "user_disabled": {
+      "message": "The Miniserver user is disabled or has expired. Enable it in Loxone Config, then enter the credentials again."
+    },
+    "uuid_not_in_structure": {
+      "message": "{uuid} is not a control of the selected Miniserver, so it is not clear where the command would go. Nothing was sent."
+    },
+    "ventilation_mode_not_listed": {
+      "message": "The ventilation reports airflow mode {mode}, which is not one of its configured modes. Nothing was sent: a speed override must keep the current airflow mode."
+    },
+    "ventilation_mode_unknown": {
+      "message": "The ventilation has not reported its current airflow mode yet. Nothing was sent: a speed override must keep the current airflow mode, so try again once the mode is known."
+    },
+    "ventilation_profile_incomplete": {
+      "message": "The ventilation profile \"{profile}\" has no usable \"{detail}\" in its Loxone Config settings, so it cannot be started from Home Assistant. Nothing was sent."
+    },
+    "volume_absolute_unsupported": {
+      "message": "This zone's volume is driven by external up and down pulses, so an absolute volume would silently do nothing. Raise or lower the volume one step instead."
+    }
+  },
+  "issues": {
+    "certificate_expired": {
+      "description": "The Miniserver reports that its HTTPS certificate has expired. Encrypted connections keep working only as long as clients accept the certificate.\n\nRenew the certificate in Loxone Config.\n\nEntry: `{entry_id}`",
+      "title": "The Miniserver's HTTPS certificate is expired ({entry_id})"
+    },
+    "duplicate_uuid_across_miniservers": {
+      "description": "The control \"{control}\" (unique id {unique_id}) is already served by the entry {other_entry}, so this entry skips it: two Miniservers report the same control uuid, which happens when a Loxone project is copied to a second Miniserver. Whichever entry registered the id first serves it; this entry creates no entity and no device for it. Give the second Miniserver its own project (upload it from Loxone Config) to end this.",
+      "title": "A control of this Miniserver is already served by another entry"
+    },
+    "event_slots_exhausted": {
+      "description": "The Miniserver closed the event connection because all of its event slots are in use — it serves at most 31 visualisation clients. This integration receives no state updates until a slot frees up; it reconnects by itself.\n\nClose visualisation clients that are no longer needed.\n\nEntry: `{entry_id}`",
+      "title": "No event slot free on the Miniserver ({entry_id})"
+    },
+    "firmware_unsupported": {
+      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config, then reload this integration entry.\n\nEntry: `{entry_id}`",
+      "title": "The Miniserver firmware is too old ({entry_id})"
+    },
+    "legacy_field_device": {
+      "description": "An automation or script called a Loxone Miniserver action with the deprecated field `device`. Rename it to `{new_field}`; the old name works during the compatibility window and is removed with it. The call itself still went through.",
+      "title": "A Loxone Miniserver action used a deprecated field name"
+    },
+    "message_center_entry": {
+      "description": "The Miniserver reports an open Message Center entry of error or critical severity:\n\n`{message_uuid}`\n\nResolve it in the Message Center of Loxone Config or the Loxone app — the corresponding sensor shows the counts, and this notification disappears when the entry no longer shows as open.\n\nEntry: `{entry_id}`",
+      "title": "Message Center entry on the Miniserver ({entry_id})"
+    },
+    "miniserver_replaced": {
+      "fix_flow": {
+        "abort": {
+          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+        },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
+          "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."
+        },
+        "step": {
+          "confirm": {
+            "data": {
+              "password": "Password"
+            },
+            "data_description": {
+              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+            },
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "title": "Adopt the new Miniserver"
+          }
+        }
+      },
+      "title": "A different Miniserver answered than this entry belongs to ({entry_id})"
+    },
+    "sys_info_refused": {
+      "description": "The Miniserver refuses the read of the system information (`/jdev/sys/info`) for the app token of this entry's user — the user's rights do not cover it. The same user reading with a password gets the information: this is a rights refusal, so re-authenticating changes nothing. The health sensors built on this read stay unavailable; the integration asks again only after a reconnect.\n\nNothing else is affected: entities, actions, the Message Center, firmware facts and diagnostics keep working.\n\n1. In Loxone Config, give the user Home Assistant signs in with the rights to read the system information, or create a user that has them and re-authenticate with that user.\n2. Reload this integration entry.\n\nThe repair disappears and the sensors become available again as soon as a read succeeds.\n\nEntry: `{entry_id}`",
+      "title": "The Miniserver refuses the system-information read for this user ({entry_id})"
+    },
+    "takeover_blocked": {
+      "description": "The old Loxone integration is still enabled, so this entry did not start: two integrations cannot serve the same Miniserver, and the takeover refuses to move records while the old entry could still load them. Setup fails and is retried on every start; nothing was changed and no entity was duplicated. Disable the old Loxone entry, then reload this one; the takeover runs on the next start and continues your entities where they are.",
+      "title": "The old Loxone integration is still enabled"
+    },
+    "takeover_conflict": {
+      "description": "This entry did not take over anything: the old Loxone entities it was about to move are already registered under another Loxone Miniserver entry (unique id {unique_id}). The takeover keeps entity ids unchanged, so two entries cannot share them, and it stopped before moving a single record - nothing was changed. This is what a second Miniserver running a copy of the same project looks like. Remove or reconfigure the other entry, then reload this one; the takeover retries on the next start.",
+      "title": "Another Miniserver entry already owns a taken-over entity"
+    },
+    "takeover_finish": {
+      "fix_flow": {
+        "abort": {
+          "legacy_not_found": "The old Loxone entry does not exist any more; there is nothing left to remove.",
+          "not_available": "This repair no longer applies: the takeover was not completed, or it is already finished.",
+          "review_open": "The takeover review is still open. Read that report and let it close first: finishing now would remove the old entry over an unread review.",
+          "still_linked": "Something is still linked to the old Loxone entry, so removing it would delete that too. Review the takeover report first."
+        },
+        "step": {
+          "confirm": {
+            "description": "Nothing is linked to the old {legacy_domain} entry any more. This removes that entry - it holds no entities and no devices - and marks the takeover as finished; you can then uninstall the old Loxone integration in Settings under Devices & Services (Marketplace). Choose Submit to continue.",
+            "title": "Finish the takeover"
+          },
+          "delete_snapshot": {
+            "data": {
+              "delete_snapshot": "Delete the snapshot"
+            },
+            "data_description": {
+              "delete_snapshot": "Off (the default) keeps the snapshot as the audit trail. Turn it on to delete it now."
+            },
+            "description": "The old entry is gone with the step before, so rolling this takeover back is no longer possible: the snapshot is now only the audit trail of what was moved. Keeping it costs a little storage.",
+            "title": "Keep or delete the pre-takeover snapshot"
+          },
+          "uninstall": {
+            "description": "The takeover is finished and the old entry is gone. To uninstall the old Loxone integration, remove it in Settings under Devices & Services (Marketplace). The old integration's session token still exists on the Miniserver: this integration never copied it and cannot delete it. Loxone Config is where stored visualisation tokens are listed and removed.",
+            "title": "One thing is left for you"
+          }
+        }
+      },
+      "title": "The takeover is done: finish it by removing the old entry"
+    },
+    "takeover_review": {
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "This entry no longer exists, so there is nothing left to review."
+        },
+        "step": {
+          "takeover_review": {
+            "description": "Fix the items in the automation and script editors, then choose Submit: the list is rebuilt from your current automations and scripts, Submit accepts the \"not continued\" records and the dropped groups while the scan list is empty, and this report closes when every list on it runs empty. Items still on the scan list are decided by the scan alone: fix them and Submit again.\n\nThis entry took over your previous Loxone configuration; every moved entity kept its entity id, and its history continues unless it is listed below as having changed type or stayed behind. What still needs doing, rebuilt whenever the automations or scripts reload:\n\n{findings}\n\n- Options the takeover did not carry over (they are replaced or retired): {dropped_options}.\n- Records the new integration does not continue (they were kept, not deleted; the reason for each is listed): {not_continued}.\n- Records the takeover could not move - these are not retried automatically: they stay linked to the old Loxone entry, and removing that entry removes them while the control itself keeps being served by a fresh record of the new integration - or fresh records it had to remove so the taken-over ones could continue (what you lose is only the duplicate, never the history): {not_moved}.\n- The automatic groups the takeover dropped (it creates none: the Loxone room is the device's area; the area is named when all member devices of a group share one): {dropped_groups}.\n\nWhile this entry's legacy compatibility option is on, the old service names keep answering and the old loxone events replay; the integration never switches them off by itself: one Home Assistant minor release after this takeover a repair issue asks you to rename them, and only a later integration release removes them. Fix the lists above while that warning period still covers you. Nothing outside these lists was removed.",
+            "title": "Re-check the takeover review"
+          }
+        }
+      },
+      "title": "Review the taken-over Loxone configuration"
+    },
+    "takeover_rollback": {
+      "fix_flow": {
+        "abort": {
+          "legacy_code_missing": "The old Loxone integration is no longer installed, so a rollback would leave the moved entities with nothing to serve them. Install it again first, or remove the old entry and finish the takeover instead.",
+          "legacy_not_found": "The old Loxone entry does not exist any more. A Home Assistant backup is the only way back from there.",
+          "not_available": "This repair no longer applies: the takeover is not in a state to be rolled back.",
+          "rollback_failed": "The rollback did not complete; some records may already be back under the old entry. Choose Fix on this repair again to complete it: every step picks up where the last attempt stopped. If Home Assistant restarted during the rollback, enable this entry again, not the old one: with every record already back the rollback finishes right there, otherwise the entry returns to the taken-over state and offers this repair again. Check the Home Assistant log for the reason.",
+          "snapshot_missing": "The pre-takeover snapshot is gone, so the rollback would not know what to restore."
+        },
+        "step": {
+          "confirm": {
+            "description": "This moves {entity_count} entities and {device_count} devices back under the old Loxone entry, re-enables that entry and removes this one - unless this entry existed before the takeover (a merged takeover): it stays and continues without the moved records. An old entry you had disabled yourself comes back still disabled. Automations and scripts you pointed at loxone_miniserver since the takeover stop working; the old loxone names serve them again. Your own changes to the new entities since the takeover are lost. Choose Submit to do it, Cancel to keep everything as it is. If Home Assistant restarts while a rollback is running, this card can be gone with both entries left disabled: enable this entry again, never the old one - the rollback then finishes, or the entry returns to this taken-over state and this card stands again.",
+            "title": "Roll the takeover back"
+          }
+        }
+      },
+      "title": "The old Loxone entry is still there: you can roll the takeover back"
+    },
+    "takeover_shims_deprecated": {
+      "description": "This entry took over an old Loxone configuration, and the compatibility window of one Home Assistant release after the takeover is now past. The loxone.* service calls, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands still work — nothing stops them and they are not tied to any Home Assistant version — but a future release of the Loxone Miniserver integration will remove them. Rename every loxone.* service call to its loxone_miniserver replacement and trigger automations on the new event entities, then switch legacy compatibility off in the integration options; that also closes this message. The migration guide lists every old name and its replacement: {migration_url}.",
+      "title": "The legacy Loxone compatibility window has ended"
+    },
+    "weak_password": {
+      "fix_flow": {
+        "abort": {
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-authenticate.",
+          "reauth_started": "The re-authentication form is open — enter the new password there."
+        },
+        "step": {
+          "init": {
+            "description": "Set a better password for this user in Loxone Config first. Submitting opens the re-authentication form of entry `{entry_id}`, where you enter it.",
+            "title": "Re-authenticate with a secure password"
+          }
+        }
+      },
+      "title": "The Miniserver password is considered unsecure ({entry_id})"
+    },
+    "yaml_config_present": {
+      "description": "Your configuration.yaml still configures a ``{legacy_domain}`` platform. The Loxone Miniserver integration has no YAML mode, and the takeover cannot move YAML entities (they belong to no config entry). Remove the ``platform: {legacy_domain}`` blocks from configuration.yaml and delete the entities they leave behind once you no longer need their history.",
+      "title": "Old Loxone YAML configuration is still present"
+    }
+  },
+  "options": {
+    "abort": {
+      "not_taken_over": "Legacy compatibility options exist only for a configuration taken over from the old Loxone integration."
+    },
+    "step": {
+      "areas": {
+        "data": {
+          "create_areas": "Create missing areas"
+        },
+        "data_description": {
+          "create_areas": "Create a Home Assistant area for a Loxone room that has none. When this is off, devices only join areas that already exist."
+        },
+        "description": "Devices follow their Loxone room into the matching Home Assistant area until you move them yourself.",
+        "title": "Areas"
+      },
+      "compat": {
+        "data": {
+          "legacy_compat": "Keep the old Loxone actions and events"
+        },
+        "data_description": {
+          "legacy_compat": "Keep the old Loxone integration's interface for this Miniserver: the loxone.* actions answer as forwarding aliases, loxone_event and loxone_nfc_auth fire, and loxone_send / loxone_send_secured events are honoured. Turn it off as soon as your automations use the new entities and actions — everything compatibility-related disappears with it."
+        },
+        "description": "Keep the interface of the old Loxone integration alive for automations this entry took over: the old loxone.* actions, the loxone_event and loxone_nfc_auth events and the loxone_send / loxone_send_secured inbound commands. Events never carry NFC codes, tags or other credential states. This switch exists to buy time: one Home Assistant minor release after the takeover a repair issue asks you to rename your automations; the integration never switches it off by itself.",
+        "title": "Legacy compatibility"
+      },
+      "entities": {
+        "data": {
+          "alarm_code_format": "Code format of secured alarms",
+          "climate_auto_mode": "Operating mode for \"auto\"",
+          "fan_override_duration": "Ventilation override duration",
+          "generate_lightcontroller_subcontrols": "One light per lighting-controller circuit",
+          "generate_scenes": "Scenes for lighting moods"
+        },
+        "data_description": {
+          "alarm_code_format": "What a secured alarm asks for when you arm or disarm it: any text, or digits only.",
+          "climate_auto_mode": "Which automatic operating mode a room controller switches to when you set it to \"auto\" in Home Assistant.",
+          "fan_override_duration": "How long a ventilation speed set from Home Assistant holds before the ventilation returns to automatic, in seconds.",
+          "generate_lightcontroller_subcontrols": "Create a light for every circuit of a lighting controller, in addition to the controller itself.",
+          "generate_scenes": "Create a scene for every mood of a lighting controller."
+        },
+        "description": "Which entities the Miniserver creates, and how some of them behave. A change reloads the integration.",
+        "title": "Entities"
+      },
+      "import": {
+        "data": {
+          "rooms": "Rooms to exclude",
+          "types": "Control types to exclude"
+        },
+        "data_description": {
+          "rooms": "Controls in a ticked room get no entities; their devices are removed. Rooms are remembered by identity, so renaming a room in Loxone does not quietly import it again.",
+          "types": "Controls of a ticked type get no entities, wherever they sit."
+        },
+        "description": "The Miniserver reports {total} visualised controls; {imported} are imported. Tick the rooms or control types you do not want in Home Assistant — each entry shows how many controls and entities it holds. The next page offers the single controls; nothing is excluded by default.",
+        "title": "Selective import"
+      },
+      "import_controls": {
+        "data": {
+          "controls": "Controls to exclude"
+        },
+        "data_description": {
+          "controls": "Each control shows the entities it would create. The entities and devices of an excluded control are removed on the reload this step triggers, and come back when it is included again."
+        },
+        "description": "{offered} controls remain after the rooms and types; {left} of them are imported. Tick the single controls you do not want; saving applies both pages at once and reloads the integration.",
+        "title": "Single controls"
+      },
+      "init": {
+        "menu_options": {
+          "areas": "Areas",
+          "compat": "Legacy compatibility",
+          "entities": "Entities",
+          "import": "Controls to import"
+        },
+        "title": "Miniserver options"
+      }
+    }
+  },
+  "selector": {
+    "alarm_code_format": {
+      "options": {
+        "number": "Number",
+        "text": "Text"
+      }
+    },
+    "climate_auto_mode": {
+      "options": {
+        "0": "Automatic, heating and cooling",
+        "1": "Automatic, heating only",
+        "2": "Automatic, cooling only"
+      }
+    }
+  },
+  "services": {
+    "disable_sun_automation": {
+      "description": "Switches the Jalousie's sun automation off. The shown state follows what the Miniserver reports back. A named cover without the automatic is refused; covers the action cannot do are skipped silently when they only came with an area, a device or 'all'.",
+      "fields": {},
+      "name": "Disable sun automation"
+    },
+    "enable_sun_automation": {
+      "description": "Switches the Jalousie's sun automation on. The shown state follows what the Miniserver reports back. A named cover without the automatic is refused; covers the action cannot do are skipped silently when they only came with an area, a device or 'all'.",
+      "fields": {},
+      "name": "Enable sun automation"
+    },
+    "quick_shade": {
+      "description": "Moves the blind once to its shade position, blinds with slats only. A named cover that cannot do it is refused with an error that says why; covers that only came with an area, a device or 'all' are skipped silently.",
+      "fields": {},
+      "name": "Quick shade"
+    },
+    "send_command": {
+      "description": "Sends a raw command path to one control of the Miniserver and waits for the answer. The escape hatch for a control this integration does not model: the target must be a control of the selected Miniserver and the command is validated before it goes out. The returned code is the Miniserver's receipt for the request, not proof the command exists or had an effect — states follow only what the Miniserver reports. Administrator only.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Which Miniserver to command. Optional when the target is a device or entity of this integration; names the entry when a uuid exists on more than one Miniserver.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at entity_id.",
+          "name": "Device (deprecated field)"
+        },
+        "device_id": {
+          "description": "A Loxone Miniserver device; the command goes to the control behind it.",
+          "name": "Device"
+        },
+        "entity_id": {
+          "description": "An entity of this integration; the command goes to the control behind it.",
+          "name": "Entity"
+        },
+        "uuid": {
+          "description": "The control's uuid (or its command uuid) exactly as the structure file spells it. It must belong to the selected Miniserver; an unknown uuid is refused and nothing is sent.",
+          "name": "Control uuid"
+        },
+        "value": {
+          "description": "The command path to send, for example manualPosition/50. Path segments must be well-formed, spaces and credential material are refused, and a numeric argument must parse.",
+          "name": "Command"
+        }
+      },
+      "name": "Send command"
+    },
+    "send_secured_command": {
+      "description": "Sends a raw command path to a control the project secures with the visualisation password, and waits for the answer. This integration never logs, echoes or stores the password: it rides only the secured request and appears in no attribute or error text this integration writes. A refused password is reported as a wrong code. The returned code is a receipt, not proof of an effect. Administrator only.",
+      "fields": {
+        "code": {
+          "description": "The Miniserver's visualisation password for this control. This integration never logs, echoes or stores it. Home Assistant itself is less quiet: a call that fails validation is debug-logged with its data, and every accepted call is fired on the event bus with its data — use a !secret reference. The recorder can only leave out all action calls at once (exclude the call_service event type); automation traces keep the call either way.",
+          "name": "Visualisation password"
+        },
+        "config_entry_id": {
+          "description": "Which Miniserver to command. Optional when the target is a device or entity of this integration; names the entry when a uuid exists on more than one Miniserver.",
+          "name": "Miniserver"
+        },
+        "device": {
+          "description": "Deprecated spelling kept during the deprecation period; the legacy device field named an entity of the old integration, so an entity id is accepted here. Its use raises a repair pointing at entity_id.",
+          "name": "Device (deprecated field)"
+        },
+        "device_id": {
+          "description": "A Loxone Miniserver device; the command goes to the control behind it.",
+          "name": "Device"
+        },
+        "entity_id": {
+          "description": "An entity of this integration; the command goes to the control behind it.",
+          "name": "Entity"
+        },
+        "uuid": {
+          "description": "The control's uuid (or its command uuid) exactly as the structure file spells it. It must belong to the selected Miniserver; an unknown uuid is refused and nothing is sent.",
+          "name": "Control uuid"
+        },
+        "value": {
+          "description": "The command path to send. Path segments must be well-formed, spaces and credential material are refused, and a numeric argument must parse.",
+          "name": "Command"
+        }
+      },
+      "name": "Send secured command"
+    }
+  }
+}
