@@ -2,7 +2,7 @@
 
 Branch `wp/P.20-decouple-takeover` from `main` `2a06779` (P.19 merged). Library
 `../aioloxone` at `v0.1.0`, read only. Scope: the first half of core plan row
-P.20 (§1.3, §1.4; `~/github/wt/P.0/reports/core-plan.md`). Move code, change no
+P.20 (§1.3, §1.4; `core-plan.md` in the orchestrator's P.0 reports). Move code, change no
 behaviour.
 
 ## Result in one paragraph
@@ -230,7 +230,8 @@ docs/compatibility.md is current
 $ uv run --frozen python scripts/build_custom.py --check
 custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
 $ AIOLOXONE_EXPECTED_REF=v0.1.0 scripts/check-aioloxone-ref.sh
-OK: aioloxone resolves to /Users/alexandergeeraerts/github/wt/P.20/aioloxone at e4ecd1f02160f0cd9a4196d3648641304d01b289 == /Users/alexandergeeraerts/github/aioloxone@v0.1.0
+OK: aioloxone resolves to ../aioloxone at e4ecd1f02160f0cd9a4196d3648641304d01b289 == <aioloxone checkout>@v0.1.0
+(paths shortened to repository-relative labels in the P.20a fix round; commit and tag verbatim)
 $ uv run --frozen prek run --all-files
 prek rc=0: all 18 hooks Passed (check yaml/json/toml, broken symlinks, large files, private key,
 end of files, trailing whitespace, ruff check, ruff format, gitleaks, mypy --strict, protected files,
