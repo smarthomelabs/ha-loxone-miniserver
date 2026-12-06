@@ -20,9 +20,10 @@ rules:
       (services.py; async_setup_services is a sync @callback, pinned by
       check_setup_services_callback) and never removed. Scope: loxone_miniserver.*
       only. The takeover compatibility aliases that takeover/shims.py registers
-      under the foreign loxone domain - and removes again when the compat window
-      closes - are outside this claim and stand pending the owner's decision
-      (audit M2)."
+      under the foreign loxone domain - decided only in that module's one alias
+      home, never in entry code, and removed again when the compat window
+      closes - are outside this claim by owner decision (audit M2) and move to
+      the custom overlay at P.20."
   appropriate-polling:
     status: done
     comment: "All control state is push; the only device-bound timer is the

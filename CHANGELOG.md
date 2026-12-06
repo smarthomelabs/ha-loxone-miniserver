@@ -42,6 +42,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   diagnostic sensor for a control type this integration does not know; a
   reload happens only when a kept control's type changes or a structure
   section the platforms read moves (audit M4).
+- The taken-over compatibility aliases under the old `loxone` name now react
+  to every config-entry signal — a legacy entry added or disabled re-decides
+  them at once, not only at start and entry setup — and their whole lifecycle
+  lives in one function of `takeover/shims.py`, the seam the custom overlay
+  will take over (audit M2).
 - The health pass now runs as one coordinator (`coordinator.py`); the refusal
   of the `/jdev/sys/info` read raises one repair issue and is logged once
   instead of every pass (audit M6).

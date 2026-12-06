@@ -19,8 +19,6 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from aioloxone import LoxoneAuthError, LoxoneError, LoxoneUnsupportedError
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import Event, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -45,11 +43,13 @@ from .stale import async_remove_config_entry_device as _remove_config_entry_devi
 from .structure_cache import async_remove_structure_store
 from .takeover import issues as takeover_issues
 from .takeover import scanner as takeover_scanner
-from .takeover.shims import async_reassess_legacy_aliases, async_setup_legacy_event_bridge
+from .takeover.shims import (
+    async_note_legacy_entry,
+    async_setup_legacy_event_bridge,
+    async_setup_legacy_shims,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from aioloxone.structure import Structure
     from aioloxone.transport import ApiKeyInfo
     from homeassistant.core import HomeAssistant
@@ -80,12 +80,11 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
     """Set the domain up: the actions live here, every Miniserver is a config entry."""
     async_setup_services(hass)  # a @callback: action-setup wants it called, not awaited
-    # WP-C.6: the legacy `loxone.*` aliases, reassessed (R8 §4.1, review H1:
-    # every call both registers and removes); a foreign domain's config-entry
-    # states cannot be watched, so the re-checks are this event and our own
-    # entry setups and unloads (entry.py).
-    async_reassess_legacy_aliases(hass)
-    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started_recheck(hass))
+    # WP-C.6 / audit M2 (P.18): the whole `loxone.*` alias home — the initial
+    # reassessment, the started re-check and the config-entry-change listener —
+    # is set up once here; the only thing the entry lifecycle still forwards is
+    # the load-state moment core emits no signal for (async_note_legacy_entry).
+    async_setup_legacy_shims(hass)
     return True
 
 
@@ -152,7 +151,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         # alias re-check covers a foreign `loxone` entry that unloaded since the
         # last check, and the bridge starts the legacy events / inbound
         # listeners for a taken-over entry whose option is on.
-        async_reassess_legacy_aliases(hass)
+        async_note_legacy_entry(hass, entry.entry_id)
         await async_setup_legacy_event_bridge(hass, entry)
     except LoxoneError as err:
         if forwarded:
@@ -189,7 +188,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     # reassessment runs here too (idempotent: it keeps what another loaded
     # entry still wants). The bridge itself goes with the entry's own unload
     # callbacks (shims.py).
-    async_reassess_legacy_aliases(hass, unloading_entry_id=entry.entry_id)
+    async_note_legacy_entry(hass, entry.entry_id, unloading=True)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -240,17 +239,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     finally:
         await session.close()
         drop_auth_failure_ledger(hass, entry.entry_id)
-
-
-def _started_recheck(hass: HomeAssistant) -> Callable[[Event], None]:
-    """Return the started-listener that re-runs the alias re-check (``hass`` bound by the closure)."""
-
-    @callback
-    def recheck(_event: Event) -> None:
-        """Re-evaluate on start: register what is free, remove what a now-loaded legacy entry owns."""
-        async_reassess_legacy_aliases(hass)
-
-    return recheck
 
 
 async def async_remove_config_entry_device(

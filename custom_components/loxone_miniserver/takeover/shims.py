@@ -81,7 +81,13 @@ from custom_components.loxone_miniserver.services import (
     _translate_service_error,
     validate_command_value,
 )
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.const import __version__ as ha_version
 from homeassistant.core import (
     CALLBACK_TYPE,
@@ -425,6 +431,68 @@ def async_remove_legacy_aliases(hass: HomeAssistant) -> None:
         if current is not None and current.job.target is handler:
             hass.services.async_remove(LEGACY_DOMAIN, service)
         tracked.pop(service, None)
+
+
+# ---------------------------------------------------------------- the one alias home (audit M2, P.18)
+
+
+def async_setup_legacy_shims(hass: HomeAssistant) -> None:
+    """Set up the single home of the ``loxone.*`` aliases: they are decided here and nowhere else.
+
+    Called once from the domain's ``async_setup``, like the actions
+    (``action-setup``). From here the reassessment runs on every signal the
+    config-entry system emits — start, and any entry of any domain added,
+    removed or updated (:data:`SIGNAL_CONFIG_ENTRY_CHANGED`, which covers a
+    foreign ``loxone`` entry appearing, being disabled or having its options
+    changed, and our own takeover record or compat option being written) —
+    plus the one moment the config-entry system emits no signal for: an
+    entry's load state, forwarded by the integration through
+    :func:`async_note_legacy_entry`. Registration and removal live in
+    :func:`async_reassess_legacy_aliases` alone; the whole section is the seam
+    P.20 hands to the custom overlay, and the core build never carries it.
+    Listeners run for the life of the process: the integration is never
+    unloaded and the aliases are domain-scoped, like the actions.
+    """
+    async_reassess_legacy_aliases(hass)
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started_recheck(hass))
+    async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _entry_changed_recheck(hass))
+
+
+@callback
+def _started_recheck(hass: HomeAssistant) -> Callable[[Event], None]:
+    """Return the started-listener that re-runs the alias re-check (``hass`` bound by the closure)."""
+
+    @callback
+    def recheck(_event: Event) -> None:
+        """Re-evaluate on start: register what is free, remove what a now-loaded legacy entry owns."""
+        async_reassess_legacy_aliases(hass)
+
+    return recheck
+
+
+@callback
+def _entry_changed_recheck(hass: HomeAssistant) -> Callable[[ConfigEntryChange, ConfigEntry], None]:
+    """Return the dispatcher listener that re-runs the alias re-check on any config-entry change."""
+
+    @callback
+    def recheck(_change: ConfigEntryChange, _entry: ConfigEntry) -> None:
+        async_reassess_legacy_aliases(hass)
+
+    return recheck
+
+
+@callback
+def async_note_legacy_entry(hass: HomeAssistant, entry_id: str, *, unloading: bool = False) -> None:
+    """Forward the one moment core emits no signal for: this entry's load state changed.
+
+    The integration's entry setup and unload call this (the two moments the
+    compat window can open or close without any ``ConfigEntryChange``); it
+    only ever reaches :func:`async_reassess_legacy_aliases`, which still owns
+    the whole decision. ``unloading`` names the entry that is leaving: during
+    the unload hook it still stands LOADED in the list, and the last
+    taken-over entry leaving the install takes the aliases with it (review L5).
+    """
+    async_reassess_legacy_aliases(hass, unloading_entry_id=entry_id if unloading else None)
 
 
 # ------------------------------------------------------------------- the legacy event bridge
