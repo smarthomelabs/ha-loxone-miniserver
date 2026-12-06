@@ -624,14 +624,39 @@ relative to the integration directory, so HACS's `extractall` layout works;
 deterministic; `--check-version` ties the tag to the manifest version),
 covered by `tests/test_release_zip.py`.
 
-Version bumps follow the same layout (WP-P.19b): `version` changes only in
-`custom/overlay/manifest.json` and the exact `aioloxone==x.y.z` pin only in
-`integration/loxone_miniserver/manifest.json`; nothing under
-`custom_components/` is ever hand-edited. Before tagging, regenerate with
-`uv run --frozen python scripts/build_custom.py` and commit the result in
-the same release commit: the release gate compares the tag with the
-generated `custom_components/loxone_miniserver/manifest.json`, so a bump
-that was not regenerated fails the gate as `stale: manifest.json`.
+### Releasing the integration: what the vendored release skill leaves out
+
+`.agents/skills/release/` is vendored byte-identical from aioloxone (a meta
+test compares it with the library checkout CI pins), so the layout-specific
+release steps live here and the skill's generic "the integration package's
+`manifest.json`" means the files below (WP-P.19c).
+
+1. **Bump.** `version` changes only in `custom/overlay/manifest.json`; the
+   exact `aioloxone==x.y.z` pin only in
+   `integration/loxone_miniserver/manifest.json` `requirements` (and the
+   same pin in `pyproject.toml` / `uv.lock`). Nothing under
+   `custom_components/` is ever hand-edited.
+2. **Regenerate.** `uv run --frozen python scripts/build_custom.py`, and
+   commit the regenerated tree in the same `release: <version>` commit.
+3. **Check before handing over.** `uv run --frozen python
+   scripts/build_custom.py --check` exits 0, and
+   `custom_components/loxone_miniserver/manifest.json` `version` equals the
+   planned tag.
+
+Two checks guard a release, and they fail differently:
+
+- `scripts/build_custom.py --check` compares `custom_components/` with what
+  the two sources generate. A bump in either source that was not
+  regenerated, or a hand edit of the generated manifest, fails it as
+  `stale: manifest.json`. It runs in prek and in `tests/test_custom_build.py`
+  today; the release workflow runs it before building the zip only once the
+  owner patch `P.19-custom-build-gate.patch` lands.
+- `scripts/build_release_zip.py --check-version <tag>` is the one check the
+  release workflow runs today. It compares the tag with the **generated**
+  manifest only, failing as `--check-version: tag <tag> does not equal the
+  manifest version <version>`. A source-only bump fails it (the generated
+  manifest still has the old version); a hand edit of the generated manifest
+  passes it, which is why the release workflow needs the first check too.
 
 ### hassfest locally
 
