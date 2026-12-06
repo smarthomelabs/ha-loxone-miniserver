@@ -22,21 +22,22 @@ import probatio
 from homeassistant.helpers.selector import BooleanSelector
 
 from ._core.options_flow import OPTION_DEFAULTS
-from ._core.options_flow import OPTION_STEPS as CORE_OPTION_STEPS
 from ._core.options_flow import LoxoneOptionsFlow as CoreLoxoneOptionsFlow
 from .compat.takeover import CONF_LEGACY_COMPAT, TAKEOVER_DATA_KEY
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
 
-__all__ = ["OPTION_DEFAULTS", "OPTION_STEPS", "OPTION_STEP_COMPAT", "LoxoneOptionsFlow"]
+__all__ = ["EXTRA_OPTION_STEPS", "OPTION_DEFAULTS", "OPTION_STEP_COMPAT", "LoxoneOptionsFlow"]
 
 #: The WP-C.6 step: the legacy-compatibility switch, unavailable for fresh
 #: entries, so it is hidden from their menu and aborts if reached anyway.
 OPTION_STEP_COMPAT: Final = "compat"
 
-#: The custom build's options steps, in menu order: the core steps, then ``compat``.
-OPTION_STEPS: list[str] = [*CORE_OPTION_STEPS, OPTION_STEP_COMPAT]
+#: The steps the custom build adds after the core ones (the core list is
+#: ``_core.options_flow.OPTION_STEPS``); :data:`OPTION_STEP_COMPAT` names the one
+#: a fresh entry never sees.
+EXTRA_OPTION_STEPS: list[str] = ["compat"]
 
 
 class LoxoneOptionsFlow(CoreLoxoneOptionsFlow):
@@ -66,7 +67,8 @@ class LoxoneOptionsFlow(CoreLoxoneOptionsFlow):
 
     @override
     def _visible_steps(self) -> list[str]:
-        """Return the menu steps for this entry: every one but ``compat`` on a fresh entry."""
+        """Return the menu steps for this entry: the core steps, then ``compat`` unless the entry is fresh."""
+        steps = [*super()._visible_steps(), *EXTRA_OPTION_STEPS]
         if self._is_taken_over():
-            return list(OPTION_STEPS)
-        return [step for step in OPTION_STEPS if step != OPTION_STEP_COMPAT]
+            return steps
+        return [step for step in steps if step != OPTION_STEP_COMPAT]
