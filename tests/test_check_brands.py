@@ -8,9 +8,8 @@ and the expected ``PROBLEM:`` reason text, plus a passing run on the staged
 folder of record and on a generated four-file folder (which also pins the
 approved 743x192 -> 1485x384 rounding tolerance).
 
-Non-vacuity is recorded in ``docs/rework/reports/WP-P.24b``:
-``docs/rework/reports/WP-P.24.md`` (the edge-connected-transparency defect
-reintroduction and its catch are documented there).
+Non-vacuity (the edge-connected-transparency defect reintroduction and its
+catch) is recorded in the P.24b section of ``docs/rework/reports/WP-P.24.md``.
 """
 
 from __future__ import annotations
