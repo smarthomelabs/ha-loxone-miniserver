@@ -18,7 +18,7 @@ Conditions (R8 §2.5, the card):
   placeholder (review 5), because removing an entry deletes everything still
   linked to it [D core, ``config_entries.py`` ``_async_clean_up``,
   2026.11.0 ``:2421-2437``] — **and** the takeover review is closed
-  (:func:`.stale.takeover_review_open` false, owner decision Q2: finishing
+  (:func:`.gate.takeover_review_open` false, owner decision Q2: finishing
   removes the rollback anchor, so an owner who has not read the review list
   is not offered the way to throw it away; closing the review re-runs this
   refresh and offers the card).
