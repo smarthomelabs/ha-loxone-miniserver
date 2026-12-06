@@ -30,9 +30,6 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
   Assistant component and built no entities, so controls of those kinds simply
   follow the unsupported-control rules, as the docs already said (audit M9).
-- The user step's LoxLIVE prefill is live: the form is now filled from a real
-  LoxLIVE broadcast answer when a Miniserver answers within two seconds
-  (`aioloxone.discovery`, shipped since 0.1.0) instead of always opening empty.
 - A Miniserver registered in Home Assistant is now followed to a new address even
   when its MAC sits outside the advertised `504F94*` prefix: the manifest also
   accepts `registered_devices` advertisements, and the hub device registers the

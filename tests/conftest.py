@@ -41,7 +41,7 @@ import json
 from contextlib import AsyncExitStack, ExitStack
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Protocol
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 from aioloxone import ConnectionState
@@ -172,20 +172,6 @@ def forward_importable_platforms() -> Iterator[list[Platform]]:
     platforms = [platform for platform in PLATFORMS if platform not in UNIMPORTABLE_PLATFORMS]
     with patch("custom_components.loxone_miniserver.entry.PLATFORMS", platforms):
         yield platforms
-
-
-@pytest.fixture(autouse=True)
-def no_loxlive_broadcast() -> Iterator[AsyncMock]:
-    """Answer every user-step LoxLIVE discovery with nothing, without touching the network (audit M9).
-
-    Since M9 ``loxlive.async_discover`` runs the library's real probe; flows
-    open the user form with no input in many tests, and each would otherwise
-    broadcast a UDP packet and wait the timeout out. Tests that want an answer
-    patch this fixture's mock (or the seam itself) — a fixture-level patch is
-    the outer one, so a test's own ``patch`` wins inside its ``with``.
-    """
-    with patch("custom_components.loxone_miniserver.loxlive.discover", AsyncMock(return_value=None)) as probe:
-        yield probe
 
 
 @pytest.fixture(autouse=True)

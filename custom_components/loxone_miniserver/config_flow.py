@@ -20,8 +20,10 @@ Extension points: :class:`~.takeover.flow.TakeoverFlowMixin` (WP-C.2) turns
 the user step into a menu; :meth:`LoxoneConfigFlow._async_reconfigure_serial_changed`
 a different serial on reconfigure aborts (D-3; the replacement is the
 :minmod:`.replaced` repair); options live in
-:mod:`.options_flow`, subentries in :mod:`.subentry_flow`; the LoxLIVE prefill
-goes through :mod:`.loxlive`.
+:mod:`.options_flow`, subentries in :mod:`.subentry_flow`. The user form
+opens empty: a LoxLIVE broadcast prefill waits until the library's probe runs
+on the event loop (``create_datagram_endpoint``) instead of a worker thread
+(audit P.2 M-4, plan row P.12).
 """
 
 from __future__ import annotations
@@ -68,7 +70,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from . import loxlive, subentry_flow
+from . import subentry_flow
 from .const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -204,7 +206,7 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
                 return self._create_entry(data, validated)
             defaults = user_input
         else:
-            defaults = await _async_loxlive_defaults()
+            defaults = {}
         schema = probatio.Schema({**_connection_schema(defaults), **_credentials_schema(defaults)})
         return self.async_show_form(
             step_id=step_id, data_schema=schema, errors=errors, description_placeholders=_placeholders()
@@ -417,14 +419,6 @@ class LoxoneConfigFlow(TakeoverFlowMixin, ConfigFlow, domain=DOMAIN):
     def _create_entry(self, data: Mapping[str, Any], validated: ValidatedMiniserver) -> ConfigFlowResult:
         """Create the entry: the Miniserver's own name as the title, the earned token with the data."""
         return self.async_create_entry(title=validated.name or str(data[CONF_HOST]), data={**data, **validated.token})
-
-
-async def _async_loxlive_defaults() -> dict[str, Any]:
-    """Prefill host and port from a LoxLIVE answer, when one arrives (the :mod:`.loxlive` seam)."""
-    found = await loxlive.async_discover(loxlive.DISCOVERY_TIMEOUT)
-    if found is None:
-        return {}
-    return {CONF_HOST: found.ip, CONF_PORT: found.port}
 
 
 def _connection_schema(defaults: Mapping[str, Any]) -> dict[Any, Any]:
