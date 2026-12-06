@@ -22,7 +22,7 @@
       "message": "Der Miniserver-Benutzer ist deaktiviert oder abgelaufen. Aktiviere ihn in Loxone Config und gib die Anmeldedaten erneut ein."
     },
     "miniserver_replaced": {
-      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+      "message": "Unter der Adresse dieses Eintrags hat ein anderer Miniserver geantwortet. Verwende die Reparatur für einen ausgetauschten Miniserver, die dieser Eintrag anbietet, um ihn auf das neue Gerät umzustellen."
     }
   }
 }

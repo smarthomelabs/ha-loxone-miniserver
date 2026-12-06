@@ -36,29 +36,29 @@
       }
     },
     "miniserver_replaced": {
-      "title": "A different Miniserver answered than this entry belongs to ({entry_id})",
+      "title": "Odpověděl jiný Miniserver než ten, ke kterému patří tato položka ({entry_id})",
       "fix_flow": {
         "abort": {
-          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
-          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+          "already_configured": "Sériové číslo {new_serial} patří jiné nastavené položce. Nejdříve tuto položku odeberte nebo ji přenastavte; zde se nic nezměnilo.",
+          "entry_not_found": "Tato položka již neexistuje, není tedy co převést."
         },
         "step": {
           "confirm": {
-            "title": "Adopt the new Miniserver",
-            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "title": "Převzít nový Miniserver",
+            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Zadejte heslo uživatele {username} na tomto zařízení: Home Assistant jej ověří dříve, než se cokoli změní, a poté přenese identitu položky na nové sériové číslo — ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
             "data": {
-              "password": "Password"
+              "password": "Heslo"
             },
             "data_description": {
-              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+              "password": "Nejprve se ověří: nic se nezmění, dokud jej Miniserver nepřijme."
             }
           }
         },
         "error": {
-          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "cannot_connect": "Na adrese položky není dosažitelný žádný Miniserver. Zkontrolujte zařízení a adresu; nic se nezměnilo.",
           "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Configu.",
-          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
-          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "invalid_auth": "Nový Miniserver toto uživatelské jméno a heslo odmítl; nic se nezměnilo.",
+          "unknown": "Neočekávaná chyba. Podrobnosti najdete v protokolu Home Assistantu.",
           "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
           "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
         }

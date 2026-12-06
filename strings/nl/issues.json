@@ -36,29 +36,29 @@
       }
     },
     "miniserver_replaced": {
-      "title": "A different Miniserver answered than this entry belongs to ({entry_id})",
+      "title": "Er antwoordde een andere Miniserver dan die van dit item ({entry_id})",
       "fix_flow": {
         "abort": {
-          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
-          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+          "already_configured": "Serienummer {new_serial} hoort bij een ander geconfigureerd item. Verwijder dat item eerst of configureer het opnieuw; hier is niets gewijzigd.",
+          "entry_not_found": "Dit item bestaat niet meer, er valt dus niets over te zetten."
         },
         "step": {
           "confirm": {
-            "title": "Adopt the new Miniserver",
-            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "title": "Nieuwe Miniserver overnemen",
+            "description": "De Miniserver die op het adres van dit item antwoordt, meldt serienummer {new_serial} in plaats van {old_serial}. Voer het wachtwoord van gebruiker {username} op dat apparaat in: Home Assistant controleert het voordat er iets verandert en zet daarna de identiteit van het item over naar het nieuwe serienummer — entiteit-ids, geschiedenis, ruimtes en waardekoppelingen blijven behouden.",
             "data": {
-              "password": "Password"
+              "password": "Wachtwoord"
             },
             "data_description": {
-              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+              "password": "Wordt eerst gecontroleerd: er verandert niets tenzij de Miniserver het accepteert."
             }
           }
         },
         "error": {
-          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "cannot_connect": "Op het adres van het item is geen Miniserver bereikbaar. Controleer het apparaat en het adres; er is niets gewijzigd.",
           "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk hem bij met Loxone Config.",
-          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
-          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "invalid_auth": "De nieuwe Miniserver weigerde die gebruikersnaam en dat wachtwoord; er is niets gewijzigd.",
+          "unknown": "Onverwachte fout. Het Home Assistant-logboek bevat de details.",
           "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",
           "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en probeer het opnieuw."
         }

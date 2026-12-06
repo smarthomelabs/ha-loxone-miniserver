@@ -74,6 +74,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The *Miniserver replaced* repair card, its form and errors, the matching
+  setup error and the "a different Miniserver answered" abort of the
+  reconfigure step are now in Dutch, German and Czech instead of English; the
+  reconfigure description in those languages points to the repair the entry
+  offers.
+
 - The *Miniserver replaced* repair form now shows a readable text for every
   error it can raise (a blocked or disabled user and too old firmware
   included), and its "already configured" message names the serial; the

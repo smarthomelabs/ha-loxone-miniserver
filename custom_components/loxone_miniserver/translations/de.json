@@ -39,7 +39,7 @@
       "not_loxone_miniserver": "Das gefundene Loxone-Gerät ist kein Miniserver.",
       "smartmacherei_not_supported": "Diese Loxone-Konfiguration stammt aus der smartmacherei-Distribution, deren Entitäten nach Hardware statt nach Steuerung gruppiert sind. Eine Übernahme wird noch nicht unterstützt. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; eine Übernahme für diese Distribution kann in einer späteren Version kommen.",
       "takeover_merged": "Die Übernahme wurde auf dem Loxone-Miniserver-Eintrag vermerkt, dem dieser Miniserver bereits gehört, und Home Assistant wurde gebeten, diesen Eintrag neu zu laden; die alte Konfiguration wurde deaktiviert, nicht entfernt. Es wurde kein zweiter Eintrag angelegt.",
-      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device.",
+      "unique_id_mismatch": "Unter dieser Adresse hat ein anderer Miniserver geantwortet: nicht der, zu dem dieser Eintrag gehört. Korrigiere die Adresse, wenn der alte Miniserver noch in Betrieb ist. Hast du die Hardware ausgetauscht, behalte diesen Eintrag: Er bietet eine Reparatur für einen ausgetauschten Miniserver an, die ihn auf das neue Gerät umstellt.",
       "unknown_variant_not_supported": "Diese Loxone-Konfiguration wurde von einer Version oder Distribution geschrieben, die diese Übernahme nicht kennt. Es wurde nichts übernommen und nichts geändert. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; Unterstützung für diese Form kann in einer späteren Version kommen."
     },
     "error": {
@@ -90,7 +90,7 @@
           "ssl": "Verbindung über HTTPS und einen verschlüsselten WebSocket. Nur Miniserver Gen 2 und Compact bieten das; der Miniserver Gen 1 spricht einfaches HTTP und verschlüsselt nur die Anmeldung selbst.",
           "verify_ssl": "Das HTTPS-Zertifikat des Miniservers prüfen. Schalte dies nur aus, wenn der Miniserver ein Zertifikat verwendet, dem deine Home-Assistant-Instanz nicht vertraut."
         },
-        "description": "Adresse oder Verschlüsselung der Verbindung ändern. Der Miniserver unter der neuen Adresse muss derselbe sein. Antwortet ein anderer Miniserver, bricht der Vorgang ab und nichts ändert sich. Einen ausgetauschten Miniserver übernimmst du stattdessen über seine Reparaturkarte.",
+        "description": "Ändere die Adresse oder die Verschlüsselung der Verbindung. Der Miniserver unter der neuen Adresse muss derselbe sein: Antwortet ein anderer Miniserver, bricht der Vorgang ab und nichts ändert sich. Einen ausgetauschten Miniserver übernimmst du stattdessen über die Reparatur, die dieser Eintrag dafür anbietet.",
         "title": "Miniserver-Verbindung ändern"
       },
       "setup": {
@@ -935,7 +935,7 @@
       "message": "Der Raumcontroller hat noch nicht gemeldet, welche seiner Temperaturen aktiv ist, daher ist unklar, welche geändert werden soll. Es wurde nichts gesendet."
     },
     "miniserver_replaced": {
-      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+      "message": "Unter der Adresse dieses Eintrags hat ein anderer Miniserver geantwortet. Verwende die Reparatur für einen ausgetauschten Miniserver, die dieser Eintrag anbietet, um ihn auf das neue Gerät umzustellen."
     },
     "mode_not_supported": {
       "message": "Dieses Gerät kann nicht auf „{mode}“ gesetzt werden. Es wurde nichts gesendet."
@@ -1035,31 +1035,31 @@
     "miniserver_replaced": {
       "fix_flow": {
         "abort": {
-          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
-          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+          "already_configured": "Die Seriennummer {new_serial} gehört zu einem anderen konfigurierten Eintrag. Entferne diesen Eintrag zuerst oder konfiguriere ihn neu; hier wurde nichts geändert.",
+          "entry_not_found": "Dieser Eintrag existiert nicht mehr, es gibt also nichts umzustellen."
         },
         "error": {
-          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "cannot_connect": "Unter der Adresse des Eintrags war kein Miniserver erreichbar. Prüfe das Gerät und die Adresse; es wurde nichts geändert.",
           "firmware_unsupported": "Der Miniserver läuft mit einer älteren Firmware als {minimum_firmware}, die diese Integration nicht unterstützt. Aktualisiere sie zuerst mit Loxone Config.",
-          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
-          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "invalid_auth": "Der neue Miniserver hat diesen Benutzernamen und dieses Passwort abgelehnt; es wurde nichts geändert.",
+          "unknown": "Unerwarteter Fehler. Das Home-Assistant-Log enthält die Details.",
           "user_blocked": "Der Miniserver hat diesen Benutzer nach fehlgeschlagenen Anmeldungen vorübergehend gesperrt. Warte, bis die Sperre abläuft, und versuche es erneut.",
           "user_disabled": "Dieser Miniserver-Benutzer ist deaktiviert oder abgelaufen. Aktiviere ihn in Loxone Config und versuche es erneut."
         },
         "step": {
           "confirm": {
             "data": {
-              "password": "Password"
+              "password": "Passwort"
             },
             "data_description": {
-              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+              "password": "Wird zuerst geprüft: Nichts ändert sich, solange der Miniserver es nicht akzeptiert."
             },
-            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
-            "title": "Adopt the new Miniserver"
+            "description": "Der Miniserver, der unter der Adresse dieses Eintrags antwortet, meldet die Seriennummer {new_serial} statt {old_serial}. Gib das Passwort des Benutzers {username} auf diesem Gerät ein: Home Assistant prüft es, bevor sich etwas ändert, und überträgt dann die Identität des Eintrags auf die neue Seriennummer — Entitäts-IDs, Verlauf, Bereiche und Werteverknüpfungen bleiben erhalten.",
+            "title": "Neuen Miniserver übernehmen"
           }
         }
       },
-      "title": "A different Miniserver answered than this entry belongs to ({entry_id})"
+      "title": "Ein anderer Miniserver hat geantwortet als der, zu dem dieser Eintrag gehört ({entry_id})"
     },
     "sys_info_refused": {
       "description": "Der Miniserver verweigert die Abfrage der Systeminformationen (`/jdev/sys/info`) für das App-Token des Benutzers dieses Eintrags — die Rechte dieses Benutzers decken das nicht ab. Derselbe Benutzer liest sie mit Passwort: Das ist eine Rechte-Ablehnung, eine erneute Anmeldung ändert nichts. Die Gesundheitssensoren auf Basis dieser Abfrage bleiben nicht verfügbar; die Integration fragt erst nach einer neuen Verbindung wieder nach.\n\nAlles andere funktioniert weiter: Entitäten, Aktionen, das Message Center, Firmware-Informationen und Diagnosen.\n\n1. Gib in Loxone Config dem Benutzer, mit dem sich Home Assistant anmeldet, das Recht, die Systeminformationen zu lesen, oder lege einen Benutzer mit diesem Recht an und melde dich damit neu an.\n2. Lade diesen Integrations-Eintrag neu.\n\nDie Meldung verschwindet und die Sensoren sind wieder verfügbar, sobald eine Abfrage gelingt.\n\nEintrag: `{entry_id}`",
