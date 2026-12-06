@@ -304,7 +304,9 @@ class LoxoneHealthCoordinator(DataUpdateCoordinator[HealthState]):
                 # fails too. Returning would let the base flip the state back
                 # and log "data recovered" at info while nothing recovered;
                 # raised on an already failed state, the base logs nothing.
-                raise standing
+                # A fresh exception per pass: re-raising the stored object
+                # would prepend this pass's frames to its traceback forever.
+                raise UpdateFailed(str(standing))
         return self.state
 
     def _refuse_sys_info(self, err: LoxoneCommandRejected) -> None:

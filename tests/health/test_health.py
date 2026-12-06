@@ -24,6 +24,7 @@ from homeassistant.const import STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 from tests.conftest import FAKE_SERIAL
@@ -296,6 +297,30 @@ async def test_a_broken_reply_is_recorded_as_an_error_row(
 # ---------------------------------------------------------------- refusal (WP-H.1, LC-L.1-1)
 
 
+def _traceback_depth(err: BaseException | None) -> int:
+    assert err is not None
+    depth, tb = 0, err.__traceback__
+    while tb is not None:
+        depth, tb = depth + 1, tb.tb_next
+    return depth
+
+
+async def _assert_each_pass_fails_fresh(hass: HomeAssistant, coordinator: DataUpdateCoordinator[object]) -> None:
+    """Every later pass of a standing refusal raises a fresh exception.
+
+    A stored exception re-raised would grow its traceback by one pass's frames
+    each time, without bound (P.2b re-review M-5).
+    """
+    first = coordinator.last_exception
+    depths = [_traceback_depth(first)]
+    for minutes in (31, 46, 61):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes, seconds=30))
+        await hass.async_block_till_done()
+        depths.append(_traceback_depth(coordinator.last_exception))
+    assert coordinator.last_exception is not first
+    assert len(set(depths)) == 1, depths
+
+
 async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
@@ -363,6 +388,8 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     assert not [r for r in caplog.records if "recovered" in r.getMessage()]
     assert not [r for r in caplog.records if "Error fetching" in r.getMessage()]
     assert len([r for r in caplog.records if "Finished fetching" in r.getMessage()]) > passes  # a pass ran
+
+    await _assert_each_pass_fails_fresh(hass, health_coordinator)
 
     loxone_harness.fake.set_read_refusal(None)
     loxone_harness.inject(Fault.CLOSE_CODE, code=1011)  # the reconnect re-reads
