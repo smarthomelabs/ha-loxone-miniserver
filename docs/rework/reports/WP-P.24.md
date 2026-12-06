@@ -412,10 +412,14 @@ tests run, the checker restored with `git checkout --`:
   path: `test_unreadable_file_is_reported_not_crashing` failed with
   `assert 'PROBLEM: unreadable image' in ''` (empty stdout — the CLI died
   before printing anything). `1 failed, 5 warnings in 0.27s`.
-- Mutant B — `_chunk_problems` neutered to `return []`: all four new
-  integrity tests failed on `returncode == 0` (the CLI accepted a flipped
-  IEND CRC, a truncated file, a missing `IEND` and bytes after `IEND`).
-  `4 failed, 5 warnings in 0.56s`.
+- Mutant B — `_chunk_problems` neutered to `return []`: the flipped-IEND-CRC,
+  truncated-file and bytes-after-IEND tests failed on `returncode == 0` —
+  three false passes, the CLI printed `Brands check passed for 4 files`.
+  The missing-IEND test also failed, but not on `returncode`: without the
+  chunk walk Pillow still rejects an IEND-less file, so the CLI exited 1
+  with the generic `PROBLEM: invalid PNG data: truncated PNG file` and the
+  test failed on its expected-diagnostic assertion (re-checked at
+  `1e1b354`). `4 failed, 5 warnings in 0.56s`.
 - Restored: `27 passed, 5 warnings in 3.54s`.
 
 ## Environment notes
@@ -434,6 +438,84 @@ The full `uv run --frozen pytest` suite — this round changes only the gate
 script, its tests and this report; the branch's full-suite run is the one
 recorded in P.24b. `tests/meta` and the other brand tests run inside the prek
 fast subset above.
+
+## Questions
+
+None — every review item was actionable as written.
+
+# P.24d — fix round for the P.24c review
+
+## Item → commit
+
+| Review item | Fix | Commit |
+| --- | --- | --- |
+| Blocker 1 — an `IEND` with a one-byte payload and a matching CRC passed (`scripts/check_brands.py:252`) | `_chunk_problems` now reports a nonzero `IEND` length: `invalid PNG data: IEND chunk has a <n>-byte payload (it must be empty)`; covered by `test_iend_with_payload_fails`, whose malformed chunk carries a valid CRC | `1e1b354` |
+| Minor 2 — a mode-000 `logo.png` also marked the valid `logo@2x.png` unreadable, naming the base logo, and the summary counted two failures | the `logo@2x.png` ratio check catches the base logo's `OSError` and records the note `logo.png unreadable, @2x ratio not checked`; only `logo.png`'s own report fails and the summary counts one failure; covered by `test_unreadable_logo_does_not_mark_2x_unreadable` (skipped for root, like the existing mode-000 test) | `1e1b354` |
+| NIT 3 — the P.24c section attributed all four mutant-B failures to exit 0 | the Mutant B bullet above now records the three false passes and the missing-IEND diagnostic-assertion failure separately | this section |
+
+## Check output (command of record)
+
+`uv run --frozen pytest -q -p no:cacheprovider tests/test_check_brands.py`:
+
+```
+29 passed, 5 warnings in 5.32s
+```
+
+(27 tests before this round; the two new ones are
+`test_iend_with_payload_fails` and
+`test_unreadable_logo_does_not_mark_2x_unreadable`.)
+
+The staged folder of record still passes:
+
+```
+icon.png: OK 256x256 7329 bytes
+icon@2x.png: OK 512x512 15801 bytes
+logo.png: OK 743x192 23990 bytes
+logo@2x.png: OK 1485x384 50730 bytes
+    @2x sits 1x0 px off exact double 1486x384 (rasteriser rounding, within tolerance)
+Brands check passed for 4 files in docs/core/brands/core_integrations/loxone_miniserver.
+```
+
+## Non-vacuity (AGENTS.md rule 5)
+
+Via `.agents/skills/ha-testing/scripts/prove_nonvacuous.sh` against the
+committed fix (`1e1b354`), invoked with `UV_FROZEN=1` so the script's plain
+`uv run pytest` stays frozen (environment note below):
+
+- `test_iend_with_payload_fails`, defect = the IEND-length check removed:
+  `Non-vacuous: tests/test_check_brands.py::test_iend_with_payload_fails
+  fails with p24d-defect-iend.patch applied (1 failed, 5 warnings in
+  0.36s), passes without it (1 passed, 5 warnings in 0.21s).` Under the
+  mutant the CLI printed `Brands check passed for 4 files` and the test
+  failed on `assert 0 == 1`.
+- `test_unreadable_logo_does_not_mark_2x_unreadable`, defect = the ratio
+  check's `try/except OSError` removed: `Non-vacuous:
+  tests/test_check_brands.py::test_unreadable_logo_does_not_mark_2x_unreadable
+  fails with p24d-defect-logo2x.patch applied (1 failed, 5 warnings in
+  0.28s), passes without it (1 passed, 5 warnings in 0.20s).` Under the
+  mutant `logo@2x.png` read `FAIL` with `PROBLEM: unreadable image`
+  naming `logo.png`, so the test failed on
+  `assert "logo@2x.png: OK" in result.stdout`.
+
+Both mutant runs and the restored checker left `git status` clean.
+
+## Environment notes
+
+- As in P.24c, the commit hooks' hardcoded `prek` path does not exist in
+  this worktree; the commit ran with this worktree's `.venv/bin` prepended
+  to `PATH`. No hook skipped or bypassed, `--no-verify` never used.
+- A first commit attempt was stopped at the 300 s shell timeout mid
+  `pytest-fast`; the staged index was intact and the rerun (as a background
+  process) committed cleanly with exit 0.
+- `prove_nonvacuous.sh` invokes plain `uv run pytest`; it was run with
+  `UV_FROZEN=1` and `git status` confirmed `uv.lock` untouched afterwards.
+
+## Not run
+
+The full `uv run --frozen pytest` suite — this round changes only the gate
+script, its tests and this report; the full-suite and coverage record is
+the P.24b one. `uv run --frozen prek run --all-files` runs before the docs
+commit of this round.
 
 ## Questions
 
