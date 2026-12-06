@@ -78,8 +78,6 @@ ALLOWED_COUPLING: Final = frozenset(
         ("__init__.py", "compat.takeover.shims:async_setup_legacy_shims"),
         # legacy static attributes for legacy_compat entries (D-4): the overlay entity.py
         ("entity.py", "compat.legacy_attributes:legacy_attributes_wanted"),
-        # TAKEOVER_DATA_KEY for the compat step: the overlay options_flow.py
-        ("options_flow.py", "compat.takeover:TAKEOVER_DATA_KEY"),
         # registers the takeover repair flows' issue prefix: the overlay registers it itself
         ("repairs.py", "compat.takeover.repairs"),
         # LegacyEventBridge type of a runtime field (TYPE_CHECKING only)

@@ -21,10 +21,9 @@ from dataclasses import dataclass, fields
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from custom_components.loxone_miniserver.compat.takeover import TAKEOVER_DATA_KEY
+from custom_components.loxone_miniserver.compat.takeover import CONF_LEGACY_COMPAT, TAKEOVER_DATA_KEY
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
-    CONF_LEGACY_COMPAT,
     CONF_PASSWORD,
     CONF_PORT,
     CONF_USERNAME,

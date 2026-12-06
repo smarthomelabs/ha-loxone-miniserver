@@ -19,6 +19,7 @@ from unittest.mock import patch
 import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
 from custom_components.loxone_miniserver.compat.takeover import (
+    CONF_LEGACY_COMPAT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
@@ -42,7 +43,7 @@ from custom_components.loxone_miniserver.compat.takeover.store import (
     async_load_snapshot,
     snapshot_key,
 )
-from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT, DOMAIN
+from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, DOMAIN
 from custom_components.loxone_miniserver.devices import area_store_key
 from custom_components.loxone_miniserver.health import HEALTH_KEYS, health_state, health_unique_id
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID

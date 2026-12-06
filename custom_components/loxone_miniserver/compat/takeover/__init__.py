@@ -16,6 +16,10 @@ from typing import Final
 #: (R8 §2.3): ``{legacy_entry_id, variant, phase}``. C.2 writes it with
 #: :data:`TAKEOVER_PHASE_PENDING`; C.3 advances ``phase`` at adoption.
 TAKEOVER_DATA_KEY: Final = "takeover"
+#: The option of a taken-over entry that keeps the legacy events, the ``loxone.*``
+#: aliases and the five static state attributes (WP-C.6, D11: default on). Moved
+#: here from the core-bound ``const.py`` in WP-P.20; the stored key is unchanged.
+CONF_LEGACY_COMPAT: Final = "legacy_compat"
 #: The stored id of the legacy entry this entry was taken over from.
 TAKEOVER_KEY_LEGACY_ENTRY_ID: Final = "legacy_entry_id"
 #: The :class:`~.legacy.Variant` value that wrote the legacy entry.

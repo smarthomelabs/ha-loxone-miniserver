@@ -11,8 +11,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from custom_components.loxone_miniserver.compat.takeover import CONF_LEGACY_COMPAT
 from custom_components.loxone_miniserver.compat.takeover.shims import async_remove_legacy_aliases
-from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT
+from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS
 from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState, UnknownEntry
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, Platform

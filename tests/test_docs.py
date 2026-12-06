@@ -141,7 +141,8 @@ def _form_option_keys() -> frozenset[str]:
 
 def _realised_option_keys() -> frozenset[str]:
     """Every option key the options flow can store on main (defaults, step-only and form keys)."""
-    from custom_components.loxone_miniserver.const import CONF_EXCLUDED, CONF_LEGACY_COMPAT
+    from custom_components.loxone_miniserver.compat.takeover import CONF_LEGACY_COMPAT
+    from custom_components.loxone_miniserver.const import CONF_EXCLUDED
     from custom_components.loxone_miniserver.options_flow import OPTION_DEFAULTS
 
     return frozenset(OPTION_DEFAULTS) | {CONF_EXCLUDED, CONF_LEGACY_COMPAT} | _form_option_keys()

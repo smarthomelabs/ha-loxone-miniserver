@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from aioloxone.controls.security import nfc_timestamp
 from custom_components.loxone_miniserver.compat.takeover import (
+    CONF_LEGACY_COMPAT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_HA_VERSION,
@@ -35,7 +36,7 @@ from custom_components.loxone_miniserver.compat.takeover.shims import (
     _value_streams,
     async_remove_legacy_event_bridge,
 )
-from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT, DOMAIN
+from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant import const as ha_const
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant

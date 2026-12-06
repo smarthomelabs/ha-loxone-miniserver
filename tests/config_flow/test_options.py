@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 from custom_components.loxone_miniserver import async_setup_entry, options_flow
 from custom_components.loxone_miniserver.compat.takeover import (
+    CONF_LEGACY_COMPAT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_PHASE,
@@ -19,7 +20,6 @@ from custom_components.loxone_miniserver.const import (
     CONF_FAN_OVERRIDE_DURATION,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     CONF_GENERATE_SCENES,
-    CONF_LEGACY_COMPAT,
     DOMAIN,
 )
 from homeassistant.data_entry_flow import FlowResultType
