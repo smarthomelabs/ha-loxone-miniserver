@@ -20,7 +20,7 @@ from custom_components.loxone_miniserver import unsupported
 from custom_components.loxone_miniserver.const import DOMAIN
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -29,6 +29,7 @@ from tests.dynamic.conftest import ANNEX, ANNEX_CONTROL, HALL, Deployer, settle,
 from tests.helpers import wait_until
 
 if TYPE_CHECKING:
+    from aioloxone.testing import MiniserverHarness
     from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import Loxapp3With, SetupIntegration
 
@@ -304,3 +305,70 @@ async def test_an_arrived_unknown_type_gets_its_unsupported_sensor_live(
     device = dr.async_get(hass).async_get(record.device_id)
     assert device is not None
     assert (DOMAIN, FUTURE_UUID) in device.identifiers
+
+
+async def test_an_arrival_whose_record_already_exists_is_not_added_twice(
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+) -> None:
+    """Audit M4 guards: a moved-in record (takeover) survives the live pass untouched.
+
+    Both registry guards run here: the planned row of the Annex switch and the
+    ``Unsupported`` sensor of the future-type control already have registry
+    records when they arrive, so the pass builds neither again - the existing
+    records (and their hand-written entity ids) keep standing.
+    """
+    registry = er.async_get(hass)
+    moved_uid = ANNEX
+    registry.async_get_or_create(
+        str(Platform.SWITCH),
+        DOMAIN,
+        moved_uid,
+        suggested_object_id="moved annex",
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    registry.async_get_or_create(
+        str(Platform.SENSOR),
+        DOMAIN,
+        f"{FUTURE_UUID}-{unsupported.UNSUPPORTED_SCHEMA.key}",
+        suggested_object_id="moved unsupported",
+    )
+    watch_before = watch(loaded_all, hass)
+
+    deploy.deploy(lambda doc: doc["controls"].update(ANNEX_CONTROL))
+    deploy.deploy(lambda doc: doc["controls"].update({FUTURE_UUID: FUTURE_CONTROL}))
+    await settle(hass, loaded_all)
+
+    assert watch(loaded_all, hass) is watch_before  # no reload
+    annex_id = registry.async_get_entity_id(str(Platform.SWITCH), DOMAIN, moved_uid)
+    assert annex_id is not None
+    assert "moved" in annex_id  # the record the pass skipped, not a new one
+    future_id = registry.async_get_entity_id(
+        str(Platform.SENSOR), DOMAIN, f"{FUTURE_UUID}-{unsupported.UNSUPPORTED_SCHEMA.key}"
+    )
+    assert future_id is not None
+    assert "moved" in future_id
+
+
+async def test_arrivals_on_an_entry_without_those_platforms_build_nothing(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+    deploy: Deployer,
+) -> None:
+    """A platform the entry never forwarded has no stored callback: the pass adds nothing, loudly or otherwise."""
+    await setup_integration(hass, mock_config_entry, platforms=[Platform.BINARY_SENSOR])
+    registry = er.async_get(hass)
+    deploy.deploy(lambda doc: doc["controls"].update(ANNEX_CONTROL))
+    deploy.deploy(lambda doc: doc["controls"].update({FUTURE_UUID: FUTURE_CONTROL}))
+    await settle(hass, mock_config_entry)
+
+    assert registry.async_get_entity_id(str(Platform.SWITCH), DOMAIN, ANNEX) is None
+    assert (
+        registry.async_get_entity_id(
+            str(Platform.SENSOR), DOMAIN, f"{FUTURE_UUID}-{unsupported.UNSUPPORTED_SCHEMA.key}"
+        )
+        is None
+    )

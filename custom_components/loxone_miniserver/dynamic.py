@@ -218,11 +218,6 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
         await _async_add_arrived(hass, entry, new_plan, changes.added)
 
 
-def _rows(plan: EntryPlan) -> frozenset[tuple[str, str]]:
-    """Return the planned rows of one plan as ``(platform, unique_id)`` — the identity a reload reconciles against."""
-    return frozenset((str(item.schema.platform), item.unique_id) for item in plan.entities)
-
-
 def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
     """Return the rows of ``plan`` whose controls the new structure still has (removals must not trigger it)."""
     kept = new.all_controls
@@ -253,8 +248,6 @@ async def _async_add_arrived(
         for control in type_unsupported_controls(runtime.structure)
         if control.uuid_action in arrived and not selective.is_excluded(entry, control)
     ]
-    if not rows and not unsupported:
-        return
     owners = {item.device_control.uuid_action: item.device_control for item in rows}
     for control in unsupported:
         owner = device_control(control, runtime.structure)
