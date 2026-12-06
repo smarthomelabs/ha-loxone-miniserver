@@ -1,0 +1,177 @@
+# WP-P.19 — repository layout for core
+
+Branch `wp/P.19-repo-layout` from `main` `854245c`. Library `../aioloxone` at `v0.1.0`
+(`e4ecd1f`), read only. Scope: core plan row P.19 and §1.1–1.3
+(`~/github/wt/P.0/reports/core-plan.md`). Move code, change no behaviour.
+
+## Result in one paragraph
+
+The source now lives in two trees and the shipped tree is generated from them.
+`git diff 854245c HEAD -- custom_components` is **empty**: every byte HACS installs
+is the same as on `main`, and the release zip built before and after has the same
+sha256. Ten imports from the core-bound tree into the takeover package are recorded
+as an allow-list in a meta test that P.20 empties. Two owner patches (CI/prek/release
+gate, AGENTS.md map) are proposed, not applied.
+
+## 1. Layout
+
+| Path | Content | Hand-edited |
+|---|---|---|
+| `integration/loxone_miniserver/` | core-bound: 54 modules and data files — every module of today's integration except `takeover/`, plus `strings.json`, `icons.json`, `services.yaml`, `quality_scale.yaml` and a core manifest | yes |
+| `custom/overlay/` | custom-only: `takeover/` (10 modules incl. `shims.py` = `loxone.*` shim and `legacy.py` = legacy attributes), `translations/{en,de,nl,cs}.json`, `brand/` (4 PNG), `manifest.json` with only `documentation` (GitHub), `issue_tracker`, `version` | yes |
+| `custom_components/loxone_miniserver/` | generated = core tree + overlay; committed (HACS) | never |
+
+`scripts/build_custom.py` (stdlib only):
+
+- a file in one tree only is copied byte for byte;
+- `custom/overlay/manifest.json` is a key patch over the core manifest (`null` deletes a key), written in hassfest order (`domain`, `name`, rest sorted) — this reproduces today's manifest exactly;
+- an overlay `.py` that collides with a core `.py` replaces it and the core module is written to `_core/<path>` with one extra leading dot on each relative `from` import (located by AST, so docstrings are untouched); `_core/__init__.py` is the core `__init__.py` when that one collides, else a one-line docstring stub;
+- any other collision, or a `_core/` in either source, stops the build (exit 2);
+- `--check` exits 1 and names each `missing`, `stale` and `not from any source` file; a build deletes files no source produces.
+
+No file collides today (the replacement files are P.20's), so no `_core/` exists yet;
+the mechanism is covered by unit tests on throw-away trees.
+
+Core manifest differences (only in `integration/`, invisible in the shipped tree):
+no `version`, no `issue_tracker`, `documentation` =
+`https://www.home-assistant.io/integrations/loxone_miniserver`. Everything else
+(`requirements`, `dhcp`, `loggers`, `categories`, …) has one home: the core manifest.
+
+`scripts/build_strings.py` now writes `strings.json` and `icons.json` into the core
+tree and the four translations into the overlay, and after a build that changed a
+file runs `build_custom.py` so `custom_components/` follows.
+
+Kept in the core tree although the plan leaves them open: `selective.py`,
+`subentry_flow.py`, `value_links.py` (O-5/O-6 undecided) and the `legacy_compat`
+option key in `const.py`/`options_flow.py` (P.20 moves the compat step).
+
+## 2. Coupling points (core-bound → custom-only)
+
+### 2.1 Imports — the allow-list in `tests/test_core_boundary.py`
+
+The test finds every level-1 `from .X import` / `from . import X` (also inside
+functions and `TYPE_CHECKING`) whose first segment is an overlay module (`takeover`,
+plus `compat` reserved for P.20) and requires the set to equal the allow-list
+exactly: a new coupling fails, and so does a line that no longer couples.
+
+| # | Core file:line | Import | What it is for | P.20 target |
+|---|---|---|---|---|
+| 1 | `__init__.py:27` | `from . import …, takeover, …` | `takeover.async_adopt_if_needed` before the hub device, `async_finish_after_platforms` after | overlay `__init__.py` |
+| 2 | `__init__.py:44` | `from .takeover import issues` | takeover issue refresh | overlay `__init__.py` |
+| 3 | `__init__.py:45` | `from .takeover import scanner` | automation scanner | overlay `__init__.py` |
+| 4 | `__init__.py:46` | `from .takeover.shims import async_note_legacy_entry, async_setup_legacy_event_bridge, async_setup_legacy_shims` | `loxone.*` services and `loxone_event` bridge | overlay `__init__.py` |
+| 5 | `config_flow.py:94` | `from .takeover.flow import TakeoverFlowMixin` | takeover steps in the user flow | overlay `config_flow.py` |
+| 6 | `entity.py:229` | `from .takeover.legacy import legacy_compat_enabled` (function-local) | five static attributes for `legacy_compat` entries (D-4) | overlay `entity.py` |
+| 7 | `options_flow.py:62` | `from .takeover import TAKEOVER_DATA_KEY` | shows the `compat` options step only for taken-over entries | overlay `options_flow.py` |
+| 8 | `repairs.py:147` | `from .takeover import repairs` (function-local, side effect) | registers the takeover repair flows' issue prefix | overlay registers its own prefix |
+| 9 | `runtime.py:52` | `from .takeover.shims import LegacyEventBridge` (`TYPE_CHECKING`) | type of `LoxoneRuntime.legacy_bridge` | field moves to the overlay or becomes `object` |
+| 10 | `scene.py:76` | `from .takeover import adopt` | first mood-list judgement, late "not continued" report | overlay `scene.py` |
+| 11 | `scene.py:77` | `from .takeover.adopt import NOT_CONTINUED_NO_PLAN_ROW` | same | overlay `scene.py` |
+| 12 | `stale.py:47` | `from .takeover import GATE_CLOSED_PHASES, TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE` | takeover review gate (`takeover_review_open`) | overlay `stale.py` |
+
+Rows 1–3 share the allow-list key `("__init__.py", "takeover")` and rows 10–11 are two
+keys of `scene.py`; the test's set has 10 entries for these 12 import statements.
+
+### 2.2 Coupling without an import (not caught by the test; for P.20)
+
+- `platform_setup.py:57,274` — `from .stale import takeover_review_open`; holds the platforms back while the takeover review is open (plan §1.3 lists `platform_setup.py` as a replacement file).
+- `scene.py:377,487` — `stale.takeover_review_open(...)` gates the mood judgement.
+- `stale.py:66,117-161` — `TAKEOVER_REVIEW_ISSUE` and the gate itself.
+- `runtime.py:96,119` — `legacy_bridge` field of `LoxoneRuntime`.
+- `const.py:118` — `CONF_LEGACY_COMPAT = "legacy_compat"`; `options_flow.py:286-293` — the `compat` step.
+- `strings.json` (core tree) — 93 key paths that belong to the takeover/compat: 19 `config.step` takeover steps, 3 `config.abort`, 5 `options.step`, 35 `issues.takeover_*`/`legacy_field_device`, 4 `exceptions.takeover_*`/`legacy_*`, 27 flat `common.takeover_review_*` report texts. Splitting `strings.json` is P.20 (plan row P.20: "strings split").
+- Overlay → core uses absolute imports in two places (`takeover/issues.py:54`, `takeover/repairs.py:54`: `from custom_components.loxone_miniserver.stale import takeover_review_open`). Allowed (the overlay is custom-only), but P.20 should make them relative when the gate moves into the overlay `stale.py`.
+
+## 3. Tests touched
+
+| File | Change | Why |
+|---|---|---|
+| `tests/test_build_strings.py` | 3 path literals (`custom_components/…/strings.json` → `integration/…`, `…/translations/en.json` → `custom/overlay/translations/en.json`); one new test `test_build_regenerates_the_custom_tree` | the builder's targets moved; the new test pins the build → custom-build chain |
+| `tests/test_custom_build.py` | new, 8 tests | committed tree in sync; drift kinds; manifest merge; `_core/` copy with deeper imports; colliding `__init__.py`; refused collision; reserved `_core/`; `--check` exit codes |
+| `tests/test_core_boundary.py` | new, 4 tests | allow-list; relative self-imports only; no custom-only files in the core tree; detector sees every import form |
+
+No other test file changed. Every other test (takeover suite, snapshots, parity,
+quality scale, docs, release zip) still reads `custom_components/loxone_miniserver`,
+which is unchanged byte for byte. No snapshot was updated.
+
+### Non-vacuity
+
+```
+Non-vacuous: tests/test_custom_build.py::test_committed_custom_build_is_current fails with defect-sync.patch applied (1 failed, 5 warnings in 0.17s), passes without it (1 passed, 5 warnings in 0.09s).
+Non-vacuous: tests/test_core_boundary.py::test_core_tree_imports_no_overlay_module_outside_the_allow_list fails with defect-boundary.patch applied (1 failed, 5 warnings in 0.26s), passes without it (1 passed, 5 warnings in 0.18s).
+Non-vacuous: tests/test_core_boundary.py::test_core_tree_imports_no_overlay_module_outside_the_allow_list fails with defect-stale-allow.patch applied (1 failed, 5 warnings in 0.26s), passes without it (1 passed, 5 warnings in 0.19s).
+```
+
+Defects: `defect-sync` appends a line to `custom_components/loxone_miniserver/const.py`
+(a hand edit of the generated tree); `defect-boundary` adds `from .takeover import store`
+to `integration/loxone_miniserver/const.py` (new coupling); `defect-stale-allow`
+replaces the `TYPE_CHECKING` import in `runtime.py` (an allow-list line that no
+longer couples). The builder's other rules are proved by
+`test_check_reports_a_hand_edit_an_extra_and_a_missing_file` and
+`test_detector_sees_every_import_form`, which build the defective trees themselves.
+
+## 4. What keeps working against the generated tree, and what needs the owner
+
+Unchanged, because they read `custom_components/loxone_miniserver/`: pytest and its
+`--cov=custom_components/loxone_miniserver` (pyproject), `check_coverage.py`, mypy
+(`files = ["custom_components", …]`), `gen_entity_names.py`, `gen_supported.py`,
+`gen_compat.py`, `build_release_zip.py`, `takeover_dry_run.py`, CI's test/translations/
+hassfest/HACS/version jobs, `release.yml`, `core-checks.yml`, `hacs.json`. ruff
+lints all three trees (no config change needed; `ruff check` and `format --check`
+are green). No `pyproject.toml` change is needed.
+
+Owner patches (`docs/provenance/proposed-patches/`, base `ba076a4`, both checked with
+`git apply --check` in a scratch clone; the patched YAML parses and the new hook
+command passes there):
+
+| Patch | sha256 | Files | What |
+|---|---|---|---|
+| `P.19-custom-build-gate.patch` | `7bbcdf6ce2a067e23ca350db285161c27f9f3d165771051031af49413d7fbb69` | `.github/workflows/ci.yaml`, `.github/workflows/release.yml`, `.pre-commit-config.yaml` | `build_custom.py --check` as a CI lint step, before the release zip is built, and as a prek hook on `integration/`, `custom/`, `custom_components/` |
+| `P.19-agents-md-layout.patch` | `62b15bb61259940ec31d3b911a85a7b1ba4f33822db33db82f2fe834172c9744` | `AGENTS.md`, `.github/copilot-instructions.md` (regenerated with `sync-agent-files.py`) | repository map names the three trees; `build_custom.py` in Commands |
+
+Apply: `git apply docs/provenance/proposed-patches/P.19-custom-build-gate.patch` and
+`…/P.19-agents-md-layout.patch`, then `uv run --frozen python scripts/sync-agent-files.py --check`.
+The two blank context lines in each patch are stored without their single space
+(the whitespace hook would strip it); `git apply --check` passes on exactly the
+committed bytes.
+
+Without the patches nothing is unguarded: `tests/test_custom_build.py` runs in the
+full suite (CI test job) and in the prek `pytest-fast` hook.
+
+Deliberately unchanged:
+
+- `core-checks.yml` copies `custom_components/loxone_miniserver` into a core checkout. Pointing it at `integration/loxone_miniserver/` today would fail at import (`.takeover` is not in the core tree until P.20 removes the coupling); P.21 rewires it with `export_core.py`.
+- CI's provenance job scans `custom_components tests docs/spec`. The sources are byte-identical copies of what it scans, so adding `integration custom` would only double every hit.
+
+## 5. Release zip before and after
+
+```
+$ uv run --frozen python scripts/build_release_zip.py …/before.zip   # at 854245c
+…/before.zip: 73 entries, 567037 bytes
+$ uv run --frozen python scripts/build_release_zip.py …/after.zip    # at ba076a4
+…/after.zip: 73 entries, 567037 bytes
+$ shasum -a 256 before.zip after.zip
+3911434f9cd16623c3ab03f26d0da81b540ab76123178f63da04f9d92b849729  before.zip
+3911434f9cd16623c3ab03f26d0da81b540ab76123178f63da04f9d92b849729  after.zip
+$ cmp before.zip after.zip && echo BYTE-IDENTICAL
+BYTE-IDENTICAL
+```
+
+Expected differences: none; there are none. RESULT_ZIP_FINAL
+
+## 6. Gates (this session)
+
+RESULT_GATES
+
+## 7. Docs
+
+- `docs/development.md`: new section "Repository layout: core-bound tree, custom overlay, generated build"; `build_custom.py` in Everyday commands; the translations section and the switch example name the source paths.
+- `CHANGELOG.md` `## Unreleased` → `### Changed`: one entry (no user-visible change, zip identical).
+- `.agents/skills/ha-integration-dev/SKILL.md` (file locations) and `.agents/skills/takeover-migration/SKILL.md` (description) point at the source trees.
+- No new English strings; nothing for nl/de/cs review.
+
+## 8. Left for later
+
+- P.20: replacement files and the empty allow-list; the `strings.json` split; §2.2 above.
+- P.21: `export_core.py`, `sync_from_core.py`, `core-checks.yml` on the core tree.
+- `git log --follow` on a moved source file stops at this commit (git records the sources as new files because the generated copies stay at the old paths); `git log -- custom_components/loxone_miniserver/<file>` keeps the full history.

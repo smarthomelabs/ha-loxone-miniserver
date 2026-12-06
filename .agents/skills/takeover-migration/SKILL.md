@@ -1,6 +1,6 @@
 ---
 name: takeover-migration
-description: "Rules for taking existing installs over from the legacy loxone domain (JoDehli PyLoxone upstream v4 and older, the alxzndr fork v5, smartmacherei) into loxone_miniserver: detection, config-flow steps, registry adoption order, unique-id and device-identifier contract, finish and rollback, service and event shims, the automation scan, and the required tests. Use whenever you touch custom_components/loxone_miniserver/takeover/, the takeover config-flow steps, unique_id or device identifier code, entity domains or units of existing entities, or tests/fixtures/takeover/."
+description: "Rules for taking existing installs over from the legacy loxone domain (JoDehli PyLoxone upstream v4 and older, the alxzndr fork v5, smartmacherei) into loxone_miniserver: detection, config-flow steps, registry adoption order, unique-id and device-identifier contract, finish and rollback, service and event shims, the automation scan, and the required tests. Use whenever you touch custom/overlay/takeover/ (generated into custom_components/loxone_miniserver/takeover/), the takeover config-flow steps, unique_id or device identifier code, entity domains or units of existing entities, or tests/fixtures/takeover/."
 license: Apache-2.0
 metadata:
   version: "1"

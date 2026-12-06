@@ -65,6 +65,42 @@ and a tree 196 commits behind, kept silently) are retired: repairing or
 deleting them is a one-time owner call on the owner's machine; nothing in
 the documented flow uses them any more.
 
+## Repository layout: core-bound tree, custom overlay, generated build
+
+Since WP-P.19 (core plan §1.1) the integration has three trees:
+
+| Path | What | Edited by hand |
+|---|---|---|
+| `integration/loxone_miniserver/` | core-bound: exactly the files a Home Assistant core PR contains, relative imports only | yes |
+| `custom/overlay/` | custom-only: `takeover/` (with the `loxone.*` shims and legacy attributes), `translations/`, `brand/`, the custom manifest keys, later the replacement files | yes |
+| `custom_components/loxone_miniserver/` | the HACS build = core tree + overlay, committed because HACS installs from the repository | **never** |
+
+`scripts/build_custom.py` writes the third from the first two; run it after every
+edit (`scripts/build_strings.py` runs it for you after a strings build):
+
+```bash
+uv run --frozen python scripts/build_custom.py          # regenerate custom_components/
+uv run --frozen python scripts/build_custom.py --check  # exit 1 on a missing, stale or extra file
+```
+
+Rules: a file in only one tree is copied as is. `custom/overlay/manifest.json` holds
+only the custom keys (`version`, `issue_tracker`, the GitHub `documentation`); they
+are merged over the core manifest in hassfest's order. An overlay `.py` with the
+same path as a core `.py` replaces it, and the core module is copied to
+`_core/<path>` with one more leading dot on its relative imports, so the overlay
+version can import and wrap it (`from ._core.entity import LoxoneEntity`). Any
+other collision stops the build.
+
+Two tests hold the layout: `tests/test_custom_build.py` fails when the committed
+`custom_components/` differs from its sources, and `tests/test_core_boundary.py`
+fails when a core-bound file imports the overlay (`takeover`, later `compat`) or
+imports itself absolutely. The coupling that exists today is an allow-list in
+that test; P.20 moves each line into an overlay replacement file and deletes it.
+
+Tests, coverage (`--cov=custom_components/loxone_miniserver`), mypy, the
+`gen_*` scripts, the release zip, hassfest and the HACS action all keep reading
+the generated tree, so what is tested is what ships.
+
 ## Everyday commands
 
 ```bash
@@ -73,6 +109,7 @@ uv run --frozen pytest tests/test_x.py -x -q
 uv run --frozen ruff check . && uv run --frozen ruff format --check .
 uv run --frozen mypy                                   # strict, configured in pyproject
 uv run --frozen python scripts/build_strings.py        # regenerate translations/icons from strings/ + icons/
+uv run --frozen python scripts/build_custom.py         # regenerate custom_components/ from integration/ + custom/overlay/
 uv run --frozen python scripts/build_strings.py --check
 uv run --frozen prek run --all-files
 uv run --frozen python scripts/sync-agent-files.py     # after editing AGENTS.md
@@ -226,7 +263,7 @@ its string and icon fragments, its pending parity file and its tests.
 A complete small example — a switch for the library's `Switch` control:
 
 ```python
-# custom_components/loxone_miniserver/switch.py (the module already exists as a stub)
+# integration/loxone_miniserver/switch.py (the module already exists as a stub)
 from dataclasses import dataclass
 from typing import Any
 
@@ -347,8 +384,9 @@ own. Controls that left the structure are WP-B.25's sweep (`foundation.md`
 
 ## Translations and icons (conflict-free for 20 parallel WPs)
 
-Never hand-edit `custom_components/loxone_miniserver/strings.json`,
-`translations/*.json` or `icons.json`. Edit your own fragment
+Never hand-edit `strings.json`, `icons.json` (in `integration/loxone_miniserver/`)
+or `translations/*.json` (in `custom/overlay/`), and nothing under
+`custom_components/`. Edit your own fragment
 `strings/<lang>/<area>.json` or `icons/<area>.json` (languages: en, de, nl,
 cs; areas listed in `scripts/build_strings.py`), then run
 `uv run python scripts/build_strings.py`. The generator refuses a key path

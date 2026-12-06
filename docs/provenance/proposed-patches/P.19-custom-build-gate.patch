@@ -1,0 +1,48 @@
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+index 0bc7ce7..b9dfb1d 100644
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -76,6 +76,10 @@ jobs:
+         run: uv run --no-sync ruff check --output-format=github .
+       - name: ruff format --check
+         run: uv run --no-sync ruff format --check .
++      # custom_components/ is generated from integration/ + custom/overlay/ (WP-P.19);
++      # tests/test_custom_build.py checks the same, this step names the cause first.
++      - name: Generated custom build is current
++        run: uv run --no-sync python scripts/build_custom.py --check
+       - name: prek (all hooks, all files)
+         run: uv run --no-sync prek run --all-files --show-diff-on-failure
+
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index 7bb8b93..be601d7 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -22,6 +22,8 @@ jobs:
+       - uses: actions/setup-python@v6
+         with:
+           python-version: "3"
++      - name: The shipped tree is generated from its sources (WP-P.19)
++        run: python scripts/build_custom.py --check
+       - name: Build loxone_miniserver.zip (tag must equal the manifest version)
+         run: |
+           # hacs.json declares zip_release with this filename. HACS unpacks
+diff --git a/.pre-commit-config.yaml b/.pre-commit-config.yaml
+index b1d9510..ba765d4 100644
+--- a/.pre-commit-config.yaml
++++ b/.pre-commit-config.yaml
+@@ -123,6 +123,15 @@ repos:
+         pass_filenames: false
+         files: ^(AGENTS\.md|.*/AGENTS\.md|CLAUDE\.md|\.github/|\.agents/|\.claude/|opencode\.json|\.gemini/|\.gitignore|tests/meta/)
+
++      # custom_components/ is generated (WP-P.19): a hand edit there, or a source
++      # edit without `scripts/build_custom.py`, fails before the commit lands.
++      - id: custom-build
++        name: custom build generated from integration/ + custom/overlay/
++        entry: uv run --no-sync python scripts/build_custom.py --check
++        language: system
++        pass_filenames: false
++        files: ^(integration/|custom/|custom_components/|scripts/build_custom\.py$)
++
+       - id: pytest-fast
+         name: pytest (fast subset, no network)
+         entry: uv run --no-sync pytest -x -q -m "not slow" --no-cov -p no:cacheprovider

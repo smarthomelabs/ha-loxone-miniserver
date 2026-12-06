@@ -30,6 +30,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- The source moved: core-bound files live in `integration/loxone_miniserver/`,
+  custom-only files (takeover, translations, brand artwork, the custom manifest
+  keys) in `custom/overlay/`, and `scripts/build_custom.py` generates the shipped
+  `custom_components/loxone_miniserver/` from both (WP-P.19, core plan §1.1).
+  Nothing changes for users: the release zip built before and after the move is
+  byte for byte the same.
 - The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
   Assistant component and built no entities, so controls of those kinds simply
   follow the unsupported-control rules, as the docs already said (audit M9).
