@@ -18,8 +18,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   badge row and the writing voice; `README.md` shows the new header.
 
 - A replaced Miniserver is now repaired, not silently adopted: when a *different*
-  Miniserver answers at an entry's stored address, the entry fails to load with
-  one info log and a fixable `miniserver_replaced` card appears. The card's fix
+  Miniserver answers at an entry's stored address — also when it refuses the
+  stored login, as the serial is checked first — the entry fails to load
+  (Home Assistant logs that setup error at error level) and a fixable
+  `miniserver_replaced` card appears; the card goes away by itself once the
+  entry's own Miniserver answers again. The card's fix
   asks for the new box's password, moves the hub device and every entity of the
   entry onto the new serial in place (entity ids, history and statistics stay),
   stores a fresh token and reloads; if another entry already claims the new
@@ -34,6 +37,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   when its MAC sits outside the advertised `504F94*` prefix: the manifest also
   accepts `registered_devices` advertisements, and the hub device registers the
   MAC its serial is as a network connection (owner decision D-2, audit M7).
+- The manifest's `loggers` lists only the `aioloxone` library; the
+  integration's own logger is configured under its module name as before.
 - A structure change that only adds controls no longer reloads the entry: the
   arrived controls' devices and entities are built live, including the
   diagnostic sensor for a control type this integration does not know; a
@@ -46,10 +51,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   will take over (audit M2).
 - The health pass now runs as one coordinator (`coordinator.py`); the refusal
   of the `/jdev/sys/info` read raises one repair issue and is logged once
-  instead of every pass (audit M6).
+  instead of every pass, and the health pass keeps reporting the failure until
+  the read succeeds again instead of logging a false "recovered" line (audit M6).
 - Entity states no longer carry the five attributes that never change
-  (`uuid`, `device_type`, `state_uuid`, `room`, `category`): they travel in the
-  device's diagnostics download now, and states keep only the lock attributes
+  (`uuid`, `device_type`, `state_uuid`, `room`, `category`): the three
+  technical ones travel in the device's diagnostics download now, `room` and
+  `category` (project names) stay out of diagnostics, and states keep only the
+  lock attributes
   and each platform's own. An entry taken over from the old integration keeps
   all eight on its states while *Legacy compatibility* is on, so automations
   written against the old attributes are unaffected until it is switched off
@@ -66,6 +74,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The *Miniserver replaced* repair form now shows a readable text for every
+  error it can raise (a blocked or disabled user and too old firmware
+  included), and its "already configured" message names the serial; the
+  reconfigure step no longer promises a question it does not ask.
 - Adding or removing a value link no longer writes the linked value into the
   house twice: the structure-change watcher no longer schedules a second
   entry reload while an unload driven by the same change is in flight (found
