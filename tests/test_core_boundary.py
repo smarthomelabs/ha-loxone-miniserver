@@ -182,9 +182,18 @@ def _top_level_names(module: Path) -> set[str]:
     raises ``ImportError`` on it.
     """
     names: set[str] = set()
+    package = module.parent
     for node in ast.parse(module.read_text(encoding="utf-8")).body:
         if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module is None:
-            continue  # the package's own submodules: never a binding by themselves
+            # The package's own submodules are no binding by themselves, but an
+            # alias of a REAL submodule (``from . import const as settings``)
+            # binds its alias name (review P.20a round 2 item 1).
+            names |= {
+                alias.asname
+                for alias in node.names
+                if alias.asname and ((package / f"{alias.name}.py").is_file() or (package / alias.name).is_dir())
+            }
+            continue
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             names.add(node.name)
         elif isinstance(node, ast.Assign):
@@ -600,9 +609,11 @@ def test_package_initializer_does_not_vouch_for_its_own_stale_import(
     _scratch(
         tmp_path,
         {
-            "__init__.py": "from . import moved_module\nfrom . import const\nKEPT = 1\n",
+            "__init__.py": "from . import moved_module\nfrom . import const\nfrom . import const as settings\n"
+            "from . import gone as alias\nKEPT = 1\n",
             "const.py": "",
             "a.py": "from . import moved_module, KEPT\n",
+            "reader.py": "from . import settings\nfrom . import alias\n",
             "probe_core/__init__.py": "from . import moved_module\n",
         },
         [],
@@ -611,6 +622,8 @@ def test_package_initializer_does_not_vouch_for_its_own_stale_import(
     assert coupling_points() == set()  # nothing custom-only: only the resolution check can see it
     assert unresolved_imports() == [
         "__init__.py:1 from . import moved_module: no such module or name",
+        "__init__.py:4 from . import gone: no such module or name",
         "a.py:1 from . import moved_module: no such module or name",
         "probe_core/__init__.py:1 from . import moved_module: no such module or name",
+        "reader.py:2 from . import alias: no such module or name",
     ]
