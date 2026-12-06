@@ -65,8 +65,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   answering at the stored address, no longer leaves the records under the
   old `loxone` entry until a later setup gets through. Entity ids, unique ids,
   history and statistics are kept as before; the review card appears with
-  the move, and the "not continued" part of it follows on the first setup that
-  reaches the Miniserver.
+  the move, and the "not continued" part of it follows once a setup has
+  checked the Miniserver's identity and forwarded the platforms.
 - The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
   Assistant component and built no entities, so controls of those kinds simply
   follow the unsupported-control rules, as the docs already said (audit M9).
