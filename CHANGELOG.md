@@ -90,6 +90,27 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The *Miniserver replaced* repair card, its form and errors, the matching
+  setup error and the "a different Miniserver answered" abort of the
+  reconfigure step are now in Dutch, German and Czech instead of English; the
+  reconfigure description in those languages points to the repair the entry
+  offers.
+
+- The takeover review now shows an empty list as "none" in your language
+  (Dutch "geen", German "keine", Czech "žádné") instead of the English word,
+  also for a takeover done with an earlier release. The Dutch texts now call a
+  Home Assistant area a "ruimte" throughout, and the replaced-Miniserver
+  texts say plainly that you enter the password of the account on the new
+  Miniserver.
+
+- Every word of a finding line in the takeover review is now in your language
+  too: the action path ("bij ..." in Dutch, "unter ..." in German, "na cestě
+  ..." in Czech), the store a leftover record lives in (the entity registry, or
+  the old Loxone groups), the sentence that names a `sensor:`-style leftover
+  of the old YAML platform, the field list that an old token refresh passed,
+  the option or state a sun-automation select still carries, and the sentence
+  that names a read of the legacy `platform` attribute. English is unchanged.
+
 - The *Miniserver replaced* repair form now shows a readable text for every
   error it can raise (a blocked or disabled user and too old firmware
   included), and its "already configured" message names the serial; the

@@ -4,7 +4,7 @@
       "already_configured": "Tento Miniserver je již nastaven.",
       "no_serial": "Zařízení neoznámilo sériové číslo, nelze jej tedy přidat jako Miniserver.",
       "not_loxone_miniserver": "Nalezené zařízení Loxone není Miniserver.",
-      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device."
+      "unique_id_mismatch": "Na této adrese odpověděl jiný Miniserver než ten, ke kterému patří tato položka. Pokud je starý Miniserver stále v provozu, opravte adresu. Pokud jste hardware vyměnili, ponechte tuto položku. U položky se zobrazí oprava. Pomocí této opravy převedete položku na nové zařízení."
     },
     "error": {
       "cannot_connect": "Nelze se připojit k Miniserveru. Zkontrolujte hostitele, port a nastavení HTTPS a zda Miniserver běží.",
@@ -13,7 +13,7 @@
       "invalid_host": "Toto není platný název hostitele ani IP adresa.",
       "unknown": "Neočekávaná chyba. Podrobnosti najdete v protokolu Home Assistantu.",
       "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
-      "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
+      "user_disabled": "Tento uživatelský účet na Miniserveru je zakázán nebo mu vypršela platnost. Povolte jej v Loxone Configu a zkuste to znovu."
     },
     "flow_title": "Miniserver {serial} ({host})",
     "step": {
@@ -52,7 +52,7 @@
           "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
-        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž. Pokud odpoví jiný Miniserver, průvodce se ukončí a nic se nezmění. Vyměněný Miniserver místo toho převezmete přes jeho kartu opravy.",
+        "description": "Změňte adresu nebo šifrování připojení. Na nové adrese musí odpovědět stejný Miniserver jako dosud. Pokud odpoví jiný Miniserver, průvodce se ukončí a nic se nezmění. Pokud jste Miniserver vyměnili, převezměte nový Miniserver pomocí opravy u této položky.",
         "title": "Změnit připojení k Miniserveru"
       },
       "setup": {

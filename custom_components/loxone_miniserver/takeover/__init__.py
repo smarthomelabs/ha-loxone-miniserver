@@ -118,8 +118,12 @@ ISSUE_KEY_REVIEW: Final = "takeover_review"
 #: The stored options the takeover drops (``storage-layout.md`` §1 "Dropped
 #: keys"); the review names the ones the legacy entry actually stores.
 DROPPED_OPTION_KEYS: Final = ("generate_groups", "generate_scenes_delay", "hvac_auto_mode", "verify_ssl")
-#: Shown for a review list with nothing to name.
-NONE_TEXT: Final = "none"
+#: The literal earlier releases stored in the takeover record for "no dropped
+#: options". New records store an empty string (language-independent); the
+#: review reads this old value as empty and renders the translated
+#: ``common.takeover_review_none`` instead. The record itself is never
+#: rewritten for it.
+LEGACY_NONE_TEXT: Final = "none"
 
 from .adopt import AdoptionResult, async_adopt_if_needed, async_finish_after_platforms  # noqa: E402
 
@@ -127,7 +131,7 @@ __all__ = [
     "DROPPED_OPTION_KEYS",
     "GATE_CLOSED_PHASES",
     "ISSUE_KEY_REVIEW",
-    "NONE_TEXT",
+    "LEGACY_NONE_TEXT",
     "TAKEOVER_DATA_KEY",
     "TAKEOVER_KEY_ADOPTED_AT",
     "TAKEOVER_KEY_COLLISIONS",
