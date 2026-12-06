@@ -173,9 +173,18 @@ def coupling_points() -> set[tuple[str, str]]:
 
 
 def _top_level_names(module: Path) -> set[str]:
-    """Names a module binds at its top level: definitions, assignments and imports."""
+    """Names a package's ``__init__.py`` binds at its top level: definitions, assignments and imports.
+
+    Not its own ``from . import name`` (review P.20a item 2): inside the
+    package's initializer that line binds ``name`` only when ``name`` is a
+    submodule, which :func:`_is_any_module` decides; counting it as a binding
+    let a stale ``from . import moved_module`` vouch for itself while Python
+    raises ``ImportError`` on it.
+    """
     names: set[str] = set()
     for node in ast.parse(module.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module is None:
+            continue  # the package's own submodules: never a binding by themselves
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             names.add(node.name)
         elif isinstance(node, ast.Assign):
@@ -573,4 +582,35 @@ def test_unresolved_relative_imports_are_named(tmp_path: Path, monkeypatch: pyte
         "b.py:1 from .gone: no such module",
         "c.py:1 from . import missing: no such module or name",
         "sub/d.py:1 from ..gone.deeper: no such module",
+    ]
+
+
+def test_package_initializer_does_not_vouch_for_its_own_stale_import(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review P.20a item 2 (``probe_core``): an ``__init__.py`` whose only line is ``from . import moved_module``.
+
+    The module moved away, so Python raises ``ImportError`` on that line, but
+    the binding lookup read the same line as the package binding
+    ``moved_module`` and both checkers returned nothing. The initializer's own
+    ``from . import`` is no binding now, at the top level and in a subpackage,
+    and a sibling's ``from . import moved_module`` is not vouched for either.
+    A real submodule and a name the initializer defines still resolve.
+    """
+    _scratch(
+        tmp_path,
+        {
+            "__init__.py": "from . import moved_module\nfrom . import const\nKEPT = 1\n",
+            "const.py": "",
+            "a.py": "from . import moved_module, KEPT\n",
+            "probe_core/__init__.py": "from . import moved_module\n",
+        },
+        [],
+    )
+    _use_scratch(monkeypatch, tmp_path)
+    assert coupling_points() == set()  # nothing custom-only: only the resolution check can see it
+    assert unresolved_imports() == [
+        "__init__.py:1 from . import moved_module: no such module or name",
+        "a.py:1 from . import moved_module: no such module or name",
+        "probe_core/__init__.py:1 from . import moved_module: no such module or name",
     ]
