@@ -15,8 +15,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   owner-approved PNGs, byte for byte as in the custom build's `brand/`
   folder — together with the owner's pull-request text for the
   `home-assistant/brands` PR (core plan §2.2) and an offline checker,
-  `scripts/check_brands.py`, that verifies PNG format, sizes, transparency,
-  trim and file size for any brands asset folder.
+  `scripts/check_brands.py`, for the staged Loxone assets: PNG format and
+  integrity, sizes, transparency, trim and file size.
 
 - The integration now ships the owner's brand artwork (decision D10
   answered, 2026-12-05): Home Assistant shows the new icon and the single

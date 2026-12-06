@@ -22,7 +22,8 @@ and dark backgrounds (style guide §1, owner decision recorded in
 2026-12-05); nothing was redrawn, recoloured or resized for this PR.
 
 The offline check `uv run --frozen python scripts/check_brands.py` verifies
-format, sizes, transparency, trim and file size; its output is recorded in
+format, integrity, sizes, transparency (a transparent pixel touching the
+canvas edge), trim and file size; its output is recorded in
 `docs/rework/reports/WP-P.24.md`. What it cannot check — how the artwork
 actually looks, and the brands repo's own CI — the owner judges before
 opening the PR.
@@ -39,9 +40,7 @@ Title: `Add loxone_miniserver`
 > There are no `dark_` variants: the single logo is designed for light and
 > dark backgrounds.
 >
-> The artwork was created for this integration <owner to confirm and adjust
-> the authorship wording before submitting: docs/brand.md records it as the
-> owner's own artwork>. "Loxone" and "Home Assistant" appear as plain words in
+> "Loxone" and "Home Assistant" appear as plain words in
 > the logo, with neither project's logo. The integration is independent and
 > not affiliated with or endorsed by Loxone or Home Assistant.
 >
@@ -52,9 +51,9 @@ Title: `Add loxone_miniserver`
 > is the only source of the assets afterwards.
 >
 > <AI disclosure sentence, in the owner's own words — see AI_POLICY.md rule 3:>
-> one sentence saying which assistant helped with what. Nothing in the
-> artwork or the artwork claims is AI-generated; the assistant only copied
-> the approved files and wrote the offline size/transparency check.
+> one sentence saying which assistant helped with what. It covers only help
+> with the byte-for-byte copy of the approved files and the offline
+> size/transparency check; it makes no claim about the artwork itself.
 
 ## Owner steps (OS-8)
 
