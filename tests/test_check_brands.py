@@ -230,6 +230,20 @@ def test_missing_iend_fails(tmp_path: Path) -> None:
     _assert_problem(result, "invalid PNG data: no IEND chunk")
 
 
+def test_iend_with_payload_fails(tmp_path: Path) -> None:
+    """An IEND carrying a payload fails even with its CRC recomputed (P.24d item 1)."""
+    folder = _good_folder(tmp_path)
+    path = folder / "icon.png"
+    raw = path.read_bytes()
+    head = raw[: raw.index(b"IEND") - 4]  # everything before the IEND chunk
+    payload = b"\x00"
+    chunk = (1).to_bytes(4, "big") + b"IEND" + payload
+    chunk += zlib.crc32(b"IEND" + payload).to_bytes(4, "big")
+    path.write_bytes(head + chunk)
+    result = _run(folder)
+    _assert_problem(result, "invalid PNG data: IEND chunk has a 1-byte payload (it must be empty)")
+
+
 def test_bytes_after_iend_fail(tmp_path: Path) -> None:
     """Trailing bytes after a complete IEND chunk fail; IEND must be last."""
     folder = _good_folder(tmp_path)
@@ -248,6 +262,23 @@ def test_unreadable_file_is_reported_not_crashing(tmp_path: Path) -> None:
     result = _run(folder)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "PROBLEM: unreadable image" in result.stdout, result.stdout
+    assert "Brands check FAILED for 1 of 4 files" in result.stdout
+    assert "Traceback" not in result.stderr, result.stderr
+
+
+def test_unreadable_logo_does_not_mark_2x_unreadable(tmp_path: Path) -> None:
+    """A mode-000 logo.png is the only failure; logo@2x notes the unchecked ratio (P.24d item 2)."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("chmod 000 does not block a root read")
+    folder = _good_folder(tmp_path)
+    (folder / "logo.png").chmod(0o000)
+    result = _run(folder)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "logo@2x.png: OK" in result.stdout, result.stdout
+    assert "logo.png unreadable, @2x ratio not checked" in result.stdout, result.stdout
+    problem_lines = [line for line in result.stdout.splitlines() if "PROBLEM:" in line]
+    assert len(problem_lines) == 1, result.stdout
+    assert "unreadable image" in problem_lines[0], result.stdout
     assert "Brands check FAILED for 1 of 4 files" in result.stdout
     assert "Traceback" not in result.stderr, result.stderr
 

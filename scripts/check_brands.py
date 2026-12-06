@@ -13,7 +13,8 @@ artwork, which the owner approved (decision D10, 2026-12-05):
   per-side rounding tolerance, see ``DOUBLE_TOLERANCE_PX``) and a shortest
   side between 256 and 512 px.
 * every file is a complete PNG — every chunk's CRC is recomputed here with
-  ``zlib.crc32`` and ``IEND`` must be present, last and intact — with an
+  ``zlib.crc32`` and ``IEND`` must be present, last, empty (no payload
+  bytes) and with nothing after it — with an
   alpha channel (a palette PNG's tRNS transparency is resolved to an alpha
   band; an LA PNG's own alpha band is used directly) and a transparent
   background: a pixel below ``ALPHA_THRESHOLD`` that touches the canvas
@@ -229,7 +230,7 @@ def _chunk_problems(data: bytes) -> list[str]:
     Pillow's ``Image.verify()`` stops at the ``IEND`` header without
     checking it (WP-P.24c review item 2), so the file framing is checked
     here in full: each chunk's length, type, payload and CRC, with ``IEND``
-    present, last and with nothing after it. One problem string per defect;
+    present, last, empty and with nothing after it. One problem string per defect;
     an empty list means the file is a structurally complete PNG.
     """
     problems: list[str] = []
@@ -250,6 +251,8 @@ def _chunk_problems(data: bytes) -> list[str]:
         if zlib.crc32(data[offset + 4 : end - 4]) != int.from_bytes(data[end - 4 : end], "big"):
             problems.append(f"invalid PNG data: bad CRC in chunk {ctype!r}")
         if ctype == b"IEND":
+            if length != 0:
+                problems.append(f"invalid PNG data: IEND chunk has a {length}-byte payload (it must be empty)")
             if end != len(data):
                 problems.append(f"invalid PNG data: {len(data) - end} bytes after the IEND chunk")
             return problems
@@ -269,8 +272,15 @@ def _check_size_rules(report: FileReport, path: Path, width: int, height: int) -
             _fail(report, "logo@2x is not landscape (width <= height)")
         logo = path.with_name("logo.png")
         if logo.is_file() and not logo.is_symlink():
-            with Image.open(logo) as logo_image:
-                _check_double(report, width, height, (logo_image.width, logo_image.height))
+            try:
+                with Image.open(logo) as logo_image:
+                    _check_double(report, width, height, (logo_image.width, logo_image.height))
+            except OSError:
+                # The base logo's own report carries its unreadable problem;
+                # this file only notes that its ratio could not be checked
+                # (WP-P.24c review item 3) — no second failure, no error text
+                # naming the base logo on this file's line.
+                report.notes.append("logo.png unreadable, @2x ratio not checked")
         else:
             report.notes.append("logo.png missing, @2x ratio not checked")
         _check_shortest(report, width, height, LOGO2X_SHORTEST)
