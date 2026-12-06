@@ -17,10 +17,10 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest import mock
 
 import pytest
+from custom_components.loxone_miniserver.compat.takeover import adopt
+from custom_components.loxone_miniserver.compat.takeover.adopt import AdoptionResult
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.takeover import adopt
-from custom_components.loxone_miniserver.takeover.adopt import AdoptionResult
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
@@ -192,7 +192,7 @@ def test_a_record_without_a_unique_id_still_moves_to_the_entry(hass: HomeAssista
     result = AdoptionResult(outcome="finished")
 
     with mock.patch(
-        "custom_components.loxone_miniserver.takeover.adopt.er.async_entries_for_config_entry",
+        "custom_components.loxone_miniserver.compat.takeover.adopt.er.async_entries_for_config_entry",
         return_value=[idless],
     ):
         adopt._move_entities(ent_reg, _as_entry(entry), legacy.entry_id, result, staying={})  # noqa: SLF001

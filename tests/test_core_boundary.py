@@ -70,29 +70,29 @@ ALLOWED_COUPLING: Final = frozenset(
     {
         # adoption before the hub device, finish after the platforms, takeover issues,
         # scanner, legacy shims and the event bridge: the overlay __init__.py wrapper
-        ("__init__.py", "takeover"),
-        ("__init__.py", "takeover.issues"),
-        ("__init__.py", "takeover.scanner"),
-        ("__init__.py", "takeover.shims:async_note_legacy_entry"),
-        ("__init__.py", "takeover.shims:async_setup_legacy_event_bridge"),
-        ("__init__.py", "takeover.shims:async_setup_legacy_shims"),
+        ("__init__.py", "compat.takeover"),
+        ("__init__.py", "compat.takeover.issues"),
+        ("__init__.py", "compat.takeover.scanner"),
+        ("__init__.py", "compat.takeover.shims:async_note_legacy_entry"),
+        ("__init__.py", "compat.takeover.shims:async_setup_legacy_event_bridge"),
+        ("__init__.py", "compat.takeover.shims:async_setup_legacy_shims"),
         # TakeoverFlowMixin: the overlay config_flow.py
-        ("config_flow.py", "takeover.flow:TakeoverFlowMixin"),
+        ("config_flow.py", "compat.takeover.flow:TakeoverFlowMixin"),
         # legacy static attributes for legacy_compat entries (D-4): the overlay entity.py
-        ("entity.py", "takeover.legacy:legacy_compat_enabled"),
+        ("entity.py", "compat.legacy_attributes:legacy_attributes_wanted"),
         # TAKEOVER_DATA_KEY for the compat step: the overlay options_flow.py
-        ("options_flow.py", "takeover:TAKEOVER_DATA_KEY"),
+        ("options_flow.py", "compat.takeover:TAKEOVER_DATA_KEY"),
         # registers the takeover repair flows' issue prefix: the overlay registers it itself
-        ("repairs.py", "takeover.repairs"),
+        ("repairs.py", "compat.takeover.repairs"),
         # LegacyEventBridge type of a runtime field (TYPE_CHECKING only)
-        ("runtime.py", "takeover.shims:LegacyEventBridge"),
+        ("runtime.py", "compat.takeover.shims:LegacyEventBridge"),
         # first-mood-list judgement and the late "not continued" report: the overlay scene.py
-        ("scene.py", "takeover.adopt"),
-        ("scene.py", "takeover.adopt:NOT_CONTINUED_NO_PLAN_ROW"),
+        ("scene.py", "compat.takeover.adopt"),
+        ("scene.py", "compat.takeover.adopt:NOT_CONTINUED_NO_PLAN_ROW"),
         # takeover review gate (GATE_CLOSED_PHASES, phase keys): the overlay stale.py
-        ("stale.py", "takeover:GATE_CLOSED_PHASES"),
-        ("stale.py", "takeover:TAKEOVER_DATA_KEY"),
-        ("stale.py", "takeover:TAKEOVER_KEY_PHASE"),
+        ("stale.py", "compat.takeover:GATE_CLOSED_PHASES"),
+        ("stale.py", "compat.takeover:TAKEOVER_DATA_KEY"),
+        ("stale.py", "compat.takeover:TAKEOVER_KEY_PHASE"),
     }
 )
 
@@ -424,24 +424,29 @@ def test_escape_overlay_only_namespace_package(tmp_path: Path, monkeypatch: pyte
 def test_escape_new_name_from_an_allowed_overlay_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Review P.19b M-3: one more symbol from an allow-listed overlay module is a new coupling.
 
-    ``__init__.py`` may import the ``takeover`` package itself; the P.19b
-    checker folded every symbol of that package onto the same key, so
-    ``from .takeover import TAKEOVER_KEY_PHASE`` kept the gate green.
+    ``scene.py`` may import the ``compat.takeover.adopt`` module itself; the
+    P.19b checker folded every symbol of an allowed module onto the same key,
+    so ``from .compat.takeover.adopt import judge_first_mood_list`` kept the
+    gate green. (Until WP-P.20 the probe was ``__init__.py`` importing from
+    the ``takeover`` package; the overlay ``__init__.py`` took that import.)
     """
     core, _ = _real_tree_copy(tmp_path, monkeypatch)
     assert coupling_points() == ALLOWED_COUPLING, "the copy starts from the real tree"
-    _append(core / "__init__.py", "from .takeover import TAKEOVER_KEY_PHASE")
-    assert coupling_points() - ALLOWED_COUPLING == {("__init__.py", "takeover:TAKEOVER_KEY_PHASE")}
+    _append(core / "scene.py", "from .compat.takeover.adopt import judge_first_mood_list")
+    assert coupling_points() - ALLOWED_COUPLING == {("scene.py", "compat.takeover.adopt:judge_first_mood_list")}
 
 
 def test_escape_widened_symbol_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review P.19b M-3: widening an existing symbol import by one name adds exactly that name."""
+    """Review P.19b M-3: widening an existing symbol import by one name adds exactly that name.
+
+    The probe widens ``stale.py``'s import (P.20b's line; until WP-P.20 it was
+    ``options_flow.py``'s, which the overlay ``options_flow.py`` took over).
+    """
     core, _ = _real_tree_copy(tmp_path, monkeypatch)
-    options_flow = core / "options_flow.py"
-    source = options_flow.read_text(encoding="utf-8")
-    widened = source.replace(
-        "from .takeover import TAKEOVER_DATA_KEY\n", "from .takeover import TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE\n"
-    )
+    stale = core / "stale.py"
+    source = stale.read_text(encoding="utf-8")
+    line = "from .compat.takeover import GATE_CLOSED_PHASES, TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE\n"
+    widened = source.replace(line, line.replace("TAKEOVER_KEY_PHASE", "TAKEOVER_KEY_PHASE, TAKEOVER_KEY_VARIANT"))
     assert widened != source
-    options_flow.write_text(widened, encoding="utf-8")
-    assert coupling_points() - ALLOWED_COUPLING == {("options_flow.py", "takeover:TAKEOVER_KEY_PHASE")}
+    stale.write_text(widened, encoding="utf-8")
+    assert coupling_points() - ALLOWED_COUPLING == {("stale.py", "compat.takeover:TAKEOVER_KEY_VARIANT")}

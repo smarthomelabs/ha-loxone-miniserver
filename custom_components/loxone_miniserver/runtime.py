@@ -45,11 +45,11 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+    from .compat.takeover.shims import LegacyEventBridge
     from .coordinator import LoxoneHealthCoordinator, MessageCenterSensorView
     from .cover import LoxoneCover
     from .dynamic import StructureWatch
     from .platform_setup import EntryPlan
-    from .takeover.shims import LegacyEventBridge
 
 
 def _no_plan() -> EntryPlan:

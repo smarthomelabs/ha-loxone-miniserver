@@ -15,14 +15,13 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone.controls.security import nfc_timestamp
-from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT, DOMAIN
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_HA_VERSION,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
 )
-from custom_components.loxone_miniserver.takeover.shims import (
+from custom_components.loxone_miniserver.compat.takeover.shims import (
     ATTR_CODE_DATE,
     ATTR_ENTRY_ID_KEY,
     ATTR_NAME,
@@ -36,6 +35,7 @@ from custom_components.loxone_miniserver.takeover.shims import (
     _value_streams,
     async_remove_legacy_event_bridge,
 )
+from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT, DOMAIN
 from homeassistant import const as ha_const
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant
@@ -572,7 +572,7 @@ async def test_no_issue_while_the_running_minor_is_the_recorded_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Same minor as the takeover (patch bumps and any number of days aside): the shim is still in its window."""
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", "2026.11.3")
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.shims.ha_version", "2026.11.3")
     entry = await set_up(
         hass,
         loxone_harness,
@@ -598,7 +598,7 @@ async def test_the_issue_appears_past_the_recorded_release_and_promises_no_break
     """Owner decision (review M3): past the recorded minor the issue is raised — and it names no
     HA version as the break, because the integration itself never stops the shims.
     """
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", running)
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.shims.ha_version", running)
     entry = await set_up(
         hass,
         loxone_harness,
@@ -624,7 +624,7 @@ async def test_a_december_record_rolls_the_year(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """``2026.12`` is past at ``2027.1`` — Home Assistant's calendar, not a decimal counter."""
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", "2027.1.0")
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.shims.ha_version", "2027.1.0")
     entry = await set_up(
         hass,
         loxone_harness,
@@ -647,7 +647,7 @@ async def test_switching_compat_off_removes_the_deprecation_issue(
     """Owner decision (review M3): the issue is the owner's to close — compat off (real options
     flow, reload) deletes it.
     """
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.shims.ha_version", "2026.12.0")
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.shims.ha_version", "2026.12.0")
     entry = await set_up(
         hass,
         loxone_harness,

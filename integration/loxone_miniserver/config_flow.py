@@ -71,6 +71,7 @@ from homeassistant.helpers.selector import (
 )
 
 from . import subentry_flow
+from .compat.takeover.flow import TakeoverFlowMixin
 from .const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -91,7 +92,6 @@ from .entry import FIRMWARE_BELOW_FLOOR
 from .options_flow import LoxoneOptionsFlow
 from .runtime import auth_failure_ledger
 from .serial import same_serial
-from .takeover.flow import TakeoverFlowMixin
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -13,9 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
-from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT
-from custom_components.loxone_miniserver.options_flow import OPTION_STEP_COMPAT
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
@@ -23,6 +21,8 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_KEY_VARIANT,
     TAKEOVER_PHASE_DONE,
 )
+from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT
+from custom_components.loxone_miniserver.options_flow import OPTION_STEP_COMPAT
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 

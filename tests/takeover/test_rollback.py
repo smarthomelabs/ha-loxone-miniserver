@@ -17,9 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.stale import takeover_review_open
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     ISSUE_KEY_REVIEW,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_DISABLED_BY,
@@ -29,27 +27,29 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_ROLLBACK,
 )
-from custom_components.loxone_miniserver.takeover.issues import (
+from custom_components.loxone_miniserver.compat.takeover.issues import (
     ISSUE_KEY_FINISH,
     ISSUE_KEY_ROLLBACK,
     async_refresh_takeover_issues,
     issue_id,
 )
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
-from custom_components.loxone_miniserver.takeover.rollback import (
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.rollback import (
     RollbackError,
     _move_device_back,
     _move_entity_back,
     async_rollback,
 )
-from custom_components.loxone_miniserver.takeover.shims import LEGACY_ALIASES
-from custom_components.loxone_miniserver.takeover.store import (
+from custom_components.loxone_miniserver.compat.takeover.shims import LEGACY_ALIASES
+from custom_components.loxone_miniserver.compat.takeover.store import (
     SNAPSHOT_KEY_DEVICES,
     SNAPSHOT_KEY_ENTITIES,
     SNAPSHOT_VERSION,
     async_load_snapshot,
     snapshot_key,
 )
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.stale import takeover_review_open
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -69,7 +69,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from aioloxone.testing import MiniserverHarness
-    from custom_components.loxone_miniserver.takeover.store import Snapshot
+    from custom_components.loxone_miniserver.compat.takeover.store import Snapshot
     from homeassistant.config_entries import ConfigEntry
 
 pytestmark = pytest.mark.parametrize("load_registries", [False])
@@ -587,7 +587,7 @@ async def test_a_stopped_rollback_continues_forward_when_the_owner_re_enables_th
     def _boom(*_args: Any, **_kwargs: Any) -> None:
         raise RuntimeError(_cut)
 
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.rollback._move_device_back", _boom)
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.rollback._move_device_back", _boom)
     with pytest.raises(RuntimeError, match=_cut):
         await async_rollback(hass, entry, snapshot)
     await hass.async_block_till_done()
@@ -972,7 +972,7 @@ async def test_a_cut_rollback_never_deletes_the_records_still_under_the_entry(  
         "mid_entities": ("_move_entity_back", _half),
         "after_entities": ("_move_device_back", _boom),
     }[cut]
-    monkeypatch.setattr(f"custom_components.loxone_miniserver.takeover.rollback.{target}", handler)
+    monkeypatch.setattr(f"custom_components.loxone_miniserver.compat.takeover.rollback.{target}", handler)
     with pytest.raises(RuntimeError, match=cut_reason):
         await async_rollback(hass, entry, snapshot)
     monkeypatch.undo()
@@ -1058,7 +1058,7 @@ async def test_a_cut_merged_rollback_keeps_its_record_while_records_stay_under_t
     def _boom(*_args: Any, **_kwargs: Any) -> None:
         raise RuntimeError(cut_reason)
 
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.rollback._move_entity_back", _boom)
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.rollback._move_entity_back", _boom)
     with pytest.raises(RuntimeError, match=cut_reason):
         await async_rollback(hass, own, snapshot)
     monkeypatch.undo()
@@ -1280,7 +1280,7 @@ async def test_an_unanswerable_probe_keeps_the_standing_card(  # noqa: PLR0913 -
     async def _boom(*_args: Any, **_kwargs: Any) -> None:
         raise RuntimeError(_break)
 
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.issues.async_get_integration", _boom)
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.issues.async_get_integration", _boom)
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
 
@@ -1312,7 +1312,7 @@ async def test_a_clean_probe_answer_deletes_the_standing_card(  # noqa: PLR0913 
     async def _not_found(_hass: HomeAssistant, domain: str) -> None:
         raise IntegrationNotFound(domain)
 
-    monkeypatch.setattr("custom_components.loxone_miniserver.takeover.issues.async_get_integration", _not_found)
+    monkeypatch.setattr("custom_components.loxone_miniserver.compat.takeover.issues.async_get_integration", _not_found)
     await async_refresh_takeover_issues(hass, entry)
 
     assert (DOMAIN, issue_id(ISSUE_KEY_ROLLBACK, entry.entry_id)) not in ir.async_get(hass).issues

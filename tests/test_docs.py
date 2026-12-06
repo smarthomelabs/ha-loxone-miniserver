@@ -306,7 +306,7 @@ def test_migration_guide_names_every_scanned_event_type() -> None:
     ``LEGACY_FIRED_EVENTS``, ``takeover/scanner.py``), so a new scanned event
     without a guide line fails here — the third non-vacuity target of the card.
     """
-    from custom_components.loxone_miniserver.takeover import scanner
+    from custom_components.loxone_miniserver.compat.takeover import scanner
 
     guide = (DOCS / "migration.md").read_text(encoding="utf-8")
     for event_type in sorted(scanner.LEGACY_EVENT_TYPES | scanner.LEGACY_FIRED_EVENTS):
@@ -320,7 +320,7 @@ def test_migration_guide_covers_every_finding_kind() -> None:
     kind as an HTML comment (``<!-- kind:service -->``). A new finding kind
     without a guide row fails here (review T1).
     """
-    from custom_components.loxone_miniserver.takeover import scanner
+    from custom_components.loxone_miniserver.compat.takeover import scanner
 
     scan = _scan_section((DOCS / "migration.md").read_text(encoding="utf-8"))
     for kind in scanner.FindingKind:

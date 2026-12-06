@@ -70,11 +70,11 @@ from homeassistant.helpers import entity_registry as er
 
 from . import platform_setup, selective, stale, unique_ids
 from .commands import async_send, loxone_command
+from .compat.takeover import adopt
+from .compat.takeover.adopt import NOT_CONTINUED_NO_PLAN_ROW
 from .const import CONF_GENERATE_SCENES, DEFAULT_GENERATE_SCENES, DOMAIN
 from .entity import LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
-from .takeover import adopt
-from .takeover.adopt import NOT_CONTINUED_NO_PLAN_ROW
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -358,12 +358,12 @@ class _MoodScenes:
         what that review must show: the report ran before any list existed
         (WP-C.3 review r3, finding r2-1), so while the review is open these
         rows are reported to it instead of waiting unnamed (WP-B.7 review r4,
-        finding 1); :func:`.takeover.adopt.report_late_not_continued` owns the
+        finding 1); :func:`.compat.takeover.adopt.report_late_not_continued` owns the
         record and the issue, and names them ``no_plan_row``, C.3's own reason
         for a record no §3a row claims. Reporting also covers the shape the
         gate cannot: a review **already accepted** when the controller's first
         list after the takeover arrives (Submit beat the list) still gets its
-        line and reopens — :func:`.takeover.adopt.judge_first_mood_list` marks
+        line and reopens — :func:`.compat.takeover.adopt.judge_first_mood_list` marks
         the judged controller so every later list follows the plain rule
         again (WP-C.5 review R2-H1, owner decision a: nothing an adopted row
         dies over goes unseen). A record the owner disabled is never named -

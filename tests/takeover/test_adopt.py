@@ -18,11 +18,7 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
-from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT, DOMAIN
-from custom_components.loxone_miniserver.devices import area_store_key
-from custom_components.loxone_miniserver.health import HEALTH_KEYS, health_state, health_unique_id
-from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
@@ -34,15 +30,22 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_PENDING,
 )
-from custom_components.loxone_miniserver.takeover import issues as takeover_issues
-from custom_components.loxone_miniserver.takeover.adopt import _replace_review_issue, async_finish_after_platforms
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
-from custom_components.loxone_miniserver.takeover.store import (
+from custom_components.loxone_miniserver.compat.takeover import issues as takeover_issues
+from custom_components.loxone_miniserver.compat.takeover.adopt import (
+    _replace_review_issue,
+    async_finish_after_platforms,
+)
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.store import (
     SNAPSHOT_VERSION,
     Snapshot,
     async_load_snapshot,
     snapshot_key,
 )
+from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT, DOMAIN
+from custom_components.loxone_miniserver.devices import area_store_key
+from custom_components.loxone_miniserver.health import HEALTH_KEYS, health_state, health_unique_id
+from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from homeassistant import const as ha_const
 from homeassistant.config_entries import (
     ConfigEntry,

@@ -235,8 +235,7 @@ async def test_the_gate_phase_arm_closes_for_done_and_finished_only(
     leftovers are exactly what the sweep is for). The issue arm applies to
     every phase, ``finished`` included.
     """
-    from custom_components.loxone_miniserver.stale import takeover_review_open
-    from custom_components.loxone_miniserver.takeover import (
+    from custom_components.loxone_miniserver.compat.takeover import (
         TAKEOVER_DATA_KEY,
         TAKEOVER_KEY_PHASE,
         TAKEOVER_PHASE_ADOPTED,
@@ -244,6 +243,7 @@ async def test_the_gate_phase_arm_closes_for_done_and_finished_only(
         TAKEOVER_PHASE_FINISHED,
         TAKEOVER_PHASE_PENDING,
     )
+    from custom_components.loxone_miniserver.stale import takeover_review_open
     from pytest_homeassistant.common import MockConfigEntry as Entry
 
     gated: list[tuple[str, bool]] = [

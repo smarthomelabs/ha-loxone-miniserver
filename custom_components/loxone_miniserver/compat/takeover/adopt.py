@@ -74,7 +74,6 @@ from typing import TYPE_CHECKING, Any, Final
 import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
-from custom_components.loxone_miniserver.exceptions import TakeoverBlockedError
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.const import __version__ as ha_version
@@ -108,6 +107,7 @@ from . import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_ROLLBACK,
 )
+from .exceptions import TakeoverBlockedError
 from .legacy import LEGACY_DOMAIN
 from .scanner import async_render_dropped_groups, async_render_findings, async_schedule_review
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records

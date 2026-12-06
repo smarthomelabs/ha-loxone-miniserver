@@ -226,9 +226,9 @@ def _legacy_state_attributes_wanted(entry: LoxoneConfigEntry) -> bool:
     attributes; ``uuid``, ``device_type`` and ``state_uuid`` travel in device
     diagnostics, ``room`` and ``category`` (project text) nowhere else.
     """
-    from .takeover.legacy import legacy_compat_enabled  # noqa: PLC0415 - the overlay seam, see the docstring
+    from .compat.legacy_attributes import legacy_attributes_wanted  # noqa: PLC0415 - overlay seam (P.20b)
 
-    return legacy_compat_enabled(entry)
+    return legacy_attributes_wanted(entry)
 
 
 class LoxoneEntity(Entity):

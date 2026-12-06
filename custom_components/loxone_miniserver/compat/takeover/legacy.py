@@ -21,6 +21,7 @@ from dataclasses import dataclass, fields
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from custom_components.loxone_miniserver.compat.takeover import TAKEOVER_DATA_KEY
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_LEGACY_COMPAT,
@@ -29,7 +30,6 @@ from custom_components.loxone_miniserver.const import (
     CONF_USERNAME,
     CONF_VERIFY_SSL,
 )
-from custom_components.loxone_miniserver.takeover import TAKEOVER_DATA_KEY
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 

@@ -24,6 +24,16 @@ import probatio
 import pytest
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import config_flow
+from custom_components.loxone_miniserver.compat.takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_MERGED_ENTRY,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_KEY_VARIANT,
+    TAKEOVER_PHASE_PENDING,
+)
+from custom_components.loxone_miniserver.compat.takeover.flow import _VARIANT_LABELS, TakeoverFlowMixin
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN, Variant
 from custom_components.loxone_miniserver.const import (
     CONF_ALARM_CODE_FORMAT,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
@@ -36,16 +46,6 @@ from custom_components.loxone_miniserver.const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from custom_components.loxone_miniserver.takeover import (
-    TAKEOVER_DATA_KEY,
-    TAKEOVER_KEY_LEGACY_ENTRY_ID,
-    TAKEOVER_KEY_MERGED_ENTRY,
-    TAKEOVER_KEY_PHASE,
-    TAKEOVER_KEY_VARIANT,
-    TAKEOVER_PHASE_PENDING,
-)
-from custom_components.loxone_miniserver.takeover.flow import _VARIANT_LABELS, TakeoverFlowMixin
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN, Variant
 from homeassistant.config_entries import (
     SOURCE_DHCP,
     SOURCE_INTEGRATION_DISCOVERY,
@@ -1635,7 +1635,7 @@ async def test_the_scanner_answer_shows_up_once_c5_answers(
     flow_id = result["flow_id"]
 
     with patch(
-        "custom_components.loxone_miniserver.takeover.flow.async_count_findings",
+        "custom_components.loxone_miniserver.compat.takeover.flow.async_count_findings",
         AsyncMock(return_value=3),
     ):
         shown = await configure(hass, flow_id, None)  # re-renders the confirm form (POST without a body)

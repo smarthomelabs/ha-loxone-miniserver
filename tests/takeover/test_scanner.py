@@ -1,6 +1,6 @@
 """The automation and script scanner and the ``takeover_review`` issue (WP-C.5).
 
-Three layers, matching :mod:`custom_components.loxone_miniserver.takeover.scanner`:
+Three layers, matching :mod:`custom_components.loxone_miniserver.compat.takeover.scanner`:
 the pure :func:`scan_config` walk over one loaded ``raw_config`` (a table of
 every pattern of ``services-and-events.md`` §1/§2/§5 plus every false-positive
 guard), :func:`async_scan` over a booted install (automations and scripts set
@@ -20,9 +20,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from aioloxone.testing import MiniserverHarness
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.stale import takeover_review_open
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_GROUPS,
@@ -33,9 +31,9 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     adopt,
 )
-from custom_components.loxone_miniserver.takeover import scanner as sc
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
-from custom_components.loxone_miniserver.takeover.scanner import (
+from custom_components.loxone_miniserver.compat.takeover import scanner as sc
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.scanner import (
     MAX_LISTED_FINDINGS,
     SCRIPT_RESCAN_DEBOUNCE_SECONDS,
     Finding,
@@ -48,6 +46,8 @@ from custom_components.loxone_miniserver.takeover.scanner import (
     async_schedule_review,
     scan_config,
 )
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.stale import takeover_review_open
 from freezegun import freeze_time
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config as conf_util

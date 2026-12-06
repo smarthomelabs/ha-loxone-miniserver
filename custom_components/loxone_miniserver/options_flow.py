@@ -38,6 +38,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
+from .compat.takeover import TAKEOVER_DATA_KEY
 from .const import (
     ALARM_CODE_FORMATS,
     CLIMATE_AUTO_MODES,
@@ -59,7 +60,6 @@ from .const import (
     FAN_OVERRIDE_MIN,
 )
 from .selective import control_options, excluded_count, preview, select_options, stored_parts
-from .takeover import TAKEOVER_DATA_KEY
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -95,12 +95,13 @@ import logging
 from typing import TYPE_CHECKING, Any, cast
 
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.exceptions import RollbackFinishingError
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.typing import UNDEFINED
+
+from .exceptions import RollbackFinishingError
 
 if TYPE_CHECKING:
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry

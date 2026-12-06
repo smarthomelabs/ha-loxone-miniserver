@@ -56,25 +56,3 @@ class UnknownEntryVersionError(ConfigEntryError):
     The raise site carries the translated key and the version it found; the
     class lets a catcher single out this failure (``tests/test_entry.py``).
     """
-
-
-class TakeoverBlockedError(ConfigEntryError):
-    """The legacy entry is still enabled; the takeover refuses to run beside it."""
-
-    def __init__(self) -> None:
-        """Point at the translated exception text."""
-        super().__init__(translation_domain=DOMAIN, translation_key="takeover_blocked")
-
-
-class RollbackFinishingError(ConfigEntryNotReady):
-    """A stopped rollback finishes in this setup; the entry leaves with its removal.
-
-    Raised to unwind a setup that must not forward platforms (the legacy entry
-    serves the Miniserver again); the removal runs as a background task the
-    moment the setup lock is free (``takeover/rollback.py``, WP-C.4 review r2,
-    finding N2), so retrying is exactly the right thing to do for a moment.
-    """
-
-    def __init__(self) -> None:
-        """Point at the translated exception text."""
-        super().__init__(translation_domain=DOMAIN, translation_key="rollback_finishing")

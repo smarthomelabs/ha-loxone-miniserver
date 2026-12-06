@@ -14,9 +14,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_PHASE,
@@ -24,22 +22,24 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_FINISHED,
 )
-from custom_components.loxone_miniserver.takeover.adopt import _replace_review_issue
-from custom_components.loxone_miniserver.takeover.issues import (
+from custom_components.loxone_miniserver.compat.takeover.adopt import _replace_review_issue
+from custom_components.loxone_miniserver.compat.takeover.issues import (
     ISSUE_KEY_FINISH,
     ISSUE_KEY_ROLLBACK,
     async_refresh_takeover_issues,
     issue_id,
 )
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
-from custom_components.loxone_miniserver.takeover.repairs import TakeoverFinishFlow, TakeoverRollbackFlow
-from custom_components.loxone_miniserver.takeover.rollback import (
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.repairs import TakeoverFinishFlow, TakeoverRollbackFlow
+from custom_components.loxone_miniserver.compat.takeover.rollback import (
     RollbackError,
     _diff,
     _move_device_back,
     _move_entity_back,
 )
-from custom_components.loxone_miniserver.takeover.store import SNAPSHOT_VERSION, snapshot_key
+from custom_components.loxone_miniserver.compat.takeover.store import SNAPSHOT_VERSION, snapshot_key
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er

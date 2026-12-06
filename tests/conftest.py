@@ -46,6 +46,12 @@ from unittest.mock import patch
 import pytest
 from aioloxone import ConnectionState
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness, run_harness
+from custom_components.loxone_miniserver.compat.takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_DONE,
+)
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -56,12 +62,6 @@ from custom_components.loxone_miniserver.const import (
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     PLATFORMS,
-)
-from custom_components.loxone_miniserver.takeover import (
-    TAKEOVER_DATA_KEY,
-    TAKEOVER_KEY_LEGACY_ENTRY_ID,
-    TAKEOVER_KEY_PHASE,
-    TAKEOVER_PHASE_DONE,
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform

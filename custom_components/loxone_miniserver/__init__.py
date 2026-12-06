@@ -24,8 +24,16 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
-from . import coordinator, dynamic, issues, takeover, unsupported, value_links
+from . import coordinator, dynamic, issues, unsupported, value_links
 from . import entry as entry_helpers
+from .compat import takeover
+from .compat.takeover import issues as takeover_issues
+from .compat.takeover import scanner as takeover_scanner
+from .compat.takeover.shims import (
+    async_note_legacy_entry,
+    async_setup_legacy_event_bridge,
+    async_setup_legacy_shims,
+)
 from .const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from .entry import _async_run_session, _auth_failure_key, _build_session, _SessionEvents
@@ -41,13 +49,6 @@ from .serial import same_serial
 from .services import async_setup_services
 from .stale import async_remove_config_entry_device as _remove_config_entry_device
 from .structure_cache import async_remove_structure_store
-from .takeover import issues as takeover_issues
-from .takeover import scanner as takeover_scanner
-from .takeover.shims import (
-    async_note_legacy_entry,
-    async_setup_legacy_event_bridge,
-    async_setup_legacy_shims,
-)
 
 if TYPE_CHECKING:
     from aioloxone.structure import Structure

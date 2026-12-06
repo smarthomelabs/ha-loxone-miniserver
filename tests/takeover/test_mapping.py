@@ -38,15 +38,15 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.health import health_state
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_NOT_MOVED,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_PHASE_DONE,
 )
+from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.health import health_state
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
