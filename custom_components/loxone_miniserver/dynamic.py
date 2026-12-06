@@ -242,25 +242,35 @@ async def _async_add_arrived(
     """
     arrived = set(added)
     runtime = entry.runtime_data
-    rows = [item for item in new_plan.entities if item.control.uuid_action in arrived]
-    unsupported = [
-        control
-        for control in type_unsupported_controls(runtime.structure)
-        if control.uuid_action in arrived and not selective.is_excluded(entry, control)
+    registry = er.async_get(hass)
+    # Platform callbacks first (audit P.2 minor 9): a row the entry cannot
+    # build — its platform was never forwarded — must not leave a device behind
+    # that carries nothing (``unsupported.py``'s promise; a reload builds
+    # neither). A row whose record already exists keeps its owner in the set:
+    # the device is get-or-create, and that record rides on it.
+    rows = [
+        item
+        for item in new_plan.entities
+        if item.control.uuid_action in arrived and item.schema.platform in runtime.add_entities
     ]
+    unsupported = (
+        [
+            control
+            for control in type_unsupported_controls(runtime.structure)
+            if control.uuid_action in arrived and not selective.is_excluded(entry, control)
+        ]
+        if Platform.SENSOR in runtime.add_entities
+        else []
+    )
     owners = {item.device_control.uuid_action: item.device_control for item in rows}
     for control in unsupported:
         owner = device_control(control, runtime.structure)
         owners.setdefault(owner.uuid_action, owner)
     await async_setup_control_devices(hass, entry, owners.values())
-    registry = er.async_get(hass)
     entities: dict[Platform, list[LoxoneEntity]] = {}
     for item in rows:
         if registry.async_get_entity_id(str(item.schema.platform), DOMAIN, item.unique_id) is not None:
             continue
-        add_entities = entry.runtime_data.add_entities.get(item.schema.platform)
-        if add_entities is None:
-            continue  # the entry did not forward this platform: a reload builds the row no more than we do
         entities.setdefault(item.schema.platform, []).append(
             item.schema.entity_cls(entry, item.control, item.schema.description, device_control=item.device_control)
         )
@@ -268,9 +278,6 @@ async def _async_add_arrived(
         unique_id = UNSUPPORTED_SCHEMA.unique_id_fn(control)
         if registry.async_get_entity_id(str(Platform.SENSOR), DOMAIN, unique_id) is not None:
             continue
-        add_entities = runtime.add_entities.get(Platform.SENSOR)
-        if add_entities is None:
-            continue  # the entry did not forward the sensor platform
         entities.setdefault(Platform.SENSOR, []).append(
             UnsupportedControlSensor(
                 entry, control, UNSUPPORTED_SCHEMA, device_control=device_control(control, runtime.structure)

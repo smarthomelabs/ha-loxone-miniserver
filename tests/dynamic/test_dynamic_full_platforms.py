@@ -358,12 +358,21 @@ async def test_arrivals_on_an_entry_without_those_platforms_build_nothing(
     loxone_harness: MiniserverHarness,
     deploy: Deployer,
 ) -> None:
-    """A platform the entry never forwarded has no stored callback: the pass adds nothing, loudly or otherwise."""
+    """A platform the entry never forwarded has no stored callback: the pass adds nothing, loudly or otherwise.
+
+    No device either (audit P.2 minor 9): the arrivals' devices are created
+    only for rows a stored callback can build, so no device is left carrying
+    nothing.
+    """
     await setup_integration(hass, mock_config_entry, platforms=[Platform.BINARY_SENSOR])
     registry = er.async_get(hass)
     deploy.deploy(lambda doc: doc["controls"].update(ANNEX_CONTROL))
     deploy.deploy(lambda doc: doc["controls"].update({FUTURE_UUID: FUTURE_CONTROL}))
     await settle(hass, mock_config_entry)
+
+    devices = dr.async_get(hass)
+    for uuid in (ANNEX, FUTURE_UUID):
+        assert devices.async_get_device_by_identifier((DOMAIN, uuid), mock_config_entry.entry_id) is None, uuid
 
     assert registry.async_get_entity_id(str(Platform.SWITCH), DOMAIN, ANNEX) is None
     assert (
@@ -372,3 +381,95 @@ async def test_arrivals_on_an_entry_without_those_platforms_build_nothing(
         )
         is None
     )
+
+
+#: Controls-only overlays a running entry receives as a deploy (the platform packages' fixtures).
+#: B.11 and B.13 are left out: they move a kept control's type and reload by design
+#: (``test_a_deployed_overlay_lands_exactly_what_a_reload_builds`` covers them).
+LIVE_OVERLAYS: Final = tuple(f"B.{number}" for number in range(6, 23) if f"B.{number}" not in DIVERGING_OVERLAYS)
+
+#: One entity row of the full comparison: what the owner sees of the record.
+type _FullEntityRow = tuple[str, str, str, tuple[str, ...] | None, str | None, str | None, str | None, str | None]
+
+#: One device row of the full comparison: identifiers, name, area, parent identifiers, model.
+type _FullDeviceRow = tuple[tuple[str, ...], str | None, str | None, tuple[str, ...] | None, str | None]
+
+
+def _full_registry_state(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> tuple[tuple[_FullEntityRow, ...], tuple[_FullDeviceRow, ...]]:
+    """Entity and device rows with everything a live add could get wrong (audit P.2 7b, review E6).
+
+    Beyond :func:`_registry_state`: each entity's disabled state, category,
+    original name and translation key; each device's name, area, parent and
+    model.
+    """
+    devices = dr.async_get(hass)
+    entry_devices = dr.async_entries_for_config_entry(devices, entry.entry_id)
+
+    def ids(device_id: str | None) -> tuple[str, ...] | None:
+        device = devices.async_get(device_id) if device_id is not None else None
+        if device is None:
+            return None
+        return tuple(sorted(value for domain, value in device.identifiers if domain == DOMAIN))
+
+    entity_rows: list[_FullEntityRow] = [
+        (
+            record.entity_id,
+            record.unique_id or "",
+            str(record.platform),
+            ids(record.device_id),
+            None if record.disabled_by is None else str(record.disabled_by),
+            None if record.entity_category is None else str(record.entity_category),
+            None if record.original_name is None else str(record.original_name),
+            record.translation_key,
+        )
+        for record in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    ]
+    device_rows: list[_FullDeviceRow] = [
+        (
+            ids(device.id) or (),
+            device.name,
+            device.area_id,
+            ids(device.via_device_id),
+            device.model,
+        )
+        for device in entry_devices
+    ]
+    return (tuple(sorted(entity_rows)), tuple(sorted(device_rows, key=repr)))
+
+
+@pytest.mark.parametrize("overlay", LIVE_OVERLAYS)
+async def test_the_live_arrival_matches_what_a_reload_builds(  # noqa: PLR0913 - overlay joins the standard set
+    hass: HomeAssistant,
+    loaded_all: MockConfigEntry,
+    deploy: Deployer,
+    freezer: FrozenDateTimeFactory,
+    loxapp3_with: Loxapp3With,
+    overlay: str,
+) -> None:
+    """Audit M4 parity without a reload in between: the live add equals the reload, field by field.
+
+    A controls-only deploy lands through the stored platform callbacks (the
+    watch object survives: no reload ran); only then is the entry reloaded and
+    the two registry pictures compared — entity ids, unique ids, platforms,
+    owning devices, disabled state, category, names, translation keys, and the
+    devices' names, areas, parents and models.
+    """
+    before = _full_registry_state(hass, loaded_all)
+    watch_before = watch(loaded_all, hass)
+
+    full = loxapp3_with(overlay)
+    deploy.deploy(lambda doc: doc.update(deepcopy(full)))
+    await settle(hass, loaded_all)
+    await wait_until(lambda: _full_registry_state(hass, loaded_all) != before)
+    await hass.async_block_till_done()
+    assert loaded_all.state is ConfigEntryState.LOADED
+    assert watch(loaded_all, hass) is watch_before  # landed live: no reload rebuilt the watch
+    live = _full_registry_state(hass, loaded_all)
+
+    await hass.config_entries.async_reload(loaded_all.entry_id)
+    await hass.async_block_till_done()
+
+    assert live == _full_registry_state(hass, loaded_all)
+    assert len(live[0]) > len(before[0])  # the overlay really arrived
