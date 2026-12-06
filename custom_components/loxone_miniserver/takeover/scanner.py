@@ -696,7 +696,10 @@ def _yaml_sensor_findings(hass: HomeAssistant) -> list[Finding]:
     """Registry records of the legacy YAML platform: ``platform == loxone``, no config entry.
 
     They are outside the takeover by definition - a config entry move cannot
-    reach them (``storage-layout.md`` §3, R8 §2.4) - so each is listed.
+    reach them (``storage-layout.md`` §3, R8 §2.4) - so each is listed. The
+    detail is the record's domain alone: the sentence around it is a report
+    text, translated where the line is rendered (:func:`_detail`), so no
+    English prose is frozen into a finding (WP-T.2c).
     """
     return [
         Finding(
@@ -705,7 +708,7 @@ def _yaml_sensor_findings(hass: HomeAssistant) -> list[Finding]:
             item_id=record.entity_id,
             alias=record.entity_id,
             path=None,
-            detail=f"{LEGACY_DOMAIN} YAML {record.domain} entity",
+            detail=record.domain,
             link=None,
         )
         for record in er.async_get(hass).entities.values()
@@ -1102,8 +1105,12 @@ _MD_ESCAPE = str.maketrans({"[": r"\[", "]": r"\]", "*": r"\*", "`": r"\`"})
 def _render_line(finding: Finding, translations: Mapping[str, str]) -> str:
     """One finding as a Markdown item: link or alias and file, plus the replacement."""
     alias = finding.alias.translate(_MD_ESCAPE)
-    head = f"[{alias}]({finding.link})" if finding.link is not None else f"**{alias}** ({_source_file(finding)})"
-    location = f" at `{finding.path}`" if finding.path else ""
+    head = (
+        f"[{alias}]({finding.link})"
+        if finding.link is not None
+        else f"**{alias}** ({_source_file(finding, translations)})"
+    )
+    location = f" {_t(translations, 'at_path').format(path=finding.path)}" if finding.path else ""
     if finding.kind is FindingKind.SERVICE:
         key = f"services.{finding.detail.partition(' ')[0].replace('.', '_')}"
         advice = _t(translations, key)
@@ -1111,19 +1118,31 @@ def _render_line(finding: Finding, translations: Mapping[str, str]) -> str:
             advice = _t(translations, "services.other")
     else:
         advice = ""
-    joined = f"{head}{location}: {finding.detail}"
+    joined = f"{head}{location}: {_detail(finding, translations)}"
     return f"{joined} - {advice}" if advice else joined
 
 
-def _source_file(finding: Finding) -> str:
+def _detail(finding: Finding, translations: Mapping[str, str]) -> str:
+    """Return what one line reports, in the owner's language where the scanner wrote prose.
+
+    Only the YAML-sensor finding has a sentence here - every other detail is
+    an identifier, a service name or a stored reason the owner typed nowhere.
+    The domain travels unchanged in ``{domain}``.
+    """
+    if finding.kind is FindingKind.YAML_SENSOR:
+        return _t(translations, "yaml_detail").format(domain=finding.detail)
+    return finding.detail
+
+
+def _source_file(finding: Finding, translations: Mapping[str, str]) -> str:
     """Return the file or store the issue names for a finding without an edit link."""
     if finding.source is FindingSource.AUTOMATION:
         return _AUTOMATION_FILE
     if finding.source is FindingSource.SCRIPT:
         return _SCRIPT_FILE
     if finding.kind is FindingKind.GROUP:
-        return "Home Assistant groups"  # live group states: no registry, no file (review M6)
-    return "entity registry"
+        return _t(translations, "source_groups")  # live group states: no registry, no file (review M6)
+    return _t(translations, "source_registry")
 
 
 async def async_render_none(hass: HomeAssistant) -> str:

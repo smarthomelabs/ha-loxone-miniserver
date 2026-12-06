@@ -45,7 +45,7 @@
         "step": {
           "confirm": {
             "title": "Převzít nový Miniserver",
-            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Do tohoto formuláře zadejte heslo k účtu {username} nového Miniserveru. Home Assistant heslo ověří, než provede jakékoli změny. Poté přenese identitu položky na nové sériové číslo. ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
+            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Zadejte do tohoto formuláře heslo k účtu {username}, který je nastavený na novém Miniserveru. Home Assistant heslo ověří, než provede jakékoli změny. Poté přenese identitu položky na nové sériové číslo. ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
             "data": {
               "password": "Heslo"
             },

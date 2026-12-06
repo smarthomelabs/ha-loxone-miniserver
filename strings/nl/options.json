@@ -9,7 +9,7 @@
           "create_areas": "Ontbrekende ruimtes aanmaken"
         },
         "data_description": {
-          "create_areas": "Maak in Home Assistant een ruimte aan voor elke Loxone-ruimte die er nog geen heeft. Als dit uit staat, komen apparaten alleen in ruimtes die al in Home Assistant bestaan."
+          "create_areas": "Maak voor een Loxone-ruimte zo nodig een bijbehorende ruimte aan in Home Assistant. Staat deze optie uit? Dan worden apparaten alleen aan bestaande ruimtes toegewezen."
         },
         "description": "Apparaten volgen hun Loxone-ruimte naar de bijbehorende ruimte in Home Assistant totdat je ze zelf verplaatst.",
         "title": "Ruimtes"

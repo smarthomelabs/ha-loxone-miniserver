@@ -54,7 +54,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config as conf_util
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
-from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -429,6 +429,75 @@ def test_owner_aliases_are_escaped_before_the_markdown_line() -> None:
     assert r"**Loud \] \* one**" in rendered
 
 
+#: One populated line of the review, whole, per language: a service finding
+#: with an action path (the fragment that used to be the English word "at")
+#: and the legacy YAML-platform record, which has no edit link (the registry
+#: and YAML fragments). Every prose word in them is a catalog string now, so
+#: an English fragment left in the renderer fails the line in nl, de or cs
+#: (T.2c item 2).
+SERVICE_FINDING = Finding(
+    FindingKind.SERVICE,
+    FindingSource.AUTOMATION,
+    "fixed-id-1",
+    "Old Alarm Watcher",
+    "$.actions[0]",
+    "loxone.miniserver_message",
+    "/config/automation/edit/fixed-id-1",
+)
+YAML_SENSOR_FINDING = Finding(
+    FindingKind.YAML_SENSOR,
+    FindingSource.REGISTRY,
+    YAML_ENTITY_ID,
+    YAML_ENTITY_ID,
+    None,
+    Platform.SENSOR.value,
+    None,
+)
+POPULATED_LINES = {
+    "en": (
+        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) at `$.actions[0]`: loxone.miniserver_message"
+        " - this old service has no new-domain equivalent; re-do the step with the new actions or entities",
+        f"- **{YAML_ENTITY_ID}** (entity registry): loxone YAML sensor entity",
+    ),
+    "nl": (
+        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) bij `$.actions[0]`: loxone.miniserver_message"
+        " - deze oude service heeft geen equivalent in het nieuwe domein;"
+        " doe de stap opnieuw met de nieuwe acties of entiteiten",
+        f"- **{YAML_ENTITY_ID}** (entiteitenregister): Loxone-entiteit van het domein sensor, ingesteld via YAML",
+    ),
+    "de": (
+        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) unter `$.actions[0]`: loxone.miniserver_message"
+        " - dieser alte Dienst hat kein Pendant im neuen Bereich;"
+        " führe den Schritt mit den neuen Aktionen oder Entitäten erneut aus",
+        f"- **{YAML_ENTITY_ID}** (Entitätsregistrierung): Loxone-Entität der Domäne sensor, über YAML konfiguriert",
+    ),
+    "cs": (
+        "- [Old Alarm Watcher](/config/automation/edit/fixed-id-1) na cestě `$.actions[0]`: loxone.miniserver_message"
+        " - tato stará služba nemá v nové doméně ekvivalent;"
+        " proveďte krok znovu s novými akcemi nebo entitami",
+        f"- **{YAML_ENTITY_ID}** (registr entit): Entita Loxone v doméně sensor, nastavená v YAML",
+    ),
+}
+
+
+@pytest.mark.parametrize("language", ["en", "nl", "de", "cs"])
+async def test_a_populated_review_line_speaks_the_owners_language(hass: HomeAssistant, language: str) -> None:
+    """A line with a filled value holds no English prose in nl, de or cs (T.2c item 2).
+
+    The review renders the path of a broken call and the file of a record
+    without an edit link; both used to be English words built into
+    ``scanner._render_line`` (" at ``$.actions[0]``", "entity registry",
+    "loxone YAML sensor entity"), so a Dutch, German or Czech owner read a
+    translated body with English pieces in it. Each fragment is a catalog
+    string now, with the path or domain interpolated unchanged.
+    """
+    translations = await async_get_translations(hass, language, "common", {DOMAIN})
+    rendered = _render_findings([SERVICE_FINDING, YAML_SENSOR_FINDING], translations).splitlines()
+    service_line, yaml_line = POPULATED_LINES[language]
+    assert service_line in rendered
+    assert yaml_line in rendered
+
+
 # ----------------------------------------------------------- a booted install
 
 #: The YAML automation used by the reload test: one service, one group, one
@@ -600,7 +669,8 @@ async def test_scan_lists_every_dependency_of_the_loaded_config(
     assert [f.detail for f in script] == ["loxone.updatetoversion10"]
     assert script[0].link == "/config/script/edit/legacy_scene"
     # ... and the customised ``platform: loxone`` YAML sensor is listed
-    assert any(f.kind is FindingKind.YAML_SENSOR and f.item_id == YAML_ENTITY_ID for f in findings)
+    yaml_record = next(f for f in findings if f.kind is FindingKind.YAML_SENSOR and f.item_id == YAML_ENTITY_ID)
+    assert yaml_record.detail == Platform.SENSOR.value  # the domain alone: the sentence is a report text (T.2c)
 
     assert _snapshot_files(config_house) == before  # read-only: byte for byte, mtime for mtime
 
@@ -689,7 +759,8 @@ async def test_groups_no_automation_references_are_listed_too(
     leftover = groups["group.loxone_attic"]
     assert leftover.source is FindingSource.REGISTRY
     assert leftover.link is None
-    assert _source_file(leftover) == "Home Assistant groups"
+    translations = await async_get_translations(hass, "en", "common", {DOMAIN})
+    assert _source_file(leftover, translations) == "Home Assistant groups"
     assert groups["group.loxone_home"].source is FindingSource.AUTOMATION  # referenced: its own line
     assert "group.loxonehelper" not in groups
     assert sum(f.detail == "group.loxone_home" for f in await async_scan(hass)) == 1
@@ -1207,31 +1278,45 @@ async def test_an_empty_review_list_reads_none_in_the_owners_language_also_from_
     independent); a record from an earlier release holds the English literal
     ``"none"``. Both render as the Dutch "geen" here, and the old record is
     read, never rewritten.
+
+    The adoption's own write is observed through the real flow (T.2c item 1):
+    the setup runs the adoption, the issue registry fires its own event on the
+    create, and the callback copies the placeholders at that moment - before
+    the scanner rebuilds the issue. A writer that stops publishing therefore
+    leaves ``created`` empty (or holds the scanner's own create, which fills
+    ``not_continued`` from the record), and the assertions fail.
     """
     monkeypatch.setattr(hass.config, "language", "nl")
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
-    await _load(hass, entry)
+    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
+    created: list[dict[str, str]] = []
+
+    @callback
+    def _capture(event: Event[Any]) -> None:
+        """Copy the placeholders of the review the moment it is created."""
+        if event.data["action"] != "create" or event.data["issue_id"] != key[1]:
+            return
+        created.append(dict(ir.async_get(hass).issues[key].translation_placeholders or {}))
+
+    hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, _capture)
+    await _load(hass, entry)  # the adoption runs inside this call
+
+    # All five lists, the empty ones included, in the owner's language. The
+    # adoption passes ``not_continued=()``, so "geen" here is what separates
+    # its write from the scan's, which fills that list from the record.
+    assert len(created) == 1
+    for name in ("findings", "dropped_options", "dropped_groups", "not_continued", "not_moved"):
+        assert created[0][name] == "geen", name
 
     record = entry.data[TAKEOVER_DATA_KEY]
     assert record[TAKEOVER_KEY_DROPPED_OPTIONS] == ""  # v5 stores no dropped key: nothing language-bound is stored
-    key = (DOMAIN, f"takeover_review_{entry.entry_id}")
     fresh = ir.async_get(hass).issues[key]
     placeholders = fresh.translation_placeholders or {}
     for name in ("findings", "dropped_options", "dropped_groups", "not_moved"):
         assert placeholders[name] == "geen", name  # as the scanner rebuilt it after adoption
-    # the C.3 writer itself (adopt.py), before the scanner owns the issue
-    await adopt._async_create_review_issue(  # noqa: SLF001 - the writer the scanner overwrites at once
-        hass,
-        cast("LoxoneConfigEntry", entry),
-        findings="-",
-        dropped_options=record[TAKEOVER_KEY_DROPPED_OPTIONS],
-        dropped_groups="-",
-        not_continued=(),
-    )
-    written = ir.async_get(hass).issues[key].translation_placeholders or {}
-    for name in ("dropped_options", "not_continued", "not_moved"):
-        assert written[name] == "geen", name
+    assert V5_NOT_CONTINUED  # the list the rebuild fills, the one the adoption leaves empty
+    assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED
 
     # An earlier release stored the English literal; then the legacy entry
     # goes (takeover_finish) and a restart drops the issue's placeholders.
@@ -1449,21 +1534,28 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
 #: back: each re-capture proves nothing *else* about the surface moved.
 #: Re-captured for de after T.2b translated the empty-list word: with its
 #: three "keine" placeholders mapped back to "none" the render hashes to the
-#: previous digest ``999923e8…658b92`` exactly.
+#: previous digest ``999923e8…658b92`` exactly. Re-captured for de again after
+#: T.2c moved the line fragments into the catalog (the path prefix, the
+#: registry and the YAML sentence): with ``unter`` mapped back to ``at``, the
+#: registry and the YAML sentence mapped back to their English words, the
+#: render hashes to the previous digest ``e3ed5a92…cf6fbf`` exactly. English
+#: is unchanged, which is that same proof from the other side.
 REVIEW_RENDER_SHA256 = {
     "en": "0df2eb1e62dcddb019e11d888d2be9fcb7bbe80a8c9b1172d3cc949fb5dc5353",
-    "de": "e3ed5a92fc0f183b1ac0d3f95e4e2150d1c9fa91e8d9f9d7b8847471cbcf6fbf",
+    "de": "bee9f1b02d3527db91189477c809b324933283291ff6e2f841e898c8fe1ce39c",
 }
-#: The ``kind`` header and ``advice`` line the render must contain: two of
-#: the moved report texts, verbatim per language.
+#: The ``kind`` header, the ``advice`` line and the path fragment the render
+#: must contain: three of the report texts, verbatim per language.
 RENDER_SPOT_CHECKS = {
     "en": (
         "Automations and scripts still calling the old integration",
         "Replace the call with the new action named on the line.",
+        " at `$.actions[0].action`: loxone.miniserver_message",
     ),
     "de": (
         "Automatisierungen und Skripte, die noch die alte Integration aufrufen",
         "Ersetze den Aufruf durch die neue, in der Zeile genannte Aktion.",
+        " unter `$.actions[0].action`: loxone.miniserver_message",
     ),
 }
 
@@ -1523,9 +1615,10 @@ async def test_the_review_surface_renders_the_pinned_digest_in_english_and_germa
     assert digest == REVIEW_RENDER_SHA256[language]
     # spot checks in plain text: the moved kind header and advice line are
     # really in the render (the sha256 alone would not name them)
-    kind_header, advice_line = RENDER_SPOT_CHECKS[language]
+    kind_header, advice_line, path_fragment = RENDER_SPOT_CHECKS[language]
     assert kind_header in rendered
     assert advice_line in rendered
+    assert path_fragment in rendered
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)

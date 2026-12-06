@@ -9,6 +9,7 @@
     "takeover_review_advice_service": "Nahraďte volání novou akcí uvedenou na řádku.",
     "takeover_review_advice_template": "integration_entities('loxone') po převzetí neodpoví nic - pojmenujte novou integraci a čtěte vlastní doménu entity místo atributu platformy.",
     "takeover_review_advice_yaml_sensor": "Odstraňte blok platform: loxone z configuration.yaml a smažte přebytečnou entitu, jakmile její historii již nepotřebujete.",
+    "takeover_review_at_path": "na cestě `{path}`",
     "takeover_review_group_area": "{group} (oblast: {area})",
     "takeover_review_kind_data_key": "Spouštěče čtoucí klíče dat událostí, které převzetí nepřehrává",
     "takeover_review_kind_device_automation": "Automatizace zařízení na starých zařízeních Loxone",
@@ -29,7 +30,10 @@
     "takeover_review_services_loxone_refresh_token": "nic se již volat nemá: nová relace si obnovuje vlastní token, a kompatibilní alias pouze odpovídá",
     "takeover_review_services_loxone_reload": "volejte homeassistant.reload_config_entry, nebo tlačítko Znovu načíst na stránce integrace",
     "takeover_review_services_loxone_sync_areas": "místnosti se automaticky stávají oblastmi; volby položky říkají, zda se mají vytvářet",
-    "takeover_review_services_other": "tato stará služba nemá v nové doméně ekvivalent; proveďte krok znovu s novými akcemi nebo entitami"
+    "takeover_review_services_other": "tato stará služba nemá v nové doméně ekvivalent; proveďte krok znovu s novými akcemi nebo entitami",
+    "takeover_review_source_groups": "skupiny Home Assistant",
+    "takeover_review_source_registry": "registr entit",
+    "takeover_review_yaml_detail": "Entita Loxone v doméně {domain}, nastavená v YAML"
   },
   "config": {
     "abort": {
@@ -1055,7 +1059,7 @@
             "data_description": {
               "password": "Nejprve se ověří: nic se nezmění, dokud jej Miniserver nepřijme."
             },
-            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Do tohoto formuláře zadejte heslo k účtu {username} nového Miniserveru. Home Assistant heslo ověří, než provede jakékoli změny. Poté přenese identitu položky na nové sériové číslo. ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
+            "description": "Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Zadejte do tohoto formuláře heslo k účtu {username}, který je nastavený na novém Miniserveru. Home Assistant heslo ověří, než provede jakékoli změny. Poté přenese identitu položky na nové sériové číslo. ID entit, historie, oblasti a propojení hodnot zůstanou zachovány.",
             "title": "Převzít nový Miniserver"
           }
         }

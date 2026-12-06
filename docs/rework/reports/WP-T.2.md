@@ -287,3 +287,159 @@ first run: ruff check Failed (1 fixed: an unneeded PLR0913 noqa on the new test)
 second run: every hook Passed (check yaml/json/toml ... ruff check, ruff format, gitleaks,
 mypy --strict, protected files, guard parity, agent files, pytest fast subset)
 ```
+
+## T.2c — fix round for the second review (FIX FIRST, items 1–4)
+
+Review: `~/github/wt/P.0/reports/T.2b-review.md`. Items 3 and 4 are text;
+items 1 and 2 need code, so this round also touches
+`takeover/scanner.py` and two tests. Nothing else moved.
+
+### Item 1: the regression observes the adoption through the flow
+
+`tests/takeover/test_scanner.py:1268`
+`test_an_empty_review_list_reads_none_in_the_owners_language_also_from_an_old_record`
+no longer calls `adopt._async_create_review_issue` with synthetic values.
+Before `_load` it registers a `@callback` on
+`issue_registry.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED`
+(`homeassistant/helpers/issue_registry.py:312` fires it with
+`action="create"`), copies the placeholders of this entry's review at that
+moment, and asserts all five lists on the copy - the first issue the real
+setup publishes - then the scan's rebuild and the stored record as before.
+
+The adoption's write stays separable from the scan's: the adoption passes
+`not_continued=()` (`takeover/adopt.py:930`) and the rebuild fills that list
+from the record (`takeover/scanner.py:1044`), so a "geen" there only comes
+from the adoption. A silenced writer leaves the capture empty, or holding the
+scan's own `create`, whose `not_continued` reads `switch.intercom_mute:
+no_plan_row`. Both branches fail the test (proof below).
+
+### Item 2: no English prose left in a populated line
+
+Four catalog strings replace words the renderer built itself:
+
+| Where | Was | Now |
+|---|---|---|
+| `scanner._render_line` | `f" at \`{path}\`"` | `common.takeover_review_at_path` |
+| `scanner._source_file` | `"entity registry"` | `common.takeover_review_source_registry` |
+| `scanner._source_file` | `"Home Assistant groups"` | `common.takeover_review_source_groups` |
+| `scanner._yaml_sensor_findings` + `_detail` | `f"loxone YAML {domain} entity"` | `common.takeover_review_yaml_detail` |
+
+`_yaml_sensor_findings` now stores the record's domain alone
+(`scanner.py:711`, `detail=record.domain`) and `_detail`
+(`scanner.py:1125`) renders the translated sentence around it, so no English
+prose is frozen into a finding - a language switch or a re-render after a
+restart shows the owner's language. `_source_file` and `_render_line` take
+the catalog they already had in reach (`translations`).
+
+Tests:
+
+- `tests/takeover/test_scanner.py:484`
+  `test_a_populated_review_line_speaks_the_owners_language`, four params
+  (en, nl, de, cs), uses the real `translation` files through
+  `async_get_translations` and pins two whole populated lines per language:
+  a service finding with an action path (`at`/`bij`/`unter`/`na cestě`) and
+  the YAML record without an edit link (the registry and YAML fragments).
+- `tests/takeover/test_scanner.py:673` pins the neutral detail
+  (`detail == "sensor"` for the `sensor:` leftover), the other half of the
+  YAML sentence.
+- `tests/test_build_strings.py` `REVIEW_REPORT_TEXTS` carries the four new
+  slugs, so `--require-complete` and that test both require them in every
+  generated file.
+
+Digest: the German review digest was re-pinned
+`e3ed5a92…cf6fbf` -> `bee9f1b0…ce39c`; English is **unchanged**
+(`0df2eb1e…5353`), which is the same proof from the other side - the English
+fragments were English before and after. Mapping the three German fragments
+back to the English words (`unter` -> `at`, `Entitätsregistrierung` ->
+`entity registry`, the YAML sentence -> its English words) reproduces
+`e3ed5a92fc0f183b1ac0d3f95e4e2150d1c9fa91e8d9f9d7b8847471cbcf6fbf` exactly
+(one-off debug run, reverted), so nothing *else* in the German render moved.
+The digest test's third spot check now names the path fragment per language.
+
+Still English, and deliberately not in this round: the
+`loxone.refresh_token` detail appends `(call fields: …)` / `(no fields)` at
+scan time (`scanner.py:633`), before any language is read, because
+`scan_config` is a pure walk with no `hass`. Translating it means handing the
+catalog to `scan_config` and making `Finding.detail` language-bound. Proposed
+for a later package rather than smuggled into this one; every other prose word
+in a populated line is translated now.
+
+### Item 3: the reviewer's lighter phrasings, verbatim
+
+- nl `options.step.areas.data_description.create_areas`: "Maak voor een
+  Loxone-ruimte zo nodig een bijbehorende ruimte aan in Home Assistant. Staat
+  deze optie uit? Dan worden apparaten alleen aan bestaande ruimtes
+  toegewezen." (was the two-sentence rewrite listed under T.2b "needs a
+  native reader").
+- cs `issues.miniserver_replaced.fix_flow.step.confirm.description`: "Zadejte
+  do tohoto formuláře heslo k účtu {username}, který je nastavený na novém
+  Miniserveru." (replaces the genitive "nového Miniserveru", the second T.2b
+  native-reader entry).
+
+### Item 4: the English confirmation names the form and the account
+
+`issues.miniserver_replaced.fix_flow.step.confirm.description` (en): the
+serial comparison stays first, then "Enter the password for the account
+{username} in this form. Use the account on the new Miniserver.", then the
+verification and the identity transfer unchanged. nl, de and cs already said
+this since T.2b and are untouched.
+
+### Changed strings (T.2c)
+
+| Key | English | nl | de | cs |
+|---|---|---|---|---|
+| `common.takeover_review_at_path` (new) | at `{path}` | bij `{path}` | unter `{path}` | na cestě `{path}` |
+| `common.takeover_review_source_registry` (new) | entity registry | entiteitenregister | Entitätsregistrierung | registr entit |
+| `common.takeover_review_source_groups` (new) | Home Assistant groups | Home Assistant-groepen | Home-Assistant-Gruppen | skupiny Home Assistant |
+| `common.takeover_review_yaml_detail` (new) | loxone YAML {domain} entity | Loxone-entiteit van het domein {domain}, ingesteld via YAML | Loxone-Entität der Domäne {domain}, über YAML konfiguriert | Entita Loxone v doméně {domain}, nastavená v YAML |
+| `issues.miniserver_replaced.fix_flow.step.confirm.description` (en + cs) | The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password for the account {username} in this form. Use the account on the new Miniserver. Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay. | De Miniserver die op het adres van dit item antwoordt, meldt serienummer {new_serial} in plaats van {old_serial}. Voer in dit formulier het wachtwoord in van het account {username} van de nieuwe Miniserver. Home Assistant controleert dit wachtwoord voordat er iets verandert. Daarna koppelt Home Assistant de identiteit van dit item aan het nieuwe serienummer. Entiteit-ids, geschiedenis, ruimtes en waardekoppelingen blijven behouden. | Der Miniserver, der unter der Adresse dieses Eintrags antwortet, meldet die Seriennummer {new_serial} statt {old_serial}. Gib in diesem Formular das Passwort ein, das zum Benutzerkonto {username} auf dem neuen Miniserver gehört. Home Assistant prüft das Passwort, bevor sich etwas ändert. Danach überträgt Home Assistant die Identität des Eintrags auf die neue Seriennummer. Entitäts-IDs, Verlauf, Bereiche und Werteverknüpfungen bleiben erhalten. | Miniserver, který odpovídá na adrese této položky, hlásí sériové číslo {new_serial} místo {old_serial}. Zadejte do tohoto formuláře heslo k účtu {username}, který je nastavený na novém Miniserveru. Home Assistant heslo ověří, než provede jakékoli změny. Poté přenese identitu položky na nové sériové číslo. ID entit, historie, oblasti a propojení hodnot zůstanou zachovány. |
+| `options.step.areas.data_description.create_areas` (nl) | Create a Home Assistant area for a Loxone room that has none. When this is off, devices only join areas that already exist. | Maak voor een Loxone-ruimte zo nodig een bijbehorende ruimte aan in Home Assistant. Staat deze optie uit? Dan worden apparaten alleen aan bestaande ruimtes toegewezen. | Einen Home-Assistant-Bereich für einen Loxone-Raum anlegen, der noch keinen hat. Wenn dies aus ist, treten Geräte nur Bereichen bei, die bereits existieren. | Vytvořit oblast Home Assistant pro místnost Loxone, která žádnou oblast nemá. Když je toto vypnuto, zařízení se připojují pouze k oblastem, které již existují. |
+
+`CHANGELOG.md` Unreleased gains one Fixed entry for the localized line
+fragments (the nl and cs text tweaks only reword what that section already
+covers).
+
+### Needs a native reader (T.2c)
+
+- nl "Home Assistant-groepen" and de "Home-Assistant-Gruppen": hyphen joined
+  like the existing "Home Assistant-ruimte" / "Home-Assistant-Bereich"; cs
+  uses the appositive form "skupiny Home Assistant", which the nl and de
+  strings do not use. Worth one look by a native reader each.
+- The nl area text and the cs form sentence are the reviewer's own words and
+  are used verbatim, so the two T.2b entries in that list are closed.
+
+### Non-vacuity (each defect reintroduced by hand, the test run, the file
+restored and `cmp`-checked)
+
+The skill's `prove_nonvacuous.sh` runs `uv run pytest` without `--frozen`,
+which this brief forbids (AGENTS.md J-3), so the mutations were applied by
+hand and the restore verified with `cmp` against a copy:
+
+| Defect | Test | Result |
+|---|---|---|
+| adoption's `_async_create_review_issue` returns before it publishes | `test_an_empty_review_list_reads_none_in_the_owners_language_also_from_an_old_record` | `AssertionError: not_continued` / `assert 'switch.intercom_mute: no_plan_row' == 'geen'` (the scan's create) |
+| `_render_line` builds `" at \`{path}\`"` again | `test_a_populated_review_line_speaks_the_owners_language` | nl fails, en passes: `assert '- … bij `$.actions[0]` …' in [...]` |
+| `_source_file` returns `"entity registry"` again | same | nl fails: `(entity registry): Loxone-entiteit van het domein sensor, ingesteld via YAML` |
+| `_detail` drops the YAML sentence | same | en/nl/de/cs fail: `… (entity registry): sensor` |
+| `_yaml_sensor_findings` stores the English sentence again | `test_scan_lists_every_dependency_of_the_loaded_config` | `assert 'loxone YAML sensor entity' == 'sensor'` |
+
+### Gates (T.2c, run in this session)
+
+```text
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date
+$ uv run --frozen pytest -q -p no:cacheprovider
+2174 passed, 7 skipped, 7 warnings in 508.73s (0:08:28)   # on the final tree
+472 snapshots passed.
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 60 modules.
+$ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/takeover/test_scanner.py
+57 passed, 5 warnings in 8.10s
+$ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_build_strings.py tests/docs tests/test_docs.py
+41 passed, 1 skipped, 5 warnings in 0.56s
+$ uv run --frozen prek run --all-files
+every hook Passed on the first run (check yaml/json/toml, symlinks, large files,
+private key, end-of-file, trailing whitespace, ruff check, ruff format, gitleaks,
+mypy --strict, protected files, J-4 source, guard parity, agent files, agent meta,
+pytest fast subset)
+```
