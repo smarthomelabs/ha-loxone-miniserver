@@ -624,6 +624,15 @@ relative to the integration directory, so HACS's `extractall` layout works;
 deterministic; `--check-version` ties the tag to the manifest version),
 covered by `tests/test_release_zip.py`.
 
+Version bumps follow the same layout (WP-P.19b): `version` changes only in
+`custom/overlay/manifest.json` and the exact `aioloxone==x.y.z` pin only in
+`integration/loxone_miniserver/manifest.json`; nothing under
+`custom_components/` is ever hand-edited. Before tagging, regenerate with
+`uv run --frozen python scripts/build_custom.py` and commit the result in
+the same release commit: the release gate compares the tag with the
+generated `custom_components/loxone_miniserver/manifest.json`, so a bump
+that was not regenerated fails the gate as `stale: manifest.json`.
+
 ### hassfest locally
 
 ```bash

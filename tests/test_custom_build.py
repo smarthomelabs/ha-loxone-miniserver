@@ -138,3 +138,28 @@ def test_check_mode_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert "missing: const.py" in capsys.readouterr().out
     assert builder.main(["--root", str(root)]) == 0
     assert builder.main(["--check", "--root", str(root)]) == 0
+
+
+def test_release_version_bump_needs_a_regeneration(tmp_path: Path) -> None:
+    """WP-P.19b (review minor 5): the release path is the overlay manifest, not the generated one.
+
+    docs/development.md and the release skill say `version` is bumped in
+    `custom/overlay/manifest.json` and the tree regenerated before tagging.
+    This pins the contract that makes that true: the bump reaches the
+    generated manifest only through a build, and the gate reports the
+    unregenerated one as `stale: manifest.json` - exactly the failure the
+    review produced by editing the generated manifest's version alone.
+    """
+    core = {"manifest.json": json.dumps(_CORE_MANIFEST) + "\n"}
+    overlay = {"manifest.json": json.dumps({"version": "0.1.0"}) + "\n"}
+    root = _tree(tmp_path, core, overlay)
+    assert builder.main(["--root", str(root)]) == 0
+    shipped = root / "custom_components" / "loxone_miniserver" / builder.MANIFEST
+    assert json.loads(shipped.read_text(encoding="utf-8"))["version"] == "0.1.0"
+    (root / "custom" / "overlay" / builder.MANIFEST).write_text(
+        json.dumps({"version": "0.2.0"}) + "\n", encoding="utf-8"
+    )
+    assert builder.check(root) == ["stale: manifest.json"]
+    builder.generate(root)
+    assert json.loads(shipped.read_text(encoding="utf-8"))["version"] == "0.2.0"
+    assert builder.check(root) == []
