@@ -27,6 +27,7 @@ from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_ROLLBACK,
 )
+from custom_components.loxone_miniserver.compat.takeover.gate import takeover_review_open
 from custom_components.loxone_miniserver.compat.takeover.issues import (
     ISSUE_KEY_FINISH,
     ISSUE_KEY_ROLLBACK,
@@ -49,7 +50,6 @@ from custom_components.loxone_miniserver.compat.takeover.store import (
     snapshot_key,
 )
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.stale import takeover_review_open
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType

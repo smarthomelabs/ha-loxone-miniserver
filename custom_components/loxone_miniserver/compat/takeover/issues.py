@@ -51,7 +51,6 @@ from typing import TYPE_CHECKING, Final
 
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
-from custom_components.loxone_miniserver.stale import takeover_review_open
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -63,6 +62,7 @@ from . import (
     TAKEOVER_KEY_LEGACY_ENTRY_ID,
     TAKEOVER_KEY_PHASE,
 )
+from .gate import takeover_review_open
 from .legacy import LEGACY_DOMAIN
 
 if TYPE_CHECKING:

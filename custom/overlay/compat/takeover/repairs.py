@@ -51,7 +51,6 @@ from typing import TYPE_CHECKING, Any
 import probatio
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from custom_components.loxone_miniserver.repairs import IssueData, register_fix_flow
-from custom_components.loxone_miniserver.stale import takeover_review_open
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.helpers import selector
 
@@ -64,6 +63,7 @@ from . import (
     TAKEOVER_PHASE_ROLLBACK,
 )
 from .adopt import _set_phase
+from .gate import takeover_review_open
 from .issues import ISSUE_KEY_FINISH, ISSUE_KEY_ROLLBACK, async_refresh_takeover_issues
 from .legacy import LEGACY_DOMAIN
 from .rollback import RollbackError, async_rollback

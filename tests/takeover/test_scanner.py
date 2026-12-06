@@ -33,6 +33,7 @@ from custom_components.loxone_miniserver.compat.takeover import (
     adopt,
 )
 from custom_components.loxone_miniserver.compat.takeover import scanner as sc
+from custom_components.loxone_miniserver.compat.takeover.gate import takeover_review_open
 from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
 from custom_components.loxone_miniserver.compat.takeover.scanner import (
     MAX_LISTED_FINDINGS,
@@ -50,7 +51,6 @@ from custom_components.loxone_miniserver.compat.takeover.scanner import (
     scan_config,
 )
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.stale import takeover_review_open
 from freezegun import freeze_time
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config as conf_util

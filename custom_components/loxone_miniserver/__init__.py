@@ -34,6 +34,12 @@ integration. This file wraps its hooks and adds, in this order:
     options reload may drop the last compat-wanting entry). The bridge goes
     with the entry's own unload callbacks (``compat/takeover/shims.py``).
 
+Importing this package registers the custom build's answers to the core
+seams (:mod:`.extension`, :data:`.compat.hooks.COMPAT_EXTENSION`): the
+takeover review gate that holds every registry cleanup, the first-mood-list
+report and the five legacy state attributes. The core-bound modules ask the
+registered answers and never import ``compat`` (WP-P.20a fix round 2).
+
 Importing this package also registers the takeover's repair fix flows
 (``takeover_finish_…``, ``takeover_rollback_…``, WP-C.4): Home Assistant
 imports the integration package before its ``repairs`` platform, so a repair
@@ -59,6 +65,7 @@ from ._core import async_setup as _core_async_setup
 from ._core import async_setup_entry as _core_async_setup_entry
 from ._core import async_unload_entry as _core_async_unload_entry
 from .compat import takeover
+from .compat.hooks import COMPAT_EXTENSION
 from .compat.takeover import issues as takeover_issues
 from .compat.takeover import repairs as _takeover_repairs  # noqa: F401 - side effect: fix-flow registration
 from .compat.takeover import scanner as takeover_scanner
@@ -67,6 +74,7 @@ from .compat.takeover.shims import (
     async_setup_legacy_event_bridge,
     async_setup_legacy_shims,
 )
+from .extension import register as _register_extension
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -84,6 +92,10 @@ __all__ = [
     "async_setup_services",
     "async_unload_entry",
 ]
+
+# The core seams answer for the takeover from here on (module docstring): the
+# package is imported before any platform, flow or repairs module runs.
+_register_extension(COMPAT_EXTENSION)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

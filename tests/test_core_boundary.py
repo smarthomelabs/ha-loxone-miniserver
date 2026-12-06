@@ -36,9 +36,10 @@ Enforcement rules, one per review escape (WP-P.19b and WP-P.19c):
   it under ``compat/``, and a stale ``from .takeover import …`` resolved in
   neither tree, so the presence-on-disk rule passed it (review P.20 item 2).
 
-Today's coupling points are an explicit allow-list. P.20 moves each of them into
-an overlay replacement file and deletes its line here; the list must match the
-tree exactly, so a new coupling fails and so does a line that no longer couples.
+The allow-list of coupling points is empty since WP-P.20a fix round 2: the
+last couplings became the seams of ``extension.py``, which the overlay
+``__init__.py`` fills, and ``tests/test_core_standalone.py`` runs the tree
+alone. The list must match the tree exactly, so any coupling fails.
 """
 
 from __future__ import annotations
@@ -74,19 +75,11 @@ _SELF_IMPORT_CONTAINERS: Final = ("custom_components", "homeassistant.components
 #: Per-name keys (review P.19b M-3) make widening an import a new coupling. P.20
 #: empties this: each line becomes an overlay replacement file (core plan §1.3) or a
 #: deleted import.
-ALLOWED_COUPLING: Final = frozenset(
-    {
-        # legacy static attributes for legacy_compat entries (D-4): the overlay entity.py
-        ("entity.py", "compat.legacy_attributes:legacy_attributes_wanted"),
-        # first-mood-list judgement and the late "not continued" report: the overlay scene.py
-        ("scene.py", "compat.takeover.adopt"),
-        ("scene.py", "compat.takeover.adopt:NOT_CONTINUED_NO_PLAN_ROW"),
-        # takeover review gate (GATE_CLOSED_PHASES, phase keys): the overlay stale.py
-        ("stale.py", "compat.takeover:GATE_CLOSED_PHASES"),
-        ("stale.py", "compat.takeover:TAKEOVER_DATA_KEY"),
-        ("stale.py", "compat.takeover:TAKEOVER_KEY_PHASE"),
-    }
-)
+ALLOWED_COUPLING: Final[frozenset[tuple[str, str]]] = frozenset()
+#: Empty since WP-P.20a fix round 2: the last couplings (``entity.py``, ``scene.py``,
+#: ``stale.py``) became the seams of ``extension.py``, which the overlay
+#: ``__init__.py`` fills at import, and ``tests/test_core_standalone.py`` sets an
+#: entry up from the core-bound tree alone. Any coupling is a new one.
 
 
 def _exists(base: Path, dotted: str) -> bool:
@@ -490,35 +483,36 @@ def test_escape_overlay_only_namespace_package(tmp_path: Path, monkeypatch: pyte
     assert coupling_points() - ALLOWED_COUPLING == {("const.py", "probe_namespace.only")}
 
 
-def test_escape_new_name_from_an_allowed_overlay_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review P.19b M-3: one more symbol from an allow-listed overlay module is a new coupling.
+def test_escape_new_name_from_an_overlay_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review P.19b M-3: a symbol from an overlay module is a key of its own, beside the module.
 
-    ``scene.py`` may import the ``compat.takeover.adopt`` module itself; the
-    P.19b checker folded every symbol of an allowed module onto the same key,
-    so ``from .compat.takeover.adopt import judge_first_mood_list`` kept the
-    gate green. (Until WP-P.20 the probe was ``__init__.py`` importing from
-    the ``takeover`` package; the overlay ``__init__.py`` took that import.)
+    The P.19b checker folded every symbol of a module onto the module's key,
+    so once ``from .compat.takeover import adopt`` was allowed,
+    ``from .compat.takeover.adopt import judge_first_mood_list`` kept the gate
+    green. (The allow-list is empty since WP-P.20a fix round 2; the probe adds
+    both lines and expects two keys.)
     """
     core, _ = _real_tree_copy(tmp_path, monkeypatch)
-    assert coupling_points() == ALLOWED_COUPLING, "the copy starts from the real tree"
+    assert coupling_points() == ALLOWED_COUPLING == set(), "the copy starts from the real tree"
+    _append(core / "scene.py", "from .compat.takeover import adopt")
     _append(core / "scene.py", "from .compat.takeover.adopt import judge_first_mood_list")
-    assert coupling_points() - ALLOWED_COUPLING == {("scene.py", "compat.takeover.adopt:judge_first_mood_list")}
+    assert coupling_points() == {
+        ("scene.py", "compat.takeover.adopt"),
+        ("scene.py", "compat.takeover.adopt:judge_first_mood_list"),
+    }
 
 
 def test_escape_widened_symbol_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review P.19b M-3: widening an existing symbol import by one name adds exactly that name.
-
-    The probe widens ``stale.py``'s import (P.20b's line; until WP-P.20 it was
-    ``options_flow.py``'s, which the overlay ``options_flow.py`` took over).
-    """
+    """Review P.19b M-3: every name of one symbol import is its own key, so widening adds exactly one."""
     core, _ = _real_tree_copy(tmp_path, monkeypatch)
-    stale = core / "stale.py"
-    source = stale.read_text(encoding="utf-8")
-    line = "from .compat.takeover import GATE_CLOSED_PHASES, TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE\n"
-    widened = source.replace(line, line.replace("TAKEOVER_KEY_PHASE", "TAKEOVER_KEY_PHASE, TAKEOVER_KEY_VARIANT"))
-    assert widened != source
-    stale.write_text(widened, encoding="utf-8")
-    assert coupling_points() - ALLOWED_COUPLING == {("stale.py", "compat.takeover:TAKEOVER_KEY_VARIANT")}
+    _append(core / "stale.py", "from .compat.takeover import GATE_CLOSED_PHASES, TAKEOVER_KEY_PHASE")
+    narrow = coupling_points()
+    assert narrow == {
+        ("stale.py", "compat.takeover:GATE_CLOSED_PHASES"),
+        ("stale.py", "compat.takeover:TAKEOVER_KEY_PHASE"),
+    }
+    _append(core / "stale.py", "from .compat.takeover import TAKEOVER_KEY_VARIANT")
+    assert coupling_points() - narrow == {("stale.py", "compat.takeover:TAKEOVER_KEY_VARIANT")}
 
 
 #: The reviewer's scratch module (review P.20 item 2): the three spellings of the

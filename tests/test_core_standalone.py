@@ -12,14 +12,12 @@ fixture, the real config-entry setup, every platform forwarded. The child
 asserts the entry is ``LOADED``, entities exist, and no
 ``custom_components.loxone_miniserver.compat`` module was ever imported.
 
-Until P.20b moves the last couplings into overlay replacement files
-(``stale.py``, ``scene.py`` and ``platform_setup.py`` import the takeover gate
-and the mood-list judgement at module load, ``entity.py`` the legacy
-attributes) the child fails with ``ModuleNotFoundError`` for ``compat``: the
-test is a strict ``xfail`` on exactly that error (:class:`CoreTreeNeedsOverlayError`)
-and any other failure fails it. When P.20b lands the child passes, the strict
-``xfail`` turns into a failure, and the marker must go - the proof becomes a
-plain passing test.
+The core-bound modules reach the takeover's judgements only through
+``extension.py``'s registered answers (WP-P.20a fix round 2): the custom
+overlay's ``__init__.py`` registers them at import, and the child, which has
+no overlay, also asserts the core answers stayed in place. A coupling that
+comes back fails the child with :class:`CoreTreeNeedsOverlayError`, naming the
+missing overlay module, before the fake Miniserver starts.
 """
 
 from __future__ import annotations
@@ -77,7 +75,7 @@ def _initial_states(document):
 
 
 async def test_core_tree_sets_an_entry_up(hass, enable_custom_integrations, socket_enabled):
-    from custom_components.loxone_miniserver import const
+    from custom_components.loxone_miniserver import const, extension
 
     assert Path(const.__file__).parent == Path(__file__).parent / "custom_components" / "loxone_miniserver"
     document = json.loads(Path(STRUCTURE).read_text(encoding="utf-8"))
@@ -112,12 +110,13 @@ async def test_core_tree_sets_an_entry_up(hass, enable_custom_integrations, sock
         assert [e for e in hass.states.async_entity_ids() if e.startswith("light.")]
         assert not [name for name in sys.modules if name.startswith(f"{PACKAGE}.compat")]
         assert not [name for name in sys.modules if name.startswith(f"{PACKAGE}._core")]
+        assert extension.current() is extension.CORE  # nothing registered: the core answers
         assert await hass.config_entries.async_unload(entry.entry_id)
 '''
 
 
 class CoreTreeNeedsOverlayError(AssertionError):
-    """The core-bound tree failed only because a module still imports the overlay's ``compat`` (P.20b)."""
+    """The core-bound tree failed because a module imports the overlay's ``compat`` again."""
 
 
 def _child_root(tmp_path: Path) -> Path:
@@ -138,11 +137,6 @@ def _child_root(tmp_path: Path) -> Path:
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(
-    raises=CoreTreeNeedsOverlayError,
-    strict=True,
-    reason="P.20b: stale.py, scene.py, platform_setup.py and entity.py still import compat",
-)
 def test_the_core_bound_tree_sets_an_entry_up_without_the_overlay(tmp_path: Path) -> None:
     """A separate process with only the core-bound files on its path loads and sets up an entry."""
     root = _child_root(tmp_path)

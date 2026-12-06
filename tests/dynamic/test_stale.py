@@ -243,7 +243,7 @@ async def test_the_gate_phase_arm_closes_for_done_and_finished_only(
         TAKEOVER_PHASE_FINISHED,
         TAKEOVER_PHASE_PENDING,
     )
-    from custom_components.loxone_miniserver.stale import takeover_review_open
+    from custom_components.loxone_miniserver.compat.takeover.gate import takeover_review_open
     from pytest_homeassistant.common import MockConfigEntry as Entry
 
     gated: list[tuple[str, bool]] = [
