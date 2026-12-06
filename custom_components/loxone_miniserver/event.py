@@ -710,6 +710,13 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         predicate=_advertises("level"),
     ),
 )
+# A generic event row must name its edge rule (minor m9), checked at table
+# build; a row whose own entity class runs the edge path (NFC) is exempt.
+assert all(  # noqa: S101 - a table-build invariant, cheap and loud
+    row.entity_cls is not LoxoneEventEntity or d.edge_fn is not _no_edges
+    for row in SCHEMAS
+    if isinstance(d := row.description, LoxoneEventDescription)
+), "a generic event row without an edge rule"
 
 
 def extra_entities(entry: LoxoneConfigEntry) -> list[Entity]:

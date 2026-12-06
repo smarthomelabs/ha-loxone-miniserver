@@ -412,6 +412,24 @@ def test_config_entry_unloading() -> None:
     assert not checks.check_config_entry_unloading(PACKAGE, PLATFORM_NAMES)
 
 
+def test_entry_hooks_are_defined_in_init() -> None:
+    """B2 (WP-P.2): core's checks read ``__init__.py``, so the hooks are defined there.
+
+    A re-export from ``entry.py`` passes this repository's resolver (it follows
+    the import, see the delegation tests in ``tests/quality_scale/test_selftest.py``)
+    but would not pass core's own AST check, whose text names ``__init__.py``.
+    The gate here is therefore the strict one: every entry hook's ``__module__``
+    is the integration package itself. Non-vacuity: re-exporting any hook from
+    ``entry.py`` again fails this test.
+    """
+    require("runtime-data", "config-entry-unloading", "test-before-setup")
+    import custom_components.loxone_miniserver as integration
+
+    for name in ("async_setup_entry", "async_unload_entry", "async_migrate_entry", "async_remove_entry"):
+        hook = getattr(integration, name)
+        assert hook.__module__ == integration.__name__, f"{name} is defined in {hook.__module__}"
+
+
 def test_appropriate_polling() -> None:
     """``appropriate-polling``: no SCAN_INTERVAL/update_interval outside the comment's modules."""
     require("appropriate-polling")
@@ -472,6 +490,18 @@ def test_services_registered_in_async_setup() -> None:
     """``action-setup``: registered from async_setup, never in async_setup_entry, never removed."""
     require("action-setup")
     assert not checks.check_action_setup(PACKAGE)
+
+
+def test_setup_services_is_a_callback() -> None:
+    """``action-setup`` (WP-P.2): pylint home-assistant-invalid-setup-services.
+
+    ``async_setup_services`` awaits nothing, so the rule's example shape is a
+    sync ``@callback`` called plainly from ``async_setup``. Non-vacuity: making
+    it ``async def`` again (or dropping the decorator) fails this test; the
+    synthetic pair in ``tests/quality_scale/test_selftest.py`` proves both ends.
+    """
+    require("action-setup")
+    assert not checks.check_setup_services_callback(PACKAGE)
 
 
 # ------------------------------------------------------------------ common layout

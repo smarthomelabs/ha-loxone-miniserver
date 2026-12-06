@@ -532,7 +532,7 @@ async def test_a_dimmer_writes_and_reads_on_its_own_span(
     state = await _push(hass, loxone_harness, DOWNLIGHT, DOWNLIGHT_POSITION, 50.0)
     assert (state.state, state.attributes["brightness"]) == (STATE_ON, 1)
     assert state.attributes["light_controller"] == "Kitchen"
-    assert state.attributes["device_type"] == "LightControllerV2"
+    assert "device_type" not in state.attributes  # compat entries only (D-4)
 
 
 async def test_a_dimmer_echo_moves_the_state(
@@ -567,8 +567,24 @@ async def test_a_dimmer_floors_brightness_one_and_sends_on_and_off(
 
     assert _writes(loxone_harness) == [f"{LIVING_DIMMER}/1", f"{LIVING_DIMMER}/50", f"{LIVING_DIMMER}/off"]
     state = _state(hass, LIVING_DIMMER)
-    assert state.attributes["device_type"] == "Dimmer"
+    assert "device_type" not in state.attributes  # compat entries only (D-4)
     assert "light_controller" not in state.attributes
+
+
+async def test_compat_dimmers_keep_their_frozen_device_types(
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A circuit keeps ``LightControllerV2``, a standalone dimmer ``Dimmer`` on a compat entry.
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration, CIRCUITS_ON)
+    assert _state(hass, DOWNLIGHT).attributes["device_type"] == "LightControllerV2"
+    assert _state(hass, LIVING_DIMMER).attributes["device_type"] == "Dimmer"
 
 
 # ------------------------------------------------------------------- pickers

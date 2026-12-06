@@ -1,7 +1,8 @@
 """``PARALLEL_UPDATES`` per platform module (``foundation.md`` §3, owner decision O2).
 
 0 for the read-only platforms, 1 for every platform that sends commands; the
-B.22/B.23 prompts carry the same values for camera, image and weather.
+B.22/B.23 prompts carry the same values for camera and weather. Audit M9
+dropped ``lock``, ``valve`` and ``image`` (empty tables, nothing forwarded).
 """
 
 from __future__ import annotations
@@ -22,9 +23,7 @@ EXPECTED = {
     Platform.COVER: 1,
     Platform.EVENT: 0,
     Platform.FAN: 1,
-    Platform.IMAGE: 0,
     Platform.LIGHT: 1,
-    Platform.LOCK: 1,
     Platform.MEDIA_PLAYER: 1,
     Platform.NUMBER: 1,
     Platform.SCENE: 1,
@@ -32,7 +31,6 @@ EXPECTED = {
     Platform.SENSOR: 0,
     Platform.SWITCH: 1,
     Platform.TEXT: 1,
-    Platform.VALVE: 1,
     Platform.WEATHER: 0,
 }
 

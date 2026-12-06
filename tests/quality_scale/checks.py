@@ -38,6 +38,7 @@ from .ast_helpers import (
     call_name_value,
     calls_in,
     class_level_attr_stores,
+    decorator_names,
     find_class,
     find_functions,
     iter_classes,
@@ -879,6 +880,35 @@ def check_action_setup(tree: Tree) -> list[str]:
         # of THIS domain, and those are indeed never removed.
         and not (call.args and isinstance(call.args[0], ast.Name) and call.args[0].id == "LEGACY_DOMAIN")
     ]
+    return problems
+
+
+def check_setup_services_callback(tree: Tree) -> list[str]:
+    """pylint ``home-assistant-invalid-setup-services`` (WP-P.2, audit M2).
+
+    The rule's example registers the domain's actions from ``async_setup``
+    through a plain ``@callback``: :func:`async_setup_services` is module-level,
+    not ``async``, carries ``@callback``, and ``async_setup`` calls it without
+    ``await``. Missing either half is a problem, never a silent pass.
+    """
+    found = [f for f in find_functions(tree, "async_setup_services") if f.class_name is None]
+    if not found:
+        return ["no module-level async_setup_services found"]
+    problems = [
+        f"{f.module}: async_setup_services is async; the rule wants a sync @callback"
+        for f in found
+        if isinstance(f.node, ast.AsyncFunctionDef)
+    ] + [
+        f"{f.module}: async_setup_services lacks @callback" for f in found if "callback" not in decorator_names(f.node)
+    ]
+    for setup in (f for f in find_functions(tree, "async_setup") if f.class_name is None):
+        problems += [
+            f"{setup.module}: async_setup awaits async_setup_services; a @callback is called plainly"
+            for node in ast.walk(setup.node)
+            if isinstance(node, ast.Await)
+            and isinstance(node.value, ast.Call)
+            and call_name(node.value).endswith("async_setup_services")
+        ]
     return problems
 
 

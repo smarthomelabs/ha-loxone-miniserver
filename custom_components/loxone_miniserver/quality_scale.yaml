@@ -14,15 +14,32 @@
 # says who flips what. Do not lower a status without the owner's agreement.
 rules:
   # Bronze
-  action-setup: done
+  action-setup:
+    status: done
+    comment: "The domain's own actions are registered once from async_setup
+      (services.py; async_setup_services is a sync @callback, pinned by
+      check_setup_services_callback) and never removed. Scope: loxone_miniserver.*
+      only. The takeover compatibility aliases that takeover/shims.py registers
+      under the foreign loxone domain - decided only in that module's one alias
+      home, never in entry code, and removed again when the compat window
+      closes - are outside this claim by owner decision (audit M2) and move to
+      the custom overlay at P.20."
   appropriate-polling:
     status: done
-    comment: "All control state is push; the only timer is the /jdev/sys/info
-      health pass in health.py (HEALTH_POLL_INTERVAL, every 15 minutes and once
-      after a reconnect; decision D20, sensor.md §8.1). No platform or
-      coordinator polls."
-
-  brands: done
+    comment: "All control state is push; the only device-bound timer is the
+      /jdev/sys/info health pass, the one coordinator, in coordinator.py
+      (update_interval = HEALTH_POLL_INTERVAL: every 15 minutes and once after
+      a reconnect; decision D20, sensor.md §8.1). The sampled hub sensors in
+      sensor.py read library counters kept in memory, never the Miniserver;
+      no platform polls."
+  brands:
+    status: done
+    comment: "Local substitute (audit item 8): the four brand assets (icon,
+      icon@2x, logo, logo@2x) ship in the integration's brand/ directory. A
+      custom integration is not in core's brands repository and the
+      my.home-assistant.io brand service does not serve it, so the local
+      directory is the whole of this check for now; upstream brands become
+      the answer if this integration ever lands in core."
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
@@ -87,9 +104,16 @@ rules:
   reconfiguration-flow: done
   repair-issues:
     status: done
-    comment: "Every issue passes config_entry_id=; stale ones cleared by
-      ir.async_refresh_issues with the issue module's own pattern; nothing
-      deletes issues by hand."
+    comment: "Every issue of this integration is bound with config_entry_id=,
+      and the recurring checks are cleared by ir.async_refresh_issues with the
+      issue module's own pattern, not by hand (audit m1: the wording here used
+      to claim nothing deletes issues directly). The three direct
+      ir.async_delete_issue calls are exactly the retire-one-card exceptions:
+      devices.py retires its unique-id clash card once the clash is gone,
+      takeover/adopt.py retires the auth-failed card of the foreign legacy
+      loxone domain whose entry this integration took over, and entry setup
+      (issues.async_delete_miniserver_replaced) retires the miniserver_replaced
+      card once the entry's own serial answers again."
 
   stale-devices: done
 

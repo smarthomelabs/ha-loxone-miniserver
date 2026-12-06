@@ -17,6 +17,84 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   (`docs/style-guide.md`) fixes the mark's usage rules, the palette, the
   badge row and the writing voice; `README.md` shows the new header.
 
+- A replaced Miniserver is now repaired, not silently adopted: when a *different*
+  Miniserver answers at an entry's stored address — also when it refuses the
+  stored login, as the serial is checked first — the entry fails to load
+  (Home Assistant logs that setup error at error level) and a fixable
+  `miniserver_replaced` card appears; the card goes away by itself once the
+  entry's own Miniserver answers again. The card's fix
+  asks for the new box's password, moves the hub device and every entity of the
+  entry onto the new serial in place (entity ids, history and statistics stay),
+  stores a fresh token and reloads; if another entry already claims the new
+  serial the fix aborts without logging in (owner decision D-2, audit M1).
+
+### Changed
+
+- The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
+  Assistant component and built no entities, so controls of those kinds simply
+  follow the unsupported-control rules, as the docs already said (audit M9).
+- A Miniserver registered in Home Assistant is now followed to a new address even
+  when its MAC sits outside the advertised `504F94*` prefix: the manifest also
+  accepts `registered_devices` advertisements, and the hub device registers the
+  MAC its serial is as a network connection (owner decision D-2, audit M7).
+- The manifest's `loggers` lists only the `aioloxone` library; the
+  integration's own logger is configured under its module name as before.
+- A structure change that only adds controls no longer reloads the entry: the
+  arrived controls' devices and entities are built live, including the
+  diagnostic sensor for a control type this integration does not know; a
+  reload happens only when a kept control's type changes or a structure
+  section the platforms read moves (audit M4).
+- The taken-over compatibility aliases under the old `loxone` name now react
+  to every config-entry signal — a legacy entry added or disabled re-decides
+  them at once, not only at start and entry setup — and their whole lifecycle
+  lives in one function of `takeover/shims.py`, the seam the custom overlay
+  will take over (audit M2).
+- The health pass now runs as one coordinator (`coordinator.py`); the refusal
+  of the `/jdev/sys/info` read raises one repair issue and is logged once
+  instead of every pass, and the health pass keeps reporting the failure until
+  the read succeeds again instead of logging a false "recovered" line (audit M6).
+- Entity states no longer carry the five attributes that never change
+  (`uuid`, `device_type`, `state_uuid`, `room`, `category`): the three
+  technical ones travel in the device's diagnostics download now, `room` and
+  `category` (project names) stay out of diagnostics, and states keep only the
+  lock attributes
+  and each platform's own. An entry taken over from the old integration keeps
+  all eight on its states while *Legacy compatibility* is on, so automations
+  written against the old attributes are unaffected until it is switched off
+  (owner decision D-4, audit M3).
+- Reconfigure only moves an entry to another address of the *same* Miniserver:
+  when another serial answers at the typed address the flow aborts
+  `unique_id_mismatch` before any login, and the replace path added in P.18
+  (a nested second flow that disabled the old entry and handed the new box to
+  the user flow) is gone; the hardware swap is the `miniserver_replaced`
+  repair's job (owner decision D-3, audit M1).
+- The user-facing documentation names no internal check or work-package ids
+  any more; each limitation says in plain words which hardware evidence it
+  waits for.
+
+### Fixed
+
+- The *Miniserver replaced* repair form now shows a readable text for every
+  error it can raise (a blocked or disabled user and too old firmware
+  included), and its "already configured" message names the serial; the
+  reconfigure step no longer promises a question it does not ask.
+- Adding or removing a value link no longer writes the linked value into the
+  house twice: the structure-change watcher no longer schedules a second
+  entry reload while an unload driven by the same change is in flight (found
+  while landing M6; the double reload and the second physical write were
+  present since value links landed).
+- A config entry unload no longer races itself into a double reload through
+  the same path.
+- Mistyped legacy compatibility events and a self-healing structure cache
+  read log at info instead of warning; the service error table returns its
+  translated error on every branch, so the failing command is in the
+  exception chain; the config flow validates through one broad catch that
+  keeps aborts and the replacement seam on their control flow (audit m2, m4,
+  m6).
+- A writable switch, button or scene row without its command builder, or a
+  generic event row without an edge rule, now fails at import instead of
+  raising at the first command (audit m9).
+
 ## 0.1.0-beta.1 - 2026-12-03
 
 The first beta. The integration connects to a Loxone Miniserver over the

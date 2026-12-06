@@ -155,6 +155,31 @@ async def test_no_alias_while_a_legacy_entry_is_enabled_but_not_loaded(
     assert "loxone" not in hass.services.async_services()
 
 
+async def test_the_alias_home_reacts_to_the_config_entry_signals_alone(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """No started event, no entry hook: add/disable of any entry re-decides the aliases (P.18).
+
+    The dispatcher listener registered by ``async_setup_legacy_shims`` is the
+    alias home's ear for the foreign domain: the legacy entry appearing (ADDED)
+    takes the namespace back and disabling it (UPDATED) hands it back — with
+    nothing but config-entry signals, which is all the overlay will have.
+    """
+    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    assert set(hass.services.async_services().get("loxone", set())) >= SPEC_ALIASES
+    # The real add path (not add_to_hass's back door): ConfigEntries.async_add dispatches ADDED.
+    legacy = MockConfigEntry(domain="loxone", entry_id="legacy-live", title="PyLoxone")
+    await hass.config_entries.async_add(legacy)
+    await hass.async_block_till_done()
+    assert "loxone" not in hass.services.async_services()
+    await hass.config_entries.async_set_disabled_by(legacy.entry_id, ConfigEntryDisabler.USER)  # UPDATED
+    await hass.async_block_till_done()
+    assert set(hass.services.async_services().get("loxone", set())) >= SPEC_ALIASES
+
+
 async def test_removal_leaves_a_foreign_handler_in_place(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,

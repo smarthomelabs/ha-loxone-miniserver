@@ -181,7 +181,20 @@ async def test_the_switch_inventory(
         assert device is not None
         assert entry.device_id == device.id  # rides its control's own device, no device of its own (I-D1)
         assert entry.disabled_by is None
-    assert _state(hass, STAIRWELL).attributes["device_type"] == "TimeSwitch"  # foundation.md §9, frozen
+    assert "device_type" not in _state(hass, STAIRWELL).attributes  # compat entries only (D-4)
+
+
+async def test_a_compat_switch_keeps_the_frozen_device_type(
+    hass: HomeAssistant, legacy_compat_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """The stairwell timer keeps ``TimeSwitch`` on a compat entry (``foundation.md`` §9, frozen).
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
+    assert _state(hass, STAIRWELL).attributes["device_type"] == "TimeSwitch"
 
 
 # ------------------------------------------------------- read back, never optimistic

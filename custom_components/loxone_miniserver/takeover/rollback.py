@@ -179,6 +179,7 @@ _DEVICE_FIELDS: frozenset[str] = frozenset(
     {
         "area_id",
         "configuration_url",
+        "connections",
         "disabled_by",
         "entry_type",
         "hw_version",
@@ -199,6 +200,13 @@ class RollbackError(Exception):
     """The rollback stopped before it finished; the owner keeps both entries and may retry."""
 
 
+def _pairs(value: Any) -> set[tuple[str, str]]:
+    """Normalise a connections value (storage pair-list, live frozenset, or None) to a pair set."""
+    if isinstance(value, (list, set, frozenset, tuple)):
+        return {(str(pair[0]), str(pair[1])) for pair in value}
+    return set()
+
+
 def _diff(live: Mapping[str, Any], stored: Mapping[str, Any], fields: frozenset[str]) -> dict[str, Any] | None:
     """Return the fields from *fields* whose live value no longer matches *stored*, as update kwargs."""
     changes: dict[str, Any] = {}
@@ -210,6 +218,9 @@ def _diff(live: Mapping[str, Any], stored: Mapping[str, Any], fields: frozenset[
         if field == "labels":  # the fragment lists what the live record holds as a set
             wanted = set(wanted) if isinstance(wanted, list) else wanted
             current = set(current) if isinstance(current, (list, set, frozenset)) else current
+        if field == "connections":  # storage writes [[key, value], …]; update takes a set of pairs
+            wanted = _pairs(wanted)
+            current = _pairs(current)
         if wanted != current:
             changes[field] = wanted
     return changes or None
@@ -348,6 +359,8 @@ def _move_device_back(
     changes = _diff(_fragment(cast("dr.DeviceEntry", device)), stored, _DEVICE_FIELDS) or {}
     if new_identifiers is not None:
         changes["new_identifiers"] = new_identifiers
+    if "connections" in changes:  # the registry kwarg is new_connections (it replaces the set)
+        changes["new_connections"] = changes.pop("connections")
     try:
         dev_reg.async_update_device(device_id, new_config_entry_id=old_id, **changes)
     except Exception as err:

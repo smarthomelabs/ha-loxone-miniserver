@@ -10,8 +10,9 @@ from __future__ import annotations
 import logging
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import probatio
 import pytest
@@ -171,30 +172,28 @@ async def test_a_device_without_serial_aborts(hass: HomeAssistant, loxone_harnes
     assert hass.config_entries.async_entries(DOMAIN) == []
 
 
-@dataclass(frozen=True, slots=True)
-class _Found:
-    ip: str
-    port: int
-    mac: str
-
-
-async def test_loxlive_answer_prefills_the_form(hass: HomeAssistant) -> None:
-    """A LoxLIVE answer (through the ``loxlive.async_discover`` seam) prefills host and port."""
-    found = _Found(ip="192.0.2.30", port=8080, mac="504F94000001")
-    with patch("custom_components.loxone_miniserver.loxlive.async_discover", AsyncMock(return_value=found)) as seam:
-        result = await start_user(hass)
-
-    seam.assert_awaited_once()
-    assert marker(result, CONF_HOST).default() == "192.0.2.30"
-    assert marker(result, CONF_PORT).default() == 8080
-
-
-async def test_without_a_loxlive_answer_the_form_is_empty(hass: HomeAssistant) -> None:
-    """The default seam answers nothing (no ``aioloxone.discovery`` yet): no host, port 80."""
+async def test_the_user_form_opens_empty(hass: HomeAssistant) -> None:
+    """No prefill (audit P.2 M-4: the LoxLIVE seam is gone): host unset, port 80."""
     result = await start_user(hass)
 
     assert isinstance(marker(result, CONF_HOST).default, probatio.Undefined)
     assert marker(result, CONF_PORT).default() == 80
+
+
+def test_the_package_runs_no_threaded_udp_discovery() -> None:
+    """Audit P.2 M-4 / plan row P.12: nothing imports the library's LoxLIVE probe.
+
+    ``aioloxone.discovery.discover`` runs blocking sockets in a worker thread,
+    which ``async-dependency`` does not allow; the prefill comes back only once
+    the library probes on the event loop (``create_datagram_endpoint``).
+    """
+    package = Path(config_flow.__file__).parent
+    offenders = [
+        str(path.relative_to(package))
+        for path in package.rglob("*.py")
+        if "aioloxone.discovery" in path.read_text(encoding="utf-8")
+    ]
+    assert offenders == []
 
 
 async def test_verify_ssl_is_a_conditional_field(hass: HomeAssistant) -> None:

@@ -122,6 +122,34 @@ async def test_known_serial_with_a_new_ip_updates_the_host(hass: HomeAssistant, 
     assert entry.unique_id == stored
 
 
+async def test_a_registered_miniserver_outside_the_prefix_is_followed_to_its_new_address(
+    hass: HomeAssistant,
+) -> None:
+    """D-2 (P.15), the flow half: a known serial outside ``504F94*`` reaching the flow updates the entry.
+
+    This test starts the flow by hand, so it proves only what the flow does once
+    core has forwarded the advertisement: the host moves, nothing else does and
+    no second entry appears. Whether core forwards it at all (the manifest's
+    ``registered_devices`` matcher plus the hub device's MAC connection) is
+    ``tests/config_flow/test_dhcp_matching.py`` (audit P.2 M-3).
+    """
+    foreign_serial = "ac87a8112233"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=foreign_serial.upper(),
+        data={CONF_HOST: "192.0.2.10", CONF_PORT: 80},
+        version=1,
+    )
+    entry.add_to_hass(hass)
+
+    result = await _discover(hass, "192.0.2.20", mac=foreign_serial)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == "192.0.2.20"
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
 async def test_dyndns_host_of_a_tls_entry_survives(hass: HomeAssistant) -> None:
     """The advertised IP never replaces a host name (the dynamic-DNS name a TLS certificate needs)."""
     name = "192-0-2-10.504f94000001.dyndns.example.com"

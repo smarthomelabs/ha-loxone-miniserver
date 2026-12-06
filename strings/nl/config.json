@@ -4,7 +4,7 @@
       "already_configured": "Deze Miniserver is al geconfigureerd.",
       "no_serial": "Het apparaat meldde geen serienummer, het kan daarom niet als Miniserver worden toegevoegd.",
       "not_loxone_miniserver": "Het gevonden Loxone-apparaat is geen Miniserver.",
-      "unique_id_mismatch": "Een andere Miniserver antwoordde. Gebruik het adres van de Miniserver waar dit item bij hoort."
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device."
     },
     "error": {
       "cannot_connect": "Kon geen verbinding maken met de Miniserver. Controleer host, poort en de HTTPS-instelling, en of de Miniserver draait.",
@@ -52,7 +52,7 @@
           "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
           "verify_ssl": "Controleer het HTTPS-certificaat van de Miniserver. Zet dit alleen uit als de Miniserver een certificaat gebruikt dat jouw Home Assistant niet vertrouwt."
         },
-        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, wordt het je gevraagd voordat er iets verandert.",
+        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, stopt de flow en verandert er niets. Een vervangen Miniserver neem je in plaats daarvan over via zijn herstelkaart.",
         "title": "Miniserver-verbinding wijzigen"
       },
       "setup": {

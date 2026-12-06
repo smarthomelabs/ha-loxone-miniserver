@@ -60,10 +60,9 @@ from aioloxone import (
     LoxoneTimeoutError,
     LoxoneUnsupportedError,
 )
-from homeassistant.components.cover.const import DATA_COMPONENT as COVER_DATA_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, ENTITY_MATCH_ALL, Platform
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import (
     HomeAssistantError,
     ServiceNotSupported,
@@ -263,13 +262,12 @@ def _translate_service_error(err: LoxoneError) -> HomeAssistantError:
     message (contract CG-F12-2: it never reaches the error).
     """
     if isinstance(err, LoxoneLockedError):
-        if err.reason == "jLocked":
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="control_locked")
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="control_read_only")
+        key = "control_locked" if err.reason == "jLocked" else "control_read_only"
+        return ServiceValidationError(translation_domain=DOMAIN, translation_key=key)
     if isinstance(err, LoxoneSecuredCodeError):
         return _fail("secured_command_invalid_code")
     if isinstance(err, LoxoneUnsupportedError) and err.reason == "secured-control":
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="secured_code_required")
+        return ServiceValidationError(translation_domain=DOMAIN, translation_key="secured_code_required")
     if isinstance(err, LoxoneTimeoutError):
         return _fail("command_timeout")
     if isinstance(err, LoxoneConnectionError):
@@ -539,9 +537,11 @@ def _a_named_entity_cannot(call: ServiceCall, entity: Entity, supported: Callabl
     referenced = target_helpers.async_extract_referenced_entity_ids(
         call.hass, target_helpers.TargetSelection(call.data), expand_group=True
     ).referenced
-    component = call.hass.data[COVER_DATA_COMPONENT]
+    # the whole cover entity set, across every loaded entry; the runtime
+    # registry is complete (audit M6: no entity_component read)
+    covers = {eid: cover for loaded in _loaded_entries(call.hass) for eid, cover in loaded.runtime_data.covers.items()}
     for entity_id in referenced - {entity.entity_id}:
-        other = component.get_entity(entity_id)
+        other = covers.get(entity_id)
         if other is None:
             continue
         if not isinstance(other, LoxoneJalousieCover) or not supported(other):
@@ -636,13 +636,17 @@ def _raw_command_schema(*, secured: bool) -> probatio.All[Any]:
 # ------------------------------------------------------------------- registration
 
 
-async def async_setup_services(hass: HomeAssistant) -> None:
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
     """Register every action of the domain once, in ``async_setup``, and never remove them.
 
     R7 ``action-setup``: the actions belong to the domain, so they survive
-    unloading the last entry. Admin-only registration guards the raw-command
-    escape hatch (``services-and-events.md`` §1); the entity actions ride the
-    normal entity permissions.
+    unloading the last entry. pylint's ``home-assistant-invalid-setup-services``
+    wants this to be a plain ``@callback`` — it awaits nothing (WP-P.2) — and
+    the check :func:`tests.quality_scale.checks.check_setup_services_callback`
+    pins it. Admin-only registration guards the raw-command escape hatch
+    (``services-and-events.md`` §1); the entity actions ride the normal entity
+    permissions.
     """
     async_register_admin_service(
         hass,

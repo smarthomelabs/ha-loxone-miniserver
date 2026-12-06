@@ -42,6 +42,14 @@ class FirmwareUnsupportedError(ConfigEntryError):
         super().__init__(translation_domain=DOMAIN, translation_key="firmware_unsupported")
 
 
+class MiniserverReplacedError(ConfigEntryError):
+    """A different Miniserver answered at the entry's address; the replaced repair re-keys it."""
+
+    def __init__(self) -> None:
+        """Point at the translated exception text."""
+        super().__init__(translation_domain=DOMAIN, translation_key="miniserver_replaced")
+
+
 class UnknownEntryVersionError(ConfigEntryError):
     """The entry was written by a newer major version of this integration.
 

@@ -39,17 +39,12 @@
 # name: test_every_cover_entity[cover.hallway_attic_blind-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
       'current_position_loxone_style': 0.0,
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Blind',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d834',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
-      'uuid': '00000000-0000-0000-000000000000d831',
     }),
     'context': <ANY>,
     'entity_id': 'cover.hallway_attic_blind',
@@ -99,19 +94,14 @@
 # name: test_every_cover_entity[cover.hallway_driveway_gate-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 0,
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'gate',
-      'device_type': 'Gate',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Driveway Gate',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: True,
       'locked': False,
       'prevent_close': False,
       'prevent_open': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d852',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
-      'uuid': '00000000-0000-0000-000000000000d851',
     }),
     'context': <ANY>,
     'entity_id': 'cover.hallway_driveway_gate',
@@ -161,16 +151,11 @@
 # name: test_every_cover_entity[cover.hallway_pergola_blind-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'shutter',
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Pergola Blind',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: None,
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d892',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
-      'uuid': '00000000-0000-0000-000000000000d891',
     }),
     'context': <ANY>,
     'entity_id': 'cover.hallway_pergola_blind',
@@ -220,18 +205,13 @@
 # name: test_every_cover_entity[cover.hallway_roof_window-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 0,
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
-      'device_type': 'Window',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Roof Window',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: True,
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d872',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
       'target_position': 0.0,
-      'uuid': '00000000-0000-0000-000000000000d871',
     }),
     'context': <ANY>,
     'entity_id': 'cover.hallway_roof_window',
@@ -281,17 +261,12 @@
 # name: test_every_cover_entity[cover.hallway_shed_door-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 0,
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'door',
-      'device_type': 'Gate',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Shed Door',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: True,
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d862',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
-      'uuid': '00000000-0000-0000-000000000000d861',
     }),
     'context': <ANY>,
     'entity_id': 'cover.hallway_shed_door',
@@ -341,17 +316,12 @@
 # name: test_every_cover_entity[cover.hallway_terrace_blind-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
       'current_position_loxone_style': 0.0,
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Terrace Blind',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d844',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
-      'uuid': '00000000-0000-0000-000000000000d841',
     }),
     'context': <ANY>,
     'entity_id': 'cover.hallway_terrace_blind',
@@ -401,16 +371,11 @@
 # name: test_every_cover_entity[cover.hallway_vent_window-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'window',
-      'device_type': 'Window',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Vent Window',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: None,
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000d8a3',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 11>,
-      'uuid': '00000000-0000-0000-000000000000d8a1',
     }),
     'context': <ANY>,
     'entity_id': 'cover.hallway_vent_window',
@@ -460,18 +425,13 @@
 # name: test_every_cover_entity[cover.living_room_bedroom_shutter-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
       'current_position_loxone_style': 0.0,
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'shutter',
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Shutter',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d814',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
-      'uuid': '00000000-0000-0000-000000000000d811',
     }),
     'context': <ANY>,
     'entity_id': 'cover.living_room_bedroom_shutter',
@@ -522,23 +482,18 @@
   StateSnapshot({
     'attributes': ReadOnlyDict({
       'automatic_text': '',
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 75,
       'current_position_loxone_style': 0.25,
       <CoverEntityStateAttribute.CURRENT_TILT_POSITION: 'current_tilt_position'>: 100,
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'blind',
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living Blind',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
       'is_sun_automation_enabled': False,
       'locked': False,
       'movement_locked': False,
-      'room': 'Living Room',
       'safety_active': False,
-      'state_uuid': '00000000-0000-0000-000000000000d804',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 191>,
       'target_position': 0.0,
-      'uuid': '00000000-0000-0000-000000000000d801',
     }),
     'context': <ANY>,
     'entity_id': 'cover.living_room_living_blind',
@@ -588,17 +543,12 @@
 # name: test_every_cover_entity[cover.living_room_studio_curtain-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <CoverEntityStateAttribute.CURRENT_POSITION: 'current_position'>: 100,
       'current_position_loxone_style': 0.0,
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Studio Curtain',
       <CoverEntityStateAttribute.IS_CLOSED: 'is_closed'>: False,
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000d824',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CoverEntityFeature: 15>,
-      'uuid': '00000000-0000-0000-000000000000d821',
     }),
     'context': <ANY>,
     'entity_id': 'cover.living_room_studio_curtain',

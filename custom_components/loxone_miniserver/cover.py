@@ -213,6 +213,23 @@ class LoxoneCover(LoxoneEntity, CoverEntity):
     entity_description: LoxoneCoverDescription
     _unrecorded_attributes = SHARED_ATTRIBUTES | _MOVING_ATTRIBUTES
 
+    async def async_added_to_hass(self) -> None:
+        """Register on the entry's runtime on top of the entity subscriptions (audit M6).
+
+        The Jalousie actions validate the whole named target set through
+        ``runtime.covers`` in ``services.py`` instead of the entity
+        component's private instances; the handle goes through
+        ``async_on_remove`` like every other subscription.
+        """
+        await super().async_added_to_hass()
+        entity_id = self.entity_id
+        self._runtime.covers[entity_id] = self
+
+        def _unregister() -> None:
+            self._runtime.covers.pop(entity_id, None)
+
+        self.async_on_remove(_unregister)
+
     @property
     @abstractmethod
     def _motion(self) -> MotionDirection | None:

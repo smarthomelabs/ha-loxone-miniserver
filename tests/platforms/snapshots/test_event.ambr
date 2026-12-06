@@ -43,18 +43,13 @@
 # name: test_snapshot[event.hallway_hallway_button_press-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'button',
-      'device_type': 'Pushbutton',
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
       <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
         <LoxoneEventType.PRESS: 'press'>,
       ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hallway Button Press',
       'locked': False,
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-0000000000005002',
-      'uuid': '00000000-0000-0000-0000000000005001',
     }),
     'context': <ANY>,
     'entity_id': 'event.hallway_hallway_button_press',
@@ -108,18 +103,13 @@
 # name: test_snapshot[event.living_room_cellar_intercom_doorbell-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'doorbell',
-      'device_type': 'Intercom',
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
       <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
         <DoorbellEventType.RING: 'ring'>,
       ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Cellar Intercom Doorbell',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e102',
-      'uuid': '00000000-0000-0000-000000000000e101',
     }),
     'context': <ANY>,
     'entity_id': 'event.living_room_cellar_intercom_doorbell',
@@ -173,17 +163,12 @@
 # name: test_snapshot[event.living_room_delivery_log_entries-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Tracker',
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
       <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
         <LoxoneEventType.ENTRY: 'entry'>,
       ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Delivery Log Entries',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e402',
-      'uuid': '00000000-0000-0000-000000000000e401',
     }),
     'context': <ANY>,
     'entity_id': 'event.living_room_delivery_log_entries',
@@ -240,8 +225,6 @@
 # name: test_snapshot[event.living_room_garage_keypad_access-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'NfcCodeTouch',
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
       <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
         <LoxoneEventType.ACCESS_GRANTED: 'access_granted'>,
@@ -251,9 +234,6 @@
       ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garage Keypad Access',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e202',
-      'uuid': '00000000-0000-0000-000000000000e201',
     }),
     'context': <ANY>,
     'entity_id': 'event.living_room_garage_keypad_access',
@@ -307,19 +287,14 @@
 # name: test_snapshot[event.living_room_garden_intercom_doorbell-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'doorbell',
       'device_state': 'unknown',
-      'device_type': 'IntercomV2',
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
       <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
         <DoorbellEventType.RING: 'ring'>,
       ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garden Intercom Doorbell',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e002',
-      'uuid': '00000000-0000-0000-000000000000e001',
     }),
     'context': <ANY>,
     'entity_id': 'event.living_room_garden_intercom_doorbell',
@@ -374,8 +349,6 @@
 # name: test_snapshot[event.living_room_shed_alarm_alarm-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Alarm',
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
       <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
         <LoxoneEventType.ALARM: 'alarm'>,
@@ -383,9 +356,6 @@
       ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Shed Alarm Alarm',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e502',
-      'uuid': '00000000-0000-0000-000000000000e501',
     }),
     'context': <ANY>,
     'entity_id': 'event.living_room_shed_alarm_alarm',
@@ -439,18 +409,13 @@
 # name: test_snapshot[event.living_room_utility_button_press-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'button',
-      'device_type': 'Pushbutton',
       <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: None,
       <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
         <LoxoneEventType.PRESS: 'press'>,
       ]),
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Utility Button Press',
       'locked': False,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e302',
-      'uuid': '00000000-0000-0000-000000000000e301',
     }),
     'context': <ANY>,
     'entity_id': 'event.living_room_utility_button_press',

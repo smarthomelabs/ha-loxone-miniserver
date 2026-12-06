@@ -34,6 +34,35 @@
           }
         }
       }
+    },
+    "miniserver_replaced": {
+      "title": "A different Miniserver answered than this entry belongs to ({entry_id})",
+      "fix_flow": {
+        "abort": {
+          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+        },
+        "step": {
+          "confirm": {
+            "title": "Adopt the new Miniserver",
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "data": {
+              "password": "Password"
+            },
+            "data_description": {
+              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+            }
+          }
+        },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "Der Miniserver läuft mit einer älteren Firmware als {minimum_firmware}, die diese Integration nicht unterstützt. Aktualisiere sie zuerst mit Loxone Config.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "Der Miniserver hat diesen Benutzer nach fehlgeschlagenen Anmeldungen vorübergehend gesperrt. Warte, bis die Sperre abläuft, und versuche es erneut.",
+          "user_disabled": "Dieser Miniserver-Benutzer ist deaktiviert oder abgelaufen. Aktiviere ihn in Loxone Config und versuche es erneut."
+        }
+      }
     }
   }
 }

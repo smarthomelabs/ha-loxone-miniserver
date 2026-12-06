@@ -11,10 +11,13 @@ changed controls follow their new name and room; every removal, of diff
 members and leftovers alike, goes through the one gated judgement of
 :func:`.stale.async_remove_stale` (share guard, takeover-review gate, hub
 never judged), so a structure caught mid-upload cannot empty the registry
-on the live path either; and when controls arrive or a kept control's
-planned rows move, the pass ends in one debounced entry reload (review 2)
-— the same build a restart performs, extras of the platform packages
-included, at most once per settled burst.
+on the live path either; supported controls that arrive grow their rows live
+through the stored add-entities callbacks (audit M4), so a plain add costs no
+reload and no existing entity blinks unavailable; and when a kept control's
+planned rows move, a structure section the platform extras read moves, or a
+control of an unknown type arrives, the pass ends in one debounced entry
+reload (review 2) — the same build a restart performs, extras of the platform
+packages included, at most once per settled burst.
 
 Structure pushes arrive in bursts around a Config deploy, so one change is
 not acted on immediately: a 5 s debounce lets the burst settle, and the pass
@@ -43,15 +46,18 @@ from typing import TYPE_CHECKING, Final
 
 from aioloxone.controls.system import MessageCenter
 from aioloxone.structure import diff
+from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
-from homeassistant.util.hass_dict import HassKey
 
-from . import stale
+from . import selective, stale
 from .const import DOMAIN
-from .devices import async_apply_room_areas, device_control
+from .devices import async_apply_room_areas, async_setup_control_devices, device_control
 from .platform_setup import plan_entry
+from .registry import type_unsupported_controls
+from .unsupported import UNSUPPORTED_SCHEMA, UnsupportedControlSensor
 from .window_contacts import monitored_contacts
 
 if TYPE_CHECKING:
@@ -62,6 +68,7 @@ if TYPE_CHECKING:
     from aioloxone.structure import Control, Structure
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
+    from .entity import LoxoneEntity
     from .platform_setup import EntryPlan
     from .runtime import LoxoneConfigEntry
 
@@ -73,16 +80,13 @@ _LOGGER = logging.getLogger(__name__)
 #: a deploy announces itself at all within seconds is ``LC-B.25-1``.
 DEBOUNCE_SECONDS: Final = 5.0
 
-#: The per-load structure watch, one entry per config entry id. Transient
-#: scheduling state, not a live Miniserver object — those all live in
-#: ``entry.runtime_data`` (R7 ``runtime-data``); this typed key mirrors the
-#: 401-ledger pattern of :mod:`.runtime` and is dropped on unload.
-STRUCTURE_WATCH: HassKey[dict[str, _Watch]] = HassKey(f"{DOMAIN}_structure_watch")
-
 
 @dataclass(slots=True)
-class _Watch:
+class StructureWatch:
     """What one loaded entry remembers between structure passes.
+
+    Held on ``entry.runtime_data.structure_watch`` (audit M5: no module-global
+    store; the watch lives and dies with the runtime).
 
     Attributes:
         baseline: The structure the current plan, devices and entities were
@@ -108,11 +112,13 @@ async def async_watch_structure(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     sweep. Also runs the stale sweep against the freshly loaded structure
     (``foundation.md`` §1.3), now that devices, entities and the plan all
     exist.
+
+    (audit M5: the watch lives on ``entry.runtime_data``, not in a typed
+    ``hass.data`` key.)
     """
     runtime = entry.runtime_data
-    watches = hass.data.setdefault(STRUCTURE_WATCH, {})
-    watches[entry.entry_id] = _Watch(baseline=runtime.structure)
-    entry.async_on_unload(_drop_watch(hass, entry.entry_id))
+    runtime.structure_watch = StructureWatch(baseline=runtime.structure)
+    entry.async_on_unload(_drop_watch(entry))
     stale.async_remove_stale(hass, entry, runtime.structure)
 
 
@@ -129,7 +135,7 @@ async def async_handle_structure_changed(
     window and the settled pass diffs against the baseline, never against the
     previous burst member.
     """
-    watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+    watch = entry.runtime_data.structure_watch
     if watch is None:  # pragma: no cover - entry unloaded between event and dispatch
         return
     if watch.timer is not None:
@@ -143,7 +149,7 @@ def _fire(hass: HomeAssistant, entry: LoxoneConfigEntry) -> Callable[[datetime],
 
     @callback
     def fired(_now: datetime) -> None:
-        watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+        watch = entry.runtime_data.structure_watch
         if watch is None:  # pragma: no cover - unloaded while the timer was pending
             return
         watch.timer = None
@@ -166,7 +172,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     a settled pass that changed nothing costs one store read and one registry
     comparison per device, and removes nothing the sweep does not judge stale.
     """
-    watch = hass.data.get(STRUCTURE_WATCH, {}).get(entry.entry_id)
+    watch = entry.runtime_data.structure_watch
     if watch is None:  # pragma: no cover - unloaded while the pass was pending
         return
     runtime = entry.runtime_data
@@ -176,7 +182,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     changes = diff(old, new)
     watch.baseline = new
     new_plan = plan_entry(hass, entry, new)
-    kept_rows_moved = _kept_rows(runtime.plan, new) != _rows(new_plan)
+    kept_rows_moved = _kept_rows(runtime.plan, new) != _kept_rows(new_plan, old)
     extras_moved = _extras_signature(old) != _extras_signature(new)
     if changes.added or changes.removed or changes.changed:
         _LOGGER.info(
@@ -194,23 +200,22 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     # a structure caught mid-upload must not empty the registry on the live
     # path either, and while a takeover review is open nothing may go.
     stale.async_remove_stale(hass, entry, new)
-    if changes.added or kept_rows_moved or extras_moved:
-        # Review 2: a control arrives with everything this integration builds
-        # for it — plan rows plus each platform's own extras (window contacts,
-        # per-platform sensors) — a kept control whose planned rows moved (a
-        # type change) must reconcile too, and structure-level sections the
-        # extras read (``weatherServer``, ``notifications``, MessageCenter,
-        # window contacts; review r2-1) move the same signature. Building a
-        # subset live left the registry behind a restart; one debounced entry
-        # reload *is* the restart semantics, run at most once per settled
-        # burst. The reload rebuilds the watch with the applied structure as
-        # baseline, so it cannot schedule itself again: no reload loop.
+    if kept_rows_moved or extras_moved:
+        # A kept control whose planned rows moved (a type change) or a moved
+        # structure section the platform extras read (``weatherServer``,
+        # ``notifications``, MessageCenter, window contacts; review r2-1) is a
+        # full rebuild: one debounced entry reload *is* the restart semantics,
+        # run at most once per settled burst. The reload rebuilds the watch
+        # with the applied structure as baseline, so it cannot schedule itself
+        # again: no reload loop.
         hass.config_entries.async_schedule_reload(entry.entry_id)
-
-
-def _rows(plan: EntryPlan) -> frozenset[tuple[str, str]]:
-    """Return the planned rows of one plan as ``(platform, unique_id)`` — the identity a reload reconciles against."""
-    return frozenset((str(item.schema.platform), item.unique_id) for item in plan.entities)
+    elif changes.added:
+        # M4: controls arrived and nothing above moved — their rows, and the
+        # ``Unsupported`` sensor of a control whose type no row lists, land
+        # through the stored add-entities callbacks, devices first, in this
+        # pass. Nothing is unloaded, so no entity on the entry blinks
+        # unavailable on the way.
+        await _async_add_arrived(hass, entry, new_plan, changes.added)
 
 
 def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
@@ -219,6 +224,67 @@ def _kept_rows(plan: EntryPlan, new: Structure) -> frozenset[tuple[str, str]]:
     return frozenset(
         (str(item.schema.platform), item.unique_id) for item in plan.entities if item.control.uuid_action in kept
     )
+
+
+async def _async_add_arrived(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, new_plan: EntryPlan, added: tuple[str, ...]
+) -> None:
+    """Build the arrived controls' rows live and hand them to the platforms (audit M4).
+
+    Supported controls come from the plan; a control of a type no registry row
+    lists gets the ``Unsupported`` diagnostic sensor ``unsupported.py`` builds
+    at setup, built here the same way (WP-B.26) so an unknown arrival needs no
+    reload either. Devices first, then entities — the same order as setup
+    (``foundation.md`` §1.2/§3), so every entity names a device that already
+    exists. A row whose record already exists (a takeover moved it here) is
+    not re-added, and a platform the entry did not forward has no stored
+    callback and builds nothing, exactly as a reload would leave it.
+    """
+    arrived = set(added)
+    runtime = entry.runtime_data
+    registry = er.async_get(hass)
+    # Platform callbacks first (audit P.2 minor 9): a row the entry cannot
+    # build — its platform was never forwarded — must not leave a device behind
+    # that carries nothing (``unsupported.py``'s promise; a reload builds
+    # neither). A row whose record already exists keeps its owner in the set:
+    # the device is get-or-create, and that record rides on it.
+    rows = [
+        item
+        for item in new_plan.entities
+        if item.control.uuid_action in arrived and item.schema.platform in runtime.add_entities
+    ]
+    unsupported = (
+        [
+            control
+            for control in type_unsupported_controls(runtime.structure)
+            if control.uuid_action in arrived and not selective.is_excluded(entry, control)
+        ]
+        if Platform.SENSOR in runtime.add_entities
+        else []
+    )
+    owners = {item.device_control.uuid_action: item.device_control for item in rows}
+    for control in unsupported:
+        owner = device_control(control, runtime.structure)
+        owners.setdefault(owner.uuid_action, owner)
+    await async_setup_control_devices(hass, entry, owners.values())
+    entities: dict[Platform, list[LoxoneEntity]] = {}
+    for item in rows:
+        if registry.async_get_entity_id(str(item.schema.platform), DOMAIN, item.unique_id) is not None:
+            continue
+        entities.setdefault(item.schema.platform, []).append(
+            item.schema.entity_cls(entry, item.control, item.schema.description, device_control=item.device_control)
+        )
+    for control in unsupported:
+        unique_id = UNSUPPORTED_SCHEMA.unique_id_fn(control)
+        if registry.async_get_entity_id(str(Platform.SENSOR), DOMAIN, unique_id) is not None:
+            continue
+        entities.setdefault(Platform.SENSOR, []).append(
+            UnsupportedControlSensor(
+                entry, control, UNSUPPORTED_SCHEMA, device_control=device_control(control, runtime.structure)
+            )
+        )
+    for platform, platform_entities in entities.items():
+        runtime.add_entities[platform](platform_entities)
 
 
 def _extras_signature(structure: Structure) -> tuple[bool, bool, frozenset[str], frozenset[str]]:
@@ -279,12 +345,14 @@ async def _async_update_changed_names(
 
 
 @callback
-def _drop_watch(hass: HomeAssistant, entry_id: str) -> Callable[[], None]:
+def _drop_watch(entry: LoxoneConfigEntry) -> Callable[[], None]:
     """Return the unload hook: cancel a pending debounce and forget the watch."""
 
     @callback
     def dropped() -> None:
-        watch = hass.data.get(STRUCTURE_WATCH, {}).pop(entry_id, None)
+        runtime = entry.runtime_data
+        watch = runtime.structure_watch
+        runtime.structure_watch = None
         if watch is not None and watch.timer is not None:
             watch.timer()
 

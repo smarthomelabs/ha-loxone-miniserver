@@ -250,9 +250,7 @@ from . import (  # noqa: E402
     cover,
     event,
     fan,
-    image,
     light,
-    lock,
     media_player,
     number,
     scene,
@@ -260,7 +258,6 @@ from . import (  # noqa: E402
     sensor,
     switch,
     text,
-    valve,
     weather,
 )
 
@@ -274,9 +271,7 @@ _PLATFORM_MODULES = (
     cover,
     event,
     fan,
-    image,
     light,
-    lock,
     media_player,
     number,
     scene,
@@ -284,6 +279,5 @@ _PLATFORM_MODULES = (
     sensor,
     switch,
     text,
-    valve,
     weather,
 )

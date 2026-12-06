@@ -11,7 +11,6 @@ traffic settles with ``wait_until``, silence is proven by a wall-clock pause.
 from __future__ import annotations
 
 import asyncio
-import logging
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -29,7 +28,6 @@ from custom_components.loxone_miniserver.takeover.shims import (
     ATTR_NAME,
     ATTR_USER,
     ATTR_UUID,
-    LEGACY_BRIDGES,
     LEGACY_EVENT_NFC_AUTH,
     LEGACY_EVENT_SEND,
     LEGACY_EVENT_SEND_SECURED,
@@ -360,9 +358,7 @@ async def test_a_send_to_another_entries_uuid_is_routed_quietly_not_warned(  # n
     hass.bus.async_fire(LEGACY_EVENT_SEND, {"uuid": BLIND, "value": "on"})  # BLIND lives in the first house only
     await settled(hass, lambda: writes(loxone_harness) == [f"{BLIND}/on"])
     assert writes(second) == []
-    loud = [
-        r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING and "does not have" in r.getMessage()
-    ]
+    loud = [r.getMessage() for r in caplog.records if "does not have" in r.getMessage()]
     assert loud == []  # L3: the second entry logged every routed send as a refusal
 
 
@@ -528,7 +524,7 @@ async def test_removal_leaves_no_listener_behind(
 ) -> None:
     """The removal API unsubscribes every stream and bus listener (R8 §2.5 step 1)."""
     entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
-    assert entry.entry_id in hass.data[LEGACY_BRIDGES]
+    assert entry.runtime_data.legacy_bridge is not None  # audit M5: on the runtime
     send_listeners = hass.bus.async_listeners().get(LEGACY_EVENT_SEND, 0)
     assert send_listeners >= 1
     async_remove_legacy_event_bridge(hass, entry)

@@ -24,6 +24,7 @@ from homeassistant.const import STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 from tests.conftest import FAKE_SERIAL
@@ -105,7 +106,7 @@ async def test_reported_children_grow_frozen_key_sensors(
     reboot_state = hass.states.get(reboot)
     assert reboot_state is not None
     assert reboot_state.state == "7"  # a counter is the value (sensor.md §8.1)
-    state = health.health_state(mock_config_entry.entry_id)
+    state = health.health_state(mock_config_entry)
     assert state is not None
     assert state.unknown_children == ("QuantumFlux",)
     assert state.sys_info is not None
@@ -143,7 +144,7 @@ async def test_the_pass_refetches_after_a_reconnect(
     loxone_harness.inject(Fault.CLOSE_CODE, code=1011)
     await wait_until(lambda: _reads(loxone_harness) == 2)
 
-    state = health.health_state(mock_config_entry.entry_id)
+    state = health.health_state(mock_config_entry)
     assert state is not None
     assert state.last_close_code == 1011  # from the public ConnectionChanged.close_code
     assert state.last_connected_at is not None
@@ -209,7 +210,7 @@ async def test_a_second_kick_during_a_running_pass_schedules_one_rerun(
         return text
 
     monkeypatch.setattr(mock_config_entry.runtime_data.session, "sys_info", slow_sys_info)
-    monitor = health._MONITORS[mock_config_entry.entry_id]  # noqa: SLF001 - the pass owner, exercised as the events drive it
+    monitor = mock_config_entry.runtime_data.health  # the pass owner, exercised as the events drive it
 
     monitor.kick()  # a pass now in flight, blocked in the read
     await wait_until(lambda: len(calls) == 1)
@@ -242,7 +243,7 @@ async def test_a_401_on_the_health_read_starts_no_reauth_and_keeps_the_entry(
     loxone_harness.inject(Fault.HTTP_STATUS, code=401, path="/jdev/sys/info")  # exactly the health read, not keepalive
 
     def kinds() -> list[str]:
-        state = health.health_state(mock_config_entry.entry_id)
+        state = health.health_state(mock_config_entry)
         return [] if state is None else [kind for _moment, kind in state.last_errors]
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
@@ -273,17 +274,17 @@ async def test_a_broken_reply_is_recorded_as_an_error_row(
     # timeout and notes LoxoneTimeoutError where this test asserts the
     # protocol kind (observed 3 of 3 with a 50 ms reply delay in the fake).
     await wait_until(
-        lambda: (state := health.health_state(mock_config_entry.entry_id)) is not None and state.sys_info is not None
+        lambda: (state := health.health_state(mock_config_entry)) is not None and state.sys_info is not None
     )
 
     loxone_harness.fake.set_sys_info("this is not xml")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
     await wait_until(lambda: _reads(loxone_harness) == 2)
 
-    state = health.health_state(mock_config_entry.entry_id)
+    state = health.health_state(mock_config_entry)
     # the second reply is parsed when it arrives, not when it was requested
     # (library L.1 made the read asynchronous): wait for the noted refusal.
-    await wait_until(lambda: bool((state := health.health_state(mock_config_entry.entry_id)) and state.last_errors))
+    await wait_until(lambda: bool((state := health.health_state(mock_config_entry)) and state.last_errors))
     assert state is not None
     assert state.last_errors, "the pass must note the refusal"
     kind = state.last_errors[-1][1]
@@ -294,6 +295,30 @@ async def test_a_broken_reply_is_recorded_as_an_error_row(
 
 
 # ---------------------------------------------------------------- refusal (WP-H.1, LC-L.1-1)
+
+
+def _traceback_depth(err: BaseException | None) -> int:
+    assert err is not None
+    depth, tb = 0, err.__traceback__
+    while tb is not None:
+        depth, tb = depth + 1, tb.tb_next
+    return depth
+
+
+async def _assert_each_pass_fails_fresh(hass: HomeAssistant, coordinator: DataUpdateCoordinator[object]) -> None:
+    """Every later pass of a standing refusal raises a fresh exception.
+
+    A stored exception re-raised would grow its traceback by one pass's frames
+    each time, without bound (P.2b re-review M-5).
+    """
+    first = coordinator.last_exception
+    depths = [_traceback_depth(first)]
+    for minutes in (31, 46, 61):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes, seconds=30))
+        await hass.async_block_till_done()
+        depths.append(_traceback_depth(coordinator.last_exception))
+    assert coordinator.last_exception is not first
+    assert len(set(depths)) == 1, depths
 
 
 async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
@@ -326,9 +351,7 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
 
     loxone_harness.fake.set_read_refusal(403)
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
-    await wait_until(
-        lambda: (state := health.health_state(mock_config_entry.entry_id)) is not None and state.sys_info_refused
-    )
+    await wait_until(lambda: (state := health.health_state(mock_config_entry)) is not None and state.sys_info_refused)
 
     assert reboot_state() == STATE_UNAVAILABLE  # unavailable, not unknown, not an error
     assert mock_config_entry.state is ConfigEntryState.LOADED
@@ -343,15 +366,35 @@ async def test_a_refused_health_read_degrades_the_sensors_and_raises_one_repair(
     assert len(refusal_lines) == 1  # once, not every pass
     assert refusal_lines[0].levelno == logging.WARNING
     assert "Traceback" not in caplog.text
+    # the refusal is the coordinator's honest failure signal (audit M6:
+    # ``UpdateFailed``); its first pass is parked so the base's generic error
+    # line never doubles the episode's one warning
+    health_coordinator = mock_config_entry.runtime_data.health
+    assert health_coordinator is not None
+    assert health_coordinator.last_update_success is False
+    # the episode owns its one line: the coordinator adds no generic
+    # "Error fetching ... data" line on top of the refusal warning
+    assert not [r for r in caplog.records if "Error fetching" in r.getMessage()]
 
+    caplog.set_level(logging.DEBUG, logger="custom_components.loxone_miniserver.coordinator")
+    passes = len([r for r in caplog.records if "Finished fetching" in r.getMessage()])
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=15, seconds=30))
     await hass.async_block_till_done()  # a later pass repeats neither the log nor the issue
     assert len([record for record in caplog.records if "/jdev/sys/info" in record.getMessage()]) == 1
     assert key in {i.issue_id for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN}
+    # audit P.2 minor 1: the later pass still fails while the refusal stands, so
+    # the base logs no false "data recovered" line and no generic error either
+    assert health_coordinator.last_update_success is False
+    assert not [r for r in caplog.records if "recovered" in r.getMessage()]
+    assert not [r for r in caplog.records if "Error fetching" in r.getMessage()]
+    assert len([r for r in caplog.records if "Finished fetching" in r.getMessage()]) > passes  # a pass ran
+
+    await _assert_each_pass_fails_fresh(hass, health_coordinator)
 
     loxone_harness.fake.set_read_refusal(None)
     loxone_harness.inject(Fault.CLOSE_CODE, code=1011)  # the reconnect re-reads
     await wait_until(lambda: reboot_state() == "7")
+    assert health_coordinator.last_update_success is True  # the failure is cleared
     await wait_until(lambda: key not in {i.issue_id for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN})
 
 
@@ -370,12 +413,10 @@ async def test_a_read_refused_from_the_start_grows_no_sensor_and_backs_off(
     """
     loxone_harness.fake.set_read_refusal(403)
     await setup_integration(hass, mock_config_entry)
-    await wait_until(
-        lambda: (state := health.health_state(mock_config_entry.entry_id)) is not None and state.sys_info_refused
-    )
+    await wait_until(lambda: (state := health.health_state(mock_config_entry)) is not None and state.sys_info_refused)
 
     assert _entity_id(hass, "reboot_reason") is None  # a key no pass ever reported grows no entity
-    state = health.health_state(mock_config_entry.entry_id)
+    state = health.health_state(mock_config_entry)
     assert state is not None
     assert state.sys_info is None
     assert [kind for _moment, kind in state.last_errors] == ["LoxoneCommandRejected"]  # a class name, noted once

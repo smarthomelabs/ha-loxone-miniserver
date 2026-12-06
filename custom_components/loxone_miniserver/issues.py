@@ -65,6 +65,12 @@ ISSUE_ID_PATTERN: Final = (
     r"|^message_center\."
 )
 
+#: Issue key of the D-3 repair: raised by entry setup when a *different* serial
+#: answers at the entry's address; fixable by :mod:`.replaced`. Deliberately
+#: outside :data:`ISSUE_ID_PATTERN`: the health refresh must never retire this
+#: card — it stands until the fix runs or the entry goes.
+ISSUE_KEY_REPLACED: Final = "miniserver_replaced"
+
 #: The namespace of :func:`message_center_issue_id` for one entry: ids read
 #: ``message_center.<entry id>:<entry uuid>``, unique per entry and per
 #: message, format supplied by the library's frozen helper.
@@ -121,6 +127,34 @@ def _create(  # noqa: PLR0913 - the issue's full shape, keyword-only beyond the 
 def async_raise_firmware_unsupported(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Raise the firmware repair: ``connect()`` refused the device below the 10.2 floor [D]."""
     _create(hass, entry, _issue_id("firmware_unsupported", entry), "firmware_unsupported")
+
+
+def async_raise_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEntry, *, new_serial: str) -> None:
+    """Raise the replaced repair when setup met a *different* serial than the entry's (D-3).
+
+    The card carries both serials and the entry id (never a credential,
+    ``services-and-events.md`` §4); :mod:`.replaced`'s fix flow re-keys the
+    entry onto *new_serial*.
+    """
+    _create(
+        hass,
+        entry,
+        _issue_id(ISSUE_KEY_REPLACED, entry),
+        ISSUE_KEY_REPLACED,
+        is_fixable=True,
+        placeholders={"old_serial": str(entry.unique_id or ""), "new_serial": new_serial},
+        data={ISSUE_DATA_ENTRY_ID: entry.entry_id, "new_serial": new_serial},
+    )
+
+
+def async_delete_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Retire the replaced card once setup met the entry's own serial again (audit P.2 M-1).
+
+    The health refresh never touches this key (it is outside
+    :data:`ISSUE_ID_PATTERN`); the identity check that raised it is the one
+    place that knows it no longer holds. A no-op when no card stands.
+    """
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_REPLACED, entry))
 
 
 def async_raise_event_slots_exhausted(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -219,8 +253,11 @@ async def async_run_issue_checks(hass: HomeAssistant, entry: LoxoneConfigEntry, 
 
 __all__ = [
     "ISSUE_ID_PATTERN",
+    "ISSUE_KEY_REPLACED",
+    "async_delete_miniserver_replaced",
     "async_raise_event_slots_exhausted",
     "async_raise_firmware_unsupported",
+    "async_raise_miniserver_replaced",
     "async_raise_sys_info_refused",
     "async_run_issue_checks",
     "issue_worthy_severity",

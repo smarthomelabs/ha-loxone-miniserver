@@ -29,7 +29,7 @@ the ``gethostbyname``/``getnameinfo`` helpers, ``sendto`` and ``sendmsg``
 included), aiohttp's c-ares resolver is swapped for the threaded one so its
 lookups go through the guarded path too, and core's mDNS resolver is replaced
 with a plain threaded one so no 5353 listener appears. ``http`` is set up —
-the taken-over entry's ``camera``/``image``/``media_player`` platforms
+the taken-over entry's ``camera``/``media_player`` platforms
 require it — bound to ``127.0.0.1`` on a free port, never ``0.0.0.0``; the
 ``network`` and ``zeroconf`` integrations are never loaded, so nothing
 listens on the LAN.
@@ -649,7 +649,7 @@ def _print_report(
         safe_id = issue.issue_id.replace(entry.entry_id, _mask(entry.entry_id))
         severity = issue.severity.value if issue.severity else "unknown"
         print(f"  - {issue.domain}:{safe_id} ({severity})")
-    platforms = [c for c in ("camera", "image", "media_player") if c in hass.config.components]
+    platforms = [c for c in ("camera", "media_player") if c in hass.config.components]
     print(f"platform components set up: {', '.join(platforms) if platforms else 'none'}")
     print(f"legacy host: {_mask_host(legacy_host)}  serial (masked): {_mask(fake_serial)}")
     print("nothing outside the temp directory was written; the copy above is the rehearsal result")
@@ -807,7 +807,7 @@ def _free_loopback_port() -> int:
 async def _setup_loopback_http(hass: HomeAssistantish) -> None:
     """Set up core's ``http`` bound to ``127.0.0.1`` on a free port (review round 2, M5).
 
-    The taken-over entry forwards ``camera``, ``image`` and ``media_player``,
+    The taken-over entry forwards ``camera`` and ``media_player``,
     and those components require ``http``. Left on its defaults ``http`` binds
     ``0.0.0.0:8123``, the loopback guard refuses the bind and the three
     platforms silently fail - with logging at CRITICAL the owner would see a
@@ -819,7 +819,7 @@ async def _setup_loopback_http(hass: HomeAssistantish) -> None:
 
     conf = {"http": {"server_host": ["127.0.0.1"], "server_port": _free_loopback_port()}}
     if not await async_setup_component(hass, "http", conf):
-        print("scanner: http did not set up - camera/image/media_player findings are missing from the review")
+        print("scanner: http did not set up - camera/media_player findings are missing from the review")
 
 
 async def _boot(hass: HomeAssistantish, storage_dir: Path) -> None:

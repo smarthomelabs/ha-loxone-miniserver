@@ -238,6 +238,21 @@ async def test_one_climate_per_controller_on_its_own_device(
         assert isinstance(device, dr.DeviceEntry)
         assert device.identifiers == {(DOMAIN, uid)}
         assert device.model == model
+    assert "device_type" not in _state(hass, CELLAR).attributes  # compat entries only (D-4)
+
+
+async def test_a_compat_climate_keeps_the_frozen_device_type(
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The old room controller keeps its frozen ``RoomController`` label on a compat entry.
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
     assert _state(hass, CELLAR).attributes["device_type"] == "RoomController"
 
 

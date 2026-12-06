@@ -18,12 +18,15 @@ from aioloxone import Command, ConnectionState, StateValue
 from aioloxone.structure import MiniserverType, Structure, software_version_string
 from aioloxone.testing import Fault, MiniserverHarness
 from aioloxone.transport import MiniserverClient
+from custom_components.loxone_miniserver import dynamic, health
 from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, CONF_SSL, DOMAIN, MANUFACTURER
 from custom_components.loxone_miniserver.devices import PLAIN_MODEL, hub_device_info, hub_model, miniserver_url
 from custom_components.loxone_miniserver.runtime import LoxoneRuntime, signal_connection
+from custom_components.loxone_miniserver.takeover import shims
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import UNDEFINED
 from pytest_homeassistant.common import MockConfigEntry
@@ -68,6 +71,30 @@ async def test_runtime_data_is_the_typed_runtime(
     assert hub.identifiers == {(DOMAIN, runtime.serial)}
 
 
+async def test_the_transient_state_lives_on_the_runtime_not_in_module_stores(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Audit M5: health pass, structure watch and compat bridge are runtime fields.
+
+    Non-vacuous before the fix twice over: the fields did not exist on
+    ``LoxoneRuntime`` (AttributeError) and the three module-global stores
+    (``health._MONITORS``, ``dynamic.STRUCTURE_WATCH``, ``shims.LEGACY_BRIDGES``)
+    still existed. Module globals outlive an entry (and a test session); a
+    runtime cannot.
+    """
+    await setup_integration(hass, mock_config_entry)
+    await wait_until(lambda: mock_config_entry.runtime_data.health is not None)
+    runtime = mock_config_entry.runtime_data
+    assert runtime.health is not None  # the health pass, once the first pass started
+    assert runtime.structure_watch is not None  # the debounce watch, armed at setup
+    assert runtime.legacy_bridge is None  # only a taken-over entry with compat gets one
+    for module in (health, dynamic, shims):
+        for name in ("_MONITORS", "STRUCTURE_WATCH", "LEGACY_BRIDGES"):
+            assert not hasattr(module, name), f"{module.__name__} still keeps {name}"
+
+
 # ------------------------------------------------------------------------ hub device
 
 
@@ -77,7 +104,7 @@ async def test_hub_device_fields(
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """The hub is a main device keyed by the probe serial, with no MAC/IP connection (O1)."""
+    """The hub is a main device keyed by the probe serial; its connection is the MAC the serial is (D-2)."""
     await setup_integration(hass, mock_config_entry)
 
     registry = dr.async_get(hass)
@@ -88,7 +115,7 @@ async def test_hub_device_fields(
     assert hub.config_entry_id == mock_config_entry.entry_id
     assert hub.identifiers == {(DOMAIN, "504F94000001")}
     assert hub.serial_number == "504F94000001"
-    assert hub.connections == set()
+    assert hub.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}  # the serial, spelled as a MAC
     assert hub.manufacturer == MANUFACTURER
     assert hub.model == "Miniserver (Gen 2)"  # fixture msInfo.miniserverType 2
     assert hub.name == "Test Miniserver"
@@ -107,19 +134,19 @@ async def test_hub_device_info_leaves_unset_fields_undefined(
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
-    """The ``DeviceInfo`` dataclass sets no connection and no area: those fields read ``UNDEFINED``."""
+    """Area and parent stay unset (``UNDEFINED``); the MAC connection is set (D-2)."""
     await setup_integration(hass, mock_config_entry)
     runtime = mock_config_entry.runtime_data
     assert runtime.session.probe is not None
 
     info = hub_device_info(runtime.session.probe, runtime.structure, mock_config_entry)
 
-    assert info.connections is UNDEFINED
+    assert info.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
     assert info.suggested_area is UNDEFINED
     assert info.via_device_id is UNDEFINED
     assert info.identifiers == {(DOMAIN, "504F94000001")}
     assert info.as_dict()["serial_number"] == "504F94000001"
-    assert "connections" not in info.as_dict()
+    assert info.as_dict()["connections"] == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
 
 
 @pytest.mark.parametrize(
@@ -297,7 +324,10 @@ async def test_connection_loss_and_recovery_flip_availability_and_log_once_each(
     assert flips == [False, True]
     unsubscribe()
 
-    ours = [record for record in caplog.records if record.name.startswith(_OUR_LOGGER)]
+    # the coordinator's pass bookkeeping (its debug timing line, the debug line for
+    # the read that failed while the session was down) is not entry availability
+    # logging; only the loss and the recovery lines are judged here
+    ours = [r for r in caplog.records if r.name.startswith(_OUR_LOGGER) and r.levelno > logging.DEBUG]
     assert [record.levelno for record in ours] == [logging.INFO, logging.INFO]
     assert "Lost the connection" in ours[0].getMessage()
     assert "is back" in ours[1].getMessage()
@@ -310,14 +340,16 @@ PROBE_ONLY_SERIAL = "504F940000FF"
 
 async def test_hub_serial_comes_from_the_probe_not_from_msinfo(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
     """The probe's ``snr`` is the identity; ``msInfo.serialNr`` never is (``foundation.md`` §1.2).
 
     The fake keeps ``msInfo.serialNr`` equal to its ``serial``, so the probe
-    route answers a different ``snr`` here through ``fake.add_handler``.
+    route answers a different ``snr`` here through ``fake.add_handler``. The
+    entry already belongs to that probe serial: a probe that disagrees with the
+    entry is a hardware swap (D-3), not a spelling of the same box.
     Non-vacuity: keying the hub on ``structure.ms_info.serial_nr`` fails this test.
     """
     config = loxone_harness.fake.config
@@ -329,10 +361,14 @@ async def test_hub_serial_comes_from_the_probe_not_from_msinfo(
         )
 
     loxone_harness.fake.add_handler("jdev/cfg/apiKey", api_key)
+    base = loxone_entry_factory(loxone_harness)
+    entry = MockConfigEntry(
+        domain=DOMAIN, entry_id="probe-only", title="Test Miniserver", unique_id=PROBE_ONLY_SERIAL, data=dict(base.data)
+    )
 
-    await setup_integration(hass, mock_config_entry)
+    await setup_integration(hass, entry)
 
-    runtime = mock_config_entry.runtime_data
+    runtime = entry.runtime_data
     assert runtime.structure.ms_info.serial_nr == config.serial  # the structure still says 504F94000001
     assert runtime.serial == PROBE_ONLY_SERIAL
     hub = dr.async_get(hass).async_get(runtime.hub_device_id)

@@ -1114,6 +1114,22 @@ class LoxoneMessageCenterSensor(LoxoneStateHubSensor):
         """The last fetched entries (B.29 mirrors the severe ones as repair issues)."""
         return self._entries
 
+    async def async_added_to_hass(self) -> None:
+        """Register on the entry's runtime for the health pass mirror (audit M6).
+
+        The B.29 pass reads ``runtime.message_center_sensors`` instead of the
+        entity component's private instances; the handle goes through
+        ``async_on_remove`` like every other subscription.
+        """
+        await super().async_added_to_hass()
+        uuid_action = str(self._block.uuid_action)
+        self._runtime.message_center_sensors[uuid_action] = self
+
+        def _unregister() -> None:
+            self._runtime.message_center_sensors.pop(uuid_action, None)
+
+        self.async_on_remove(_unregister)
+
     @property
     def native_value(self) -> str | None:
         """The highest severity bucket among open entries; unknown until the first reply."""

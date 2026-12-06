@@ -34,7 +34,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 from yarl import URL
@@ -126,7 +126,11 @@ def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfig
 
     * identifier ``(loxone_miniserver, <serial>)`` with the probe's ``snr``
       **verbatim** — never ``msInfo.serialNr``, which is no identity source;
-    * **no** ``connections``: no MAC, no IP (owner decision O1);
+    * ``connections``: the serial **is** the MAC address [O R4 §2.2], registered
+      as the device's network MAC (owner decision D-2, core plan P.15, which
+      replaces owner decision O1's "no connections") — this is what lets
+      ``registered_devices`` DHCP matching follow a Miniserver whose address
+      changes even when its MAC sits outside the advertised ``504F94*`` prefix;
     * ``sw_version`` from the probe's ``version`` through the library's
       ``software_version_string`` — the probe is the only firmware source;
     * ``name`` from ``msInfo.msName`` (the entry title when the file has none);
@@ -136,6 +140,7 @@ def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfig
     info = structure.ms_info
     return DeviceInfo(
         identifiers={(DOMAIN, probe.serial)},
+        connections={(CONNECTION_NETWORK_MAC, format_mac(probe.serial))},
         manufacturer=MANUFACTURER,
         model=hub_model(info.generation),
         name=info.ms_name if info.ms_name is not None else entry.title,

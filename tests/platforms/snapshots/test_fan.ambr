@@ -46,8 +46,6 @@
 # name: test_every_fan_entity[fan.hallway_attic_ventilation-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Attic Ventilation',
       'locked': False,
       <FanEntityStateAttribute.PERCENTAGE: 'percentage'>: None,
@@ -59,10 +57,7 @@
         'No Mode',
         'No Speed',
       ]),
-      'room': 'Hallway',
-      'state_uuid': '00000000-0000-0000-000000000000e112',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <FanEntityFeature: 9>,
-      'uuid': '00000000-0000-0000-000000000000e111',
     }),
     'context': <ANY>,
     'entity_id': 'fan.hallway_attic_ventilation',
@@ -119,8 +114,6 @@
 # name: test_every_fan_entity[fan.living_room_living_ventilation-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Ventilation',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Living Ventilation',
       'locked': False,
       <FanEntityStateAttribute.PERCENTAGE: 'percentage'>: 30,
@@ -132,10 +125,7 @@
         'Quick Ventilating',
         'Party',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e102',
       <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <FanEntityFeature: 9>,
-      'uuid': '00000000-0000-0000-000000000000e101',
     }),
     'context': <ANY>,
     'entity_id': 'fan.living_room_living_ventilation',

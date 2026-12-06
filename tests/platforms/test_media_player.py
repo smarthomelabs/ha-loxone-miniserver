@@ -290,9 +290,27 @@ async def test_a_zone_is_unavailable_until_the_miniserver_reports(
     await _online(hass, loxone_harness, STUDY, STUDY_SERVER, STUDY_CLIENT)
     state = _state(hass, STUDY)
     assert state.state == STATE_UNKNOWN
+    assert "uuid" not in state.attributes  # compat entries only (D-4)
+    assert ATTR_MEDIA_VOLUME_LEVEL not in state.attributes
+
+
+async def test_a_compat_zone_carries_the_static_attributes(
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A reachable zone carries its ``uuid`` and ``AudioZoneV2`` label on a compat entry.
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
+    await _online(hass, loxone_harness, STUDY, STUDY_SERVER, STUDY_CLIENT)
+    state = _state(hass, STUDY)
     assert state.attributes["uuid"] == STUDY
     assert state.attributes["device_type"] == "AudioZoneV2"
-    assert ATTR_MEDIA_VOLUME_LEVEL not in state.attributes
 
 
 # -------------------------------------------------------------- the state model

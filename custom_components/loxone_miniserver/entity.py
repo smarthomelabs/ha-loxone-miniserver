@@ -85,19 +85,19 @@ LEGACY_DEVICE_TYPES: Mapping[str, str] = {
     "IRoomController": "RoomController",
 }
 
-#: The ``foundation.md`` §8 set: on the state for users and automations, noise in the recorder.
-SHARED_ATTRIBUTES = frozenset(
-    {
-        ATTR_UUID,
-        ATTR_DEVICE_TYPE,
-        ATTR_STATE_UUID,
-        ATTR_ROOM,
-        ATTR_CATEGORY,
-        ATTR_LOCKED,
-        ATTR_LOCKED_BY,
-        ATTR_LOCK_REASON,
-    }
-)
+#: The five ``foundation.md`` §8 attributes that never change at runtime. Owner
+#: decision D-4 (audit M3): they are diagnostics data, not state data — core
+#: rejects static data in ``extra_state_attributes``. They stay on the state
+#: only for taken-over entries that keep ``legacy_compat`` on, where existing
+#: automations may still read them (see :func:`_legacy_state_attributes_wanted`).
+STATIC_ATTRIBUTES = frozenset({ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID, ATTR_ROOM, ATTR_CATEGORY})
+
+#: The three lock attributes: decided by the control's live ``jLocked`` state, so
+#: they belong on the state (audit M3 keeps exactly these).
+LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
+
+#: Everything the entity classes keep out of the recorder, whatever ends up on the state.
+SHARED_ATTRIBUTES = STATIC_ATTRIBUTES | LOCK_ATTRIBUTES
 
 
 def _always_available(_entity: LoxoneEntity) -> bool:
@@ -174,6 +174,63 @@ def device_type_of(control: Control, description: LoxoneEntityDescription) -> st
     return LEGACY_DEVICE_TYPES.get(control.type, control.type)
 
 
+def state_uuid_of(control: Control, state_keys: tuple[str, ...]) -> str | None:
+    """Return the stream the entity reads when it is not the control address (§8)."""
+    for key in state_keys:
+        uuid = control.states.get(key)
+        if uuid is not None and uuid != control.uuid_action:
+            return uuid
+    return None
+
+
+def placement_of(control: Control, structure: Structure) -> tuple[str | None, str | None]:
+    """Room and category names; a sub-control carries neither and falls back to its parent."""
+    room, category = control.room, control.category
+    if (room is None or category is None) and control.parent is not None:
+        parent = structure.all_controls.get(control.parent)
+        if parent is not None:
+            room = room if room is not None else parent.room
+            category = category if category is not None else parent.category
+    return (room.name if room is not None else None, category.name if category is not None else None)
+
+
+def static_attributes_of(
+    control: Control, description: LoxoneEntityDescription, structure: Structure
+) -> dict[str, Any]:
+    """Return the five static §8 attributes of one planned entity, from the structure alone.
+
+    Built for diagnostics (:mod:`diagnostics`) and for the taken-over compat
+    path; the live entity shares the same helpers, so the two never drift.
+    """
+    attributes: dict[str, Any] = {
+        ATTR_UUID: control.uuid_action,
+        ATTR_DEVICE_TYPE: device_type_of(control, description),
+    }
+    if (state_uuid := state_uuid_of(control, description.state_keys)) is not None:
+        attributes[ATTR_STATE_UUID] = state_uuid
+    room, category = placement_of(control, structure)
+    if room is not None:
+        attributes[ATTR_ROOM] = room
+    if category is not None:
+        attributes[ATTR_CATEGORY] = category
+    return attributes
+
+
+def _legacy_state_attributes_wanted(entry: LoxoneConfigEntry) -> bool:
+    """Whether this entry keeps the five static attributes on the state (the one compat seam here).
+
+    Temporary (owner decision D-4, audit M3; moves to the custom overlay in
+    P.20): automations written against the legacy integration may read them,
+    so an entry carrying takeover data with ``legacy_compat`` on keeps the
+    frozen §8 set on its states. A plain entry carries only the lock
+    attributes; ``uuid``, ``device_type`` and ``state_uuid`` travel in device
+    diagnostics, ``room`` and ``category`` (project text) nowhere else.
+    """
+    from .takeover.legacy import legacy_compat_enabled  # noqa: PLC0415 - the overlay seam, see the docstring
+
+    return legacy_compat_enabled(entry)
+
+
 class LoxoneEntity(Entity):
     """One Home Assistant entity for one Loxone control (``foundation.md`` §2-§5, §8).
 
@@ -216,6 +273,9 @@ class LoxoneEntity(Entity):
         self._present = True
         self._stream_uuids: dict[str, str] = {}
         self._stream_unsubs: dict[str, CALLBACK_TYPE] = {}
+        # Decided once at construction: the entry never gains takeover data
+        # without a reload, so this cannot change under a live entity.
+        self._legacy_static_attributes = _legacy_state_attributes_wanted(entry)
         self._attr_unique_id = description.unique_id_fn(control)
         # The device is created by the platform setup before the entity is added
         # (``foundation.md`` §1.2 / §3 order); the entity only names it, so it can
@@ -269,49 +329,24 @@ class LoxoneEntity(Entity):
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
-        """The eight shared attributes (``foundation.md`` §8) plus the platform's own.
+        """The lock attributes plus the platform's own; the static five only on the taken-over compat path.
 
-        ``state_uuid``, ``room`` and ``category`` appear when known; ``locked_by``
-        and ``lock_reason`` only while the control is locked.
+        Owner decision D-4 (audit M3): ``uuid``, ``device_type``, ``state_uuid``,
+        ``room`` and ``category`` never change at runtime and travel in device
+        diagnostics instead of the state; they appear here only while the entry
+        carries takeover data with ``legacy_compat`` on
+        (:func:`_legacy_state_attributes_wanted`). ``locked_by`` and
+        ``lock_reason`` appear only while the control is locked.
         """
-        control = self.control
-        attributes: dict[str, Any] = {
-            ATTR_UUID: control.uuid_action,
-            ATTR_DEVICE_TYPE: device_type_of(control, self.entity_description),
-        }
-        if (state_uuid := self._state_uuid()) is not None:
-            attributes[ATTR_STATE_UUID] = state_uuid
-        room, category = self._placement()
-        if room is not None:
-            attributes[ATTR_ROOM] = room
-        if category is not None:
-            attributes[ATTR_CATEGORY] = category
         lock = self._lock_state
-        attributes[ATTR_LOCKED] = lock.is_locked
+        attributes: dict[str, Any] = {ATTR_LOCKED: lock.is_locked}
         if lock.is_locked:
             attributes[ATTR_LOCKED_BY] = lock.locked.value
             attributes[ATTR_LOCK_REASON] = lock.reason
-        extra = self.entity_description.attrs_fn(control, self._values)
+        if self._legacy_static_attributes:
+            attributes |= static_attributes_of(self.control, self.entity_description, self._structure())
+        extra = self.entity_description.attrs_fn(self.control, self._values)
         return {**extra, **attributes}
-
-    def _state_uuid(self) -> str | None:
-        """Return the stream the entity reads when it is not the control address (§8)."""
-        for key in self.entity_description.state_keys:
-            uuid = self.control.states.get(key)
-            if uuid is not None and uuid != self.control.uuid_action:
-                return uuid
-        return None
-
-    def _placement(self) -> tuple[str | None, str | None]:
-        """Room and category names; a sub-control carries neither and falls back to its parent."""
-        control = self.control
-        room, category = control.room, control.category
-        if (room is None or category is None) and control.parent is not None:
-            parent = self._structure().all_controls.get(control.parent)
-            if parent is not None:
-                room = room if room is not None else parent.room
-                category = category if category is not None else parent.category
-        return (room.name if room is not None else None, category.name if category is not None else None)
 
     def _structure(self) -> Structure:
         """Return the structure the session has applied (contract §StructureChanged)."""

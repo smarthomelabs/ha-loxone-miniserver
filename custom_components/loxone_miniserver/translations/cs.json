@@ -37,10 +37,9 @@
       "legacy_entry_missing": "Neexistuje žádná stará konfigurace Loxone k převzetí: byla odstraněna, zatímco tento průvodce byl otevřen, nebo požadavek neuvedl žádnou uloženou. Nic se nezměnilo.",
       "no_serial": "Zařízení neoznámilo sériové číslo, nelze jej tedy přidat jako Miniserver.",
       "not_loxone_miniserver": "Nalezené zařízení Loxone není Miniserver.",
-      "replaced": "Nový Miniserver byl nastaven a položka starého Miniserveru byla odstraněna.",
       "smartmacherei_not_supported": "Tato konfigurace Loxone pochází z distribuce smartmacherei, která seskupuje entity podle hardwaru místo podle prvků. Její převzetí zatím není podporováno. Nastavte Miniserver raději jako novou položku Loxone Miniserver; převzetí pro tuto distribuci může přijít v pozdější verzi.",
       "takeover_merged": "Převzetí bylo zaznamenáno na položce Loxone Miniserver, která tento Miniserver již vlastní, a Home Assistant byl požádán o znovu načtení této položky; stará konfigurace byla zakázána, ne odstraněna. Nebyla vytvořena druhá položka.",
-      "unique_id_mismatch": "Odpověděl jiný Miniserver. Použijte adresu Miniserveru, ke kterému tato položka patří.",
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device.",
       "unknown_variant_not_supported": "Tuto konfiguraci Loxone zapsala verze nebo distribuce, kterou toto převzetí nezná. Nic se nepřevzalo a nic se nezměnilo. Nastavte Miniserver raději jako novou položku Loxone Miniserver; podpora tohoto tvaru může přijít v pozdější verzi."
     },
     "error": {
@@ -91,12 +90,8 @@
           "ssl": "Připojit přes HTTPS a šifrovaný websocket. To nabízejí pouze Miniserver Gen 2 a Compact; Miniserver Gen 1 komunikuje přes prosté HTTP a šifruje jen samotné přihlášení.",
           "verify_ssl": "Ověřovat HTTPS certifikát Miniserveru. Vypněte pouze tehdy, pokud Miniserver používá certifikát, kterému váš Home Assistant nedůvěřuje."
         },
-        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž. Pokud odpoví jiný Miniserver, budete dotázáni dříve, než se cokoli změní.",
+        "description": "Změňte adresu nebo šifrování připojení. Miniserver na nové adrese musí být tentýž. Pokud odpoví jiný Miniserver, průvodce se ukončí a nic se nezmění. Vyměněný Miniserver místo toho převezmete přes jeho kartu opravy.",
         "title": "Změnit připojení k Miniserveru"
-      },
-      "replaced_confirm": {
-        "description": "Na nové adrese odpověděl jiný Miniserver: {new_serial} místo {old_serial}. Pokud jste hardware vyměnili, Home Assistant odstraní položku „{title}“ a nastaví nový Miniserver jako novou položku. Prvky stejného projektu Loxone se vrátí pod stejná ID entit a jejich historie pokračuje; prvky, které nový Miniserver nehlásí, jsou odebrány spolu se starou položkou, jejich historie zůstává ve vašem recorderu. Vaše propojení hodnot se přenesou na novou položku: propojení, jehož virtuální vstup nový Miniserver nehlásí, nic neposílá a u položky zůstává, takže je můžete zaměřit na jiný vstup. Zrušením ponecháte položku tak, jak je, a místo toho opravíte adresu.",
-        "title": "Výměna Miniserveru?"
       },
       "setup": {
         "data": {
@@ -939,6 +934,9 @@
     "legacy_target_index_unknown": {
       "message": "Místní regulátor zatím neoznámil, která z jeho teplot je aktivní, takže není známo, kterou změnit. Nic se neposlalo."
     },
+    "miniserver_replaced": {
+      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+    },
     "mode_not_supported": {
       "message": "Toto zařízení nelze nastavit na „{mode}“. Nic se neposlalo."
     },
@@ -1033,6 +1031,35 @@
     "message_center_entry": {
       "description": "Miniserver hlásí otevřenou položku Centra zpráv se závažností chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Configu nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
       "title": "Položka Centra zpráv na Miniserveru ({entry_id})"
+    },
+    "miniserver_replaced": {
+      "fix_flow": {
+        "abort": {
+          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+        },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Nejdříve jej aktualizujte pomocí Loxone Configu.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "Miniserver tohoto uživatele po neúspěšných přihlášeních dočasně zablokoval. Počkejte, dokud blokování nevyprší, a zkuste to znovu.",
+          "user_disabled": "Tento uživatel Miniserveru je zakázán nebo platnost vypršela. Povolte jej v Loxone Configu a zkuste to znovu."
+        },
+        "step": {
+          "confirm": {
+            "data": {
+              "password": "Password"
+            },
+            "data_description": {
+              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+            },
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "title": "Adopt the new Miniserver"
+          }
+        }
+      },
+      "title": "A different Miniserver answered than this entry belongs to ({entry_id})"
     },
     "sys_info_refused": {
       "description": "Miniserver odepírá čtení systémových informací (`/jdev/sys/info`) pro token aplikace uživatele této položky — práva uživatele je nepokrývají. Stejný uživatel si je přečte s heslem: jde o odepření oprávnění, znovuověření nic nezmění. Senzory zdraví postavené na tomto čtení zůstanou nedostupné; integrace se zeptá znovu až po opětovném připojení.\n\nNic dalšího to neovlivní: entity, akce, Centrum zpráv, údaje o firmwaru a diagnostika fungují dál.\n\n1. V Loxone Configu dejte uživateli, pod kterým se Home Assistant přihlašuje, práva číst systémové informace, nebo vytvořte uživatele, který je má, a znovu se ověřte jako tento uživatel.\n2. Znovu načtěte tuto položku integrace.\n\nOznámení zmizí a senzory budou znovu dostupné, jakmile se čtení povede.\n\nPoložka: `{entry_id}`",

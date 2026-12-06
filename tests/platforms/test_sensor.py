@@ -41,6 +41,8 @@ from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.window_contacts import monitored_contacts
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
+    ATTR_UNIT_OF_MEASUREMENT,
     MATCH_ALL,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -230,11 +232,11 @@ async def test_a_celsius_format_is_a_temperature_measurement(
 
     state = await _push(hass, loxone_harness, LIVING_TEMP, LIVING_TEMP_VALUE, 21.5)
 
-    entity = _entity(hass, LIVING_TEMP)
     assert state.state == "21.5"
-    assert entity.native_unit_of_measurement == "°C"
-    assert entity.device_class is SensorDeviceClass.TEMPERATURE
-    assert entity.state_class is SensorStateClass.MEASUREMENT
+    # the state machine is the observable contract: what the card shows (minor m5)
+    assert state.attributes[ATTR_UNIT_OF_MEASUREMENT] == "°C"
+    assert state.attributes[ATTR_DEVICE_CLASS] == SensorDeviceClass.TEMPERATURE
+    assert state.attributes["state_class"] == SensorStateClass.MEASUREMENT
     assert _registered(hass, LIVING_TEMP).options["sensor"]["suggested_display_precision"] == 1
 
 
@@ -535,9 +537,8 @@ async def test_window_counters_ride_the_monitor(
     state = await _push(hass, loxone_harness, NUM_OPEN, NUM_OPEN, 2.0)
 
     assert state.state == "2"
-    entity = _entity(hass, NUM_OPEN)
-    assert (entity.native_unit_of_measurement, entity.device_class) == (None, None)
-    assert entity.state_class is SensorStateClass.MEASUREMENT
+    assert (ATTR_UNIT_OF_MEASUREMENT in state.attributes, ATTR_DEVICE_CLASS in state.attributes) == (False, False)
+    assert state.attributes["state_class"] == SensorStateClass.MEASUREMENT
     enabled = {uid: _registered(hass, uid).disabled_by is None for uid in (NUM_OPEN, NUM_TILTED, NUM_CLOSED)}
     enabled |= {uid: _registered(hass, uid).disabled_by is None for uid in (NUM_LOCKED, NUM_UNLOCKED, NUM_OFFLINE)}
     assert enabled == {

@@ -462,12 +462,19 @@ def test_rule_data_update(integration_doc: str) -> None:
 
 
 def test_rule_known_limitations(integration_doc: str) -> None:
-    """``docs-known-limitations``: real bullets that name the open checks they wait for."""
+    """``docs-known-limitations``: real bullets that say what hardware evidence each waits for.
+
+    Audit M7: the user page names no internal ids, so the rule is the plain
+    wording; ``LIVE-CHECKS.md`` carries the ``LC-<n>`` references.
+    """
     section = _section(integration_doc, "Known limitations")
     bullets = [line for line in section.splitlines() if line.startswith("- **")]
     assert len(bullets) >= 8, f"the Known limitations list shrank to {len(bullets)} bullets"
-    cited = re.findall(r"`(?:F#\d+|LC-[A-Za-z0-9.]+-\d+)`", section)
-    assert len(cited) >= 5, "the limitations no longer name the live checks they wait for"
+    waiting = re.findall(r"live check|hardware check|open live checks|not offered until", section, re.IGNORECASE)
+    assert len(waiting) >= 5, "the limitations no longer say which live check each one waits for"
+    assert not re.findall(r"`(?:F#\d+|LC-[A-Za-z0-9.]+-\d+|CG-[A-Z0-9-]+|WP-[A-Z0-9.]+)`", integration_doc), (
+        "the user page names an internal check or work-package id"
+    )
     assert "10.2" in section
 
 

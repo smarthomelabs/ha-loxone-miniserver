@@ -37,10 +37,9 @@
       "legacy_entry_missing": "Er is geen oude Loxone-configuratie om over te nemen: die werd verwijderd terwijl dit venster open was, of het verzoek noemde geen opgeslagen configuratie. Er is niets gewijzigd.",
       "no_serial": "Het apparaat meldde geen serienummer, het kan daarom niet als Miniserver worden toegevoegd.",
       "not_loxone_miniserver": "Het gevonden Loxone-apparaat is geen Miniserver.",
-      "replaced": "De nieuwe Miniserver is ingesteld en het item van de oude is verwijderd.",
       "smartmacherei_not_supported": "Deze Loxone-configuratie komt van de smartmacherei-distributie, die haar entiteiten per hardware in plaats van per aansturing groepeert. Overname wordt nog niet ondersteund. Stel de Miniserver in als een nieuw Loxone Miniserver-item; overname voor deze distributie kan in een latere versie komen.",
       "takeover_merged": "De overname is geregistreerd op het Loxone Miniserver-item dat deze Miniserver al bezit, en Home Assistant is verzocht dat item opnieuw te laden; de oude configuratie is uitgeschakeld, niet verwijderd. Er is geen tweede item aangemaakt.",
-      "unique_id_mismatch": "Een andere Miniserver antwoordde. Gebruik het adres van de Miniserver waar dit item bij hoort.",
+      "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device.",
       "unknown_variant_not_supported": "Deze Loxone-configuratie is geschreven door een versie of distributie die deze overname niet kent. Er is niets overgenomen en niets gewijzigd. Stel de Miniserver in als een nieuw Loxone Miniserver-item; ondersteuning voor deze vorm kan in een latere versie komen."
     },
     "error": {
@@ -91,12 +90,8 @@
           "ssl": "Verbinding maken via HTTPS en een versleutelde websocket. Alleen de Miniserver Gen 2 en Compact bieden dit; de Miniserver Gen 1 spreekt gewone HTTP en versleutelt alleen de aanmelding zelf.",
           "verify_ssl": "Controleer het HTTPS-certificaat van de Miniserver. Zet dit alleen uit als de Miniserver een certificaat gebruikt dat jouw Home Assistant niet vertrouwt."
         },
-        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, wordt het je gevraagd voordat er iets verandert.",
+        "description": "Wijzig het adres of de versleuteling van de verbinding. De Miniserver op het nieuwe adres moet dezelfde zijn. Als een andere Miniserver antwoordt, stopt de flow en verandert er niets. Een vervangen Miniserver neem je in plaats daarvan over via zijn herstelkaart.",
         "title": "Miniserver-verbinding wijzigen"
-      },
-      "replaced_confirm": {
-        "description": "Op het nieuwe adres antwoordde een andere Miniserver: {new_serial} in plaats van {old_serial}. Als je de hardware hebt vervangen, verwijdert Home Assistant het item voor „{title}“ en stelt de nieuwe Miniserver als nieuw item in. Aansturingen van hetzelfde Loxone-project keren terug onder dezelfde entiteits-IDs en hun geschiedenis gaat door; aansturingen die de nieuwe Miniserver niet meldt, vallen weg met het oude item, hun geschiedenis blijft in je recorder. Je waardekoppelingen gaan mee naar het nieuwe item: een koppeling waarvan de virtuele ingang de nieuwe Miniserver niet meldt, stuurt niets en blijft bij het item, zodat je hem op een andere ingang kunt zetten. Annuleer om het item te laten zoals het is en in plaats daarvan het adres te herstellen.",
-        "title": "Miniserver vervangen?"
       },
       "setup": {
         "data": {
@@ -939,6 +934,9 @@
     "legacy_target_index_unknown": {
       "message": "De kamercontroller heeft nog niet gemeld welke van zijn temperaturen actief is, dus het is onbekend welke moet worden gewijzigd. Er is niets gestuurd."
     },
+    "miniserver_replaced": {
+      "message": "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+    },
     "mode_not_supported": {
       "message": "Dit apparaat kan niet op „{mode}“ worden gezet. Er is niets gestuurd."
     },
@@ -1033,6 +1031,35 @@
     "message_center_entry": {
       "description": "De Miniserver meldt een open Message Center-item van ernst fout of kritiek:\n\n`{message_uuid}`\n\nLos het op in het Message Center van Loxone Config of de Loxone-app - de bijbehorende sensor toont de aantallen, en deze melding verdwijnt als het item niet meer als open verschijnt.\n\nItem: `{entry_id}`",
       "title": "Message Center-item op de Miniserver ({entry_id})"
+    },
+    "miniserver_replaced": {
+      "fix_flow": {
+        "abort": {
+          "already_configured": "Serial {new_serial} belongs to another configured entry. Remove or reconfigure that entry first; nothing was changed here.",
+          "entry_not_found": "This entry no longer exists, so there is nothing to re-key."
+        },
+        "error": {
+          "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
+          "firmware_unsupported": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk hem bij met Loxone Config.",
+          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "unknown": "Unexpected error. The Home Assistant log has the details.",
+          "user_blocked": "De Miniserver heeft deze gebruiker tijdelijk geblokkeerd na mislukte aanmeldingen. Wacht tot de blokkering verloopt en probeer het opnieuw.",
+          "user_disabled": "Deze Miniserver-gebruiker is uitgeschakeld of verlopen. Schakel hem in Loxone Config in en probeer het opnieuw."
+        },
+        "step": {
+          "confirm": {
+            "data": {
+              "password": "Password"
+            },
+            "data_description": {
+              "password": "Verified first: nothing changes unless the Miniserver accepts it."
+            },
+            "description": "The Miniserver answering at this entry's address reports serial {new_serial} instead of {old_serial}. Enter the password of user {username} on that device: Home Assistant verifies it before anything changes, then moves the entry's identity to the new serial — entity ids, history, areas and value links stay.",
+            "title": "Adopt the new Miniserver"
+          }
+        }
+      },
+      "title": "A different Miniserver answered than this entry belongs to ({entry_id})"
     },
     "sys_info_refused": {
       "description": "De Miniserver weigert het uitlezen van de systeeminformatie (`/jdev/sys/info`) voor het app-token van de gebruiker van dit item — zijn rechten dekken het niet. Dezelfde gebruiker leest het met een wachtwoord: dit is een rechtenweigering, opnieuw aanmelden verandert niets. De healthsensoren op basis van deze uitlezing blijven niet beschikbaar; de integratie vraagt het pas na een nieuwe verbinding opnieuw.\n\nAl het andere blijft werken: entiteiten, acties, het Message Center, firmwaregegevens en diagnostiek.\n\n1. Geef in Loxone Config de gebruiker waarmee Home Assistant zich aanmeldt het recht om de systeeminformatie te lezen, of maak een gebruiker met dat recht en meld je daarmee opnieuw aan.\n2. Herlaad dit integratie-item.\n\nDe melding verdwijnt en de sensoren zijn weer beschikbaar zodra een uitlezing lukt.\n\nItem: `{entry_id}`",

@@ -311,6 +311,12 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         ),
     ),
 )
+# A writable button row must name its builder (minor m9), checked at table build.
+assert all(  # noqa: S101 - a table-build invariant, cheap and loud
+    not d.writes or d.press_cmd is not _no_command
+    for row in SCHEMAS
+    if isinstance(d := row.description, LoxoneButtonDescription)
+), "a writable button row without a command builder"
 
 
 async def async_setup_entry(

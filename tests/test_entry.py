@@ -14,6 +14,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
+import custom_components.loxone_miniserver as integration
 import pytest
 from aioloxone import ConnectionState, TokenChanged, TokenData
 from aioloxone.testing import Fault, LlCode401, MiniserverHarness
@@ -272,7 +273,7 @@ async def test_token_is_persisted_without_a_reload(  # noqa: PLR0913 - pytest fi
     harness = await loxone_harness_factory(loxone_fake_config_factory(token_ttl=timedelta(seconds=3)))
     entry = loxone_entry_factory(harness)
     setup_calls: list[str] = []
-    real_setup = entry_module.async_setup_entry
+    real_setup = integration.async_setup_entry
 
     async def counting_setup(hass: HomeAssistant, entry: Any) -> None:
         setup_calls.append(entry.entry_id)
@@ -504,7 +505,7 @@ async def test_migrate_refuses_an_unknown_version_with_a_translated_reason(hass:
     entry = MockConfigEntry(domain=DOMAIN, data={}, version=2, minor_version=1)
 
     with pytest.raises(UnknownEntryVersionError) as raised:
-        await entry_module.async_migrate_entry(hass, entry)
+        await integration.async_migrate_entry(hass, entry)
 
     assert raised.value.translation_key == "unknown_entry_version"
     assert raised.value.translation_placeholders == {"version": "2"}

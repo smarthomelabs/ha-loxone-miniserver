@@ -188,9 +188,7 @@ async def test_a_text_is_unknown_until_the_text_state_arrives(
     await _set_up(hass, mock_config_entry, setup_integration)
     state = _state(hass, DISPLAY)
     assert state.state == STATE_UNKNOWN
-    assert state.attributes["uuid"] == DISPLAY
-    assert state.attributes["state_uuid"] == DISPLAY_TEXT
-    assert state.attributes["device_type"] == "TextInput"
+    assert "uuid" not in state.attributes  # compat entries only (D-4)
     assert state.attributes["mode"] == "text"  # a configuration value, never a password (text.md §4)
     assert state.attributes["max"] == 255  # no length detail: the platform maximum (§2)
 
@@ -426,3 +424,21 @@ def test_the_row_writes_and_names_its_mode() -> None:
         for row in text.SCHEMAS
     }
     assert modes == {"text_input": (True, "text")}
+
+
+async def test_a_compat_text_carries_the_static_attributes(
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The text input's ``uuid``, ``state_uuid`` and ``TextInput`` label on a compat entry.
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
+    state = _state(hass, DISPLAY)
+    assert state.attributes["uuid"] == DISPLAY
+    assert state.attributes["state_uuid"] == DISPLAY_TEXT
+    assert state.attributes["device_type"] == "TextInput"

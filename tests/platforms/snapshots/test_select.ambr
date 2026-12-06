@@ -44,17 +44,12 @@
 # name: test_every_select_entity[select.living_room_bedroom_radio-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Radio',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Bedroom Radio',
       'locked': False,
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
         'Jazz',
         'Classical',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e712',
-      'uuid': '00000000-0000-0000-000000000000e711',
     }),
     'context': <ANY>,
     'entity_id': 'select.living_room_bedroom_radio',
@@ -110,8 +105,6 @@
 # name: test_every_select_entity[select.living_room_garden_blind_a_sun_automation-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garden Blind A Sun automation',
       'locked': False,
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -119,9 +112,6 @@
         'auto',
         'shade',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e735',
-      'uuid': '00000000-0000-0000-000000000000e731',
     }),
     'context': <ANY>,
     'entity_id': 'select.living_room_garden_blind_a_sun_automation',
@@ -177,8 +167,6 @@
 # name: test_every_select_entity[select.living_room_garden_blind_b_sun_automation-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Garden Blind B Sun automation',
       'locked': False,
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -186,9 +174,6 @@
         'auto',
         'shade',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e745',
-      'uuid': '00000000-0000-0000-000000000000e741',
     }),
     'context': <ANY>,
     'entity_id': 'select.living_room_garden_blind_b_sun_automation',
@@ -246,8 +231,6 @@
 # name: test_every_select_entity[select.living_room_kitchen_radio_b17-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Radio',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Kitchen Radio B17',
       'locked': False,
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -257,9 +240,6 @@
         'Stand',
         'Stand (2)',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e702',
-      'uuid': '00000000-0000-0000-000000000000e701',
     }),
     'context': <ANY>,
     'entity_id': 'select.living_room_kitchen_radio_b17',
@@ -315,8 +295,6 @@
 # name: test_every_select_entity[select.living_room_patio_scene_light_scene-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Lighting',
-      'device_type': 'LightsceneRGB',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Patio Scene Light Scene',
       'locked': False,
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -324,9 +302,6 @@
         'Party',
         'Evening (2)',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e762',
-      'uuid': '00000000-0000-0000-000000000000e761',
     }),
     'context': <ANY>,
     'entity_id': 'select.living_room_patio_scene_light_scene',
@@ -382,8 +357,6 @@
 # name: test_every_select_entity[select.living_room_studio_radio-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Radio',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Studio Radio',
       'locked': False,
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -391,9 +364,6 @@
         'Stand',
         'Stand (3)',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e782',
-      'uuid': '00000000-0000-0000-000000000000e781',
     }),
     'context': <ANY>,
     'entity_id': 'select.living_room_studio_radio',
@@ -449,8 +419,6 @@
 # name: test_every_select_entity[select.living_room_terrace_blind_sun_automation-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Jalousie',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Terrace Blind Sun automation',
       'locked': False,
       <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
@@ -458,9 +426,6 @@
         'auto',
         'shade',
       ]),
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000e795',
-      'uuid': '00000000-0000-0000-000000000000e791',
     }),
     'context': <ANY>,
     'entity_id': 'select.living_room_terrace_blind_sun_automation',

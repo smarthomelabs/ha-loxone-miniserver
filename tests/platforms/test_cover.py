@@ -343,7 +343,7 @@ async def test_jalousie_attributes(
     assert (attributes["safety_active"], attributes["movement_locked"]) == (True, False)
     assert attributes["is_sun_automation_enabled"] is True
     assert attributes["automatic_text"] == "Sun protection"
-    assert attributes["device_type"] == "Jalousie"
+    assert "device_type" not in attributes  # compat entries only (D-4)
 
     loxone_harness.push(BLIND_MODE, 1.0)  # the undocumented ConfigMode never decides anything
     state = await _push(hass, loxone_harness, BLIND, BLIND_AUTO, 0.0)
@@ -634,3 +634,18 @@ def test_the_helpers_keep_unknown_unknown() -> None:
     assert cover.motion_flags(MotionDirection.STOPPED) == (False, False)
     assert cover.motion_flags(MotionDirection.OPENING) == (True, False)
     assert cover.motion_flags(MotionDirection.CLOSING) == (False, True)
+
+
+async def test_a_compat_jalousie_keeps_the_frozen_device_type(
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The jalousie keeps its ``Jalousie`` label on a compat entry.
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
+    assert _state(hass, BLIND).attributes["device_type"] == "Jalousie"

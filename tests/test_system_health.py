@@ -44,10 +44,7 @@ async def test_the_rows_are_keyed_by_entry_id_and_carry_the_health_facts(
     """A loaded entry renders reachable/connected/firmware; nothing personal rides along."""
     await setup_integration(hass, mock_config_entry)
     await wait_until(
-        lambda: (
-            (state := health.health_state(mock_config_entry.entry_id)) is not None
-            and state.last_connected_at is not None
-        )
+        lambda: (state := health.health_state(mock_config_entry)) is not None and state.last_connected_at is not None
     )
 
     info = await system_health.async_get_info(hass)
@@ -90,8 +87,8 @@ async def test_rows_degrade_when_the_pass_or_the_moment_is_missing(
 ) -> None:
     """Without the pass facts the row shrinks honestly — it never guesses them in."""
     await setup_integration(hass, mock_config_entry)
-    await wait_until(lambda: health.health_state(mock_config_entry.entry_id) is not None)
-    state = health.health_state(mock_config_entry.entry_id)
+    await wait_until(lambda: health.health_state(mock_config_entry) is not None)
+    state = health.health_state(mock_config_entry)
     assert state is not None
     state.last_connected_at = None  # a row of a session that has not reached CONNECTED in this run
 
@@ -99,7 +96,7 @@ async def test_rows_degrade_when_the_pass_or_the_moment_is_missing(
     assert "connected_since" not in row
     assert row["connected"] is True
 
-    monkeypatch.setattr(system_health, "health_state", lambda _entry_id: None)
+    monkeypatch.setattr(system_health, "health_state", lambda _entry: None)
     row = (await system_health.async_get_info(hass))[mock_config_entry.entry_id]
     assert "connected_since" not in row
     assert "reconnects" not in row

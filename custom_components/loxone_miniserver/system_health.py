@@ -44,7 +44,7 @@ async def async_get_info(hass: HomeAssistant) -> dict[str, Any]:
             row["connected"] = runtime.connected
             probe = runtime.session.probe
             row["firmware"] = None if probe is None else probe.version
-            state = health_state(entry.entry_id)
+            state = health_state(entry)
             if state is not None:
                 row["reconnects"] = runtime.session.stats.reconnects
                 if state.last_connected_at is not None:

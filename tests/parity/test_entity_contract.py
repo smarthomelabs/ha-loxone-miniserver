@@ -168,6 +168,11 @@ async def test_the_contract_matches_the_delivered_entities(
         (record.domain, record.unique_id)
         for record in er.async_entries_for_config_entry(registry, mock_config_entry.entry_id)
     }
+    # the frozen-key health sensors the /jdev/sys/info pass reports are not
+    # structure controls: the contract (``entity_contract.json``) rows come from
+    # the house, the health keys do not (audit M6 made the pass deterministic,
+    # so they are now always built here; their own tests live in tests/health/)
+    built = {(domain, uid) for domain, uid in built if "-health_" not in (uid or "")}
     rows = {(row["domain"], row["unique_id"]) for row in _rows()}
     for domain, uid in sorted(built - rows):
         problems.append(f"{domain} {uid} is built but has no contract row")

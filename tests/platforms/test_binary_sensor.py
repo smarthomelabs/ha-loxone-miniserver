@@ -47,6 +47,7 @@ from custom_components.loxone_miniserver.const import (
 )
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
     ATTR_FRIENDLY_NAME,
     STATE_OFF,
     STATE_ON,
@@ -354,19 +355,20 @@ async def test_the_contact_entity_rides_the_contacts_own_device(
     assert _state(hass, f"{STUDY_WINDOW}-window").attributes["monitor"] == "Windows"
 
 
-@pytest.mark.parametrize(
-    ("uid", "device_type", "sub"),
-    [
-        (FRONT_DOOR, "digital_sensor", "InfoOnlyDigital"),
-        (HATCH, "digital_sensor", "InfoOnlyDigital"),
-        (DETECTOR, "digital_sensor", "presence"),
-        (BASEMENT, "digital_sensor", "smoke"),
-        (f"{BASEMENT}-cause_smoke", "digital_sensor", "smoke"),
-        (AIR_PRESENCE, "Ventilation", None),
-        (f"{STUDY_WINDOW}-window", "WindowMonitor", None),
-    ],
-)
-async def test_the_device_type_keeps_the_frozen_legacy_label_and_its_refinement(  # noqa: PLR0913 - the entity, its label and its refinement
+#: Each binary sensor's frozen legacy label and its refinement (§9).
+DEVICE_TYPE_LABELS: Final = [
+    (FRONT_DOOR, "digital_sensor", "InfoOnlyDigital"),
+    (HATCH, "digital_sensor", "InfoOnlyDigital"),
+    (DETECTOR, "digital_sensor", "presence"),
+    (BASEMENT, "digital_sensor", "smoke"),
+    (f"{BASEMENT}-cause_smoke", "digital_sensor", "smoke"),
+    (AIR_PRESENCE, "Ventilation", None),
+    (f"{STUDY_WINDOW}-window", "WindowMonitor", None),
+]
+
+
+@pytest.mark.parametrize(("uid", "device_type", "sub"), DEVICE_TYPE_LABELS)
+async def test_the_device_type_refinement_rides_every_state(  # noqa: PLR0913 - the entity, its label and its refinement
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
@@ -374,13 +376,14 @@ async def test_the_device_type_keeps_the_frozen_legacy_label_and_its_refinement(
     device_type: str,
     sub: str | None,
 ) -> None:
-    """The legacy label stays in ``device_type``, the real kind in ``device_type_sub`` (§9)."""
+    """The real kind is in ``device_type_sub`` on a plain entry; the legacy label is compat-only (D-4)."""
+    del device_type  # the compat test below asserts the label
     await _set_up(hass, mock_config_entry, setup_integration)
     if "-cause_" in uid:
         await _enable(hass, mock_config_entry, uid)
 
     attributes = _state(hass, uid).attributes
-    assert attributes["device_type"] == device_type
+    assert "device_type" not in attributes
     assert attributes.get("device_type_sub") == sub
     # naming material, so on the state but out of the recorder (``foundation.md`` §8)
     assert ATTR_DEVICE_TYPE_SUB in _entity(hass, uid)._unrecorded_attributes  # noqa: SLF001 - the exclusion set is the contract
@@ -483,7 +486,7 @@ async def test_an_unclassified_status_is_still_a_working_sensor(
     """No device class is a display gap, not a broken sensor: it reports what it is told (§3)."""
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert _entity(hass, CELLAR).device_class is None
+    assert ATTR_DEVICE_CLASS not in _state(hass, CELLAR).attributes  # the observable contract (minor m5)
     assert (await _push(hass, loxone_harness, CELLAR_ACTIVE, 1.0, CELLAR)).state == STATE_ON
 
 
@@ -768,7 +771,7 @@ async def test_the_presence_detector_stays_presence(
     """Class ``presence``, never ``occupancy``; the detector's other states build nothing (§1, §2)."""
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert _entity(hass, DETECTOR).device_class is BinarySensorDeviceClass.PRESENCE
+    assert _state(hass, DETECTOR).attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.PRESENCE
     assert _state(hass, DETECTOR).attributes[ATTR_FRIENDLY_NAME] == "Hall Presence"
     assert (await _push(hass, loxone_harness, DETECTOR_ACTIVE, 1.0, DETECTOR)).state == STATE_ON
     assert (await _push(hass, loxone_harness, DETECTOR_ACTIVE, 0.0, DETECTOR)).state == STATE_OFF
@@ -790,7 +793,7 @@ async def test_the_ventilation_presence_is_the_presence_state_uuid(
     await _set_up(hass, mock_config_entry, setup_integration)
 
     assert _registered(hass, AIR_PRESENCE).original_name == "Presence"
-    assert _entity(hass, AIR_PRESENCE).device_class is BinarySensorDeviceClass.PRESENCE
+    assert _state(hass, AIR_PRESENCE).attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.PRESENCE
     assert (await _push(hass, loxone_harness, AIR_PRESENCE, 1.0, AIR_PRESENCE)).state == STATE_ON
     assert (await _push(hass, loxone_harness, AIR_PRESENCE, 0.0, AIR_PRESENCE)).state == STATE_OFF
 
@@ -872,7 +875,7 @@ async def test_the_lock_sensor_appears_only_with_a_lock_bit(
 
     await _push_report(hass, loxone_harness, UNLOCKED, CLOSED)
     assert _state_of(hass, lock).state == STATE_ON  # on means unlocked
-    assert _entity(hass, f"{STUDY_WINDOW}-lock").device_class is BinarySensorDeviceClass.LOCK
+    assert _state(hass, f"{STUDY_WINDOW}-lock").attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.LOCK
     # the contact that never reported a lock bit still has no lock sensor
     assert _lock_id(hass, BALCONY) is None
 
@@ -960,7 +963,7 @@ async def test_a_lock_sensor_the_registry_already_holds_is_built_again(
 
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert _entity(hass, f"{STUDY_WINDOW}-lock").device_class is BinarySensorDeviceClass.LOCK
+    assert _state(hass, f"{STUDY_WINDOW}-lock").attributes[ATTR_DEVICE_CLASS] == BinarySensorDeviceClass.LOCK
     assert _state(hass, f"{STUDY_WINDOW}-lock").state == STATE_UNKNOWN
 
 
@@ -1047,3 +1050,27 @@ async def test_the_binary_sensor_platform(
     await _push_report(hass, loxone_harness, LOCKED | OPEN, TILTED)
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.parametrize(("uid", "device_type", "sub"), DEVICE_TYPE_LABELS)
+async def test_the_device_type_keeps_the_frozen_legacy_label_on_a_compat_entry(  # noqa: PLR0913 - the entity, its label and its refinement
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    uid: str,
+    device_type: str,
+    sub: str | None,
+) -> None:
+    """The legacy label stays in ``device_type``, the real kind in ``device_type_sub`` (§9).
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
+    if "-cause_" in uid:
+        await _enable(hass, legacy_compat_entry, uid)
+
+    attributes = _state(hass, uid).attributes
+    assert attributes["device_type"] == device_type
+    assert attributes.get("device_type_sub") == sub

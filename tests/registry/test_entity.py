@@ -154,13 +154,30 @@ async def test_a_control_that_left_the_structure_is_unavailable(
     assert state_of(hass, GARAGE_READING).state != STATE_UNAVAILABLE
 
 
-async def test_every_entity_carries_the_eight_shared_attributes(
+async def test_a_plain_entry_carries_only_the_lock_attributes(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
-    """``foundation.md`` §8: the eight shared attributes; unlocked shows ``locked`` only."""
+    """Owner decision D-4 (audit M3): the static five left the state; unlocked shows ``locked`` only."""
     await _load(hass, mock_config_entry, setup_integration)
+
+    attributes = state_of(hass, SWITCH).attributes
+    for gone in ("uuid", "device_type", "state_uuid", "room", "category"):
+        assert gone not in attributes
+    assert attributes["locked"] is False
+    assert "locked_by" not in attributes
+    assert "lock_reason" not in attributes
+    assert "platform" not in attributes  # the one legacy attribute not reproduced (B.5-attributes ADR)
+
+
+async def test_a_taken_over_compat_entry_carries_the_frozen_shared_attributes(
+    hass: HomeAssistant,
+    legacy_compat_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A taken-over entry with ``legacy_compat`` on keeps the eight §8 attributes on its states (D-4)."""
+    await _load(hass, legacy_compat_entry, setup_integration)
 
     attributes = state_of(hass, SWITCH).attributes
     assert attributes["uuid"] == HALL
@@ -171,16 +188,15 @@ async def test_every_entity_carries_the_eight_shared_attributes(
     assert attributes["locked"] is False
     assert "locked_by" not in attributes
     assert "lock_reason" not in attributes
-    assert "platform" not in attributes  # the one legacy attribute not reproduced (B.5-attributes ADR)
 
 
 async def test_a_circuit_takes_room_and_category_from_its_controller(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
     """A sub-control carries neither field and falls back to its parent (library ``Control.room``)."""
-    await _load(hass, mock_config_entry, setup_integration)
+    await _load(hass, legacy_compat_entry, setup_integration)
 
     attributes = state_of(hass, DOWNLIGHT).attributes
     assert attributes["uuid"] == "00000000-0000-0000-0000000000008001/AI1"
@@ -314,16 +330,16 @@ async def test_a_late_entity_seeds_from_the_snapshot(
 
     state = state_of(hass, "binary_sensor.hallway_hall_light_late")
     assert state.state == STATE_OFF
-    assert state.attributes["device_type"] == "digital_sensor"  # foundation.md §9: a platform's frozen label
+    assert "device_type" not in state.attributes  # compat entries only (D-4)
 
 
 async def test_an_unplaced_control_on_its_own_address(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
     """No room, no category, value on the control address: those three attributes are absent, not empty (§8)."""
-    await _load(hass, mock_config_entry, setup_integration)
+    await _load(hass, legacy_compat_entry, setup_integration)
 
     attributes = state_of(hass, "switch.attic_switch").attributes
 
@@ -442,20 +458,20 @@ async def test_late_entities_without_a_snapshot_value_or_a_parent(
 
     assert late[0].values == {}  # 8011 was never pushed, so the snapshot has no value for it
     assert state_of(hass, late[0].entity_id).state == STATE_UNKNOWN
-    orphan_attributes = state_of(hass, late[1].entity_id).attributes
-    assert orphan_attributes["uuid"] == "orphan/AI9"  # available: the shared attributes are written
-    assert "room" not in orphan_attributes
-    assert "category" not in orphan_attributes
+    orphan = state_of(hass, late[1].entity_id)
+    assert orphan.state != STATE_UNAVAILABLE  # an orphan still gets a state
+    assert "room" not in orphan.attributes
+    assert "category" not in orphan.attributes
 
 
 async def test_a_platform_cannot_override_a_shared_attribute(
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    legacy_compat_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
-    """``attrs_fn`` adds the platform's extras; the eight shared attributes always win (review M12)."""
-    await _load(hass, mock_config_entry, setup_integration)
-    runtime = mock_config_entry.runtime_data
+    """``attrs_fn`` adds extras; the shared attributes always win (review M12, compat path: all eight)."""
+    await _load(hass, legacy_compat_entry, setup_integration)
+    runtime = legacy_compat_entry.runtime_data
     hall = runtime.structure.all_controls[HALL]
     description = DummyReadingDescription(
         key="extras",
@@ -466,7 +482,7 @@ async def test_a_platform_cannot_override_a_shared_attribute(
     )
 
     runtime.add_entities[Platform.BINARY_SENSOR](
-        [DummyReading(mock_config_entry, hall, description, device_control=hall)]
+        [DummyReading(legacy_compat_entry, hall, description, device_control=hall)]
     )
     await hass.async_block_till_done()
 

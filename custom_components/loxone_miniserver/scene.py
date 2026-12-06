@@ -522,6 +522,12 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         notes="type 511 only; activation sends pulse",
     ),
 )
+# A writable scene row must name its builder (minor m9), checked at table build.
+assert all(  # noqa: S101 - a table-build invariant, cheap and loud
+    not d.writes or d.activate_cmd is not _no_command
+    for row in SCHEMAS
+    if isinstance(d := row.description, LoxoneSceneDescription)
+), "a writable scene row without a command builder"
 
 
 async def async_setup_entry(

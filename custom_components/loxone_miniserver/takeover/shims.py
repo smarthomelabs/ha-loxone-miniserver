@@ -69,7 +69,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from aioloxone import Command, LoxoneError
 from aioloxone.controls.security import NfcCodeTouch, nfc_timestamp
-from custom_components.loxone_miniserver.const import CONF_LEGACY_COMPAT, DOMAIN
+from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_setup_control_devices
 from custom_components.loxone_miniserver.runtime import signal_connection
 from custom_components.loxone_miniserver.services import (
@@ -81,7 +81,13 @@ from custom_components.loxone_miniserver.services import (
     _translate_service_error,
     validate_command_value,
 )
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.const import __version__ as ha_version
 from homeassistant.core import (
     CALLBACK_TYPE,
@@ -100,7 +106,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util.hass_dict import HassKey
 
 from . import TAKEOVER_DATA_KEY, TAKEOVER_KEY_HA_VERSION, TAKEOVER_KEY_LEGACY_ENTRY_ID
-from .legacy import LEGACY_DOMAIN
+from .legacy import LEGACY_DOMAIN, legacy_compat_enabled
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -157,9 +163,6 @@ _NFC_HISTORY_DATE_STATE: Final = "historyDate"
 #: a name a legacy integration took back survives (review H1).
 LEGACY_ALIASES: HassKey[dict[str, Callable[[ServiceCall], Any]]] = HassKey(f"{DOMAIN}_legacy_aliases")
 
-#: The running per-entry legacy event bridges, keyed by entry id.
-LEGACY_BRIDGES: HassKey[dict[str, LegacyEventBridge]] = HassKey(f"{DOMAIN}_legacy_bridges")
-
 
 def _takeover_record(entry: LoxoneConfigEntry) -> dict[str, Any] | None:
     """Return the entry's takeover record, or ``None`` when the entry was never taken over."""
@@ -168,15 +171,8 @@ def _takeover_record(entry: LoxoneConfigEntry) -> dict[str, Any] | None:
 
 
 def _legacy_compat_enabled(entry: LoxoneConfigEntry) -> bool:
-    """Whether this entry keeps the legacy compat (D11: default on, taken-over entries only).
-
-    A fresh entry never has compat on: the options flow hides the switch
-    unless the entry carries takeover data, and an entry without that data
-    gets no bridge even if a stray stored option names the key.
-    """
-    if _takeover_record(entry) is None:
-        return False
-    return bool(entry.options.get(CONF_LEGACY_COMPAT, True))
+    """Whether this entry keeps the legacy compat: the one predicate in :mod:`legacy` (D11)."""
+    return legacy_compat_enabled(entry)
 
 
 # ------------------------------------------------------------------------ service aliases
@@ -437,6 +433,68 @@ def async_remove_legacy_aliases(hass: HomeAssistant) -> None:
         tracked.pop(service, None)
 
 
+# ---------------------------------------------------------------- the one alias home (audit M2, P.18)
+
+
+def async_setup_legacy_shims(hass: HomeAssistant) -> None:
+    """Set up the single home of the ``loxone.*`` aliases: they are decided here and nowhere else.
+
+    Called once from the domain's ``async_setup``, like the actions
+    (``action-setup``). From here the reassessment runs on every signal the
+    config-entry system emits — start, and any entry of any domain added,
+    removed or updated (:data:`SIGNAL_CONFIG_ENTRY_CHANGED`, which covers a
+    foreign ``loxone`` entry appearing, being disabled or having its options
+    changed, and our own takeover record or compat option being written) —
+    plus the one moment the config-entry system emits no signal for: an
+    entry's load state, forwarded by the integration through
+    :func:`async_note_legacy_entry`. Registration and removal live in
+    :func:`async_reassess_legacy_aliases` alone; the whole section is the seam
+    P.20 hands to the custom overlay, and the core build never carries it.
+    Listeners run for the life of the process: the integration is never
+    unloaded and the aliases are domain-scoped, like the actions.
+    """
+    async_reassess_legacy_aliases(hass)
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started_recheck(hass))
+    async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _entry_changed_recheck(hass))
+
+
+@callback
+def _started_recheck(hass: HomeAssistant) -> Callable[[Event], None]:
+    """Return the started-listener that re-runs the alias re-check (``hass`` bound by the closure)."""
+
+    @callback
+    def recheck(_event: Event) -> None:
+        """Re-evaluate on start: register what is free, remove what a now-loaded legacy entry owns."""
+        async_reassess_legacy_aliases(hass)
+
+    return recheck
+
+
+@callback
+def _entry_changed_recheck(hass: HomeAssistant) -> Callable[[ConfigEntryChange, ConfigEntry], None]:
+    """Return the dispatcher listener that re-runs the alias re-check on any config-entry change."""
+
+    @callback
+    def recheck(_change: ConfigEntryChange, _entry: ConfigEntry) -> None:
+        async_reassess_legacy_aliases(hass)
+
+    return recheck
+
+
+@callback
+def async_note_legacy_entry(hass: HomeAssistant, entry_id: str, *, unloading: bool = False) -> None:
+    """Forward the one moment core emits no signal for: this entry's load state changed.
+
+    The integration's entry setup and unload call this (the two moments the
+    compat window can open or close without any ``ConfigEntryChange``); it
+    only ever reaches :func:`async_reassess_legacy_aliases`, which still owns
+    the whole decision. ``unloading`` names the entry that is leaving: during
+    the unload hook it still stands LOADED in the list, and the last
+    taken-over entry leaving the install takes the aliases with it (review L5).
+    """
+    async_reassess_legacy_aliases(hass, unloading_entry_id=entry_id if unloading else None)
+
+
 # ------------------------------------------------------------------- the legacy event bridge
 
 
@@ -622,7 +680,7 @@ class LegacyEventBridge:
         uuid = data.get(FIELD_UUID)
         value = data.get(FIELD_VALUE)
         if not isinstance(uuid, str) or not isinstance(value, str):
-            _LOGGER.warning("A %s event carried no usable uuid/value and was ignored", event.event_type)
+            _LOGGER.info("A %s event carried no usable uuid/value and was ignored", event.event_type)
             return
         secured = event.event_type == LEGACY_EVENT_SEND_SECURED
         code: str | None = None
@@ -630,7 +688,7 @@ class LegacyEventBridge:
             raw_code = data.get(FIELD_CODE)
             if not isinstance(raw_code, str):
                 # The code itself is never logged, echoed or stored (§1).
-                _LOGGER.warning("A loxone_send_secured event carried no string code and was ignored")
+                _LOGGER.info("A loxone_send_secured event carried no string code and was ignored")
                 return
             code = raw_code
         control = self._resolve_target(uuid)
@@ -642,7 +700,7 @@ class LegacyEventBridge:
             # §2: the value is "validated exactly as §1's raw-command actions are" — this is
             # B.28's translated ServiceValidationError, refused before the wire (review M1).
             # A fired event has no caller to raise to, so it lands as the refusal warning.
-            _LOGGER.warning("A %s command for uuid %s was refused: %s", event.event_type, uuid, str(err))
+            _LOGGER.info("A %s command for uuid %s was refused: %s", event.event_type, uuid, str(err))
             return
         try:
             if code is not None:
@@ -650,7 +708,7 @@ class LegacyEventBridge:
             else:
                 await self._entry.runtime_data.session.command(command)
         except LoxoneError as err:
-            _LOGGER.warning(
+            _LOGGER.info(
                 "A %s command for uuid %s failed: %s",
                 event.event_type,
                 uuid,
@@ -672,7 +730,7 @@ class LegacyEventBridge:
             if self._another_entry_owns(uuid):
                 _LOGGER.debug("Uuid %s belongs to another Miniserver entry; not this bridge's to send", uuid)
             else:
-                _LOGGER.warning("A loxone_send event named uuid %s, which this Miniserver does not have", uuid)
+                _LOGGER.info("A loxone_send event named uuid %s, which this Miniserver does not have", uuid)
             return None
         if self._another_entry_owns(uuid):
             _LOGGER.warning("Uuid %s lives in more than one Miniserver; the command was sent to neither", uuid)
@@ -734,14 +792,24 @@ async def async_setup_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConf
     _async_raise_shims_deprecated(hass, entry, record)
     bridge = LegacyEventBridge(hass, entry)
     bridge.async_setup()
-    hass.data.setdefault(LEGACY_BRIDGES, {})[entry.entry_id] = bridge
+    entry.runtime_data.legacy_bridge = bridge  # audit M5: no module-global store
     entry.async_on_unload(lambda: async_remove_legacy_event_bridge(hass, entry))
 
 
 @callback
-def async_remove_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Remove one entry's legacy events and inbound listeners (R8 §2.5 step 1)."""
-    bridge = hass.data.get(LEGACY_BRIDGES, {}).pop(entry.entry_id, None)
+def async_remove_legacy_event_bridge(
+    hass: HomeAssistant,  # noqa: ARG001 - symmetric with async_setup_legacy_event_bridge
+    entry: LoxoneConfigEntry,
+) -> None:
+    """Remove one entry's legacy events and inbound listeners (R8 §2.5 step 1).
+
+    The rollback (``takeover/rollback.py``) may call this for an entry that is
+    not loaded, where core has no ``runtime_data`` at all: read it defensively.
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    bridge = runtime.legacy_bridge if runtime is not None else None
+    if runtime is not None:
+        runtime.legacy_bridge = None
     if bridge is not None:
         bridge.async_teardown()
 

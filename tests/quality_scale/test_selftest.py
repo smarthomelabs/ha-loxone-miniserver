@@ -575,6 +575,23 @@ def test_action_setup_detection() -> None:
     assert checks.check_action_setup(ok) == []
 
 
+def test_setup_services_callback_detection() -> None:
+    bad = _tree(
+        services="async def async_setup_services(hass):\n    hass.services.async_register(DOMAIN, 'x', f)\n",
+        init="async def async_setup(hass, config):\n    await services.async_setup_services(hass)\n    return True\n",
+    )
+    problems = checks.check_setup_services_callback(bad)
+    assert any("is async" in p for p in problems)
+    assert any("lacks @callback" in p for p in problems)
+    assert any("awaits async_setup_services" in p for p in problems)
+    assert checks.check_setup_services_callback(_tree()) == ["no module-level async_setup_services found"]
+    ok = _tree(
+        services="@callback\ndef async_setup_services(hass):\n    hass.services.async_register(DOMAIN, 'x', f)\n",
+        init="async def async_setup(hass, config):\n    services.async_setup_services(hass)\n    return True\n",
+    )
+    assert checks.check_setup_services_callback(ok) == []
+
+
 # --------------------------------------------------------------------- brand
 
 

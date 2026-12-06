@@ -255,6 +255,21 @@ async def test_a_panel_is_unknown_until_the_miniserver_reports(
 
     assert state.state == STATE_UNKNOWN
     assert state.state != AlarmControlPanelState.DISARMED
+    assert "uuid" not in state.attributes  # static attributes: compat entries only (D-4)
+
+
+async def test_a_compat_panel_carries_the_static_attributes(
+    hass: HomeAssistant, legacy_compat_entry: MockConfigEntry, setup_integration: SetupIntegration
+) -> None:
+    """The panel's frozen ``uuid``, ``state_uuid`` and ``device_type`` on a compat entry.
+
+    Audit P.2 7c: the static attributes are only on the states of a taken-over
+    entry with *Legacy compatibility* on (owner decision D-4), so this one
+    assertion runs there while the behaviour test above runs on a plain entry.
+    """
+    await _set_up(hass, legacy_compat_entry, setup_integration)
+    state = _state(hass, HOUSE)
+
     assert state.attributes["uuid"] == HOUSE
     assert state.attributes["state_uuid"] == HOUSE_ARMED
     assert state.attributes["device_type"] == "Alarm"

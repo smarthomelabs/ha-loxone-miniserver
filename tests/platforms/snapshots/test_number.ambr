@@ -103,18 +103,13 @@
 # name: test_every_number_entity[number.living_room_hall_light_rocker-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'UpDownAnalog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Hall Light Rocker',
       'locked': False,
       <NumberEntityCapabilityAttribute.MAX: 'max'>: 90.0,
       <NumberEntityCapabilityAttribute.MIN: 'min'>: 10.0,
       <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.BOX: 'box'>,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000f002',
       <NumberEntityCapabilityAttribute.STEP: 'step'>: 5.0,
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f001',
     }),
     'context': <ANY>,
     'entity_id': 'number.living_room_hall_light_rocker',
@@ -169,17 +164,12 @@
 # name: test_every_number_entity[number.living_room_heating_setpoint-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Slider',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Heating Setpoint',
       'locked': False,
       <NumberEntityCapabilityAttribute.MAX: 'max'>: 30.0,
       <NumberEntityCapabilityAttribute.MIN: 'min'>: 0.0,
       <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.SLIDER: 'slider'>,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000af02',
       <NumberEntityCapabilityAttribute.STEP: 'step'>: 0.5,
-      'uuid': '00000000-0000-0000-000000000000af01',
     }),
     'context': <ANY>,
     'entity_id': 'number.living_room_heating_setpoint',
@@ -234,19 +224,14 @@
 # name: test_every_number_entity[number.living_room_light_level_selector-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'ValueSelector',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Light Level Selector',
       'increase_only': True,
       'locked': False,
       <NumberEntityCapabilityAttribute.MAX: 'max'>: 20.0,
       <NumberEntityCapabilityAttribute.MIN: 'min'>: 5.0,
       <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.BOX: 'box'>,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000f033',
       <NumberEntityCapabilityAttribute.STEP: 'step'>: 1.0,
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000f031',
     }),
     'context': <ANY>,
     'entity_id': 'number.living_room_light_level_selector',
@@ -301,18 +286,13 @@
 # name: test_every_number_entity[number.living_room_pool_setpoint-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'Slider',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Pool Setpoint',
       'locked': False,
       <NumberEntityCapabilityAttribute.MAX: 'max'>: 40.0,
       <NumberEntityCapabilityAttribute.MIN: 'min'>: 10.0,
       <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.SLIDER: 'slider'>,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000f012',
       <NumberEntityCapabilityAttribute.STEP: 'step'>: 1.0,
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '°C',
-      'uuid': '00000000-0000-0000-000000000000f011',
     }),
     'context': <ANY>,
     'entity_id': 'number.living_room_pool_setpoint',
@@ -367,18 +347,13 @@
 # name: test_every_number_entity[number.living_room_volume_rocker-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      'category': 'Sensors',
-      'device_type': 'UpDownAnalog',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Volume Rocker',
       'locked': False,
       <NumberEntityCapabilityAttribute.MAX: 'max'>: 100.0,
       <NumberEntityCapabilityAttribute.MIN: 'min'>: 0.0,
       <NumberEntityCapabilityAttribute.MODE: 'mode'>: <NumberMode.BOX: 'box'>,
-      'room': 'Living Room',
-      'state_uuid': '00000000-0000-0000-000000000000b102',
       <NumberEntityCapabilityAttribute.STEP: 'step'>: 10.0,
       <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: '%',
-      'uuid': '00000000-0000-0000-000000000000b101',
     }),
     'context': <ANY>,
     'entity_id': 'number.living_room_volume_rocker',

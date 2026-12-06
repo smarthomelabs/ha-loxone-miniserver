@@ -23,17 +23,20 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.loxone_miniserver.const import (
     CONF_HOST,
+    CONF_LEGACY_COMPAT,
     CONF_PASSWORD,
     CONF_PORT,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
 )
+from custom_components.loxone_miniserver.takeover import TAKEOVER_DATA_KEY
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
     from homeassistant.config_entries import ConfigEntry, ConfigEntryDisabler, ConfigEntryState
     from homeassistant.core import HomeAssistant
 
@@ -297,3 +300,19 @@ def read_legacy_entries(hass: HomeAssistant) -> list[LegacyEntry]:
             )
         )
     return entries
+
+
+def legacy_compat_enabled(entry: LoxoneConfigEntry) -> bool:
+    """Whether this entry keeps the taken-over compatibility on (D11: default on, taken-over only).
+
+    The one predicate behind two consumers: the ``loxone.*`` shims (their
+    ``_legacy_compat_enabled`` is this) and the five static §8 attributes an
+    entity keeps on its state (:mod:`..entity`, owner decision D-4). A fresh
+    entry never has compat on: the options flow hides the switch unless the
+    entry carries takeover data, and an entry without that data gets neither
+    shims nor legacy attributes even if a stray stored option names the key.
+    """
+    record = entry.data.get(TAKEOVER_DATA_KEY)
+    if not isinstance(record, dict):
+        return False
+    return bool(entry.options.get(CONF_LEGACY_COMPAT, True))
