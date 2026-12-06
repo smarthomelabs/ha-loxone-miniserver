@@ -1691,7 +1691,9 @@ LOCALE_WORDING = {
         "loxone.refresh_token (no fields)",
         "select.sun_automation: option Off -> off",
         "select.sun_automation: state Shade -> shade",
-        "reads the legacy 'loxone' platform attribute",
+        "reads the `platform` attribute of the legacy 'loxone' integration",
+        "at `$.actions[0].action`",
+        "(entity registry)",
         "loxone YAML sensor entity",
     ),
     "nl": (
@@ -1699,7 +1701,9 @@ LOCALE_WORDING = {
         "loxone.refresh_token (geen velden)",
         "select.sun_automation: optie Off -> off",
         "select.sun_automation: status Shade -> shade",
-        "leest het platformattribuut 'loxone' van de oude integratie",
+        "leest het attribuut `platform` van de oude integratie 'loxone'",
+        "bij `$.actions[0].action`",
+        "(entiteitenregister)",
         "Loxone-entiteit van het domein sensor, ingesteld via YAML",
     ),
     "de": (
@@ -1707,7 +1711,9 @@ LOCALE_WORDING = {
         "loxone.refresh_token (keine Felder)",
         "select.sun_automation: Option Off -> off",
         "select.sun_automation: Status Shade -> shade",
-        "liest das Plattform-Attribut 'loxone' der alten Integration",
+        "liest das Attribut `platform` der alten Integration 'loxone'",
+        "unter `$.actions[0].action`",
+        "(Entitätsregistrierung)",
         "Loxone-Entität der Domäne sensor, über YAML konfiguriert",
     ),
     "cs": (
@@ -1715,7 +1721,9 @@ LOCALE_WORDING = {
         "loxone.refresh_token (bez polí)",
         "select.sun_automation: volba Off -> off",
         "select.sun_automation: stav Shade -> shade",
-        "čte atribut platformy 'loxone' staré integrace",
+        "čte atribut `platform` staré integrace 'loxone'",
+        "na cestě `$.actions[0].action`",
+        "(registr entit)",
         "Entita Loxone v doméně sensor, nastavená v YAML",
     ),
 }
@@ -1724,7 +1732,15 @@ LOCALE_WORDING = {
 #: producer. None of it may appear in a translated body; the configuration
 #: tokens a line legitimately carries (entity ids, ``Off``/``off``, the domain,
 #: ``loxone_event``, the ``integration_entities`` call) are not in this list.
-ENGLISH_IN_LINES = ("call fields", "no fields", "reads the legacy", " option ", " state ")
+ENGLISH_IN_LINES = (
+    "call fields",
+    "no fields",
+    "reads the `platform`",
+    " option ",
+    " state ",
+    " at `$.",
+    "entity registry",
+)
 
 #: What every line still has to carry, in any language: identifiers, the action
 #: path and both option values are configuration tokens and are never
@@ -1828,7 +1844,8 @@ async def test_a_catalog_that_failed_to_load_keeps_the_path_the_domain_and_the_v
     body = await async_render_findings(hass, entry)
 
     assert "$.actions[0].action" in body  # the path of the action survives
-    assert "sensor.custom_loxone_value" in body
+    yaml_line = next(line for line in body.splitlines() if "**sensor.custom_loxone_value**" in line)
+    assert yaml_line.rstrip().endswith(": sensor"), yaml_line  # the domain after the separator survives
     assert "loxone YAML sensor entity" not in body  # the sentence is what is lost
     assert "select.sun_automation: Off -> off" in body  # a data-only select line
     assert "loxone.refresh_token (session)" in body  # the field name survives

@@ -10,7 +10,7 @@
     "takeover_review_advice_template": "integration_entities('loxone') antwoordt na de overname met niets - noem de nieuwe integratie, en lees het eigen domein van de entiteit in plaats van het platformattribuut.",
     "takeover_review_advice_yaml_sensor": "Verwijder het blok platform: loxone uit configuration.yaml en verwijder de achtergebleven entiteit zodra haar geschiedenis niet langer nodig is.",
     "takeover_review_at_path": "bij `{path}`",
-    "takeover_review_detail_platform_attribute": "leest het platformattribuut '{legacy_domain}' van de oude integratie",
+    "takeover_review_detail_platform_attribute": "leest het attribuut `platform` van de oude integratie '{legacy_domain}'",
     "takeover_review_detail_select_option": "{entity_id}: optie {old} -> {new}",
     "takeover_review_detail_select_state": "{entity_id}: status {old} -> {new}",
     "takeover_review_detail_service_fields": "{service} (velden van de aanroep: {fields})",
