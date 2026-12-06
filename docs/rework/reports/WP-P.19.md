@@ -321,3 +321,123 @@ uv run --frozen prek run --all-files           all Passed after the two patch fi
 
 `gen_parity_pending` still has no `--check` mode (unchanged from P.19). No new English
 strings; nothing for nl/de/cs review. No questions.
+
+## P.19c (fix round for the P.19b review, FIX FIRST at `c420b10`)
+
+Base `c420b10`; commits `15385e7`, `b1cc7be`, `cca3a4c`, plus this report commit.
+Review: `~/github/wt/P.0/reports/P.19b-review.md` (and `P.19-review.md` for context).
+
+### Item 1: the release-skill owner patch broke the vendored-skill meta test (commit b1cc7be)
+
+- Option taken: **move the integration-specific release steps into `docs/development.md`
+  and leave the vendored skill untouched.** `docs/provenance/proposed-patches/P.19b-release-skill.patch`
+  is **withdrawn** (deleted). Reason: `.agents/skills/release/` is compared byte for byte
+  with the aioloxone checkout CI pins (`v0.1.0`), so even a matching pair of patches would
+  stay red until a new aioloxone release and an `AIOLOXONE_REF` bump; the docs route is
+  green today and needs no library change.
+- `docs/development.md` gains "Releasing the integration: what the vendored release skill
+  leaves out": bump paths (`custom/overlay/manifest.json` `version`,
+  `integration/loxone_miniserver/manifest.json` pin), regeneration in the release commit,
+  the pre-tag check, and what the skill's generic "the integration package's
+  `manifest.json`" means here.
+- Remaining owner patches (unchanged in this round):
+  `P.19-agents-md-layout.patch` sha256 `132e2c722c670bd6beb5d1a902e381d986cf5d17c114401789cf522a77b279f8` and
+  `P.19-custom-build-gate.patch` sha256 `7bbcdf6ce2a067e23ca350db285161c27f9f3d165771051031af49413d7fbb69`; both `git apply --check` clean at `cca3a4c`.
+- Proof (scratch: clone of the branch at `cca3a4c` with a clone of aioloxone at `v0.1.0`
+  (`e4ecd1f release: 0.1.0`) beside it, both remaining P.19 patches applied):
+  ```
+  applied docs/provenance/proposed-patches/P.19-agents-md-layout.patch
+  applied docs/provenance/proposed-patches/P.19-custom-build-gate.patch
+  AGENTS.md 10218 bytes (limit 10240)
+  pytest tests/meta                  30 passed, 5 warnings in 0.52s
+  sync-agent-files.py --check        exit 0
+  build_custom.py --check            custom_components/loxone_miniserver is current ..., exit 0
+  control: + old P.19b release-skill patch
+                                     FAILED tests/meta/test_agent_files.py::test_vendored_skills_match_the_library[release]
+                                     1 failed, 29 passed
+  ```
+
+### Item 2: overlay-only children of shared packages (commit 15385e7)
+
+- `custom_only()` judges every package level on its own: a dotted path is custom-only when
+  it or any package it lives in exists in the overlay and not in the core-bound tree.
+  `_exists()` counts a directory without `__init__.py` as the namespace package Python
+  imports it as. Each imported name is judged independently of whether its parent is
+  shared. The shared `entity.py` replacement case stays green
+  (`test_shared_overlay_replacement_is_not_a_coupling`).
+- Regression tests (on a copy of the real core and overlay trees, the reviewer's
+  experiments): `test_escape_overlay_only_child_of_a_shared_package` (probe_pkg),
+  `test_escape_overlay_only_namespace_package` (probe_namespace).
+
+### Item 3: allow-list per imported name (commit 15385e7)
+
+- Keys are now `module` for a module import and `module:name` for every other imported
+  name. `ALLOWED_COUPLING` re-recorded from the real tree: 16 keys (was 13), e.g.
+  `("stale.py", "takeover:TAKEOVER_KEY_PHASE")`, `("config_flow.py", "takeover.flow:TakeoverFlowMixin")`.
+  No production file changed; the gate matches the tree exactly.
+- Regression tests: `test_escape_new_name_from_an_allowed_overlay_module` (the reviewer's
+  `from .takeover import TAKEOVER_KEY_PHASE` appended to the real core `__init__.py`) and
+  `test_escape_widened_symbol_import` (`options_flow.py`'s import widened by one name).
+- Existing scratch tests re-expressed in the new key shape, nothing weakened:
+  `test_detector_sees_every_import_form` (`takeover.flow:Mixin`, `compat:legacy`),
+  `test_escape_submodule_name_of_an_allowed_package` (the bare `takeover` key is gone: that
+  file imports two submodules, not the package),
+  `test_escape_parent_relative_from_a_nested_module`, `test_overlay_only_module_still_fails`
+  (`legacy_shim:t`).
+
+Non-vacuity for items 2 and 3 (the checker is test code, so `prove_nonvacuous.sh` does not
+apply): scratch clone at `15385e7` with the c420b10 checker section (allow-list through
+`coupling_points`) spliced back into the new test file. The four new tests fail; the
+gate's new-coupling set was empty (green) in every case on the old checker:
+```
+test_escape_overlay_only_child_of_a_shared_package   assert set() == {('const.py', 'probe_pkg.only')}
+test_escape_overlay_only_namespace_package           assert set() == {('const.py', 'probe_namespace.only')}
+test_escape_new_name_from_an_allowed_overlay_module  assert set() == {('__init__.py', 'takeover:TAKEOVER_KEY_PHASE')}
+test_escape_widened_symbol_import                    assert set() == {('options_flow.py', 'takeover:TAKEOVER_KEY_PHASE')}
+old checker: 8 failed, 6 passed (the 4 above + the 4 re-keyed tests); new checker: 14 passed
+```
+
+### Item 4: release error wording tied to the check that runs (commit b1cc7be)
+
+- `docs/development.md` now names both checks: `build_custom.py --check` (reports
+  `stale: manifest.json`; runs in prek and `tests/test_custom_build.py` today, in the release
+  workflow only once `P.19-custom-build-gate.patch` lands) and
+  `build_release_zip.py --check-version`, the one check the release workflow runs today,
+  with its real message `--check-version: tag <tag> does not equal the manifest version <version>`,
+  and which mutation each one catches.
+
+### Item 5: stale-translation test observes the failing command (commit cca3a4c)
+
+- `test_check_flags_stale_shipped_translations` uses `capfd`, clears it after the setup
+  build and asserts the exact line
+  `custom_components/loxone_miniserver: stale: translations/en.json` printed by the
+  `build_custom.py --check` child.
+- `Non-vacuous: tests/test_build_strings.py::test_check_flags_stale_shipped_translations fails with p19c-defect-silent-child.patch applied (1 failed, 5 warnings in 0.38s), passes without it (1 passed, 5 warnings in 0.38s).`
+  (defect: `stdout=subprocess.DEVNULL` on the child in `scripts/build_strings.py`, the
+  reviewer's mutation that the old assertion survived.)
+
+### Item 6: release test described honestly (commit cca3a4c)
+
+- `test_release_version_bump_needs_a_regeneration`'s docstring now says it is coverage of
+  the existing build contract (passes on `b9366fe`), not a regression test, and that the
+  documented steps are prose a reviewer checks by reading.
+
+### Gates (this session, at `cca3a4c`, python 3.14 / HA 2026.11.0 venv)
+
+```
+uv run --frozen pytest -q -p no:cacheprovider      2195 passed, 7 skipped, 7 warnings in 427.23s; 472 snapshots passed
+uv run --frozen python scripts/check_coverage.py   Coverage gate passed for 60 modules.
+uv run --frozen mypy                               Success: no issues found in 197 source files
+uv run --frozen ruff check                         All checks passed!
+uv run --frozen ruff format --check                256 files already formatted
+build_strings.py --check --require-complete        custom_components/loxone_miniserver is current ...; generated translations and icons are up to date
+gen_entity_names / gen_supported / gen_compat / gen_entity_contract --check   all exit 0
+build_custom.py --check                            custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+check-aioloxone-ref.sh (AIOLOXONE_EXPECTED_REF=v0.1.0)   OK at e4ecd1f
+uv run --frozen prek run --all-files               all 18 hooks Passed, exit 0; git status clean afterwards
+```
+
+Test count 2,191 + 7 skipped (P.19b) -> 2,195 + 7 skipped: +4 boundary regression tests.
+`gen_parity_pending` still has no `--check` mode. No new English strings; nothing for
+nl/de/cs review. No questions. Not done here: the hosted CI matrix, hassfest and HACS
+validation (orchestrator / CI).
