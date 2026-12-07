@@ -113,10 +113,9 @@ FAN_OVERRIDE_MAX: Final = 86_400
 #: that has none (``foundation.md`` §1.4, ``services-and-events.md`` §1).
 CONF_CREATE_AREAS: Final = "create_areas"
 DEFAULT_CREATE_AREAS: Final = True
-#: Declared here, rendered by their own packages' steps, never by WP-B.4:
-#: keep firing the legacy events for a taken-over entry (WP-C.6, D11) …
-CONF_LEGACY_COMPAT: Final = "legacy_compat"
-#: … and the selective-import exclusions (WP-B.26, D18; default: nothing excluded).
+#: Declared here, rendered by WP-B.26's own step, never by WP-B.4: the
+#: selective-import exclusions (D18; default: nothing excluded). The custom
+#: build's ``legacy_compat`` option lives with the takeover (``compat/takeover``).
 CONF_EXCLUDED: Final = "excluded"
 
 # --- entity registry constants (WP-B.5) --------------------------------------------------

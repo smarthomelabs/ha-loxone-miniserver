@@ -5,8 +5,8 @@ once in ``async_setup``, never in ``async_setup_entry``, and never removed
 (``services-and-events.md`` §1: an automation must not wake up to a vanished
 service because one Miniserver is unloading). The new domain also ships **no**
 ``reload``, ``sync_areas`` or ``refresh_token`` action (K-23: those names are
-C.6's alias-only rows, named by :data:`.services.LEGACY_SERVICE_MAP` and
-nothing else).
+the custom build's alias-only rows, named by its ``LEGACY_SERVICE_MAP`` in
+``compat/takeover/shims.py`` and nothing else).
 
 The handler guard exists because of the predecessor's defect 4 (skill
 ``ha-testing``): a **synchronous** service handler runs in the executor, and a
@@ -27,7 +27,6 @@ import pytest
 import yaml
 from custom_components.loxone_miniserver import __file__ as _package_init
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.services import LEGACY_SERVICE_MAP
 from homeassistant.core import HassJob, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import validate_selector
@@ -74,26 +73,6 @@ def _integration_handlers(target: Any) -> list[Any]:
         return []
 
     return walk(target)
-
-
-def test_the_legacy_service_map_is_c6_whole_table() -> None:
-    """C.6 builds every alias from this table — rows, targets and field renames included (§1)."""
-    assert LEGACY_SERVICE_MAP == {
-        # device -> entity_id: the legacy field held an entity id (owner decision, review M2/Q1);
-        # the rename is the one _LEGACY_FIELD_RENAMES table, referenced here, not restated.
-        "event_websocket_command": ("loxone_miniserver", "send_command", {"device": "entity_id"}),
-        "event_secured_websocket_command": ("loxone_miniserver", "send_secured_command", {"device": "entity_id"}),
-        "enable_sun_automation": ("loxone_miniserver", "enable_sun_automation", {}),
-        "disable_sun_automation": ("loxone_miniserver", "disable_sun_automation", {}),
-        "quick_shade": ("loxone_miniserver", "quick_shade", {}),
-        # HA's own entry reload; the id naming follows §2 (legacy id while legacy_compat is on).
-        "reload": ("homeassistant", "reload_config_entry", {"entry_id": "entry_id"}),
-        # Not a service: the alias runs the foundation §1.4 area pass once, honouring its own
-        # create_areas (devices.async_setup_control_devices); the alias owns no logic (§1).
-        "sync_areas": ("loxone_miniserver", None, {"create_areas": "create_areas"}),
-        # The no-op alias (owner decision O5 default): nothing to refresh in the new session.
-        "refresh_token": (None, None, {}),
-    }
 
 
 async def test_the_actions_are_registered_once_and_survive_the_last_unload(

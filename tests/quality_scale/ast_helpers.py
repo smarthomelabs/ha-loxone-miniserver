@@ -23,7 +23,7 @@ from pathlib import Path
 PLACEHOLDER_RE = re.compile(r"\{(\w+)}")
 
 #: A parsed source tree: posix-relative path -> parsed module. Keys look like
-#: ``__init__.py`` or ``takeover/flow.py``, relative to the parsed root.
+#: ``__init__.py`` or ``compat/takeover/flow.py``, relative to the parsed root.
 Tree = dict[str, ast.Module]
 
 
@@ -35,6 +35,22 @@ class FoundFunction:
     name: str
     node: ast.FunctionDef | ast.AsyncFunctionDef
     class_name: str | None
+
+
+#: Where ``scripts/build_custom.py`` puts a core-bound module that a custom
+#: overlay file replaces (WP-P.20): ``_core/config_flow.py`` and so on.
+CORE_COPY = "_core"
+
+
+def core_module(tree: Tree, name: str) -> ast.Module | None:
+    """The core-bound version of module *name*: its ``_core/`` copy when the overlay replaces it.
+
+    A core quality-scale rule is about the core-bound code; in the custom build
+    an overlay replacement (``config_flow.py``, ``__init__.py``) only adds the
+    takeover around it, so a rule that asks "does ``config_flow.py`` define the
+    reauth step" reads the core flow, wherever the build put it.
+    """
+    return tree.get(f"{CORE_COPY}/{name}", tree.get(name))
 
 
 def parse_tree(root: Path) -> Tree:

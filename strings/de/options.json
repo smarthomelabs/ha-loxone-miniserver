@@ -1,8 +1,5 @@
 {
   "options": {
-    "abort": {
-      "not_taken_over": "Kompatibilitätsoptionen für die alte Loxone-Integration existieren nur für eine von der alten Loxone-Integration übernommene Konfiguration."
-    },
     "step": {
       "areas": {
         "data": {
@@ -13,16 +10,6 @@
         },
         "description": "Geräte folgen ihrem Loxone-Raum in den passenden Home-Assistant-Bereich, bis du sie selbst verschiebst.",
         "title": "Bereiche"
-      },
-      "compat": {
-        "data": {
-          "legacy_compat": "Die alten Loxone-Aktionen und -Ereignisse beibehalten"
-        },
-        "data_description": {
-          "legacy_compat": "Die Schnittstelle der alten Loxone-Integration für diesen Miniserver beibehalten: Die loxone.*-Aktionen antworten als weiterleitende Aliase, loxone_event und loxone_nfc_auth werden ausgelöst, und loxone_send / loxone_send_secured-Ereignisse werden beachtet. Schalte dies aus, sobald deine Automatisierungen die neuen Entitäten und Aktionen verwenden - alles Kompatibilitätsbezogene verschwindet damit."
-        },
-        "description": "Die Schnittstelle der alten Loxone-Integration für die Automatisierungen dieses übernommenen Eintrags am Leben erhalten: die alten loxone.*-Aktionen, die Ereignisse loxone_event und loxone_nfc_auth und die eingehenden Befehle loxone_send / loxone_send_secured. Ereignisse tragen nie NFC-Codes, Tags oder andere Anmeldezustände. Dieser Schalter existiert, um Zeit zu gewinnen: Eine Home-Assistant-Minor-Version nach der Übernahme fordert dich ein Reparaturhinweis auf, deine Automatisierungen umzubenennen; die Integration schaltet ihn nie selbst aus.",
-        "title": "Kompatibilität mit der alten Integration"
       },
       "entities": {
         "data": {
@@ -45,7 +32,6 @@
       "init": {
         "menu_options": {
           "areas": "Bereiche",
-          "compat": "Kompatibilität mit der alten Integration",
           "entities": "Entitäten"
         },
         "title": "Miniserver-Optionen"

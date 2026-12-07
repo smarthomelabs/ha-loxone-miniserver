@@ -73,8 +73,7 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
@@ -85,8 +84,9 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_PENDING,
 )
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
-from custom_components.loxone_miniserver.takeover.store import async_load_snapshot
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.store import async_load_snapshot
+from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -121,7 +121,7 @@ from tests.takeover.test_steps import configure, flush_registry_cleanup, retarge
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from custom_components.loxone_miniserver.takeover.store import Snapshot
+    from custom_components.loxone_miniserver.compat.takeover.store import Snapshot
     from homeassistant.config_entries import ConfigEntry
 
 pytestmark = pytest.mark.parametrize("load_registries", [False])

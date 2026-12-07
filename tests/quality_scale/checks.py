@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .ast_helpers import (
+    CORE_COPY,
     PLACEHOLDER_RE,
     FoundFunction,
     Tree,
@@ -38,6 +39,7 @@ from .ast_helpers import (
     call_name_value,
     calls_in,
     class_level_attr_stores,
+    core_module,
     decorator_names,
     find_class,
     find_functions,
@@ -182,7 +184,7 @@ def check_flow_steps(tree: Tree) -> list[str]:
     every call to ``async_set_unique_id`` is paired with a call to
     ``_abort_if_unique_id_configured`` in the same function.
     """
-    module = tree.get("config_flow.py")
+    module = core_module(tree, "config_flow.py")
     if module is None:
         return ["config_flow.py is missing"]
     required_steps = ("async_step_user", "async_step_dhcp", "async_step_reauth", "async_step_reconfigure")
@@ -402,7 +404,10 @@ def entry_functions(
     if "__init__.py" not in tree:
         return [], [f"__init__.py is missing; cannot resolve the {_ENTRY_NOUNS[want]}"]
     resolver = _EntryResolver(tree, platform_names, want, _ENTRY_NOUNS[want], seen=set())
-    return resolver.resolve("__init__.py")
+    # WP-P.20: in the custom build the overlay ``__init__.py`` wraps the core hooks,
+    # which the build ships as ``_core/__init__.py``; the core rules judge those.
+    core_init = f"{CORE_COPY}/__init__.py"
+    return resolver.resolve(core_init if core_init in tree else "__init__.py")
 
 
 def entry_setup_functions(tree: Tree, platform_names: frozenset[str]) -> tuple[list[FoundFunction], list[str]]:

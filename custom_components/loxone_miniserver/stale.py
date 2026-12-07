@@ -21,14 +21,13 @@ Two safeguards wrap the sweep:
   [I] the half threshold is a judgement call, not a Loxone fact —
   ``LC-R.5a-11`` covers confirming it does not fire on a rebuilt house.
 
-**Takeover skip (K-17):** while the entry carries an unresolved
-``takeover_review`` issue, the sweep skips the entry entirely — the order is
-adopt → review → cleanup (``foundation.md`` §1.3, ``storage-layout.md`` §4),
-because the first setup after an adoption must not delete the entities of
-controls the owner had already removed in Loxone Config before deciding what
-to keep. Entities this setup built from the current structure can never be
-judged stale by this sweep, so skipping the whole entry while its review is
-open cannot delay any genuine cleanup.
+**Held cleanup:** a build that wraps this integration can hold the sweep
+back for an entry (:func:`cleanup_held`, :mod:`.extension`): the custom
+distribution does so while a takeover review is open, so its adopted records
+wait for the owner's review before anything is judged stale. Entities this
+setup built from the current structure can never be judged stale by this
+sweep, so skipping a held entry cannot delay any genuine cleanup. Core holds
+nothing.
 """
 
 from __future__ import annotations
@@ -41,10 +40,9 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
 
+from . import extension
 from .const import DOMAIN
-from .takeover import GATE_CLOSED_PHASES, TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE
 
 if TYPE_CHECKING:
     from aioloxone.structure import Structure
@@ -58,12 +56,6 @@ _LOGGER = logging.getLogger(__name__)
 #: Over this share of judged entries the sweep removes nothing and logs instead
 #: (``foundation.md`` §1.3). [I] judgement call; ``LC-R.5a-11`` covers a rebuilt house.
 STALE_REMOVAL_MAX_SHARE: Final = 0.5
-
-#: The takeover review issue this sweep waits for (``foundation.md`` §1.3).
-#: C.3 raises it and C.5 fills and resolves it as ``takeover_review_<entry id>``
-#: with ``config_entry_id=`` (``services-and-events.md`` §4: the entry id keeps
-#: the id unique when several Miniservers are taken over).
-TAKEOVER_REVIEW_ISSUE: Final = "takeover_review"
 
 #: A Loxone uuid as it appears in the structure file — Loxone's printable
 #: 8-4-4-16 shape, the standard 8-4-4-4-12 accepted too (library ``structure.md``
@@ -114,36 +106,13 @@ def leading_uuid(text: str) -> str | None:
     return None if match is None else match.group(0).lower()
 
 
-def takeover_review_open(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
-    """Whether the entry's takeover review is unresolved (the K-17 gate).
+def cleanup_held(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
+    """Whether every registry cleanup of *entry* waits: the stale, option and mood-scene sweeps.
 
-    Unresolved has two shapes, and both must hold the gate because the review
-    **issue** exists from the end of :func:`.adopt.async_adopt_if_needed` on
-    (the adoption writes it together with the ``adopted`` phase; the finish
-    pass and C.5 only fill it in):
-
-    * the takeover has not reached a report-closing phase - after the confirm
-      step the record's phase is ``pending``, after the move it is
-      ``adopted``, and the finish pass of a takeover whose legacy entry was
-      removed by hand reports at that point too (WP-C.3 review r2 finding 2).
-      A record in ``pending`` or ``adopted`` has not been reported at all, so
-      the sweep must treat adoption as an open review even before the issue
-      exists (review 1: the option sweep of ``platform_setup`` runs exactly
-      there, between the adoption and the forward);
-    * the ``takeover_review`` issue itself is still there. "Resolved" is its
-      absence: C.5 removes it when the review list is empty, and Home
-      Assistant removes entry-scoped issues with the entry
-      (``services-and-events.md`` §4).
-
-    ``finished`` (WP-C.4's finish flow) closes the phase arm like ``done``:
-    the takeover ran, its report exists, and the owner removed the legacy
-    entry; the issue arm still applies to it. A fresh (never taken-over)
-    entry carries no takeover record and is never gated.
+    The answer comes from :mod:`.extension`: core never holds, a wrapping
+    build may (the custom distribution while a takeover review is open).
     """
-    record = entry.data.get(TAKEOVER_DATA_KEY)
-    if isinstance(record, dict) and record.get(TAKEOVER_KEY_PHASE) not in GATE_CLOSED_PHASES:
-        return True
-    return ir.async_get(hass).async_get_issue(DOMAIN, f"{TAKEOVER_REVIEW_ISSUE}_{entry.entry_id}") is not None
+    return extension.current().cleanup_held(hass, entry)
 
 
 def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure: Structure) -> None:
@@ -158,7 +127,7 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     device (none exists today, owner decision I-D1) goes with its parent
     through Home Assistant, never as an independently judged object.
     """
-    if takeover_review_open(hass, entry):
+    if cleanup_held(hass, entry):
         return
     present = structure_uuids(structure)
     entities = er.async_get(hass)

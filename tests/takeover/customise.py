@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
 
 #: Customised entity ids and values, exported so tests assert exactly these.
 RENAMED_ENTITY_ID = "light.living_room_main_dimmer"

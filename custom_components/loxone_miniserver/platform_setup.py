@@ -54,7 +54,7 @@ from . import selective
 from .const import DOMAIN
 from .devices import claim_unique_id, device_control
 from .registry import ControlSchema, all_schemas, is_unmatched, parent_of
-from .stale import takeover_review_open
+from .stale import cleanup_held
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -262,8 +262,9 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
     (``remove_config_entry_id``: the device belongs to this entry alone). An
     entity or device made by any other path is never touched.
 
-    While the entry's takeover review is unresolved the sweep skips the entry
-    entirely — the same shared gate as :func:`.stale.async_remove_stale`,
+    While the entry's cleanup is held (:func:`.stale.cleanup_held`: a wrapping
+    build's takeover review is unresolved; core never holds) the sweep skips
+    the entry entirely — the same shared gate as :func:`.stale.async_remove_stale`,
     because an *adopted* record of an option-disabled row is the owner's
     history, not an integration leftover: it reaches the review as
     ``option_disabled`` and only the closed review lets it be removed
@@ -271,7 +272,7 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
     wait for that same gate: a moved record may be exactly what the owner is
     comparing.
     """
-    if takeover_review_open(hass, entry):
+    if cleanup_held(hass, entry):
         return
     switched_off = [item for item in plan.unplanned if item.reason is Unplanned.NOT_WANTED]
     refused = [item for item in plan.unplanned if item.reason is Unplanned.NOT_ADVERTISED]

@@ -18,11 +18,8 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
-from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, CONF_LEGACY_COMPAT, DOMAIN
-from custom_components.loxone_miniserver.devices import area_store_key
-from custom_components.loxone_miniserver.health import HEALTH_KEYS, health_state, health_unique_id
-from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
+    CONF_LEGACY_COMPAT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_ADOPTED_AT,
     TAKEOVER_KEY_COLLISIONS,
@@ -34,15 +31,22 @@ from custom_components.loxone_miniserver.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_PENDING,
 )
-from custom_components.loxone_miniserver.takeover import issues as takeover_issues
-from custom_components.loxone_miniserver.takeover.adopt import _replace_review_issue, async_finish_after_platforms
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
-from custom_components.loxone_miniserver.takeover.store import (
+from custom_components.loxone_miniserver.compat.takeover import issues as takeover_issues
+from custom_components.loxone_miniserver.compat.takeover.adopt import (
+    _replace_review_issue,
+    async_finish_after_platforms,
+)
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.store import (
     SNAPSHOT_VERSION,
     Snapshot,
     async_load_snapshot,
     snapshot_key,
 )
+from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, DOMAIN
+from custom_components.loxone_miniserver.devices import area_store_key
+from custom_components.loxone_miniserver.health import HEALTH_KEYS, health_state, health_unique_id
+from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from homeassistant import const as ha_const
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -1268,9 +1272,9 @@ def test_the_review_never_promises_a_retry_of_refusals() -> None:
     appear in any text that ships, and the body must state plainly that the
     stranded records are not retried (WP-CI.3 review L2).
     """
-    issue = json.loads((Path(__file__).resolve().parents[2] / "strings/en/takeover.json").read_text(encoding="utf-8"))[
-        "issues"
-    ]["takeover_review"]
+    issue = json.loads(
+        (Path(__file__).resolve().parents[2] / "custom/strings/en/takeover.json").read_text(encoding="utf-8")
+    )["issues"]["takeover_review"]
     assert "keep that entry until this list is empty" not in json.dumps(issue)
     assert "description" not in issue  # the dead body is gone (WP-CI.3)
     step = issue["fix_flow"]["step"]["takeover_review"]["description"]

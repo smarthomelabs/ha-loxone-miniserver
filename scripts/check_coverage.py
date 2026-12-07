@@ -47,12 +47,17 @@ PACKAGE_PART = "custom_components/loxone_miniserver/"
 #: Files core's Codecov keeps at 100 % and the quality-scale rule that turns
 #: each bar on. The flow files ride on ``config-flow-test-coverage`` (WP-B.4
 #: writes the flows and their tests); ``diagnostics.py`` on ``diagnostics``
-#: (WP-B.29). A file is only enforced once it exists in the report.
+#: (WP-B.29). A file is only enforced once it exists in the report. Since
+#: WP-P.20 the custom overlay replaces ``config_flow.py`` and
+#: ``options_flow.py`` and the core-bound flows are shipped as
+#: ``_core/<name>`` (``scripts/build_custom.py``): both halves keep the bar.
 FULL_COVERAGE_FILES: tuple[tuple[str, str], ...] = (
     ("config_flow.py", "config-flow-test-coverage"),
     ("options_flow.py", "config-flow-test-coverage"),
     ("subentry_flow.py", "config-flow-test-coverage"),
-    ("takeover/flow.py", "config-flow-test-coverage"),
+    ("_core/config_flow.py", "config-flow-test-coverage"),
+    ("_core/options_flow.py", "config-flow-test-coverage"),
+    ("compat/takeover/flow.py", "config-flow-test-coverage"),
     ("diagnostics.py", "diagnostics"),
 )
 

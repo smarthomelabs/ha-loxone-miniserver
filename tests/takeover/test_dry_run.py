@@ -756,7 +756,7 @@ def test_yaml_scan_survives_an_include_loop_and_a_non_utf8_file(tmp_path: Path) 
     """An include loop (RecursionError) or a file that is not UTF-8
     (UnicodeDecodeError) reads as "not found", never fails the takeover
     (review round 3, R3-M2)."""
-    from custom_components.loxone_miniserver.takeover.adopt import _scan_configuration_yaml
+    from custom_components.loxone_miniserver.compat.takeover.adopt import _scan_configuration_yaml
 
     loop = tmp_path / "loop"
     loop.mkdir()

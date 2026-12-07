@@ -19,10 +19,10 @@ from aioloxone.structure import MiniserverType, Structure, software_version_stri
 from aioloxone.testing import Fault, MiniserverHarness
 from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import dynamic, health
+from custom_components.loxone_miniserver.compat.takeover import shims
 from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, CONF_SSL, DOMAIN, MANUFACTURER
 from custom_components.loxone_miniserver.devices import PLAIN_MODEL, hub_device_info, hub_model, miniserver_url
 from custom_components.loxone_miniserver.runtime import LoxoneRuntime, signal_connection
-from custom_components.loxone_miniserver.takeover import shims
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -89,7 +89,6 @@ async def test_the_transient_state_lives_on_the_runtime_not_in_module_stores(
     runtime = mock_config_entry.runtime_data
     assert runtime.health is not None  # the health pass, once the first pass started
     assert runtime.structure_watch is not None  # the debounce watch, armed at setup
-    assert runtime.legacy_bridge is None  # only a taken-over entry with compat gets one
     for module in (health, dynamic, shims):
         for name in ("_MONITORS", "STRUCTURE_WATCH", "LEGACY_BRIDGES"):
             assert not hasattr(module, name), f"{module.__name__} still keeps {name}"

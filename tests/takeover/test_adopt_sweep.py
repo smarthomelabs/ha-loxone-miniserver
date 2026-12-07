@@ -15,15 +15,15 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone.testing import FakeMiniserverConfig
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.takeover import (
+from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_NOT_CONTINUED,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_PHASE_ADOPTED,
     TAKEOVER_PHASE_DONE,
 )
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er

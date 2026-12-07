@@ -102,7 +102,7 @@ async def test_every_form_field_is_translated(hass: HomeAssistant, loxone_harnes
     with patch.object(LoxoneConfigFlow, "_takeover_available", return_value=True):
         menu = await start_user(hass)
         _fields(await submit(hass, menu["flow_id"], {"next_step_id": "setup"}), config)
-    with patch("custom_components.loxone_miniserver.config_flow.DHCP_PROBE_PORT", address(loxone_harness).port):
+    with patch("custom_components.loxone_miniserver._core.config_flow.DHCP_PROBE_PORT", address(loxone_harness).port):
         info = DhcpServiceInfo(ip=address(loxone_harness).host, hostname="loxone-test", macaddress="504f94000001")
         _fields(dict(await hass.config_entries.flow.async_init(DOMAIN, context={"source": "dhcp"}, data=info)), config)
     _fields(dict(await entry.start_reauth_flow(hass)), config)

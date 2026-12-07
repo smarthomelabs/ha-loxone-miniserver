@@ -13,8 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.takeover.adopt import (
+from custom_components.loxone_miniserver.compat.takeover.adopt import (
     NOT_CONTINUED_DOMAIN_CHANGE,
     NOT_CONTINUED_NO_PLAN_ROW,
     NOT_CONTINUED_TEXT_DUPLICATE,
@@ -25,6 +24,7 @@ from custom_components.loxone_miniserver.takeover.adopt import (
     _yaml_loxone_platform_present,
     map_unique_id,
 )
+from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 

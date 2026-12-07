@@ -1,0 +1,7 @@
+{
+  "exceptions": {
+    "rollback_finishing": {
+      "message": "Eine Rücknahme, die ein Neustart unterbrochen hat, wird abgeschlossen: Dieser Eintrag wird jetzt entfernt, und der alte Loxone-Eintrag bedient deinen Miniserver weiter."
+    }
+  }
+}

@@ -9,9 +9,6 @@
     "invalid_auth": {
       "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
     },
-    "rollback_finishing": {
-      "message": "A rollback that a restart interrupted is being completed: this entry is removed now, and the old Loxone entry keeps serving your Miniserver."
-    },
     "unknown_entry_version": {
       "message": "This Miniserver entry was saved by a newer version of the integration (entry version {version}). Update the integration, or remove and add the Miniserver again."
     },

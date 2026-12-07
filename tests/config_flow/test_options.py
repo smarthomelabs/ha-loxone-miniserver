@@ -7,6 +7,13 @@ from unittest.mock import patch
 
 import pytest
 from custom_components.loxone_miniserver import async_setup_entry, options_flow
+from custom_components.loxone_miniserver._core import options_flow as core_options_flow
+from custom_components.loxone_miniserver.compat.takeover import (
+    CONF_LEGACY_COMPAT,
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_LEGACY_ENTRY_ID,
+    TAKEOVER_KEY_PHASE,
+)
 from custom_components.loxone_miniserver.const import (
     CONF_ALARM_CODE_FORMAT,
     CONF_CLIMATE_AUTO_MODE,
@@ -14,13 +21,7 @@ from custom_components.loxone_miniserver.const import (
     CONF_FAN_OVERRIDE_DURATION,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     CONF_GENERATE_SCENES,
-    CONF_LEGACY_COMPAT,
     DOMAIN,
-)
-from custom_components.loxone_miniserver.takeover import (
-    TAKEOVER_DATA_KEY,
-    TAKEOVER_KEY_LEGACY_ENTRY_ID,
-    TAKEOVER_KEY_PHASE,
 )
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
@@ -106,7 +107,7 @@ async def test_entities_step_stores_typed_values(hass: HomeAssistant) -> None:
 async def test_a_single_step_opens_without_a_menu(hass: HomeAssistant) -> None:
     """With one registered step, ``init`` opens it directly (the ``OPTION_STEPS`` extension point)."""
     entry = _entry(hass)
-    with patch.object(options_flow, "OPTION_STEPS", ["areas"]):
+    with patch.object(core_options_flow, "OPTION_STEPS", ["areas"]):
         result = dict(await hass.config_entries.options.async_init(entry.entry_id))
 
     assert result["type"] is FlowResultType.FORM

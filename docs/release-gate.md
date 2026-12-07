@@ -18,7 +18,7 @@ open).
 |---|---|---|---|
 | G1 | `uv run --frozen prek run --all-files` | machine | format, ruff, mypy strict, gitleaks, agent-file sync, protected files, fast tests |
 | G2 | `uv run --frozen pytest` | machine | full suite on the pinned HA; writes `coverage.json` and compares every `.ambr` snapshot |
-| G3 | `uv run --frozen python scripts/check_coverage.py` | machine | >95 % per module, 100 % for `config_flow`/`options_flow`/`subentry_flow`/`takeover/flow`/`diagnostics` (the `test-coverage: done` bar) |
+| G3 | `uv run --frozen python scripts/check_coverage.py` | machine | >95 % per module, 100 % for `config_flow`/`options_flow`/`subentry_flow` (and their `_core/` copies)/`compat/takeover/flow`/`diagnostics` (the `test-coverage: done` bar) |
 | G4 | `uv run --frozen python scripts/build_strings.py --check --require-complete` | machine | generated `strings.json`/`translations/en.json` current **and** de/nl/cs complete against the en key set |
 | G5 | `uv run --frozen python scripts/gen_entity_names.py --check` | machine | the frozen parity oracle `tests/snapshots/entity_names.json` is byte-current (it was not edited to pass: the generator's own re-render must equal it) |
 | G6 | `uv run --frozen python scripts/gen_entity_contract.py --check` and `scripts/gen_supported.py --check` | machine | the attribute contract and `docs/supported-controls.md` are the generator's current output |

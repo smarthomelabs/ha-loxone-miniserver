@@ -14,7 +14,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from custom_components.loxone_miniserver.takeover.legacy import (
+from custom_components.loxone_miniserver.compat.takeover.legacy import (
     LEGACY_DOMAIN,
     Variant,
     read_legacy_entries,

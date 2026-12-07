@@ -29,11 +29,17 @@ Enforcement rules, one per review escape (WP-P.19b and WP-P.19c):
   the bare ``loxone_miniserver…`` root, including
   ``from homeassistant.components import loxone_miniserver``;
 * a relative import that resolves above the integration package is an
-  offender at any depth, not just in a top-level file.
+  offender at any depth, not just in a top-level file;
+* every relative import is resolved against both trees and must land on a
+  module one of them has (or a name the package's ``__init__.py`` binds),
+  and the moved ``takeover`` root stays reserved as custom-only: P.20 moved
+  it under ``compat/``, and a stale ``from .takeover import …`` resolved in
+  neither tree, so the presence-on-disk rule passed it (review P.20 item 2).
 
-Today's coupling points are an explicit allow-list. P.20 moves each of them into
-an overlay replacement file and deletes its line here; the list must match the
-tree exactly, so a new coupling fails and so does a line that no longer couples.
+The allow-list of coupling points is empty since WP-P.20a fix round 2: the
+last couplings became the seams of ``extension.py``, which the overlay
+``__init__.py`` fills, and ``tests/test_core_standalone.py`` runs the tree
+alone. The list must match the tree exactly, so any coupling fails.
 """
 
 from __future__ import annotations
@@ -48,8 +54,11 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CORE = REPO_ROOT / "integration" / "loxone_miniserver"
 OVERLAY = REPO_ROOT / "custom" / "overlay"
-#: The package P.20 creates for the custom-only code; forbidden in core from today.
-FUTURE_OVERLAY_PACKAGES: Final = frozenset({"compat"})
+#: Module roots that are custom-only whether or not either tree has them on disk:
+#: ``compat`` (P.20's package for the custom-only code) and ``takeover``, its old
+#: root before P.20 moved it under ``compat/`` (review P.20 item 2: a stale
+#: ``from .takeover import …`` resolved in neither tree, so it was no coupling).
+RESERVED_OVERLAY_ROOTS: Final = frozenset({"compat", "takeover"})
 
 #: Absolute import spellings that reach this integration by its installed name.
 _ABSOLUTE_SELF_PREFIXES: Final = (
@@ -66,35 +75,11 @@ _SELF_IMPORT_CONTAINERS: Final = ("custom_components", "homeassistant.components
 #: Per-name keys (review P.19b M-3) make widening an import a new coupling. P.20
 #: empties this: each line becomes an overlay replacement file (core plan §1.3) or a
 #: deleted import.
-ALLOWED_COUPLING: Final = frozenset(
-    {
-        # adoption before the hub device, finish after the platforms, takeover issues,
-        # scanner, legacy shims and the event bridge: the overlay __init__.py wrapper
-        ("__init__.py", "takeover"),
-        ("__init__.py", "takeover.issues"),
-        ("__init__.py", "takeover.scanner"),
-        ("__init__.py", "takeover.shims:async_note_legacy_entry"),
-        ("__init__.py", "takeover.shims:async_setup_legacy_event_bridge"),
-        ("__init__.py", "takeover.shims:async_setup_legacy_shims"),
-        # TakeoverFlowMixin: the overlay config_flow.py
-        ("config_flow.py", "takeover.flow:TakeoverFlowMixin"),
-        # legacy static attributes for legacy_compat entries (D-4): the overlay entity.py
-        ("entity.py", "takeover.legacy:legacy_compat_enabled"),
-        # TAKEOVER_DATA_KEY for the compat step: the overlay options_flow.py
-        ("options_flow.py", "takeover:TAKEOVER_DATA_KEY"),
-        # registers the takeover repair flows' issue prefix: the overlay registers it itself
-        ("repairs.py", "takeover.repairs"),
-        # LegacyEventBridge type of a runtime field (TYPE_CHECKING only)
-        ("runtime.py", "takeover.shims:LegacyEventBridge"),
-        # first-mood-list judgement and the late "not continued" report: the overlay scene.py
-        ("scene.py", "takeover.adopt"),
-        ("scene.py", "takeover.adopt:NOT_CONTINUED_NO_PLAN_ROW"),
-        # takeover review gate (GATE_CLOSED_PHASES, phase keys): the overlay stale.py
-        ("stale.py", "takeover:GATE_CLOSED_PHASES"),
-        ("stale.py", "takeover:TAKEOVER_DATA_KEY"),
-        ("stale.py", "takeover:TAKEOVER_KEY_PHASE"),
-    }
-)
+ALLOWED_COUPLING: Final[frozenset[tuple[str, str]]] = frozenset()
+#: Empty since WP-P.20a fix round 2: the last couplings (``entity.py``, ``scene.py``,
+#: ``stale.py``) became the seams of ``extension.py``, which the overlay
+#: ``__init__.py`` fills at import, and ``tests/test_core_standalone.py`` sets an
+#: entry up from the core-bound tree alone. Any coupling is a new one.
 
 
 def _exists(base: Path, dotted: str) -> bool:
@@ -116,9 +101,11 @@ def custom_only(dotted: str) -> bool:
     sides, so a core-bound ``from .entity import …`` resolves inside the core
     tree. Every prefix is judged on its own, so an overlay-only child of a
     package both trees share is custom-only (WP-P.19c, review P.19b M-2).
-    Packages a later package adds are custom-only before they exist.
+    The reserved roots (:data:`RESERVED_OVERLAY_ROOTS`) are custom-only
+    whether they exist or not: ``compat`` before P.20 created it, ``takeover``
+    after P.20 moved it away.
     """
-    if dotted.partition(".")[0] in FUTURE_OVERLAY_PACKAGES:
+    if dotted.partition(".")[0] in RESERVED_OVERLAY_ROOTS:
         return True
     parts = dotted.split(".")
     for depth in range(1, len(parts) + 1):
@@ -185,6 +172,94 @@ def coupling_points() -> set[tuple[str, str]]:
     return found
 
 
+def _top_level_names(module: Path) -> set[str]:
+    """Names a package's ``__init__.py`` binds at its top level: definitions, assignments and imports.
+
+    Not its own ``from . import name`` (review P.20a item 2): inside the
+    package's initializer that line binds ``name`` only when ``name`` is a
+    submodule, which :func:`_is_any_module` decides; counting it as a binding
+    let a stale ``from . import moved_module`` vouch for itself while Python
+    raises ``ImportError`` on it.
+    """
+    names: set[str] = set()
+    package = module.parent
+    for node in ast.parse(module.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module is None:
+            # The package's own submodules are no binding by themselves, but an
+            # alias of a REAL submodule (``from . import const as settings``)
+            # binds its alias name (review P.20a round 2 item 1).
+            names |= {
+                alias.asname
+                for alias in node.names
+                if alias.asname and ((package / f"{alias.name}.py").is_file() or (package / alias.name).is_dir())
+            }
+            continue
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            names |= {target.id for target in node.targets if isinstance(target, ast.Name)}
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+        elif isinstance(node, ast.TypeAlias):
+            names.add(node.name.id)
+        elif isinstance(node, ast.Import | ast.ImportFrom):
+            names |= {(alias.asname or alias.name).partition(".")[0] for alias in node.names}
+    return names
+
+
+def _package_binds(dotted: str, name: str) -> bool:
+    """Whether the package ``dotted`` (``""`` is the integration) binds ``name`` in its ``__init__.py``.
+
+    The core tree's ``__init__.py`` when the package exists there, the
+    overlay's only for an overlay-only package (a coupling of its own). Not
+    the overlay's for a shared package: in the custom build the overlay
+    ``__init__.py`` binds ``takeover`` (``from .compat import takeover``), so
+    ``from . import takeover`` would import there and fail in core.
+    """
+    parts = [part for part in dotted.split(".") if part]
+    base = CORE if CORE.joinpath(*parts).is_dir() else OVERLAY  # an overlay-only package couples anyway
+    init = base.joinpath(*parts, "__init__.py")
+    return init.is_file() and name in _top_level_names(init)
+
+
+def unresolved_imports() -> list[str]:
+    """Relative imports of the core-bound tree that name a module neither tree has (review P.20 item 2).
+
+    Every relative import is resolved against both trees: the module it
+    imports from must exist in one of them, and a name it imports from a
+    package must be a module of either tree or a name the core-bound
+    ``__init__.py`` of that package binds. Whether a resolved target is custom-only is
+    :func:`coupling_points`'s question; this one catches what resolves
+    nowhere - an import left behind when a module moved (``from .takeover
+    import …`` after P.20 moved ``takeover/`` under ``compat/``).
+    """
+    offenders: list[str] = []
+    for path in sorted(CORE.rglob("*.py")):
+        rel = path.relative_to(CORE)
+        name = rel.as_posix()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=name)):
+            if not isinstance(node, ast.ImportFrom) or not node.level:
+                continue
+            prefix = _resolved_prefix(rel, node)
+            if prefix is None:
+                continue  # above the package: self_import_offenders reports it
+            module = _join(prefix, node.module or "")
+            if module and not _is_any_module(module):
+                offenders.append(f"{name}:{node.lineno} from {'.' * node.level}{node.module or ''}: no such module")
+                continue
+            if module and not (
+                OVERLAY.joinpath(*module.split(".")).is_dir() or CORE.joinpath(*module.split(".")).is_dir()
+            ):
+                continue  # a plain module: its names are symbols, not resolved here
+            source = f"{name}:{node.lineno} from {'.' * node.level}{node.module or ''}"
+            offenders += [
+                f"{source} import {alias.name}: no such module or name"
+                for alias in node.names
+                if not _is_any_module(_join(module, alias.name)) and not _package_binds(module, alias.name)
+            ]
+    return offenders
+
+
 def self_import_offenders() -> list[str]:
     """Absolute self-imports and relative imports above the package, file:line first."""
     offenders: list[str] = []
@@ -219,6 +294,11 @@ def test_core_tree_imports_no_overlay_module_outside_the_allow_list() -> None:
     found = coupling_points()
     assert found - ALLOWED_COUPLING == set(), "new coupling from the core-bound tree to the custom overlay"
     assert ALLOWED_COUPLING - found == set(), "allow-list lines that no longer couple: delete them"
+
+
+def test_core_tree_relative_imports_resolve() -> None:
+    """Every relative import names a module (or a package-level name) that one of the two trees has."""
+    assert unresolved_imports() == []
 
 
 def test_core_tree_imports_itself_relatively() -> None:
@@ -421,27 +501,129 @@ def test_escape_overlay_only_namespace_package(tmp_path: Path, monkeypatch: pyte
     assert coupling_points() - ALLOWED_COUPLING == {("const.py", "probe_namespace.only")}
 
 
-def test_escape_new_name_from_an_allowed_overlay_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review P.19b M-3: one more symbol from an allow-listed overlay module is a new coupling.
+def test_escape_new_name_from_an_overlay_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review P.19b M-3: a symbol from an overlay module is a key of its own, beside the module.
 
-    ``__init__.py`` may import the ``takeover`` package itself; the P.19b
-    checker folded every symbol of that package onto the same key, so
-    ``from .takeover import TAKEOVER_KEY_PHASE`` kept the gate green.
+    The P.19b checker folded every symbol of a module onto the module's key,
+    so once ``from .compat.takeover import adopt`` was allowed,
+    ``from .compat.takeover.adopt import judge_first_mood_list`` kept the gate
+    green. (The allow-list is empty since WP-P.20a fix round 2; the probe adds
+    both lines and expects two keys.)
     """
     core, _ = _real_tree_copy(tmp_path, monkeypatch)
-    assert coupling_points() == ALLOWED_COUPLING, "the copy starts from the real tree"
-    _append(core / "__init__.py", "from .takeover import TAKEOVER_KEY_PHASE")
-    assert coupling_points() - ALLOWED_COUPLING == {("__init__.py", "takeover:TAKEOVER_KEY_PHASE")}
+    assert coupling_points() == ALLOWED_COUPLING == set(), "the copy starts from the real tree"
+    _append(core / "scene.py", "from .compat.takeover import adopt")
+    _append(core / "scene.py", "from .compat.takeover.adopt import judge_first_mood_list")
+    assert coupling_points() == {
+        ("scene.py", "compat.takeover.adopt"),
+        ("scene.py", "compat.takeover.adopt:judge_first_mood_list"),
+    }
 
 
 def test_escape_widened_symbol_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review P.19b M-3: widening an existing symbol import by one name adds exactly that name."""
+    """Review P.19b M-3: every name of one symbol import is its own key, so widening adds exactly one."""
     core, _ = _real_tree_copy(tmp_path, monkeypatch)
-    options_flow = core / "options_flow.py"
-    source = options_flow.read_text(encoding="utf-8")
-    widened = source.replace(
-        "from .takeover import TAKEOVER_DATA_KEY\n", "from .takeover import TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE\n"
+    _append(core / "stale.py", "from .compat.takeover import GATE_CLOSED_PHASES, TAKEOVER_KEY_PHASE")
+    narrow = coupling_points()
+    assert narrow == {
+        ("stale.py", "compat.takeover:GATE_CLOSED_PHASES"),
+        ("stale.py", "compat.takeover:TAKEOVER_KEY_PHASE"),
+    }
+    _append(core / "stale.py", "from .compat.takeover import TAKEOVER_KEY_VARIANT")
+    assert coupling_points() - narrow == {("stale.py", "compat.takeover:TAKEOVER_KEY_VARIANT")}
+
+
+#: The reviewer's scratch module (review P.20 item 2): the three spellings of the
+#: pre-P.20 takeover path, which the P.20a checker passed.
+_STALE_TAKEOVER_PROBE = (
+    "from . import takeover\nfrom .takeover import TAKEOVER_DATA_KEY\nfrom .takeover.flow import TakeoverFlowMixin\n"
+)
+
+
+def test_escape_stale_import_of_the_moved_takeover_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review P.20 item 2: imports of the old ``takeover`` path couple and resolve nowhere.
+
+    ``takeover/`` exists in neither tree since P.20 moved it under
+    ``compat/``. The P.20a checker judged custom-only by presence on disk,
+    so all three lines of the reviewer's scratch module passed the full
+    boundary suite. The old root is reserved now, and an import that
+    resolves in neither tree is an offender of its own.
+    """
+    core, overlay = _real_tree_copy(tmp_path, monkeypatch)
+    assert not (core / "takeover").exists()
+    assert not (overlay / "takeover").exists()
+    (core / "probe_stale.py").write_text(_STALE_TAKEOVER_PROBE, encoding="utf-8")
+    assert coupling_points() - ALLOWED_COUPLING == {
+        ("probe_stale.py", "takeover"),
+        ("probe_stale.py", "takeover:TAKEOVER_DATA_KEY"),
+        ("probe_stale.py", "takeover.flow:TakeoverFlowMixin"),
+    }
+    assert unresolved_imports() == [
+        "probe_stale.py:1 from . import takeover: no such module or name",
+        "probe_stale.py:2 from .takeover: no such module",
+        "probe_stale.py:3 from .takeover.flow: no such module",
+    ]
+
+
+def test_unresolved_relative_imports_are_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An import of a module neither tree has fails, whatever its name; resolvable ones do not.
+
+    ``gone`` is no reserved root, so only the resolution check sees it: a
+    module renamed or moved in either tree leaves no silent import behind.
+    A name the package's ``__init__.py`` binds, a module of either tree and a
+    symbol of a plain module all resolve.
+    """
+    _scratch(
+        tmp_path,
+        {
+            "__init__.py": "DOMAIN = 'x'\n",
+            "const.py": "X = 1\n",
+            "a.py": "from . import const, DOMAIN\nfrom .const import X\nfrom .extra import y\n",
+            "b.py": "from .gone import thing\n",
+            "c.py": "from . import missing\n",
+            "sub/__init__.py": "",
+            "sub/d.py": "from ..gone.deeper import thing\nfrom .. import const\n",
+        },
+        ["extra.py"],
     )
-    assert widened != source
-    options_flow.write_text(widened, encoding="utf-8")
-    assert coupling_points() - ALLOWED_COUPLING == {("options_flow.py", "takeover:TAKEOVER_KEY_PHASE")}
+    _use_scratch(monkeypatch, tmp_path)
+    assert unresolved_imports() == [
+        "b.py:1 from .gone: no such module",
+        "c.py:1 from . import missing: no such module or name",
+        "sub/d.py:1 from ..gone.deeper: no such module",
+    ]
+
+
+def test_package_initializer_does_not_vouch_for_its_own_stale_import(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review P.20a item 2 (``probe_core``): an ``__init__.py`` whose only line is ``from . import moved_module``.
+
+    The module moved away, so Python raises ``ImportError`` on that line, but
+    the binding lookup read the same line as the package binding
+    ``moved_module`` and both checkers returned nothing. The initializer's own
+    ``from . import`` is no binding now, at the top level and in a subpackage,
+    and a sibling's ``from . import moved_module`` is not vouched for either.
+    A real submodule and a name the initializer defines still resolve.
+    """
+    _scratch(
+        tmp_path,
+        {
+            "__init__.py": "from . import moved_module\nfrom . import const\nfrom . import const as settings\n"
+            "from . import gone as alias\nKEPT = 1\n",
+            "const.py": "",
+            "a.py": "from . import moved_module, KEPT\n",
+            "reader.py": "from . import settings\nfrom . import alias\n",
+            "probe_core/__init__.py": "from . import moved_module\n",
+        },
+        [],
+    )
+    _use_scratch(monkeypatch, tmp_path)
+    assert coupling_points() == set()  # nothing custom-only: only the resolution check can see it
+    assert unresolved_imports() == [
+        "__init__.py:1 from . import moved_module: no such module or name",
+        "__init__.py:4 from . import gone: no such module or name",
+        "a.py:1 from . import moved_module: no such module or name",
+        "probe_core/__init__.py:1 from . import moved_module: no such module or name",
+        "reader.py:2 from . import alias: no such module or name",
+    ]

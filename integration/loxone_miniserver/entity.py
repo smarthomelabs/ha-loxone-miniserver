@@ -43,7 +43,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity, EntityDescription
 
-from . import unique_ids
+from . import extension, unique_ids
 from .const import (
     ATTR_CATEGORY,
     ATTR_DEVICE_TYPE,
@@ -219,16 +219,14 @@ def static_attributes_of(
 def _legacy_state_attributes_wanted(entry: LoxoneConfigEntry) -> bool:
     """Whether this entry keeps the five static attributes on the state (the one compat seam here).
 
-    Temporary (owner decision D-4, audit M3; moves to the custom overlay in
-    P.20): automations written against the legacy integration may read them,
+    Core answers no (:mod:`.extension`); the custom build answers for its
+    taken-over entries (owner decision D-4, audit M3): automations written against the legacy integration may read them,
     so an entry carrying takeover data with ``legacy_compat`` on keeps the
     frozen §8 set on its states. A plain entry carries only the lock
     attributes; ``uuid``, ``device_type`` and ``state_uuid`` travel in device
     diagnostics, ``room`` and ``category`` (project text) nowhere else.
     """
-    from .takeover.legacy import legacy_compat_enabled  # noqa: PLC0415 - the overlay seam, see the docstring
-
-    return legacy_compat_enabled(entry)
+    return extension.current().legacy_state_attributes(entry)
 
 
 class LoxoneEntity(Entity):

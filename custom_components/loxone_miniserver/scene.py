@@ -68,13 +68,11 @@ from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 
-from . import platform_setup, selective, stale, unique_ids
+from . import extension, platform_setup, selective, stale, unique_ids
 from .commands import async_send, loxone_command
 from .const import CONF_GENERATE_SCENES, DEFAULT_GENERATE_SCENES, DOMAIN
 from .entity import LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
-from .takeover import adopt
-from .takeover.adopt import NOT_CONTINUED_NO_PLAN_ROW
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -358,12 +356,12 @@ class _MoodScenes:
         what that review must show: the report ran before any list existed
         (WP-C.3 review r3, finding r2-1), so while the review is open these
         rows are reported to it instead of waiting unnamed (WP-B.7 review r4,
-        finding 1); :func:`.takeover.adopt.report_late_not_continued` owns the
+        finding 1); the wrapping build's ``report_unbacked_mood_row`` (:mod:`.extension`) owns the
         record and the issue, and names them ``no_plan_row``, C.3's own reason
         for a record no §3a row claims. Reporting also covers the shape the
         gate cannot: a review **already accepted** when the controller's first
         list after the takeover arrives (Submit beat the list) still gets its
-        line and reopens — :func:`.takeover.adopt.judge_first_mood_list` marks
+        line and reopens — its ``judge_first_mood_list`` (:mod:`.extension`) marks
         the judged controller so every later list follows the plain rule
         again (WP-C.5 review R2-H1, owner decision a: nothing an adopted row
         dies over goes unseen). A record the owner disabled is never named -
@@ -373,8 +371,9 @@ class _MoodScenes:
         # The controller's first list after the takeover is judged by report,
         # never by delete (R2-H1, owner decision a): Submit can beat that
         # list, and an adopted row must never die unseen.
-        judged_first = adopt.judge_first_mood_list(self._hass, self._entry, self._control.uuid_action)
-        if judged_first or stale.takeover_review_open(self._hass, self._entry):
+        hooks = extension.current()
+        judged_first = hooks.judge_first_mood_list(self._hass, self._entry, self._control.uuid_action)
+        if judged_first or stale.cleanup_held(self._hass, self._entry):
             for registered in unbacked:
                 if registered.disabled_by is not None:
                     # C.3's rule for the report, quoted (adopt._async_finish): "an unserved
@@ -384,13 +383,7 @@ class _MoodScenes:
                 # The first list is reported whatever became of the review (R3-H1);
                 # a row the report declines (an unfinished takeover) stays where
                 # it is - the adoption's sweeps own it, never this list.
-                adopt.report_late_not_continued(
-                    self._hass,
-                    self._entry,
-                    registered.entity_id,
-                    NOT_CONTINUED_NO_PLAN_ROW,
-                    first_list=judged_first,
-                )
+                hooks.report_unbacked_mood_row(self._hass, self._entry, registered.entity_id, first_list=judged_first)
             return
         for registered in unbacked:
             registry.async_remove(registered.entity_id)
@@ -476,7 +469,7 @@ def async_remove_retired_mood_scenes(hass: HomeAssistant, entry: LoxoneConfigEnt
     excluded row or a read-only control, which the shared rule leaves alone
     because "a takeover may have moved such an entry here before its review"
     (``foundation.md`` §1.3, K-17). While that review is open
-    (:func:`.stale.takeover_review_open`) nothing here is judged either, so
+    (:func:`.stale.cleanup_held`) nothing here is judged either, so
     adopted rows wait for it — the order is adopt → review → cleanup. A row is
     judged only when its unique id has the mood-scene shape
     ``<uuidAction>-<token>`` of a lighting controller in the structure whose
@@ -484,7 +477,7 @@ def async_remove_retired_mood_scenes(hass: HomeAssistant, entry: LoxoneConfigEnt
     the first-list sweep, ids of any other control type never match the shape,
     and entities of other entries or domains are never touched.
     """
-    if stale.takeover_review_open(hass, entry):
+    if stale.cleanup_held(hass, entry):
         return  # K-17: adopted rows wait for the review, exactly as the shared rule (§1.3)
     options = entry.options
     structure = entry.runtime_data.structure

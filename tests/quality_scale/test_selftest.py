@@ -119,6 +119,68 @@ def test_flow_steps_detects_missing_steps_and_unpaired_unique_id() -> None:
     assert checks.check_flow_steps(_tree(config_flow=_FLOW_HEAD)) == []
 
 
+_OVERLAY_FLOW = """
+class LoxoneConfigFlow(TakeoverFlowMixin, CoreLoxoneConfigFlow, domain=DOMAIN):
+    async def async_step_user(self, user_input=None):
+        return await super().async_step_user(user_input)
+"""
+
+
+def test_flow_steps_read_the_core_copy_when_the_overlay_replaces_the_flow() -> None:
+    """WP-P.20: the custom build ships the core flow as ``_core/config_flow.py``; the rule reads that one.
+
+    The overlay ``config_flow.py`` defines only what the takeover adds, so
+    reading it would report every core step missing; a core copy that lacks
+    a step must still be reported.
+    """
+    core = parse_sources({"config_flow.py": _OVERLAY_FLOW, "_core/config_flow.py": _FLOW_HEAD})
+    assert checks.check_flow_steps(core) == []
+    missing_dhcp = _FLOW_HEAD.replace("async_step_dhcp", "async_step_zeroconf")
+    broken = parse_sources({"config_flow.py": _OVERLAY_FLOW, "_core/config_flow.py": missing_dhcp})
+    assert any("async_step_dhcp" in p for p in checks.check_flow_steps(broken))
+
+
+_OVERLAY_INIT = """
+from ._core import async_setup_entry as _core_async_setup_entry
+from ._core import async_unload_entry as _core_async_unload_entry
+
+async def async_setup_entry(hass, entry):
+    await adopt(hass, entry)
+    await _core_async_setup_entry(hass, entry, after_platforms=step)
+
+async def async_unload_entry(hass, entry):
+    await _core_async_unload_entry(hass, entry)
+    note(hass, entry)
+"""
+
+_CORE_INIT = """
+async def async_setup_entry(hass, entry):
+    entry.runtime_data = 1
+    raise ConfigEntryNotReady
+
+async def async_unload_entry(hass, entry):
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+"""
+
+
+def test_entry_hooks_read_the_core_copy_when_the_overlay_wraps_init() -> None:
+    """WP-P.20 fix round: the overlay ``__init__.py`` wraps ``_core/__init__.py``; the entry rules read the core one.
+
+    The overlay hooks neither assign ``runtime_data`` nor raise nor unload the
+    platforms themselves, so reading them reports all three rules broken; a
+    core copy that breaks a rule must still be reported.
+    """
+    tree = parse_sources({"__init__.py": _OVERLAY_INIT, "_core/__init__.py": _CORE_INIT})
+    platforms = frozenset({"light"})
+    assert checks.check_runtime_data_assigned(tree, platforms) == []
+    assert checks.check_test_before_setup_raises(tree, platforms) == []
+    assert checks.check_config_entry_unloading(tree, platforms) == []
+    broken = parse_sources(
+        {"__init__.py": _OVERLAY_INIT, "_core/__init__.py": _CORE_INIT.replace("entry.runtime_data = 1", "pass")}
+    )
+    assert checks.check_runtime_data_assigned(broken, platforms) != []
+
+
 def test_flow_fields_detect_missing_data_description() -> None:
     steps = {"config": {"user": ["host", "password"]}}
     en = {

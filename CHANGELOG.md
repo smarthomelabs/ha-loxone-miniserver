@@ -46,6 +46,27 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   byte for byte the same. Running `scripts/build_strings.py` now always
   regenerates that tree and `--check` verifies it too, so shipped translations
   cannot drift silently (WP-P.19b).
+- The takeover, the `loxone.*` shims and the legacy state attributes moved to
+  `custom/overlay/compat/`, the config and options flows' takeover parts to
+  overlay `config_flow.py`/`options_flow.py` that subclass the core-bound flows,
+  and the takeover and compat texts out of the core-bound `strings.json` into
+  `custom/strings/` (WP-P.20a, core plan §1.3). The flows, the translations
+  and every stored key are the same. Two things changed: the takeover's
+  loggers are now named after their new modules
+  (`custom_components.loxone_miniserver.compat.takeover.<module>` instead of
+  `….takeover.<module>`), so a `logger:` filter that names an old takeover
+  logger no longer matches - a filter on
+  `custom_components.loxone_miniserver` still covers them all; and the event
+  bridge of a taken-over entry is tracked per entry instead of on the entry's
+  runtime object (no visible effect).
+- A taken-over entry moves its legacy devices and entities at the start of
+  its setup, before the Miniserver is contacted (WP-P.20a, core plan §1.4):
+  a Miniserver that is unreachable at that boot, or a different Miniserver
+  answering at the stored address, no longer leaves the records under the
+  old `loxone` entry until a later setup gets through. Entity ids, unique ids,
+  history and statistics are kept as before; the review card appears with
+  the move, and the "not continued" part of it follows once a setup has
+  checked the Miniserver's identity and forwarded the platforms.
 - The `lock`, `valve` and `image` platforms are gone: they forwarded a Home
   Assistant component and built no entities, so controls of those kinds simply
   follow the unsupported-control rules, as the docs already said (audit M9).

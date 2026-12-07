@@ -19,15 +19,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.takeover import TAKEOVER_DATA_KEY, TAKEOVER_KEY_PHASE, TAKEOVER_PHASE_FINISHED
-from custom_components.loxone_miniserver.takeover.issues import (
+from custom_components.loxone_miniserver.compat.takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_PHASE_FINISHED,
+)
+from custom_components.loxone_miniserver.compat.takeover.issues import (
     ISSUE_KEY_FINISH,
     ISSUE_KEY_ROLLBACK,
     issue_id,
 )
-from custom_components.loxone_miniserver.takeover.legacy import LEGACY_DOMAIN
-from custom_components.loxone_miniserver.takeover.store import async_load_snapshot
+from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.store import async_load_snapshot
+from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er

@@ -1,0 +1,24 @@
+{
+  "options": {
+    "abort": {
+      "not_taken_over": "Opties voor terugwaartse compatibiliteit bestaan alleen voor een configuratie die van de oude Loxone-integratie is overgenomen."
+    },
+    "step": {
+      "compat": {
+        "data": {
+          "legacy_compat": "De oude Loxone-acties en -events behouden"
+        },
+        "data_description": {
+          "legacy_compat": "Behoud de interface van de oude Loxone-integratie voor deze Miniserver: de loxone.*-acties antwoorden als doorgevende aliassen, loxone_event en loxone_nfc_auth worden verzonden, en loxone_send / loxone_send_secured-events worden gehonoreerd. Zet dit uit zodra je automatiseringen de nieuwe entiteiten en acties gebruiken - alles wat met compatibiliteit te maken heeft verdwijnt ermee."
+        },
+        "description": "Houd de interface van de oude Loxone-integratie in stand voor automatiseringen die dit item heeft overgenomen: de oude loxone.*-acties, de loxone_event- en loxone_nfc_auth-events en de inkomende opdrachten loxone_send / loxone_send_secured. Events dragen nooit NFC-codes, tags of andere aanmeldtoestanden. Deze schakelaar bestaat om tijd te winnen: één Home Assistant-minorversie na de overname vraagt een melding onder Reparaties je om je automatiseringen te hernoemen; de integratie zet hem nooit zelf uit.",
+        "title": "Terugwaartse compatibiliteit"
+      },
+      "init": {
+        "menu_options": {
+          "compat": "Terugwaartse compatibiliteit"
+        }
+      }
+    }
+  }
+}

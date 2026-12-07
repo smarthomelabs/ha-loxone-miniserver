@@ -1,0 +1,7 @@
+{
+  "exceptions": {
+    "rollback_finishing": {
+      "message": "A rollback that a restart interrupted is being completed: this entry is removed now, and the old Loxone entry keeps serving your Miniserver."
+    }
+  }
+}

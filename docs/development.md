@@ -72,7 +72,7 @@ Since WP-P.19 (core plan §1.1) the integration has three trees:
 | Path | What | Edited by hand |
 |---|---|---|
 | `integration/loxone_miniserver/` | core-bound: exactly the files a Home Assistant core PR contains, relative imports only | yes |
-| `custom/overlay/` | custom-only: `takeover/` (with the `loxone.*` shims and legacy attributes), `translations/`, `brand/`, the custom manifest keys, later the replacement files | yes |
+| `custom/overlay/` | custom-only: `compat/` (`compat/takeover/` with the `loxone.*` shims, `compat/legacy_attributes.py`), the replacement files (`config_flow.py`, `options_flow.py`; P.20 continues), `strings.json` (generated: the custom-only texts), `translations/`, `brand/`, the custom manifest keys | yes |
 | `custom_components/loxone_miniserver/` | the HACS build = core tree + overlay, committed because HACS installs from the repository | **never** |
 
 `scripts/build_custom.py` writes the third from the first two; run it after every
@@ -87,15 +87,21 @@ Rules: a file in only one tree is copied as is. `custom/overlay/manifest.json` h
 only the custom keys (`version`, `issue_tracker`, the GitHub `documentation`); they
 are merged over the core manifest in hassfest's order. An overlay `.py` with the
 same path as a core `.py` replaces it, and the core module is copied to
-`_core/<path>` with one more leading dot on its relative imports, so the overlay
-version can import and wrap it (`from ._core.entity import LoxoneEntity`). Any
-other collision stops the build.
+`_core/<path>` with one more leading dot on its relative imports (and a ruff
+`TID252` exemption as its first line), so the overlay version can import and
+wrap it (`from ._core.config_flow import LoxoneConfigFlow`). A core module that
+imports a name from a replaced module gets the overlay version in the custom
+build, so the overlay re-exports what such imports take; a test that patches a
+global the core code reads patches `_core.<module>`. `custom/overlay/strings.json`
+(the custom-only texts) is deep-merged onto the core `strings.json`; a key both
+define stops the build, as does any other collision.
 
 Two tests hold the layout: `tests/test_custom_build.py` fails when the committed
 `custom_components/` differs from its sources, and `tests/test_core_boundary.py`
-fails when a core-bound file imports the overlay (`takeover`, later `compat`) or
-imports itself absolutely. The coupling that exists today is an allow-list in
-that test; P.20 moves each line into an overlay replacement file and deletes it.
+fails when a core-bound file imports the overlay (`compat`) or imports itself
+absolutely. The coupling that exists today is an allow-list in that test; P.20
+moves each line into an overlay replacement file and deletes it (WP-P.20a took
+the flows' lines; `docs/rework/reports/WP-P.20.md` lists what is left).
 
 Tests, coverage (`--cov=custom_components/loxone_miniserver`), mypy, the
 `gen_*` scripts, the release zip, hassfest and the HACS action all keep reading
@@ -388,7 +394,9 @@ Never hand-edit `strings.json`, `icons.json` (in `integration/loxone_miniserver/
 or `translations/*.json` (in `custom/overlay/`), and nothing under
 `custom_components/`. Edit your own fragment
 `strings/<lang>/<area>.json` or `icons/<area>.json` (languages: en, de, nl,
-cs; areas listed in `scripts/build_strings.py`), then run
+cs; areas listed in `scripts/build_strings.py`) — or, for a text only the
+custom build has (the takeover, the compat step), `custom/strings/<lang>/<area>.json`,
+which never reaches the core-bound `strings.json` — then run
 `uv run python scripts/build_strings.py`. The generator refuses a key path
 defined in two fragments. `strings.json` and `translations/en.json` are the
 same English merge (a CI job asserts they match). de/nl/cs may lag behind

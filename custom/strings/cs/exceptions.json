@@ -1,0 +1,7 @@
+{
+  "exceptions": {
+    "rollback_finishing": {
+      "message": "Návrat přerušený restartem se dokončuje: tato položka se nyní odstraní a stará položka Loxone obsluhuje váš Miniserver dál."
+    }
+  }
+}

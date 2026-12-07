@@ -36,11 +36,6 @@ The visualisation password of ``send_secured_command`` rides only the
 library's ``secured_command`` (CG-F12-2): it enters no log line, no
 ``repr`` and no error text; a refused code surfaces as the caller's
 ``secured_command_invalid_code`` error (``services-and-events.md`` §1).
-
-``LEGACY_SERVICE_MAP`` at the bottom is C.6's registration table — the new
-action each legacy ``loxone`` service maps to with its field renames,
-including the three rows the new domain does **not** ship as actions
-(``reload``, ``sync_areas``, ``refresh_token``).
 """
 
 from __future__ import annotations
@@ -80,7 +75,6 @@ from .cover import LoxoneJalousieCover, has_sun_automation, has_tilt
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
-    from collections.abc import Mapping as _Mapping
 
     from aioloxone.structure import Control
     from homeassistant.helpers.entity import Entity
@@ -678,44 +672,3 @@ def async_setup_services(hass: HomeAssistant) -> None:
             func=_jalousie_action(service, f"async_{service}", supported),
             schema={},
         )
-
-
-# ------------------------------------------------------------- C.6's alias table
-
-
-#: What each legacy ``loxone`` service becomes (C.6 builds its alias
-#: registrations from this table and puts no logic of its own in it; the field
-#: aliases themselves live on the new actions, Goal 5). Each row is
-#: ``(target domain, target service, field renames)``:
-#:
-#: * ``target domain`` ``None`` — a **no-op alias** that returns success:
-#:   ``loxone.refresh_token`` (C.6's no-op target, owner decision O5 default:
-#:   the new session's supervisor refreshes its own token, there is nothing
-#:   left to call).
-#: * ``target service`` ``None`` (``sync_areas``) — not a service: the alias
-#:   runs the ``foundation.md`` §1.4 area pass once
-#:   (``.devices.async_setup_control_devices``), honouring the call's own
-#:   ``create_areas`` for that run; the alias owns no logic beyond invoking it
-#:   and reports what it applied (``services-and-events.md`` §1).
-#: * ``reload`` — Home Assistant's own entry reload; while ``legacy_compat``
-#:   is on, the id names the **legacy** entry (C.6 resolves it, K-14; absent
-#:   means every entry of the domain). The new domain ships no action of
-#:   either name (K-23).
-#:
-#: The three cover entity services keep name and target; their field set is
-#: the entity target itself. There is no ``play_favorite`` row: favourites
-#: play through ``media_player.play_media`` (``media_player.md`` §5).
-LEGACY_SERVICE_MAP: Final[_Mapping[str, tuple[str | None, str | None, _Mapping[str, str]]]] = {
-    # The rename column is the one _LEGACY_FIELD_RENAMES table (owner decision,
-    # review M2/Q1): the legacy ``device`` field held an entity id, so both the
-    # repair and the forwarded call say ``entity_id`` — two tables stating the
-    # same rename drifted apart (this row said device_id), so there is one now.
-    "event_websocket_command": (DOMAIN, "send_command", _LEGACY_FIELD_RENAMES),
-    "event_secured_websocket_command": (DOMAIN, "send_secured_command", _LEGACY_FIELD_RENAMES),
-    "enable_sun_automation": (DOMAIN, "enable_sun_automation", {}),
-    "disable_sun_automation": (DOMAIN, "disable_sun_automation", {}),
-    "quick_shade": (DOMAIN, "quick_shade", {}),
-    "reload": ("homeassistant", "reload_config_entry", {"entry_id": "entry_id"}),
-    "sync_areas": (DOMAIN, None, {"create_areas": "create_areas"}),
-    "refresh_token": (None, None, {}),
-}

@@ -3,9 +3,10 @@
 Home Assistant's repairs integration loads this module as the ``repairs``
 platform of the domain and calls :func:`async_create_fix_flow` for a fixable
 issue; the flow is chosen from :data:`FIX_FLOWS`, a registry keyed by
-**issue-id prefix** so a package whose issues arrive later — the takeover's
-``takeover/repairs.py`` (WP-C.4) — registers its own prefix with
-:func:`register_fix_flow` instead of editing this dispatch (prompts README §2).
+**issue-id prefix** so a module whose issues arrive later — ``replaced.py``,
+or a fix flow the custom build adds (WP-C.4, WP-P.20) — registers its own
+prefix with :func:`register_fix_flow` instead of editing this dispatch
+(prompts README §2).
 
 The one fix flow B.29 ships is ``weak_password``: the flag says the token was
 issued for a password the Miniserver deemed unsecure, and the owner's move is
@@ -54,8 +55,8 @@ FIX_FLOWS: dict[str, Callable[[HomeAssistant, str, IssueData], RepairsFlow]] = {
 def register_fix_flow(prefix: str, factory: Callable[[HomeAssistant, str, IssueData], RepairsFlow]) -> None:
     """Register the factory that builds the fix flow for issue ids starting with ``prefix``.
 
-    Used by ``takeover/repairs.py`` (WP-C.4) for its takeover keys; the B.29
-    key is registered here at import. Re-registering a prefix replaces its
+    Used by ``replaced.py`` and by the fix flows the custom build adds; the
+    B.29 key is registered here at import. Re-registering a prefix replaces its
     factory — one registry, last writer decides, so a test can install and
     remove its own prefix.
     """
@@ -139,12 +140,12 @@ async def async_create_fix_flow(
     """Build the fix flow registered for the issue's prefix (the repairs platform entry point)."""
     prefix = _match_prefix(issue_id)
     if prefix is None:
-        # Make sure the takeover's own fix flows (``takeover_finish_…`` and
-        # ``takeover_rollback_…``, WP-C.4) are registered: a repair can be
-        # opened on a fresh Home Assistant before this integration's setup
-        # has imported them. The import registers into ``FIX_FLOWS``.
+        # Make sure the replaced-Miniserver fix flow is registered: a repair
+        # can be opened on a fresh Home Assistant before this integration's
+        # setup has imported it. The import registers into ``FIX_FLOWS``. (A
+        # build that adds fix flows of its own registers them when the
+        # package is imported, which happens before this platform loads.)
         from . import replaced as _replaced  # noqa: F401, PLC0415 - side effect: prefix registration
-        from .takeover import repairs as _takeover_repairs  # noqa: F401, PLC0415 - side effect: prefix registration
 
         prefix = _match_prefix(issue_id)
     if prefix is None:

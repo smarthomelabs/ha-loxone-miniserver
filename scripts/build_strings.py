@@ -4,23 +4,29 @@
 Parallel platform work packages must never edit the same generated JSON
 (prompts README §2). They edit their own fragment instead:
 
-    strings/<lang>/<area>.json   ->  custom/overlay/translations/<lang>.json
-        merged (deep, sorted)     and integration/loxone_miniserver/strings.json
-    icons/<area>.json             integration/loxone_miniserver/icons.json
+    strings/<lang>/<area>.json         ->  integration/loxone_miniserver/strings.json (en)
+    custom/strings/<lang>/<area>.json  ->  custom/overlay/strings.json (en)
+        both, merged (deep, sorted)    ->  custom/overlay/translations/<lang>.json
+    icons/<area>.json                      integration/loxone_miniserver/icons.json
 
 ``strings.json`` and ``icons.json`` are core-bound; the four translation files
 are custom-only (core gets its languages from Lokalise), so they sit in the
-custom overlay (WP-P.19). A build always regenerates ``custom_components/``
+custom overlay (WP-P.19). Since WP-P.20 the core-bound ``strings.json`` holds
+only core keys: the takeover's and the compat step's texts are fragments under
+``custom/strings/`` and land in the overlay's ``strings.json`` (a key patch that
+``scripts/build_custom.py`` deep-merges onto the core one) and in the
+translations, so the custom build ships every key as before. A build always regenerates ``custom_components/``
 with ``scripts/build_custom.py`` (and ``--check`` checks it), so the shipped
 tree follows at once even after a run whose second stage failed (WP-P.19b, M-4).
 
-``strings.json`` is the English merge (HA's source of truth); the CI
-``translations`` job requires ``translations/en.json`` to equal it, so this
-script writes both. A language may lack keys; Home Assistant falls back to
-English (WP-B.30 completes de/nl/cs).
+The custom build's ``strings.json`` is the English merge of both fragment
+trees (HA's source of truth); the CI ``translations`` job requires
+``translations/en.json`` to equal it, so this script writes both halves. A
+language may lack keys; Home Assistant falls back to English (WP-B.30
+completes de/nl/cs).
 
-Fails when one key path is defined in two fragments: an accidental shadow is
-worse than a merge conflict. ``--check`` regenerates in memory and exits 1
+Fails when one key path is defined in two fragments, core or custom: an
+accidental shadow is worse than a merge conflict. ``--check`` regenerates in memory and exits 1
 when any generated file on disk differs (``tests/test_bootstrap.py`` runs it
 that way, which is what keeps the shipped files from drifting).
 
@@ -37,6 +43,7 @@ the plain build it triggers enforces nothing (L3).
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import subprocess
 import sys
@@ -46,6 +53,8 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CORE = Path("integration") / "loxone_miniserver"
 OVERLAY = Path("custom") / "overlay"
+#: The custom-only fragments (WP-P.20): takeover and compat texts, never in core.
+CUSTOM_STRINGS = Path("custom") / "strings"
 
 LANGUAGES = ("en", "de", "nl", "cs")
 AREAS = (
@@ -104,10 +113,15 @@ def _merge_into(
 
 
 def merge_fragments(fragments: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
-    """Merge ``(name, tree)`` fragments in order; a duplicate leaf key raises."""
+    """Merge ``(name, tree)`` fragments in order; a duplicate leaf key raises.
+
+    The fragments are copied first: the core and the custom-only halves are
+    merged once alone and once together (WP-P.20), and a merge that adopted a
+    fragment's subtree would otherwise mutate it for the next one.
+    """
     merged: dict[str, Any] = {}
     for name, tree in fragments:
-        _merge_into(merged, tree, source_name=name)
+        _merge_into(merged, copy.deepcopy(tree), source_name=name)
     return merged
 
 
@@ -126,15 +140,30 @@ def render(tree: dict[str, Any]) -> str:
     return json.dumps(tree, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+def _language_fragments(root: Path, lang: str) -> tuple[list[tuple[str, dict[str, Any]]], ...]:
+    """The core and the custom-only fragments of one language, each named by its tree."""
+    core = [(f"strings/{lang}/{name}", tree) for name, tree in _load_fragments(root / "strings" / lang)]
+    custom = [(f"{CUSTOM_STRINGS}/{lang}/{name}", tree) for name, tree in _load_fragments(root / CUSTOM_STRINGS / lang)]
+    return core, custom
+
+
+def merged_language(root: Path, lang: str) -> dict[str, Any]:
+    """Everything the custom build ships for *lang*: core and custom-only fragments in one tree."""
+    core, custom = _language_fragments(root, lang)
+    return merge_fragments([*core, *custom])
+
+
 def build_targets(root: Path) -> dict[Path, str]:
     """Return every generated file path and its expected content, given a repo root."""
     core, overlay = root / CORE, root / OVERLAY
-    strings_dir, icons_dir = root / "strings", root / "icons"
+    icons_dir = root / "icons"
     targets: dict[Path, str] = {}
     for lang in LANGUAGES:
-        merged = merge_fragments(_load_fragments(strings_dir / lang))
+        core_fragments, custom_fragments = _language_fragments(root, lang)
+        merged = merge_fragments([*core_fragments, *custom_fragments])
         if lang == "en":
-            targets[core / "strings.json"] = render(merged)
+            targets[core / "strings.json"] = render(merge_fragments(core_fragments))
+            targets[overlay / "strings.json"] = render(merge_fragments(custom_fragments))
         targets[overlay / "translations" / f"{lang}.json"] = render(merged)
     targets[core / "icons.json"] = render(merge_fragments(_load_fragments(icons_dir)))
     return targets
@@ -174,13 +203,12 @@ def _leaf_paths(tree: dict[str, Any], path: tuple[str, ...] = ()) -> set[str]:
 
 def incomplete_languages(root: Path) -> dict[str, list[str]]:
     """Key paths of the English merge that a non-English language lacks (WP-B.30)."""
-    strings_dir = root / "strings"
-    english = _leaf_paths(merge_fragments(_load_fragments(strings_dir / "en")))
+    english = _leaf_paths(merged_language(root, "en"))
     missing: dict[str, list[str]] = {}
     for lang in LANGUAGES:
         if lang == "en":
             continue
-        language_keys = _leaf_paths(merge_fragments(_load_fragments(strings_dir / lang)))
+        language_keys = _leaf_paths(merged_language(root, lang))
         if gaps := sorted(english - language_keys):
             missing[lang] = gaps
     return missing
@@ -193,13 +221,12 @@ def orphan_languages(root: Path) -> dict[str, list[str]]:
     that language's file forever and is read by nothing: dead weight that
     no run reports while completeness only looks one way.
     """
-    strings_dir = root / "strings"
-    english = _leaf_paths(merge_fragments(_load_fragments(strings_dir / "en")))
+    english = _leaf_paths(merged_language(root, "en"))
     orphans: dict[str, list[str]] = {}
     for lang in LANGUAGES:
         if lang == "en":
             continue
-        language_keys = _leaf_paths(merge_fragments(_load_fragments(strings_dir / lang)))
+        language_keys = _leaf_paths(merged_language(root, lang))
         if extras := sorted(language_keys - english):
             orphans[lang] = extras
     return orphans
