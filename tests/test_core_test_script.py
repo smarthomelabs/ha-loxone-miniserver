@@ -25,8 +25,12 @@ REPO_PIN = re.search(r'"pytest-homeassistant==([^"]+)"', (REPO_ROOT / "pyproject
 
 FAKE_UV = """#!/usr/bin/env bash
 echo "$*" >> "$FAKE_UV_LOG"
+if [[ "$1" == "venv" && -n "${FAKE_UV_FAIL_VENV:-}" ]]; then
+    echo "error: no interpreter for 3.14" >&2
+    exit 1
+fi
 if [[ "$1 $2" == "pip install" && -n "${FAKE_UV_FAIL:-}" ]]; then
-    echo "Because pylint==4.1.3 needs to be downloaded from a registry" >&2
+    echo "${FAKE_UV_MESSAGE:-Because pylint==4.1.3 needs to be downloaded from a registry}" >&2
     exit 1
 fi
 exit 0
@@ -68,7 +72,9 @@ def _venv(core: Path) -> None:
     (bin_dir / "python").symlink_to(sys.executable)
 
 
-def _run(tmp_path: Path, *args: str, fail_uv: bool = False) -> subprocess.CompletedProcess[str]:
+def _run(
+    tmp_path: Path, *args: str, fail_uv: bool = False, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir(exist_ok=True)
     uv = fake_bin / "uv"
@@ -78,6 +84,7 @@ def _run(tmp_path: Path, *args: str, fail_uv: bool = False) -> subprocess.Comple
     env.pop("FAKE_UV_FAIL", None)
     if fail_uv:
         env["FAKE_UV_FAIL"] = "1"
+    env.update(extra_env or {})
     return subprocess.run([BASH, str(SCRIPT), *args], capture_output=True, text=True, env=env, check=False)
 
 
@@ -197,3 +204,54 @@ def test_pytest_step_without_exported_tests_exits_4(tmp_path: Path) -> None:
     result = _run(tmp_path, "--core", str(core), "pytest")
     assert result.returncode == 4
     assert f"no core tests at tests/components/{DOMAIN}" in result.stderr
+
+
+# --- P.21b: setup failures exit with the right code class (review item 7) ----------------------------------
+
+
+def test_invalid_manifest_is_a_setup_error_before_any_install(tmp_path: Path) -> None:
+    """A manifest that does not parse exits 2 and never reaches uv pip install."""
+    core = _core(tmp_path)
+    (core / "homeassistant" / "components" / DOMAIN / "manifest.json").write_text("{not json", encoding="utf-8")
+    result = _run(tmp_path, "--core", str(core), "venv")
+    assert result.returncode == 2, result.stderr
+    assert "cannot read the requirements" in result.stderr
+    calls = _uv_calls(tmp_path) if (tmp_path / "uv.log").exists() else []
+    assert not [call for call in calls if call.startswith("pip install")]
+
+
+@pytest.mark.parametrize("option", ["--core", "--venv", "--aioloxone"])
+def test_option_without_operand_is_a_usage_error(tmp_path: Path, option: str) -> None:
+    """A trailing option that needs a value exits 2 with a usage message, not 1 from set -u."""
+    result = _run(tmp_path, "venv", option)
+    assert result.returncode == 2
+    assert f"{option} needs a value" in result.stderr
+
+
+def test_online_install_failure_is_a_setup_error_not_a_cache_miss(tmp_path: Path) -> None:
+    """Exit 3 means 'not available offline'; an online failure is a setup error (2) and says so."""
+    result = _run(tmp_path, "--core", str(_core(tmp_path)), "--online", "venv", fail_uv=True)
+    assert result.returncode == 2
+    assert "uv cache" not in result.stderr
+    assert "the venv cannot be built" in result.stderr
+
+
+def test_offline_failure_without_a_download_is_a_setup_error(tmp_path: Path) -> None:
+    """Offline, only uv's 'needs to be downloaded' is a cache miss; a resolver conflict is exit 2."""
+    result = _run(
+        tmp_path,
+        "--core",
+        str(_core(tmp_path)),
+        "venv",
+        fail_uv=True,
+        extra_env={"FAKE_UV_MESSAGE": "Because foo==1 depends on bar<1 and bar==2 is required, no solution"},
+    )
+    assert result.returncode == 2
+    assert "uv cache" not in result.stderr
+
+
+def test_venv_creation_failure_is_a_setup_error(tmp_path: Path) -> None:
+    """uv venv failing is a setup error (2), not set -e's raw status."""
+    result = _run(tmp_path, "--core", str(_core(tmp_path)), "venv", extra_env={"FAKE_UV_FAIL_VENV": "1"})
+    assert result.returncode == 2
+    assert "cannot create the venv" in result.stderr

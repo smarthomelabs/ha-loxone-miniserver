@@ -14,11 +14,22 @@ What it writes under ``<dest>/homeassistant/components/loxone_miniserver/``:
   ``quality_scale`` set to the row's tier, and keys the map schedules for a
   later PR (``dhcp`` from PR 2) left out;
 * ``strings.json`` reduced to the keys the exported files use (plan 2.4), and a
-  check that every ``translation_key`` in those files resolves in it;
+  check that every translation key those files use resolves in it: literals,
+  module constants, ``Literal`` type aliases on a helper's parameter, the
+  literal arguments at every call site of such a helper, local variables, and
+  for keys the code computes (an f-string over an enum, an attribute) the key
+  set the map declares under ``computed_translation_keys``; a key the exporter
+  cannot resolve is an error, not a note;
 * ``icons.json`` reduced to the entity keys and actions that survive;
 * ``quality_scale.yaml`` for that PR (plan 2.7): a rule is ``done`` or
   ``exempt`` only when a row up to ``n`` claims it, every other rule ``todo``,
-  and ``brands`` stays ``todo`` until the map says the brands PR merged;
+  and ``brands`` stays ``todo`` until the map says the brands PR merged. A
+  ``done`` claim is written ``done`` only when the code and tests it names are
+  in the export (a test rule needs exported tests); an action exemption only
+  while the export registers no action. Otherwise the rule is written ``todo``
+  with a warning, and an export whose tier has unmet rules says it is not ready;
+* when ``strict-typing`` is ``done``, the domain's line in core's
+  ``.strict-typing`` (removed again for an export without it);
 * never ``brand/`` or ``translations/`` (custom build only).
 
 And under ``<dest>/tests/components/loxone_miniserver/`` the row's tests from
@@ -27,9 +38,11 @@ the checkout holds exactly the subset.
 
 It fails loudly (exit 1, nothing written) when an exported file imports
 custom-only code (``compat``, ``takeover``, ``legacy_compat``, any module only
-``custom/overlay/`` has, or this integration by an absolute name), when a row
+``custom/overlay/`` has, or this integration by an absolute name), when an
+exported test does (tests may import ``homeassistant.components.<domain>``, never
+``custom_components`` or the custom test plugin), when a row
 file imports a module of a later row (``--with-closure`` adds those instead and
-lists them), when a ``translation_key`` does not resolve, or when a claimed
+lists them), when a translation key does not resolve, or when a claimed
 ``done`` rule is not ``done`` in the repository's own ``quality_scale.yaml``.
 
 Usage::
@@ -92,8 +105,30 @@ IMPLIED_KEYS = {
 }
 #: Data files a module cannot work without; a closure that adds the module adds them.
 COMPANIONS = {"services.py": SERVICES_YAML}
-#: Rules that a PR without core tests cannot honestly claim.
-TEST_RULES = frozenset({"config-flow-test-coverage", "test-coverage"})
+#: Rules that a PR without core tests cannot honestly claim, and the test they need by default.
+TEST_RULES: dict[str, str | None] = {"config-flow-test-coverage": "test_config_flow.py", "test-coverage": None}
+#: Rules whose ``exempt`` ("adds no actions") holds only while the export registers no action.
+ACTION_RULES = frozenset({"action-setup", "action-exceptions", "docs-actions"})
+#: Rules no core test proves (documentation, metadata, typing, constants); every other
+#: ``done`` claim in the map names its tests (pinned by the map test).
+NO_TEST_RULES = frozenset(
+    {
+        "appropriate-polling",
+        "async-dependency",
+        "brands",
+        "common-modules",
+        "dependency-transparency",
+        "icon-translations",
+        "inject-websession",
+        "integration-owner",
+        "parallel-updates",
+        "strict-typing",
+        "test-coverage",
+    }
+)
+STRICT_TYPING_FILE = ".strict-typing"
+#: Imports a core test must never make (custom build or the discontinued custom test plugin).
+CUSTOM_TEST_MODULES = ("custom_components", "pytest_homeassistant_custom_component")
 QUALITY_STATUSES = frozenset({"done", "todo", "exempt"})
 TIERS = ("bronze", "silver", "gold", "platinum")
 _PLACEHOLDER = re.compile(r"\[%key:component::(?P<domain>[a-z0-9_]+)::(?P<path>[^%]+)%\]")
@@ -114,6 +149,26 @@ class ExportError(Exception):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Claim:
+    """One quality-scale claim of a row: status, optional comment, and the evidence it rests on."""
+
+    status: str
+    comment: str | None = None
+    files: tuple[str, ...] = ()
+    tests: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ComputedKeys:
+    """Keys a computed ``translation_key`` expression can take (``computed_translation_keys``)."""
+
+    module: str
+    expression: str
+    section: str
+    keys: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PrRow:
     """One row of plan section 3 as the exporter needs it."""
 
@@ -122,7 +177,7 @@ class PrRow:
     tier: str | None
     files: tuple[str, ...]
     tests: tuple[str, ...]
-    quality_scale: dict[str, tuple[str, str | None]]
+    quality_scale: dict[str, Claim]
     merged: bool
 
 
@@ -138,6 +193,8 @@ class ExportMap:
     manifest_drop: tuple[str, ...]
     loggers: tuple[str, ...]
     prs: dict[int, PrRow]
+    computed_keys: tuple[ComputedKeys, ...] = ()
+    entity_platforms: dict[str, str] = field(default_factory=dict)
 
     def rows(self, pr: int) -> list[PrRow]:
         """The rows an export for ``pr`` covers, in order."""
@@ -158,26 +215,52 @@ class ExportMap:
         tiers = [row.tier for row in self.rows(pr) if row.tier]
         return tiers[-1] if tiers else None
 
-    def claims(self, pr: int) -> dict[str, tuple[str, str | None]]:
+    def claims(self, pr: int) -> dict[str, Claim]:
         """Quality-scale claims of rows ``1..pr``; a later row overrides an earlier one."""
-        merged: dict[str, tuple[str, str | None]] = {}
+        merged: dict[str, Claim] = {}
         for row in self.rows(pr):
             merged.update(row.quality_scale)
         return merged
 
 
-def _claim(rule: str, value: Any, where: str) -> tuple[str, str | None]:
+def _claim(rule: str, value: Any, where: str) -> Claim:
     if isinstance(value, str):
-        status, comment = value, None
-    elif isinstance(value, dict) and set(value) <= {"status", "comment"} and "status" in value:
-        status, comment = value["status"], value.get("comment")
-    else:
-        raise ExportError([f"{where}: quality_scale.{rule} must be a status or {{status, comment}}"])
-    if status not in QUALITY_STATUSES:
-        raise ExportError([f"{where}: quality_scale.{rule} has unknown status {status!r}"])
-    if status == "exempt" and not comment and not isinstance(value, str):
+        return _checked(Claim(status=value), rule, where, bare=True)
+    if isinstance(value, dict) and set(value) <= {"status", "comment", "files", "tests"} and "status" in value:
+        claim = Claim(
+            status=value["status"],
+            comment=value.get("comment"),
+            files=tuple(value.get("files") or ()),
+            tests=tuple(value.get("tests") or ()),
+        )
+        return _checked(claim, rule, where, bare=False)
+    raise ExportError([f"{where}: quality_scale.{rule} must be a status or {{status, comment, files, tests}}"])
+
+
+def _checked(claim: Claim, rule: str, where: str, *, bare: bool) -> Claim:
+    if claim.status not in QUALITY_STATUSES:
+        raise ExportError([f"{where}: quality_scale.{rule} has unknown status {claim.status!r}"])
+    if claim.status == "exempt" and not claim.comment and not bare:
         raise ExportError([f"{where}: quality_scale.{rule} is exempt without a comment"])
-    return status, comment
+    return claim
+
+
+def _computed_keys(raw: Any, path: Path) -> tuple[ComputedKeys, ...]:
+    entries = []
+    for item in raw or ():
+        if not isinstance(item, dict) or set(item) != {"module", "expression", "section", "keys"}:
+            raise ExportError(
+                [f"{path.name}: computed_translation_keys entries need module, expression, section, keys"]
+            )
+        entries.append(
+            ComputedKeys(
+                module=item["module"],
+                expression=item["expression"],
+                section=item["section"],
+                keys=tuple(item["keys"]),
+            )
+        )
+    return tuple(entries)
 
 
 def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, each branch one map rule
@@ -231,6 +314,8 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
         manifest_drop=tuple(data.get("manifest_drop") or ("version", "issue_tracker")),
         loggers=tuple(data.get("manifest_loggers") or ("aioloxone",)),
         prs=prs,
+        computed_keys=_computed_keys(data.get("computed_translation_keys"), path),
+        entity_platforms=dict(data.get("entity_platforms") or {}),
     )
 
 
@@ -250,17 +335,6 @@ class ImportRef:
 
 
 @dataclass(slots=True)
-class TranslationRef:
-    """One ``translation_key`` in code: a literal, an f-string prefix, or unresolved."""
-
-    module: str
-    lineno: int
-    kind: str
-    value: str | None = None
-    prefix: str | None = None
-
-
-@dataclass(slots=True)
 class ModuleInfo:
     """What the exporter needs to know about one ``.py`` file."""
 
@@ -271,7 +345,7 @@ class ModuleInfo:
     used_names: set[str] = field(default_factory=set)
     constants: dict[str, str] = field(default_factory=dict)
     top_level_literals: dict[str, set[str]] = field(default_factory=dict)
-    translation_refs: list[TranslationRef] = field(default_factory=list)
+    tree: ast.Module | None = None
 
 
 def _docstring_nodes(tree: ast.Module) -> set[int]:
@@ -321,7 +395,7 @@ def _string_targets(stmt: ast.stmt) -> list[str]:
 def analyse_module(name: str, source: str) -> ModuleInfo:  # noqa: C901, PLR0912 - one AST walk, one branch per node kind
     """Parse one module: imports, string literals, constants and translation keys."""
     tree = ast.parse(source)
-    info = ModuleInfo(name=name)
+    info = ModuleInfo(name=name, tree=tree)
     docstrings = _docstring_nodes(tree)
     type_checking = _type_checking_imports(tree)
     for stmt in tree.body:
@@ -360,29 +434,7 @@ def analyse_module(name: str, source: str) -> ModuleInfo:  # noqa: C901, PLR0912
                 info.prefixes.add(first.value)
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("async_step_"):
             info.literals.add(node.name.removeprefix("async_step_"))
-        if isinstance(node, ast.Call):
-            for keyword in node.keywords:
-                if keyword.arg == "translation_key":
-                    info.translation_refs.append(_translation_ref(name, _call_kind(node), keyword.value))
-        if isinstance(node, ast.Assign | ast.AnnAssign):
-            for target_name in _string_targets(node):
-                if target_name in {"_attr_translation_key", "translation_key"} and node.value is not None:
-                    info.translation_refs.append(_translation_ref(name, "entity", node.value))
     return info
-
-
-def _translation_ref(module: str, kind: str, value: ast.expr) -> TranslationRef:
-    ref = TranslationRef(module=module, lineno=value.lineno, kind=kind)
-    if isinstance(value, ast.Constant) and isinstance(value.value, str):
-        ref.value = value.value
-    elif isinstance(value, ast.JoinedStr) and value.values:
-        first = value.values[0]
-        if isinstance(first, ast.Constant) and isinstance(first.value, str) and first.value:
-            ref.prefix = first.value
-    elif isinstance(value, ast.Name):
-        ref.value = None
-        ref.prefix = f"\0name:{value.id}"
-    return ref
 
 
 def _resolve_targets(ref: ImportRef, modules: set[str]) -> tuple[str, ...]:
@@ -415,6 +467,36 @@ def custom_only_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) 
             problems.append(f"{where}: custom-only import from .{ref.module or ''} {ref.names}")
         elif any(CUSTOM_ONLY_NAMES.search(name) for name in ref.names):
             problems.append(f"{where}: custom-only name imported from .{ref.module or ''}: {ref.names}")
+    return problems
+
+
+def test_import_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) -> list[str]:
+    """Every import of an exported test that reaches custom-only code.
+
+    A core test imports the integration as ``homeassistant.components.<domain>``
+    (that is allowed); it never imports ``custom_components``, the discontinued
+    custom test plugin, or a custom-only module or name through either spelling.
+    """
+    problems: list[str] = []
+    package = f"homeassistant.components.{domain}"
+    custom = CUSTOM_ONLY_ROOTS | overlay_only
+    for ref in info.imports:
+        where = f"test {info.name}.py:{ref.lineno}"
+        module = ref.module or ""
+        if ref.level == 0 and any(module == m or module.startswith(m + ".") for m in CUSTOM_TEST_MODULES):
+            problems.append(f"{where}: custom-only import of {module}")
+            continue
+        if ref.level == 0 and (module == package or module.startswith(package + ".")):
+            parts = module.removeprefix(package).strip(".").split(".") if module != package else []
+        elif ref.level >= 1:
+            parts = module.split(".") if module else []
+        else:
+            continue
+        roots = set(parts) | (set(ref.names) if not parts else set())
+        if roots & custom:
+            problems.append(f"{where}: custom-only import from {module or '.'} {ref.names}")
+        elif any(CUSTOM_ONLY_NAMES.search(name) for name in ref.names):
+            problems.append(f"{where}: custom-only name imported from {module or '.'}: {ref.names}")
     return problems
 
 
@@ -543,38 +625,383 @@ def resolve_placeholders(subset: dict[str, Any], full: dict[str, Any], domain: s
     return sorted(set(problems))
 
 
-def check_translation_refs(
-    infos: dict[str, ModuleInfo], subset: dict[str, Any], files: set[str]
-) -> tuple[list[str], list[str]]:
-    """Every literal ``translation_key`` resolves in the subset; returns (problems, unresolved notes)."""
-    constants: dict[str, str] = {}
-    for info in infos.values():
-        constants.update(info.constants)
-    entity = subset.get("entity", {})
-    platforms = {name for name in entity if f"{name}.py" in files}
-    problems: list[str] = []
-    notes: list[str] = []
-    for info in infos.values():
-        for ref in info.translation_refs:
-            where = f"{ref.module}.py:{ref.lineno}"
-            value, prefix = ref.value, ref.prefix
-            if prefix is not None and prefix.startswith("\0name:"):
-                value, prefix = constants.get(prefix.removeprefix("\0name:")), None
-            if value is None and prefix is None:
-                notes.append(f"{where}: {ref.kind} translation_key computed at runtime, not checked")
+@dataclass(slots=True)
+class KeyRef:
+    """One place the exported code names a translation key, and the keys it can take."""
+
+    module: str
+    lineno: int
+    section: str
+    platform: str | None
+    keys: set[str] = field(default_factory=set)
+    problems: list[str] = field(default_factory=list)
+
+
+_FUNCTION = ast.FunctionDef | ast.AsyncFunctionDef
+_MAX_DEPTH = 8
+
+
+def _literal_members(node: ast.expr | None) -> tuple[str, ...] | None:
+    """The strings of ``Literal["a", "b"]``, or ``None`` when ``node`` is no such subscript."""
+    if not isinstance(node, ast.Subscript):
+        return None
+    base = node.value
+    name = base.id if isinstance(base, ast.Name) else base.attr if isinstance(base, ast.Attribute) else ""
+    if name != "Literal":
+        return None
+    items = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+    if not all(isinstance(i, ast.Constant) and isinstance(i.value, str) for i in items):
+        return None
+    return tuple(str(i.value) for i in items if isinstance(i, ast.Constant))
+
+
+class KeyResolver:
+    """Resolve every translation key the exported modules use to the finite set of keys it can take.
+
+    The rules, in order: a key the map declares for this ``(module, expression)``;
+    a string literal; both arms of a conditional; for a name, a parameter's
+    ``Literal`` annotation (directly or through a type alias), else the arguments
+    at every call site of the enclosing function, else the values a local variable
+    is assigned, else a module constant. Anything else cannot be resolved and is
+    reported, so a key the code uses never goes unchecked.
+    """
+
+    def __init__(self, infos: dict[str, ModuleInfo], declared: tuple[ComputedKeys, ...]) -> None:
+        """Index the exported modules: parents, functions, calls, aliases, constants."""
+        self.infos = infos
+        self.trees = {name: info.tree for name, info in infos.items() if info.tree is not None}
+        self.declared = {(d.module, d.expression): d for d in declared}
+        self.used_declarations: set[tuple[str, str]] = set()
+        self.parent: dict[int, ast.AST] = {}
+        self.module_of: dict[int, str] = {}
+        self.calls: dict[str, list[tuple[str, ast.Call]]] = {}
+        self.references: dict[str, list[tuple[str, ast.Name | ast.Attribute]]] = {}
+        self.aliases: dict[str, tuple[str, ...]] = {}
+        self.constants: dict[str, str] = {}
+        for module, tree in self.trees.items():
+            for node in ast.walk(tree):
+                for child in ast.iter_child_nodes(node):
+                    self.parent[id(child)] = node
+                if isinstance(node, ast.Call):
+                    callee = _callee(node.func)
+                    if callee:
+                        self.calls.setdefault(callee, []).append((module, node))
+                elif isinstance(node, ast.Name | ast.Attribute):
+                    name = node.id if isinstance(node, ast.Name) else node.attr
+                    self.references.setdefault(name, []).append((module, node))
+            for stmt in tree.body:
+                self._index_alias(stmt)
+            self.constants.update(infos[module].constants)
+
+    def _index_alias(self, stmt: ast.stmt) -> None:
+        if isinstance(stmt, ast.TypeAlias) and isinstance(stmt.name, ast.Name):
+            members = _literal_members(stmt.value)
+            if members is not None:
+                self.aliases[stmt.name.id] = members
+        elif isinstance(stmt, ast.Assign | ast.AnnAssign) and stmt.value is not None:
+            members = _literal_members(stmt.value)
+            for target in _string_targets(stmt):
+                if members is not None:
+                    self.aliases[target] = members
+
+    def _enclosing(self, node: ast.AST) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+        current = self.parent.get(id(node))
+        while current is not None and not isinstance(current, _FUNCTION | ast.Lambda | ast.ClassDef):
+            current = self.parent.get(id(current))
+        return current if isinstance(current, _FUNCTION) else None
+
+    def refs(self, platforms: set[str], entity_platforms: dict[str, str]) -> list[KeyRef]:
+        """Every translation-key site of the exported modules, resolved."""
+        found: list[KeyRef] = []
+        for module, tree in self.trees.items():
+            platform = module if module in platforms else entity_platforms.get(f"{module}.py")
+            for node in ast.walk(tree):
+                for site_section, expr in _key_sites(node):
+                    keys, problems = self.resolve(expr, module)
+                    section, site_platform = site_section, platform
+                    declared = self.declared.get((f"{module}.py", ast.unparse(expr)))
+                    if declared is not None:
+                        section, _, site_platform = declared.section.partition(".")
+                    found.append(KeyRef(module, expr.lineno, section, site_platform or platform, keys, problems))
+        return found
+
+    def resolve(  # noqa: PLR0911 - one return per resolution rule of the class docstring
+        self, expr: ast.expr, module: str, depth: int = 0
+    ) -> tuple[set[str], list[str]]:
+        """The keys ``expr`` in ``module`` can take, and why some cannot be known."""
+        text = ast.unparse(expr)
+        if (module + ".py", text) in self.declared:
+            self.used_declarations.add((module + ".py", text))
+            return set(self.declared[module + ".py", text].keys), []
+        if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+            return {expr.value}, []
+        if isinstance(expr, ast.IfExp):
+            body, orelse = self.resolve(expr.body, module, depth), self.resolve(expr.orelse, module, depth)
+            return body[0] | orelse[0], body[1] + orelse[1]
+        if isinstance(expr, ast.Name) and depth <= _MAX_DEPTH:
+            loop = self._loop_binding(expr)
+            if loop is not None:
+                return self._from_loop(loop[0], loop[1], expr.id, module, depth)
+            func = self._enclosing(expr)
+            if func is not None and expr.id in _parameters(func):
+                return self._from_parameter(func, module, expr.id, depth)
+            if func is not None and (values := _local_values(func, expr.id)) is not None:
+                keys: set[str] = set()
+                problems: list[str] = []
+                for value in values:
+                    k, p = self.resolve(value, module, depth + 1)
+                    keys, problems = keys | k, problems + p
+                return keys, problems
+            if expr.id in self.constants:
+                return {self.constants[expr.id]}, []
+        return set(), [
+            f"{module}.py:{expr.lineno}: translation_key {text} cannot be resolved statically"
+            " (declare its keys under computed_translation_keys in the export map)"
+        ]
+
+    def _loop_binding(self, expr: ast.Name) -> tuple[ast.expr, ast.expr] | None:
+        """``(target, iterable)`` of the innermost loop or comprehension inside the function that binds ``expr``."""
+        current = self.parent.get(id(expr))
+        while current is not None and not isinstance(current, _FUNCTION | ast.Lambda | ast.ClassDef | ast.Module):
+            loops: list[tuple[ast.expr, ast.expr]] = []
+            if isinstance(current, ast.ListComp | ast.SetComp | ast.GeneratorExp | ast.DictComp):
+                loops = [(g.target, g.iter) for g in current.generators]
+            elif isinstance(current, ast.For):
+                loops = [(current.target, current.iter)]
+            for target, iterable in loops:
+                if expr.id in {n.id for n in ast.walk(target) if isinstance(n, ast.Name)}:
+                    return target, iterable
+            current = self.parent.get(id(current))
+        return None
+
+    def _from_loop(
+        self, target: ast.expr, iterable: ast.expr, name: str, module: str, depth: int
+    ) -> tuple[set[str], list[str]]:
+        """The keys a loop variable takes over a literal (or call-site literal) sequence."""
+        elements, problems = self._elements(iterable, module, depth + 1)
+        keys: set[str] = set()
+        for element, element_module in elements:
+            value: ast.expr | None = element
+            if isinstance(target, ast.Tuple):
+                index = next(i for i, t in enumerate(target.elts) if isinstance(t, ast.Name) and t.id == name)
+                value = element.elts[index] if isinstance(element, ast.Tuple) and len(element.elts) > index else None
+            if value is None:
+                problems.append(
+                    f"{element_module}.py:{element.lineno}: {ast.unparse(element)} does not unpack to {name!r}"
+                )
                 continue
-            if ref.kind == "entity":
-                scopes = [ref.module] if ref.module in platforms else sorted(platforms)
-                keys = {key for scope in scopes for key in entity.get(scope, {})}
-                label = f"entity.{ref.module if ref.module in platforms else '<platform>'}"
-            else:
-                keys = set(subset.get(ref.kind, {}))
-                label = ref.kind
-            if value is not None and value not in keys:
-                problems.append(f"{where}: translation_key {value!r} is not in strings.json {label}")
-            elif prefix is not None and not any(key.startswith(prefix) for key in keys):
-                problems.append(f"{where}: no strings.json {label} key starts with {prefix!r}")
-    return problems, notes
+            k, p = self.resolve(value, element_module, depth + 1)
+            keys, problems = keys | k, problems + p
+        return keys, problems
+
+    def _elements(  # noqa: C901, PLR0911 - one return per sequence shape
+        self, expr: ast.expr, module: str, depth: int
+    ) -> tuple[list[tuple[ast.expr, str]], list[str]]:
+        """The items of a sequence expression: a literal, a comprehension's element, a parameter, a constant."""
+        unknown = [f"{module}.py:{expr.lineno}: cannot list the items of {ast.unparse(expr)} for a translation_key"]
+        if depth > _MAX_DEPTH:
+            return [], unknown
+        if isinstance(expr, ast.Tuple | ast.List | ast.Set):
+            if any(isinstance(e, ast.Starred) for e in expr.elts):
+                return [], unknown
+            return [(e, module) for e in expr.elts], []
+        if isinstance(expr, ast.ListComp | ast.SetComp | ast.GeneratorExp):
+            return [(expr.elt, module)], []
+        if isinstance(expr, ast.Call) and _callee(expr.func) in {"tuple", "list", "frozenset", "set"} and expr.args:
+            return self._elements(expr.args[0], module, depth + 1)
+        if isinstance(expr, ast.Name):
+            func = self._enclosing(expr)
+            if func is not None and expr.id in _parameters(func):
+                items: list[tuple[ast.expr, str]] = []
+                problems: list[str] = []
+                for caller_module, value in self._arguments(func, module, expr.id):
+                    i, p = self._elements(value, caller_module, depth + 1)
+                    items, problems = items + i, problems + p
+                return items, problems
+            tree = self.trees.get(module)
+            for stmt in tree.body if tree is not None else ():
+                if expr.id in _string_targets(stmt) and getattr(stmt, "value", None) is not None:
+                    return self._elements(stmt.value, module, depth + 1)  # type: ignore[attr-defined]
+        return [], unknown
+
+    def _visible_calls(self, func: ast.FunctionDef | ast.AsyncFunctionDef, module: str) -> list[tuple[str, ast.Call]]:
+        """Calls that can reach ``func``: by name in its module or a module importing it, by attribute anywhere."""
+        nested = not isinstance(self.parent.get(id(func)), ast.Module | ast.ClassDef)
+        private = func.name.startswith("_") or nested
+        importers = {
+            name
+            for name, info in self.infos.items()
+            if any(ref.level == 1 and ref.module == module and func.name in ref.names for ref in info.imports)
+        }
+        visible = []
+        for caller_module, call in self.calls.get(func.name, []):
+            if caller_module == module or (
+                not private and (isinstance(call.func, ast.Attribute) or caller_module in importers)
+            ):
+                visible.append((caller_module, call))
+        return visible
+
+    def _arguments(
+        self, func: ast.FunctionDef | ast.AsyncFunctionDef, module: str, name: str
+    ) -> list[tuple[str, ast.expr]]:
+        """The argument expression for parameter ``name`` at every visible call site (default when omitted)."""
+        positional = [*func.args.posonlyargs, *func.args.args]
+        index = next((i for i, a in enumerate(positional) if a.arg == name), None)
+        bound = 1 if positional and positional[0].arg in {"self", "cls"} else 0
+        values: list[tuple[str, ast.expr]] = []
+        for caller_module, call in self._visible_calls(func, module):
+            value = next((k.value for k in call.keywords if k.arg == name), None)
+            if value is None and index is not None:
+                position = index - (bound if isinstance(call.func, ast.Attribute) else 0)
+                if 0 <= position < len(call.args) and not isinstance(call.args[position], ast.Starred):
+                    value = call.args[position]
+            if value is None and (default := _default(func, name)) is not None:
+                values.append((module, default))
+            elif value is not None:
+                values.append((caller_module, value))
+        return values
+
+    def _from_parameter(
+        self, func: ast.FunctionDef | ast.AsyncFunctionDef, module: str, name: str, depth: int
+    ) -> tuple[set[str], list[str]]:
+        positional = [*func.args.posonlyargs, *func.args.args]
+        arg = next(a for a in [*positional, *func.args.kwonlyargs] if a.arg == name)
+        annotation = arg.annotation
+        if annotation is not None:
+            members = _literal_members(annotation)
+            alias = annotation.id if isinstance(annotation, ast.Name) else None
+            if members is None and alias is not None:
+                members = self.aliases.get(alias)
+            if members is not None:
+                return set(members), []
+        keys: set[str] = set()
+        problems: list[str] = []
+        calls = self._visible_calls(func, module)
+        called = {id(c.func) for _, c in calls}
+        problems += [
+            f"{m}.py:{n.lineno}: {func.name} is passed around, so the translation_key of its {name!r}"
+            " cannot be resolved statically (declare it under computed_translation_keys)"
+            for m, n in self._loose_references(func, module, called)
+        ]
+        problems += [
+            f"{m}.py:{c.lineno}: {func.name}(*args/**kwargs) hides {name!r}"
+            for m, c in calls
+            if any(isinstance(a, ast.Starred) for a in c.args) or any(k.arg is None for k in c.keywords)
+        ]
+        for caller_module, value in self._arguments(func, module, name):
+            k, p = self.resolve(value, caller_module, depth + 1)
+            keys, problems = keys | k, problems + p
+        return keys, problems
+
+    def _loose_references(
+        self, func: ast.FunctionDef | ast.AsyncFunctionDef, module: str, called: set[int]
+    ) -> list[tuple[str, ast.Name]]:
+        """Plain-name uses of ``func`` that are not calls (passed as a value), in its own module."""
+        loose = []
+        for ref_module, node in self.references.get(func.name, []):
+            if ref_module != module or not isinstance(node, ast.Name) or id(node) in called:
+                continue
+            if not isinstance(node.ctx, ast.Load):
+                continue
+            scope = self._enclosing(node)
+            if scope is not None and (node.id in _parameters(scope) or _local_values(scope, node.id) is not None):
+                continue
+            loose.append((ref_module, node))
+        return loose
+
+    def stale_declarations(self, files: set[str]) -> list[str]:
+        """Declarations for an exported module whose expression the code no longer has."""
+        return [
+            f"{module}: stale computed_translation_keys entry for {expression!r} (the code has no such key site)"
+            for (module, expression) in sorted(self.declared)
+            if module in files and (module, expression) not in self.used_declarations
+        ]
+
+
+def _callee(func: ast.expr) -> str:
+    return func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+
+
+def _parameters(func: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    args = func.args
+    return {a.arg for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]}
+
+
+def _default(func: ast.FunctionDef | ast.AsyncFunctionDef, name: str) -> ast.expr | None:
+    args = func.args
+    positional = [*args.posonlyargs, *args.args]
+    defaults = (
+        dict(zip([a.arg for a in positional][-len(args.defaults) :], args.defaults, strict=True))
+        if args.defaults
+        else {}
+    )
+    defaults |= {a.arg: d for a, d in zip(args.kwonlyargs, args.kw_defaults, strict=True) if d is not None}
+    return defaults.get(name)
+
+
+def _local_values(func: ast.FunctionDef | ast.AsyncFunctionDef, name: str) -> list[ast.expr] | None:
+    """What a local variable of ``func`` is assigned; ``None`` when it is not a plain local."""
+    values: list[ast.expr] = []
+    for node in ast.walk(func):
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            values.append(node.value)
+        elif isinstance(node, ast.AnnAssign | ast.NamedExpr) and isinstance(node.target, ast.Name):
+            if node.target.id == name and node.value is not None:
+                values.append(node.value)
+        elif isinstance(node, ast.For | ast.comprehension | ast.With | ast.AugAssign):
+            targets = [node.target] if not isinstance(node, ast.With) else [i.optional_vars for i in node.items]
+            if any(isinstance(t, ast.Name) and t.id == name for t in targets if t is not None):
+                return None
+    return values or None
+
+
+def _key_sites(node: ast.AST) -> list[tuple[str, ast.expr]]:
+    """``(section, expression)`` for each translation key ``node`` names directly."""
+    if isinstance(node, ast.Call):
+        return [
+            (_call_kind(node), k.value)
+            for k in node.keywords
+            if k.arg == "translation_key" and not _rereads_key(k.value)
+        ]
+    if (
+        isinstance(node, ast.Assign | ast.AnnAssign)
+        and node.value is not None
+        and any(t in {"_attr_translation_key", "translation_key"} for t in _string_targets(node))
+    ):
+        return [] if _rereads_key(node.value) else [("entity", node.value)]
+    if isinstance(node, ast.Dict):
+        return [
+            ("entity", value)
+            for key, value in zip(node.keys, node.values, strict=True)
+            if isinstance(key, ast.Constant) and key.value == "translation_key" and not _rereads_key(value)
+        ]
+    return []
+
+
+def _rereads_key(value: ast.expr) -> bool:
+    """``x.translation_key``: a copy of a key that was checked where it was set (diagnostics rows)."""
+    return isinstance(value, ast.Attribute) and value.attr == "translation_key"
+
+
+def check_translation_keys(refs: list[KeyRef], subset: dict[str, Any], files: set[str]) -> list[str]:
+    """Every resolved key is in the subset, under the section and platform its site names."""
+    entity = subset.get("entity", {})
+    exported_platforms = sorted(name for name in entity if f"{name}.py" in files)
+    problems: list[str] = []
+    for ref in refs:
+        problems += ref.problems
+        where = f"{ref.module}.py:{ref.lineno}"
+        if ref.section == "entity":
+            scopes = [ref.platform] if ref.platform else exported_platforms
+            keys = {key for scope in scopes for key in entity.get(scope, {})}
+            label = f"entity.{ref.platform or '<platform>'}"
+        else:
+            keys = set(subset.get(ref.section, {}))
+            label = ref.section
+        problems += [
+            f"{where}: translation_key {key!r} is not in strings.json {label}" for key in sorted(ref.keys - keys)
+        ]
+    return problems
 
 
 def reduce_icons(icons: dict[str, Any], strings: dict[str, Any], services: set[str]) -> dict[str, Any]:
@@ -627,10 +1054,45 @@ def _rule_tiers(text: str) -> dict[str, str]:
     return tiers
 
 
+@dataclass(slots=True)
+class QualityResult:
+    """The generated ``quality_scale.yaml`` and what the exporter learnt writing it."""
+
+    text: str
+    statuses: dict[str, str]
+    warnings: list[str]
+    unmet: list[str]
+
+
+def _unbacked(rule: str, claim: Claim, *, files: set[str], tests: set[str], actions: set[str]) -> str | None:
+    """Why the export cannot back ``claim``, or ``None`` when it can."""
+    if claim.status == "exempt" and rule in ACTION_RULES and actions:
+        return f"claimed exempt but the export registers actions ({', '.join(sorted(actions))})"
+    if claim.status != "done":
+        return None
+    needed_tests = list(claim.tests)
+    if rule in TEST_RULES:
+        if not tests:
+            return "claimed done but the export carries no core tests"
+        default = TEST_RULES[rule]
+        if not needed_tests and default is not None:
+            needed_tests = [default]
+    missing = [f for f in claim.files if f not in files] + [t for t in needed_tests if t not in tests]
+    if missing:
+        return f"claimed done but {', '.join(missing)} {'is' if len(missing) == 1 else 'are'} not in the export"
+    return None
+
+
 def core_quality_scale(  # noqa: C901, PLR0912 - one rule ladder per quality-scale status
-    repo_text: str, export_map: ExportMap, pr: int, *, has_tests: bool
-) -> tuple[str, list[str]]:
-    """``quality_scale.yaml`` for ``pr``; returns (text, warnings) or raises on a false claim."""
+    repo_text: str,
+    export_map: ExportMap,
+    pr: int,
+    *,
+    files: set[str],
+    tests: set[str],
+    actions: set[str],
+) -> QualityResult:
+    """``quality_scale.yaml`` for ``pr``; raises on a false claim, writes ``todo`` for an unbacked one."""
     repo = yaml.safe_load(repo_text)["rules"]
     tiers = _rule_tiers(repo_text)
     claims = export_map.claims(pr)
@@ -648,7 +1110,8 @@ def core_quality_scale(  # noqa: C901, PLR0912 - one rule ladder per quality-sca
             lines.append(f"  # {str(current_tier).capitalize()}")
         repo_status = value["status"] if isinstance(value, dict) else value
         repo_comment = value.get("comment") if isinstance(value, dict) else None
-        status, comment = claims.get(rule, ("todo", None))
+        claim = claims.get(rule, Claim(status="todo"))
+        status, comment = claim.status, claim.comment
         if rule == "brands" and not export_map.brands_merged:
             status, comment = "todo", None
         if status == "done" and repo_status != "done":
@@ -657,8 +1120,9 @@ def core_quality_scale(  # noqa: C901, PLR0912 - one rule ladder per quality-sca
             comment = repo_comment
             if comment is None:
                 problems.append(f"quality_scale: {rule} exempt without a comment here or in the repository")
-        if status == "done" and rule in TEST_RULES and not has_tests:
-            warnings.append(f"quality_scale: {rule} claimed done but the export carries no core tests")
+        if status != "todo" and (why := _unbacked(rule, claim, files=files, tests=tests, actions=actions)):
+            warnings.append(f"quality_scale: {rule} {why}; written as todo")
+            status, comment = "todo", None
         statuses[rule] = status
         if comment:
             lines += [f"  {rule}:", f"    status: {status}", f"    comment: {json.dumps(comment)}"]
@@ -667,6 +1131,7 @@ def core_quality_scale(  # noqa: C901, PLR0912 - one rule ladder per quality-sca
     if problems:
         raise ExportError(problems)
     tier = export_map.tier(pr)
+    unmet: list[str] = []
     if tier is not None:
         required = TIERS[: TIERS.index(tier) + 1]
         unmet = sorted(r for r, t in tiers.items() if t in required and statuses.get(r) not in {"done", "exempt"})
@@ -675,7 +1140,7 @@ def core_quality_scale(  # noqa: C901, PLR0912 - one rule ladder per quality-sca
                 f"quality_scale: tier {tier} declared but these rules are todo"
                 f" (hassfest rejects that): {', '.join(unmet)}"
             )
-    return "\n".join(lines) + "\n", warnings
+    return QualityResult("\n".join(lines) + "\n", statuses, warnings, unmet)
 
 
 # --- export ------------------------------------------------------------------------------
@@ -691,6 +1156,13 @@ class Export:
     closure_added: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    unmet: list[str] = field(default_factory=list)
+    strict_typing: bool = False
+
+    @property
+    def ready(self) -> bool:
+        """Whether the declared tier's rules are all met: an export with unmet rules is not a submission."""
+        return not self.unmet
 
 
 def _overlay_only_modules(repo_root: Path, core_dir: Path) -> set[str]:
@@ -759,6 +1231,17 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     overlay_only = _overlay_only_modules(repo_root, core_dir)
     for info in infos.values():
         problems += custom_only_problems(info, export_map.domain, overlay_only)
+    tests_root = repo_root / export_map.tests_source
+    tests: dict[str, bytes] = {}
+    for name in export_map.tests(pr):
+        source = tests_root / name
+        if not source.is_file():
+            problems.append(f"test {name}: missing under {export_map.tests_source}")
+            continue
+        tests[name] = source.read_bytes()
+        if name.endswith(".py"):
+            test_info = analyse_module(name.removesuffix(".py"), tests[name].decode("utf-8"))
+            problems += test_import_problems(test_info, export_map.domain, overlay_only)
     if missing:
         problems += [
             f"{target}: imported by {', '.join(sorted(set(where)))} but not in PRs 1..{pr}"
@@ -777,30 +1260,34 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     services = _services((core_dir / SERVICES_YAML).read_text("utf-8")) if SERVICES_YAML in file_set else set()
     usage = build_usage(infos, file_set, services)
     full = json.loads((core_dir / STRINGS).read_text("utf-8"))
+    resolver = KeyResolver(infos, export_map.computed_keys)
+    platforms = {name for name in full.get("entity", {}) if f"{name}.py" in file_set}
+    platforms |= {name for name in infos if name in full.get("entity", {})}
+    refs = resolver.refs(platforms, export_map.entity_platforms)
+    for key_ref in refs:
+        usage.literals |= key_ref.keys
     subset = reduce_strings(full, usage)
     problems += resolve_placeholders(subset, full, export_map.domain)
-    ref_problems, notes = check_translation_refs(infos, subset, file_set)
-    problems += ref_problems
-
-    tests_root = repo_root / export_map.tests_source
-    tests: dict[str, bytes] = {}
-    for name in export_map.tests(pr):
-        source = tests_root / name
-        if not source.is_file():
-            problems.append(f"test {name}: missing under {export_map.tests_source}")
-            continue
-        tests[name] = source.read_bytes()
+    problems += check_translation_keys(refs, subset, file_set)
+    problems += resolver.stale_declarations(file_set)
+    notes: list[str] = []
 
     manifest = core_manifest(json.loads((core_dir / MANIFEST).read_text("utf-8")), export_map, pr)
     try:
-        qs_text, warnings = core_quality_scale(
-            (core_dir / QUALITY_SCALE).read_text("utf-8"), export_map, pr, has_tests=bool(tests)
+        quality = core_quality_scale(
+            (core_dir / QUALITY_SCALE).read_text("utf-8"),
+            export_map,
+            pr,
+            files=file_set,
+            tests=set(tests),
+            actions=services,
         )
     except ExportError as err:
         problems += err.problems
-        qs_text, warnings = "", []
+        quality = QualityResult("", {}, [], [])
     if problems:
         raise ExportError(problems)
+    warnings = quality.warnings
     if not tests:
         warnings.append(f"no core tests for PRs 1..{pr} under {export_map.tests_source} (P.22 ports them)")
 
@@ -808,8 +1295,17 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     component[MANIFEST] = _dump_json(manifest)
     component[STRINGS] = _dump_json(subset)
     component[ICONS] = _dump_json(reduce_icons(json.loads((core_dir / ICONS).read_text("utf-8")), subset, services))
-    component[QUALITY_SCALE] = qs_text.encode()
-    return Export(pr=pr, component=component, tests=tests, closure_added=closure_added, warnings=warnings, notes=notes)
+    component[QUALITY_SCALE] = quality.text.encode()
+    return Export(
+        pr=pr,
+        component=component,
+        tests=tests,
+        closure_added=closure_added,
+        warnings=warnings,
+        notes=notes,
+        unmet=quality.unmet,
+        strict_typing=quality.statuses.get("strict-typing") == "done",
+    )
 
 
 def check_core_checkout(dest: Path) -> None:
@@ -818,9 +1314,29 @@ def check_core_checkout(dest: Path) -> None:
         raise ExportError([f"{dest}: not a Home Assistant core checkout (homeassistant/components, script/hassfest)"])
 
 
+def update_strict_typing(dest: Path, domain: str, *, enabled: bool) -> bool:
+    """Add or remove the domain's line in core's ``.strict-typing``, keeping its order; returns whether it changed."""
+    path = dest / STRICT_TYPING_FILE
+    line = f"homeassistant.components.{domain}.*"
+    lines = path.read_text("utf-8").splitlines() if path.is_file() else []
+    if (line in lines) == enabled:
+        return False
+    if not enabled:
+        lines.remove(line)
+    else:
+        index = next(
+            (i for i, text in enumerate(lines) if text.startswith("homeassistant.components.") and text > line),
+            len(lines),
+        )
+        lines.insert(index, line)
+    path.write_text("\n".join(lines) + "\n", "utf-8")
+    return True
+
+
 def write_export(export: Export, dest: Path, domain: str) -> tuple[Path, Path]:
     """Replace the integration and its test directory in ``dest`` with the export."""
     check_core_checkout(dest)
+    update_strict_typing(dest, domain, enabled=export.strict_typing)
     component_dir = dest / "homeassistant" / "components" / domain
     tests_dir = dest / "tests" / "components" / domain
     for target, files in ((component_dir, export.component), (tests_dir, export.tests)):
@@ -833,6 +1349,24 @@ def write_export(export: Export, dest: Path, domain: str) -> tuple[Path, Path]:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
     return component_dir, tests_dir
+
+
+def _print_listing(export: Export, domain: str) -> None:
+    """Print the exported files, warnings, readiness and notes."""
+    print(f"PR {export.pr}: {len(export.component)} component files, {len(export.tests)} test files")
+    for name in sorted(export.component):
+        tag = " (closure)" if name in export.closure_added else " (generated)" if name in GENERATED else ""
+        print(f"  homeassistant/components/{domain}/{name}{tag}")
+    for name in sorted(export.tests):
+        print(f"  tests/components/{domain}/{name}")
+    for warning in export.warnings:
+        print(f"warning: {warning}")
+    if export.unmet:
+        print(f"submission: NOT READY - {len(export.unmet)} rules of the declared tier are not met")
+    if export.strict_typing:
+        print(f"strict typing: homeassistant.components.{domain}.* in {STRICT_TYPING_FILE}")
+    for note in export.notes:
+        print(f"note: {note}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -858,16 +1392,7 @@ def main(argv: list[str] | None = None) -> int:
         for problem in err.problems:
             print(f"  - {problem}", file=sys.stderr)
         return 1
-    print(f"PR {args.pr}: {len(export.component)} component files, {len(export.tests)} test files")
-    for name in sorted(export.component):
-        tag = " (closure)" if name in export.closure_added else " (generated)" if name in GENERATED else ""
-        print(f"  homeassistant/components/{domain}/{name}{tag}")
-    for name in sorted(export.tests):
-        print(f"  tests/components/{domain}/{name}")
-    for warning in export.warnings:
-        print(f"warning: {warning}")
-    for note in export.notes:
-        print(f"note: {note}")
+    _print_listing(export, domain)
     if args.dest is not None:
         print(f"written: {component_dir}")
         print(f"written: {tests_dir}" if export.tests else f"removed (no tests): {tests_dir}")

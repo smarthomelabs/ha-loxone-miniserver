@@ -158,6 +158,9 @@ def default_map() -> dict[str, Any]:
         "manifest_keys_from": {"dhcp": 2},
         "manifest_drop": ["version", "issue_tracker"],
         "manifest_loggers": ["aioloxone"],
+        "computed_translation_keys": [
+            {"module": "switch.py", "expression": "f'cause_{kind}'", "section": "entity.switch", "keys": ["cause_a"]}
+        ],
         "prs": {
             1: {
                 "title": "one",
@@ -169,6 +172,14 @@ def default_map() -> dict[str, Any]:
             2: {"title": "two", "files": ["sensor.py"], "tests": []},
         },
     }
+
+
+def _map_for(files: dict[str, str] | None) -> dict[str, Any]:
+    """The default map; a test that replaces switch.py drops the declaration for its computed key."""
+    export_map = default_map()
+    if files and "switch.py" in files:
+        del export_map["computed_translation_keys"]
+    return export_map
 
 
 def make_repo(
@@ -209,7 +220,7 @@ def make_repo(
     (tests / "test_init.py").write_text("def test_x() -> None:\n    assert True\n", encoding="utf-8")
     (root / "docs" / "core").mkdir(parents=True)
     (root / "docs" / "core" / "export-map.yaml").write_text(
-        yaml.safe_dump(export_map if export_map is not None else default_map(), sort_keys=False), encoding="utf-8"
+        yaml.safe_dump(export_map if export_map is not None else _map_for(files), sort_keys=False), encoding="utf-8"
     )
     return root
 

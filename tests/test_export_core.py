@@ -277,7 +277,7 @@ def test_icons_follow_the_strings_subset(tmp_path: Path) -> None:
             "'nope' is not in strings.json exceptions",
             id="exception",
         ),
-        pytest.param('X = Desc(translation_key=f"zzz_{a}")\n', "key starts with 'zzz_'", id="prefix"),
+        pytest.param('X = Desc(translation_key=f"zzz_{a}")\n', "cannot be resolved statically", id="prefix"),
         pytest.param(
             'async_create_issue(translation_key="gone")\n', "'gone' is not in strings.json issues", id="issue"
         ),
@@ -287,15 +287,6 @@ def test_unresolved_translation_key_fails(tmp_path: Path, switch: str, message: 
     """Every literal translation_key of the exported files must resolve in the subset."""
     root = make_repo(tmp_path, files={"switch.py": '"""Switch."""\n' + switch})
     assert any(message in p for p in _expect_error(root)), _expect_error(root)
-
-
-def test_runtime_translation_key_is_a_note_not_an_error(tmp_path: Path) -> None:
-    """A key passed in as a parameter cannot be checked statically; the export says so."""
-    root = make_repo(
-        tmp_path, files={"switch.py": '"""Switch."""\n\ndef f(key):\n    return Desc(translation_key=key)\n'}
-    )
-    export = exporter.build_export(root, 1)
-    assert export.notes == ["switch.py:4: entity translation_key computed at runtime, not checked"]
 
 
 def test_dangling_placeholder_fails(tmp_path: Path) -> None:
@@ -369,7 +360,7 @@ def test_test_rule_claim_without_core_tests_warns(tmp_path: Path) -> None:
     export_map["prs"][1]["quality_scale"]["test-coverage"] = "done"
     root = make_repo(tmp_path, export_map=export_map)
     warnings = exporter.build_export(root, 1).warnings
-    assert "quality_scale: test-coverage claimed done but the export carries no core tests" in warnings
+    assert "quality_scale: test-coverage claimed done but the export carries no core tests; written as todo" in warnings
     assert f"no core tests for PRs 1..1 under tests_core/{DOMAIN} (P.22 ports them)" in warnings
 
 
@@ -431,5 +422,322 @@ def test_listing_without_dest(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert f"homeassistant/components/{DOMAIN}/manifest.json (generated)" in out
     assert f"tests/components/{DOMAIN}/test_init.py" in out
     assert "warning: quality_scale: tier bronze declared" in out
-    assert "note: switch.py:6: entity translation_key computed at runtime" in out
+    assert "submission: NOT READY - 2 rules of the declared tier are not met" in out
     assert "written:" not in out
+
+
+# --- P.21b: quality-scale claims need the code and the tests in the export ----------------------------
+
+
+def test_test_rule_without_exported_tests_is_written_todo(tmp_path: Path) -> None:
+    """Review item 2: a test rule claimed done while the export has no tests is written todo, not done."""
+    export_map = default_map()
+    export_map["prs"][1]["tests"] = []
+    export_map["prs"][1]["quality_scale"]["test-coverage"] = "done"
+    root = make_repo(tmp_path, export_map=export_map)
+    export = exporter.build_export(root, 1)
+    assert yaml.safe_load(export.component["quality_scale.yaml"])["rules"]["test-coverage"] == "todo"
+    assert (
+        "quality_scale: test-coverage claimed done but the export carries no core tests; written as todo"
+        in export.warnings
+    )
+
+
+@pytest.mark.parametrize(
+    ("tests", "status"),
+    [
+        pytest.param(["__init__.py", "test_init.py"], "todo", id="evidence-missing"),
+        pytest.param(["__init__.py", "test_init.py", "test_config_flow.py"], "done", id="evidence-present"),
+    ],
+)
+def test_done_claim_needs_its_evidence_in_the_export(tmp_path: Path, tests: list[str], status: str) -> None:
+    """A claim naming its code and tests is done only when both are exported."""
+    export_map = default_map()
+    export_map["prs"][1]["tests"] = tests
+    export_map["prs"][1]["quality_scale"]["config-flow"] = {
+        "status": "done",
+        "files": ["config_flow.py"],
+        "tests": ["test_config_flow.py"],
+    }
+    root = make_repo(tmp_path, export_map=export_map)
+    (root / "tests_core" / DOMAIN / "test_config_flow.py").write_text("def test_f() -> None:\n    pass\n", "utf-8")
+    export = exporter.build_export(root, 1)
+    assert yaml.safe_load(export.component["quality_scale.yaml"])["rules"]["config-flow"] == status
+    missing = "quality_scale: config-flow claimed done but test_config_flow.py is not in the export; written as todo"
+    assert (missing in export.warnings) is (status == "todo")
+
+
+def test_evidence_file_of_a_later_row_downgrades(tmp_path: Path) -> None:
+    """Evidence code outside the export (a later row's module) keeps the rule todo."""
+    export_map = default_map()
+    export_map["prs"][1]["quality_scale"]["config-flow"] = {"status": "done", "files": ["sensor.py"]}
+    root = make_repo(tmp_path, export_map=export_map)
+    assert yaml.safe_load(exporter.build_export(root, 1).component["quality_scale.yaml"])["rules"]["config-flow"] == (
+        "todo"
+    )
+    assert yaml.safe_load(exporter.build_export(root, 2).component["quality_scale.yaml"])["rules"]["config-flow"] == (
+        "done"
+    )
+
+
+def test_action_exemption_follows_the_exported_actions(tmp_path: Path) -> None:
+    """Review item 2: 'adds no actions' holds only while no action is exported."""
+    export_map = default_map()
+    export_map["prs"][1]["quality_scale"]["action-setup"] = {"status": "exempt", "comment": "No actions yet."}
+    export_map["prs"][2]["files"] = ["sensor.py", "services.py", "services.yaml"]
+    root = make_repo(tmp_path, export_map=export_map, files={"services.py": '"""Actions."""\n'})
+    one = exporter.build_export(root, 1)
+    assert yaml.safe_load(one.component["quality_scale.yaml"])["rules"]["action-setup"] == {
+        "status": "exempt",
+        "comment": "No actions yet.",
+    }
+    two = exporter.build_export(root, 2)
+    assert yaml.safe_load(two.component["quality_scale.yaml"])["rules"]["action-setup"] == "todo"
+    assert (
+        "quality_scale: action-setup claimed exempt but the export registers actions (quick_shade); written as todo"
+        in two.warnings
+    )
+
+
+def test_real_pr1_closure_claims_nothing_it_cannot_back() -> None:
+    """The diagnostic closure carries actions and no tests: neither the test rule nor the action exemptions hold."""
+    export = exporter.build_export(REPO_ROOT, 1, with_closure=True)
+    rules = yaml.safe_load(export.component["quality_scale.yaml"])["rules"]
+    assert rules["config-flow-test-coverage"] == "todo"
+    assert rules["action-setup"] == "todo"
+    assert rules["docs-actions"] == "todo"
+    assert rules["config-flow"] == "todo"
+    assert not export.ready
+
+
+def test_map_code_claims_name_their_tests() -> None:
+    """Every done claim of a rule that core checks in code names the tests that prove it."""
+    export_map = exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP)
+    unproven = [
+        f"PR {row.number}: {rule}"
+        for row in export_map.prs.values()
+        for rule, claim in row.quality_scale.items()
+        if claim.status == "done"
+        and rule not in exporter.NO_TEST_RULES
+        and not rule.startswith("docs-")
+        and not claim.tests
+    ]
+    assert unproven == []
+
+
+# --- P.21b: tier schedule (plan 2.7) and strict typing ---------------------------------------------------------
+
+
+def test_real_map_tier_schedule() -> None:
+    """Review item 6: Bronze from PR 1, Silver after PR 20, Gold after PR 25, Platinum with PR 29."""
+    export_map = exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP)
+    assert [export_map.tier(n) for n in (1, 19, 20, 24, 25, 28, 29)] == [
+        "bronze",
+        "bronze",
+        "silver",
+        "silver",
+        "gold",
+        "gold",
+        "platinum",
+    ]
+    assert "strict-typing" not in export_map.claims(28)
+    assert export_map.claims(29)["strict-typing"].status == "done"
+
+
+def test_real_pr29_exports_platinum_with_strict_typing(tmp_path: Path) -> None:
+    """The last row: every file, tier platinum, strict-typing done and core's .strict-typing carries the domain."""
+    export = exporter.build_export(REPO_ROOT, 29)
+    assert export.closure_added == []
+    assert json.loads(export.component["manifest.json"])["quality_scale"] == "platinum"
+    assert yaml.safe_load(export.component["quality_scale.yaml"])["rules"]["strict-typing"] == "done"
+    assert export.strict_typing
+    core = make_core(tmp_path / "core")
+    (core / ".strict-typing").write_text(
+        "# header\nhomeassistant.components.lovelace.*\nhomeassistant.components.luftdaten.*\n", "utf-8"
+    )
+    exporter.write_export(export, core, DOMAIN)
+    assert (core / ".strict-typing").read_text("utf-8").splitlines() == [
+        "# header",
+        "homeassistant.components.lovelace.*",
+        f"homeassistant.components.{DOMAIN}.*",
+        "homeassistant.components.luftdaten.*",
+    ]
+    earlier = exporter.build_export(REPO_ROOT, 1, with_closure=True)
+    assert not earlier.strict_typing
+    exporter.write_export(earlier, core, DOMAIN)
+    assert f"homeassistant.components.{DOMAIN}.*" not in (core / ".strict-typing").read_text("utf-8")
+
+
+# --- P.21b: every translation key the exported code uses ---------------------------------------------------------
+
+
+def _real_copy(tmp_path: Path) -> Path:
+    """A copy of the parts of this repository the exporter reads."""
+    import shutil
+
+    root = tmp_path / "repo"
+    shutil.copytree(REPO_ROOT / "integration", root / "integration")
+    shutil.copytree(REPO_ROOT / "custom" / "overlay", root / "custom" / "overlay")
+    (root / "docs" / "core").mkdir(parents=True)
+    shutil.copy2(REPO_ROOT / exporter.DEFAULT_MAP, root / exporter.DEFAULT_MAP)
+    return root
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(("entity", "sensor", "firmware_version"), id="literal"),
+        pytest.param(("entity", "sensor", "outdoor_temperature"), id="helper-call-site"),
+        pytest.param(("entity", "binary_sensor", "cause_water"), id="declared-enum-set"),
+        pytest.param(("exceptions", "command_timeout"), id="literal-type-alias"),
+        pytest.param(("issues", "firmware_unsupported"), id="issue-helper"),
+        pytest.param(("entity", "sensor", "sd_errors"), id="health-attribute"),
+    ],
+)
+def test_real_tree_missing_key_fails_the_export(tmp_path: Path, path: tuple[str, ...]) -> None:
+    """Review item 4: deleting any key the exported code uses fails the export."""
+    root = _real_copy(tmp_path)
+    strings_path = root / "integration" / DOMAIN / "strings.json"
+    strings = json.loads(strings_path.read_text("utf-8"))
+    node = strings
+    for part in path[:-1]:
+        node = node[part]
+    del node[path[-1]]
+    strings_path.write_text(json.dumps(strings, indent=2) + "\n", "utf-8")
+    problems = _expect_error(root, 29)
+    assert any(f"{path[-1]!r}" in p and "strings.json" in p for p in problems), problems
+
+
+def test_real_tree_resolves_every_key() -> None:
+    """The unmodified tree resolves every translation key: no note, no problem."""
+    export = exporter.build_export(REPO_ROOT, 29)
+    assert not [n for n in export.notes if "cannot" in n]
+
+
+_K_ALIAS = (
+    "from typing import Literal\n\ntype K = Literal['not_connected', 'gone_key']\n\n"
+    "def _err(key: K):\n    return HomeAssistantError(translation_domain=D, translation_key=key)\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("switch", "message"),
+    [
+        pytest.param(_K_ALIAS, "translation_key 'gone_key' is not in strings.json exceptions", id="literal-alias"),
+        pytest.param(
+            "def _row(key):\n    return Desc(translation_key=key)\n\nROWS = [_row('pulse'), _row('absent')]\n",
+            "translation_key 'absent' is not in strings.json entity.switch",
+            id="call-site",
+        ),
+        pytest.param(
+            "def f(x):\n    key = 'pulse' if x else 'nope2'\n    return Desc(translation_key=key)\n",
+            "translation_key 'nope2' is not in strings.json entity.switch",
+            id="local-ifexp",
+        ),
+        pytest.param(
+            "def _row(key):\n    return Desc(translation_key=key)\n\ndef g(v):\n    return _row(v.name)\n",
+            "cannot be resolved statically",
+            id="unresolvable-caller",
+        ),
+        pytest.param(
+            "def f(c):\n    return Desc(translation_key=f'zz_{c.value}')\n",
+            "cannot be resolved statically",
+            id="undeclared-fstring",
+        ),
+        pytest.param(
+            "X = {'key': 'k', 'translation_key': 'dict_key'}\n",
+            "translation_key 'dict_key' is not in strings.json entity.switch",
+            id="dict-entry",
+        ),
+        pytest.param(
+            "TEMP = Desc(translation_key='temp')\n",
+            "translation_key 'temp' is not in strings.json entity.switch",
+            id="wrong-platform",
+        ),
+    ],
+)
+def test_translation_key_resolution(tmp_path: Path, switch: str, message: str) -> None:
+    """Literal aliases, call sites, local variables and dict entries resolve; anything else is an error."""
+    root = make_repo(tmp_path, files={"switch.py": '"""Switch."""\n' + switch})
+    problems = _expect_error(root, 2)
+    assert any(message in p for p in problems), problems
+
+
+def test_declared_computed_keys_are_required(tmp_path: Path) -> None:
+    """A computed key set declared in the map: every member must exist, and a stale declaration is an error."""
+    export_map = default_map()
+    export_map["computed_translation_keys"] = [
+        {
+            "module": "switch.py",
+            "expression": "f'cause_{c.value}'",
+            "section": "entity.switch",
+            "keys": ["cause_a", "cause_b"],
+        }
+    ]
+    switch = '"""Switch."""\ndef f(c):\n    return Desc(translation_key=f\'cause_{c.value}\')\n'
+    root = make_repo(tmp_path, export_map=export_map, files={"switch.py": switch})
+    assert any("translation_key 'cause_b' is not in strings.json entity.switch" in p for p in _expect_error(root))
+    (root / "integration" / DOMAIN / "switch.py").write_text('"""Switch."""\n', "utf-8")
+    assert any("stale computed_translation_keys entry" in p for p in _expect_error(root))
+
+
+def test_unused_helper_parameter_needs_no_keys(tmp_path: Path) -> None:
+    """A helper nobody calls names no key; nothing to check and no note."""
+    root = make_repo(
+        tmp_path, files={"switch.py": '"""Switch."""\n\ndef f(key):\n    return Desc(translation_key=key)\n'}
+    )
+    assert exporter.build_export(root, 1).notes == []
+
+
+# --- P.21b: the custom-only guard covers exported tests ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param("from custom_components.loxone_miniserver import const\n", id="custom-components"),
+        pytest.param("from homeassistant.components.loxone_miniserver.compat import hooks\n", id="core-compat"),
+        pytest.param("from homeassistant.components.loxone_miniserver import takeover\n", id="core-takeover"),
+        pytest.param("import pytest_homeassistant_custom_component\n", id="phcc"),
+        pytest.param("from homeassistant.components.loxone_miniserver.const import LEGACY_COMPAT\n", id="name"),
+        pytest.param("from homeassistant.components.loxone_miniserver.overlay_only import X\n", id="overlay"),
+    ],
+)
+def test_custom_only_import_in_an_exported_test_fails(tmp_path: Path, source: str) -> None:
+    """Review item 5: a row test importing custom-only code stops the export."""
+    root = make_repo(tmp_path)
+    (root / "tests_core" / DOMAIN / "test_init.py").write_text(source, "utf-8")
+    assert any(p.startswith("test test_init.py:1:") for p in _expect_error(root)), _expect_error(root)
+
+
+def test_exported_test_may_import_the_core_integration(tmp_path: Path) -> None:
+    """The supported spelling in core tests passes the guard."""
+    root = make_repo(tmp_path)
+    (root / "tests_core" / DOMAIN / "test_init.py").write_text(
+        "from homeassistant.components.loxone_miniserver.const import DOMAIN\nfrom . import setup_integration\n",
+        "utf-8",
+    )
+    assert "test_init.py" in exporter.build_export(root, 1).tests
+
+
+def test_declared_key_sets_match_the_code() -> None:
+    """The map's computed key sets are the code's own sets, so a declaration cannot drift from the code."""
+    from aioloxone.controls.security import SmokeCause
+    from custom_components.loxone_miniserver import energy, health, services
+
+    declared = {
+        (entry.module, entry.expression): set(entry.keys)
+        for entry in exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP).computed_keys
+    }
+    # The private tables are the code's own source of these keys; that is what the declaration must equal.
+    renames = services._LEGACY_FIELD_RENAMES  # noqa: SLF001
+    periods = energy._PERIODS  # noqa: SLF001
+    assert declared == {
+        ("binary_sensor.py", "f'cause_{cause.value}'"): {f"cause_{cause.value}" for cause in SmokeCause},
+        ("health.py", "key.key"): {key.key for key in health.HEALTH_KEYS},
+        ("services.py", "f'legacy_field_{field}'"): {f"legacy_field_{field}" for field in renames},
+        ("energy.py", "f'total_{period.lower()}'"): {f"total_{period.lower()}" for period in periods},
+        ("energy.py", "f'total_neg_{period.lower()}'"): {f"total_neg_{period.lower()}" for period in periods},
+        # energy.py builds them over range(1, 8): the wallbox's seven charge-power readings
+        ("energy.py", "f'charge_power_{index}'"): {f"charge_power_{index}" for index in range(1, 8)},
+    }

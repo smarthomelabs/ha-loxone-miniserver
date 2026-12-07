@@ -15,8 +15,20 @@
 # row overrides an earlier claim for the same rule). A rule not claimed by any
 # row up to n is written as `todo`. A `done` claim needs `done` in
 # integration/loxone_miniserver/quality_scale.yaml (the custom build's evidence)
-# and code in the exported tree; an `exempt` claim needs a comment. `brands`
-# stays `todo` until `brands_merged` is true (core plan 2.2).
+# and names its evidence: `files` (the code) and `tests` (core-layout test
+# files under tests_source). The exporter writes `done` only when every named
+# file and test is in the export, else `todo` with a warning; a test rule needs
+# exported tests, and an action exemption holds only while the export registers
+# no action. Test names are core's conventional ones; the porting work package
+# updates them if it names a file otherwise. An `exempt` claim needs a comment.
+# `brands` stays `todo` until `brands_merged` is true (core plan 2.2), and
+# `dependency-transparency` is claimed once aioloxone 0.2.0 is published with
+# attestations (owner decision 2026-12-07: PR 1 waits for both).
+#
+# `tier` is the manifest's `quality_scale` from that row on (plan 2.7): Bronze
+# from PR 1, Silver after PR 3 + PR 20, Gold after PR 21 + PR 25, Platinum with
+# PR 29, which also claims strict-typing (the exporter then adds the domain to
+# core's .strict-typing).
 #
 # `merged: true` marks a pull request that is merged in core: from then on core
 # is the source of its files and scripts/sync_from_core.py pulls them back.
@@ -33,6 +45,50 @@ manifest_drop:
   - issue_tracker
 manifest_loggers:
   - aioloxone
+
+# Translation keys the code computes (an f-string over an enum or a table, an
+# attribute): the exporter cannot read them from the code, so their full key
+# set is declared here, keyed by module and the expression as ast.unparse
+# prints it. tests/test_export_core.py pins each set to the code's own source
+# (the library enum, the module table), so a declaration cannot drift.
+computed_translation_keys:
+  - module: binary_sensor.py
+    expression: "f'cause_{cause.value}'"
+    section: entity.binary_sensor
+    keys: [cause_smoke, cause_water, cause_temperature, cause_arc_fault]
+  - module: energy.py
+    expression: "f'total_{period.lower()}'"
+    section: entity.sensor
+    keys: [total_day, total_week, total_month, total_year]
+  - module: energy.py
+    expression: "f'total_neg_{period.lower()}'"
+    section: entity.sensor
+    keys: [total_neg_day, total_neg_week, total_neg_month, total_neg_year]
+  - module: energy.py
+    expression: "f'charge_power_{index}'"
+    section: entity.sensor
+    keys: [charge_power_1, charge_power_2, charge_power_3, charge_power_4, charge_power_5, charge_power_6, charge_power_7]
+  - module: health.py
+    expression: key.key
+    section: entity.sensor
+    keys: [watchdog_warnings, reboot_reason, crashed_pico_c, carrier_errors, sd_usage, suspicious, auth_errors,
+      socket_errors, resolv_errors, missing_file_errors, boot_area_errors, too_less_memory_errors, weather_errors,
+      filesystem_errors, protocol_errors, ntp_errors, mail_errors, sia_errors, last_time_changed, sd_errors,
+      sd_locks, max_heap, rd_perf, wr_perf, link, lan]
+  - module: services.py
+    expression: "f'legacy_field_{field}'"
+    section: issues
+    keys: [legacy_field_device]
+# Modules that define entity descriptions for a platform they are not named
+# after: their entity keys are checked under that platform only.
+entity_platforms:
+  energy.py: sensor
+  health.py: sensor
+  media_diagnostics.py: sensor
+  unsupported.py: sensor
+  value_links.py: sensor
+  window_contacts.py: binary_sensor
+  units.py: sensor
 
 prs:
   1:
@@ -58,6 +114,7 @@ prs:
       - switch.py
     tests: []
     quality_scale:
+      # Bronze
       action-setup:
         status: exempt
         comment: This pull request adds no actions. The integration's actions arrive with later pull requests and are registered in async_setup.
@@ -65,8 +122,8 @@ prs:
         status: done
         comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
       common-modules: done
-      config-flow: done
-      config-flow-test-coverage: done
+      config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
       docs-actions:
         status: exempt
         comment: This pull request adds no actions.
@@ -75,25 +132,47 @@ prs:
       docs-installation-instructions: done
       docs-removal-instructions: done
       docs-triggers: exempt
-      entity-event-setup: done
-      entity-unique-id: done
-      has-entity-name: done
-      runtime-data: done
-      test-before-configure: done
-      test-before-setup: done
-      unique-config-entry: done
+      entity-event-setup: {status: done, files: [entity.py], tests: [test_switch.py]}
+      entity-unique-id: {status: done, files: [unique_ids.py, switch.py], tests: [test_switch.py]}
+      has-entity-name: {status: done, files: [entity.py], tests: [test_switch.py]}
+      runtime-data: {status: done, files: [runtime.py], tests: [test_init.py]}
+      test-before-configure: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      test-before-setup: {status: done, files: [__init__.py], tests: [test_init.py]}
+      unique-config-entry: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      # Silver and Gold rules whose code is in this pull request
+      action-exceptions: {status: done, files: [commands.py], tests: [test_switch.py]}
+      config-entry-unloading: {status: done, files: [__init__.py], tests: [test_init.py]}
+      docs-installation-parameters: done
+      entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
+      integration-owner: done
+      log-when-unavailable: {status: done, files: [entity.py], tests: [test_init.py]}
+      parallel-updates: {status: done, files: [switch.py]}
+      devices: {status: done, files: [devices.py], tests: [test_init.py]}
+      entity-translations: {status: done, files: [entity.py, switch.py], tests: [test_switch.py]}
+      exception-translations: {status: done, files: [exceptions.py, commands.py], tests: [test_init.py, test_switch.py]}
+      icon-translations: done
   2:
     title: DHCP discovery and discovery-update-info
     files: []
     tests: []
+    quality_scale:
+      discovery: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      discovery-update-info: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
   3:
     title: Reauthentication and reconfigure
     files: []
     tests: []
+    quality_scale:
+      reauthentication-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      reconfiguration-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
   4:
     title: binary_sensor and window contacts
     files: [binary_sensor.py, window_contacts.py]
     tests: []
+    quality_scale:
+      entity-category: {status: done, files: [binary_sensor.py], tests: [test_binary_sensor.py]}
+      entity-device-class: {status: done, files: [binary_sensor.py], tests: [test_binary_sensor.py]}
+      entity-disabled-by-default: {status: done, files: [binary_sensor.py], tests: [test_binary_sensor.py]}
   5:
     title: sensor and units
     files: [sensor.py, units.py]
@@ -110,6 +189,10 @@ prs:
     title: cover and its entity actions
     files: [cover.py, services.py, services.yaml]
     tests: []
+    quality_scale:
+      action-setup: {status: done, files: [services.py], tests: [test_services.py]}
+      action-exceptions: {status: done, files: [commands.py, services.py], tests: [test_switch.py, test_services.py]}
+      docs-actions: done
   9:
     title: Remaining switch rows
     files: []
@@ -156,12 +239,18 @@ prs:
     tests: []
   20:
     title: Options flow (selective.py only if O-5 says core)
+    tier: silver
     files: [options_flow.py, selective.py]
     tests: []
+    quality_scale:
+      docs-configuration-parameters: done
+      test-coverage: done
   21:
     title: diagnostics
     files: [diagnostics.py]
     tests: []
+    quality_scale:
+      diagnostics: {status: done, files: [diagnostics.py], tests: [test_diagnostics.py]}
   22:
     title: weather
     files: [weather.py]
@@ -174,10 +263,23 @@ prs:
     title: Areas, stale devices, dynamic devices, structure cache
     files: [dynamic.py, stale.py, structure_cache.py]
     tests: []
+    quality_scale:
+      dynamic-devices: {status: done, files: [dynamic.py], tests: [test_init.py]}
+      stale-devices: {status: done, files: [stale.py], tests: [test_init.py]}
   25:
     title: Repairs and the miniserver_replaced flow
+    tier: gold
     files: [issues.py, repairs.py, replaced.py, unsupported.py]
     tests: []
+    quality_scale:
+      repair-issues: {status: done, files: [issues.py, repairs.py], tests: [test_repairs.py]}
+      docs-data-update: done
+      docs-examples: done
+      docs-known-limitations: done
+      docs-supported-devices: done
+      docs-supported-functions: done
+      docs-troubleshooting: done
+      docs-use-cases: done
   26:
     title: Health coordinator, system health, Message Center sensors
     files: [coordinator.py, health.py, system_health.py]
@@ -192,5 +294,10 @@ prs:
     tests: []
   29:
     title: Platinum claim
+    tier: platinum
     files: []
     tests: []
+    quality_scale:
+      async-dependency: done
+      inject-websession: done
+      strict-typing: done

@@ -22,7 +22,19 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   to overwrite a local edit; `scripts/core_test.sh` builds the core venv and
   runs hassfest, an import check, the pylint plugin and core's pytest in the
   checkout. The rewired `core-checks.yml` is an owner patch
-  (`docs/provenance/proposed-patches/P.21-core-checks.patch`).
+  (`docs/provenance/proposed-patches/P.21-core-checks.patch`). Fix round
+  WP-P.21b: a quality-scale rule is written `done` only when the code and
+  tests it names are in the export, and an action exemption only while no
+  action is exported; the map schedules Silver at PR 20, Gold at PR 25 and
+  Platinum with strict typing at PR 29 (the exporter adds the domain to
+  core's `.strict-typing`); the strings check resolves every translation key
+  the exported code uses (helper call sites, `Literal` aliases, local
+  variables, declared computed key sets) and fails on any it cannot; exported
+  tests pass the custom-only import guard; `--init-base` never moves a
+  recorded base over a local edit without `--force-base`; `core_test.sh`
+  exits 2 on a manifest or option error and 3 only for a package missing
+  offline; the workflow defaults to the pinned core release and a strict
+  export.
 
 - Entries that keep `legacy_compat` on now carry a standing repair card
   ("*Legacy Loxone compatibility ends when the built-in integration takes

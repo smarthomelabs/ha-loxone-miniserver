@@ -171,13 +171,13 @@ setup needs): `__init__.py`, `entry.py`, `extension.py`, `config_flow.py`,
 `quality_scale.yaml`. `entry.py` and `extension.py` are not named in the plan row
 but hold PR 1's setup helpers (P.12) and the entity seams (P.20a).
 
-With `--with-closure` (exit 0), 51 component files, 0 test files:
+With `--with-closure` (exit 0), 52 component files, 0 test files (corrected in P.21b; the first version said 51):
 
 ```
 row (15):     __init__ entry extension config_flow const runtime entity registry platform_setup
               devices unique_ids commands exceptions serial switch
 generated (4): manifest.json strings.json icons.json quality_scale.yaml
-closure (32): alarm_control_panel binary_sensor button camera climate coordinator cover dynamic
+closure (33): alarm_control_panel binary_sensor button camera climate coordinator cover dynamic
               energy event fan health issues light media_diagnostics media_player number
               options_flow scene select selective sensor services services.yaml stale
               structure_cache subentry_flow text units unsupported value_links weather
@@ -542,3 +542,599 @@ One commit on `wp/P.21-core-export` (`core: add export, sync and core-test tooli
 No trailers. `git status` is clean afterwards. The scratch core checkout keeps the
 PR 1 closure export, the regenerated CODEOWNERS/`config_flows.py`, the
 commented ruff `required-version` and the smoke test. It is throwaway.
+
+---
+
+# P.21b: fix round
+
+Brief `~/github/wt/opencode/P.21b-prompt.md`; review
+`~/github/wt/P.0/reports/P.21-review.md` (FIX FIRST). Same branch, one more commit
+on top of `10bebe1`. The orchestrator fetched the seven packages missing from the uv
+cache in P.21 (with the owner's approval), so the venv, hassfest with core's own
+ruff, pylint and core pytest now run offline. Their output is below.
+
+## Owner decisions recorded (2026-12-07)
+
+- **Q1 (tier `bronze` while `brands` and `dependency-transparency` are `todo`).**
+  PR 1 waits until the brands PR is merged and aioloxone 0.2.0 is published with
+  attestations. Row 1 keeps `tier: bronze`, and the map keeps its switches
+  (`brands_merged: false`; `dependency-transparency` is not claimed). Nothing is
+  marked exempt. The export says `submission: NOT READY` until then.
+- **Q2 (PR 1's closure is the whole tree).** A separate refactor work package (not
+  this one) introduces the seams. `--with-closure` stays as the diagnostic. The
+  workflow now defaults to the strict export. The checklist for that refactor is
+  below.
+
+## Review items
+
+| # | Review item | Result |
+|---|---|---|
+| 1 | Strict PR 1 cannot produce the planned submission | **Refactor WP** (owner, Q2). Not fixed here; checklist below. `--with-closure` is opt-in in the workflow now (default `false`). |
+| 2 | quality_scale claims without code or tests | Fixed: evidence per claim, test rules need exported tests, action exemptions follow exported actions. |
+| 3 | CRITICAL: `--init-base` discards a local edit | Fixed: refused unless `--force-base`, with the diff that would be lost. |
+| 4 | strings check misses keys the code uses | Fixed: a resolver finds every key, and an unresolvable key is an error. |
+| 5 | custom-only guard skips exported tests | Fixed. |
+| 6 | no tier schedule | Fixed: Silver at 20, Gold at 25, Platinum + strict typing at 29; `.strict-typing` written. |
+| 7 | `core_test.sh` status loss and wrong exit classes | Fixed. |
+| 8 | workflow default `dev` | Fixed: default is the pinned release `2026.11.0`; `--any-ha` and the `any_ha` input documented. |
+| 9 | report closure counts | Fixed: 52 component files and 33 closure additions (corrected in place above). |
+
+### Refactor checklist (the strict PR 1 failure list, review item 1 / Q2)
+
+`uv run --frozen python scripts/export_core.py --pr 1 --dest ../core`, exit 1, this
+session. Each line is one import the refactor must remove from PR 1's row files.
+Strict `--pr 1` passes when the list is empty.
+
+1. `alarm_control_panel.py`: imported by registry.py:244
+2. `binary_sensor.py`: imported by registry.py:244
+3. `button.py`: imported by registry.py:244
+4. `camera.py`: imported by registry.py:244
+5. `climate.py`: imported by registry.py:244
+6. `coordinator.py`: imported by __init__.py:32, runtime.py:48 (TYPE_CHECKING)
+7. `cover.py`: imported by registry.py:244, runtime.py:49 (TYPE_CHECKING)
+8. `dynamic.py`: imported by __init__.py:32, entry.py:72, runtime.py:50 (TYPE_CHECKING)
+9. `event.py`: imported by registry.py:244
+10. `fan.py`: imported by registry.py:244
+11. `issues.py`: imported by __init__.py:32
+12. `light.py`: imported by registry.py:244
+13. `media_player.py`: imported by registry.py:244
+14. `number.py`: imported by registry.py:244
+15. `options_flow.py`: imported by config_flow.py:91
+16. `scene.py`: imported by registry.py:244
+17. `select.py`: imported by registry.py:244
+18. `selective.py`: imported by platform_setup.py:53
+19. `sensor.py`: imported by registry.py:244
+20. `services.py`: imported by __init__.py:46
+21. `stale.py`: imported by __init__.py:47, platform_setup.py:57
+22. `structure_cache.py`: imported by __init__.py:48, entry.py:87
+23. `subentry_flow.py`: imported by config_flow.py:73
+24. `text.py`: imported by registry.py:244
+25. `unsupported.py`: imported by __init__.py:32
+26. `value_links.py`: imported by __init__.py:32
+27. `weather.py`: imported by registry.py:244
+
+Grouped by cause: items 1-5, 7, 9-10, 12-14, 16-17, 19, 24 and 27 (16 platforms) come
+from `registry.py:244` importing every platform. `__init__.py`/`entry.py` wire
+coordinator, dynamic, issues, services, stale, structure cache, unsupported and value
+links unconditionally. `config_flow.py` imports `options_flow` and `subentry_flow`.
+`platform_setup.py` imports `selective` and `stale`. `runtime.py` has
+`TYPE_CHECKING` imports of coordinator, cover and dynamic. Those still count,
+because core's mypy and pylint resolve them.
+
+## Item 2: quality_scale claims need the code and the tests
+
+- A map claim may now carry `files:` (the code) and `tests:` (core-layout test
+  files). The exporter writes `done` only when every named file and test is in the
+  export. Otherwise it writes `todo` and prints
+  `quality_scale: <rule> claimed done but <x> is not in the export; written as todo`.
+- Test rules: `test-coverage` needs at least one exported test, and
+  `config-flow-test-coverage` needs `test_config_flow.py`. Both are built in, so
+  they apply even when the claim names no tests.
+- Action rules (`action-setup`, `action-exceptions`, `docs-actions`): an `exempt`
+  ("adds no actions") is written `todo` once the export registers actions, and the
+  warning names them.
+- A map test pins that every `done` claim of a rule core proves in code names its
+  tests. The exempt set is `NO_TEST_RULES`: docs rules, metadata, typing and
+  constants.
+- The listing ends with `submission: NOT READY - <n> rules of the declared tier are
+  not met` while the tier has unmet rules. `Export.ready` carries the same fact.
+- Row 1 claims now name their evidence (`config_flow.py` + `test_config_flow.py`,
+  `__init__.py` + `test_init.py`, `entity.py` + `test_switch.py`, ...). The test
+  names are core's conventional ones; the porting WP (P.22) updates the map if it
+  names them otherwise.
+
+## Item 3: `--init-base` never discards a recorded local edit
+
+`sync_from_core.py --init-base` now records a base only where none exists. A file
+that still equals its base keeps it (`base kept (unchanged)`). A file edited since
+its base is refused: `refused: base kept, <file> has a local edit since its base;
+recording it as the base would let --apply replace it with core's version, losing
+the lines marked + below (send the edit to core first, or --force-base to re-base
+on purpose)`, followed by the diff core → local, so the `+` lines are what would be
+lost. Exit 1. Only `--init-base --force-base` replaces such a base, and it names
+each file (`base replaced (--force-base)`). `--force-base` without `--init-base` is
+a usage error (exit 2). The review's sequence (init, edit both, init again, apply)
+is a test: the second init is refused, the base file is unchanged byte for byte,
+the apply still refuses, and the edit survives.
+
+## Item 4: every translation key the exported code uses
+
+The old check resolved literals and constants, and turned the rest into notes or a
+prefix match. `KeyResolver` replaces it. For every key site (a `translation_key=`
+keyword, an `_attr_translation_key`/`translation_key` assignment, or a
+`"translation_key":` dict entry) it resolves the finite set of keys:
+
+1. a key set declared in the map for that `(module, expression)`
+   (`computed_translation_keys`);
+2. a string literal; both arms of a conditional;
+3. a parameter with a `Literal[...]` annotation, directly or through a type alias:
+   every member is required (`commands._error(key: CommandErrorKey)`,
+   `services._fail(key: ServiceErrorKey)`);
+4. any other parameter: the argument at every call site that can reach the function
+   (same module by name, importing modules by name, any module by attribute;
+   private and nested helpers only in their module), resolved recursively
+   (`sensor._reading(..., "outdoor_temperature")`, `issues._create(..., "firmware_unsupported")`,
+   energy's nested `register(...)`). A function passed around as a value, or a
+   call with `*args`/`**kwargs`, is an error;
+5. a loop or comprehension variable over a literal sequence, a comprehension, a
+   parameter's call-site sequences or a module constant, unpacked by position
+   (`for state, key, enabled, diag in ((...), ...)`);
+6. a local variable: the union of its assignments; a module constant.
+
+Anything else is an error: `<module>.py:<line>: translation_key <expr> cannot be
+resolved statically (declare its keys under computed_translation_keys in the export
+map)`. A declaration for an exported module whose expression the code no longer has
+is a stale-declaration error. Each resolved key must be in the reduced
+`strings.json` under the site's section. Entity keys are scoped to the site's
+platform: the module's own name, or `entity_platforms` for modules such as
+`energy.py → sensor` and `window_contacts.py → binary_sensor`. A key only another
+platform has fails. A `x.translation_key` re-read (the diagnostics rows) is a copy
+of a key checked where it was set, and is skipped.
+
+Six computed sites are declared: `cause_*` over `SmokeCause`, energy
+`total_*`/`total_neg_*` over `_PERIODS` and `charge_power_1..7`, the 26 health keys
+over `HEALTH_KEYS`, and `legacy_field_*`. `test_declared_key_sets_match_the_code`
+pins each declaration to the code's own source, so the list cannot drift.
+
+The review's deletions, on a copy of the real tree, exporting PR 29 (all modules):
+`entity.sensor.firmware_version`, `entity.sensor.outdoor_temperature`,
+`entity.binary_sensor.cause_water`, `exceptions.command_timeout`,
+`issues.firmware_unsupported` and `entity.sensor.sd_errors` each fail the export
+(`test_real_tree_missing_key_fails_the_export`, 6 cases). The unmodified tree
+resolves every key: `--pr 29` exits 0.
+
+## Item 5: the custom-only guard covers exported tests
+
+Every exported test `.py` file goes through `test_import_problems`. The supported
+`homeassistant.components.loxone_miniserver[.x]` import is allowed. Errors are
+`custom_components…` and `pytest_homeassistant_custom_component`, and any
+`compat`/`takeover`/`legacy_compat`/overlay-only module or a
+`LEGACY_COMPAT`/`TAKEOVER` name, through the core spelling or a relative import.
+There are six failing spellings and one passing case.
+
+## Item 6: tiers per row and strict typing
+
+| row | tier from here | claims added |
+|---|---|---|
+| 1 | bronze | Bronze rules, plus the Silver/Gold rules whose code is in PR 1 (unloading, unavailable, log-when-unavailable, parallel-updates, integration-owner, devices, entity/exception/icon translations, action-exceptions) |
+| 2 | | discovery, discovery-update-info |
+| 3 | | reauthentication-flow, reconfiguration-flow |
+| 4 | | entity-category, entity-device-class, entity-disabled-by-default |
+| 8 | | action-setup, action-exceptions, docs-actions (the actions arrive) |
+| 20 | **silver** | docs-configuration-parameters, test-coverage |
+| 21 | | diagnostics |
+| 24 | | dynamic-devices, stale-devices |
+| 25 | **gold** | repair-issues, the remaining docs-* Gold rules |
+| 29 | **platinum** | async-dependency, inject-websession, strict-typing |
+
+With `strict-typing` written `done`, `write_export` inserts
+`homeassistant.components.loxone_miniserver.*` into core's `.strict-typing` in sorted
+position. An export without it removes the line again. The workflow regenerates
+`mypy.ini` (`-p mypy_config`) and shows the diff. In the scratch checkout:
+
+```
+$ uv run --frozen python scripts/export_core.py --pr 29 --dest ../core
+PR 29: 56 component files, 0 test files
+…
+submission: NOT READY - 31 rules of the declared tier are not met
+strict typing: homeassistant.components.loxone_miniserver.* in .strict-typing
+exit=0
+$ git -C ../core diff -- .strict-typing
+@@ -394,6 +394,7 @@ homeassistant.components.london_underground.*
+ homeassistant.components.lookin.*
+ homeassistant.components.lorawan.*
+ homeassistant.components.lovelace.*
++homeassistant.components.loxone_miniserver.*
+ homeassistant.components.luftdaten.*
+$ bash scripts/core_test.sh --core ../core hassfest     (PR 29 export)
+Integrations: 1
+Invalid integrations: 1
+* [ERROR] [QUALITY_SCALE] [strict-typing] Requirements ['aioloxone==0.1.0'] do not conform PEP 561 (https://peps.python.org/pep-0561/)
+* [ERROR] [QUALITY_SCALE] [strict-typing] They should be typed and have a 'py.typed' file
+* [ERROR] [QUALITY_SCALE] Please check the documentation at https://contributors.home-assistant.io/core/quality-scale/strict-typing/
+* [ERROR] [QUALITY_SCALE] Quality scale tier bronze requires quality scale rules to be met:
+  (31 rules: todo)
+exit=1
+```
+
+hassfest accepts the `.strict-typing` entry: no "missing from .strict-typing" error.
+The PEP 561 error is an artefact of the venv: aioloxone is installed editable from
+`../aioloxone` (`--aioloxone`), and the editable distribution's file list has no
+`py.typed`, although `../aioloxone/src/aioloxone/py.typed` exists. See "Not
+verified". hassfest reports the lowest unmet tier ("bronze") first; the exported
+manifest says `"quality_scale": "platinum"`. The scratch checkout was then reset to
+the PR 1 closure export. `.strict-typing` is back to core's own content.
+
+## Item 7: `core_test.sh`
+
+- The manifest is parsed in a command substitution whose status is checked, not in
+  a process substitution. A manifest that does not parse, or whose `requirements`
+  is not a list of strings, exits 2
+  (`cannot read the requirements of …/manifest.json: …`) before any `uv pip install`.
+- `--core`, `--venv` and `--aioloxone` without a value exit 2 with
+  `<option> needs a value` (before: 1 from `set -u`).
+- `uv venv` failing exits 2 (`cannot create the venv`).
+- Exit 3 is reserved for an offline install whose uv output says a package "needs
+  to be downloaded". Any other uv failure, online or offline (a resolver conflict),
+  exits 2 with `the venv cannot be built - uv failed`.
+- The header documents the exit classes and `--any-ha`: it skips the pin check, but
+  the venv still installs `pytest-homeassistant` at the checkout's version, so the
+  ref must be a released tag.
+
+## Item 8: workflow owner patch
+
+`docs/provenance/proposed-patches/P.21-core-checks.patch`, rebuilt. Base
+`main@a224590` (scratch copy of the workflow verified identical to blob `e97c0e61`).
+**sha256 `8722fcc5b35d7aaeb873257a47b5c065344753c41bcfa9af4c59d7e5d392d569`**
+(replaces `166258d7…`, README row updated; the sha is of the file as committed, after prek's
+trailing-whitespace hook trimmed the blank context lines, re-checked afterwards). `git apply --check` passes in a scratch
+clone at `a224590`. Applied there, the workflow is byte-identical to the intended
+file, and it parses: inputs `any_ha, core_ref, pr, with_closure`, 10 steps.
+Changes against the P.21 version:
+
+- `core_ref` defaults to `2026.11.0`, the release this repository pins, not `dev`.
+  The header explains why: `pytest-homeassistant==<checkout version>` exists only
+  for released tags.
+- `with_closure` defaults to `false`: the strict export, and the diagnostic is
+  opt-in (Q2).
+- `--any-ha` is no longer hard-coded. A boolean input `any_ha` (default `false`)
+  adds it to every step, for a released tag other than the pin.
+- The generate step also regenerates `mypy_config` and diffs `mypy.ini` and
+  `.strict-typing`.
+
+As in P.21, the guard refuses shell commands naming the workflow path. The base
+was read with the Read tool, written to the scratchpad, and its git blob hash
+compared with `git ls-tree a224590 .github/workflows/`. The patch was produced with
+difflib and checked with `git apply`.
+
+## Scratch-checkout outputs, P.21b (core 2026.11.0, offline, unmodified core)
+
+The scratch checkout was reset first. Core's `pyproject.toml` `required-version`
+line is restored (P.21 had commented it out), and the generated files are reset, so
+the checks below run against core 2026.11.0 as released, plus the export. The venv
+was deleted and rebuilt by the script.
+
+### PR 1 export with `--with-closure` (diagnostic)
+
+```
+$ uv run --frozen python scripts/export_core.py --pr 1 --dest ../core --with-closure
+PR 1: 52 component files, 0 test files
+warning: quality_scale: action-setup claimed exempt but the export registers actions (disable_sun_automation, enable_sun_automation, quick_shade, send_command, send_secured_command); written as todo
+warning: quality_scale: config-flow-test-coverage claimed done but the export carries no core tests; written as todo
+warning: quality_scale: config-flow claimed done but test_config_flow.py is not in the export; written as todo
+warning: quality_scale: docs-actions claimed exempt but the export registers actions (disable_sun_automation, enable_sun_automation, quick_shade, send_command, send_secured_command); written as todo
+warning: quality_scale: entity-event-setup claimed done but test_switch.py is not in the export; written as todo
+warning: quality_scale: entity-unique-id claimed done but test_switch.py is not in the export; written as todo
+warning: quality_scale: has-entity-name claimed done but test_switch.py is not in the export; written as todo
+warning: quality_scale: runtime-data claimed done but test_init.py is not in the export; written as todo
+warning: quality_scale: test-before-configure claimed done but test_config_flow.py is not in the export; written as todo
+warning: quality_scale: test-before-setup claimed done but test_init.py is not in the export; written as todo
+warning: quality_scale: unique-config-entry claimed done but test_config_flow.py is not in the export; written as todo
+warning: quality_scale: action-exceptions claimed done but test_switch.py is not in the export; written as todo
+warning: quality_scale: config-entry-unloading claimed done but test_init.py is not in the export; written as todo
+warning: quality_scale: entity-unavailable claimed done but test_switch.py is not in the export; written as todo
+warning: quality_scale: log-when-unavailable claimed done but test_init.py is not in the export; written as todo
+warning: quality_scale: devices claimed done but test_init.py is not in the export; written as todo
+warning: quality_scale: entity-translations claimed done but test_switch.py is not in the export; written as todo
+warning: quality_scale: exception-translations claimed done but test_init.py, test_switch.py are not in the export; written as todo
+warning: quality_scale: tier bronze declared but these rules are todo (hassfest rejects that): action-setup, brands, config-flow, config-flow-test-coverage, dependency-transparency, docs-actions, entity-event-setup, entity-unique-id, has-entity-name, runtime-data, test-before-configure, test-before-setup, unique-config-entry
+warning: no core tests for PRs 1..1 under tests_core/loxone_miniserver (P.22 ports them)
+submission: NOT READY - 13 rules of the declared tier are not met
+written: ~/github/wt/P.21/core/homeassistant/components/loxone_miniserver
+removed (no tests): ~/github/wt/P.21/core/tests/components/loxone_miniserver
+exit=0
+```
+
+(33 lines `… (closure)` and 4 `… (generated)` omitted; 15 row + 33 closure +
+4 generated = 52.) Every Bronze claim with named tests is now `todo`, because P.22
+has not ported any tests. The action exemptions are `todo` too, because the closure
+carries five actions.
+
+### `core_test.sh venv` (offline, built by the script)
+
+```
+$ bash scripts/core_test.sh --core ../core --aioloxone ../aioloxone venv
+core_test: venv ~/github/wt/P.21/core/.venv-loxone (Home Assistant 2026.11.0, offline)
+Using CPython 3.14.8 interpreter at: /opt/homebrew/opt/python@3.14/bin/python3.14
+Creating virtual environment at: ~/github/wt/P.21/core/.venv-loxone
+Activate with: source ~/github/wt/P.21/core/.venv-loxone/bin/activate
+ + webrtc-models==0.3.0
+ + yarl==1.25.1
+ + zeroconf==0.152.0
+exit=0
+```
+
+### hassfest (core's own ruff 0.17.3; nothing in core edited)
+
+```
+$ bash scripts/core_test.sh --core ../core hassfest
+Integrations: 1
+Invalid integrations: 1
+
+Integration loxone_miniserver - homeassistant/components/loxone_miniserver:
+* [ERROR] [QUALITY_SCALE] Quality scale tier bronze requires quality scale rules to be met:
+  action-setup: todo
+  brands: todo
+  config-flow: todo
+  config-flow-test-coverage: todo
+  dependency-transparency: todo
+  docs-actions: todo
+  entity-event-setup: todo
+  entity-unique-id: todo
+  has-entity-name: todo
+  runtime-data: todo
+  test-before-configure: todo
+  test-before-setup: todo
+  unique-config-entry: todo
+
+exit=1
+```
+
+All 24 validators ran (`Validating application_credentials … config_flow`, as in
+P.21). The only finding is the tier conflict. Now that the claims are honest it
+lists 13 rules: `brands` and `dependency-transparency` (Q1, waiting on OS-8 and
+0.2.0), the 9 Bronze rules whose tests are not ported yet (P.22), and the two action
+exemptions that the closure invalidates. The strict PR 1 export will not carry the
+actions.
+
+### Import
+
+```
+core_test: imported 47 modules of homeassistant.components.loxone_miniserver
+exit=0
+```
+
+### pylint with core's plugin and config (now runs)
+
+```
+$ bash scripts/core_test.sh --core ../core pylint
+************* Module homeassistant.components.loxone_miniserver.coordinator
+homeassistant/components/loxone_miniserver/coordinator.py:79:0: C7411: Derived SensorEntity is recommended to be placed in the 'sensor' module (home-assistant-enforce-class-module)
+************* Module homeassistant.components.loxone_miniserver.event
+homeassistant/components/loxone_miniserver/event.py:611:4: W7442: The name of translation_key 'doorbell' is the same as the name of device class 'doorbell' ("Doorbell"); remove only its name from strings.json, the key is also used for other translations, icons or in code (home-assistant-redundant-translation-key)
+************* Module homeassistant.components.loxone_miniserver.sensor
+homeassistant/components/loxone_miniserver/sensor.py:150:4: E7403: Return type should be ['StateType', 'str', 'int', 'float', None, 'date', 'datetime', 'Decimal'] in native_value (home-assistant-return-type)
+************* Module homeassistant.components.loxone_miniserver.unsupported
+homeassistant/components/loxone_miniserver/unsupported.py:108:0: C7411: Derived SensorEntityDescription is recommended to be placed in the 'sensor' module (home-assistant-enforce-class-module)
+homeassistant/components/loxone_miniserver/unsupported.py:127:0: C7411: Derived SensorEntity is recommended to be placed in the 'sensor' module (home-assistant-enforce-class-module)
+homeassistant/components/loxone_miniserver/unsupported.py:145:8: W0621: Redefining name 'device_control' from outer scope (line 66) (redefined-outer-name)
+************* Module homeassistant.components.loxone_miniserver.media_player
+homeassistant/components/loxone_miniserver/media_player.py:160:14: W0621: Redefining name 'wire_volume' from outer scope (line 174) (redefined-outer-name)
+homeassistant/components/loxone_miniserver/media_player.py:397:37: E7402: Argument 2 should be of type MediaType | str in async_play_media (home-assistant-argument-type)
+************* Module homeassistant.components.loxone_miniserver.value_links
+homeassistant/components/loxone_miniserver/value_links.py:128:0: C7413: 'CONF_OFFSET' is already defined in homeassistant.const with the same value, import it instead of redefining it (home-assistant-duplicate-const)
+homeassistant/components/loxone_miniserver/value_links.py:742:0: C7411: Derived SensorEntity is recommended to be placed in the 'sensor' module (home-assistant-enforce-class-module)
+************* Module homeassistant.components.loxone_miniserver.binary_sensor
+homeassistant/components/loxone_miniserver/binary_sensor.py:475:8: C7402: User visible logger messages must start with a capital letter or downgrade to debug (home-assistant-logger-capital)
+homeassistant/components/loxone_miniserver/binary_sensor.py:617:4: W7442: The name of translation_key 'presence' is the same as the name of device class 'presence' ("Presence"); remove the translation_key and its strings.json entry (home-assistant-redundant-translation-key)
+homeassistant/components/loxone_miniserver/binary_sensor.py:635:4: W7442: The name of translation_key 'lock' is the same as the name of device class 'lock' ("Lock"); remove the translation_key and its strings.json entry (home-assistant-redundant-translation-key)
+************* Module homeassistant.components.loxone_miniserver.select
+homeassistant/components/loxone_miniserver/select.py:423:12: C7412: Setting `select_cmd=None` is redundant, it is already the default (home-assistant-entity-description-redundant-default)
+homeassistant/components/loxone_miniserver/select.py:424:12: C7412: Setting `writes=False` is redundant, it is already the default (home-assistant-entity-description-redundant-default)
+************* Module homeassistant.components.loxone_miniserver.devices
+homeassistant/components/loxone_miniserver/devices.py:143:46: W7429: format_mac() is unnecessary with CONNECTION_NETWORK_MAC; the device registry normalizes MAC addresses automatically (home-assistant-unnecessary-format-mac)
+************* Module homeassistant.components.loxone_miniserver.const
+homeassistant/components/loxone_miniserver/const.py:51:0: C7413: 'CONF_TOKEN' is already defined in homeassistant.const with the same value, import it instead of redefining it (home-assistant-duplicate-const)
+homeassistant/components/loxone_miniserver/const.py:160:0: C7413: 'ATTR_LOCKED' is already defined in homeassistant.const with the same value, import it instead of redefining it (home-assistant-duplicate-const)
+exit=1
+```
+
+That is 18 findings in the 52-file closure. Only three are in PR 1 row files:
+`devices.py:143` (`format_mac()` unnecessary) and `const.py:51`/`const.py:160`
+(`CONF_TOKEN`, `ATTR_LOCKED` duplicate `homeassistant.const`). The rest belong to
+later rows: platform-class placement in `coordinator.py`/`unsupported.py`/`value_links.py`,
+redundant translation keys `doorbell`/`presence`/`lock`, `sensor.py:150` return
+type, `media_player.py:397` argument type, a logger capital, two redundant
+description defaults, two redefined names and `CONF_OFFSET`. They are integration
+code findings for the PR packages that export those files. This fix round
+(tooling only) does not change them. Listed for the orchestrator under "Owner
+steps".
+
+### core pytest
+
+```
+$ bash scripts/core_test.sh --core ../core pytest
+core_test: no core tests at tests/components/loxone_miniserver (export_core.py exported none for this PR)
+exit=4
+```
+
+No core-layout tests exist yet (P.22). To prove that core's harness now loads, a
+throwaway smoke test was written **in the scratch checkout only**
+(`tests/components/loxone_miniserver/test_smoke.py`: built-in integration with tier
+`bronze`, user step through core's flow manager). It ran through the script, with
+core's `tests/conftest.py` and `tests/components/conftest.py` (no `--noconftest`
+this time; `aiohasupervisor` is installed):
+
+```
+$ bash scripts/core_test.sh --core ../core pytest -- -q
+Generating translations for loxone_miniserver
+..                                                                       [100%]
+2 passed in 0.39s
+exit=0
+```
+
+Non-vacuous: with the tier assertion changed to `"gold"`, the run printed
+`E AssertionError: assert 'bronze' == 'gold'`, `1 failed, 1 passed`. The smoke test
+was then deleted, and the next export removed its directory.
+
+## Tests and non-vacuity, P.21b
+
+New tests, each failing on the P.21 code first. Run before the fix:
+`30 failed, 54 passed` in `tests/test_export_core.py` (every new test except the
+literal-key case, which P.21 already caught, and the unmodified-tree case). The
+sync tests showed `2 failed, 12 passed`, and the core_test.sh tests `7 failed, 14 passed`.
+
+- `tests/test_export_core.py`: test rule without tests → todo; evidence missing
+  or present (2); evidence file of a later row; action exemption follows exported
+  actions; real closure claims nothing it cannot back; map claims name their tests;
+  real tier schedule; real PR 29 platinum + `.strict-typing` written and removed;
+  real-tree missing key fails (6); real tree resolves every key; resolution rules
+  (7: Literal alias, call site, local conditional, unresolvable caller, undeclared
+  f-string, dict entry, wrong platform); declared sets required and stale
+  declaration; unused helper; custom-only test imports (6) and the allowed core
+  import; declared sets equal the code's sources.
+- `tests/test_sync_from_core.py`: init-base refuses over a local edit and the
+  apply still refuses; `--force-base`; `--force-base` alone is a usage error (that
+  one already passed before, because argparse rejected the unknown flag).
+- `tests/test_core_test_script.py`: invalid manifest exits 2 before any install;
+  option without operand (3); online failure is 2, not 3; offline conflict without a
+  download is 2; `uv venv` failure is 2.
+- Changed: the old "runtime key is a note" test is gone (such a key is now resolved
+  or is an error), the prefix case expects the new error, the test-rule warning
+  carries "; written as todo", and the listing test expects the `NOT READY` line.
+  The fake map declares the fake `cause_*` key set.
+
+Mutation run on the final code. Each defect was reintroduced in place, the three
+tooling test files were run, and the file was restored. Script:
+`scratchpad/mutate.py`; output verbatim:
+
+```
+| item 2: claims never downgraded | 6 failed, 112 passed, 5 warnings in 10.00s |
+    tests/test_export_core.py::test_test_rule_claim_without_core_tests_warns
+    tests/test_export_core.py::test_test_rule_without_exported_tests_is_written_todo
+    tests/test_export_core.py::test_done_claim_needs_its_evidence_in_the_export[evidence-missing]
+    tests/test_export_core.py::test_evidence_file_of_a_later_row_downgrades
+    tests/test_export_core.py::test_action_exemption_follows_the_exported_actions
+    tests/test_export_core.py::test_real_pr1_closure_claims_nothing_it_cannot_back
+| item 5: test-import guard off | 6 failed, 112 passed, 5 warnings in 10.06s |
+    tests/test_export_core.py::test_custom_only_import_in_an_exported_test_fails[custom-components]
+    tests/test_export_core.py::test_custom_only_import_in_an_exported_test_fails[core-compat]
+    tests/test_export_core.py::test_custom_only_import_in_an_exported_test_fails[core-takeover]
+    tests/test_export_core.py::test_custom_only_import_in_an_exported_test_fails[phcc]
+    tests/test_export_core.py::test_custom_only_import_in_an_exported_test_fails[name]
+    tests/test_export_core.py::test_custom_only_import_in_an_exported_test_fails[overlay]
+| item 4: Literal annotations ignored | 5 failed, 113 passed, 5 warnings in 9.78s |
+    tests/test_export_core.py::test_real_pr1_with_closure_is_core_shaped
+    tests/test_export_core.py::test_real_pr1_closure_claims_nothing_it_cannot_back
+    tests/test_export_core.py::test_real_pr29_exports_platinum_with_strict_typing
+    tests/test_export_core.py::test_real_tree_resolves_every_key
+    tests/test_export_core.py::test_translation_key_resolution[literal-alias]
+| item 4: call sites ignored | 8 failed, 110 passed, 5 warnings in 9.67s |
+    tests/test_export_core.py::test_real_pr1_with_closure_is_core_shaped
+    tests/test_export_core.py::test_real_pr1_closure_claims_nothing_it_cannot_back
+    tests/test_export_core.py::test_real_pr29_exports_platinum_with_strict_typing
+    tests/test_export_core.py::test_real_tree_missing_key_fails_the_export[helper-call-site]
+    tests/test_export_core.py::test_real_tree_missing_key_fails_the_export[issue-helper]
+    tests/test_export_core.py::test_real_tree_resolves_every_key
+    tests/test_export_core.py::test_translation_key_resolution[call-site]
+    tests/test_export_core.py::test_translation_key_resolution[unresolvable-caller]
+| item 4: declared key sets not required | 3 failed, 115 passed, 5 warnings in 10.03s |
+    tests/test_export_core.py::test_real_tree_missing_key_fails_the_export[declared-enum-set]
+    tests/test_export_core.py::test_real_tree_missing_key_fails_the_export[health-attribute]
+    tests/test_export_core.py::test_declared_computed_keys_are_required
+| item 6: .strict-typing not written | 1 failed, 117 passed, 5 warnings in 9.51s |
+    tests/test_export_core.py::test_real_pr29_exports_platinum_with_strict_typing
+| item 3: --init-base overwrites the base (old behaviour) | 2 failed, 116 passed, 5 warnings in 10.10s |
+    tests/test_sync_from_core.py::test_init_base_never_discards_a_recorded_local_edit
+    tests/test_sync_from_core.py::test_init_base_force_rebases_on_purpose
+| item 7: every install failure exits 3 | 2 failed, 116 passed, 5 warnings in 10.08s |
+    tests/test_core_test_script.py::test_online_install_failure_is_a_setup_error_not_a_cache_miss
+    tests/test_core_test_script.py::test_offline_failure_without_a_download_is_a_setup_error
+| item 7: manifest error ignored | 1 failed, 117 passed, 5 warnings in 10.37s |
+    tests/test_core_test_script.py::test_invalid_manifest_is_a_setup_error_before_any_install
+| item 7: operand check removed | 3 failed, 115 passed, 5 warnings in 10.35s |
+    tests/test_core_test_script.py::test_option_without_operand_is_a_usage_error[--core]
+    tests/test_core_test_script.py::test_option_without_operand_is_a_usage_error[--venv]
+    tests/test_core_test_script.py::test_option_without_operand_is_a_usage_error[--aioloxone]
+```
+
+## Gates, P.21b (worktree, this session, final code)
+
+```
+$ uv run --frozen pytest -p no:cacheprovider -q
+472 snapshots passed.
+2380 passed, 7 skipped, 7 warnings in 445.27s (0:07:25)
+exit=0
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 70 modules.                exit=0
+$ uv run --frozen mypy
+Success: no issues found in 220 source files        exit=0
+$ uv run --frozen ruff check .
+All checks passed!                                  exit=0
+$ uv run --frozen ruff format --check .
+289 files already formatted                         exit=0
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay   exit=0
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date     exit=0
+```
+
+`prek run --all-files` (changes staged). The first run failed only on two hooks,
+which fixed the files: `end-of-file-fixer` (this report) and `trailing-whitespace`
+(the patch's blank context lines; re-verified and re-hashed above). The final run is
+pasted under "Commit, P.21b".
+
+## Not verified, P.21b
+
+- The strict-typing PEP 561 check against the released aioloxone wheel. Here
+  aioloxone is an editable install of `../aioloxone` (0.1.0 placeholder), whose
+  file list lacks `py.typed`. Owner, once 0.2.0 is published:
+  `bash scripts/core_test.sh --core <core> --online venv` (no `--aioloxone`, so the
+  manifest pin is installed from the index), export `--pr 29`, then `hassfest`.
+- Core pytest on real PR tests: none exist until P.22. Only the scratch smoke test
+  ran, and it is not part of the repository.
+- The workflow has not run on GitHub (no push allowed). Its steps ran locally as
+  above.
+- The test file names in the map's evidence (`test_config_flow.py`,
+  `test_init.py`, `test_switch.py`, ...) are core's conventions, not yet checked
+  against P.22's ported files.
+
+## Owner steps, P.21b
+
+- Apply `P.21-core-checks.patch` (sha above). Run "Core checks (manual)" with
+  defaults (strict, `2026.11.0`) to see the refactor checklist in CI, or with
+  `with_closure: true` for the diagnostic run.
+- For the orchestrator, not this WP: the refactor WP (checklist above); P.22 test
+  ports matching the map's evidence names; the 18 pylint findings, routed to the
+  PR packages of the files they sit in (3 in PR 1 row files: `devices.py:143`,
+  `const.py:51`, `const.py:160`).
+
+## Commit, P.21b
+
+One commit on `wp/P.21-core-export` on top of `10bebe1` (`core: fix the export
+tooling after the P.21 review`), with no trailers. `git status` is clean afterwards.
+The scratch core checkout holds the PR 1 closure export and the `.venv-loxone`
+built offline. Core's own files are back to 2026.11.0. Final prek run, with the
+changes staged:
+
+```
+check yaml...................................................................................Passed
+check json...................................................................................Passed
+check toml...................................................................................Passed
+check for broken symlinks....................................................................Passed
+check for added large files..................................................................Passed
+detect private key...........................................................................Passed
+fix end of files.............................................................................Passed
+trim trailing whitespace.....................................................................Passed
+ruff check...................................................................................Passed
+ruff format..................................................................................Passed
+Detect hardcoded secrets.....................................................................Passed
+mypy --strict................................................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG).......................Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4).........................Passed
+guard parity (scripts/guard/* against PARITY.sha256).........................................Passed
+agent files in sync with AGENTS.md...........................................................Passed
+agent files meta test........................................................................Passed
+pytest (fast subset, no network).............................................................Passed
+prek exit=0
+```

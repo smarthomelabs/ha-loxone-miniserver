@@ -28,8 +28,15 @@
 # (--any-ha skips the second check).
 #
 # Steps: venv | hassfest | import | pylint | pytest | all (in that order).
-# Exit codes: 0 ok, 1 a check failed, 2 usage or setup error, 3 a package is not
-# available offline (the message names it), 4 no core tests were exported.
+# Exit codes: 0 ok, 1 a check failed, 2 usage or setup error (a bad option, an
+# unreadable manifest, uv failing for any other reason, also online), 3 a package
+# is not available offline (uv says it "needs to be downloaded"; the message names
+# it), 4 no core tests were exported.
+#
+# --any-ha skips the check that the checkout's version equals this repository's
+# pytest-homeassistant pin; the plugin is still installed at the checkout's
+# version, so the checkout must be a released tag (a dev checkout has no
+# matching pytest-homeassistant on the index).
 
 set -euo pipefail
 
@@ -50,11 +57,17 @@ usage() {
 
 die() { echo "core_test: $1" >&2; exit "${2:-2}"; }
 
+# The operand of option $1, or a usage error when there is none.
+operand() {
+    [[ $# -ge 2 && -n "$2" && "$2" != --* ]] || { usage >&2; die "$1 needs a value"; }
+    echo "$2"
+}
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --core) CORE="$2"; shift 2 ;;
-        --venv) VENV="$2"; shift 2 ;;
-        --aioloxone) AIOLOXONE="$2"; shift 2 ;;
+        --core) CORE="$(operand "$@")" || exit 2; shift 2 ;;
+        --venv) VENV="$(operand "$@")" || exit 2; shift 2 ;;
+        --aioloxone) AIOLOXONE="$(operand "$@")" || exit 2; shift 2 ;;
         --online) ONLINE=1; shift ;;
         --any-ha) ANY_HA=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -116,16 +129,31 @@ step_venv() {
         if [[ -d "$AIOLOXONE" ]]; then reqs+=(-e "$AIOLOXONE"); else reqs+=("$AIOLOXONE"); fi
     else
         [[ -f "$CORE/$COMPONENT/manifest.json" ]] || die "no exported $COMPONENT/manifest.json (run export_core.py first)"
-        while IFS= read -r req; do reqs+=("$req"); done < <(
-            python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1])).get("requirements", [])))' \
-                "$CORE/$COMPONENT/manifest.json")
+        # A command substitution, not a process substitution: its status is checked,
+        # so a manifest that does not parse stops here, before anything is installed.
+        local manifest_reqs
+        manifest_reqs=$(python3 -c '
+import json, sys
+reqs = json.load(open(sys.argv[1])).get("requirements", [])
+if not isinstance(reqs, list) or not all(isinstance(r, str) for r in reqs):
+    sys.exit("requirements is not a list of strings")
+print("\n".join(reqs))' "$CORE/$COMPONENT/manifest.json" 2>&1) \
+            || die "cannot read the requirements of $COMPONENT/manifest.json: ${manifest_reqs##*$'\n'}"
+        while IFS= read -r req; do [[ -n "$req" ]] && reqs+=("$req"); done <<<"$manifest_reqs"
     fi
     echo "core_test: venv $CORE/$VENV (Home Assistant $HA_VERSION${offline:+, offline})"
-    uv venv ${offline[@]+"${offline[@]}"} --allow-existing --python 3.14 "$CORE/$VENV"
     local out
+    if ! out=$(uv venv ${offline[@]+"${offline[@]}"} --allow-existing --python 3.14 "$CORE/$VENV" 2>&1); then
+        echo "$out" >&2
+        die "cannot create the venv at $CORE/$VENV"
+    fi
+    echo "$out"
     if ! out=$(uv pip install ${offline[@]+"${offline[@]}"} --python "$PY" "${reqs[@]}" 2>&1); then
         echo "$out" >&2
-        die "the venv cannot be built ${offline:+offline }- the packages named above are not in the uv cache" 3
+        if [[ "$ONLINE" -eq 0 ]] && grep -q "needs to be downloaded" <<<"$out"; then
+            die "the venv cannot be built offline - the packages named above are not in the uv cache" 3
+        fi
+        die "the venv cannot be built - uv failed (see above)"
     fi
     echo "$out" | tail -n 3
 }

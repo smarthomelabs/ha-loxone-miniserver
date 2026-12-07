@@ -164,3 +164,42 @@ def test_generated_files_not_compared_when_the_export_fails(tmp_path: Path) -> N
 def test_binary_diff_is_named_not_printed(tmp_path: Path) -> None:
     """A non-text merged file produces a one-line note instead of a garbled diff."""
     assert sync_script.unified_diff(b"\xff\x00", b"\xfe", "a/x", "b/x") == "binary files a/x and b/x differ\n"
+
+
+def test_init_base_never_discards_a_recorded_local_edit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Review item 3: re-initialising over a local edit is refused, says what would be lost, and keeps the edit."""
+    root, core = _merged_repo(tmp_path)
+    assert _run(root, core, "--init-base") == 0
+    state_before = (root / sync_script.STATE_FILE).read_text(encoding="utf-8")
+    local = '"""Switch, edited here after the merge."""\n'
+    _repo_file(root, "switch.py").write_text(local, encoding="utf-8")
+    _core_file(core, "switch.py").write_text('"""Switch, edited in core."""\n', encoding="utf-8")
+    capsys.readouterr()
+    assert _run(root, core, "--init-base") == 1
+    out = capsys.readouterr().out
+    assert f"refused: base kept, integration/{DOMAIN}/switch.py has a local edit since its base" in out
+    assert '+"""Switch, edited here after the merge."""' in out  # the edit a later --apply would discard
+    assert (root / sync_script.STATE_FILE).read_text(encoding="utf-8") == state_before
+    # the review's sequence: the next --apply still refuses, and the edit survives
+    assert _run(root, core, "--apply") == 1
+    assert _repo_file(root, "switch.py").read_text(encoding="utf-8") == local
+
+
+def test_init_base_force_rebases_on_purpose(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """--force-base records the edited file as the new base, naming each file it re-based."""
+    root, core = _merged_repo(tmp_path)
+    assert _run(root, core, "--init-base") == 0
+    _repo_file(root, "switch.py").write_text('"""Switch, sent to core and merged there."""\n', encoding="utf-8")
+    capsys.readouterr()
+    assert _run(root, core, "--init-base", "--force-base") == 0
+    assert f"base replaced (--force-base): integration/{DOMAIN}/switch.py" in capsys.readouterr().out
+    assert _run(root, core, "--init-base") == 0
+    assert "base kept (unchanged)" in capsys.readouterr().out
+
+
+def test_force_base_needs_init_base(tmp_path: Path) -> None:
+    """--force-base alone is a usage error."""
+    root, core = _merged_repo(tmp_path)
+    with pytest.raises(SystemExit) as err:
+        _run(root, core, "--force-base")
+    assert err.value.code == 2

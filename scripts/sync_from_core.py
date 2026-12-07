@@ -17,7 +17,11 @@ sha256 recorded in ``docs/core/core-sync.json`` when it last matched core.
   ``--apply``: the edit goes to core first (or is reverted), never the other way.
 * no base recorded: refused. ``--init-base`` records the current repository
   files as the base once, when the pull request merges; the owner checks
-  first that they are what was exported.
+  first that they are what was exported. ``--init-base`` never moves a base
+  that is already recorded: a file whose content still equals its base keeps
+  it, and a file edited since its base is refused with the diff that a later
+  ``--apply`` would discard (core's version against the local edit). Only
+  ``--init-base --force-base`` replaces such a base, and names each file.
 
 The generated files (``manifest.json``, ``strings.json``, ``icons.json``,
 ``quality_scale.yaml``) have no verbatim source here; their diff against what
@@ -132,7 +136,13 @@ def merged_pairs(repo_root: Path, core: Path, map_path: Path) -> tuple[list[Pair
 
 
 def sync(  # noqa: C901 - the three-way decision table of the module docstring, one branch per row
-    repo_root: Path, core: Path, *, map_path: Path, apply: bool = False, init_base: bool = False
+    repo_root: Path,
+    core: Path,
+    *,
+    map_path: Path,
+    apply: bool = False,
+    init_base: bool = False,
+    force_base: bool = False,
 ) -> list[Outcome]:
     """Compare every merged file with core and decide; writes only with ``apply`` or ``init_base``."""
     export_core.check_core_checkout(core)
@@ -148,8 +158,7 @@ def sync(  # noqa: C901 - the three-way decision table of the module docstring, 
             continue
         here, there = pair.repo.read_bytes(), pair.core.read_bytes()
         if init_base:
-            state[pair.key] = _sha(here)
-            outcomes.append(Outcome(pair.key, "base recorded"))
+            outcomes.append(_init_base(pair, here, there, state, force=force_base))
             continue
         diff = unified_diff(here, there, f"a/{pair.key}", f"b/core/{pair.key}")
         base = state.get(pair.key)
@@ -173,6 +182,27 @@ def sync(  # noqa: C901 - the three-way decision table of the module docstring, 
     if apply or init_base:
         write_state(repo_root, state)
     return outcomes
+
+
+def _init_base(pair: Pair, here: bytes, there: bytes, state: dict[str, str], *, force: bool) -> Outcome:
+    """Record a base only where none exists; never move one over a local edit unless forced."""
+    base, current = state.get(pair.key), _sha(here)
+    if base is None:
+        state[pair.key] = current
+        return Outcome(pair.key, "base recorded")
+    if base == current:
+        return Outcome(pair.key, "base kept (unchanged)")
+    if force:
+        state[pair.key] = current
+        return Outcome(pair.key, "base replaced (--force-base)")
+    lost = unified_diff(there, here, f"a/core/{pair.key}", f"b/{pair.key}")
+    return Outcome(
+        pair.key,
+        f"refused: base kept, {pair.key} has a local edit since its base; recording it as the base would let"
+        " --apply replace it with core's version, losing the lines marked + below"
+        " (send the edit to core first, or --force-base to re-base on purpose)",
+        lost,
+    )
 
 
 def _generated(repo_root: Path, core: Path, map_path: Path, pr: int) -> list[Outcome]:
@@ -206,10 +236,22 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="write core's version of files only core changed")
     mode.add_argument("--init-base", action="store_true", help="record today's repository files as the base")
+    parser.add_argument(
+        "--force-base",
+        action="store_true",
+        help="with --init-base: replace a recorded base even where the file was edited since (names each file)",
+    )
     args = parser.parse_args(argv)
+    if args.force_base and not args.init_base:
+        parser.error("--force-base only goes with --init-base")
     try:
         outcomes = sync(
-            args.repo_root, args.core.resolve(), map_path=args.map, apply=args.apply, init_base=args.init_base
+            args.repo_root,
+            args.core.resolve(),
+            map_path=args.map,
+            apply=args.apply,
+            init_base=args.init_base,
+            force_base=args.force_base,
         )
     except export_core.ExportError as err:
         print("sync_from_core: " + "; ".join(err.problems), file=sys.stderr)
