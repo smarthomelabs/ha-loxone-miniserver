@@ -11,14 +11,17 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 ### Added
 
 - Entries that keep `legacy_compat` on now carry a standing repair card
-  ("*The old Loxone compatibility ends when the built-in integration takes
+  ("*Legacy Loxone compatibility ends when the built-in integration takes
   over*"): the `loxone.*` actions, the `loxone_event` and `loxone_nfc_auth`
-  events and the static entity attributes end when this custom folder is
+  events, the `loxone_send` and `loxone_send_secured` events your automations
+  fire and the static entity attributes end when this custom folder is
   removed and the built-in Loxone Miniserver integration takes the entries
   over (bridge constraint, core plan §1.4 item 4). Informational only, one
-  card per entry, linked to the existing migration guide; switching the
-  option off or removing the entry closes it, and entries without
-  `legacy_compat` never see it. Texts ship in en, nl, de and cs (WP-P.20b).
+  card per entry, linked to the existing migration guide — which says per
+  action what it becomes, not only a rename; switching the option off or
+  removing the entry closes it, even when the Miniserver is unreachable
+  during the reload, and entries without `legacy_compat` never see it. Texts
+  ship in en, nl, de and cs (WP-P.20b, P.20b2).
 
 - The brands assets for the future Home Assistant core integration are staged
   in `docs/core/brands/core_integrations/loxone_miniserver/` — the four
