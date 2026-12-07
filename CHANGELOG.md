@@ -10,6 +10,20 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- Core export tooling for the Home Assistant core submission (WP-P.21, core
+  plan §2.1, §2.4, §2.7, §3), no change to the shipped integration:
+  `scripts/export_core.py --pr <n> --dest <core checkout>` writes one core
+  pull request's file subset from `docs/core/export-map.yaml`, the core
+  manifest variant, a `strings.json` reduced to the keys those files use
+  (every `translation_key` checked), a reduced `icons.json` and that PR's
+  `quality_scale.yaml`, and fails on any custom-only import or on a module
+  of a later PR (`--with-closure` adds those and lists them);
+  `scripts/sync_from_core.py` pulls merged files back from core and refuses
+  to overwrite a local edit; `scripts/core_test.sh` builds the core venv and
+  runs hassfest, an import check, the pylint plugin and core's pytest in the
+  checkout. The rewired `core-checks.yml` is an owner patch
+  (`docs/provenance/proposed-patches/P.21-core-checks.patch`).
+
 - Entries that keep `legacy_compat` on now carry a standing repair card
   ("*Legacy Loxone compatibility ends when the built-in integration takes
   over*"): the `loxone.*` actions, the `loxone_event` and `loxone_nfc_auth`

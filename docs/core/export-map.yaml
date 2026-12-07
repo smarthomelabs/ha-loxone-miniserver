@@ -1,0 +1,196 @@
+# Export map for scripts/export_core.py (WP-P.21, core plan section 3).
+#
+# One entry per core pull request. `files` are the core-bound files of
+# integration/loxone_miniserver/ that the pull request adds; an export for PR n
+# copies the files of every row up to n (cumulative). manifest.json,
+# strings.json, icons.json and quality_scale.yaml are never listed: the exporter
+# generates their core variants for every PR.
+#
+# `tests` are paths under `tests_source` that the pull request adds under core's
+# tests/components/loxone_miniserver/ (cumulative too). The core-layout tests
+# arrive with P.22 (PR 1) and P.26 to P.52 (PR 2 to 28); until then a row has
+# no tests and the exporter says so.
+#
+# `quality_scale` holds the rules this pull request claims (cumulative: a later
+# row overrides an earlier claim for the same rule). A rule not claimed by any
+# row up to n is written as `todo`. A `done` claim needs `done` in
+# integration/loxone_miniserver/quality_scale.yaml (the custom build's evidence)
+# and code in the exported tree; an `exempt` claim needs a comment. `brands`
+# stays `todo` until `brands_merged` is true (core plan 2.2).
+#
+# `merged: true` marks a pull request that is merged in core: from then on core
+# is the source of its files and scripts/sync_from_core.py pulls them back.
+domain: loxone_miniserver
+tests_source: tests_core/loxone_miniserver
+documentation: https://www.home-assistant.io/integrations/loxone_miniserver
+brands_merged: false
+# Manifest keys of the core-bound manifest that only appear from a given PR on.
+manifest_keys_from:
+  dhcp: 2
+# Manifest keys the core variant never carries (custom build only).
+manifest_drop:
+  - version
+  - issue_tracker
+manifest_loggers:
+  - aioloxone
+
+prs:
+  1:
+    title: Setup, user config flow, hub and control devices, switch (Switch rows)
+    tier: bronze
+    files:
+      - __init__.py
+      # entry.py holds the setup helpers __init__.py calls (P.12 kept them apart);
+      # extension.py is the seam module entity.py imports (P.20a).
+      - entry.py
+      - extension.py
+      - config_flow.py
+      - const.py
+      - runtime.py
+      - entity.py
+      - registry.py
+      - platform_setup.py
+      - devices.py
+      - unique_ids.py
+      - commands.py
+      - exceptions.py
+      - serial.py
+      - switch.py
+    tests: []
+    quality_scale:
+      action-setup:
+        status: exempt
+        comment: This pull request adds no actions. The integration's actions arrive with later pull requests and are registered in async_setup.
+      appropriate-polling:
+        status: done
+        comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
+      common-modules: done
+      config-flow: done
+      config-flow-test-coverage: done
+      docs-actions:
+        status: exempt
+        comment: This pull request adds no actions.
+      docs-conditions: exempt
+      docs-high-level-description: done
+      docs-installation-instructions: done
+      docs-removal-instructions: done
+      docs-triggers: exempt
+      entity-event-setup: done
+      entity-unique-id: done
+      has-entity-name: done
+      runtime-data: done
+      test-before-configure: done
+      test-before-setup: done
+      unique-config-entry: done
+  2:
+    title: DHCP discovery and discovery-update-info
+    files: []
+    tests: []
+  3:
+    title: Reauthentication and reconfigure
+    files: []
+    tests: []
+  4:
+    title: binary_sensor and window contacts
+    files: [binary_sensor.py, window_contacts.py]
+    tests: []
+  5:
+    title: sensor and units
+    files: [sensor.py, units.py]
+    tests: []
+  6:
+    title: Energy sensors
+    files: [energy.py]
+    tests: []
+  7:
+    title: light
+    files: [light.py]
+    tests: []
+  8:
+    title: cover and its entity actions
+    files: [cover.py, services.py, services.yaml]
+    tests: []
+  9:
+    title: Remaining switch rows
+    files: []
+    tests: []
+  10:
+    title: climate
+    files: [climate.py]
+    tests: []
+  11:
+    title: fan (ventilation)
+    files: [fan.py]
+    tests: []
+  12:
+    title: alarm_control_panel
+    files: [alarm_control_panel.py]
+    tests: []
+  13:
+    title: button
+    files: [button.py]
+    tests: []
+  14:
+    title: number
+    files: [number.py]
+    tests: []
+  15:
+    title: select
+    files: [select.py]
+    tests: []
+  16:
+    title: text
+    files: [text.py]
+    tests: []
+  17:
+    title: event
+    files: [event.py]
+    tests: []
+  18:
+    title: scene (moods)
+    files: [scene.py]
+    tests: []
+  19:
+    title: media_player and media diagnostics
+    files: [media_player.py, media_diagnostics.py]
+    tests: []
+  20:
+    title: Options flow (selective.py only if O-5 says core)
+    files: [options_flow.py, selective.py]
+    tests: []
+  21:
+    title: diagnostics
+    files: [diagnostics.py]
+    tests: []
+  22:
+    title: weather
+    files: [weather.py]
+    tests: []
+  23:
+    title: camera (intercom)
+    files: [camera.py]
+    tests: []
+  24:
+    title: Areas, stale devices, dynamic devices, structure cache
+    files: [dynamic.py, stale.py, structure_cache.py]
+    tests: []
+  25:
+    title: Repairs and the miniserver_replaced flow
+    files: [issues.py, repairs.py, replaced.py, unsupported.py]
+    tests: []
+  26:
+    title: Health coordinator, system health, Message Center sensors
+    files: [coordinator.py, health.py, system_health.py]
+    tests: []
+  27:
+    title: send_command and send_secured_command (O-4)
+    files: []
+    tests: []
+  28:
+    title: Value link subentries (O-6)
+    files: [value_links.py, subentry_flow.py]
+    tests: []
+  29:
+    title: Platinum claim
+    files: []
+    tests: []

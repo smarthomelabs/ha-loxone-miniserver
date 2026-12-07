@@ -34,3 +34,13 @@ The numbers are the rows of section 3 of the core plan.
 | Troubleshooting: setup errors, command errors | 1 | |
 | Troubleshooting: repair issues, diagnostics | 21, 25, 26 | |
 | Removing the integration | 1 | |
+
+## Export tooling (WP-P.21)
+
+| Script | What it does |
+|---|---|
+| `scripts/export_core.py --pr <n> [--dest <core>] [--with-closure]` | Writes the files of rows `1..n` of [`export-map.yaml`](export-map.yaml) into `<core>/homeassistant/components/loxone_miniserver/` and the row tests into `<core>/tests/components/loxone_miniserver/`, replacing both directories. Generates the core `manifest.json`, the reduced `strings.json` and `icons.json` and that PR's `quality_scale.yaml`. Fails on custom-only imports, on unresolved `translation_key`s, on a false `done` claim, and on imports of a later row unless `--with-closure`. Without `--dest` it only lists. |
+| `scripts/sync_from_core.py --core <core> [--apply \| --init-base]` | For rows marked `merged: true`, core is the source: shows the diff (dry run), pulls core's version with `--apply` when only core changed, and refuses a local edit of a merged file. Base hashes live in `core-sync.json` (written by `--init-base` when a PR merges). |
+| `scripts/core_test.sh [--core <core>] {venv,hassfest,import,pylint,pytest,all}` | Builds `<core>/.venv-loxone` (offline unless `--online`) and runs core's checks on the exported tree. `--help` lists the venv recipe and exit codes. |
+
+A new core PR package (P.26 to P.52) adds its test files to its row's `tests`, its `quality_scale` claims, and `merged: true` to the previous row once that PR is merged.
