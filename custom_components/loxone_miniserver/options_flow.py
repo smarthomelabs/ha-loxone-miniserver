@@ -8,9 +8,9 @@ attributes. Fresh entries never see it (``services-and-events.md`` §2: "Fresh
 entries never see the option or the event"); a fresh entry that reaches the
 step anyway aborts.
 
-The core config flow builds this class (``async_get_options_flow`` imports
-``LoxoneOptionsFlow`` from ``.options_flow``, which in the custom build is this
-module). Names other modules take from ``.options_flow`` are re-exported.
+The core config flow builds this class: ``features.py`` loads the package's
+``options_flow`` module, which in the custom build is this one, and its
+:data:`FEATURE` names this class (WP-P.21r). Names other modules take from ``.options_flow`` are re-exported.
 """
 
 from __future__ import annotations
@@ -23,11 +23,12 @@ from homeassistant.helpers.selector import BooleanSelector
 from ._core.options_flow import OPTION_DEFAULTS
 from ._core.options_flow import LoxoneOptionsFlow as CoreLoxoneOptionsFlow
 from .compat.takeover import CONF_LEGACY_COMPAT, TAKEOVER_DATA_KEY
+from .features import Feature
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
 
-__all__ = ["EXTRA_OPTION_STEPS", "OPTION_DEFAULTS", "OPTION_STEP_COMPAT", "LoxoneOptionsFlow"]
+__all__ = ["EXTRA_OPTION_STEPS", "FEATURE", "OPTION_DEFAULTS", "OPTION_STEP_COMPAT", "LoxoneOptionsFlow"]
 
 #: The WP-C.6 step: the legacy-compatibility switch, unavailable for fresh
 #: entries, so it is hidden from their menu and aborts if reached anyway.
@@ -71,3 +72,7 @@ class LoxoneOptionsFlow(CoreLoxoneOptionsFlow):
         if self._is_taken_over():
             return steps
         return [step for step in steps if step != OPTION_STEP_COMPAT]
+
+
+#: The custom build's options flow joins the config flow in place of the core one (``features.py``).
+FEATURE: Final = Feature(options_flow=LoxoneOptionsFlow)

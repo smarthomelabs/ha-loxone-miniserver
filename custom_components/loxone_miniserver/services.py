@@ -72,6 +72,7 @@ from homeassistant.helpers.service import async_register_admin_service, async_re
 
 from .const import DOMAIN
 from .cover import LoxoneJalousieCover, has_sun_automation, has_tilt
+from .features import Feature
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -672,3 +673,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             func=_jalousie_action(service, f"async_{service}", supported),
             schema={},
         )
+
+
+#: The actions join the domain setup (``features.py``, R7 ``action-setup``).
+FEATURE: Final = Feature(setup_domain=async_setup_services)

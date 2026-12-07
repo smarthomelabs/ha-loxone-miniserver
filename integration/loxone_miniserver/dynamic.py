@@ -55,6 +55,7 @@ from homeassistant.helpers.event import async_call_later
 from . import selective, stale
 from .const import DOMAIN
 from .devices import async_apply_room_areas, async_setup_control_devices, device_control
+from .features import Feature
 from .platform_setup import plan_entry
 from .registry import type_unsupported_controls
 from .unsupported import UNSUPPORTED_SCHEMA, UnsupportedControlSensor
@@ -357,3 +358,7 @@ def _drop_watch(entry: LoxoneConfigEntry) -> Callable[[], None]:
             watch.timer()
 
     return dropped
+
+
+#: The structure watch starts before the push stream and takes every ``StructureChanged`` (``features.py``).
+FEATURE: Final = Feature(before_updates=async_watch_structure, structure_changed=async_handle_structure_changed)

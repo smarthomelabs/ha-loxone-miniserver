@@ -11,6 +11,12 @@ are reached through the module, so a test that patches
 ``async_setup`` stays the domain-level hook; WP-B.28 registers the services
 there. Setup order and error mapping: ``entry.py``'s module docstring.
 
+Everything an entry does not need to run — the actions, the repair cards, the
+structure cache and watch, value links, unsupported controls, the health pass,
+stale devices — joins these hooks through :mod:`.features` (WP-P.21r) and is
+not named here, so Home Assistant core pull request 1 carries this module as it
+is. The feature modules load at the bottom of this module.
+
 :func:`async_setup_entry` takes two keyword-only extra steps
 (``after_platforms``, ``after_start``) for a build that wraps these hooks
 (WP-P.20: the custom distribution's own ``__init__.py``); Home Assistant calls
@@ -29,8 +35,8 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
-from . import coordinator, dynamic, issues, unsupported, value_links
 from . import entry as entry_helpers
+from . import features
 from .const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from .entry import _async_run_session, _auth_failure_key, _build_session, _SessionEvents
@@ -43,9 +49,6 @@ from .exceptions import (
 from .platform_setup import async_remove_unplanned, plan_entry
 from .runtime import LoxoneRuntime, drop_auth_failure_ledger
 from .serial import same_serial
-from .services import async_setup_services
-from .stale import async_remove_config_entry_device as _remove_config_entry_device
-from .structure_cache import async_remove_structure_store
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -68,7 +71,6 @@ __all__ = [
     "async_remove_entry",
     "async_setup",
     "async_setup_entry",
-    "async_setup_services",
     "async_unload_entry",
 ]
 
@@ -82,7 +84,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
     """Set the domain up: the actions live here, every Miniserver is a config entry."""
-    async_setup_services(hass)  # a @callback: action-setup wants it called, not awaited
+    features.setup_domain(hass)  # @callbacks: action-setup wants the actions registered here, not awaited
     return True
 
 
@@ -98,10 +100,10 @@ def _check_identity(
     retirement waits for a setup that gets past the login.
     """
     if not same_serial(probe.serial, entry.unique_id):
-        issues.async_raise_miniserver_replaced(hass, entry, new_serial=probe.serial)
+        features.identity_mismatch(hass, entry, probe.serial)
         raise MiniserverReplacedError from cause
     if cause is None:
-        issues.async_delete_miniserver_replaced(hass, entry)
+        features.identity_confirmed(hass, entry)
 
 
 async def async_setup_entry(
@@ -162,11 +164,9 @@ async def async_setup_entry(
         forwarded = True
         if after_platforms is not None:
             await after_platforms(hass, entry)
-        await dynamic.async_watch_structure(hass, entry)
+        await features.async_before_updates(hass, entry)
         await session.start_updates()
-        await value_links.async_setup_value_links(hass, entry)
-        await unsupported.async_setup_unsupported(hass, entry)
-        coordinator.async_setup_health(hass, entry)
+        await features.async_after_updates(hass, entry)
         if after_start is not None:
             await after_start(hass, entry)
     except LoxoneError as err:
@@ -191,7 +191,7 @@ async def async_setup_entry(
             # Config, and the entry exists in the registry while it is shown
             # (``services-and-events.md`` §4 — never an issue for an entry
             # that does not exist; this one does).
-            issues.async_raise_firmware_unsupported(hass, entry)
+            features.firmware_refused(hass, entry)
             raise FirmwareUnsupportedError from err
         raise CannotConnectError from err
     entry.async_create_background_task(hass, _async_run_session(session), name=f"{DOMAIN} session {entry.entry_id}")
@@ -235,12 +235,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     a failure is recorded at debug level and the removal proceeds. Repair issues
     need no cleanup here: every issue is created with ``config_entry_id`` and
     Home Assistant deletes it with the entry (``services-and-events.md`` §4).
-    The entry's area record (``foundation.md`` §1.4) and its structure cache
-    (WP-B.25, :mod:`.structure_cache`) are deleted first; the kill-token session
+    The entry's area record (``foundation.md`` §1.4) and every feature's own
+    record (the structure cache, WP-B.25, :mod:`.structure_cache`) are deleted first; the kill-token session
     runs with the cache off so it cannot write the file back after the delete.
     """
     await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
-    await async_remove_structure_store(hass, entry.entry_id)
+    await features.async_remove_entry(hass, entry.entry_id)
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)
         return
@@ -262,6 +262,11 @@ async def async_remove_config_entry_device(
     """Let the user delete a device that is no longer in the structure (WP-B.25, ``foundation.md`` §1.3).
 
     One-line delegation: the judgement (present control refused, hub always
-    refused) lives in :mod:`.stale`.
+    refused) lives in :mod:`.stale`, which joins through :mod:`.features`;
+    without it no device is deletable.
     """
-    return _remove_config_entry_device(hass, entry, device)
+    return features.remove_device(hass, entry, device)
+
+
+# The feature modules load here, once, in Home Assistant's import executor (features.py).
+features.load()

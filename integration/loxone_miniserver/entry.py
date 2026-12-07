@@ -23,12 +23,14 @@ as :func:`custom_components.loxone_miniserver.async_setup_entry` runs it:
    ``takeover.async_finish_after_platforms`` (WP-C.3: once the platforms have
    registered what they build, the moved records they do not build are the
    "not continued" list);
-5. ``dynamic.async_watch_structure`` (WP-B.25);
+5. the features' ``before_updates`` steps (:mod:`.features`): ``dynamic.async_watch_structure`` (WP-B.25);
 6. ``await session.start_updates()`` — ``enablebinstatusupdate`` and the first
    ``CONNECTED``; nothing reaches a subscriber before this (``transport.md``
    §3.7), so every platform has subscribed before the first value arrives;
-7. ``value_links.async_setup_value_links`` (WP-B.27): the link listeners start
-   after the push stream does, so a link's first send is not racing the tables;
+7. the features' ``after_updates`` steps, in ``const.FEATURES`` order:
+   ``value_links.async_setup_value_links`` (WP-B.27; the link listeners start
+   after the push stream does, so a link's first send is not racing the tables),
+   the unsupported-control sensors and the health pass;
 8. the session's supervision (``run()``) becomes an entry-owned background task.
 
 Library errors map to translated ``ConfigEntryNotReady`` /
@@ -69,7 +71,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from . import dynamic
+from . import features
 from .const import (
     CONF_PASSWORD,
     CONF_SSL,
@@ -84,7 +86,6 @@ from .const import (
 from .const import PLATFORMS as ALL_PLATFORMS
 from .devices import miniserver_url
 from .runtime import LoxoneConfigEntry, LoxoneRuntime, auth_failure_ledger, signal_connection
-from .structure_cache import StructureFileStore
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -147,7 +148,7 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_c
         ssl=None if use_tls else False,
         token=_stored_token(data),
         auth_failures=auth_failure_ledger(hass, entry.entry_id),
-        structure_store=StructureFileStore(hass, entry.entry_id) if structure_cache else None,
+        structure_store=features.structure_store(hass, entry.entry_id) if structure_cache else None,
     )
 
 
@@ -261,13 +262,14 @@ class _SessionEvents:
         self._entry.async_start_reauth(self._hass)
 
     def _structure_changed(self, event: StructureChanged) -> None:
-        """Adopt the structure the session applied, then hand the change to ``dynamic`` (WP-B.25)."""
+        """Adopt the structure the session applied, then hand the change to the features (``dynamic``, WP-B.25)."""
         runtime = self.runtime
         if runtime is None:  # pragma: no cover - the library emits nothing before start_updates()
             return
         runtime.structure = cast("Structure", runtime.session.structure)
-        self._entry.async_create_task(
-            self._hass,
-            dynamic.async_handle_structure_changed(self._hass, self._entry, event),
-            name=f"{DOMAIN} structure changed {self._entry.entry_id}",
-        )
+        for step in features.structure_changed_steps():
+            self._entry.async_create_task(
+                self._hass,
+                step(self._hass, self._entry, event),
+                name=f"{DOMAIN} structure changed {self._entry.entry_id}",
+            )

@@ -43,6 +43,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import extension
 from .const import DOMAIN
+from .features import Feature
 
 if TYPE_CHECKING:
     from aioloxone.structure import Structure
@@ -199,3 +200,7 @@ def async_remove_config_entry_device(_hass: HomeAssistant, entry: LoxoneConfigEn
 def _loxone_values(device: AnyDeviceEntry) -> list[str]:
     """Return the values of this integration's identifiers on one device (foreign domains are not ours)."""
     return [value for domain, value in device.identifiers if domain == DOMAIN]
+
+
+#: Stale devices decide which device the user may delete (``features.py``).
+FEATURE: Final = Feature(remove_device=async_remove_config_entry_device)

@@ -27,6 +27,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .features import Feature
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -113,3 +114,7 @@ class StructureFileStore:
 async def async_remove_structure_store(hass: HomeAssistant, entry_id: str) -> None:
     """Delete one entry's structure cache: the entry was removed."""
     await Store[dict[str, Any]](hass, STRUCTURE_STORE_VERSION, structure_store_key(entry_id)).async_remove()
+
+
+#: The structure cache joins every session the entry builds and goes with the entry (``features.py``).
+FEATURE: Final = Feature(structure_store=StructureFileStore, remove_entry=async_remove_structure_store)

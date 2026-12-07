@@ -60,7 +60,6 @@ from ._core import (
     async_migrate_entry,
     async_remove_config_entry_device,
     async_remove_entry,
-    async_setup_services,
 )
 from ._core import async_setup as _core_async_setup
 from ._core import async_setup_entry as _core_async_setup_entry
@@ -77,6 +76,7 @@ from .compat.takeover.shims import (
     async_setup_legacy_shims,
 )
 from .extension import register as _register_extension
+from .services import async_setup_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

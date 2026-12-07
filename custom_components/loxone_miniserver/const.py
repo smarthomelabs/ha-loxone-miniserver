@@ -147,6 +147,24 @@ PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
     ha_const.Platform.WEATHER,
 )
 
+#: The feature modules that join the entry's steps (``features.py``, WP-P.21r), in
+#: the order they run inside one step: each name is a module of this package with a
+#: module-level ``FEATURE``. Like a line in :data:`PLATFORMS`, a line here is a
+#: feature's whole registration.
+FEATURES: Final[tuple[str, ...]] = (
+    "structure_cache",
+    "issues",
+    "selective",
+    "dynamic",
+    "value_links",
+    "unsupported",
+    "coordinator",
+    "services",
+    "stale",
+    "options_flow",
+    "subentry_flow",
+)
+
 #: The Loxone state name every lockable control carries its lock in (``foundation.md`` §5,
 #: [D] Structure File v17 "locking of controls"); every entity subscribes to it.
 STATE_LOCKED: Final = "jLocked"

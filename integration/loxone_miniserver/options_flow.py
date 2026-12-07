@@ -57,6 +57,7 @@ from .const import (
     FAN_OVERRIDE_MAX,
     FAN_OVERRIDE_MIN,
 )
+from .features import Feature
 from .selective import control_options, excluded_count, preview, select_options, stored_parts
 
 if TYPE_CHECKING:
@@ -288,3 +289,7 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
     def _save(self, shown: Mapping[str, Any]) -> ConfigFlowResult:
         """Store the keys one step showed; every other stored option stays as it is."""
         return self.async_create_entry(data={**self.config_entry.options, **shown})
+
+
+#: The options flow joins the config flow (``features.py``); the custom build's overlay declares its own.
+FEATURE: Final = Feature(options_flow=LoxoneOptionsFlow)
