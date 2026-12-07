@@ -42,7 +42,14 @@ are Q2.
 - **Closes.** The 17 `registry.py:244` lines of the P.21 list (alarm_control_panel
   … weather), and `cover.py: imported by registry.py`.
 - **Behaviour.** The same modules, the same order (`test_every_platform_module_is_collected`
-  unchanged, still green), and the same import time.
+  unchanged, still green). The platform modules still import at the same point — the bottom
+  of `registry.py`, at package import, in the import executor — and their import time is
+  unchanged. What is *not* unchanged is the package's import timing as a whole: a fresh
+  import of the head now also eagerly imports `features.py` and, through it,
+  `_core.options_flow`, `options_flow`, `subentry_flow` and the other feature modules,
+  where the old build reached `options_flow` and `subentry_flow` only when the config flow
+  itself was imported (review P.21r item 6). The option and subentry APIs return the same
+  results.
 
 ### 2. Entry setup: one feature hook list (`features.py`)
 
@@ -351,5 +358,165 @@ after the merge, and it needs no fragile code-cutting.
 
 - `57990b3` core: join the optional modules through one feature hook list (the registry seam, `features.py`, config-flow and planner seams, overlay, the quality-check change, both new test files)
 - the next commit: this report and the CHANGELOG line
+
+No trailers. `git status` is clean after the report commit.
+
+---
+
+# P.21r2: fix round for the P.21r review
+
+Round input: `/Users/alexandergeeraerts/github/wt/P.0/reports/P.21r-review.md`
+(reviewed `wp/P.21r-pr1-seams` at `8102210`). This round changes tests, one
+quality-scale checker and this report; no integration behaviour changed.
+Items **1 and 2 are moved to P.21c**: the strict PR 1 export (the runtime's
+type-only dependencies and the registration lists) and the flow/switch scope
+cuts of the isolated copy are the P.21 exporter's work, a separate package by
+owner decision. They are not touched here.
+
+## Item 3 — the action-setup check only accepts a feature in `const.FEATURES`
+
+- **Change.** `tests/quality_scale/checks.py`: `check_action_setup` no longer
+  accepts the `features.setup_domain` route on a bare `FEATURE =
+  Feature(setup_domain=async_setup_services)` declaration. It reads the
+  `const.FEATURES` tuple from the parsed tree and reports a declaration whose
+  module is not listed there ("… so features.load() never imports it and it
+  never loads"), falling back to the direct-call route. Removing `"services"`
+  from `FEATURES` now fails the check, which is the review's mutation.
+- **Commit.** `e510fd0`.
+- **Test.** `tests/quality_scale/test_selftest.py::test_action_setup_through_the_feature_seam`
+  carries the mutation (declaration present, name not in `FEATURES` → the check
+  names `const.FEATURES` and fails). The real tree keeps passing
+  (`tests/test_quality_scale.py`, 81 passed with the selftests).
+- **Failing run before the fix** (new self-test against the old checker):
+
+  ```
+  $ uv run --frozen pytest -q -p no:cacheprovider tests/quality_scale/test_selftest.py::test_action_setup_through_the_feature_seam
+  FAILED tests/quality_scale/test_selftest.py::test_action_setup_through_the_feature_seam
+  1 failed, 5 warnings in 1.89s
+  ```
+
+  After the checker fix: `1 passed`.
+
+## Item 4 — the feature-seam tests bite the review's mutations
+
+- **Change.** `tests/test_features.py`:
+  - `test_the_after_updates_steps_keep_the_setup_order` keeps the owners
+    assertion, then replaces each owner's `FEATURE` with one that records its
+    call and runs `features.async_after_updates`: it asserts the order the
+    dispatcher actually invokes, so reversing the dispatch fails it.
+  - `test_without_the_subentry_feature_no_subentry_type_is_offered` loads a
+    real entry on the fake Miniserver, asserts the loaded entry offers
+    `value_link`, and asserts nothing is once the feature is taken away: an
+    unloaded entry offered nothing either way, which is why the review's
+    mutation stayed green.
+- **Commit.** `799172b`.
+- **Non-vacuity** (`.agents/skills/ha-testing/scripts/prove_nonvacuous.sh`;
+  the defect patches reverse `async_after_updates` and make subentry support
+  answer `{}` unconditionally — the review's two mutations, applied to both
+  `integration/` and the built `custom_components/` copy; kept in the
+  gitignored `provenance/` scratch):
+
+  ```
+  Non-vacuous: tests/test_features.py::test_the_after_updates_steps_keep_the_setup_order fails with p21r2-defect-order.patch applied (1 failed, 5 warnings in 0.16s), passes without it (1 passed, 5 warnings in 0.10s).
+  Non-vacuous: tests/test_features.py::test_without_the_subentry_feature_no_subentry_type_is_offered fails with p21r2-defect-subentry.patch applied (1 failed, 5 warnings in 0.41s), passes without it (1 passed, 5 warnings in 0.31s).
+  ```
+
+  The review measured the old tests at `2 passed` under these same mutations;
+  the new tests fail under both.
+
+## Item 5 — the core PR 1 child observes the switch write
+
+- **Change.** `tests/test_core_pr1.py`: after `switch.turn_on`, the child
+  asserts the fake received the decrypted `jdev/sps/io/<control>/on` command
+  addressed to that entity's control (`switch.unique_id`), not only that the
+  call returned.
+- **Commit.** `d987b8f`.
+- **Non-vacuity** (defect: `switch_on` answers `"off"`; the old child would
+  not have noticed — it observed nothing of the write):
+
+  ```
+  Non-vacuous: tests/test_core_pr1.py::test_core_pr1_files_set_an_entry_up_with_a_switch fails with p21r2-defect-switch-cmd.patch applied (1 failed, 5 warnings in 1.69s), passes without it (1 passed, 5 warnings in 1.58s).
+  ```
+
+## Item 6 — the import-timing claim is qualified
+
+- **Change.** Seam 1's "Behaviour" bullet above: the platform modules still
+  import at the same point and their import time is unchanged, but the package
+  as a whole now eagerly imports `features.py` and through it `_core.options_flow`,
+  `options_flow`, `subentry_flow` and the other feature modules, where the old
+  build reached the flow modules only when the config flow was imported. The
+  option and subentry APIs return the same results (the review's measurement).
+  Report-only; no test.
+
+## Gates (worktree, this session)
+
+Run on `d987b8f` (the last code commit); the report commit adds only this
+file. The `exit=` line of pytest and prek is the command's own
+(`pipestatus`).
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2271 passed, 7 skipped, 7 warnings in 422.07s (0:07:02)
+exit=0
+$ uv run --frozen python scripts/check_coverage.py
+100 % file compat/takeover/flow.py: enforced
+100 % file diagnostics.py: enforced
+Coverage gate passed for 71 modules.
+exit=0
+$ uv run --frozen mypy
+Success: no issues found in 217 source files
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check
+287 files already formatted
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+$ uv run --frozen prek run --all-files
+check yaml...................................................................................Passed
+check json...................................................................................Passed
+check toml...................................................................................Passed
+check for broken symlinks....................................................................Passed
+check for added large files..................................................................Passed
+detect private key...........................................................................Passed
+fix end of files.............................................................................Passed
+trim trailing whitespace.....................................................................Passed
+ruff check...................................................................................Passed
+ruff format..................................................................................Passed
+Detect hardcoded secrets.....................................................................Passed
+mypy --strict................................................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG).......................Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4).........................Passed
+guard parity (scripts/guard/* against PARITY.sha256).........................................Passed
+agent files in sync with AGENTS.md................................................................Passed
+agent files meta test........................................................................Passed
+pytest (fast subset, no network).............................................................Passed
+exit=0
+```
+
+Skipped: `scripts/check-aioloxone-ref.sh` — this session resolves its
+reference checkout to a path with no aioloxone clone
+("no aioloxone checkout to compare against … /home/github/aioloxone",
+exit=2), an environment gap, not a rule failure; the check is not in this
+round's gate list and no dependency or pin changed.
+
+No CHANGELOG entry: the round changes tests, one quality-scale checker and
+this report; nothing user-visible changed (the P.21r entry above already
+covers the seams).
+
+## P.21r2 commits
+
+- `e510fd0` tests: action-setup check only accepts a feature listed in const.FEATURES
+- `799172b` tests: feature-seam tests catch dispatcher reversal and subentry muts
+- `d987b8f` tests: core PR 1 child asserts the switch command the fake received
+- the next commit: this report (the P.21r2 section and the qualified
+  import-timing claim)
 
 No trailers. `git status` is clean after the report commit.
