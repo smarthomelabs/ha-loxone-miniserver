@@ -11,8 +11,8 @@ hold: it copies **only** :data:`PR1_FILES` into a temporary
 ``const.py`` down to the modules that are there (:func:`cut_registrations`, the
 one edit an export of a partial file set needs), and runs a separate pytest
 process against that copy and the fake Miniserver: the real ``hass`` fixture, the
-real config-entry setup, one switch turned on through its action with the fake
-showing the ``on`` command it received.
+real config-entry setup, one ``switch.turn_on`` action call and the ``on``
+command the fake received for it.
 
 The child also asserts what PR 1 must not carry: no package module outside the
 file set was imported, the domain has no actions and the flow offers no options.
@@ -140,9 +140,10 @@ async def test_pr1_sets_an_entry_up_with_a_switch(hass, enable_custom_integratio
         assert {item.domain for item in entities} == {"switch"}
         switch = entities[0]
         await hass.services.async_call("switch", "turn_on", {"entity_id": switch.entity_id}, blocking=True)
-        # the switch really turned on: the fake received the ``on`` command addressed
-        # to that control (review P.21r item 5: asserting only that the call returned
-        # observes nothing of the write)
+        # the observed write: the fake received the ``on`` command addressed to that
+        # control (review P.21r item 5: asserting only that the call returned
+        # observes nothing of the write). The child carries no echo rule and asserts
+        # no HA state, so this observes the command received, not a switch state
         assert f"jdev/sps/io/{switch.unique_id}/on" in [sent.command for sent in harness.sent]
 
         assert hass.services.async_services_for_domain(const.DOMAIN) == {}
