@@ -1034,6 +1034,10 @@
       "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Configu a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
       "title": "Firmware Miniserveru je příliš starý ({entry_id})"
     },
+    "legacy_compat_ends": {
+      "description": "Tato položka ponechává zpětnou kompatibilitu zapnutou. Akce `loxone.*`, události `loxone_event` a `loxone_nfc_auth` a statické atributy entit existují pouze v této vlastní integraci: všechny skončí v okamžiku, kdy je složka vlastní integrace odstraněna a vestavěná integrace Loxone Miniserver tyto položky převezme. Před odstraněním složky přejmenujte každou akci `loxone.*` za její náhradu `loxone_miniserver` a spouštějte automatizace podle nových entit událostí a stavů místo statických atributů. Když zpětnou kompatibilitu vypnete v možnostech integrace, tato zpráva se zavře.",
+      "title": "Zpětná kompatibilita se starou integrací Loxone končí převzetím vestavěnou integrací"
+    },
     "legacy_field_device": {
       "description": "Automatizace nebo skript zavolal akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo.",
       "title": "Akce Loxone Miniserver použila zastaralý název pole"

@@ -1034,6 +1034,10 @@
       "description": "Dieser Miniserver verweigert Verbindungen, weil seine Firmware unter dem unterstützten Minimum von 10.2 liegt. Aktualisiere sie mit Loxone Config und lade diesen Integrations-Eintrag neu.\n\nEintrag: `{entry_id}`",
       "title": "Die Miniserver-Firmware ist zu alt ({entry_id})"
     },
+    "legacy_compat_ends": {
+      "description": "Dieser Eintrag behält die Kompatibilität mit der alten Integration bei. Die `loxone.*`-Aktionen, die Ereignisse `loxone_event` und `loxone_nfc_auth` und die festen Entitätsattribute gibt es nur in dieser benutzerdefinierten Integration: Sie enden in dem Moment, in dem der benutzerdefinierte Ordner entfernt wird und die eingebaute Loxone-Miniserver-Integration diese Einträge übernimmt. Benenne deshalb vor dem Entfernen des Ordners jede `loxone.*`-Aktion in ihre `loxone_miniserver`-Entsprechung um und löse Automatisierungen über die neuen Event-Entitäten und Zustände aus statt über die festen Attribute. Wenn du die Kompatibilität mit der alten Integration in den Integrationsoptionen ausschaltest, schließt sich diese Meldung.",
+      "title": "Die Kompatibilität mit der alten Loxone-Integration endet mit der Übernahme durch die eingebaute Integration"
+    },
     "legacy_field_device": {
       "description": "Eine Automatisierung oder ein Skript rief eine Loxone-Miniserver-Aktion mit dem veralteten Feld `device` auf. Benenne es in `{new_field}` um; der alte Name funktioniert während des Kompatibilitätsfensters und wird mit ihm entfernt. Der Aufruf selbst ging weiterhin durch.",
       "title": "Eine Loxone-Miniserver-Aktion verwendete einen veralteten Feldnamen"

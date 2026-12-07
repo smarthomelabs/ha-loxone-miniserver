@@ -1034,6 +1034,10 @@
       "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config, then reload this integration entry.\n\nEntry: `{entry_id}`",
       "title": "The Miniserver firmware is too old ({entry_id})"
     },
+    "legacy_compat_ends": {
+      "description": "This entry keeps legacy compatibility on. The `loxone.*` actions, the `loxone_event` and `loxone_nfc_auth` events and the static entity attributes exist only in this custom integration: they all end the moment the custom folder is removed and the built-in Loxone Miniserver integration takes these entries over. Before you remove the folder, rename every `loxone.*` action to its `loxone_miniserver` replacement and trigger automations on the new event entities and states instead of on the static attributes. Turning legacy compatibility off in the integration options closes this message.",
+      "title": "The old Loxone compatibility ends when the built-in integration takes over"
+    },
     "legacy_field_device": {
       "description": "An automation or script called a Loxone Miniserver action with the deprecated field `device`. Rename it to `{new_field}`; the old name works during the compatibility window and is removed with it. The call itself still went through.",
       "title": "A Loxone Miniserver action used a deprecated field name"

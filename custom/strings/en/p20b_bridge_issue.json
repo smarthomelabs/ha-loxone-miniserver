@@ -1,0 +1,8 @@
+{
+  "issues": {
+    "legacy_compat_ends": {
+      "description": "This entry keeps legacy compatibility on. The `loxone.*` actions, the `loxone_event` and `loxone_nfc_auth` events and the static entity attributes exist only in this custom integration: they all end the moment the custom folder is removed and the built-in Loxone Miniserver integration takes these entries over. Before you remove the folder, rename every `loxone.*` action to its `loxone_miniserver` replacement and trigger automations on the new event entities and states instead of on the static attributes. Turning legacy compatibility off in the integration options closes this message.",
+      "title": "The old Loxone compatibility ends when the built-in integration takes over"
+    }
+  }
+}

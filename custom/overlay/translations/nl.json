@@ -1034,6 +1034,10 @@
       "description": "Deze Miniserver wijst verbindingen af omdat zijn firmware onder het ondersteunde minimum van 10.2 ligt. Werk de firmware bij met Loxone Config en herlaad dit integratie-item.\n\nItem: `{entry_id}`",
       "title": "De Miniserver-firmware is te oud ({entry_id})"
     },
+    "legacy_compat_ends": {
+      "description": "Dit item houdt terugwaartse compatibiliteit aan. De `loxone.*`-acties, de `loxone_event`- en `loxone_nfc_auth`-events en de statische kenmerken van entiteiten bestaan alleen in deze aangepaste integratie: ze vallen allemaal weg op het moment dat de aangepaste map wordt verwijderd en de ingebouwde Loxone Miniserver-integratie deze items overneemt. Hernoem voordat je de map verwijdert elke `loxone.*`-actie naar zijn `loxone_miniserver`-vervanger en laat je automatiseringen triggeren op de nieuwe event-entities en staten in plaats van op de statische kenmerken. Als je terugwaartse compatibiliteit uitzet bij de integratieopties, sluit dit bericht zich.",
+      "title": "De oude Loxone-compatibiliteit eindigt als de ingebouwde integratie overneemt"
+    },
     "legacy_field_device": {
       "description": "Een automatisering of script riep een Loxone Miniserver-actie aan met het verouderde veld `device`. Hernoem het naar `{new_field}`; de oude naam werkt tijdens het compatibiliteitsvenster en wordt ermee verwijderd. De aanroep zelf kwam nog steeds door.",
       "title": "Een Loxone Miniserver-actie gebruikte een verouderde veldnaam"
