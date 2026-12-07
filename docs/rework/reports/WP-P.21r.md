@@ -365,9 +365,9 @@ No trailers. `git status` is clean after the report commit.
 
 # P.21r2: fix round for the P.21r review
 
-Round input: `/Users/alexandergeeraerts/github/wt/P.0/reports/P.21r-review.md`
-(reviewed `wp/P.21r-pr1-seams` at `8102210`). This round changes tests, one
-quality-scale checker and this report; no integration behaviour changed.
+Round input: report `P.21r-review.md`, reviewing `wp/P.21r-pr1-seams` at
+`8102210`. This round changes tests, one quality-scale checker and this
+report; no integration behaviour changed.
 Items **1 and 2 are moved to P.21c**: the strict PR 1 export (the runtime's
 type-only dependencies and the registration lists) and the flow/switch scope
 cuts of the isolated copy are the P.21 exporter's work, a separate package by
@@ -518,5 +518,158 @@ covers the seams).
 - `d987b8f` tests: core PR 1 child asserts the switch command the fake received
 - the next commit: this report (the P.21r2 section and the qualified
   import-timing claim)
+
+No trailers. `git status` is clean after the report commit.
+
+---
+
+# P.21r3: second and last fix round on the P.21r2 review
+
+Round input: report `P.21r2-review.md`, reviewing `wp/P.21r-pr1-seams` at
+`19551db`. This round changes tests and docs only: `integration/`, `custom/`
+and `custom_components/` stay byte-identical to `19551db`
+(`git diff --quiet 19551db..HEAD -- integration custom custom_components`
+is empty, re-checked after the last commit). The two P.21 review items moved
+to P.21c stay there. No CHANGELOG entry: nothing user-visible changed.
+
+## Item 1 — the action-setup check resolves the exact package module
+
+- **Change.** `tests/quality_scale/checks.py`: `check_action_setup` no longer
+  matches a `FEATURE(setup_domain=async_setup_services)` declaration by file
+  stem. `features.load()` resolves each `const.FEATURES` name to the exact
+  package-root module `<name>.py`, so the check now compares each declaring
+  module against exactly those package-relative modules; a namesake in a
+  subpackage (`_core/services.py` against the listed `services`) is a different
+  module that never loads. The problem message names `const.FEATURES` and the
+  exact-module rule.
+- **Commit.** `fc7edca`.
+- **Test.** New self-test
+  `tests/quality_scale/test_selftest.py::test_action_setup_feature_seam_rejects_a_namesake_module`
+  carries the reviewer's exact scratch: `"services"` kept in `FEATURES`, the
+  root `services.py` reduced to `FEATURE = Feature()`, the hook moved into
+  `_core/services.py`.
+- **Proof (the round's proof): the new self-test fails on 19551db's checker
+  and passes with the fix.** Before the checker fix (the new self-test was the
+  only change in the tree; `checks.py` was at `19551db`):
+
+  ```
+  $ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/quality_scale/test_selftest.py::test_action_setup_feature_seam_rejects_a_namesake_module
+  FAILED tests/quality_scale/test_selftest.py::test_action_setup_feature_seam_rejects_a_namesake_module
+  1 failed, 5 warnings in 0.44s
+  ```
+
+  The 19551db checker returns no problem for the scratch — the assertion that
+  fails is `assert any("_core/services.py" in p and "const.FEATURES" in p for
+  p in problems)` → `assert False`, the same miss the review measured (the
+  check passed while the domain registered zero actions). After the fix:
+
+  ```
+  $ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/quality_scale/test_selftest.py::test_action_setup_feature_seam_rejects_a_namesake_module tests/quality_scale/test_selftest.py::test_action_setup_through_the_feature_seam tests/quality_scale/test_selftest.py::test_action_setup_detection
+  3 passed, 5 warnings in 0.34s
+  ```
+
+  and the whole quality-scale suite still passes — the real tree's root
+  `services.py` is the module the listed name resolves to, so the exact
+  resolution raises no false positive:
+
+  ```
+  $ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/quality_scale/test_selftest.py tests/test_quality_scale.py
+  82 passed, 3 skipped, 5 warnings in 58.18s
+  ```
+
+  (the 3 skips are the pre-existing rule-status skips of
+  `tests/test_quality_scale.py`). `prove_nonvacuous.sh` does not apply: it
+  rejects patches under `tests/`, and the checker is test code; the
+  fails-on-19551db / passes-with-the-fix pair above is the proof the brief
+  names.
+
+## Item 2 — the PR 1 child text describes the command observed
+
+- **Change.** `tests/test_core_pr1.py`: the module docstring and the child's
+  comment no longer describe the switch as having turned on. The child
+  supplies no fake echo rule and asserts no HA state, so the text now
+  describes what the assertion observes: the `switch.turn_on` action call and
+  the `on` command the fake received addressed to that control.
+- **Commit.** `2c7bae6`.
+- **Test.** `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_core_pr1.py`
+  → `2 passed`; the child-process test against the fake Miniserver runs on
+  this machine (the review's sandbox denied its loopback bind).
+
+## Item 3 — the report's round input is portable
+
+- **Change.** `docs/rework/reports/WP-P.21r.md`: the P.21r2 round-input line
+  no longer carries the owner-local absolute path; it names the report
+  (`P.21r-review.md`) and the reviewed SHA (`8102210`).
+- **Commit.** the last commit of this round (this edit and this section).
+
+## Gates (worktree, this session)
+
+Run on `2c7bae6` with the item-3 report edit in the tree (markdown only);
+the last commit adds only this file. The `exit=` line is the command's own
+(`pipestatus`); the pytest run was piped to `tail`, so its summary line is
+pytest's own output and the captured proof of the run is the coverage gate
+below, which consumed the `coverage.json` pytest wrote.
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2272 passed, 7 skipped, 7 warnings in 433.43s (0:07:13)
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 71 modules.
+exit=0
+$ uv run --frozen mypy
+Success: no issues found in 217 source files
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check
+287 files already formatted
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+$ AIOLOXONE_REPO_DIR=~/github/aioloxone AIOLOXONE_EXPECTED_REF=v0.1.0 scripts/check-aioloxone-ref.sh
+OK: aioloxone resolves to …/wt/P.21r/aioloxone at e4ecd1f02160f0cd9a4196d3648641304d01b289 == …/github/aioloxone@v0.1.0
+$ PATH="$PWD/.venv/bin:$PATH" prek run --all-files
+check yaml...................................................................................Passed
+check json...................................................................................Passed
+check toml...................................................................................Passed
+check for broken symlinks....................................................................Passed
+check for added large files..................................................................Passed
+detect private key...........................................................................Passed
+fix end of files.............................................................................Passed
+trim trailing whitespace.....................................................................Passed
+ruff check...................................................................................Passed
+ruff format..................................................................................Passed
+Detect hardcoded secrets.....................................................................Passed
+mypy --strict................................................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG).......................Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4).........................Passed
+guard parity (scripts/guard/* against PARITY.sha256).........................................Passed
+agent files in sync with AGENTS.md................................................................Passed
+agent files meta test........................................................................Passed
+pytest (fast subset, no network).............................................................Passed
+exit=0
+```
+
+Notes on the environment: this session's `HOME` resolves to the worker home,
+so `check-aioloxone-ref.sh` was pointed at the owner's shared checkout with
+`AIOLOXONE_REPO_DIR` and the manifest pin (`aioloxone==0.1.0`) with
+`AIOLOXONE_EXPECTED_REF`; it passed (the P.21r2 round had to skip it). The
+pre-commit hook hard-codes a prek path from another worktree and falls back
+to `PATH`; commits ran with the project's own `.venv/bin` on `PATH` so the
+hook executed in full — no `--no-verify`, no `SKIP=`.
+
+## P.21r3 commits
+
+- `fc7edca` tests: action-setup check resolves a feature declaration to the exact package module
+- `2c7bae6` tests: PR 1 child docstring and comment describe the command the fake received
+- the next commit: docs — the portable round input and this section
 
 No trailers. `git status` is clean after the report commit.
