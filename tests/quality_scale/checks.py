@@ -867,16 +867,21 @@ def check_action_setup(tree: Tree) -> list[str]:
     # WP-P.21r: the actions may also join the domain setup as a feature (features.py):
     # ``async_setup`` calls ``features.setup_domain`` and a module declares
     # ``FEATURE = Feature(setup_domain=async_setup_services)``. That route counts only
-    # while the declaring module is listed in ``const.FEATURES`` — the list is the
-    # feature's whole registration and ``features.load()`` imports nothing else, so a
-    # declaration whose name is not there never loads and registers no actions (review
-    # P.21r item 3). Either route from ``async_setup_entry`` is a problem.
+    # while the declaring module is the one ``const.FEATURES`` lists — the list is the
+    # feature's whole registration and ``features.load()`` resolves each listed name to
+    # the exact package-root module ``<name>.py`` and imports nothing else, so a
+    # declaration that is not that module never loads and registers no actions (review
+    # P.21r item 3). A namesake in a subpackage (``_core/services.py`` against the
+    # listed ``services``) is a different module even though its stem matches (review
+    # P.21r2 item 1). Either route from ``async_setup_entry`` is a problem.
     declared = _modules_declaring_setup_domain_feature(tree)
     registered = _registered_features(tree)
-    unlisted = [module for module in declared if Path(module).stem not in registered]
+    loaded = {f"{name}.py" for name in registered}
+    unlisted = [module for module in declared if module not in loaded]
     problems += [
-        f"{module}: declares FEATURE(setup_domain=async_setup_services) but the module is not "
-        "listed in const.FEATURES, so features.load() never imports it and it never loads"
+        f"{module}: declares FEATURE(setup_domain=async_setup_services) but const.FEATURES does not "
+        "list this exact module — features.load() imports the package-root <name>.py of each "
+        "listed name and nothing else — so it never loads"
         for module in unlisted
     ]
     reaching = (

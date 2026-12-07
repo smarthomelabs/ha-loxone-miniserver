@@ -672,6 +672,32 @@ def test_action_setup_through_the_feature_seam() -> None:
     assert any("async_setup does not call" in p for p in problems)
 
 
+def test_action_setup_feature_seam_rejects_a_namesake_module() -> None:
+    """Review P.21r2 item 1: ``features.load()`` resolves a listed name to the exact package-root module.
+
+    The reviewer's scratch kept ``"services"`` listed, replaced the root
+    ``services.py`` registration with a bare ``FEATURE = Feature()`` and moved
+    the hook into ``_core/services.py``: the domain then registered zero
+    actions at runtime, yet a check that matches the file *stem* counts the
+    namesake as the listed module and passes. The check must resolve each
+    declaration to its exact package-relative module and report the namesake.
+    """
+    namesake = parse_sources(
+        {
+            "__init__.py": "async def async_setup(hass, config):\n    features.setup_domain(hass)\n    return True\n",
+            "services.py": "FEATURE: Final = Feature()\n",
+            "_core/services.py": _FEATURE_SERVICES,
+            "const.py": _FEATURE_CONST,
+        }
+    )
+    problems = checks.check_action_setup(namesake)
+    assert any("_core/services.py" in p and "const.FEATURES" in p for p in problems)
+    assert any("never loads" in p for p in problems)
+    # the only declaration never loads, so the feature route registers nothing and
+    # ``async_setup`` must reach the actions the direct way
+    assert any("async_setup does not call" in p for p in problems)
+
+
 def test_setup_services_callback_detection() -> None:
     bad = _tree(
         services="async def async_setup_services(hass):\n    hass.services.async_register(DOMAIN, 'x', f)\n",
