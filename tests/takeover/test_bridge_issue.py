@@ -200,3 +200,4 @@ async def test_two_taken_over_entries_get_one_issue_each(  # noqa: PLR0913 - the
     # The entry-suffixed registry ids are asserted as literals too: one global
     # id would collapse the two cards into one and must fail here.
     assert {issue.issue_id for issue in issues} == {f"{BRIDGE_KEY}_{first.entry_id}", f"{BRIDGE_KEY}_{second.entry_id}"}
+    assert {issue.config_entry_id for issue in issues} == {first.entry_id, second.entry_id}
