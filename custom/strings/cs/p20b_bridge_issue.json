@@ -1,7 +1,7 @@
 {
   "issues": {
     "legacy_compat_ends": {
-      "description": "Tato položka ponechává zpětnou kompatibilitu zapnutou. Akce `loxone.*`, události `loxone_event` a `loxone_nfc_auth` a statické atributy entit existují pouze v této vlastní integraci: všechny skončí v okamžiku, kdy je složka vlastní integrace odstraněna a vestavěná integrace Loxone Miniserver tyto položky převezme. Před odstraněním složky přejmenujte každou akci `loxone.*` za její náhradu `loxone_miniserver` a spouštějte automatizace podle nových entit událostí a stavů místo statických atributů. Když zpětnou kompatibilitu vypnete v možnostech integrace, tato zpráva se zavře.",
+      "description": "Tato položka má zapnutou zpětnou kompatibilitu. Akce `loxone.*`, události `loxone_event` a `loxone_nfc_auth`, události `loxone_send` a `loxone_send_secured`, které vaše automatizace samy posílají, a statické atributy entit existují pouze v této vlastní integraci: všechny skončí v okamžiku, kdy je složka vlastní integrace odstraněna a vestavěná integrace Loxone Miniserver tuto položku převezme. Před odstraněním složky se řiďte návodem k migraci: některé staré akce mají náhradu `loxone_miniserver`, `loxone.reload` nahradí opětovné načtení této položky, `loxone.sync_areas` nahradí volba integrace a `loxone.refresh_token` už není potřeba; upravte automatizace, které staré události poslouchají nebo je samy posílají, nebo které čtou statické atributy. Když zpětnou kompatibilitu vypnete v možnostech integrace, tato zpráva se zavře.",
       "title": "Zpětná kompatibilita se starou integrací Loxone končí převzetím vestavěnou integrací"
     }
   }
