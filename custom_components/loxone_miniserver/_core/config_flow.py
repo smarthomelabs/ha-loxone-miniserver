@@ -21,7 +21,8 @@ Extension points: the custom build's own ``config_flow.py`` (custom overlay,
 WP-P.20) subclasses :class:`LoxoneConfigFlow` with the takeover steps and turns
 the user step into a menu; a different serial on reconfigure aborts (D-3; the
 replacement is the :minmod:`.replaced` repair); options live in
-:mod:`.options_flow`, subentries in :mod:`.subentry_flow`. The user form
+:mod:`.options_flow`, subentries in :mod:`.subentry_flow`; both join through
+:mod:`.features` (WP-P.21r), so this module imports neither. The user form
 opens empty: a LoxLIVE broadcast prefill waits until the library's probe runs
 on the event loop (``create_datagram_endpoint``) instead of a worker thread
 (audit P.2 M-4, plan row P.12).
@@ -57,6 +58,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
+    OptionsFlow,
 )
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow
@@ -71,7 +73,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .. import subentry_flow
+from .. import features
 from ..const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -89,7 +91,6 @@ from ..const import (
 )
 from ..devices import miniserver_url
 from ..entry import FIRMWARE_BELOW_FLOOR
-from ..options_flow import LoxoneOptionsFlow
 from ..runtime import auth_failure_ledger
 from ..serial import same_serial
 
@@ -171,16 +172,26 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     @override
-    def async_get_options_flow(config_entry: LoxoneConfigEntry) -> LoxoneOptionsFlow:
-        """Return the options flow (``options_flow.py``)."""
-        return LoxoneOptionsFlow()
+    def async_get_options_flow(config_entry: LoxoneConfigEntry) -> OptionsFlow:
+        """Return the options flow a feature brings (``options_flow.py`` joins through ``features.py``)."""
+        factory = features.options_flow()
+        if factory is None:
+            raise data_entry_flow.UnknownHandler
+        return factory()
+
+    @classmethod
+    @callback
+    @override
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        """Offer options only while a feature brings the options flow (Home Assistant asks this first)."""
+        return features.options_flow() is not None
 
     @classmethod
     @callback
     @override
     def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
-        """Delegate to ``subentry_flow.py`` (WP-B.27 adds ``value_link`` there)."""
-        return subentry_flow.async_get_supported_subentry_types(config_entry)
+        """Collect the types the features offer (``subentry_flow.py`` adds ``value_link``, WP-B.27)."""
+        return features.subentry_types(config_entry)
 
     # ---------------------------------------------------------------------------- user
 

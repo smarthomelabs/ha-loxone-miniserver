@@ -48,6 +48,7 @@ from aioloxone.controls.system import Severity, message_center_issue_id
 from homeassistant.helpers import issue_registry as ir
 
 from .const import CONF_TOKEN_UNSECURE_PASSWORD, DOMAIN
+from .features import Feature
 
 if TYPE_CHECKING:
     from aioloxone.controls.system import MessageEntry
@@ -262,3 +263,16 @@ __all__ = [
     "async_run_issue_checks",
     "issue_worthy_severity",
 ]
+
+
+def _identity_mismatch(hass: HomeAssistant, entry: LoxoneConfigEntry, new_serial: str) -> None:
+    """Raise the replaced card for the serial that answered (the identity check, ``__init__.py``)."""
+    async_raise_miniserver_replaced(hass, entry, new_serial=new_serial)
+
+
+#: The setup-failure cards join the identity check and the firmware refusal (``features.py``).
+FEATURE: Final = Feature(
+    identity_confirmed=async_delete_miniserver_replaced,
+    identity_mismatch=_identity_mismatch,
+    firmware_refused=async_raise_firmware_unsupported,
+)

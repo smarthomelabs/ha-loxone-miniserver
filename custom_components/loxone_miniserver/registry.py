@@ -34,11 +34,15 @@ The entry-level plan built from both answers is
 
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from .const import PLATFORMS
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+    from types import ModuleType
 
     from aioloxone.structure import Control, Structure
     from homeassistant.const import Platform
@@ -238,46 +242,16 @@ def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | 
 
 
 # Every platform module, imported here once so :func:`all_schemas` never imports in
-# the event loop (Home Assistant imports this package in its executor). The
-# platform modules import :class:`ControlSchema` from this module, which is defined
-# above, so the cycle resolves; ``SCHEMAS`` is only read at call time.
-from . import (  # noqa: E402
-    alarm_control_panel,
-    binary_sensor,
-    button,
-    camera,
-    climate,
-    cover,
-    event,
-    fan,
-    light,
-    media_player,
-    number,
-    scene,
-    select,
-    sensor,
-    switch,
-    text,
-    weather,
-)
+# the event loop (Home Assistant imports this package in its executor). The list is
+# ``const.PLATFORMS``, the one the entry forwards, read by name the way Home
+# Assistant's own loader imports a platform: a platform joins the registry with its
+# one line there, and this module names no platform (WP-P.21r: a core pull request
+# carries only the platforms it adds). The platform modules import
+# :class:`ControlSchema` from this module, which is defined above, so the cycle
+# resolves; ``SCHEMAS`` is only read at call time.
+_PACKAGE = __name__.rpartition(".")[0]
 
 #: The platform modules in ``const.PLATFORMS`` order (a test pins the two equal).
-_PLATFORM_MODULES = (
-    alarm_control_panel,
-    binary_sensor,
-    button,
-    camera,
-    climate,
-    cover,
-    event,
-    fan,
-    light,
-    media_player,
-    number,
-    scene,
-    select,
-    sensor,
-    switch,
-    text,
-    weather,
+_PLATFORM_MODULES: tuple[ModuleType, ...] = tuple(
+    importlib.import_module(f"{_PACKAGE}.{platform}") for platform in PLATFORMS
 )

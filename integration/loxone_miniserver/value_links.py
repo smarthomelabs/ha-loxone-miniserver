@@ -100,6 +100,7 @@ from . import unique_ids
 from .commands import async_send
 from .const import DOMAIN, STATE_LOCKED
 from .entity import LoxoneEntity, LoxoneEntityDescription
+from .features import Feature
 from .runtime import LoxoneConfigEntry, signal_connection
 
 if TYPE_CHECKING:
@@ -876,3 +877,7 @@ def _link_state(entry: ConfigEntry) -> dict[str, Any]:
 #: and the link sensors arrive through ``runtime.add_entities`` — the same
 #: after-setup path WP-B.25 uses for devices a structure change brings in.
 SCHEMAS: tuple[ControlSchema, ...] = ()
+
+
+#: The value links start after the push stream (``features.py``).
+FEATURE: Final = Feature(after_updates=async_setup_value_links)

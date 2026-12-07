@@ -40,6 +40,7 @@ from homeassistant.helpers.selector import (
 )
 
 from . import value_links
+from .features import Feature
 from .value_links import (
     CONF_MIN_INTERVAL,
     CONF_OFFSET,
@@ -289,3 +290,7 @@ def _stored(data: Mapping[str, Any], key: str, default: float, minimum: float | 
         return default
     number = float(value)
     return default if minimum is not None and number < minimum else number
+
+
+#: The value-link subentry type joins the config flow (``features.py``).
+FEATURE: Final = Feature(subentry_types=async_get_supported_subentry_types)

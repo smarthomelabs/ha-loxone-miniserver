@@ -864,12 +864,37 @@ def check_action_setup(tree: Tree) -> list[str]:
     if not setups:
         return ["no module-level async_setup found"]
     problems = []
-    if not any(any(call_name(c).endswith("async_setup_services") for c in calls_in(found.node)) for found in setups):
+    # WP-P.21r: the actions may also join the domain setup as a feature (features.py):
+    # ``async_setup`` calls ``features.setup_domain`` and a module declares
+    # ``FEATURE = Feature(setup_domain=async_setup_services)``. That route counts only
+    # while the declaring module is the one ``const.FEATURES`` lists — the list is the
+    # feature's whole registration and ``features.load()`` resolves each listed name to
+    # the exact package-root module ``<name>.py`` and imports nothing else, so a
+    # declaration that is not that module never loads and registers no actions (review
+    # P.21r item 3). A namesake in a subpackage (``_core/services.py`` against the
+    # listed ``services``) is a different module even though its stem matches (review
+    # P.21r2 item 1). Either route from ``async_setup_entry`` is a problem.
+    declared = _modules_declaring_setup_domain_feature(tree)
+    registered = _registered_features(tree)
+    loaded = {f"{name}.py" for name in registered}
+    unlisted = [module for module in declared if module not in loaded]
+    problems += [
+        f"{module}: declares FEATURE(setup_domain=async_setup_services) but const.FEATURES does not "
+        "list this exact module — features.load() imports the package-root <name>.py of each "
+        "listed name and nothing else — so it never loads"
+        for module in unlisted
+    ]
+    reaching = (
+        ("async_setup_services", "setup_domain")
+        if declared and len(unlisted) < len(declared)
+        else ("async_setup_services",)
+    )
+    if not any(any(call_name(c).endswith(reaching) for c in calls_in(found.node)) for found in setups):
         problems.append("async_setup does not call services.async_setup_services")
     problems += [
         f"{found.module}: services registered in async_setup_entry instead of async_setup"
         for found in find_functions(tree, "async_setup_entry")
-        if any(call_name(c).endswith("async_setup_services") for c in calls_in(found.node))
+        if any(call_name(c).endswith(reaching) for c in calls_in(found.node))
     ]
     problems += [
         f"{found.module}: {found.name} removes services domain-side; services must never be removed"
@@ -886,6 +911,48 @@ def check_action_setup(tree: Tree) -> list[str]:
         and not (call.args and isinstance(call.args[0], ast.Name) and call.args[0].id == "LEGACY_DOMAIN")
     ]
     return problems
+
+
+def _modules_declaring_setup_domain_feature(tree: Tree) -> tuple[str, ...]:
+    """Every module declaring ``FEATURE = Feature(setup_domain=async_setup_services)`` (WP-P.21r)."""
+    declared: list[str] = []
+    for module, parsed in tree.items():
+        for stmt in parsed.body:
+            if not (isinstance(stmt, (ast.Assign, ast.AnnAssign)) and isinstance(stmt.value, ast.Call)):
+                continue
+            targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+            if not any(isinstance(target, ast.Name) and target.id == "FEATURE" for target in targets):
+                continue
+            if any(
+                keyword.arg == "setup_domain"
+                and isinstance(keyword.value, ast.Name)
+                and keyword.value.id == "async_setup_services"
+                for keyword in stmt.value.keywords
+            ):
+                declared.append(module)
+    return tuple(declared)
+
+
+def _registered_features(tree: Tree) -> frozenset[str]:
+    """The module names in ``const.FEATURES``: ``features.load()`` imports exactly these."""
+    const = tree.get("const.py")
+    if const is None:
+        return frozenset()
+    for stmt in const.body:
+        if not isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+        if not any(isinstance(target, ast.Name) and target.id == "FEATURES" for target in targets):
+            continue
+        value = stmt.value
+        if not isinstance(value, (ast.Tuple, ast.List)):
+            return frozenset()
+        return frozenset(
+            element.value
+            for element in value.elts
+            if isinstance(element, ast.Constant) and isinstance(element.value, str)
+        )
+    return frozenset()
 
 
 def check_setup_services_callback(tree: Tree) -> list[str]:

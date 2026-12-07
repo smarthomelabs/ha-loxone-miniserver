@@ -51,6 +51,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- Internal structure only, no change in behaviour: the registry reads its
+  platform modules from `const.PLATFORMS`, and the actions, repair cards,
+  structure cache and watch, value links, unsupported controls, health pass,
+  stale devices, selective import and the options and subentry flows join the
+  entry setup through one feature list (`features.py`, `const.FEATURES`) instead
+  of being called by name. The first Home Assistant core pull request's files
+  now import none of the later modules (WP-P.21r).
+
 - The source moved: core-bound files live in `integration/loxone_miniserver/`,
   custom-only files (takeover, translations, brand artwork, the custom manifest
   keys) in `custom/overlay/`, and `scripts/build_custom.py` generates the shipped

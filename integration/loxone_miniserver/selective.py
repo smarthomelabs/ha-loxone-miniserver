@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Final, Literal
 
 from .const import CONF_EXCLUDED
 from .devices import device_control
+from .features import Feature
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -261,3 +262,7 @@ def control_options(rows: list[PreviewRow], pending: Mapping[str, Iterable[str]]
 def stored_parts(options: Mapping[str, object]) -> Mapping[str, list[str]]:
     """Return the stored exclusion as sorted lists — what the flow forms show as default."""
     return {part: sorted(values) for part, values in _parts(options).items()}
+
+
+#: The selective-import option joins the planner: an excluded control plans as not wanted (``features.py``).
+FEATURE: Final = Feature(control_excluded=control_excluded)
