@@ -2,12 +2,14 @@
 
 One informational card per config entry that keeps the compatibility switch on:
 the ``loxone.*`` actions, the ``loxone.*`` events and the static attributes end
-when the custom folder goes and the core integration takes the entries over.
-The lifecycle under test is exactly what the plan constrains: raised at setup
-for a compat entry, never raised for an entry without compat, retired by
-turning the option off (real options flow, reload) and retired with the entry
-(itself one per entry when two Miniservers are taken over). Real ``hass``, real
-config-entry removal, real options flow — nothing of Home Assistant is mocked.
+when the custom folder goes and the core integration takes the entries over —
+whether or not the Miniserver answers on the way. The lifecycle under test is
+exactly what the plan constrains: raised at setup for a compat entry, never
+raised for an entry without compat, retired by turning the option off (real
+options flow, reload — also when that reload cannot connect) and retired with
+the entry (itself one per entry when two Miniservers are taken over). Real
+``hass``, real config-entry removal, real options flow — nothing of Home
+Assistant is mocked.
 """
 
 from __future__ import annotations
@@ -131,6 +133,31 @@ async def test_switching_compat_off_removes_the_bridge_issue(
     assert bridge_issues(hass) == []
 
 
+async def test_turning_compat_off_clears_the_issue_while_the_miniserver_is_down(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """P.20b review item 1: the reload that cannot connect still retires the card.
+
+    The options flow saves the new value before Home Assistant reloads, and a
+    reload whose Miniserver does not answer stops at ``SETUP_RETRY`` without
+    ever reaching the after-start hook. The card must go anyway: entry setup
+    reconciles it from the saved options before the connection is attempted.
+    """
+    entry = await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    assert len(bridge_issues(hass)) == 1
+    await loxone_harness.fake.stop()  # the port stays in the entry; nothing listens on it now
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(str(result["flow_id"]), {"next_step_id": "compat"})
+    await hass.config_entries.options.async_configure(str(result["flow_id"]), {CONF_LEGACY_COMPAT: False})
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.error_reason_translation_key == "cannot_connect"
+    assert bridge_issues(hass) == []
+
+
 async def test_removing_the_entry_removes_the_bridge_issue(
     hass: HomeAssistant,
     loxone_harness: MiniserverHarness,
@@ -170,4 +197,6 @@ async def test_two_taken_over_entries_get_one_issue_each(  # noqa: PLR0913 - the
     )
     issues = bridge_issues(hass)
     assert len(issues) == 2
-    assert {issue.config_entry_id for issue in issues} == {first.entry_id, second.entry_id}
+    # The entry-suffixed registry ids are asserted as literals too: one global
+    # id would collapse the two cards into one and must fail here.
+    assert {issue.issue_id for issue in issues} == {f"{BRIDGE_KEY}_{first.entry_id}", f"{BRIDGE_KEY}_{second.entry_id}"}

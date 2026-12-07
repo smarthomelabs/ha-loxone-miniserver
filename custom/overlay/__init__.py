@@ -136,6 +136,12 @@ async def _async_start_compat(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
 async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Adopt the legacy records first, then the core setup with the takeover's two steps (module docstring)."""
     await takeover.async_adopt_if_needed(hass, entry)
+    # WP-P.20b2 (P.20b review item 1): reconcile the bridge card from the saved
+    # options before the connection-dependent setup. Home Assistant saves the
+    # options before scheduling the reload, so an entry whose Miniserver is
+    # unreachable still loses the card when the owner turns the switch off:
+    # the after_start hook alone never runs on a retrying setup.
+    async_refresh_bridge_issue(hass, entry)
     await _core_async_setup_entry(hass, entry, after_platforms=_async_finish_takeover, after_start=_async_start_compat)
 
 
