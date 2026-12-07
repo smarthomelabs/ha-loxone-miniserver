@@ -17,7 +17,7 @@ decides whether the ``/jdev/sys/info`` counters are current.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from aioloxone import (
     Command,
@@ -44,6 +44,7 @@ from homeassistant.util import dt as dt_util
 from . import issues
 from .commands import signal_unverified
 from .const import DOMAIN
+from .features import Feature
 from .health import (
     HEALTH_KEYS,
     HEALTH_POLL_INTERVAL,
@@ -409,3 +410,12 @@ def async_setup_health(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
         entry.async_on_unload(unsub)
     entry.runtime_data.health = coordinator  # audit M5/M6: no module-global store
     coordinator.kick()
+
+
+async def _async_start_health(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Start the health pass as an entry step (``async_setup_health`` is a plain callback)."""
+    async_setup_health(hass, entry)
+
+
+#: The health pass starts last of the core steps (``features.py``).
+FEATURE: Final = Feature(after_updates=_async_start_health)

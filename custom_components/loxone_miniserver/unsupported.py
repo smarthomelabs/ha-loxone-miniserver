@@ -65,6 +65,7 @@ from . import selective, unique_ids
 from .const import DOMAIN
 from .devices import async_setup_control_devices, device_control
 from .entity import LoxoneEntity, LoxoneEntityDescription
+from .features import Feature
 
 if TYPE_CHECKING:
     from aioloxone.structure import Control, Structure
@@ -371,3 +372,7 @@ async def async_setup_unsupported(hass: HomeAssistant, entry: LoxoneConfigEntry)
             for control in targets
         ]
     )
+
+
+#: The unsupported-control sensors start after the value links (``features.py``).
+FEATURE: Final = Feature(after_updates=async_setup_unsupported)

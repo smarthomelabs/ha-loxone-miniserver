@@ -50,11 +50,10 @@ from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from . import selective
+from . import extension, features
 from .const import DOMAIN
 from .devices import claim_unique_id, device_control
 from .registry import ControlSchema, all_schemas, is_unmatched, parent_of
-from .stale import cleanup_held
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -217,9 +216,10 @@ def _unplanned_reason(  # noqa: PLR0911 - one return per Unplanned reason, the e
         return Unplanned.EXCLUDED
     if not item.schema.wanted_by(item.control, parent, options):
         return Unplanned.NOT_WANTED
-    if selective.control_excluded(options, item.control, parent):
-        # The selective-import option (WP-B.26, D18): an entry option switched it
-        # off, so the sweep below removes the entities and emptied devices.
+    if features.control_excluded(options, item.control, parent):
+        # An excluding entry option (the selective import, WP-B.26, D18, joins here
+        # through features.py) switched it off, so the sweep below removes the
+        # entities and emptied devices.
         return Unplanned.NOT_WANTED
     if item.schema.refused_by(item.control):
         # The control's own named capability detail answers false (the ventilation has*
@@ -272,7 +272,7 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
     wait for that same gate: a moved record may be exactly what the owner is
     comparing.
     """
-    if cleanup_held(hass, entry):
+    if extension.current().cleanup_held(hass, entry):
         return
     switched_off = [item for item in plan.unplanned if item.reason is Unplanned.NOT_WANTED]
     refused = [item for item in plan.unplanned if item.reason is Unplanned.NOT_ADVERTISED]
