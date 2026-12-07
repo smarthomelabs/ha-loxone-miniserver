@@ -57,11 +57,12 @@ def test_in_sync_after_export(tmp_path: Path) -> None:
     outcomes = {o.key: o.action for o in sync_script.sync(root, core, map_path=exporter.DEFAULT_MAP)}
     assert outcomes == {
         f"integration/{DOMAIN}/__init__.py": "in sync",
-        f"integration/{DOMAIN}/const.py": "in sync",
         f"integration/{DOMAIN}/config_flow.py": "in sync",
         f"integration/{DOMAIN}/switch.py": "in sync",
         f"tests_core/{DOMAIN}/__init__.py": "in sync",
         f"tests_core/{DOMAIN}/test_init.py": "in sync",
+        # the exporter rewrites const.py for a partial file set, so it is compared like a generated file
+        "cut const.py": "in sync",
         "generated manifest.json": "in sync",
         "generated strings.json": "in sync",
         "generated icons.json": "in sync",
@@ -72,16 +73,16 @@ def test_in_sync_after_export(tmp_path: Path) -> None:
 def test_no_base_refuses_until_init_base(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A core change without a recorded base is refused; --init-base records today's files."""
     root, core = _merged_repo(tmp_path)
-    _core_file(core, "const.py").write_text('"""Constants, edited in review."""\n', encoding="utf-8")
-    before = _repo_file(root, "const.py").read_text(encoding="utf-8")
+    _core_file(core, "switch.py").write_text('"""Switch, edited in review."""\n', encoding="utf-8")
+    before = _repo_file(root, "switch.py").read_text(encoding="utf-8")
     assert _run(root, core, "--apply") == 1
-    assert f"refused: no base recorded (run --init-base once the PR merges): integration/{DOMAIN}/const.py" in (
+    assert f"refused: no base recorded (run --init-base once the PR merges): integration/{DOMAIN}/switch.py" in (
         capsys.readouterr().out
     )
-    assert _repo_file(root, "const.py").read_text(encoding="utf-8") == before
+    assert _repo_file(root, "switch.py").read_text(encoding="utf-8") == before
     assert _run(root, core, "--init-base") == 0
     state = json.loads((root / sync_script.STATE_FILE).read_text(encoding="utf-8"))["files"]
-    assert set(state) >= {f"integration/{DOMAIN}/const.py", f"tests_core/{DOMAIN}/test_init.py"}
+    assert set(state) >= {f"integration/{DOMAIN}/switch.py", f"tests_core/{DOMAIN}/test_init.py"}
 
 
 def test_core_change_is_a_dry_run_until_apply(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -89,17 +90,17 @@ def test_core_change_is_a_dry_run_until_apply(tmp_path: Path, capsys: pytest.Cap
     root, core = _merged_repo(tmp_path)
     assert _run(root, core, "--init-base") == 0
     capsys.readouterr()
-    new = '"""Constants, edited in core."""\n\nDOMAIN = "loxone_miniserver"\nCONF_MODE = "mode"\n'
-    _core_file(core, "const.py").write_text(new, encoding="utf-8")
+    new = '"""Init, edited in core."""\n'
+    _core_file(core, "__init__.py").write_text(new, encoding="utf-8")
     assert _run(root, core) == 0
     out = capsys.readouterr().out
-    assert f"would update from core: integration/{DOMAIN}/const.py" in out
-    assert '+"""Constants, edited in core."""' in out
+    assert f"would update from core: integration/{DOMAIN}/__init__.py" in out
+    assert '+"""Init, edited in core."""' in out
     assert "dry run: nothing written" in out
-    assert _repo_file(root, "const.py").read_text(encoding="utf-8") != new
+    assert _repo_file(root, "__init__.py").read_text(encoding="utf-8") != new
     assert _run(root, core, "--apply") == 0
     assert "next: uv run --frozen python scripts/build_custom.py" in capsys.readouterr().out
-    assert _repo_file(root, "const.py").read_text(encoding="utf-8") == new
+    assert _repo_file(root, "__init__.py").read_text(encoding="utf-8") == new
     # the base moved: a second run sees nothing to do
     assert {o.action for o in sync_script.sync(root, core, map_path=exporter.DEFAULT_MAP)} == {"in sync"}
 
@@ -203,3 +204,53 @@ def test_force_base_needs_init_base(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as err:
         _run(root, core, "--force-base")
     assert err.value.code == 2
+
+
+# --- P.21c: the files the exporter cuts for a partial file set ---------------------------------------
+
+
+def test_a_cut_file_is_diffed_never_written(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Part A1: a merged const.py is not verbatim here; core's version is shown and the source is edited by hand."""
+    root, core = _merged_repo(tmp_path)
+    assert _run(root, core, "--init-base") == 0
+    capsys.readouterr()
+    edited = (
+        _core_file(core, "const.py")
+        .read_text(encoding="utf-8")
+        .replace("    ha_const.Platform.SWITCH,\n", "    ha_const.Platform.SWITCH,\n    ha_const.Platform.SENSOR,\n")
+    )
+    _core_file(core, "const.py").write_text(edited, encoding="utf-8")
+    before = _repo_file(root, "const.py").read_bytes()
+    assert _run(root, core, "--apply") == 0
+    out = capsys.readouterr().out
+    assert "differs: reconcile the source by hand (never written): cut const.py" in out
+    assert "+    ha_const.Platform.SENSOR," in out
+    assert _repo_file(root, "const.py").read_bytes() == before
+    assert "refused" not in out  # a base is no business of a file core is not the source of
+
+
+def test_a_marked_module_is_a_cut_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Part A2: a module with a `# feature:` marker is the exporter's file too, not core's."""
+    export_map = default_map()
+    export_map["prs"][1]["merged"] = True
+    export_map["prs"][1]["files"].append("auto.py")
+    export_map["prs"][2]["files"] = ["sensor.py", "late.py"]
+    root = make_repo(
+        tmp_path / "repo",
+        export_map=export_map,
+        files={
+            "auto.py": (
+                '"""Auto."""\n\nfrom typing import TYPE_CHECKING\n\n'
+                "if TYPE_CHECKING:\n    from .late import Thing  # feature: late\n"
+            ),
+            "late.py": '"""Late."""\n\nThing = int\n',
+        },
+    )
+    assert "auto.py" in sync_script.export_core.scheduled_files(
+        root, sync_script.export_core.load_map(root / exporter.DEFAULT_MAP)
+    )
+    core = make_core(tmp_path / "core")
+    exporter.write_export(exporter.build_export(root, 1), core, DOMAIN)
+    outcomes = {o.key: o.action for o in sync_script.sync(root, core, map_path=exporter.DEFAULT_MAP)}
+    assert outcomes["cut auto.py"] == "in sync"
+    assert f"integration/{DOMAIN}/auto.py" not in outcomes

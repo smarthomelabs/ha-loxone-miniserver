@@ -24,9 +24,13 @@ sha256 recorded in ``docs/core/core-sync.json`` when it last matched core.
   ``--init-base --force-base`` replaces such a base, and names each file.
 
 The generated files (``manifest.json``, ``strings.json``, ``icons.json``,
-``quality_scale.yaml``) have no verbatim source here; their diff against what
-``export_core.py`` would generate is shown and never written: reconcile the
-source (``integration/``, ``strings/``, the export map) by hand.
+``quality_scale.yaml``) have no verbatim source here, and neither has a file the
+exporter rewrites for a partial file set: ``const.py``'s two registration tuples
+(``registrations`` in the map), a module with a scheduled member, and a module
+with a ``# feature:`` marker (``export_core.scheduled_files``). Their diff
+against what ``export_core.py`` would write for the highest merged row is shown
+and never written: reconcile the source (``integration/``, ``strings/``, the
+export map) by hand.
 
 Dry run by default: prints what it would do and the unified diffs. Exit 0 when
 nothing is refused, 1 when a file is refused or missing in core, 2 on usage.
@@ -43,7 +47,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -113,14 +117,18 @@ def write_state(repo_root: Path, state: dict[str, str]) -> None:
     path.write_text(json.dumps({"files": dict(sorted(state.items()))}, indent=2) + "\n", "utf-8")
 
 
-def merged_pairs(repo_root: Path, core: Path, map_path: Path) -> tuple[list[Pair], int | None]:
-    """Verbatim files of merged rows, and the highest merged PR number."""
+def merged_pairs(
+    repo_root: Path, core: Path, map_path: Path, *, skip: frozenset[str] = frozenset()
+) -> tuple[list[Pair], int | None]:
+    """Verbatim files of merged rows, and the highest merged PR number; ``skip`` are the exporter's own files."""
     export_map = export_core.load_map(repo_root / map_path)
     merged = [row for _, row in sorted(export_map.prs.items()) if row.merged]
     domain = export_map.domain
     pairs: list[Pair] = []
     for row in merged:
         for name in row.files:
+            if name in skip:
+                continue
             repo = repo_root / export_core.CORE_TREE / domain / name
             pairs.append(
                 Pair(
@@ -146,7 +154,9 @@ def sync(  # noqa: C901 - the three-way decision table of the module docstring, 
 ) -> list[Outcome]:
     """Compare every merged file with core and decide; writes only with ``apply`` or ``init_base``."""
     export_core.check_core_checkout(core)
-    pairs, last_merged = merged_pairs(repo_root, core, map_path)
+    export_map = export_core.load_map(repo_root / map_path)
+    cut = frozenset(export_core.scheduled_files(repo_root, export_map))
+    pairs, last_merged = merged_pairs(repo_root, core, map_path, skip=cut)
     state = read_state(repo_root)
     outcomes: list[Outcome] = []
     for pair in pairs:
@@ -178,7 +188,7 @@ def sync(  # noqa: C901 - the three-way decision table of the module docstring, 
         else:
             outcomes.append(Outcome(pair.key, "would update from core", diff))
     if last_merged is not None and not init_base:
-        outcomes += _generated(repo_root, core, map_path, last_merged)
+        outcomes += _generated(repo_root, core, map_path, last_merged, export_map=export_map, cut=cut)
     if apply or init_base:
         write_state(repo_root, state)
     return outcomes
@@ -205,23 +215,32 @@ def _init_base(pair: Pair, here: bytes, there: bytes, state: dict[str, str], *, 
     )
 
 
-def _generated(repo_root: Path, core: Path, map_path: Path, pr: int) -> list[Outcome]:
-    """Diff of each generated file: core against what the exporter writes for ``pr`` today."""
+def _generated(
+    repo_root: Path, core: Path, map_path: Path, pr: int, *, export_map: Any, cut: frozenset[str]
+) -> list[Outcome]:
+    """Diff of each generated and each cut file: core against what the exporter writes for ``pr`` today."""
     try:
         export = export_core.build_export(repo_root, pr, map_path=map_path)
     except export_core.ExportError as err:
         return [Outcome("generated files", f"not compared: export of PR {pr} fails ({err.problems[0]})")]
-    domain = export_core.load_map(repo_root / map_path).domain
+    domain = export_map.domain
+    merged = {name for row in export_map.prs.values() if row.merged for name in row.files}
     outcomes = []
-    for name in export_core.GENERATED:
-        core_file = core / "homeassistant" / "components" / domain / name
-        ours = export.component[name]
-        theirs = core_file.read_bytes() if core_file.is_file() else b""
+    for name in [
+        *(f"generated {one}" for one in export_core.GENERATED),
+        *(f"cut {one}" for one in sorted(cut & merged)),
+    ]:
+        written = name.removeprefix("generated ").removeprefix("cut ")
+        core_file = core / "homeassistant" / "components" / domain / written
+        if not core_file.is_file():
+            outcomes.append(Outcome(name, "refused: missing in core (merged row, but core has no such file)"))
+            continue
+        ours, theirs = export.component[written], core_file.read_bytes()
         if ours == theirs:
-            outcomes.append(Outcome(f"generated {name}", "in sync"))
+            outcomes.append(Outcome(name, "in sync"))
         else:
-            diff = unified_diff(ours, theirs, f"a/export/{name}", f"b/core/{name}")
-            outcomes.append(Outcome(f"generated {name}", "differs: reconcile the source by hand (never written)", diff))
+            diff = unified_diff(ours, theirs, f"a/export/{written}", f"b/core/{written}")
+            outcomes.append(Outcome(name, "differs: reconcile the source by hand (never written)", diff))
     return outcomes
 
 

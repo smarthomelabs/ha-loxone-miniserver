@@ -757,6 +757,22 @@ Invalid integrations: 1
 exit=1
 ```
 
+The excerpt above is **abridged**: hassfest prints one `Quality scale tier <tier>
+requires quality scale rules to be met:` block per unmet tier, with the rule names
+under it, and the paste keeps only the lowest ("bronze") heading and a count.
+Review P.21b item 4 asked for the breakdown; the full run printed three headings
+and P.21c re-derived the same three from the exporter's own tier map:
+
+| tier | unmet rules | which |
+|---|---|---|
+| bronze | 12 | action-setup, brands, config-flow, config-flow-test-coverage, dependency-transparency, entity-event-setup, entity-unique-id, has-entity-name, runtime-data, test-before-configure, test-before-setup, unique-config-entry |
+| silver | 6 | action-exceptions, config-entry-unloading, entity-unavailable, log-when-unavailable, reauthentication-flow, test-coverage |
+| gold | 13 | devices, diagnostics, discovery, discovery-update-info, dynamic-devices, entity-category, entity-device-class, entity-disabled-by-default, entity-translations, exception-translations, reconfiguration-flow, repair-issues, stale-devices |
+
+12 + 6 + 13 = 31, the number the exporter reports and the number hassfest counted.
+The `.strict-typing` PEP 561 finding is printed before those blocks and is not one
+of the 31.
+
 hassfest accepts the `.strict-typing` entry: no "missing from .strict-typing" error.
 The PEP 561 error is an artefact of the venv: aioloxone is installed editable from
 `../aioloxone` (`--aioloxone`), and the editable distribution's file list has no
@@ -1138,3 +1154,301 @@ agent files meta test...........................................................
 pytest (fast subset, no network).............................................................Passed
 prek exit=0
 ```
+
+## P.21c: the exporter's cuts for PR 1, and four review items
+
+Branch `wp/P.21-core-export` (with main's WP-P.21r seams merged), role int-builder.
+Input: the orchestrator's P.21c brief and `P.0/reports/P.21b-review.md`. Nothing
+under `custom/overlay/takeover/`, no unique id and no device identifier is touched.
+
+### Part 0 — the merge fallout
+
+The twelve failing tests came from two places, and neither was a missing key.
+
+- `docs/core/export-map.yaml` row 1 did not list `features.py`, the seam module every
+  PR 1 file imports (P.21r). `test_map_assigns_every_core_bound_file_to_exactly_one_pr`
+  failed on it, and every export of the real tree stopped with `features.py: imported
+  by __init__.py:39, config_flow.py:75, …`. It is row 1's file now: it ships with an
+  empty `const.FEATURES`, which is exactly the PR-1 shape `tests/test_core_pr1.py`
+  proves. `_core/options_flow.py` needs no row: it is not a source file but what
+  `scripts/build_custom.py` writes when the overlay's `options_flow.py` replaces the
+  core one (P.20), and `tests/test_custom_build.py` still pins it. `options_flow.py`
+  itself stays in row 20.
+- `health.py:150: translation_key 'auth_errors' is not in strings.json entity.sensor`
+  was a consequence, not a cause. With only row 1 exported, the closure pulled
+  `coordinator.py` through `runtime.py`'s TYPE_CHECKING import; `health.py` came with
+  it and `sensor.py`, the platform whose `entity.sensor` section holds its 26 keys, did
+  not. Every key then read as missing. The keys were in the real `strings.json` all
+  along; the fix is Part A2's marker cut, after which `coordinator` never enters the
+  closure and the six key-deletion probes still fail.
+
+Three tests asserted the pre-P.21r shape of the tree (`registry.py` importing
+`light.py`, the closure carrying `services.yaml`, the closure carrying actions). They
+are rewritten against the seams, not weakened: `test_real_pr1_exports_strictly`
+(closure empty, the row's files exactly), `test_real_pr1_is_core_shaped` (manifest,
+quality-scale and translation checks on the strict export) and
+`test_real_pr1_claims_only_what_it_can_back` (no tests, no action, so the test rules
+stay `todo` while the two action exemptions hold). The loud-failure path keeps a
+real-tree test of its own: `test_real_pr1_fails_when_a_seam_module_is_scheduled_later`
+moves `features.py` to row 26 and asserts the export names it.
+
+### Part A — what the exporter cuts
+
+**A1. The registrations.** The map now says `registrations: {module: const.py, tuples:
+[PLATFORMS, FEATURES]}`. A line in either tuple is a module's whole registration
+(P.21r), so `cut_registrations` keeps a `Platform.X` line only while `x.py` is exported
+and a feature line only while its module is. It refuses a tuple the file has not, a
+file that does not hold one registration line per module, and a line naming a module of
+no file. PR 1 exports `PLATFORMS = (Platform.SWITCH,)` and `FEATURES = ()` — the same
+result as `tests/test_core_pr1.py::cut_registrations`; PR 29 exports all 17 and 11 and
+its `const.py` is byte-identical to `integration/`'s.
+`scripts/sync_from_core.py` treats the registrations module, a module with a scheduled
+member and a module with a marker (`export_core.scheduled_files`) as the exporter's own
+files: it diffs them against what the exporter writes (`cut const.py: in sync`), never
+writes them, and records no base for them.
+
+**A2. The marked lines.** A source line may carry `# feature: <owner>`; the line goes
+when its owner is not in the export, where an owner is a member of that file the map
+schedules, else a module stem, and anything else fails the export. `runtime.py` marks
+four fields (`health`, `structure_watch`, `message_center_sensors`, `covers`) and three
+TYPE_CHECKING imports (`coordinator`, `dynamic`, `cover`). PR 1's runtime keeps its
+other fields, the rest of the TYPE_CHECKING block and `LoxoneConfigEntry`.
+`LoxoneRuntime`'s docstring still describes the four fields: a docstring is not a
+statement the cut can take, and it documents the finished shape.
+
+**A3. The flow's later steps.** `members_from` schedules `async_step_dhcp`,
+`async_step_discovery_confirm`, `DHCP_PROBE_PORT` and `_host_updates` for PR 2 and
+`async_step_reauth*` + `async_step_reconfigure` for PR 3. `cut_module` removes the whole
+definition (decorators and the section divider above it), settles the blank run the
+removal leaves, drops the imports it left unused (a whole statement, or only the names
+that went), and drops a `TYPE_CHECKING` block it emptied. PR 1's `config_flow.py` keeps
+`async_step_user`, the two form helpers, `_async_validate`, `_async_claim_serial`,
+`_entry_with_serial`, `_create_entry` and the module functions; `asyncio` stays (the
+validation login needs `asyncio.sleep`), `ip_address`, `auth_failure_ledger`,
+`DhcpServiceInfo` and `SOURCE_REAUTH`/`SOURCE_RECONFIGURE` go.
+
+Two decisions inside this item, recorded because the brief's list does not settle them:
+
+- `_host_updates` leaves with **PR 2**, not PR 3: its only caller is `async_step_dhcp`
+  (`_async_claim_serial(..., discovered_host=…)`). Keeping the call and cutting the
+  function would leave a name that resolves nowhere — the import test passes, ruff
+  (F821) and core mypy (name-defined) do not, and core mypy on the export is this
+  item's gate.
+- Two statements inside `_async_claim_serial` therefore carry a marker: the
+  reauth/reconfigure branch and the host-update computation. The source restates the
+  latter as `if known is not None and discovered_host: updates = _host_updates(...)`
+  after `updates: dict[str, Any] | None = None`, which is the behaviour it had (the
+  conditional expression's else arm was `None`) and leaves a lint-clean PR 1. The same
+  docstring's `:func:`_host_updates`` cross-reference is rephrased for the same reason.
+  Both are source edits in `integration/loxone_miniserver/config_flow.py`, and nothing
+  else about the flow changed.
+
+The import test of the cut module lives in `tests/test_export_core.py`: it writes the
+export to a temporary directory and imports it as one package **in a child process**
+(`ConfigFlow`'s metaclass registers the flow class for the domain at import, so an
+in-process import takes the integration's handler away from every later test — the
+first version of this test did exactly that and broke 27 value-link tests; the child
+process is the fix, and it is why the assertion reads what the child reports). The child
+confirms `async_step_user` is the class's only own step, `PLATFORMS == (SWITCH,)`,
+`FEATURES == ()`, and that only the exported modules load.
+
+**Gate.** The strict export into `/Users/alexandergeeraerts/github/wt/P.21/core` (Home
+Assistant 2026.11.0) and core's own checks on it:
+
+```
+$ uv run --frozen python scripts/export_core.py --pr 1 --dest ../core
+PR 1: 20 component files, 0 test files
+cut: config_flow.py: DHCP_PROBE_PORT, _host_updates, async_step_dhcp, async_step_discovery_confirm, async_step_reauth, async_step_reauth_confirm, async_step_reconfigure, import DhcpServiceInfo, import SOURCE_REAUTH, import SOURCE_RECONFIGURE, import auth_failure_ledger, import ip_address, statement (feature: async_step_dhcp), statement (feature: async_step_reauth)
+cut: const.py: alarm_control_panel, binary_sensor, button, camera, climate, coordinator, cover, dynamic, event, fan, issues, light, media_player, number, options_flow, scene, select, selective, sensor, services, stale, structure_cache, subentry_flow, text, unsupported, value_links, weather
+cut: runtime.py: covers (feature: cover), health (feature: coordinator), message_center_sensors (feature: coordinator), statement (feature: coordinator), statement (feature: cover), statement (feature: dynamic), structure_watch (feature: dynamic)
+submission: NOT READY - 11 rules of the declared tier are not met
+written: /Users/alexandergeeraerts/github/wt/P.21/core/homeassistant/components/loxone_miniserver
+removed (no tests): /Users/alexandergeeraerts/github/wt/P.21/core/tests/components/loxone_miniserver
+exit=0
+$ bash scripts/core_test.sh --core ../core --aioloxone ../aioloxone import
+core_test: imported 16 modules of homeassistant.components.loxone_miniserver
+exit=0
+$ bash scripts/core_test.sh --core ../core --aioloxone ../aioloxone hassfest
+Integrations: 1
+Invalid integrations: 1
+* [ERROR] [QUALITY_SCALE] Quality scale tier bronze requires quality scale rules to be met:
+  brands: todo
+  config-flow: todo
+  config-flow-test-coverage: todo
+  dependency-transparency: todo
+  entity-event-setup: todo
+  entity-unique-id: todo
+  has-entity-name: todo
+  runtime-data: todo
+  test-before-configure: todo
+  test-before-setup: todo
+  unique-config-entry: todo
+exit=1
+$ bash scripts/core_test.sh --core ../core --aioloxone ../aioloxone pylint
+homeassistant/components/loxone_miniserver/devices.py:143:46: W7429: format_mac() is unnecessary with CONNECTION_NETWORK_MAC; the device registry normalizes MAC addresses automatically (home-assistant-unnecessary-format-mac)
+homeassistant/components/loxone_miniserver/const.py:51:0: C7413: 'CONF_TOKEN' is already defined in homeassistant.const with the same value, import it instead of redefining it (home-assistant-duplicate-const)
+homeassistant/components/loxone_miniserver/const.py:150:0: C7413: 'ATTR_LOCKED' is already defined in homeassistant.const with the same value, import it instead of redefining it (home-assistant-duplicate-const)
+exit=1
+```
+
+hassfest finds no manifest, structure or `config_flow.py` problem in the cut export; the
+bronze rules are unmet because the core tests arrive with P.22, as before. pylint's
+three findings are the P.21b ones, in files the exporter copies byte for byte, and none
+of the three sits in a cut module: no `unused-import` or `undefined-variable` came out
+of a cut.
+
+Core mypy on the same export:
+
+```
+$ cd ../core && PYTHONPATH=<repo>/.venv/lib/python3.14/site-packages .venv-loxone/bin/python \
+    -m mypy --config-file mypy.ini homeassistant/components/loxone_miniserver
+homeassistant/components/loxone_miniserver/entity.py:319: error: Method "available" is not using @override but is overriding a method in class "homeassistant.helpers.entity.Entity"  [explicit-override]
+homeassistant/components/loxone_miniserver/entity.py:329: error: Method "extra_state_attributes" is not using @override but is overriding a method in class "homeassistant.helpers.entity.Entity"  [explicit-override]
+homeassistant/components/loxone_miniserver/entity.py:355: error: Method "async_added_to_hass" is not using @override but is overriding a method in class "homeassistant.helpers.entity.Entity"  [explicit-override]
+homeassistant/components/loxone_miniserver/entity.py:386: error: Method "async_entity_id_changed" is not using @override but is overriding a method in class "homeassistant.helpers.entity.Entity"  [explicit-override]
+homeassistant/components/loxone_miniserver/switch.py:281: error: Method "is_on" is not using @override but is overriding a method in class "homeassistant.helpers.entity.ToggleEntity"  [explicit-override]
+homeassistant/components/loxone_miniserver/switch.py:286: error: Method "async_turn_on" is not using @override but is overriding a method in class "homeassistant.helpers.entity.ToggleEntity"  [explicit-override]
+homeassistant/components/loxone_miniserver/switch.py:291: error: Method "async_turn_off" is not using @override but is overriding a method in class "homeassistant.helpers.entity.ToggleEntity"  [explicit-override]
+Found 23 errors in 10 files (checked 16 source files)
+```
+
+Two caveats, both recorded rather than papered over. mypy 2.4.0 (core's pin in
+`requirements_test.txt`) is not in the offline uv cache, so the run uses this
+repository's mypy 2.4.1 against core's `mypy.ini` and core's venv (pydantic installed
+there from the cache; without it the `pydantic.mypy` plugin aborts the run). Of the 23
+findings, 16 are in Home Assistant's own files (`frontend`, `matter`, `stream`, `tts`,
+`config`, `util/file`) — an artefact of that mixed venue — and 7 are ours, all
+`explicit-override` in `entity.py` and `switch.py`, i.e. `available`,
+`extra_state_attributes`, `async_added_to_hass`, `async_entity_id_changed`, `is_on`,
+`async_turn_on`, `async_turn_off` without `@override`. Both files are byte-identical to
+`integration/`'s (`sha256` compared, the other three differ because they are cut), so
+they are a pre-existing submission gap, not a cut artefact: core's mypy enables
+`explicit-override` and this repository's strict config does not. Routed to the
+submission packages below rather than fixed here.
+
+### Part B — the four review items
+
+**1. A test file is not test evidence.** `_test_cases` counts a `test_*` function
+(module level or on a class); an initializer, a fixture module and a snapshot count for
+nothing. The review's probe — only a docstring `tests_core/loxone_miniserver/__init__.py`,
+PR 20 with closure — now leaves `test-coverage` `todo`;
+`test_an_initializer_only_test_package_is_no_evidence` is that case, with
+`test_a_test_file_with_a_test_case_is_evidence` as its positive control.
+
+**2. The action rules follow the code.** `registered_actions` reads the exported Python:
+`async_register*_service` (the action is the third argument) and
+`hass.services.async_register` (the second), literal names or the literals a
+`for … in (…)` unpacks, and a computed name fails the export instead of being guessed.
+`_action_disagreement` fails the export when the code registers an action and no
+`services.yaml` travels with it, when the descriptor file describes an action nothing
+registers, and when the two lists differ. The exemption follows the registrations; the
+`services` strings still follow the descriptor, and the two are equal whenever both
+exist. The review's probe — emptying only `services.yaml` — now fails with
+`quick_shade: registered in the exported code but not described in services.yaml`.
+
+**3. A binding belongs to its module.** `KeyResolver` keeps constants and `Literal`
+aliases per module plus the module's explicit imports: a name binds in its own module or
+through `from .x import NAME` / `from . import x` and `x.NAME`, and a name that resolves
+to neither is still reported as unresolvable. Both reviewer probes are tests: the
+`CommandErrorKey` alias planted in `weather.py` no longer hides a deleted
+`exceptions.secured_code_wrong`, and `ISSUE_KEY_REPLACED` in `subentry_flow.py` no
+longer hides a deleted `issues.miniserver_replaced`.
+
+**4. The PR 29 hassfest excerpt.** Done in the P.21b section above: the paste is
+labelled abridged and the 12/6/13 bronze-silver-gold breakdown is a table, re-derived
+from the exporter's tier map and equal to the 31 the run counted.
+
+### Non-vacuity
+
+`.agents/skills/ha-testing/scripts/prove_nonvacuous.sh` with `ALLOW_DIRTY=1` (this
+round's code is not committed yet; the script hash-checks the revert either way). The
+defect patches are in the session scratchpad, not the repository.
+
+```
+Non-vacuous: tests/test_export_core.py::test_an_initializer_only_test_package_is_no_evidence fails with defect-test-files.patch applied (1 failed, 5 warnings in 0.22s), passes without it (1 passed, 5 warnings in 0.13s).
+Non-vacuous: tests/test_export_core.py::test_action_exemption_follows_the_exported_registrations fails with defect-exempt-blind.patch applied (1 failed, 5 warnings in 0.21s), passes without it (1 passed, 5 warnings in 0.14s).
+Non-vacuous: tests/test_export_core.py::test_registered_and_described_actions_must_agree fails with defect-no-agreement.patch applied (1 failed, 5 warnings in 0.22s), passes without it (3 passed, 5 warnings in 0.16s).
+Non-vacuous: tests/test_export_core.py::test_an_unrelated_type_alias_does_not_shadow_a_missing_key fails with defect-global-binding.patch applied (1 failed, 5 warnings in 1.52s), passes without it (1 passed, 5 warnings in 1.41s).
+Non-vacuous: tests/test_export_core.py::test_an_unrelated_constant_does_not_shadow_a_missing_issue_key fails with defect-global-binding.patch applied (1 failed, 5 warnings in 1.52s), passes without it (1 passed, 5 warnings in 1.41s).
+Non-vacuous: tests/test_export_core.py::test_a_constant_binds_through_an_explicit_import fails with defect-no-imports.patch applied (1 failed, 5 warnings in 0.85s), passes without it (1 passed, 5 warnings in 1.44s).
+Non-vacuous: tests/test_export_core.py::test_a_constant_binds_through_a_module_alias fails with defect-no-module-alias.patch applied (1 failed, 5 warnings in 0.21s), passes without it (1 passed, 5 warnings in 0.12s).
+Non-vacuous: tests/test_export_core.py::test_const_keeps_one_line_per_exported_module fails with defect-no-const-cut.patch applied (1 failed, 5 warnings in 0.35s), passes without it (1 passed, 5 warnings in 0.93s).
+Non-vacuous: tests/test_export_core.py::test_real_pr1_runtime_drops_the_marked_fields_and_imports fails with defect-markers-ignored.patch applied (1 failed, 5 warnings in 0.33s), passes without it (1 passed, 5 warnings in 0.28s).
+Non-vacuous: tests/test_export_core.py::test_real_pr1_config_flow_drops_the_later_steps_and_still_imports fails with defect-members-ignored.patch applied (1 failed, 5 warnings in 0.36s), passes without it (1 passed, 5 warnings in 1.16s).
+Non-vacuous: tests/test_sync_from_core.py::test_a_cut_file_is_diffed_never_written fails with defect-sync-verbatim.patch applied (1 failed, 5 warnings in 0.19s), passes without it (1 passed, 5 warnings in 0.12s).
+```
+
+The review's own probes are the *before* proof for the rest: the initializer-only
+package, the emptied `services.yaml` and the two shadowing names all exported cleanly on
+`f46151b`, and `test_an_initializer_only_test_package_is_no_evidence`,
+`test_registered_and_described_actions_must_agree[registered-not-described]` and the two
+shadow tests failed against that head when they were first added (`5 failed, 94 passed`
+in `tests/test_export_core.py`).
+
+Two of the new tests are controls rather than defect-catchers and are not claimed above:
+`test_a_name_it_cannot_bind_is_reported` pins the message an unresolvable name already
+produced, and `test_a_test_file_with_a_test_case_is_evidence` is the positive half of
+item 1.
+
+### Gates, P.21c (worktree, this session, final code)
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2412 passed, 7 skipped, 7 warnings in 446.04s (0:07:26)
+exit=0
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 71 modules.
+exit=0
+$ uv run --frozen mypy
+Success: no issues found in 223 source files
+exit=0
+$ uv run --frozen ruff check
+All checks passed!
+exit=0
+$ uv run --frozen ruff format --check
+293 files already formatted
+exit=0
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+exit=0
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+generated translations and icons are up to date
+exit=0
+$ uv run --frozen python scripts/export_core.py --pr 1 --dest ../core
+PR 1: 20 component files, 0 test files
+exit=0
+$ uv run --frozen prek run --all-files
+check yaml...................................................................................Passed
+check json...................................................................................Passed
+check toml...................................................................................Passed
+check for broken symlinks....................................................................Passed
+check for added large files..................................................................Passed
+detect private key...........................................................................Passed
+fix end of files.............................................................................Passed
+trim trailing whitespace.....................................................................Passed
+ruff check...................................................................................Passed
+ruff format..................................................................................Passed
+Detect hardcoded secrets.....................................................................Passed
+mypy --strict................................................................................Passed
+protected files (owner-only list, licence, policy, released CHANGELOG).......................Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4).........................Passed
+guard parity (scripts/guard/* against PARITY.sha256).........................................Passed
+agent files in sync with AGENTS.md...........................................................Passed
+agent files meta test........................................................................Passed
+pytest (fast subset, no network).............................................................Passed
+```
+
+### Left out, P.21c
+
+- A *strict* export of PRs 4..25 still fails: `binary_sensor.py:54` and `sensor.py:76`
+  import `health.py` (row 26), and `sensor.py` imports `value_links.py` (row 28). It is
+  the same class of cross-PR import P.21r closed for PR 1, and it belongs to those
+  rows' submission packages. PR 1 and PR 29 are the two the brief names, and both are
+  clean.
+- The seven `explicit-override` findings (entity.py, switch.py) and pylint's three
+  (`devices.py:143`, `const.py:51`, `const.py:150`) are routing work for the submission
+  packages, not this fix round: they sit in files this round does not cut, and this
+  repository's own gates do not enable those checks.
+- `LoxoneRuntime`'s docstring keeps its four feature-field paragraphs (Part A2).

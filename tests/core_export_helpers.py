@@ -93,9 +93,23 @@ BASE_QUALITY = """rules:
 
 CONST = '''"""Constants."""
 
+from typing import Final
+
+import homeassistant.const as ha_const
+
 DOMAIN = "loxone_miniserver"
 CONF_MODE = "mode"
 CONF_OTHER = "other"
+
+PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
+    ha_const.Platform.SENSOR,
+    ha_const.Platform.SWITCH,
+)
+
+FEATURES: Final[tuple[str, ...]] = (
+    "sensor",
+    "switch",
+)
 '''
 
 CONFIG_FLOW = '''"""Flow."""
@@ -158,6 +172,8 @@ def default_map() -> dict[str, Any]:
         "manifest_keys_from": {"dhcp": 2},
         "manifest_drop": ["version", "issue_tracker"],
         "manifest_loggers": ["aioloxone"],
+        "registrations": {"module": "const.py", "tuples": ["PLATFORMS", "FEATURES"]},
+        "members_from": {},
         "computed_translation_keys": [
             {"module": "switch.py", "expression": "f'cause_{kind}'", "section": "entity.switch", "keys": ["cause_a"]}
         ],

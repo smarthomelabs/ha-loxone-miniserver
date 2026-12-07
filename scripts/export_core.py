@@ -182,6 +182,14 @@ class PrRow:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Registrations:
+    """A module that holds one line per module, so a partial file set must cut it (``registrations``)."""
+
+    module: str
+    tuples: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ExportMap:
     """``docs/core/export-map.yaml``, validated."""
 
@@ -195,6 +203,8 @@ class ExportMap:
     prs: dict[int, PrRow]
     computed_keys: tuple[ComputedKeys, ...] = ()
     entity_platforms: dict[str, str] = field(default_factory=dict)
+    registrations: Registrations | None = None
+    members_from: dict[str, dict[str, int]] = field(default_factory=dict)
 
     def rows(self, pr: int) -> list[PrRow]:
         """The rows an export for ``pr`` covers, in order."""
@@ -263,6 +273,42 @@ def _computed_keys(raw: Any, path: Path) -> tuple[ComputedKeys, ...]:
     return tuple(entries)
 
 
+def _registrations(raw: Any, prs: dict[int, PrRow], path: Path) -> Registrations | None:
+    """The registrations module and its tuples, both required once the key is there."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) != {"module", "tuples"}:
+        raise ExportError([f"{path.name}: registrations needs module and tuples"])
+    module, tuples = raw["module"], raw["tuples"]
+    if not isinstance(module, str) or not isinstance(tuples, list) or not tuples:
+        raise ExportError(
+            [f"{path.name}: registrations.module is a file name and registrations.tuples a non-empty list"]
+        )
+    if module not in {name for row in prs.values() for name in row.files}:
+        raise ExportError([f"{path.name}: registrations.module {module} is not a file of any row"])
+    return Registrations(module=module, tuples=tuple(tuples))
+
+
+def _members_from(raw: Any, prs: dict[int, PrRow], path: Path) -> dict[str, dict[str, int]]:
+    """Members a module carries only from a given PR on, validated against the rows."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ExportError([f"{path.name}: members_from is a mapping of file to member to PR"])
+    known = {name for row in prs.values() for name in row.files}
+    scheduled: dict[str, dict[str, int]] = {}
+    for name, members in raw.items():
+        if name not in known:
+            raise ExportError([f"{path.name}: members_from names {name}, which is not a file of any row"])
+        if not isinstance(members, dict) or not members:
+            raise ExportError([f"{path.name}: members_from.{name} is a mapping of member to PR"])
+        for member, first in members.items():
+            if not isinstance(first, int) or first not in prs:
+                raise ExportError([f"{path.name}: members_from.{name}.{member} needs a PR number of a row"])
+        scheduled[name] = dict(members)
+    return scheduled
+
+
 def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, each branch one map rule
     """Read and validate the export map."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -316,6 +362,8 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
         prs=prs,
         computed_keys=_computed_keys(data.get("computed_translation_keys"), path),
         entity_platforms=dict(data.get("entity_platforms") or {}),
+        registrations=_registrations(data.get("registrations"), prs, path),
+        members_from=_members_from(data.get("members_from"), prs, path),
     )
 
 
@@ -332,6 +380,8 @@ class ImportRef:
     level: int
     type_checking: bool = False
     targets: tuple[str, ...] = ()
+    #: The statement's ``(name, asname)`` pairs, as written.
+    pairs: tuple[tuple[str, str | None], ...] = ()
 
 
 @dataclass(slots=True)
@@ -416,7 +466,14 @@ def analyse_module(name: str, source: str) -> ModuleInfo:  # noqa: C901, PLR0912
         if isinstance(node, ast.ImportFrom):
             names = tuple(alias.name for alias in node.names)
             info.imports.append(
-                ImportRef(node.lineno, node.module, names, node.level, type_checking=id(node) in type_checking)
+                ImportRef(
+                    node.lineno,
+                    node.module,
+                    names,
+                    node.level,
+                    type_checking=id(node) in type_checking,
+                    pairs=tuple((alias.name, alias.asname) for alias in node.names),
+                )
             )
             info.used_names.update(alias.asname or alias.name for alias in node.names)
         elif isinstance(node, ast.Import):
@@ -498,6 +555,335 @@ def test_import_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) 
         elif any(CUSTOM_ONLY_NAMES.search(name) for name in ref.names):
             problems.append(f"{where}: custom-only name imported from {module or '.'}: {ref.names}")
     return problems
+
+
+# --- cuts -------------------------------------------------------------------------------
+
+#: Marker comment that ties a source line to what brings it: a module or a scheduled member.
+FEATURE_MARKER = "feature:"
+_MARKER = re.compile(r"#\s*feature:\s*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)\s*$")
+#: Section divider above a member (``# ---- dhcp``); it labels only that member, so it goes with it.
+_DIVIDER = re.compile(r"^\s*#\s*-{3,}")
+#: Longest line the exporter writes when it rewrites an import statement.
+_LINE_LIMIT = 120
+_MAX_STAGES = 40
+
+
+def scheduled_files(repo_root: Path, export_map: ExportMap) -> set[str]:
+    """Files the exporter rewrites for a partial file set: scheduled members, markers, the registrations module.
+
+    These have no verbatim core counterpart while core lags behind this
+    repository, so ``scripts/sync_from_core.py`` compares them against what the
+    exporter writes (like the generated files) instead of byte for byte.
+    """
+    names = set(export_map.members_from)
+    if export_map.registrations is not None:
+        names.add(export_map.registrations.module)
+    core_dir = repo_root / CORE_TREE / export_map.domain
+    for name in sorted({name for row in export_map.prs.values() for name in row.files if name.endswith(".py")}):
+        path = core_dir / name
+        if path.is_file() and _MARKER.search(path.read_text(encoding="utf-8")):
+            names.add(name)
+    return names
+
+
+@dataclass(slots=True)
+class Cut:
+    """One module rewritten for one PR: its text, and what the cuts removed."""
+
+    name: str
+    text: str
+    removed: list[str] = field(default_factory=list)
+
+
+def _span(node: ast.stmt | ast.expr) -> tuple[int, int]:
+    """First and last source line of a node (a statement's decorators included)."""
+    first = min([node.lineno, *(d.lineno for d in getattr(node, "decorator_list", ()))])
+    return first, node.end_lineno or node.lineno
+
+
+def _defines(node: ast.stmt) -> str | None:
+    """The name a statement defines: a class, a function, or an assignment's first target."""
+    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        return node.name
+    targets = _string_targets(node)
+    return targets[0] if targets else None
+
+
+def _covers(pattern: str, name: str) -> bool:
+    """Whether a ``members_from`` key names ``name``: a prefix when the key ends in ``*``."""
+    return name.startswith(pattern[:-1]) if pattern.endswith("*") else name == pattern
+
+
+def _owner(owner: str, name: str, members: dict[str, int], pr: int, exported: set[str], modules: set[str]) -> bool:
+    """Whether the thing a ``# feature:`` marker names is in the export.
+
+    A member of ``name`` the map schedules is there once its row is reached; a
+    module is there once its file is exported. Anything else cannot be told.
+    """
+    for pattern, first in members.items():
+        if _covers(pattern, owner):
+            return pr >= first
+    if owner not in modules:
+        raise ExportError(
+            [f"{name}.py: `# feature: {owner}` names neither a scheduled member of {name} nor a module of the package"]
+        )
+    return f"{owner}.py" in exported
+
+
+def _settle(lines: list[str], boundaries: set[int]) -> list[str]:
+    """Settle the blank runs a cut left behind: one blank line inside a body, two at module level, none at the end."""
+    kept: list[str] = []
+    index = 0
+    while index < len(lines):
+        if lines[index].strip():
+            kept.append(lines[index])
+            index += 1
+            continue
+        end = index
+        while end < len(lines) and not lines[end].strip():
+            end += 1
+        if not any(position in boundaries for position in range(index, end + 1)):
+            kept.extend(lines[index:end])
+            index = end
+            continue
+        following = lines[end] if end < len(lines) else ""
+        indented = following[:1] in {" ", "\t"}
+        want = 0 if not following or not kept else 1 if indented else 2
+        kept.extend(["\n"] * want)
+        index = end
+    return kept
+
+
+def _bound(alias: ast.alias) -> str:
+    """The name an import binds in this module."""
+    return alias.asname or alias.name.split(".")[0]
+
+
+def _alias_text(alias: ast.alias) -> str:
+    """One name of an import statement, with its ``as`` clause."""
+    return f"{alias.name} as {alias.asname}" if alias.asname else alias.name
+
+
+def _mentions(text: str, name: str) -> bool:
+    """Whether ``text`` uses ``name`` other than as an attribute of something else."""
+    return re.search(rf"(?<![\w.]){re.escape(name)}(?![\w])", text) is not None
+
+
+def _import_line(node: ast.Import | ast.ImportFrom, aliases: list[ast.alias], indent: str) -> list[str]:
+    """The import statement rewritten for ``aliases``, one line when it fits, else a parenthesised block."""
+    names = ", ".join(_alias_text(alias) for alias in aliases)
+    if isinstance(node, ast.Import):
+        head, tail = f"{indent}import ", ""
+    else:
+        dots = "." * node.level
+        head, tail = f"{indent}from {dots}{node.module or ''} import ", ""
+    one = f"{head}{names}{tail}\n"
+    if len(one) <= _LINE_LIMIT or len(aliases) == 1:
+        return [one]
+    body = [f"{head}(\n"] + [f"{indent}    {_alias_text(alias)},\n" for alias in aliases]
+    return [*body, f"{indent}){tail}\n"]
+
+
+def _prune_imports(text: str) -> tuple[str, list[str]]:  # noqa: C901 - one branch per import shape
+    """Drop the import names a cut left unused, and a ``TYPE_CHECKING`` block that lost them all."""
+    tree = ast.parse(text)
+    lines = text.splitlines(keepends=True)
+    imports = [node for node in ast.walk(tree) if isinstance(node, ast.Import | ast.ImportFrom)]
+    outside = "".join(
+        line
+        for number, line in enumerate(lines, 1)
+        if not any(first <= number <= last for first, last in (_span(node) for node in imports))
+    )
+    removed: set[int] = set()
+    replacements: dict[int, list[str]] = {}
+    labels: list[str] = []
+    for node in imports:
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            continue
+        kept = [alias for alias in node.names if _mentions(outside, _bound(alias))]
+        if len(kept) == len(node.names):
+            continue
+        labels += [f"import {_bound(alias)}" for alias in node.names if alias not in kept]
+        first, last = _span(node)
+        if not kept:
+            removed.update(range(first, last + 1))
+            continue
+        replacements[first] = _import_line(node, kept, _indent(lines[first - 1]))
+        removed.update(range(first + 1, last + 1))
+    for block in [node for node in ast.walk(tree) if isinstance(node, ast.If) and _is_type_checking(node.test)]:
+        if block.body and all(_gone(stmt, removed) for stmt in block.body):
+            first, last = _span(block)
+            removed.update(range(first, last + 1))
+            for stmt in block.body:
+                replacements.pop(_span(stmt)[0], None)
+    if not removed:
+        return text, []
+    out: list[str] = []
+    boundaries: set[int] = set()
+    for number, line in enumerate(lines, 1):
+        if number in removed:
+            boundaries.add(len(out))
+            continue
+        if number in replacements:
+            out.extend(replacements[number])
+            continue
+        out.append(line)
+    return "".join(_settle(out, boundaries)), labels
+
+
+def _indent(line: str) -> str:
+    """The leading whitespace of ``line``."""
+    return line[: len(line) - len(line.lstrip())]
+
+
+def _drop_emptied(tree: ast.Module, removed: set[int]) -> None:
+    """Remove a ``TYPE_CHECKING`` block whose every statement is already gone: an empty ``if`` is no Python."""
+    for block in [node for node in ast.walk(tree) if isinstance(node, ast.If) and _is_type_checking(node.test)]:
+        if block.body and all(_gone(stmt, removed) for stmt in block.body):
+            first, last = _span(block)
+            removed.update(range(first, last + 1))
+
+
+def _gone(node: ast.stmt, removed: set[int]) -> bool:
+    """Whether every source line of ``node`` is already scheduled for removal."""
+    first, last = _span(node)
+    return all(line in removed for line in range(first, last + 1))
+
+
+def _is_type_checking(test: ast.expr) -> bool:
+    """Whether an ``if`` test is ``TYPE_CHECKING`` (or ``typing.TYPE_CHECKING``)."""
+    name = test.id if isinstance(test, ast.Name) else test.attr if isinstance(test, ast.Attribute) else ""
+    return name == "TYPE_CHECKING"
+
+
+def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
+    name: str, source: str, *, export_map: ExportMap, pr: int, exported: set[str], modules: set[str]
+) -> Cut:
+    """Apply one PR's cuts to ``name``: members of later rows, lines marked for something not exported, unused imports.
+
+    ``name`` is the module stem. A member the map schedules for a later row goes
+    whole (decorators and section divider included), as does a statement whose
+    line carries ``# feature: <owner>`` while ``owner`` is not in the export. The
+    imports those cuts leave unused go with them, so the rest of the module is
+    what a reviewer of that pull request would expect. A file without cuts comes
+    back byte for byte.
+    """
+    tree = ast.parse(source)
+    lines = source.splitlines(keepends=True)
+    members = export_map.members_from.get(f"{name}.py", {})
+    removed: set[int] = set()
+    labels: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.stmt):
+            continue
+        member = _defines(node)
+        if member is None:
+            continue
+        first, last = _span(node)
+        if any(line in removed for line in range(first, last + 1)):
+            continue
+        for pattern, scheduled in members.items():
+            if _covers(pattern, member) and pr < scheduled:
+                removed.update(range(first, last + 1))
+                labels.append(member)
+    for number, line in enumerate(lines, 1):
+        if not (marker := _MARKER.search(line)) or "# feature:" not in line:
+            continue
+        if _owner(marker["owner"], name, members, pr, exported, modules):
+            continue
+        statement = next(
+            (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and _span(node)[0] == number), None
+        )
+        if statement is None:
+            raise ExportError(
+                [f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no statement"]
+            )
+        first, last = _span(statement)
+        removed.update(range(first, last + 1))
+        labels.append(f"{_defines(statement) or 'statement'} (feature: {marker['owner']})")
+    if not removed:
+        return Cut(name=name, text=source)
+    for start in sorted(removed):
+        first = start
+        while first > 1 and not lines[first - 2].strip():
+            first -= 1
+            removed.add(first)
+        if first > 1 and _DIVIDER.match(lines[first - 2]):
+            removed.add(first - 1)
+    _drop_emptied(tree, removed)
+    out: list[str] = []
+    boundaries: set[int] = set()
+    for number, line in enumerate(lines, 1):
+        if number in removed:
+            boundaries.add(len(out))
+            continue
+        out.append(line)
+    pruned, dropped = _prune_imports("".join(_settle(out, boundaries)))
+    return Cut(name=name, text=pruned, removed=labels + dropped)
+
+
+def _module_of(element: ast.expr, where: str) -> str:
+    """The module a registration line names: ``Platform.X`` -> ``x``, ``"x"`` -> ``x``."""
+    if isinstance(element, ast.Attribute):
+        return element.attr.lower()
+    if isinstance(element, ast.Constant) and isinstance(element.value, str):
+        return element.value
+    raise ExportError([f"{where}: cannot tell which module {ast.unparse(element)} registers"])
+
+
+def cut_registrations(source: str, *, export_map: ExportMap, exported: set[str], modules: set[str]) -> Cut:
+    """Keep one line per exported module in each declared tuple of the registrations module (WP-P.21r).
+
+    A line in ``const.PLATFORMS`` or ``const.FEATURES`` is a module's whole
+    registration, so an export that does not carry the module does not carry the
+    line. A tuple the map declares but the file lacks, a line the exporter cannot
+    map to a module, and a line naming a module the package does not have all
+    fail the export.
+    """
+    registrations = export_map.registrations
+    assert registrations is not None  # noqa: S101 - only called when the map declares one
+    name = registrations.module.removesuffix(".py")
+    tree = ast.parse(source)
+    lines = source.splitlines(keepends=True)
+    dropped: list[str] = []
+    for tuple_name in sorted(registrations.tuples):
+        node = next(
+            (
+                stmt
+                for stmt in tree.body
+                if isinstance(stmt, ast.Assign | ast.AnnAssign) and tuple_name in _string_targets(stmt)
+            ),
+            None,
+        )
+        if node is None:
+            raise ExportError(
+                [f"{name}.py: the map declares the registration tuple {tuple_name}, which the file has not"]
+            )
+        if not isinstance(node.value, ast.Tuple | ast.List):
+            raise ExportError([f"{name}.py: {tuple_name} is no tuple of registration lines"])
+        where = f"{name}.py:{node.lineno}"
+        registered = {id(item): _module_of(item, where) for item in node.value.elts}
+        unknown = sorted(set(registered.values()) - modules)
+        if unknown:
+            raise ExportError(
+                [f"{where}: {tuple_name} registers {', '.join(unknown)}, which no module of the package is"]
+            )
+        spans = [_span(item) for item in node.value.elts]
+        if any(start == _span(node)[0] for start, _ in spans) or len({start for start, _ in spans}) != len(spans):
+            raise ExportError([f"{where}: {tuple_name} needs one registration line per module"])
+        kept = [item for item in node.value.elts if f"{registered[id(item)]}.py" in exported]
+        dropped += [module for module in registered.values() if f"{module}.py" not in exported]
+        first, last = _span(node)
+        if not kept:
+            head = lines[first - 1].rstrip()
+            lines[first - 1 : last] = [f"{head[:-1]}()\n"]
+            continue
+        body = list(lines[first - 1 : spans[0][0] - 1])
+        for item in kept:
+            body += lines[_span(item)[0] - 1 : _span(item)[1]]
+        lines[first - 1 : last] = body + lines[spans[-1][1] : last]
+    return Cut(name=registrations.module, text="".join(lines), removed=dropped)
 
 
 # --- strings -------------------------------------------------------------------------
@@ -662,8 +1048,13 @@ class KeyResolver:
     a string literal; both arms of a conditional; for a name, a parameter's
     ``Literal`` annotation (directly or through a type alias), else the arguments
     at every call site of the enclosing function, else the values a local variable
-    is assigned, else a module constant. Anything else cannot be resolved and is
-    reported, so a key the code uses never goes unchecked.
+    is assigned, else a module constant. A constant or a type alias binds in the
+    module that defines it, and a module sees another module's only through an
+    explicit import (``from .issues import ISSUE_KEY_REPLACED`` or ``from . import
+    issues`` then ``issues.ISSUE_KEY_REPLACED``): two modules that happen to use
+    the same name are unrelated, and a name that resolves to neither is reported.
+    Anything else cannot be resolved and is reported, so a key the code uses never
+    goes unchecked.
     """
 
     def __init__(self, infos: dict[str, ModuleInfo], declared: tuple[ComputedKeys, ...]) -> None:
@@ -676,8 +1067,9 @@ class KeyResolver:
         self.module_of: dict[int, str] = {}
         self.calls: dict[str, list[tuple[str, ast.Call]]] = {}
         self.references: dict[str, list[tuple[str, ast.Name | ast.Attribute]]] = {}
-        self.aliases: dict[str, tuple[str, ...]] = {}
-        self.constants: dict[str, str] = {}
+        self.aliases: dict[str, dict[str, tuple[str, ...]]] = {}
+        self.constants: dict[str, dict[str, str]] = {}
+        self.imported: dict[str, dict[str, str]] = {}
         for module, tree in self.trees.items():
             for node in ast.walk(tree):
                 for child in ast.iter_child_nodes(node):
@@ -690,19 +1082,27 @@ class KeyResolver:
                     name = node.id if isinstance(node, ast.Name) else node.attr
                     self.references.setdefault(name, []).append((module, node))
             for stmt in tree.body:
-                self._index_alias(stmt)
-            self.constants.update(infos[module].constants)
+                self._index_alias(module, stmt)
+            self.constants[module] = dict(infos[module].constants)
+            self.imported[module] = _explicit_imports(infos[module])
 
-    def _index_alias(self, stmt: ast.stmt) -> None:
+    def _index_alias(self, module: str, stmt: ast.stmt) -> None:
         if isinstance(stmt, ast.TypeAlias) and isinstance(stmt.name, ast.Name):
             members = _literal_members(stmt.value)
             if members is not None:
-                self.aliases[stmt.name.id] = members
+                self.aliases.setdefault(module, {})[stmt.name.id] = members
         elif isinstance(stmt, ast.Assign | ast.AnnAssign) and stmt.value is not None:
             members = _literal_members(stmt.value)
             for target in _string_targets(stmt):
                 if members is not None:
-                    self.aliases[target] = members
+                    self.aliases.setdefault(module, {})[target] = members
+
+    def _bound(self, table: dict[str, dict[str, Any]], module: str, name: str) -> Any:
+        """What ``name`` is bound to in ``module``: its own definition, or the module it imports it from."""
+        if name in table.get(module, {}):
+            return table[module][name]
+        source = self.imported.get(module, {}).get(name)
+        return table.get(source, {}).get(name) if source is not None else None
 
     def _enclosing(self, node: ast.AST) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
         current = self.parent.get(id(node))
@@ -725,7 +1125,7 @@ class KeyResolver:
                     found.append(KeyRef(module, expr.lineno, section, site_platform or platform, keys, problems))
         return found
 
-    def resolve(  # noqa: PLR0911 - one return per resolution rule of the class docstring
+    def resolve(  # noqa: C901, PLR0911 - one return per resolution rule of the class docstring
         self, expr: ast.expr, module: str, depth: int = 0
     ) -> tuple[set[str], list[str]]:
         """The keys ``expr`` in ``module`` can take, and why some cannot be known."""
@@ -748,12 +1148,18 @@ class KeyResolver:
             if func is not None and (values := _local_values(func, expr.id)) is not None:
                 keys: set[str] = set()
                 problems: list[str] = []
-                for value in values:
-                    k, p = self.resolve(value, module, depth + 1)
+                for assigned in values:
+                    k, p = self.resolve(assigned, module, depth + 1)
                     keys, problems = keys | k, problems + p
                 return keys, problems
-            if expr.id in self.constants:
-                return {self.constants[expr.id]}, []
+            bound: str | None = self._bound(self.constants, module, expr.id)
+            if bound is not None:
+                return {bound}, []
+        if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name):
+            owner = self.imported.get(module, {}).get(expr.value.id)
+            attribute: str | None = self.constants.get(owner, {}).get(expr.attr) if owner is not None else None
+            if attribute is not None:
+                return {attribute}, []
         return set(), [
             f"{module}.py:{expr.lineno}: translation_key {text} cannot be resolved statically"
             " (declare its keys under computed_translation_keys in the export map)"
@@ -871,7 +1277,7 @@ class KeyResolver:
             members = _literal_members(annotation)
             alias = annotation.id if isinstance(annotation, ast.Name) else None
             if members is None and alias is not None:
-                members = self.aliases.get(alias)
+                members = self._bound(self.aliases, module, alias)
             if members is not None:
                 return set(members), []
         keys: set[str] = set()
@@ -916,6 +1322,24 @@ class KeyResolver:
             for (module, expression) in sorted(self.declared)
             if module in files and (module, expression) not in self.used_declarations
         ]
+
+
+def _explicit_imports(info: ModuleInfo) -> dict[str, str]:
+    """The names a module takes from a sibling module: bound name -> defining module.
+
+    ``from .issues import ISSUE_KEY_REPLACED`` binds a name of ``issues``; ``from .
+    import issues`` binds the module, which a use spells ``issues.ISSUE_KEY_REPLACED``.
+    """
+    imports: dict[str, str] = {}
+    for ref in info.imports:
+        if ref.level != 1:
+            continue
+        if ref.module is None:
+            imports.update({asname or name: name for name, asname in ref.pairs})
+            continue
+        source = ref.module.split(".")[0]
+        imports.update({asname or name: source for name, asname in ref.pairs})
+    return imports
 
 
 def _callee(func: ast.expr) -> str:
@@ -1157,6 +1581,7 @@ class Export:
     warnings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     unmet: list[str] = field(default_factory=list)
+    cuts: dict[str, list[str]] = field(default_factory=dict)
     strict_typing: bool = False
 
     @property
@@ -1179,8 +1604,204 @@ def _services(text: str) -> set[str]:
     return set(data) if isinstance(data, dict) else set()
 
 
+def _test_cases(tests: dict[str, bytes]) -> set[str]:
+    """The exported test files that hold at least one test case.
+
+    A package initializer, a fixture module and a snapshot keep a test suite
+    importable, but they prove nothing about the code a rule claims; only a
+    ``test_*`` function (module level or on a class) does.
+    """
+    cases: set[str] = set()
+    for name, data in tests.items():
+        if not name.endswith(".py"):
+            continue
+        tree = ast.parse(data.decode("utf-8"))
+        functions = [node for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
+        classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+        if any(node.name.startswith("test") for node in functions) or any(
+            isinstance(member, ast.FunctionDef | ast.AsyncFunctionDef) and member.name.startswith("test")
+            for node in classes
+            for member in node.body
+        ):
+            cases.add(name)
+    return cases
+
+
+def _registered_names(call: ast.Call, parents: dict[int, ast.AST]) -> tuple[list[str] | None, str | None]:
+    """The action a registration call registers, and why the exporter cannot tell when it cannot.
+
+    The name is the third positional argument of Home Assistant's
+    ``async_register_*_service`` helpers (``hass, domain, service``), the second
+    of ``hass.services.async_register`` (``domain, service``), or the ``service``
+    keyword. A literal is the action; a variable the enclosing ``for`` unpacks
+    from a literal sequence names each action of that sequence.
+    """
+    keyword = {key.arg: key.value for key in call.keywords if key.arg}
+    expr = keyword.get("service")
+    if expr is None:
+        index = 1 if _callee(call.func) == "async_register" else 2
+        expr = call.args[index] if len(call.args) > index else None
+    if expr is None:
+        return None, f"{call.func.lineno}: a registration call names no action"
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        return [expr.value], None
+    if isinstance(expr, ast.Name) and (items := _loop_names(expr, parents)) is not None:
+        names = [item.value for item in items if isinstance(item, ast.Constant) and isinstance(item.value, str)]
+        if len(names) == len(items):
+            return names, None
+    return None, f"{expr.lineno}: cannot tell which action {ast.unparse(expr)} registers"
+
+
+def _loop_names(expr: ast.Name, parents: dict[int, ast.AST]) -> list[ast.expr] | None:
+    """The expressions a ``for`` loop (or comprehension) in scope binds ``expr`` to, when it unpacks literals."""
+    current = parents.get(id(expr))
+    while current is not None and not isinstance(
+        current, ast.Module | ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+    ):
+        if isinstance(current, ast.For) and isinstance(current.target, ast.Tuple):
+            index = next(
+                (
+                    i
+                    for i, target in enumerate(current.target.elts)
+                    if isinstance(target, ast.Name) and target.id == expr.id
+                ),
+                None,
+            )
+            sequence: ast.expr = current.iter
+            if index is not None and isinstance(sequence, ast.Tuple | ast.List):
+                rows = [row for row in sequence.elts if isinstance(row, ast.Tuple) and len(row.elts) > index]
+                if len(rows) == len(sequence.elts) and rows:
+                    return [row.elts[index] for row in rows]
+        current = parents.get(id(current))
+    return None
+
+
+def _is_registration(callee: str) -> bool:
+    """Whether a callee name is one of Home Assistant's action-registration helpers."""
+    return callee == "async_register" or (callee.startswith("async_register") and callee.endswith("_service"))
+
+
+def registered_actions(infos: dict[str, ModuleInfo]) -> tuple[set[str], list[str]]:
+    """The actions the exported modules register, and the registrations the exporter cannot read.
+
+    The registrations in the code are the evidence (R7 ``action-setup``,
+    ``docs-actions``): a descriptor file alone says what an action looks like,
+    never that one exists.
+    """
+    actions: set[str] = set()
+    problems: list[str] = []
+    for name, info in sorted(infos.items()):
+        if info.tree is None:
+            continue
+        parents = {id(child): parent for parent in ast.walk(info.tree) for child in ast.iter_child_nodes(parent)}
+        for node in ast.walk(info.tree):
+            if not isinstance(node, ast.Call) or not _is_registration(_callee(node.func)):
+                continue
+            found, problem = _registered_names(node, parents)
+            if found is not None:
+                actions |= set(found)
+            elif problem is not None:
+                problems.append(f"{name}.py:{problem}")
+    return actions, problems
+
+
+def _action_disagreement(registered: set[str], described: set[str], files: set[str]) -> list[str]:
+    """Why the code's registrations and ``services.yaml`` cannot both be right, if they cannot.
+
+    A core pull request ships the registrations and the descriptor file of the
+    actions it adds; one without the other is a half registration, and a name in
+    only one of them is a rename someone forgot on the other side.
+    """
+    problems: list[str] = []
+    if registered and SERVICES_YAML not in files:
+        problems.append(
+            f"services.py registers {', '.join(sorted(registered))} but the export carries no {SERVICES_YAML}"
+        )
+    if described and not registered:
+        problems += [
+            f"{name}: described in {SERVICES_YAML} but no exported module registers it" for name in sorted(described)
+        ]
+    problems += [
+        f"{name}: registered in the exported code but not described in {SERVICES_YAML}"
+        for name in sorted(registered - described)
+    ]
+    problems += [
+        f"{name}: described in {SERVICES_YAML} but not registered by the exported code"
+        for name in sorted(described - registered)
+    ]
+    return problems
+
+
 def _dump_json(data: dict[str, Any]) -> bytes:
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+@dataclass(slots=True)
+class _Staged:
+    """One pass over the file set: the cut modules and their analysis, and what the pass added or missed."""
+
+    infos: dict[str, ModuleInfo]
+    texts: dict[str, str]
+    cuts: dict[str, Cut]
+    closure_added: list[str]
+    missing: dict[str, list[str]]
+    selected: set[str]
+
+
+def _stage(
+    files: list[str],
+    core_dir: Path,
+    export_map: ExportMap,
+    pr: int,
+    all_modules: set[str],
+    hint: set[str],
+    *,
+    with_closure: bool,
+) -> _Staged:
+    """Cut every module of the set for ``pr`` and follow its imports.
+
+    ``hint`` is what the previous pass ended with. The cuts depend on which
+    modules the export carries (a ``# feature:`` marker on a line of a later
+    module goes with that module), and the imports of a cut module decide what it
+    carries, so the caller repeats the pass with its own result until the set
+    stops growing.
+    """
+    infos: dict[str, ModuleInfo] = {}
+    texts: dict[str, str] = {}
+    cuts: dict[str, Cut] = {}
+    closure_added: list[str] = []
+    missing: dict[str, list[str]] = {}
+    selected = set(files)
+    pending = [name for name in files if name.endswith(".py")]
+    while pending:
+        name = pending.pop(0)
+        cut = cut_module(
+            name.removesuffix(".py"),
+            (core_dir / name).read_text(encoding="utf-8"),
+            export_map=export_map,
+            pr=pr,
+            exported=hint,
+            modules=all_modules,
+        )
+        if cut.removed:
+            cuts[name] = cut
+        texts[name] = cut.text
+        info = analyse_module(name.removesuffix(".py"), cut.text)
+        infos[info.name] = info
+        for ref in info.imports:
+            ref.targets = _resolve_targets(ref, all_modules)
+            for target in ref.targets:
+                target_file = f"{target}.py"
+                if target not in all_modules or target_file in selected:
+                    continue
+                if with_closure:
+                    selected.add(target_file)
+                    closure_added.append(target_file)
+                    pending.append(target_file)
+                else:
+                    suffix = " (TYPE_CHECKING)" if ref.type_checking else ""
+                    missing.setdefault(target_file, []).append(f"{name}:{ref.lineno}{suffix}")
+    return _Staged(infos, texts, cuts, closure_added, missing, selected)
 
 
 def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order; every stage collects problems
@@ -1205,28 +1826,27 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
         raise ExportError(problems)
 
     all_modules = {p.stem for p in core_dir.glob("*.py")}
-    infos: dict[str, ModuleInfo] = {}
-    pending = [name for name in files if name.endswith(".py")]
     selected = set(files)
-    closure_added: list[str] = []
-    missing: dict[str, list[str]] = {}
-    while pending:
-        name = pending.pop(0)
-        info = analyse_module(name.removesuffix(".py"), (core_dir / name).read_text(encoding="utf-8"))
-        infos[info.name] = info
-        for ref in info.imports:
-            ref.targets = _resolve_targets(ref, all_modules)
-            for target in ref.targets:
-                target_file = f"{target}.py"
-                if target not in all_modules or target_file in selected:
-                    continue
-                if with_closure:
-                    selected.add(target_file)
-                    closure_added.append(target_file)
-                    pending.append(target_file)
-                else:
-                    suffix = " (TYPE_CHECKING)" if ref.type_checking else ""
-                    missing.setdefault(target_file, []).append(f"{name}:{ref.lineno}{suffix}")
+    staged = _stage(files, core_dir, export_map, pr, all_modules, selected, with_closure=with_closure)
+    for _ in range(_MAX_STAGES):
+        if not with_closure or set(staged.selected) == selected:
+            break
+        selected = set(staged.selected)
+        staged = _stage(files, core_dir, export_map, pr, all_modules, selected, with_closure=True)
+    infos, texts, cuts = staged.infos, staged.texts, staged.cuts
+    closure_added, missing = staged.closure_added, staged.missing
+    selected = set(staged.selected)
+    registrations = export_map.registrations
+    if registrations is not None and registrations.module in selected:
+        registered = cut_registrations(
+            texts[registrations.module], export_map=export_map, exported=selected, modules=all_modules
+        )
+        texts[registrations.module] = registered.text
+        if registered.removed:
+            cuts[registrations.module] = registered
+        infos[registered.name.removesuffix(".py")] = analyse_module(
+            registered.name.removesuffix(".py"), registered.text
+        )
 
     overlay_only = _overlay_only_modules(repo_root, core_dir)
     for info in infos.values():
@@ -1257,7 +1877,11 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
             closure_added.append(companion)
     exported = [name for name in files if name in selected] + closure_added
     file_set = set(exported)
-    services = _services((core_dir / SERVICES_YAML).read_text("utf-8")) if SERVICES_YAML in file_set else set()
+    described = _services((core_dir / SERVICES_YAML).read_text("utf-8")) if SERVICES_YAML in file_set else set()
+    actions, action_problems = registered_actions(infos)
+    problems += action_problems
+    problems += _action_disagreement(actions, described, file_set)
+    services = actions | described
     usage = build_usage(infos, file_set, services)
     full = json.loads((core_dir / STRINGS).read_text("utf-8"))
     resolver = KeyResolver(infos, export_map.computed_keys)
@@ -1279,8 +1903,8 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
             export_map,
             pr,
             files=file_set,
-            tests=set(tests),
-            actions=services,
+            tests=_test_cases(tests),
+            actions=actions,
         )
     except ExportError as err:
         problems += err.problems
@@ -1291,7 +1915,7 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     if not tests:
         warnings.append(f"no core tests for PRs 1..{pr} under {export_map.tests_source} (P.22 ports them)")
 
-    component = {name: (core_dir / name).read_bytes() for name in exported}
+    component = {name: texts[name].encode() if name in texts else (core_dir / name).read_bytes() for name in exported}
     component[MANIFEST] = _dump_json(manifest)
     component[STRINGS] = _dump_json(subset)
     component[ICONS] = _dump_json(reduce_icons(json.loads((core_dir / ICONS).read_text("utf-8")), subset, services))
@@ -1304,6 +1928,7 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
         warnings=warnings,
         notes=notes,
         unmet=quality.unmet,
+        cuts={name: sorted(cut.removed) for name, cut in cuts.items()},
         strict_typing=quality.statuses.get("strict-typing") == "done",
     )
 
@@ -1359,6 +1984,8 @@ def _print_listing(export: Export, domain: str) -> None:
         print(f"  homeassistant/components/{domain}/{name}{tag}")
     for name in sorted(export.tests):
         print(f"  tests/components/{domain}/{name}")
+    for name, removed in sorted(export.cuts.items()):
+        print(f"cut: {name}: {', '.join(removed)}")
     for warning in export.warnings:
         print(f"warning: {warning}")
     if export.unmet:

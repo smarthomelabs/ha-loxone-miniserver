@@ -45,6 +45,33 @@ manifest_drop:
   - issue_tracker
 manifest_loggers:
   - aioloxone
+# A module one line per module, so an export of a partial file set must cut it
+# (WP-P.21r, WP-P.21c): a `Platform.X` line stays only while `x.py` is exported
+# and a feature module's line only while that module is. An entry the exporter
+# cannot map to a module fails the export. These files, like the generated ones,
+# have no verbatim core counterpart while core lags behind here, so
+# scripts/sync_from_core.py compares them against what the exporter writes and
+# never overwrites them.
+registrations:
+  module: const.py
+  tuples: [PLATFORMS, FEATURES]
+# Members a module carries only from a given PR on: the exporter removes them
+# from an earlier PR's copy (the definition with its decorators and section
+# divider, an AST-level cut), and removes the imports the cut left unused. A
+# name ending in `*` covers every member with that prefix. A line marked
+# `# feature: <name>` belongs to the module or the scheduled member `<name>` and
+# goes with it (WP-P.21c: PR 1's runtime and flow do not carry the fields and
+# steps of later pull requests).
+members_from:
+  config_flow.py:
+    # The DHCP step, the confirm step it hands over to, the probe port only they
+    # use, and the host update whose only caller is the DHCP step.
+    async_step_dhcp: 2
+    async_step_discovery_confirm: 2
+    DHCP_PROBE_PORT: 2
+    _host_updates: 2
+    async_step_reauth*: 3
+    async_step_reconfigure: 3
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
@@ -97,9 +124,12 @@ prs:
     files:
       - __init__.py
       # entry.py holds the setup helpers __init__.py calls (P.12 kept them apart);
-      # extension.py is the seam module entity.py imports (P.20a).
+      # extension.py is the seam module entity.py imports (P.20a); features.py is
+      # the hook list every later module joins through (P.21r, so PR 1 ships it
+      # with an empty const.FEATURES).
       - entry.py
       - extension.py
+      - features.py
       - config_flow.py
       - const.py
       - runtime.py

@@ -34,7 +34,16 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   recorded base over a local edit without `--force-base`; `core_test.sh`
   exits 2 on a manifest or option error and 3 only for a package missing
   offline; the workflow defaults to the pinned core release and a strict
-  export.
+  export. Fix round WP-P.21c: an export of a partial file set carries only
+  that pull request's registrations (`const.PLATFORMS` and `const.FEATURES`
+  cut to the modules it ships), its `runtime.py` fields and type-only imports
+  (a `# feature:` marker) and its own config-flow steps (the map schedules the
+  DHCP, reauth and reconfigure members), and `sync_from_core.py` compares
+  those files against what the exporter writes instead of byte for byte; a
+  quality-scale test claim needs a test case, not a test file; the action
+  rules follow the actions the exported Python registers and fail when
+  `services.yaml` disagrees; and a constant or a `Literal` alias binds in the
+  module that defines it or through an explicit import.
 
 - Entries that keep `legacy_compat` on now carry a standing repair card
   ("*Legacy Loxone compatibility ends when the built-in integration takes

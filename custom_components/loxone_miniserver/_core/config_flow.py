@@ -330,19 +330,21 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         A stored unique id is never re-spelt: a serial that names a configured
         entry in another spelling (:mod:`.serial`) is claimed in the stored one.
         A user or discovery flow then aborts ``already_configured`` for a known
-        serial — after writing *discovered_host* to that entry where
-        :func:`_host_updates` allows it; a reauth or reconfigure flow aborts
+        serial — after writing *discovered_host* to that entry where the stored
+        host is an address; a reauth or reconfigure flow aborts
         ``unique_id_mismatch`` when the serial is not its entry's own (D-3:
         the replacement is the ``miniserver_replaced`` repair, not this flow).
         """
-        if self.source in (SOURCE_REAUTH, SOURCE_RECONFIGURE):
+        if self.source in (SOURCE_REAUTH, SOURCE_RECONFIGURE):  # feature: async_step_reauth
             entry = self._get_reauth_entry() if self.source == SOURCE_REAUTH else self._get_reconfigure_entry()
             stored = entry.unique_id
             await self.async_set_unique_id(stored if same_serial(stored, serial) else serial, raise_on_progress=False)
             self._abort_if_unique_id_mismatch()
             return
         known = self._entry_with_serial(serial)
-        updates = _host_updates(known, discovered_host) if known is not None and discovered_host else None
+        updates: dict[str, Any] | None = None
+        if known is not None and discovered_host:  # feature: async_step_dhcp
+            updates = _host_updates(known, discovered_host)
         # A manual add or the bridge's takeover card wins over a pending
         # discovery card for the same Miniserver: creating the entry ends that
         # card, so the user's typed form or open takeover is not lost (R8 §2.6
