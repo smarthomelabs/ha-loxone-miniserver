@@ -124,6 +124,18 @@
             1
           ],
           "defaultMode": 1
+        },
+        {
+          "name": "No Interval Stated",
+          "useCase": "",
+          "speed": {
+            "value": 50,
+            "enabled": true
+          },
+          "modes": [
+            1
+          ],
+          "defaultMode": 1
         }
       ]
     },

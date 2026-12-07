@@ -189,15 +189,15 @@ def sendable_preset(preset: VentilationPreset, label: str) -> VentilationPreset:
 
     A profile is still **offered** (it is the installer's, and the app may run
     it, so the fan must be able to show it as the active preset), but one
-    without a positive ``interval``, a ``defaultMode`` or a ``speed.value``
-    cannot be sent: an interval of 0 would send the undocumented
-    ``setTimer/0/…`` (only the bare ``setTimer/0`` is documented [D p. 141]),
-    and the library refuses a missing mode or speed with a generic argument
-    error. The refusal names the profile and the missing detail; nothing is
-    sent (ADR B.10 §3).
+    whose ``interval`` is not a positive number — absent is ``None``, never
+    ``0`` — or that has no ``defaultMode`` or ``speed.value`` cannot be sent:
+    an interval of 0 would send the undocumented ``setTimer/0/…`` (only the
+    bare ``setTimer/0`` is documented [D p. 141]), and the library refuses a
+    missing mode or speed with a generic argument error. The refusal names the
+    profile and the missing detail; nothing is sent (ADR B.10 §3).
     """
     missing = None
-    if preset.interval_seconds <= 0:
+    if preset.interval_seconds is None or preset.interval_seconds <= 0:
         missing = "interval"
     elif preset.default_mode is None:
         missing = "defaultMode"
