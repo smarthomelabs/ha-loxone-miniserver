@@ -25,8 +25,9 @@ integration. This file wraps its hooks and adds, in this order:
        first mood list can arrive inside ``start_updates()``, and its
        judgement reads the closed phase, ``scene.py``);
        ``after_start`` - the takeover scanner, the finish/rollback issue
-       refresh, the alias re-check for this entry and the legacy event bridge,
-       last because nothing after them may fail the setup.
+       refresh, the alias re-check for this entry, the legacy event bridge
+       and the ``legacy_compat`` bridge card (WP-P.20b), last because nothing
+       after them may fail the setup.
 
 ``async_unload_entry``
     the core unload, then the alias reassessment (WP-C.6 review L5: the
@@ -65,6 +66,7 @@ from ._core import async_setup as _core_async_setup
 from ._core import async_setup_entry as _core_async_setup_entry
 from ._core import async_unload_entry as _core_async_unload_entry
 from .compat import takeover
+from .compat.bridge_issue import async_refresh_bridge_issue
 from .compat.hooks import COMPAT_EXTENSION
 from .compat.takeover import issues as takeover_issues
 from .compat.takeover import repairs as _takeover_repairs  # noqa: F401 - side effect: fix-flow registration
@@ -111,7 +113,7 @@ async def _async_finish_takeover(hass: HomeAssistant, entry: LoxoneConfigEntry) 
 
 
 async def _async_start_compat(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """After the core start: scanner, takeover issues, alias re-check, legacy event bridge."""
+    """After the core start: scanner, takeover issues, bridge card, alias re-check, legacy event bridge."""
     # WP-C.5: the takeover scan (no-op on a plain entry); its first pass
     # waits for Home Assistant to be started, so no config is read yet.
     await takeover_scanner.async_setup_scanner(hass, entry)
@@ -125,11 +127,21 @@ async def _async_start_compat(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     # listeners for a taken-over entry whose option is on.
     async_note_legacy_entry(hass, entry.entry_id)
     await async_setup_legacy_event_bridge(hass, entry)
+    # WP-P.20b (core plan §1.4 item 4): the bridge card for a compat entry —
+    # what ends when the custom folder goes; retired by the same pass when
+    # the switch is off. Raising an issue cannot fail the setup.
+    async_refresh_bridge_issue(hass, entry)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Adopt the legacy records first, then the core setup with the takeover's two steps (module docstring)."""
     await takeover.async_adopt_if_needed(hass, entry)
+    # WP-P.20b2 (P.20b review item 1): reconcile the bridge card from the saved
+    # options before the connection-dependent setup. Home Assistant saves the
+    # options before scheduling the reload, so an entry whose Miniserver is
+    # unreachable still loses the card when the owner turns the switch off:
+    # the after_start hook alone never runs on a retrying setup.
+    async_refresh_bridge_issue(hass, entry)
     await _core_async_setup_entry(hass, entry, after_platforms=_async_finish_takeover, after_start=_async_start_compat)
 
 

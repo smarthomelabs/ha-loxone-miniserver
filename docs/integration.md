@@ -515,6 +515,20 @@ Assistant minor release after the takeover a repair issue reminds you; the
 integration never switches the shim off by itself, and only a later integration
 release removes it. Fresh installations never see any of this.
 
+While the switch is on the entry also carries a standing repair card that
+names the end of all of this: the `loxone.*` actions, the `loxone_event` and
+`loxone_nfc_auth` events, the `loxone_send` and `loxone_send_secured` events
+your automations fire and the static attributes belong to this custom
+integration alone, and they stop the moment its folder is removed and the
+built-in Loxone Miniserver integration takes the same entries over. Before
+that removal, follow the table above: some old actions have a
+`loxone_miniserver` replacement, `loxone.reload` becomes Home Assistant's
+reload of the entry, `loxone.sync_areas` the *create areas* option and
+`loxone.refresh_token` nothing; update the automations that listen for or
+fire the legacy events or read the static attributes. Doing that before the
+removal is what makes the move silent; switching the option off closes the
+card with everything else.
+
 ## Troubleshooting
 
 | Symptom | Description | Resolution |

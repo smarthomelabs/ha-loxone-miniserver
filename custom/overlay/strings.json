@@ -127,6 +127,10 @@
     }
   },
   "issues": {
+    "legacy_compat_ends": {
+      "description": "This entry keeps legacy Loxone compatibility on. The `loxone.*` actions, the `loxone_event` and `loxone_nfc_auth` events, the `loxone_send` and `loxone_send_secured` events your automations fire and the static entity attributes exist only in this custom integration: they all end the moment the custom folder is removed and the built-in Loxone Miniserver integration takes this entry over. Before you remove the folder, follow the migration guide: some old actions have a `loxone_miniserver` replacement, `loxone.reload` becomes reloading this entry, `loxone.sync_areas` an integration option and `loxone.refresh_token` is no longer needed; update the automations that listen for or fire the legacy events or read the static attributes. Turning legacy compatibility off in the integration options closes this message.",
+      "title": "Legacy Loxone compatibility ends when the built-in integration takes over"
+    },
     "takeover_blocked": {
       "description": "The old Loxone integration is still enabled, so this entry did not start: two integrations cannot serve the same Miniserver, and the takeover refuses to move records while the old entry could still load them. Setup fails and is retried on every start; nothing was changed and no entity was duplicated. Disable the old Loxone entry, then reload this one; the takeover runs on the next start and continues your entities where they are.",
       "title": "The old Loxone integration is still enabled"
