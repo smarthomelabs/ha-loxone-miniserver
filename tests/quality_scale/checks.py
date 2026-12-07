@@ -866,11 +866,22 @@ def check_action_setup(tree: Tree) -> list[str]:
     problems = []
     # WP-P.21r: the actions may also join the domain setup as a feature (features.py):
     # ``async_setup`` calls ``features.setup_domain`` and a module declares
-    # ``FEATURE = Feature(setup_domain=async_setup_services)``. Either route counts,
-    # and either one from ``async_setup_entry`` is a problem.
+    # ``FEATURE = Feature(setup_domain=async_setup_services)``. That route counts only
+    # while the declaring module is listed in ``const.FEATURES`` — the list is the
+    # feature's whole registration and ``features.load()`` imports nothing else, so a
+    # declaration whose name is not there never loads and registers no actions (review
+    # P.21r item 3). Either route from ``async_setup_entry`` is a problem.
+    declared = _modules_declaring_setup_domain_feature(tree)
+    registered = _registered_features(tree)
+    unlisted = [module for module in declared if Path(module).stem not in registered]
+    problems += [
+        f"{module}: declares FEATURE(setup_domain=async_setup_services) but the module is not "
+        "listed in const.FEATURES, so features.load() never imports it and it never loads"
+        for module in unlisted
+    ]
     reaching = (
         ("async_setup_services", "setup_domain")
-        if _setup_services_joins_as_feature(tree)
+        if declared and len(unlisted) < len(declared)
         else ("async_setup_services",)
     )
     if not any(any(call_name(c).endswith(reaching) for c in calls_in(found.node)) for found in setups):
@@ -897,9 +908,10 @@ def check_action_setup(tree: Tree) -> list[str]:
     return problems
 
 
-def _setup_services_joins_as_feature(tree: Tree) -> bool:
-    """Whether a module declares ``FEATURE = Feature(setup_domain=async_setup_services)`` (WP-P.21r)."""
-    for parsed in tree.values():
+def _modules_declaring_setup_domain_feature(tree: Tree) -> tuple[str, ...]:
+    """Every module declaring ``FEATURE = Feature(setup_domain=async_setup_services)`` (WP-P.21r)."""
+    declared: list[str] = []
+    for module, parsed in tree.items():
         for stmt in parsed.body:
             if not (isinstance(stmt, (ast.Assign, ast.AnnAssign)) and isinstance(stmt.value, ast.Call)):
                 continue
@@ -912,8 +924,30 @@ def _setup_services_joins_as_feature(tree: Tree) -> bool:
                 and keyword.value.id == "async_setup_services"
                 for keyword in stmt.value.keywords
             ):
-                return True
-    return False
+                declared.append(module)
+    return tuple(declared)
+
+
+def _registered_features(tree: Tree) -> frozenset[str]:
+    """The module names in ``const.FEATURES``: ``features.load()`` imports exactly these."""
+    const = tree.get("const.py")
+    if const is None:
+        return frozenset()
+    for stmt in const.body:
+        if not isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+        if not any(isinstance(target, ast.Name) and target.id == "FEATURES" for target in targets):
+            continue
+        value = stmt.value
+        if not isinstance(value, (ast.Tuple, ast.List)):
+            return frozenset()
+        return frozenset(
+            element.value
+            for element in value.elts
+            if isinstance(element, ast.Constant) and isinstance(element.value, str)
+        )
+    return frozenset()
 
 
 def check_setup_services_callback(tree: Tree) -> list[str]:

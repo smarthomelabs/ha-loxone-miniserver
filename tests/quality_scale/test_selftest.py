@@ -641,22 +641,33 @@ _FEATURE_SERVICES = (
     "@callback\ndef async_setup_services(hass):\n    hass.services.async_register(DOMAIN, 'x', f)\n\n"
     "FEATURE: Final = Feature(setup_domain=async_setup_services)\n"
 )
+_FEATURE_CONST = 'FEATURES: Final[tuple[str, ...]] = (\n    "services",\n)\n'
 
 
 def test_action_setup_through_the_feature_seam() -> None:
-    """WP-P.21r: ``async_setup`` -> ``features.setup_domain`` counts only while services.py joins as a feature."""
+    """WP-P.21r: the feature route counts only while the declaring module is listed in ``const.FEATURES``."""
     via_features = "async def async_setup(hass, config):\n    features.setup_domain(hass)\n    return True\n"
-    assert checks.check_action_setup(_tree(init=via_features, services=_FEATURE_SERVICES)) == []
+    registered = _tree(init=via_features, services=_FEATURE_SERVICES, const=_FEATURE_CONST)
+    assert checks.check_action_setup(registered) == []
     # the same call without the declaration reaches no action
-    assert checks.check_action_setup(_tree(init=via_features, services="def async_setup_services(hass): ...\n")) == [
-        "async_setup does not call services.async_setup_services"
-    ]
+    unlisted = _tree(
+        init=via_features, services="def async_setup_services(hass): ...\n", const="FEATURES: Final = ()\n"
+    )
+    assert checks.check_action_setup(unlisted) == ["async_setup does not call services.async_setup_services"]
+    # review P.21r item 3: a declaration whose module is not listed in ``const.FEATURES``
+    # never loads (``features.load()`` imports exactly the listed names), so the feature
+    # route registers no actions: removing ``"services"`` from FEATURES must fail the check
+    not_registered = _tree(init=via_features, services=_FEATURE_SERVICES, const='FEATURES: Final = ("issues",)\n')
+    problems = checks.check_action_setup(not_registered)
+    assert any("const.FEATURES" in p for p in problems)
+    assert any("never loads" in p for p in problems)
+    assert any("async_setup does not call" in p for p in problems)
     # the feature route from async_setup_entry is still the wrong place
     from_entry = (
         "async def async_setup(hass, config):\n    return True\n\n"
         "async def async_setup_entry(hass, entry):\n    features.setup_domain(hass)\n"
     )
-    problems = checks.check_action_setup(_tree(init=from_entry, services=_FEATURE_SERVICES))
+    problems = checks.check_action_setup(_tree(init=from_entry, services=_FEATURE_SERVICES, const=_FEATURE_CONST))
     assert any("in async_setup_entry" in p for p in problems)
     assert any("async_setup does not call" in p for p in problems)
 
