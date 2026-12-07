@@ -412,3 +412,31 @@ migraci" for the guide; review is the docs-writer's/owner's call as always.
 
 * No questions. No owner patch: no protected path changed.
 * Nothing left out: review items 1–5 are all covered above.
+
+## P.20b3 — orchestrator corrections after the P.20b2 review
+
+Review: `P.0/reports/P.20b2-review.md` (FIX FIRST, two items).
+
+1. **The `quality_scale.yaml` comment in the core-bound tree (`ca01ed7`).** The
+   orchestrator's brief for P.20b2 (item 5) asked for this comment fix. It is
+   comment-only, `status: done` is unchanged, and `quality_scale.yaml` ships to
+   core anyway, so a false "three direct deletes" comment there is a core
+   defect. Explicit exception by the orchestrator: the change stays; the
+   overlay-only rule for the feature itself is unaffected (the generator copies
+   this file from `integration/` and refuses a same-name overlay).
+2. **The mutation proofs in P.20b2.3 overstate isolation.** Skipping the Off
+   deletion fails both switch-off tests, because they share one delete path, and
+   dropping the entry binding at creation fails three tests. The isolating runs
+   below were made and logged by the reviewer (not rerun by the orchestrator);
+   each fails exactly one scenario assertion while creation stays intact:
+
+| Mutation | Fails | Summary |
+|---|---|---|
+| Keep only the post-start refresh | line 158, the outage switch-off test (card left after `SETUP_RETRY`) | 1 failed, 6 passed |
+| Restore the warning after a successful Off reload | line 133, the connected switch-off test | 1 failed, 6 passed |
+| Drop the entry binding only in the removal hook | line 172, the removal test | 1 failed, 6 passed |
+| Use one global issue id | line 199, the two-entry count (`1 == 2`) | 1 failed, 6 passed |
+| Wrong prefix, ids kept distinct | line 202, the two-entry id equality | 1 failed, 6 passed |
+
+The P.20b2.3 claim that each listed defect fails "exactly" its own scenario is
+superseded by this table.
