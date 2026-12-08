@@ -31,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from aioloxone.transport import AuthFailureLedger
+from aioloxone import AuthFailureLedger
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.signal_type import SignalType
@@ -39,8 +39,7 @@ from homeassistant.util.signal_type import SignalType
 from .const import DOMAIN
 
 if TYPE_CHECKING:
-    from aioloxone.structure import Structure
-    from aioloxone.transport import MiniserverClient
+    from aioloxone import MiniserverClient, Structure
     from homeassistant.const import Platform
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback

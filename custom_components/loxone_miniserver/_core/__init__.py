@@ -54,8 +54,7 @@ from ..serial import same_serial
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from aioloxone.structure import Structure
-    from aioloxone.transport import ApiKeyInfo
+    from aioloxone import ApiKeyInfo
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import AnyDeviceEntry
     from homeassistant.helpers.typing import ConfigType
@@ -142,10 +141,12 @@ async def async_setup_entry(
         # runs before anything else touches the device: a *different* Miniserver
         # answering at the stored address is another device's data, and the
         # entry's own registries are not this one's to fill (D-3, audit M1).
+        # The accessor keeps its ``ApiKeyInfo | None`` type (aioloxone 0.2.0 did
+        # not narrow it), so this one cast stays; the structure cast beside it is gone.
         probe = cast("ApiKeyInfo", session.probe)
         _check_identity(hass, entry, probe)
         # connect() returned, so the pass's structure is set too.
-        structure = cast("Structure", session.structure)
+        structure = session.structure
         hub = dr.async_get(hass).async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=hub_device_info(probe, structure, entry)
         )

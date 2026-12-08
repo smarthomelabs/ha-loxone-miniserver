@@ -31,7 +31,7 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 from ipaddress import ip_address
-from typing import TYPE_CHECKING, Any, Final, cast, override
+from typing import TYPE_CHECKING, Any, Final, override
 
 import probatio
 from aioloxone import (
@@ -42,9 +42,10 @@ from aioloxone import (
     LoxoneUnsupportedError,
     LoxoneUserBlockedError,
     LoxoneUserDisabledError,
+    MiniserverClient,
 )
 from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
-from aioloxone.transport import DialTarget, HttpApi, MiniserverClient, parse_url
+from aioloxone.transport import DialTarget, HttpApi, parse_url
 from homeassistant import data_entry_flow
 from homeassistant.config_entries import (
     SOURCE_INTEGRATION_DISCOVERY,
@@ -94,8 +95,7 @@ from .serial import same_serial
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from aioloxone.structure import Structure
-    from aioloxone.transport import AuthFailureLedger
+    from aioloxone import AuthFailureLedger
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
     from .runtime import LoxoneConfigEntry
@@ -409,9 +409,9 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             await session.connect()
             logged_in = session.probe
             token = session.token
-            # The cast is needed: the session types ``structure`` as the contract's
-            # protocol, which does not declare ``ms_info`` (mypy strict).
-            name = cast("Structure", session.structure).ms_info.ms_name
+            # aioloxone 0.2.0 types ``structure`` as the structure layer's model,
+            # so ``ms_info`` is on it: no cast, no protocol twin (P.8).
+            name = session.structure.ms_info.ms_name
         except AbortFlow:
             raise
         except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error

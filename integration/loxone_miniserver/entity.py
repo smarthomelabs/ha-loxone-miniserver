@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import functools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from aioloxone.structure import UNLOCKED, LockState, parse_lock
 from homeassistant.core import callback
@@ -61,8 +61,8 @@ from .runtime import signal_connection
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from aioloxone import Snapshot, StateValue, StructureChanged
-    from aioloxone.structure import Control, Structure
+    from aioloxone import Snapshot, StateValue, Structure, StructureChanged
+    from aioloxone.structure import Control
     from homeassistant.core import CALLBACK_TYPE
 
     from .runtime import LoxoneConfigEntry, LoxoneRuntime
@@ -348,7 +348,7 @@ class LoxoneEntity(Entity):
 
     def _structure(self) -> Structure:
         """Return the structure the session has applied (contract §StructureChanged)."""
-        return cast("Structure", self._runtime.session.structure)
+        return self._runtime.session.structure
 
     # -------------------------------------------------------------- lifecycle
 

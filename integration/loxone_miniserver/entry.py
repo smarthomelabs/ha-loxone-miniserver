@@ -52,7 +52,7 @@ revokes it (aioloxone ``auth.md`` §4.8, owner decision D7).
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final
 
 from aioloxone import (
     AuthRequired,
@@ -62,11 +62,11 @@ from aioloxone import (
     LoxoneError,
     LoxoneUserBlockedError,
     LoxoneUserDisabledError,
+    MiniserverClient,
     StructureChanged,
     TokenChanged,
     TokenData,
 )
-from aioloxone.transport import MiniserverClient
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -92,7 +92,6 @@ if TYPE_CHECKING:
     from typing import Any
 
     from aioloxone import SessionEvent
-    from aioloxone.structure import Structure
     from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
 
@@ -266,7 +265,7 @@ class _SessionEvents:
         runtime = self.runtime
         if runtime is None:  # pragma: no cover - the library emits nothing before start_updates()
             return
-        runtime.structure = cast("Structure", runtime.session.structure)
+        runtime.structure = runtime.session.structure
         for step in features.structure_changed_steps():
             self._entry.async_create_task(
                 self._hass,

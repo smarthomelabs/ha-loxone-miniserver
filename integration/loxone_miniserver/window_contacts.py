@@ -25,7 +25,7 @@ from homeassistant.helpers import device_registry as dr
 from .devices import contact_device_info
 
 if TYPE_CHECKING:
-    from aioloxone.structure import Structure
+    from aioloxone import Structure
     from homeassistant.core import HomeAssistant
 
     from .runtime import LoxoneConfigEntry

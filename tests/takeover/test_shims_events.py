@@ -410,7 +410,7 @@ async def test_a_malformed_send_value_is_refused_with_the_translated_error(
     await silent(hass)
     assert writes(loxone_harness) == []
     assert "was refused" in caplog.text
-    assert "well-formed command path" in caplog.text  # B.28's translated message, unchanged
+    assert "not a well-formed action segment" in caplog.text  # the library's refusal reason (0.2.0)
     assert "Error doing job" not in caplog.text  # the outcome ac7b56c exists to prevent
 
 

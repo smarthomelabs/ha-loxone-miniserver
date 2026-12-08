@@ -65,8 +65,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
-    from aioloxone.contract import StructureChanged
-    from aioloxone.structure import Control, Structure
+    from aioloxone import Structure, StructureChanged
+    from aioloxone.structure import Control
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
     from .entity import LoxoneEntity
