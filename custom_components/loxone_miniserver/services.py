@@ -22,10 +22,12 @@ Every action awaits the Miniserver's reply (R7 ``action-exceptions``,
 ``foundation.md`` §4): the entity actions ride the entity methods' command
 path (WP-B.5 :func:`.commands.async_send`), and :func:`_send_raw` calls the
 session's ``command`` / ``secured_command`` directly — the same two library
-calls, with the same error table as :func:`.commands.translate_error` but
-without an entity whose decoded lock could name the holder, so a locked
-control maps to the generic ``control_locked`` (the library refuses a
-``jLocked`` control before anything is sent, ``foundation.md`` §5).
+calls, mapped by :func:`_translate_service_error`: :func:`.commands.translate_error`'s
+rows, spelled differently where no entity stands behind the call. A locked
+control has no decoded holder to name, so it maps to the generic
+``control_locked`` (the library refuses a ``jLocked`` control before anything
+is sent, ``foundation.md`` §5), and a path the library refuses is the caller's
+*value*, ``command_value_invalid``, not a typed builder's bad argument.
 
 ``Code 200`` proves nothing [O ``F#27`` — "climate command casing is
 case-insensitive on hardware", caveat: an unknown command answers
@@ -128,17 +130,20 @@ def _translate_service_error(  # noqa: PLR0911 - one branch per contract error c
 ) -> HomeAssistantError:
     """Map one library error to its translated Home Assistant error, most specific class first.
 
-    The same table as :func:`.commands.translate_error` (``foundation.md`` §5,
-    contract §Errors), minus the entity-derived lock holder: a raw command has
-    no entity, so ``jLocked`` maps to the generic ``control_locked`` and the
-    library's pre-send refusal of a read-only control maps to
-    ``control_read_only``. A refused visualisation password carries this
-    domain's own ``secured_command_invalid_code`` key — not B.20's
-    ``invalid_code``, whose text reads "for this alarm" while a raw command
-    addresses any secured control (review F9); the password itself is in no
-    message (contract CG-F12-2: it never reaches the error). The library's
-    ``LoxoneArgumentError`` — a command path it refused **before** the wire —
-    keeps B.28's ``command_value_invalid`` (P.8 review M4).
+    The rows are :func:`.commands.translate_error`'s (``foundation.md`` §5,
+    contract §Errors), and three keys differ because no entity stands behind a
+    raw command. There is no decoded lock that could name the holder, so
+    ``jLocked`` maps to the generic ``control_locked`` and a pre-send refusal
+    of a read-only control to ``control_read_only``. There is no typed builder
+    choosing the argument either, so a ``LoxoneArgumentError`` — a command path
+    the library refused **before** the wire — means the caller picked a bad
+    *value*: B.28's ``command_value_invalid`` (P.8 review M4), where the entity
+    path's :func:`.commands.translate_error` says ``command_argument_invalid``.
+    A refused visualisation password carries this domain's own
+    ``secured_command_invalid_code`` key — not B.20's ``invalid_code``, whose
+    text reads "for this alarm" while a raw command addresses any secured
+    control (review F9); the password itself is in no message (contract
+    CG-F12-2: it never reaches the error).
     """
     if isinstance(err, LoxoneArgumentError):
         return ServiceValidationError(translation_domain=DOMAIN, translation_key="command_value_invalid")

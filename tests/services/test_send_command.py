@@ -25,6 +25,7 @@ from unittest.mock import patch
 import probatio
 import pytest
 from aioloxone import (
+    LoxoneArgumentError,
     LoxoneCommandRejected,
     LoxoneConnectionError,
     LoxoneError,
@@ -670,6 +671,12 @@ async def test_a_secured_control_refuses_the_plain_action(
 @pytest.mark.parametrize(
     ("error", "key", "expected"),
     [
+        pytest.param(
+            LoxoneArgumentError("refused", reason="no_such_command"),
+            "command_value_invalid",
+            ServiceValidationError,
+            id="argument",
+        ),
         pytest.param(LoxoneCommandRejected(500), "command_failed", HomeAssistantError, id="rejected"),
         pytest.param(LoxoneTimeoutError(), "command_timeout", HomeAssistantError, id="timeout"),
         pytest.param(LoxoneConnectionError(), "not_connected", HomeAssistantError, id="disconnected"),
@@ -698,6 +705,11 @@ async def test_every_library_failure_reaches_the_caller_translated(  # noqa: PLR
     drop exactly at the call) are not faults the fake can inject for an
     ``io`` route, so the session call of **this entry** is patched to raise —
     the one error-the-fake-cannot-produce exemption of skill ``ha-testing``.
+    The ``argument`` row is the library's refusal *before* the wire, which
+    ``_send_raw`` already raises itself for a malformed value
+    (``test_a_malformed_value_is_refused_before_the_wire``); this row pins the
+    key such a refusal carries if it reaches translation, and without the
+    branch it reads ``command_failed``.
     """
 
     async def refuse(*_args: object) -> None:
