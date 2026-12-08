@@ -12,14 +12,12 @@ The validation login earns a token; the flow stores it with the entry
 (``storage-layout.md`` §1's integration-owned keys, the library's
 ``TokenData.to_mapping()``), so the entry's first setup re-uses it instead of
 leaving a second, untracked token on the Miniserver for weeks (owner decision
-D7: permission 4, revoked only on removal, aioloxone ``auth.md`` §4.8). Reauth
-and reconfigure replace the token keys **as a set**: the old token never
-survives in ``entry.data``.
+D7: permission 4, revoked only on removal, aioloxone ``auth.md`` §4.8).
 
 Extension points: the custom build's own ``config_flow.py`` (custom overlay,
 WP-P.20) subclasses :class:`LoxoneConfigFlow` with the takeover steps and turns
-the user step into a menu; a different serial on reconfigure aborts (D-3; the
-replacement is the :minmod:`.replaced` repair); options live in
+the user step into a menu; a different serial aborts (D-3; the replacement is
+the :minmod:`.replaced` repair); options live in
 :mod:`.options_flow`, subentries in :mod:`.subentry_flow`; both join through
 :mod:`.features` (WP-P.21r), so this module imports neither. The user form
 opens empty: a LoxLIVE broadcast prefill waits until the library's probe runs
@@ -271,7 +269,11 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Password-only form; success replaces the password and the token, then reloads."""
+        """Password-only form; success replaces the password and the token, then reloads.
+
+        Reauth and reconfigure replace the token keys **as a set**: the old token
+        never survives in ``entry.data``.
+        """
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -327,13 +329,13 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         """Make *serial* the flow's unique id and abort on a conflict — the one place it is set.
 
         A stored unique id is never re-spelt: a serial that names a configured
-        entry in another spelling (:mod:`.serial`) is claimed in the stored one.
-        A user or discovery flow then aborts ``already_configured`` for a known
-        serial — after writing the discovered host to that entry where the stored
-        host is an address; a reauth or reconfigure flow aborts
-        ``unique_id_mismatch`` when the serial is not its entry's own (D-3:
-        the replacement is the ``miniserver_replaced`` repair, not this flow).
+        entry in another spelling (:mod:`.serial`) is claimed in the stored one,
+        and a user or discovery flow then aborts ``already_configured`` for a
+        known serial.
         """
+        # A reauth or reconfigure flow aborts ``unique_id_mismatch`` when the
+        # serial is not its entry's own (D-3: the replacement is the
+        # ``miniserver_replaced`` repair, not this flow).
         if self.source in (SOURCE_REAUTH, SOURCE_RECONFIGURE):  # feature: async_step_reauth
             entry = self._get_reauth_entry() if self.source == SOURCE_REAUTH else self._get_reconfigure_entry()
             stored = entry.unique_id
@@ -341,18 +343,19 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_mismatch()
             return
         known = self._entry_with_serial(serial)
-        updates: dict[str, Any] | None = None
-        if known is not None and discovered_host:  # feature: async_step_dhcp
-            updates = _host_updates(known, discovered_host)
         # A manual add or the bridge's takeover card wins over a pending
         # discovery card for the same Miniserver: creating the entry ends that
         # card, so the user's typed form or open takeover is not lost (R8 §2.6
-        # raises the bridge card precisely while a DHCP card may stand).
+        # raises the bridge card precisely while a discovery card may stand).
         await self.async_set_unique_id(
             serial if known is None else known.unique_id,
             raise_on_progress=self.source not in _SOURCES_WINNING_OVER_PROGRESS,
         )
-        self._abort_if_unique_id_configured(updates=updates)
+        # The abort of a known Miniserver carries the address the probe found
+        # into its entry where the stored host is an address.
+        if known is not None and discovered_host:  # feature: async_step_dhcp
+            self._abort_if_unique_id_configured(updates=_host_updates(known, discovered_host))
+        self._abort_if_unique_id_configured()
 
     async def _async_validate(
         self, data: Mapping[str, Any], *, ledger: AuthFailureLedger | None = None
@@ -392,8 +395,8 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
                 sleep=asyncio.sleep,
                 tries=1,
             ).probe_api_key()
-            # Identity before login; a reconfigure flow whose entry has a
-            # different unique id aborts unique_id_mismatch right here (D-3).
+            # Identity before login; a flow on an existing entry whose stored
+            # unique id is a different Miniserver aborts unique_id_mismatch right here (D-3).
             await self._async_claim_serial(probe.serial)
             session = MiniserverClient(
                 http,

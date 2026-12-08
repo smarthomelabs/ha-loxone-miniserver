@@ -25,12 +25,15 @@ sha256 recorded in ``docs/core/core-sync.json`` when it last matched core.
 
 The generated files (``manifest.json``, ``strings.json``, ``icons.json``,
 ``quality_scale.yaml``) have no verbatim source here, and neither has a file the
-exporter rewrites for a partial file set: ``const.py``'s two registration tuples
-(``registrations`` in the map), a module with a scheduled member, and a module
-with a ``# feature:`` marker (``export_core.scheduled_files``). Their diff
-against what ``export_core.py`` would write for the highest merged row is shown
-and never written: reconcile the source (``integration/``, ``strings/``, the
-export map) by hand.
+exporter rewrites: one the map schedules a member of, one with a ``# feature:``
+marker (``export_core.scheduled_files``), and every Python file, because the
+export formats to core's ruff style. Those are never written - core's bytes are
+not this repository's bytes for them. Their diff against what ``export_core.py``
+writes for the highest merged row (``export_core.build_export``) is shown, and
+reconciling the source (``integration/``, ``strings/``, the export map) is by
+hand. A Python file whose bytes differ from the export is compared there and
+skipped here; when the export of the highest merged row fails, no Python file is
+compared at all, because nothing can say whether it is the exporter's.
 
 Dry run by default: prints what it would do and the unified diffs. Exit 0 when
 nothing is refused, 1 when a file is refused or missing in core, 2 on usage.
@@ -54,6 +57,8 @@ if TYPE_CHECKING:
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 STATE_FILE = Path("docs") / "core" / "core-sync.json"
+#: What a Python file gets while the export of the highest merged row fails: its bytes belong to the exporter.
+_EXPORT_FAILED = "refused: the export fails, so nothing can say whether this file is the exporter's (fix it first)"
 
 
 def _load_exporter() -> ModuleType:
@@ -143,7 +148,7 @@ def merged_pairs(
     return pairs, (merged[-1].number if merged else None)
 
 
-def sync(  # noqa: C901 - the three-way decision table of the module docstring, one branch per row
+def sync(
     repo_root: Path,
     core: Path,
     *,
@@ -158,40 +163,47 @@ def sync(  # noqa: C901 - the three-way decision table of the module docstring, 
     cut = frozenset(export_core.scheduled_files(repo_root, export_map))
     pairs, last_merged = merged_pairs(repo_root, core, map_path, skip=cut)
     state = read_state(repo_root)
-    outcomes: list[Outcome] = []
-    for pair in pairs:
-        if not pair.core.is_file():
-            outcomes.append(Outcome(pair.key, "refused: missing in core (merged row, but core has no such file)"))
-            continue
-        if not pair.repo.is_file():
-            outcomes.append(Outcome(pair.key, "refused: missing in this repository"))
-            continue
-        here, there = pair.repo.read_bytes(), pair.core.read_bytes()
-        if init_base:
-            outcomes.append(_init_base(pair, here, there, state, force=force_base))
-            continue
-        diff = unified_diff(here, there, f"a/{pair.key}", f"b/core/{pair.key}")
-        base = state.get(pair.key)
-        if here == there:
-            state.setdefault(pair.key, _sha(here))
-            outcomes.append(Outcome(pair.key, "in sync"))
-        elif base is None:
-            outcomes.append(Outcome(pair.key, "refused: no base recorded (run --init-base once the PR merges)", diff))
-        elif _sha(here) != base:
-            outcomes.append(
-                Outcome(pair.key, "refused: local edit of a merged file (send it to core first, or revert it)", diff)
-            )
-        elif apply:
-            pair.repo.write_bytes(there)
-            state[pair.key] = _sha(there)
-            outcomes.append(Outcome(pair.key, "updated from core", diff))
-        else:
-            outcomes.append(Outcome(pair.key, "would update from core", diff))
-    if last_merged is not None and not init_base:
-        outcomes += _generated(repo_root, core, map_path, last_merged, export_map=export_map, cut=cut)
+    exported, failure = _exporter_files(repo_root, map_path, export_map, last_merged)
+    own = _own_files(repo_root, exported)
+    outcomes: list[Outcome] = [
+        _pair_outcome(pair, state, apply=apply, init_base=init_base, force_base=force_base, failure=failure)
+        for pair in pairs
+        if pair.key not in own
+    ]
+    if last_merged is not None:
+        outcomes += _exporter_side(core, export_map, exported, own, cut=cut, failure=failure)
     if apply or init_base:
         write_state(repo_root, state)
     return outcomes
+
+
+def _pair_outcome(  # noqa: PLR0911 - one return per row of the module docstring's decision table
+    pair: Pair, state: dict[str, str], *, apply: bool, init_base: bool, force_base: bool, failure: str | None
+) -> Outcome:
+    """One merged file's outcome: the decision table of the module docstring, one branch per row."""
+    if not pair.core.is_file():
+        return Outcome(pair.key, "refused: missing in core (merged row, but core has no such file)")
+    if not pair.repo.is_file():
+        return Outcome(pair.key, "refused: missing in this repository")
+    here, there = pair.repo.read_bytes(), pair.core.read_bytes()
+    if init_base:
+        return _init_base(pair, here, there, state, force=force_base)
+    diff = unified_diff(here, there, f"a/{pair.key}", f"b/core/{pair.key}")
+    base = state.get(pair.key)
+    if here == there:
+        state.setdefault(pair.key, _sha(here))
+        return Outcome(pair.key, "in sync")
+    if base is None:
+        return Outcome(pair.key, "refused: no base recorded (run --init-base once the PR merges)", diff)
+    if _sha(here) != base:
+        return Outcome(pair.key, "refused: local edit of a merged file (send it to core first, or revert it)", diff)
+    if failure is not None and pair.key.endswith(".py"):
+        return Outcome(pair.key, _EXPORT_FAILED, diff)
+    if not apply:
+        return Outcome(pair.key, "would update from core", diff)
+    pair.repo.write_bytes(there)
+    state[pair.key] = _sha(there)
+    return Outcome(pair.key, "updated from core", diff)
 
 
 def _init_base(pair: Pair, here: bytes, there: bytes, state: dict[str, str], *, force: bool) -> Outcome:
@@ -215,32 +227,66 @@ def _init_base(pair: Pair, here: bytes, there: bytes, state: dict[str, str], *, 
     )
 
 
-def _generated(
-    repo_root: Path, core: Path, map_path: Path, pr: int, *, export_map: Any, cut: frozenset[str]
-) -> list[Outcome]:
-    """Diff of each generated and each cut file: core against what the exporter writes for ``pr`` today."""
+def _exporter_files(
+    repo_root: Path, map_path: Path, export_map: Any, pr: int | None
+) -> tuple[dict[str, bytes], str | None]:
+    """The bytes ``export_core.py`` writes for ``pr``, by repository path; or why it cannot say."""
+    if pr is None:
+        return {}, None
     try:
         export = export_core.build_export(repo_root, pr, map_path=map_path)
     except export_core.ExportError as err:
-        return [Outcome("generated files", f"not compared: export of PR {pr} fails ({err.problems[0]})")]
+        return {}, f"not compared: export of PR {pr} fails ({err.problems[0]})"
+    domain = export_map.domain
+    files = {f"{export_core.CORE_TREE}/{domain}/{name}": data for name, data in export.component.items()}
+    files |= {f"{export_map.tests_source}/{name}": data for name, data in export.tests.items()}
+    return files, None
+
+
+def _own_files(repo_root: Path, exported: dict[str, bytes]) -> set[str]:
+    """The exporter's own files: the exported ones whose bytes differ from the repository's (cut or restyled)."""
+    return {key for key, data in exported.items() if (repo := repo_root / key).is_file() and repo.read_bytes() != data}
+
+
+def _core_path(core: Path, export_map: Any, key: str) -> Path:
+    """Where a repository path lives in core: the component directory, or the domain's tests."""
+    domain: str = export_map.domain
+    if key.startswith(f"{export_core.CORE_TREE}/{domain}/"):
+        return core / "homeassistant" / "components" / domain / Path(key).name
+    return core / "tests" / "components" / domain / Path(key).name
+
+
+def _exporter_side(
+    core: Path,
+    export_map: Any,
+    exported: dict[str, bytes],
+    own: set[str],
+    *,
+    cut: frozenset[str],
+    failure: str | None,
+) -> list[Outcome]:
+    """Diff of every file the exporter writes: core against the export, never written back."""
+    if failure is not None:
+        return [Outcome("generated files", failure)]
     domain = export_map.domain
     merged = {name for row in export_map.prs.values() if row.merged for name in row.files}
+    labels = [(f"generated {name}", f"{export_core.CORE_TREE}/{domain}/{name}") for name in export_core.GENERATED]
+    labels += [(f"cut {name}", f"{export_core.CORE_TREE}/{domain}/{name}") for name in sorted(cut & merged)]
+    taken = {key for _, key in labels}
+    labels += [(key, key) for key in sorted(own - taken)]
     outcomes = []
-    for name in [
-        *(f"generated {one}" for one in export_core.GENERATED),
-        *(f"cut {one}" for one in sorted(cut & merged)),
-    ]:
-        written = name.removeprefix("generated ").removeprefix("cut ")
-        core_file = core / "homeassistant" / "components" / domain / written
-        if not core_file.is_file():
-            outcomes.append(Outcome(name, "refused: missing in core (merged row, but core has no such file)"))
+    for label, key in labels:
+        core_file = _core_path(core, export_map, key)
+        if key not in exported or not core_file.is_file():
+            outcomes.append(Outcome(label, "refused: missing in core (merged row, but core has no such file)"))
             continue
-        ours, theirs = export.component[written], core_file.read_bytes()
-        if ours == theirs:
-            outcomes.append(Outcome(name, "in sync"))
+        theirs = core_file.read_bytes()
+        if exported[key] == theirs:
+            outcomes.append(Outcome(label, "in sync"))
         else:
-            diff = unified_diff(ours, theirs, f"a/export/{written}", f"b/core/{written}")
-            outcomes.append(Outcome(name, "differs: reconcile the source by hand (never written)", diff))
+            written = Path(key).name
+            diff = unified_diff(exported[key], theirs, f"a/export/{written}", f"b/core/{written}")
+            outcomes.append(Outcome(label, "differs: reconcile the source by hand (never written)", diff))
     return outcomes
 
 

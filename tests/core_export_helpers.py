@@ -146,7 +146,9 @@ class Pulse:
 
     def fail(self):
         """Raise translated."""
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_connected")
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="not_connected"
+        )
 '''
 
 SENSOR = '''"""Sensor (a later PR)."""

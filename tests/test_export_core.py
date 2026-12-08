@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -799,7 +800,12 @@ def test_const_keeps_one_line_per_exported_module() -> None:
         ],
     }
     assert "const.py" not in last.cuts
-    assert last.component["const.py"] == (REPO_ROOT / "integration" / DOMAIN / "const.py").read_bytes()
+    # nothing is cut from the last row; core's formatter only wraps the one line that does not fit in 88 columns
+    source = (REPO_ROOT / "integration" / DOMAIN / "const.py").read_text(encoding="utf-8")
+    assert last.component["const.py"].decode() == source.replace(
+        'CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = "generate_lightcontroller_subcontrols"',
+        'CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = (\n    "generate_lightcontroller_subcontrols"\n)',
+    )
 
 
 @pytest.mark.parametrize(
@@ -1165,12 +1171,11 @@ def test_a_registration_it_cannot_read_fails(tmp_path: Path) -> None:
 
 # --- P.21d: core's own ruff, the comment block, the parameter, a marker that empties a block --------------
 
-#: Core's own settings for the two rules this repository cannot check: core's
-#: pyproject.toml sorts ``homeassistant`` into the first-party isort section,
-#: this repository's sorts it third-party.
+#: Core's own ``[tool.ruff]``, no line length: ruff's default of 88 applies. It
+#: sorts ``homeassistant`` into the first-party isort section, this repository's
+#: pyproject sorts it third-party.
 _CORE_PYPROJECT = """\
 [tool.ruff]
-line-length = 120
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
@@ -1179,6 +1184,22 @@ known-third-party = ["hassfest"]
 combine-as-imports = true
 split-on-trailing-comma = false
 """
+
+
+def _flat(table: dict[str, Any], prefix: str = "") -> dict[str, Any]:
+    """A nested TOML table as the dotted keys the exporter passes to ruff."""
+    flat: dict[str, Any] = {}
+    for key, value in table.items():
+        if isinstance(value, dict):
+            flat |= _flat(value, f"{prefix}{key}.")
+        else:
+            flat[f"{prefix}{key}"] = value
+    return flat
+
+
+def test_the_export_uses_cores_real_ruff_settings() -> None:
+    """Major: core sets no line length, so ruff's default of 88 applies; the exporter must not invent 120."""
+    assert _flat(tomllib.loads(_CORE_PYPROJECT)["tool"]["ruff"]) == exporter.CORE_RUFF_CONFIG
 
 
 def _ruff(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -1262,7 +1283,7 @@ async def keep_separators(
     text = exporter.build_export(root, 1).component["config_flow.py"].decode()
     assert "async def claim(self, serial: str) -> None:" in text, text
     assert "discovered_host" not in text
-    assert 'async def keep_separators(a: int = 1, /, b: str = "x", *args: int, **kw: object) -> None:' in text
+    assert 'async def keep_separators(\n    a: int = 1, /, b: str = "x", *args: int, **kw: object\n) -> None:' in text
 
 
 def test_a_cut_parameter_the_rest_still_names_fails_the_export(tmp_path: Path) -> None:
@@ -1309,3 +1330,14 @@ def test_real_pr1_config_flow_carries_no_cut_step() -> None:
     assert "discovered_host: str | None" not in text
     full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "async def _async_claim_serial(self, serial: str, *, discovered_host: str | None = None) -> None:" in full
+
+
+def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
+    """Minor 1 on the real tree: PR 1's flow names no step a later row brings and keeps no state for one."""
+    text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
+    for word in ("reauth", "reconfigure", "dhcp", "DHCP", "discovered", "updates"):
+        assert word not in text, word
+    assert "self._abort_if_unique_id_configured()" in text
+    full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
+    assert "self._discovered_host" in full
+    assert "_abort_if_unique_id_configured(updates=" in full

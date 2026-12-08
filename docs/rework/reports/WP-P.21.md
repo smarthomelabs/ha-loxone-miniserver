@@ -1630,3 +1630,276 @@ $ ruff format --check --isolated … <core>/homeassistant/components/loxone_mini
 The last two run this worktree's ruff binary with core's settings on the tree the export wrote
 (core's own `pyproject.toml` cannot be used with 0.15.20, above). The strict export is unchanged in
 size and shape: 20 files, one step, `PLATFORMS = (Platform.SWITCH,)`, `FEATURES = ()`.
+
+## P.21e — the P.21 final review's two blockers, its major and its minor
+
+Owner-approved last fix round on `wp/P.21-core-export`, head `20a287e`, for the read-only final
+review in `P.0/reports/P.21-final-review.md` (verdict FIX FIRST: two sync blockers, a wrong line
+length, one minor). Each item below has the test that fails when its fix is reverted, run before the
+fix and pasted here. Nothing outside the review's four items changed: no gate changed meaning, no
+protected path was touched, no unique id or device identifier moved.
+
+### 1. Blocker 1 — the marker scan only ever saw a file's last line
+
+`_MARKER` (`scripts/export_core.py:567`) ends in `\s*$` and had no `re.MULTILINE`, and
+`scheduled_files` ran it over whole files (`:600`). `$` then only matches at the end of the text, so
+a `# feature:` marker made its file the exporter's only when nothing followed it. On the real tree
+`scheduled_files` returned `{'config_flow.py', 'const.py'}` and left out `runtime.py`, which carries
+seven markers — so `sync_from_core.py --apply` treated `runtime.py` as core's verbatim file and
+would write PR 1's cut copy over the full build (losing `health`, `structure_watch`,
+`message_center_sensors`, `covers`). The test passed because its marker sat on the fixture's last
+line, the one case that worked.
+
+Failing first:
+
+```
+$ uv run --frozen --no-sync pytest tests/test_sync_from_core.py -q -p no:cacheprovider
+FAILED tests/test_sync_from_core.py::test_a_marked_module_is_a_cut_file
+  AssertionError: assert 'auto.py' in {'const.py'}
+FAILED tests/test_sync_from_core.py::test_the_real_tree_reaches_every_marked_module
+  AssertionError: assert {'config_flow... 'runtime.py'} <= {'config_flow.py', 'const.py'}
+    Extra items in the left set:
+    'runtime.py'
+2 failed, 15 passed, 5 warnings in 4.98s
+```
+
+Fix: `_MARKER` compiles with `re.MULTILINE`, which is also what the per-line scan of `cut_module`
+wanted. `tests/test_sync_from_core.py::test_a_marked_module_is_a_cut_file` now puts its marker above
+`VALUE = 1` instead of on the last line (its `TYPE_CHECKING` block became a plain marked import:
+emptying that block is a separate error the exporter already reports). A new real-tree test,
+`test_the_real_tree_reaches_every_marked_module`, asserts `{'config_flow.py', 'const.py',
+'runtime.py'} <= scheduled_files(<repo root>, …)`. On the real tree the round trip now reports
+`cut config_flow.py`, `cut const.py` and `cut runtime.py`.
+
+### 2. Blocker 2 — sync compared uncut bytes and wrote the exporter's own files back
+
+Since P.21d the exporter formats every Python file it writes (`_core_style`, `:2122`), so 12 of PR
+1's 16 modules are not byte-identical to `integration/`: core sorts `homeassistant` first-party, this
+repository third-party, and the formatter splits long lines. `sync_from_core.py` compared only the
+files `scheduled_files` named as cuts and compared every other file byte for byte, so a round trip
+saw "core moved on" for files that are simply restyled and copied them into `integration/` — after
+which this repository's `ruff --select I` reports import-order errors, because the copied bytes carry
+core's import sections.
+
+Failing first, with a fixture whose `switch.py` the exporter restyles:
+
+```
+$ uv run --frozen --no-sync pytest tests/test_sync_from_core.py -q -p no:cacheprovider
+E       assert 'would update' not in "..."
+E         'would update' is contained here:
+E           would update from core: integration/loxone_miniserver/switch.py
+E           --- a/integration/loxone_miniserver/switch.py
+E           +++ b/core/integration/loxone_miniserver/switch.py
+E           @@ -1,6 +1,7 @@
+E            "Switch."
+E
+E            from aioloxone.controls.inputs import Switch
+E           +
+E            from homeassistant.components.switch import SwitchEntity
+FAILED tests/test_sync_from_core.py::test_a_dry_run_after_the_export_finds_nothing_to_update
+FAILED tests/test_sync_from_core.py::test_the_round_trip_leaves_the_integration_tree_byte_identical
+2 failed, 17 passed, 5 warnings in 5.29s
+```
+
+Fix: the export is the only thing that knows what core's bytes should look like here. `sync()` now
+builds `_exporter_files(...)` = `build_export(repo_root, last_merged)`, keyed by repository path, and
+`_own_files(...)` marks every exported file whose bytes differ from this repository's — a cut or a
+restyle. Those are skipped in the pair loop and compared in `_exporter_side` against the export's own
+bytes, labelled `cut <name>` (as before) or by their repository path, with the diff shown and never
+written (`differs: reconcile the source by hand (never written)`). Files the exporter passes through
+unchanged keep the base-hash three-way logic of core plan 1.1, so `--apply` still pulls a genuine
+core review edit of such a file. `_generated` became `_exporter_side` and takes the already-computed
+export, and the per-file decision table moved into `_pair_outcome` (ruff PLR0912).
+
+One deliberate new refusal: while the export of the highest merged row fails, a merged `.py` whose
+bytes differ from core's is refused (`refused: the export fails, so nothing can say whether this file
+is the exporter's (fix it first)`) instead of pulled, because the broken export cannot say whether
+the file is restyled. The export-failure outcome (`not compared: export of PR <n> fails (...)`) and
+the refusal for a file missing in core are unchanged.
+
+Tests, both in `tests/test_sync_from_core.py`: `test_a_dry_run_after_the_export_finds_nothing_to_update`
+(export, `--init-base`, dry run: no `would update`, `in sync: integration/…/switch.py`) and
+`test_the_round_trip_leaves_the_integration_tree_byte_identical` (export, `--init-base`, `--apply`:
+every byte under `integration/` unchanged, then `ruff check --select I` with this repository's
+`pyproject.toml` clean). Their fixture `_RESTYLED_SWITCH` is one `aioloxone`/`homeassistant` import
+block: legal here, restyled for core.
+
+Real tree, PR 1 marked merged in a copy, export into `<core>`, then `--init-base`, dry run and
+`--apply`:
+
+```
+in sync: generated manifest.json / strings.json / icons.json / quality_scale.yaml
+in sync: cut config_flow.py
+in sync: cut const.py
+in sync: cut runtime.py
+in sync: integration/loxone_miniserver/{__init__,commands,devices,entity,entry,exceptions,
+         extension,features,platform_setup,registry,serial,switch,unique_ids}.py
+                                     # 20 lines, no "would update", no "refused", exit 0
+$ … --apply                    → exit 0, nothing written
+$ diff <integration checksums before/after>                → identical
+$ ruff check --select I --config <this repo's pyproject.toml> <copy>/integration → All checks passed!
+```
+
+### 3. Major — the exporter invented core's line length
+
+`CORE_RUFF_CONFIG` set `line-length = 120`, and the test copied the mistake into `_CORE_PYPROJECT`.
+Core's `pyproject.toml` sets no line length, so ruff's default of 88 applies to both the isort pass
+and the formatter. Under 88 the strict export failed core's ruff: the import splitter wraps what the
+formatter then re-wraps, and 15 of 16 files needed reformatting.
+
+Failing first:
+
+```
+$ uv run --frozen --no-sync pytest tests/test_export_core.py -q -p no:cacheprovider -k "cores_ruff or real_ruff_settings"
+E       AssertionError: assert {'lint.isort....ssfest'], ...} == {'line-length...istant'], ...}
+E         Right contains 1 more item:
+E         {'line-length': 120}
+E       AssertionError: I001 [*] Import block is un-sorted or un-formatted
+E         Found 6 errors.
+```
+
+Fix: the `line-length` entry is gone from `CORE_RUFF_CONFIG`, so both ruff runs use ruff's default 88
+and the export is what core's own settings produce. Dropping the setting was chosen over reading
+`[tool.ruff]` from the destination checkout: `build_export` runs without a destination (`--dest` is
+optional and sync calls it in memory), and core's `[tool.ruff]` is exactly the isort block that
+`CORE_RUFF_CONFIG` already mirrors. `_CORE_PYPROJECT` now carries core's real `[tool.ruff]` (no line
+length), and a new `test_the_export_uses_cores_real_ruff_settings` parses that file with `tomllib` and
+asserts the exporter's flag list equals it, so a 120 cannot come back unnoticed.
+
+Three expectations encoded the 120-column text and now encode the 88-column one: the `switch.py`
+fixture's `raise HomeAssistantError(...)` is written pre-wrapped (so
+`test_export_is_cumulative_and_exact` still proves a row file is carried unchanged), the
+`keep_separators` signature in `test_a_scheduled_parameter_leaves_the_signature` is asserted in its
+wrapped form, and `test_const_keeps_one_line_per_exported_module` compares the last row's `const.py`
+with the source modulo the one line core's formatter wraps
+(`CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS`, 90 columns in `integration/`).
+
+Strict export into `<core>`, then core's settings (`line-length = 88` + core's isort block):
+
+```
+$ python -m ruff check --select I --config <core settings> <core>/homeassistant/components/loxone_miniserver
+All checks passed!
+$ python -m ruff format --check --config <core settings> …/loxone_miniserver
+16 files already formatted
+```
+
+### 4. Minor 1 — PR 1's flow still named the steps later rows bring
+
+The exported `config_flow.py` mentioned reauth, reconfigure and DHCP in its module docstring, in
+`_async_claim_serial`'s docstring and in two comments, and it kept `self._discovered_host = ""` and a
+`updates` local that is always `None` once the DHCP block is cut.
+
+Failing first:
+
+```
+$ uv run --frozen --no-sync pytest tests/test_export_core.py -q -p no:cacheprovider -k "mentions_only_the_steps"
+E           AssertionError: reauth
+E             'reauth' is contained here:
+E               ddress; a reauth or reconfigure flow aborts
+```
+
+Fix, all by the marker mechanism and one map row, with the full build's behaviour untouched:
+
+- the reauth/reconfigure token-set sentence moved from the module docstring into
+  `async_step_reauth_confirm`'s docstring (a row-3 member, so PR 1 never sees it), and the extension
+  paragraph says "a different serial aborts" instead of "on reconfigure";
+- `_async_claim_serial`'s docstring keeps only the contract common to every flow; the
+  reauth/reconfigure sentence is a comment directly above the marked `if`, and the DHCP host-update
+  sentence is a comment directly above the marked `if` — a marked statement takes its comment block
+  with it (P.21d minor 2), so both leave PR 1;
+- `__init__` is scheduled for row 2 in `docs/core/export-map.yaml` (`__init__: 2`), so PR 1's class
+  has no initialiser and no `_discovered_host` at all;
+- `updates` disappears by construction: the ambiguity is removed from the full build too.
+  `_async_claim_serial` now aborts with the host update on the DHCP branch and then, unmarked, aborts
+  plainly:
+
+  ```python
+  if known is not None and discovered_host:  # feature: async_step_dhcp
+      self._abort_if_unique_id_configured(updates=_host_updates(known, discovered_host))
+  self._abort_if_unique_id_configured()
+  ```
+
+  The first call raises (a known serial always aborts), so the full build makes exactly the call it
+  made before with exactly the same `updates` argument — `_host_updates` only reads `entry.data`, so
+  moving it after `async_set_unique_id` changes nothing. A marker cannot replace one line by another,
+  which is why the shape is two calls rather than an if/else.
+- the "DHCP card may stand" comment above `async_set_unique_id` and the "reconfigure flow" comment in
+  `_async_validate` are reworded to the discovery/flow wording both builds share.
+
+Test: `test_real_pr1_config_flow_mentions_only_the_steps_it_carries` asserts that
+`reauth`, `reconfigure`, `dhcp`, `DHCP`, `discovered` and `updates` appear nowhere in PR 1's exported
+`config_flow.py`, that it ends in `self._abort_if_unique_id_configured()`, and that the full build
+still carries `self._discovered_host` and the `updates=` abort. `custom_components/loxone_miniserver`
+is rebuilt (`build_custom.py`: only `_core/config_flow.py` changed), which is what keeps the custom
+build byte-identical in behaviour.
+
+### Out of scope, routed to core PR preparation
+
+Not touched, as the brief says, and both recorded for the core PR preparation package:
+
+- PR 1 starts a reauth flow it cannot handle: `entry.py` calls `async_start_reauth` and
+  `__init__.py` raises `ConfigEntryAuthFailed`, but PR 1 ships no reauth step, so core raises
+  `UnknownStep`. That is how the steps split across rows, not a defect of this round.
+- `TID251` (core bans `from __future__ import annotations`) and `RUF100` (unused `noqa`) against
+  core's full ruff selection: older style, 16 and 15 hits, not this round's scope.
+
+### Gates, P.21e (worktree, this session, final code)
+
+```
+$ uv run --frozen --no-sync pytest -q -p no:cacheprovider
+2423 passed, 7 skipped, 7 warnings in 448.84s (0:07:28)
+$ uv run --frozen --no-sync python scripts/check_coverage.py
+Coverage gate passed for 71 modules.
+$ uv run --frozen --no-sync mypy
+Success: no issues found in 223 source files
+$ uv run --frozen --no-sync ruff check .
+All checks passed!
+$ uv run --frozen --no-sync ruff format --check .
+293 files already formatted
+$ uv run --frozen --no-sync python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+$ uv run --frozen --no-sync python scripts/build_strings.py --check --require-complete
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+generated translations and icons are up to date
+$ uv run --frozen --no-sync python scripts/export_core.py --pr 1 --dest <core>
+PR 1: 20 component files, 0 test files
+cut: config_flow.py: DHCP_PROBE_PORT, __init__, _host_updates, async_step_dhcp,
+     async_step_discovery_confirm, async_step_reauth, async_step_reauth_confirm,
+     async_step_reconfigure, import DhcpServiceInfo, import SOURCE_REAUTH,
+     import SOURCE_RECONFIGURE, import auth_failure_ledger, import ip_address,
+     parameter discovered_host, statement (feature: async_step_dhcp),
+     statement (feature: async_step_reauth)
+cut: const.py: alarm_control_panel … weather          # 27 modules, unchanged
+cut: runtime.py: covers, health, message_center_sensors, structure_watch and three
+     statements (feature: cover / coordinator / dynamic)
+submission: NOT READY - 11 rules of the declared tier are not met
+written: <core>/homeassistant/components/loxone_miniserver
+$ python -m ruff check --select I --config <core's ruff settings> <core>/…/loxone_miniserver
+All checks passed!
+$ python -m ruff format --check --config <core's ruff settings> <core>/…/loxone_miniserver
+16 files already formatted
+```
+
+Sync round trip on the real tree (a copy of the worktree with `merged: true` on row 1, `<core>` as
+the core side): `--init-base` exit 0; dry run exit 0 with 20 `in sync` lines, no `would update` and
+no `refused`; `--apply` exit 0 writing nothing; `integration/` checksums identical before and after;
+`ruff check --select I` on the copy's `integration/` clean.
+
+```
+$ uv run --frozen --no-sync prek run --all-files
+ruff check…Passed  ruff format…Passed  gitleaks…Passed  mypy --strict…Passed
+protected files…Passed  guard parity…Passed  agent files…Passed
+pytest (fast subset, no network)…Passed     # 18 hooks, exit 0
+```
+
+The first `prek` run reported the fast-test hook as "files were modified by this hook": this session
+was running `pytest` in another shell at the same time, and the hook's own pytest saw the working
+tree change under it. The second run, alone in the tree, passes every hook.
+
+### Not verified, P.21e
+
+- No hardware: nothing here reads or writes a Miniserver, so no live check is owed.
+- Core's own pytest, hassfest and pylint on the exported tree were not re-run this round; the export's
+  file set is unchanged (20 files) and only its formatting and PR 1's prose moved. The P.21b run in
+  `<core>` remains the evidence for those.
+- The 11 unmet Bronze rules are the declared tier waiting for the P.22 test port, not a regression.

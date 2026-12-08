@@ -43,7 +43,15 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   quality-scale test claim needs a test case, not a test file; the action
   rules follow the actions the exported Python registers and fail when
   `services.yaml` disagrees; and a constant or a `Literal` alias binds in the
-  module that defines it or through an explicit import.
+  module that defines it or through an explicit import. Fix round WP-P.21d:
+  every Python file the export writes is formatted to core's own ruff style
+  (core's isort sections, then the formatter) while the export is built. Fix
+  round WP-P.21e: a `# feature:` marker makes its file the exporter's wherever
+  it sits in the file, `sync_from_core.py` compares every file the exporter
+  rewrites against the export instead of byte for byte and never writes one
+  back, the export uses core's real ruff settings (no invented line length),
+  and PR 1's config flow carries none of the later pull requests' steps or
+  state.
 
 - Entries that keep `legacy_compat` on now carry a standing repair card
   ("*Legacy Loxone compatibility ends when the built-in integration takes

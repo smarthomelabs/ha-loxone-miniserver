@@ -68,13 +68,15 @@ registrations:
 members_from:
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
-    # use, the host update whose only caller is the DHCP step, and the parameter
-    # that carries the discovered host into it.
+    # use, the host update whose only caller is the DHCP step, the parameter
+    # that carries the discovered host into it, and the initialiser that starts
+    # that host empty (the base class initialises the flow until then).
     async_step_dhcp: 2
     async_step_discovery_confirm: 2
     DHCP_PROBE_PORT: 2
     _host_updates: 2
     discovered_host: 2
+    __init__: 2
     async_step_reauth*: 3
     async_step_reconfigure: 3
 

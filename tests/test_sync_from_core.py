@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from tests.core_export_helpers import DOMAIN, default_map, load_script, make_core, make_repo
+from tests.core_export_helpers import DOMAIN, REPO_ROOT, default_map, load_script, make_core, make_repo
 
 sync_script = load_script("sync_from_core")
 exporter = load_script("export_core")
@@ -242,10 +244,7 @@ def test_a_marked_module_is_a_cut_file(tmp_path: Path, capsys: pytest.CaptureFix
         tmp_path / "repo",
         export_map=export_map,
         files={
-            "auto.py": (
-                '"""Auto."""\n\nfrom typing import TYPE_CHECKING\n\n'
-                "if TYPE_CHECKING:\n    from .late import Thing  # feature: late\n"
-            ),
+            "auto.py": '"""Auto."""\n\nfrom .late import Thing  # feature: late\n\n\nVALUE = 1\n',
             "late.py": '"""Late."""\n\nThing = int\n',
         },
     )
@@ -257,3 +256,85 @@ def test_a_marked_module_is_a_cut_file(tmp_path: Path, capsys: pytest.CaptureFix
     outcomes = {o.key: o.action for o in sync_script.sync(root, core, map_path=exporter.DEFAULT_MAP)}
     assert outcomes["cut auto.py"] == "in sync"
     assert f"integration/{DOMAIN}/auto.py" not in outcomes
+
+
+# --- P.21e: the exporter's own files on the real tree, and the restyle every export carries ------------
+
+
+def test_the_real_tree_reaches_every_marked_module() -> None:
+    """Blocker 1: a `# feature:` marker makes a file the exporter's wherever it sits, not only on the last line."""
+    names = sync_script.export_core.scheduled_files(
+        REPO_ROOT, sync_script.export_core.load_map(REPO_ROOT / exporter.DEFAULT_MAP)
+    )
+    # runtime.py carries seven markers, none of them on the file's last line
+    assert {"config_flow.py", "const.py", "runtime.py"} <= names
+
+
+#: A merged switch.py the exporter restyles: this repository sorts ``homeassistant``
+#: third-party (one import block), core sorts it first-party (a blank line before it).
+_RESTYLED_SWITCH = '''"Switch."
+
+from aioloxone.controls.inputs import Switch
+from homeassistant.components.switch import SwitchEntity
+
+
+class Pulse(SwitchEntity):
+    """Entity."""
+
+    _attr_translation_key = "pulse"
+'''
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    """Every file under ``root``, by relative path."""
+    return {path.relative_to(root).as_posix(): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
+
+
+def _restyled_repo(tmp_path: Path) -> tuple[Path, Path]:
+    """A merged repository whose switch.py the exporter restyles for core's isort sections."""
+    export_map = default_map()
+    del export_map["computed_translation_keys"]  # the restyled switch.py declares no computed key
+    export_map["prs"][1]["merged"] = True
+    root = make_repo(tmp_path / "repo", export_map=export_map, files={"switch.py": _RESTYLED_SWITCH})
+    core = make_core(tmp_path / "core")
+    export = exporter.build_export(root, 1)
+    assert export.component["switch.py"] != _RESTYLED_SWITCH.encode()
+    exporter.write_export(export, core, DOMAIN)
+    return root, core
+
+
+def test_a_dry_run_after_the_export_finds_nothing_to_update(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Blocker 2: the exporter restyles every Python file, so the comparison needs the same bytes."""
+    root, core = _restyled_repo(tmp_path)
+    assert _run(root, core, "--init-base") == 0
+    capsys.readouterr()
+    assert _run(root, core) == 0
+    out = capsys.readouterr().out
+    assert "would update" not in out
+    assert f"in sync: integration/{DOMAIN}/switch.py" in out
+
+
+def test_the_round_trip_leaves_the_integration_tree_byte_identical(tmp_path: Path) -> None:
+    """Blocker 2: --apply writes only what the exporter passes through, so a round trip changes nothing."""
+    root, core = _restyled_repo(tmp_path)
+    assert _run(root, core, "--init-base") == 0
+    before = _tree(root / "integration" / DOMAIN)
+    assert _run(root, core, "--apply") == 0
+    assert _tree(root / "integration" / DOMAIN) == before
+    imports = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "check",
+            "--select",
+            "I",
+            "--no-cache",
+            f"--config={REPO_ROOT / 'pyproject.toml'}",
+            str(root / "integration"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert imports.returncode == 0, imports.stdout + imports.stderr

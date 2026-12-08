@@ -564,15 +564,15 @@ def test_import_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) 
 
 #: Marker comment that ties a source line to what brings it: a module or a scheduled member.
 FEATURE_MARKER = "feature:"
-_MARKER = re.compile(r"#\s*feature:\s*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)\s*$")
+_MARKER = re.compile(r"#\s*feature:\s*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)\s*$", re.MULTILINE)
 #: Longest line the exporter writes when it rewrites an import statement.
 _LINE_LIMIT = 120
 #: Core's ruff settings for the two rules the export must pass and this repository
 #: cannot check: core sorts ``homeassistant`` into the first-party isort section,
 #: this repository keeps it third-party, so a file copied from ``integration/``
 #: and a cut that leaves a shape the formatter rewrites both need one last pass.
+#: Core sets no ``line-length``, so ruff's default of 88 applies to both runs.
 CORE_RUFF_CONFIG: dict[str, Any] = {
-    "line-length": _LINE_LIMIT,
     "lint.isort.force-sort-within-sections": True,
     "lint.isort.known-first-party": ["homeassistant"],
     "lint.isort.known-third-party": ["hassfest"],
