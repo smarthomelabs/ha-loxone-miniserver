@@ -56,7 +56,7 @@ PRESETS: Final = ["automatic", "Resting", "Quick Ventilating", "Party"]
 #: The attic's profiles and the detail each one lacks (ADR B.10 §3).
 INCOMPLETE: Final = {"No Interval": "interval", "No Mode": "defaultMode", "No Speed": "speed.value"}
 #: The attic's fourth profile: the file states no ``interval`` at all, so the library reads ``None``.
-NO_INTERVAL: Final = "No Interval Stated"
+UNSTATED_INTERVAL: Final = "No Interval Stated"
 
 
 @pytest.fixture
@@ -176,7 +176,7 @@ async def test_the_presets_are_automatic_and_the_installers_profiles(
     await _set_up(hass, mock_config_entry, setup_integration)
 
     assert _state(hass).attributes[ATTR_PRESET_MODES] == PRESETS
-    assert _state(hass, ATTIC).attributes[ATTR_PRESET_MODES] == ["automatic", *INCOMPLETE, NO_INTERVAL]
+    assert _state(hass, ATTIC).attributes[ATTR_PRESET_MODES] == ["automatic", *INCOMPLETE, UNSTATED_INTERVAL]
     assert not {"Heat exchanger", "Exhaust", "Supply"} & set(_state(hass).attributes[ATTR_PRESET_MODES])
 
 
@@ -360,13 +360,13 @@ async def test_a_profile_with_no_stated_interval_is_offered_but_refused(
     """
     await _set_up(hass, mock_config_entry, setup_integration)
 
-    assert NO_INTERVAL in _state(hass, ATTIC).attributes[ATTR_PRESET_MODES]
+    assert UNSTATED_INTERVAL in _state(hass, ATTIC).attributes[ATTR_PRESET_MODES]
     with pytest.raises(ServiceValidationError) as raised:
-        await _call(hass, "set_preset_mode", ATTIC, preset_mode=NO_INTERVAL)
+        await _call(hass, "set_preset_mode", ATTIC, preset_mode=UNSTATED_INTERVAL)
 
     assert raised.value.translation_domain == DOMAIN
     assert raised.value.translation_key == "ventilation_profile_incomplete"
-    assert raised.value.translation_placeholders == {"profile": NO_INTERVAL, "detail": "interval"}
+    assert raised.value.translation_placeholders == {"profile": UNSTATED_INTERVAL, "detail": "interval"}
     assert _writes(loxone_harness) == []
 
 

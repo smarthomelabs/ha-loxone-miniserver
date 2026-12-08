@@ -53,7 +53,8 @@ if TYPE_CHECKING:
 
 def _no_plan() -> EntryPlan:
     """Return an empty plan until the setup has planned the entry (the planner imports this module)."""
-    from .platform_setup import EntryPlan  # noqa: PLC0415 - import cycle: platform_setup -> entity -> runtime
+    # Import cycle: platform_setup -> entity -> runtime; the import stays local.
+    from .platform_setup import EntryPlan  # noqa: PLC0415
 
     return EntryPlan()
 
