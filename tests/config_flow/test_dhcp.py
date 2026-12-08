@@ -6,7 +6,9 @@ fake Miniserver on loopback, with the probe port moved to the fake's port.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import asyncio
+import logging
+from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
 import pytest
@@ -29,6 +31,10 @@ pytestmark = pytest.mark.usefixtures("mock_setup_entry")
 
 #: The fixture serial, as a DHCP advertisement spells it.
 DHCP_MAC = "504f94000001"
+
+#: A second synthetic serial, deliberately unlike the advertisement's MAC: it can
+#: only come from the probe answer.
+OTHER_SERIAL: Final = "504F94000002"
 
 
 @pytest.fixture
@@ -69,6 +75,67 @@ async def test_new_miniserver_is_confirmed_with_credentials_only(
         CONF_PORT: probe_port,
         CONF_SSL: False,
     }
+
+
+async def test_the_probe_answer_names_the_serial_the_discovery_claims(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness, probe_port: int
+) -> None:
+    """The card's serial is the library's probe answer, not the advertisement's MAC.
+
+    A MAC is the serial in another spelling and other Loxone devices share the
+    OUI, so the two values are deliberately different here: only
+    ``GET /jdev/cfg/apiKey`` says which box answered, and the card must carry
+    that. This is the DHCP site of the P.8 review's Major 1: the local holding
+    the answer is not named ``probe``, or ``probe = await probe(...)`` would
+    raise ``UnboundLocalError`` for the whole step.
+    """
+    loxone_harness.fake.config.serial = OTHER_SERIAL
+    host = address(loxone_harness).host
+
+    result = await _discover(hass, host)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    flow = hass.config_entries.flow.async_get(result["flow_id"])
+    assert flow["context"]["title_placeholders"] == {"host": host, "serial": OTHER_SERIAL}
+
+
+@pytest.mark.usefixtures("socket_enabled")  # a loopback listener of its own, no fake
+async def test_the_dhcp_probe_dials_the_host_once(hass: HomeAssistant, caplog: pytest.LogCaptureFixture) -> None:
+    """A host that hangs up is not retried: the discovery step spends one attempt.
+
+    The library's standalone ``probe()`` carries the §3.3 three-try budget with
+    back-off, so a host that does not answer would be dialled three times before
+    ``not_loxone_miniserver`` — and an advertisement is cheap and repeated, so
+    this step keeps one attempt (P.8 review minor 3, accepted knowingly).
+
+    The listener is a plain TCP server that reads the request and hangs up, which
+    is a transport-level failure — the class the library's budget retries, and
+    the one it logs per attempt (``bootstrap GET try n of m``). The log is the
+    library's own statement of how many tries it was given, so it pins the
+    budget without counting aiohttp's own redial.
+    """
+    caplog.set_level(logging.DEBUG, logger="aioloxone.transport.http")
+
+    async def hang_up(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.read(1024)
+        writer.close()
+
+    server = await asyncio.start_server(hang_up, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        with patch.object(config_flow, "DHCP_PROBE_PORT", port):
+            result = await _discover(hass, "127.0.0.1")
+    finally:
+        server.close()
+        await server.wait_closed()
+
+    attempts = [record.getMessage() for record in caplog.records if "bootstrap GET try" in record.getMessage()]
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_loxone_miniserver"
+    assert len(attempts) == 1
+    assert "try 1 of 1" in attempts[0]
+    assert len(hass.config_entries.flow.async_progress()) == 0
 
 
 @pytest.mark.usefixtures("probe_port")

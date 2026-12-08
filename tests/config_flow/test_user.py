@@ -16,8 +16,8 @@ from unittest.mock import patch
 
 import probatio
 import pytest
+from aioloxone import ApiKeyInfo, MiniserverClient, probe
 from aioloxone.testing import Fault
-from aioloxone.transport import DialTarget, HttpApi, MiniserverClient
 from custom_components.loxone_miniserver import config_flow
 from custom_components.loxone_miniserver._core import config_flow as core_config_flow
 from custom_components.loxone_miniserver.const import (
@@ -144,6 +144,28 @@ async def test_each_error_shows_and_then_recovers(
     assert result["result"].unique_id == loxone_harness.fake.config.serial
 
 
+async def test_the_probe_answer_identifies_the_box_before_the_login(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness
+) -> None:
+    """The identity probe runs first, so a refused login leaves no entry and no token.
+
+    This is the user-step site of the P.8 review's Major 1: the local holding the
+    library's ``probe()`` answer is not named ``probe``, or ``probe = await
+    probe(...)`` raises ``UnboundLocalError`` and the form can never be recovered
+    from. The step's order is the point — the serial is read and claimed before
+    ``connect()`` spends a token (D7).
+    """
+    result = await start_user(hass)
+
+    result = await submit(hass, result["flow_id"], user_input(loxone_harness, **{CONF_PASSWORD: "wrong"}))
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert hass.config_entries.async_entries(DOMAIN) == []
+    assert loxone_harness.fake.issued_tokens == ()
+
+
 @pytest.mark.parametrize(
     "stored",
     [pytest.param("504F94000001", id="verbatim"), pytest.param("50:4f:94:00:00:01", id="other-spelling")],
@@ -222,9 +244,11 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(
 ) -> None:
     """TLS on: ``verify_ssl`` is shown and saved; the session dials ``https`` on the matching websession.
 
-    The fake has no TLS listener, so the library classes are wrapped where the
+    The fake has no TLS listener, so the library callables are wrapped where the
     flow uses them (the identity probe and the session): their arguments are
-    recorded, then they are built on the plain fake.
+    recorded, then they are called on the plain fake. The wrapper is not called
+    ``probe`` — a local of that name shadows the imported ``probe()`` for the
+    whole function body (P.8 review Major 1).
     """
     seen: list[tuple[Any, str, Any]] = []
     probed: list[tuple[str, Any]] = []
@@ -235,14 +259,14 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(
         seen.append((http, url, kwargs["ssl"]))
         return MiniserverClient(http, plain, **{**kwargs, "ssl": False})
 
-    def probe(http: Any, target: DialTarget, **kwargs: Any) -> HttpApi:
-        probed.append((target.scheme, kwargs["ssl"]))
-        return HttpApi(http, DialTarget(scheme="http", host=where.host, port=where.port), **{**kwargs, "ssl": False})
+    async def one_probe(http: Any, host: str, **kwargs: Any) -> ApiKeyInfo:
+        probed.append((host, kwargs["ssl"]))
+        return await probe(http, plain, ssl=False)
 
     result = await start_user(hass)
     with (
         patch.object(core_config_flow, "MiniserverClient", side_effect=build),
-        patch.object(core_config_flow, "HttpApi", side_effect=probe),
+        patch.object(core_config_flow, "probe", side_effect=one_probe),
     ):
         result = await submit(
             hass, result["flow_id"], user_input(loxone_harness, **{CONF_SSL: True, CONF_VERIFY_SSL: False})
@@ -255,7 +279,10 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(
     assert url.startswith("https://")
     assert ssl is None
     assert http is async_get_clientsession(hass, verify_ssl=False)
-    assert probed == [("https", True)]  # the identity probe dials TLS on the session default too
+    # The identity probe dials the https URL and leaves the context to the scheme.
+    assert len(probed) == 1
+    assert probed[0][0].startswith("https://")
+    assert probed[0][1] is None
 
 
 async def test_host_is_stored_without_surrounding_spaces(

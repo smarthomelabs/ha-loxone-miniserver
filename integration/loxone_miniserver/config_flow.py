@@ -43,9 +43,10 @@ from aioloxone import (
     LoxoneUserBlockedError,
     LoxoneUserDisabledError,
     MiniserverClient,
+    probe,
 )
 from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
-from aioloxone.transport import DialTarget, HttpApi, parse_url
+from aioloxone.transport import DialTarget, HttpApi
 from homeassistant import data_entry_flow
 from homeassistant.config_entries import (
     SOURCE_INTEGRATION_DISCOVERY,
@@ -231,7 +232,13 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             # Always aborts (already_configured), after the host update.
             await self._async_claim_serial(discovery_info.macaddress, discovered_host=ip)
         try:
-            probe, _ = await HttpApi(
+            # One attempt, deliberately not the library's ``probe()``: that call
+            # carries the §3.3 three-try budget, and an advertisement is cheap and
+            # repeated, so a host that does not answer *now* is simply not the
+            # Miniserver (P.8 review minor 3, accepted knowingly — a discovery
+            # card that waits through two back-offs is worse than a second
+            # advertisement). The result is the same ``ApiKeyInfo``.
+            info, _ = await HttpApi(
                 async_get_clientsession(self.hass),
                 DialTarget(scheme="http", host=ip, port=DHCP_PROBE_PORT),
                 ssl=False,
@@ -240,10 +247,10 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             ).probe_api_key()
         except LoxoneError:
             return self.async_abort(reason="not_loxone_miniserver")
-        await self._async_claim_serial(probe.serial, discovered_host=ip)
+        await self._async_claim_serial(info.serial, discovered_host=ip)
         self._discovered_host = ip
         # Host and serial only: the Miniserver's name needs an authenticated structure read.
-        self.context["title_placeholders"] = {"host": ip, "serial": probe.serial}
+        self.context["title_placeholders"] = {"host": ip, "serial": info.serial}
         return await self.async_step_discovery_confirm()
 
     async def async_step_discovery_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -387,17 +394,15 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             # One validation, one broad catch (minor m6): every failure of the
             # probe or the authenticated session is mapped (and the unexpected
             # logged) by _flow_error; a serial conflict is an abort, not an error.
-            address = parse_url(url)
-            probe, _ = await HttpApi(
-                http,
-                DialTarget(scheme=address.scheme, host=address.host, port=address.port),
-                ssl=use_tls,
-                sleep=asyncio.sleep,
-                tries=1,
-            ).probe_api_key()
+            # The library's one-call probe parses the URL and dials it: no
+            # ``parse_url``, no ``DialTarget``, no ``HttpApi`` here (aioloxone
+            # 0.2.0). ``ssl`` is the entry's own choice: ``False`` for plain,
+            # ``None`` for "the scheme decides", which is TLS for an ``https``
+            # URL — the same target this step dialled before.
+            info = await probe(http, url, ssl=False if not use_tls else None)
             # Identity before login; a flow on an existing entry whose stored
             # unique id is a different Miniserver aborts unique_id_mismatch right here (D-3).
-            await self._async_claim_serial(probe.serial)
+            await self._async_claim_serial(info.serial)
             session = MiniserverClient(
                 http,
                 url,

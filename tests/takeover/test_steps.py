@@ -17,7 +17,7 @@ import contextlib
 import dataclasses
 import json
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 from unittest.mock import AsyncMock, patch
 
 import probatio
@@ -237,6 +237,12 @@ async def test_select_marks_an_already_taken_over_entry(
 
 
 # --------------------------------------------------------------- end to end, per variant
+
+#: How many connection attempts the "this address is dead" fault refuses. High
+#: enough that no validate in these tests can exhaust it: the identity probe
+#: spends the library's §3.3 budget (three tries, each of which aiohttp may redial
+#: once), so a count calibrated to a single attempt would let the last one through.
+DEAD_ADDRESS: Final = 1000
 
 #: The fixture each full-path run takes over, and the options its carried-over
 #: table entry must produce (``storage-layout.md`` §1: a version-1 migrant's
@@ -570,7 +576,7 @@ async def test_a_connection_error_lets_the_user_correct_host_and_port_on_the_for
         legacy,
         data={**legacy.data, CONF_HOST: stale_where.host, CONF_PORT: stale_where.port},
     )
-    stale.inject(Fault.REFUSE_CONNECTIONS, count=10)  # the Miniserver moved; the stored address stays dead
+    stale.inject(Fault.REFUSE_CONNECTIONS, count=DEAD_ADDRESS)  # the Miniserver moved; the stored address stays dead
 
     result = await to_select(hass, "legacy-v5")
 
@@ -616,7 +622,7 @@ async def test_a_corrected_address_requires_a_typed_password_and_sends_the_store
     # were the stored secret sent there, it would authenticate and be taken over
     moved = await loxone_harness_factory(loxone_harness.fake.config)
     moved_where = address(moved)
-    loxone_harness.inject(Fault.REFUSE_CONNECTIONS, count=10)  # the old address is dead
+    loxone_harness.inject(Fault.REFUSE_CONNECTIONS, count=DEAD_ADDRESS)  # the old address is dead
 
     result = await to_select(hass, "legacy-v5")
     assert result["errors"] == {"base": "cannot_connect"}
@@ -682,7 +688,7 @@ async def test_a_miniserver_answering_with_another_serial_is_refused(
     hass.config_entries.async_update_entry(
         legacy, data={**legacy.data, CONF_HOST: stale_where.host, CONF_PORT: stale_where.port}
     )
-    stale.inject(Fault.REFUSE_CONNECTIONS, count=10)
+    stale.inject(Fault.REFUSE_CONNECTIONS, count=DEAD_ADDRESS)
     before = dict(legacy.data)
 
     result = await to_select(hass, "legacy-v5")
