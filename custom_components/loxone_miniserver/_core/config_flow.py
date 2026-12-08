@@ -372,8 +372,9 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
 
         **Identity before login.** A login earns a token valid for weeks
         (permission 4, D7) that only the entry's removal may revoke (aioloxone
-        ``auth.md`` §4.8). So the API-key probe runs first (one try, no
-        credentials) and its serial is checked — ``already_configured``,
+        ``auth.md`` §4.8). So the API-key probe runs first (no credentials, and
+        the §3.3 three-try budget the transport gives every bootstrap GET) and
+        its serial is checked — ``already_configured``,
         ``unique_id_mismatch`` or the C.4 seam end the flow **before** any
         token exists. Only then does ``connect()`` log in; its own probe serial
         is checked again, against a different device answering in between.
