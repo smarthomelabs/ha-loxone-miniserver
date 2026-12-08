@@ -25,9 +25,11 @@
 | `f82f60f` | `docs: correct the I.6 report's counts and its clean-room line` | §1, §2, §11 |
 | this commit | `docs: carry the I.6 report's gate run to the final head` | §8 |
 
-`git log --oneline main..HEAD` shows exactly these seven commits, one topic
-each, and `git status` is clean. The last three are the report and its two
-corrections; nothing in them touches code, a test or a manifest.
+`git log --oneline main..HEAD` showed exactly these seven commits after the I.6
+run, one topic each, with `git status` clean. The last three are the report and
+its two corrections; nothing in them touches code, a test or a manifest. Fix
+round I.6b adds four more (§12): `5eb2afb` (item 2), `339dbb0` (item 3),
+`0e0b425` (item 4), `94a678c` (item 6), and the commit carrying §12.
 
 ## 2. Item 1 — one import path, no obsolete casts, no local rule set
 
@@ -108,25 +110,40 @@ One test per site, each on the real `hass` fixture with the real flow manager:
 * `tests/repairs/test_replaced.py::test_the_fix_flow_reads_the_new_serial_from_the_probe_answer`
   — the fix flow re-keys the entry from the probe answer alone.
 
-Failing run, with the shadowing local reintroduced at all three sites
+Failing run, with the shadowing local reintroduced at the two `probe()` sites
 (`probe = await probe(...)`, the note's literal line):
 
 ```
-FAILED tests/config_flow/test_dhcp.py::test_the_probe_answer_names_the_serial_the_discovery_claims
-  - UnboundLocalError: cannot access local variable 'probe' where it is not associated with a value
-    custom_components/loxone_miniserver/_core/config_flow.py:242
 FAILED tests/config_flow/test_user.py::test_the_probe_answer_identifies_the_box_before_the_login
   - AssertionError: assert {'base': 'unknown'} == {'base': 'invalid_auth'}
 FAILED tests/repairs/test_replaced.py::test_the_fix_flow_reads_the_new_serial_from_the_probe_answer
   - AssertionError: assert 'form' == 'create_entry'
-3 failed, 5 warnings in 0.63s
+2 failed, 5 warnings in 0.63s
 ```
 
-The DHCP step raises the `UnboundLocalError` itself. The other two map it
-through their broad `except Exception` (the m6 rule) and answer `unknown` or the
-form again — the same defect, which is why the review called it a trap rather
-than a crash. Restored, the three pass, and the three files pass in full
-(13, 20 and 16 tests).
+Both map the `UnboundLocalError` through their broad `except Exception` (the m6
+rule) and answer `unknown` or the form again — the same defect, which is why the
+review called it a trap rather than a crash.
+
+**The DHCP site cannot fail that way, and the first version of this section said
+it did** (review I.6, Major 1; corrected here and in §12). That step keeps
+`HttpApi(..., tries=1)` for item 4 and calls no `probe()`, so a local named
+`probe` inside it shadows nothing the step uses. Measured with the local
+renamed (`probe, _ = await HttpApi(...)`, `probe.serial`, both references):
+
+```
+$ uv run --frozen pytest tests/config_flow/test_dhcp.py -q --no-cov -p no:cacheprovider
+13 passed, 5 warnings in 1.06s
+```
+
+The `UnboundLocalError` quoted here before reproduced only because the step was
+*also* moved onto `probe()`, which item 4 forbids; no test of the branch can
+fail on that rename. The rename is defensive — it keeps `probe` free in a step
+that may one day call the library's one-call probe. What
+`test_the_probe_answer_names_the_serial_the_discovery_claims` does prove is the
+other half, and it bites: the card's serial comes from the probe answer, never
+from the advertisement's MAC (§12, item 1). Restored, the three sites pass and
+the three files pass in full (13, 20 and 16 tests).
 
 The `tests/config_flow/test_user.py` TLS test wraps the probe to record the
 dialled target (the fake has no TLS listener). Its wrapper is now `one_probe`,
@@ -163,22 +180,21 @@ accepted.
 
 `tests/config_flow/test_dhcp.py::test_the_dhcp_probe_dials_the_host_once` drives
 the real flow at a loopback listener that reads the request and hangs up — a
-transport-level failure, the class the library's budget retries — and asserts
-one `bootstrap GET try 1 of 1 failed` line. Failing run with the step moved onto
-`probe()`:
+transport-level failure, the class the library's budget retries — and counts the
+connections it accepts: two for one attempt with this aiohttp (a refused or
+dropped connection is redialled once by aiohttp), six under `probe()`'s three
+tries. Failing run with the step moved onto `probe()`:
 
 ```
-FAILED tests/config_flow/test_dhcp.py::test_the_dhcp_probe_dials_the_host_once - assert 3 == 1
- +  where 3 = len(['bootstrap GET try 1 of 3 failed: ServerDisconnectedError',
-                   'bootstrap GET try 2 of 3 failed: ServerDisconnectedError',
-                   'bootstrap GET try 3 of 3 failed: ServerDisconnectedError'])
-1 failed, 5 warnings in 3.19s
+$ uv run --frozen pytest tests/config_flow/test_dhcp.py::test_the_dhcp_probe_dials_the_host_once -q --no-cov -p no:cacheprovider
+FAILED tests/config_flow/test_dhcp.py::test_the_dhcp_probe_dials_the_host_once - assert 6 == 2
+ +  where 6 = len([None, None, None, None, None, None])
+1 failed, 5 warnings in 3.23s
 ```
 
-The log line is the library's own statement of the budget, so the test pins the
-number of tries rather than aiohttp's own redial of a dead connection (a refused
-connection is redialled once by aiohttp, which is why counting sockets was not
-the assertion).
+This section first pinned the library's own `bootstrap GET try n of m` line. The
+run above is the connection count instead: the number of dials is the behaviour,
+the wording is the library's to reword (I.6b, Minor 6, §12).
 
 **The counterpart of this item, stated plainly.** The user, reauth, reconfigure,
 discovery-confirm and replacement flows now spend the §3.3 budget — three
@@ -318,3 +334,181 @@ explicit allowance.
   `check_dependency_pins` reads the `==` shape, not the version.
 * No snapshot changed: `--snapshot-update` was never run, and the suite reports
   472 snapshots passed.
+
+## 12. I.6b — the fix round (review I.6)
+
+* Review read: `P.0/reports/I.6-review-ds.md`, marked FIX FIRST. It named no
+  Blocker ("None in the shipped code"), two Majors and four Minors. All six are
+  fixed; none argued against. It gave no separate NIT list; Minor 5 was flagged
+  NIT-level (fixed) and Minor 6 carried its own SUGGESTION (taken).
+* Same branch, same base `3c45804`. No rebase, amend, reset or push; no trailer
+  of any kind; every `uv` command carried `--frozen`; `uv.lock` and
+  `pyproject.toml` stay untouched.
+
+| Item | Severity | What the review found | Commit |
+|---|---|---|---|
+| 1 | Major 1 | §3's DHCP failing run cannot happen | this commit (§3, §12) |
+| 2 | Major 2 | the `LoxoneArgumentError` row of `_translate_service_error` had no test | `5eb2afb` |
+| 3 | Minor 3 | `_async_validate` still promised "one try" | `339dbb0` |
+| 4 | Minor 4 | two root-exported names still came from `aioloxone.transport` in the overlay | `0e0b425` |
+| 5 | Minor 5 | "the same table as `commands.translate_error`" had diverged by a row | `5eb2afb` |
+| 6 | Minor 6 | the discovery pin read the library's log wording | `94a678c` |
+
+### Item 1 — Major 1, the DHCP evidence block
+
+I reproduced the review's measurement before changing a word: with the DHCP
+step's local renamed to `probe` (`probe, _ = await HttpApi(...)`,
+`probe.serial` — both references, since renaming one leaves a `NameError` that
+is a different defect) the module passes:
+
+```
+$ uv run --frozen pytest tests/config_flow/test_dhcp.py -q --no-cov -p no:cacheprovider
+13 passed, 5 warnings in 1.06s
+```
+
+So no test of this branch fails on that rename, exactly as the review says: the
+step keeps `HttpApi(..., tries=1)` and calls no `probe()`, and the
+`UnboundLocalError` the first version of §3 quoted reproduced only when the step
+was *also* moved onto `probe()`, which item 4 forbids. §3 now says the rename is
+defensive, keeps the two honest failing runs (the `probe()` sites, which item 1
+did not touch and which the review reproduced verbatim), and states what the
+DHCP test does prove — the card's serial comes from the probe answer, never from
+the advertisement's MAC. That is the mutation it bites on (`title_placeholders`
+reading `discovery_info.macaddress`; `OTHER_SERIAL` against the advertised
+`504f94000001`):
+
+```
+E       AssertionError: assert {'host': '127...504f94000001'} == {'host': '127...504F94000002'}
+E         Differing items:
+E         {'serial': '504f94000001'} != {'serial': '504F94000002'}
+tests/config_flow/test_dhcp.py:103: AssertionError
+1 failed
+```
+
+The test's own docstring said the same untrue thing; it carries the same
+correction, in `94a678c`.
+
+### Item 2 — Major 2, the argument row
+
+One row in `test_every_library_failure_reaches_the_caller_translated`:
+
+```python
+pytest.param(
+    LoxoneArgumentError("refused", reason="no_such_command"),
+    "command_value_invalid",
+    ServiceValidationError,
+    id="argument",
+),
+```
+
+The review's snippet, `LoxoneArgumentError("x")`, would not have run: `reason` is
+keyword-only and required (contract §Errors, CG-G10-8 — the word a caller
+branches on), which is how `tests/registry/test_commands.py:203` spells it too.
+`services.py:144` is covered now (§4 keeps its own narrow `try`, and this row is
+the mapping a refusal reaching translation carries).
+
+Non-vacuous, branch removed from the built module:
+
+```
+$ uv run --frozen pytest tests/services/test_send_command.py::test_every_library_failure_reaches_the_caller_translated -q --no-cov -p no:cacheprovider
+FAILED tests/services/test_send_command.py::test_every_library_failure_reaches_the_caller_translated[argument] - homeassistant.exceptions.HomeAssistantError: The Miniserver refused the command. Check the control in Loxone Config, then try again
+1 failed, 6 passed, 5 warnings in 1.57s
+```
+
+The mapped key it reads without the branch is `command_failed` — that class has
+no branch of its own here, which is why the row is the proof.
+
+### Item 3 — Minor 3, the docstring
+
+"one try, no credentials" → "no credentials, and the §3.3 three-try budget the
+transport gives every bootstrap GET". The step that does spend one attempt is
+the DHCP one, and its own comment says so.
+
+### Item 4 — Minor 4, the two overlay imports
+
+`custom/overlay/compat/takeover/flow.py` and `shims.py` now take
+`AuthFailureLedger` and `MiniserverClient` from the `aioloxone` root, and the
+generated tree was rebuilt (`scripts/build_custom.py`, then `--check`: current).
+Both names are in the 0.2.0 root's `__all__`. §2's "submodule imports that stay"
+list needed no addition after this: the only root-exported names still imported
+from a submodule are `DialTarget` and `HttpApi` in `config_flow.py`, the line
+item 4 defends.
+
+### Item 5 — Minor 5, the "same table" claim
+
+Both places that made the claim now name the divergence: the rows are
+`commands.translate_error`'s, and three keys are spelled differently because no
+entity stands behind a raw command — the lock holder (`control_locked`), the
+secured code (this domain's `secured_command_invalid_code`, review F9), and the
+argument refusal (`command_value_invalid` here, `command_argument_invalid`
+there). The docstrings say why: a raw command has no typed builder choosing the
+argument, so a refusal is the caller's *value*.
+
+### Item 6 — Minor 6, the discovery pin
+
+`test_the_dhcp_probe_dials_the_host_once` counted the library's
+`bootstrap GET try n of m` lines; it now counts the connections the loopback
+listener accepts — the behaviour rather than the wording — two for one attempt
+with this aiohttp (it redials the connection it sees dropped) and six under
+`probe()`'s three tries, the numbers the review measured. Non-vacuous, step
+moved onto `probe()`:
+
+```
+$ uv run --frozen pytest tests/config_flow/test_dhcp.py::test_the_dhcp_probe_dials_the_host_once -q --no-cov -p no:cacheprovider
+FAILED tests/config_flow/test_dhcp.py::test_the_dhcp_probe_dials_the_host_once - assert 6 == 2
+ +  where 6 = len([None, None, None, None, None, None])
+1 failed, 5 warnings in 3.23s
+```
+
+### Gates
+
+All run in this session, each with `--frozen`, from the worktree root, on the
+head carrying the four code and test commits; this section's commit adds nothing
+but this section.
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+TOTAL                                                              8840     56   2326     85    99%
+472 snapshots passed.
+2430 passed, 7 skipped, 7 warnings in 499.72s (0:08:19)
+
+$ uv run --frozen python scripts/check_coverage.py
+100 % file config_flow.py: enforced
+100 % file options_flow.py: enforced
+100 % file subentry_flow.py: enforced
+100 % file _core/config_flow.py: enforced
+100 % file _core/options_flow.py: enforced
+100 % file compat/takeover/flow.py: enforced
+100 % file diagnostics.py: enforced
+Coverage gate passed for 71 modules.
+
+$ uv run --frozen mypy
+Success: no issues found in 223 source files
+
+$ uv run --frozen ruff check
+All checks passed!
+
+$ uv run --frozen ruff format --check
+293 files already formatted
+
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+generated translations and icons are up to date
+```
+
+One test more than §8 (2430 against 2429: the argument row) and one line better
+covered (56 missed against 57: `services.py:144`).
+
+### What I did not run
+
+`prek run --all-files`, hassfest, `scripts/check-aioloxone-ref.sh` and the CI
+matrix are the orchestrator's, as in §8 and §11. The per-commit hook (mypy
+--strict, gitleaks, protected files, guard parity, the non-slow subset of the
+suite) ran on all four commits and passed; that is what the hook printed.
+
+* No snapshot moved and no `strings.json` text changed: what this round touched
+  in English is a docstring, two test docstrings and this report.
+* No new hardware assumption, so no `LIVE-CHECKS.md` entry.
