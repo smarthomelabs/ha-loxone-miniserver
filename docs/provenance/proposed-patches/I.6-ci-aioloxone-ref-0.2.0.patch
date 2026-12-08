@@ -1,0 +1,52 @@
+From: WP-I.6 (docs/rework/reports/WP-I.6.md §13; final review I.6, Major 1)
+Subject: [PATCH] ci: check the library out at v0.2.0, the tag the manifest now pins
+
+Why: WP-I.6 adopts the aioloxone 0.2.0 public API, and
+`integration/loxone_miniserver/manifest.json` (plus the generated custom
+manifest and the PR 1 core export) requires `aioloxone==0.2.0`. CI checks the
+library out at `AIOLOXONE_REF: v0.1.0`, and every job that runs Python loads
+`tests/conftest.py`, which imports `MiniserverClient` from the `aioloxone`
+root - a 0.2.0 name. Measured by the final review against `git archive v0.1.0`:
+
+    ImportError: cannot import name 'MiniserverClient' from 'aioloxone'
+
+So the moment this branch reaches main, main's CI is red until the ref moves.
+`.github/workflows/` is an owner-only path and the v0.2.0 tag does not exist
+yet, so the move comes as a patch.
+
+What: `AIOLOXONE_REF: v0.1.0` becomes `v0.2.0`, and the comment above it that
+says the ref must match the manifest pin reads `(aioloxone==0.2.0)`. Nothing
+else in `ci.yaml` changes.
+
+Not in this patch, deliberately: `uv.lock` (the `aioloxone` row is the editable
+path source `../aioloxone`, so its version is whatever the sibling's
+`pyproject.toml` says; the owner refreshes it once that file says 0.2.0) and
+`pyproject.toml`, whose one line is `I.6-aioloxone-0.2.0-pin.patch`.
+
+Order: apply this only once the library's `v0.2.0` tag exists, in the same
+landing as `I.6-aioloxone-0.2.0-pin.patch`. Main must not be pushed with I.6
+before both are applied.
+
+Applies: `git apply docs/provenance/proposed-patches/I.6-ci-aioloxone-ref-0.2.0.patch`
+from the repository root, on top of `wp/I.6-adopt-0.2.0`; `ci.yaml` there is
+`main@3c45804`'s, and no other patch in this directory touches that file.
+
+diff --git a/.github/workflows/ci.yaml b/.github/workflows/ci.yaml
+--- a/.github/workflows/ci.yaml
++++ b/.github/workflows/ci.yaml
+@@ -29,6 +29,6 @@
+   # the sibling directory. The old second checkout with `path: ../aioloxone`
+   # was refused by actions/checkout ("Repository path ... is not under ...",
+   # finding I-1): outside the workspace root is not a legal checkout target.
+-  # AIOLOXONE_REF is the tag matching the manifest pin (aioloxone==0.1.0);
++  # AIOLOXONE_REF is the tag matching the manifest pin (aioloxone==0.2.0);
+   # keep the two equal (docs/development.md "aioloxone in CI").
+   # smarthomelabs: decision D3 (2026-11-01). The library is private, so the
+@@ -39,6 +39,6 @@
+   # read-only, no expiry); when that secret is set, checkout uses SSH instead.
+   AIOLOXONE_REPO: smarthomelabs/aioloxone
+-  AIOLOXONE_REF: v0.1.0
++  AIOLOXONE_REF: v0.2.0
+
+ jobs:
+   # ---------------------------------------------------------------------------

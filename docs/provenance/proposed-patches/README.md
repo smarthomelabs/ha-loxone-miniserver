@@ -25,6 +25,11 @@ Applied in another order, `git apply` fails on context, which is the point:
 the order is recorded here so a half-applied switch-over cannot pass as
 complete.
 
+The `I.6-*` pair is a release landing rather than a chain: main must not be
+pushed with I.6 until aioloxone `v0.2.0` is tagged and both are applied, because
+every CI job loads `tests/conftest.py`, which imports `MiniserverClient` from
+the `aioloxone` root - a 0.2.0 name the `v0.1.0` checkout does not have.
+
 ## sha256
 
 `git apply` checks content but not which file was handed to it, so the
@@ -42,6 +47,7 @@ re-cut patch must also re-measure the verification its header claims).
 | `B.9-aioloxone-automatic-modes-read-auto.patch` | **library** `aioloxone` `main@4c2478b` (apply in `~/github/aioloxone`, not here) | - (independent) | `47390ab9453b38fca6f7d31ba657d3d01311aec1db58a791d926466289659455` |
 | `P.21-core-checks.patch` | `main@a224590` (`.github/workflows/core-checks.yml` only) | - (independent; needs `scripts/export_core.py` and `scripts/core_test.sh` from WP-P.21) | `8722fcc5b35d7aaeb873257a47b5c065344753c41bcfa9af4c59d7e5d392d569` |
 | `I.6-aioloxone-0.2.0-pin.patch` | `wp/I.6-adopt-0.2.0@c68f32a` (the branch's last code commit; `pyproject.toml` there is `main@3c45804`'s) | - (independent: one line of `pyproject.toml`, and no other patch here touches that file) | `f0313d8b4db2977af334e088d435c32e30dcb20ad0e2c18a7f9b12d3e88e2a05` |
+| `I.6-ci-aioloxone-ref-0.2.0.patch` | `wp/I.6-adopt-0.2.0` (`ci.yaml` there is `main@3c45804`'s) | `I.6-aioloxone-0.2.0-pin.patch`, both in the landing that pushes I.6 to main, once aioloxone `v0.2.0` is tagged | `4106f3a9af3837d5e7a89ee6dea4488b5c7bceaf0f6b0578ae666b3f671031eb` |
 
 The four `I.2-*` shas are the ones `docs/rework/reports/WP-I.2.md` §0.1
 records for the final-release re-cut; `I.3-ci-beta-newer-than-latest.patch`
