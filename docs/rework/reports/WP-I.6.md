@@ -7,8 +7,9 @@
 * Inputs read first: the library's migration note (`WP-P.8.md` §7 and §13.2,
   the M4/M6 rows), the 0.2.0 `CHANGELOG.md` Breaking/Added entries, and the
   carry-over findings in `P.8-final-review.md` (Major 1, Minors 2 and 3).
-* Clean room: `~/github/PyLoxone`, `~/github/loxone-mac` and any `legacy/`
-  directory were not opened. No network and no hardware: every socket in the
+* Clean room: PyLoxone, loxone-mac and any `legacy/` directory were not opened
+  (no home-relative path is spelled here: the same rule the P.8 review, minor 4,
+  asked of the library's note). No network and no hardware: every socket in the
   tests is the shipped `aioloxone.testing` fake or a loopback listener. Every
   `uv` command carried `--frozen`.
 
@@ -20,9 +21,11 @@
 | `cb09839` | `config_flow: read the probe answer through aioloxone's probe(), one attempt for discovery` | 2, 4 (and the takeover fix the gate forced, §6) |
 | `c68f32a` | `services: pin the raw-command refusal order (value before target)` | 3 |
 | `6cfbf56` | `pin: require aioloxone 0.2.0 in the manifest, propose the pyproject bump` | 5 |
-| this commit | `docs: report the I.6 run` | this report |
+| `758883b` | `docs: report the I.6 run` | this report |
+| this commit | `docs: correct the I.6 report's counts and its clean-room line` | §1, §2, §11 |
 
-`git log --oneline main..HEAD` shows exactly these five, `git status` is clean.
+`git log --oneline main..HEAD` shows exactly these six commits, one topic each,
+and `git status` is clean.
 
 ## 2. Item 1 — one import path, no obsolete casts, no local rule set
 
@@ -79,7 +82,7 @@ Submodule imports that stay, and why:
 * `aioloxone.redaction` — the root docstring names that module as the way in.
 
 Non-vacuity: an import path has no behaviour, so the proof that the swap is not
-a no-op is the suite it does not change — the library gate refuses the same 23
+a no-op is the suite it does not change — the library gate refuses the same 22
 malformed values and accepts the same 8 documented shapes
 (`tests/services/test_send_command.py`, unchanged parametrisation), and the two
 service tests that pin the refusal keys still pass. The one wording assertion
@@ -298,7 +301,7 @@ explicit allowance.
 * No `uv lock`, no `uv sync`, no `prek install`, no dependency added;
   `uv.lock` and `pyproject.toml` are untouched in the tree.
 * Tests keep their `aioloxone.transport` / `aioloxone.structure` imports where
-  they name a type for typing (twelve files). Item 1 is about the integration's
+  they name a type for typing (thirteen files). Item 1 is about the integration's
   imports, the root has one path for the *public* surface, and swapping them
   would be churn with no behaviour behind it. Mechanical if wanted.
 * No hardware check: nothing here turns on Miniserver semantics, so no
