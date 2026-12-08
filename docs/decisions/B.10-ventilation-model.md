@@ -57,9 +57,10 @@ choices it leaves open.
 
    **A profile that cannot be sent is offered, but refused with a translated
    reason** (`fan.sendable_preset`, key `ventilation_profile_incomplete`,
-   placeholders `profile` and `detail`): an `interval` of 0 or less (it would
-   send the undocumented `setTimer/0/…`), no `defaultMode`, or no
-   `speed.value` (the library would refuse those two with the generic
+   placeholders `profile` and `detail`): an `interval` that is absent (the
+   file states none, the library reads `None`) or of 0 or less (0 would send
+   the undocumented `setTimer/0/…`), no `defaultMode`, or no `speed.value`
+   (the library would refuse those two with the generic
    `command_argument_invalid`). Nothing is sent. *Why refuse rather than hide:*
    the profile is the installer's and the app may run it, so the fan must still
    show it as the active preset when `activeTimerProfile` names its index; a
