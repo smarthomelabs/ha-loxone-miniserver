@@ -41,6 +41,7 @@ re-cut patch must also re-measure the verification its header claims).
 | `I.3-ci-beta-newer-than-latest.patch` | the I.2-applied tree (`ci.yaml` = `main@19cbb4d` + `I.2-imports` + `I.2-uv-lock-switch` + `I.2-ci-matrix`, each applied with `git apply` and no other edit) | `I.2-ci-matrix` | `2fb6fd35d49a160c8ccff590e04e7e5067e8acbae917520cf1b8f3adac58239a` |
 | `B.9-aioloxone-automatic-modes-read-auto.patch` | **library** `aioloxone` `main@4c2478b` (apply in `~/github/aioloxone`, not here) | - (independent) | `47390ab9453b38fca6f7d31ba657d3d01311aec1db58a791d926466289659455` |
 | `P.21-core-checks.patch` | `main@a224590` (`.github/workflows/core-checks.yml` only) | - (independent; needs `scripts/export_core.py` and `scripts/core_test.sh` from WP-P.21) | `8722fcc5b35d7aaeb873257a47b5c065344753c41bcfa9af4c59d7e5d392d569` |
+| `I.6-aioloxone-0.2.0-pin.patch` | `wp/I.6-adopt-0.2.0@c68f32a` (the branch's last code commit; `pyproject.toml` there is `main@3c45804`'s) | - (independent: one line of `pyproject.toml`, and no other patch here touches that file) | `f0313d8b4db2977af334e088d435c32e30dcb20ad0e2c18a7f9b12d3e88e2a05` |
 
 The four `I.2-*` shas are the ones `docs/rework/reports/WP-I.2.md` §0.1
 records for the final-release re-cut; `I.3-ci-beta-newer-than-latest.patch`

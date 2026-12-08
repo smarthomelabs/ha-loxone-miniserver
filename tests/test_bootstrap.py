@@ -64,8 +64,10 @@ def test_manifest_keys_and_values() -> None:
     # the requirement's loggers only (audit P.2 minor 2, plan P.12): core's manifest
     # schema lists the third-party libraries an integration uses, never its own package
     assert manifest["loggers"] == ["aioloxone"]
-    # exact pin, matching pyproject; the fork's group/websockets/pycryptodome stay dropped
-    assert manifest["requirements"] == ["aioloxone==0.1.0"]
+    # exact pin, matching pyproject (whose bump is the owner patch
+    # docs/provenance/proposed-patches/I.6-aioloxone-0.2.0-pin.patch);
+    # the fork's group/websockets/pycryptodome stay dropped
+    assert manifest["requirements"] == ["aioloxone==0.2.0"]
     # decision I-D2 at the WP-B.30 release gate: two subcategories of hubs_protocols,
     # building_automation first; CI's hassfest judges, and a refusal falls back to the
     # single building_automation (recorded in docs/release-gate.md)
