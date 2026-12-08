@@ -311,6 +311,7 @@ the non-slow suite) ran on every commit and passed.
 | patch | base | sha256 |
 |---|---|---|
 | `docs/provenance/proposed-patches/I.6-aioloxone-0.2.0-pin.patch` | `wp/I.6-adopt-0.2.0@c68f32a` | `f0313d8b4db2977af334e088d435c32e30dcb20ad0e2c18a7f9b12d3e88e2a05` |
+| `docs/provenance/proposed-patches/I.6-ci-aioloxone-ref-0.2.0.patch` | `wp/I.6-adopt-0.2.0` | `4106f3a9af3837d5e7a89ee6dea4488b5c7bceaf0f6b0578ae666b3f671031eb` |
 
 Nothing else in this package touched an owner-only path.
 
@@ -518,4 +519,136 @@ suite) ran on all four commits and passed; that is what the hook printed.
 
 * No snapshot moved and no `strings.json` text changed: what this round touched
   in English is a docstring, two test docstrings and this report.
+* No new hardware assumption, so no `LIVE-CHECKS.md` entry.
+
+## 13. I.6c — the text round (final review I.6)
+
+The final review closed I.6 as MERGE with no blocker, four text defects with
+exact edits for each, one item it carried as a suggestion, and one condition
+outside the branch. This round applies the edits verbatim, takes the suggestion
+and cuts the owner patch for the condition. Nothing in it can change behaviour:
+the code diff is two docstrings and one comment, plus the two generated copies
+`scripts/build_custom.py` wrote from them.
+
+* `841217b` text: the six minors and the pin.
+* `0dac96f` patch: the CI library ref, as an owner patch.
+* this section's commit: the report only.
+
+| final review | where | what changed |
+|---|---|---|
+| Minor 1 | `WP-I.6.md` §12 item 4 and §2's "submodule imports that stay" list | the false completeness sentence replaced, the `Structure` bullet added |
+| Minor 2 | `integration/loxone_miniserver/services.py` (`_translate_service_error`) | "three rows", not "three keys"; `control_read_only` named as the same key in both tables |
+| Minor 3 | `custom/overlay/compat/takeover/shims.py` | the comment names `validate_command_path` and `LoxoneArgumentError`; the stale sentence in `tests/takeover/test_shims_events.py` too (the review's optional half) |
+| Minor 4 | `integration/loxone_miniserver/runtime.py:24`, `:65` | `~aioloxone.AuthFailureLedger`, `aioloxone.MiniserverClient` |
+| Minor 5 | `WP-I.6.md` §6 | `/…/I.6/aioloxone/…` → `../aioloxone/…` |
+| Minor 6 | `WP-I.6.md` §6 | the lock trigger is the library's `pyproject.toml` version, not a PyPI publication |
+
+The three I.6b-review-ds leftovers land in the final review's own spelling: its
+items A and B are Minors 1 and 2 above, so the same sentence is not worded
+twice, and its item C is the DHCP pin below. The final review carried item C as
+"Suggestion (carried, not required)"; I read that as agreement with the change
+and not only with the diagnosis, because it measures the same 2 and says the
+looser pin "still fails at 6 under `probe()` and no longer depends on aiohttp's
+retry count". A reader who takes "not required" strictly may revert one line,
+and nothing else moves with it.
+
+### The DHCP attempt pin (I.6b item C)
+
+`assert len(connections) == 2` → `assert len(connections) in {1, 2}`. The 2 is
+one attempt plus aiohttp's redial of the connection the hang-up listener drops,
+which the test's docstring already discloses; the tolerance drops the dependency
+on aiohttp's retry count and keeps the pin. It still bites, measured in a
+scratch copy of this tree under `/tmp` (`.venv` and `../aioloxone` symlinked,
+the library read only) with the discovery step's `tries=1` changed to `tries=3`
+— the same six dials as moving that step onto `probe()`:
+
+```
+$ uv run --frozen python scripts/build_custom.py
+wrote _core/config_flow.py
+$ uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/config_flow/test_dhcp.py
+FAILED tests/config_flow/test_dhcp.py::test_the_dhcp_probe_dials_the_host_once - assert 6 in {1, 2}
+ +  where 6 = len([None, None, None, None, None, None])
+1 failed, 12 passed, 5 warnings in 4.22s
+```
+
+The docstring sentence "one attempt costs two connections with this aiohttp,
+which redials the connection it sees dropped" stays: that is still what this
+aiohttp does, and the assertion now also tolerates an aiohttp that stops
+redialling, which is the whole point of the tolerance.
+
+### Major 1 — the CI library ref, as an owner patch
+
+New file `docs/provenance/proposed-patches/I.6-ci-aioloxone-ref-0.2.0.patch`,
+base `wp/I.6-adopt-0.2.0` (`ci.yaml` there is `main@3c45804`'s), sha256
+`4106f3a9af3837d5e7a89ee6dea4488b5c7bceaf0f6b0578ae666b3f671031eb`. It changes
+`AIOLOXONE_REF: v0.1.0` → `v0.2.0` and the comment above it, `(aioloxone==0.1.0)`
+→ `(aioloxone==0.2.0)`. Nothing else. `.github/` is untouched in this branch:
+the patch is the proposal and the owner applies it.
+
+```
+$ git apply --check -v docs/provenance/proposed-patches/I.6-ci-aioloxone-ref-0.2.0.patch
+Checking patch .github/workflows/ci.yaml...
+exit 0
+```
+
+Applied in a clone of this branch: `1 file changed, 2 insertions(+), 2 deletions(-)`,
+those two lines and no more. The file carries no trailing whitespace, so the
+`trailing-whitespace` hook has nothing to trim, and it ends on a non-blank
+context line, so a trim could not cut the tail. The hunk's empty context line is
+written empty, which `git apply` reads as a context line — the same way
+`I.6-aioloxone-0.2.0-pin.patch` is cut — and the committed copy was re-checked
+after the hook had run on it: same sha256 (`git show HEAD:… | shasum -a 256`),
+`git apply --check` exit 0. The patches README gains its row and a paragraph on
+the landing order.
+
+**Main must not be pushed with I.6 until aioloxone v0.2.0 is tagged and this
+patch plus `I.6-aioloxone-0.2.0-pin.patch` are applied.** At `v0.1.0` every job
+that runs Python dies while `tests/conftest.py` loads
+(`ImportError: cannot import name 'MiniserverClient' from 'aioloxone'`), so a
+push of main before those two patches turns main's CI red.
+
+### Gates
+
+All run in this session, each with `--frozen`, from the worktree root, on
+`841217b` (the patch commit moves no Python):
+
+```
+$ uv run --frozen ruff check
+All checks passed!
+
+$ uv run --frozen ruff format --check
+293 files already formatted
+
+$ uv run --frozen mypy
+Success: no issues found in 223 source files
+
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+
+$ uv run --frozen pytest -q -p no:cacheprovider tests/config_flow/test_dhcp.py tests/takeover/test_shims_events.py tests/test_custom_build.py
+54 passed, 5 warnings in 12.25s
+```
+
+`tests/test_custom_build.py` is in that list because the generated tree moved
+with the two docstrings and the comment.
+
+The pre-commit hook ran on both commits and passed: `ruff check`, `ruff format`,
+`mypy --strict`, gitleaks, the protected-files check, guard parity and
+`pytest (fast subset, no network)` (`-x -q -m "not slow"`) on the text commit;
+the `commit-msg` stage passed `commit message trailers` on both, so neither
+message carries a trailer.
+
+### What I did not run
+
+* The full suite and `scripts/check_coverage.py`: the final review and the I.6b
+  round ran both at `b94d88d` (2430 passed / 7 skipped, 472 snapshots,
+  `Coverage gate passed for 71 modules`), and this round changes no executable
+  line — two docstrings, one comment, one assertion's tolerance, report prose
+  and a new patch file.
+* `prek run --all-files` as a standalone command: the same hooks ran through the
+  commit hook above, which is what a commit here enforces.
+* hassfest, the CI matrix and `scripts/check-aioloxone-ref.sh`: the
+  orchestrator's, as in §8, §11 and §12.
+* No `uv lock`, no `uv sync`, no dependency change: `.github/`, `pyproject.toml`
+  and `uv.lock` are untouched, and the patch is unapplied as committed.
 * No new hardware assumption, so no `LIVE-CHECKS.md` entry.
