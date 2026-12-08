@@ -456,6 +456,34 @@ async def test_an_unknown_device_id_is_refused(
     assert writes(loxone_harness) == []
 
 
+# ------------------------------------------------------ refusal order (value first)
+
+
+async def test_a_call_invalid_on_both_counts_hears_about_the_value(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A call with a bad value **and** an unknown target is refused on the value.
+
+    The order is the shipped one (``_send_raw`` judges the value, then
+    ``_resolve_target``), and it is the one the P.8 review's minor 2 asked to
+    keep when the library's ``validate_command_path`` replaced the local rules:
+    moving the validation inside the send's ``try``, after the target, would
+    answer ``uuid_not_in_structure`` here instead. Both refusals happen before
+    the wire, so this pins the *message* a caller gets, and that nothing was
+    sent either way.
+    """
+    await set_up(hass, mock_config_entry, setup_integration)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "send_command", {"uuid": "no-such-uuid-at-all", "value": "a b"})
+
+    assert raised.value.translation_key == "command_value_invalid"
+    assert writes(loxone_harness) == []
+
+
 # ------------------------------------------------------------- value validation
 
 
