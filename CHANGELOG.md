@@ -132,6 +132,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- A ventilation timer profile that states no interval is no longer an internal
+  error: the fan still offers it as a preset, and selecting it is refused with
+  the profile's name and the missing interval, sending nothing. The library
+  reports an interval the project does not state as empty rather than as zero,
+  and the fan now reads it that way (WP-I.4).
+
 - The *Miniserver replaced* repair card, its form and errors, the matching
   setup error and the "a different Miniserver answered" abort of the
   reconfigure step are now in Dutch, German and Czech instead of English; the
