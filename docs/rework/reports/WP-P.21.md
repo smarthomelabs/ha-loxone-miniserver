@@ -1252,7 +1252,7 @@ process is the fix, and it is why the assertion reads what the child reports). T
 confirms `async_step_user` is the class's only own step, `PLATFORMS == (SWITCH,)`,
 `FEATURES == ()`, and that only the exported modules load.
 
-**Gate.** The strict export into `/Users/alexandergeeraerts/github/wt/P.21/core` (Home
+**Gate.** The strict export into `<core>` (Home
 Assistant 2026.11.0) and core's own checks on it:
 
 ```
@@ -1262,8 +1262,8 @@ cut: config_flow.py: DHCP_PROBE_PORT, _host_updates, async_step_dhcp, async_step
 cut: const.py: alarm_control_panel, binary_sensor, button, camera, climate, coordinator, cover, dynamic, event, fan, issues, light, media_player, number, options_flow, scene, select, selective, sensor, services, stale, structure_cache, subentry_flow, text, unsupported, value_links, weather
 cut: runtime.py: covers (feature: cover), health (feature: coordinator), message_center_sensors (feature: coordinator), statement (feature: coordinator), statement (feature: cover), statement (feature: dynamic), structure_watch (feature: dynamic)
 submission: NOT READY - 11 rules of the declared tier are not met
-written: /Users/alexandergeeraerts/github/wt/P.21/core/homeassistant/components/loxone_miniserver
-removed (no tests): /Users/alexandergeeraerts/github/wt/P.21/core/tests/components/loxone_miniserver
+written: <core>/homeassistant/components/loxone_miniserver
+removed (no tests): <core>/tests/components/loxone_miniserver
 exit=0
 $ bash scripts/core_test.sh --core ../core --aioloxone ../aioloxone import
 core_test: imported 16 modules of homeassistant.components.loxone_miniserver
@@ -1452,3 +1452,181 @@ pytest (fast subset, no network)................................................
   packages, not this fix round: they sit in files this round does not cut, and this
   repository's own gates do not enable those checks.
 - `LoxoneRuntime`'s docstring keeps its four feature-field paragraphs (Part A2).
+
+## P.21d — the P.21c review's three minors and two nits
+
+Follow-up round on `wp/P.21-core-export` for the read-only review in
+`P.0/reports/P.21c-review-ds.md` (verdict MERGE, three minors, two nits). Base `5c40185`. Every
+item below has the test that fails when its fix is reverted, and no gate of the repository changed
+meaning.
+
+### 1. Minor 1 — the exported tree was not clean under core's ruff, and not only in two files
+
+The review reproduced `I001` on the export's `runtime.py` and a formatter complaint on `const.py`
+with `--isolated --select I` (defaults), and recorded that it could not run core's exact
+configuration. With core's own `[tool.ruff.lint.isort]` (`known-first-party = ["homeassistant"]`,
+`force-sort-within-sections`, `combine-as-imports`, no trailing-comma split) the export was worse
+than reported: **all 20 files** failed `I001`, because core sorts `homeassistant` into the
+first-party section where this repository sorts it third-party, so every `from aioloxone …` /
+`from homeassistant …` pair needs a blank line that `integration/` must not have. `ruff format
+--check` flagged `const.py` only. Both reproduced before the change:
+
+```
+$ ruff check --isolated --select I --line-length 120 --config "lint.isort.known-first-party=['homeassistant']" … <pr1 export>
+20  I001  [*] unsorted-imports          # every file, not just runtime.py
+$ ruff format --check --isolated --line-length 120 <pr1 export>
+Would reformat: …/loxone_miniserver/const.py      # PLATFORMS = (\n    Platform.SWITCH,\n)
+```
+
+Fix: the exporter now normalizes the Python it writes. `_core_style` (called from `build_export`
+on the component files and the tests alike) writes the staged text into a temporary directory and
+runs `ruff check --select I --fix` and `ruff format` under an explicit list of core's settings
+(`CORE_RUFF_CONFIG`, `_CORE_RUFF_RUNS`) with `--isolated`, so neither this repository's
+`pyproject.toml` nor a parent one can change the answer. The two artefacts the review named go
+with it — the `TYPE_CHECKING` block keeps the blank line between its two groups, and a one-item
+registration is written on one line — plus the 18 files the review's settings could not see. A
+missing ruff is an `ExportError`, as is a ruff failure, which carries ruff's own message.
+
+Chosen over "make the cut emit correct text" because the largest part of the gap is not the cut at
+all: it is a whole-tree difference between core's isort sections and this repository's, which no
+site in this repository can check. Normalizing the written text cannot drift from the rule, and it
+keeps `scripts/sync_from_core.py` honest, since the comparison for every cut and generated file
+runs through `build_export` and therefore sees the same normalized text.
+
+Test: `tests/test_export_core.py::test_the_strict_pr1_export_is_clean_under_cores_ruff` writes the
+strict export into a temporary core checkout, writes core's settings as that checkout's
+`pyproject.toml` (an oracle independent of the exporter's flag list) and runs `ruff check --select
+I` and `ruff format --check` with `cwd` there; it also pins the two shapes by name.
+
+### 2. Minor 2 — PR 1's flow no longer documents or carries steps it does not have
+
+Three things came from later rows, and each needed a different seam:
+
+- **The module docstring** advertised `user, DHCP discovery, reauth and reconfigure` while the file
+  has `async_step_user` only. A docstring is not a statement a cut can take, and removing it would
+  fail core's `D100`, so its summary line is reworded in
+  `integration/loxone_miniserver/config_flow.py` to what is true at every cut level: `The config
+  flow: one step per way in, each validated before it writes (WP-B.4).` The body paragraphs stay,
+  on the standard recorded for `LoxoneRuntime`'s docstring in P.21c (Part A2): they describe the
+  finished shape; they do not list this file's steps.
+- **The orphan `#:` block** above `DHCP_PROBE_PORT` (the port comment) stayed because a comment is
+  not part of the statement's span. `cut_module` now takes the comment block directly above a
+  removed statement with it — the rule that used to be the `# ----` divider special case
+  (`_DIVIDER` is gone, and is not re-added under another name). A comment block above a kept
+  statement is untouched.
+- **The dead `discovered_host` parameter**: `members_from` now also names a parameter, and
+  `discovered_host: 2` in `docs/core/export-map.yaml` makes PR 1's signature
+  `async def _async_claim_serial(self, serial: str) -> None:`. The parameter list is rebuilt from
+  the parameters that stay (`_cut_parameters`, `_signature_edits`, `_signature_text`), so the
+  keyword-only `*` goes with the last of its parameters instead of leaving
+  `(self, serial: str, *)`, and `/`, `*args` and `**kwargs` survive while they still have one. A
+  cut parameter that the rest of the module still names is an `ExportError` — which is what forced
+  the second docstring edit: `_async_claim_serial`'s docstring described writing
+  `*discovered_host*`, so it now says "the discovered host". Both source edits are docstring-only;
+  `custom_components/` is a fresh `scripts/build_custom.py` run (`_core/config_flow.py` is the only
+  file it writes) and behaviour is untouched.
+
+Tests: `test_a_cut_statement_takes_its_comment_block`,
+`test_a_scheduled_parameter_leaves_the_signature`,
+`test_a_cut_parameter_the_rest_still_names_fails_the_export`, and on the real tree
+`test_real_pr1_config_flow_carries_no_cut_step` (first line, no `DHCP_PROBE_PORT`, no port comment,
+the exported signature, and the full build's signature still carrying `discovered_host`).
+
+### 3. Minor 3 — the report's owner-local paths
+
+Three absolute owner-local paths in the P.21c gate paste (lines 1255, 1265, 1266) read `<core>`
+now; a case-sensitive search for the owner's home prefix over this file finds nothing.
+
+### 4. The two nits
+
+- `docs/core/export-map.yaml`: "A module one line per module, so an export of a partial file set
+  must cut it" reads "One line per module, …".
+- A `# feature:` marker whose statement is the only one of its block now fails with the exporter's
+  own error, ``config_flow.py:5: `# feature: sensor` would leave the block started on line 4 empty
+  (an indented block needs a statement)``, instead of a raw `IndentationError` out of
+  `_prune_imports`. `_empty_suite` makes the same check for a scheduled member; a `TYPE_CHECKING`
+  block is deliberately exempt, because an export that cannot fill it drops it whole, which is
+  what the `runtime.py` markers need. Test:
+  `test_a_marker_that_would_empty_a_block_fails_the_export`.
+
+### Failing before, and the non-vacuity proofs
+
+Each defect was reintroduced into the final tree, the named test run with `-x`, then the file
+restored from a saved copy (no `git stash`, no `SKIP=`, no `--no-verify`):
+
+| Defect reintroduced | Test | Result |
+| --- | --- | --- |
+| `build_export` writes the cut text unnormalized | `test_the_strict_pr1_export_is_clean_under_cores_ruff` | fails: `AssertionError: I001 [*] Import block is un-sorted or un-formatted` |
+| a cut statement leaves its `#:` block behind | `test_a_cut_statement_takes_its_comment_block` | fails: `assert 'The port th… step probes' not in …` |
+| same defect, real tree | `test_real_pr1_config_flow_carries_no_cut_step` | fails on the same assertion |
+| the scheduled parameter stays in the signature | `test_a_scheduled_parameter_leaves_the_signature` | fails: the signature is unchanged |
+| same defect | `test_a_cut_parameter_the_rest_still_names_fails_the_export` | fails: `DID NOT RAISE ExportError` |
+| same defect, real tree | `test_real_pr1_config_flow_carries_no_cut_step` | fails on the exported signature |
+| the block-emptying guard removed | `test_a_marker_that_would_empty_a_block_fails_the_export` | fails: `IndentationError: expected an indented block after function definition on line 4` |
+| the module docstring back to the step list | `test_real_pr1_config_flow_carries_no_cut_step` | fails: `assert False` (the first line is no longer the exported one) |
+
+The suite went from 116 to 125 tests in the two export modules (2418 in the repository). One
+existing test moved and no assertion was weakened:
+`tests/test_sync_from_core.py::test_a_cut_file_is_diffed_never_written` edited core's `const.py` by
+inserting a line into a three-line `PLATFORMS` tuple, and the export now writes that tuple on one
+line, so its edit targets `(ha_const.Platform.SWITCH,)`; its diff assertion is unchanged.
+
+### Decisions and what was left out
+
+- **PR 1 still carries `self._discovered_host = ""`** in `LoxoneConfigFlow.__init__`. It is dead
+  until PR 2's DHCP step sets it, but `__init__` holds nothing else, so cutting it would leave an
+  empty block — which this round's own guard refuses, correctly. `__init__: 2` under
+  `members_from: config_flow.py` is the whole change if the owner wants it out of PR 1 (PR 2
+  restores it); it is a scheduling decision, not a review fix, so it did not ride along here.
+- **Ruff version drift.** The export is normalized with this repository's ruff (0.15.20). Core
+  requires `>= 0.17.3` and this worktree cannot run core's exact configuration: core's
+  `pyproject.toml` refuses a lower ruff (`Required version >=0.17.3 does not match the running
+  version 0.15.20`) and `uv run` inside the core checkout fails on a missing Python 3.14.10. The
+  two rules the export must satisfy are stable across those versions (a section blank line, a
+  one-item tuple), so the gate below runs ruff 0.15.20 with core's settings spelled out. A core-side
+  `ruff format` is the only thing that could still disagree; the first CI run on the real PR is
+  where that shows.
+- **`_core_style` needs ruff.** `build_export` now fails with `the export formats its files with
+  ruff, which this environment does not have (uv sync)` where ruff is absent. That is a dev-group
+  dependency and every gate here runs under `uv run --frozen`, so it costs nothing today; it is
+  named because it is a new dependency of the exporter, not of the integration.
+- No change to `quality_scale.yaml` statuses, strings, icons, snapshots, `custom/overlay/`, or any
+  protected path.
+
+### Gates, P.21d (worktree, this session, final code)
+
+```
+$ uv run --frozen --no-sync pytest -q -p no:cacheprovider
+2418 passed, 7 skipped, 7 warnings in 450.85s (0:07:30)
+$ uv run --frozen --no-sync python scripts/check_coverage.py
+Coverage gate passed for 71 modules.
+$ uv run --frozen --no-sync mypy
+Success: no issues found in 223 source files
+$ uv run --frozen --no-sync ruff check .
+All checks passed!
+$ uv run --frozen --no-sync ruff format --check .
+293 files already formatted
+$ uv run --frozen --no-sync python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+$ uv run --frozen --no-sync python scripts/build_strings.py --check --require-complete
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+generated translations and icons are up to date
+$ uv run --frozen --no-sync prek run --all-files
+ruff check…Passed  ruff format…Passed  mypy --strict…Passed  protected files…Passed
+agent files…Passed  pytest (fast subset, no network)…Passed          # 17 hooks, exit 0
+$ uv run --frozen --no-sync python scripts/export_core.py --pr 1 --dest <core>
+PR 1: 20 component files, 0 test files
+cut: config_flow.py: DHCP_PROBE_PORT, _host_updates, async_step_dhcp, async_step_discovery_confirm, async_step_reauth, async_step_reauth_confirm, async_step_reconfigure, import DhcpServiceInfo, import SOURCE_REAUTH, import SOURCE_RECONFIGURE, import auth_failure_ledger, import ip_address, parameter discovered_host, statement (feature: async_step_dhcp), statement (feature: async_step_reauth)
+submission: NOT READY - 11 rules of the declared tier are not met
+written: <core>/homeassistant/components/loxone_miniserver
+removed (no tests): <core>/tests/components/loxone_miniserver
+exit=0
+$ ruff check --isolated --select I … <core>/homeassistant/components/loxone_miniserver
+All checks passed!
+$ ruff format --check --isolated … <core>/homeassistant/components/loxone_miniserver
+16 files already formatted
+```
+
+The last two run this worktree's ruff binary with core's settings on the tree the export wrote
+(core's own `pyproject.toml` cannot be used with 0.15.20, above). The strict export is unchanged in
+size and shape: 20 files, one step, `PLATFORMS = (Platform.SWITCH,)`, `FEATURES = ()`.

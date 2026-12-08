@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -1159,3 +1161,151 @@ def test_a_registration_it_cannot_read_fails(tmp_path: Path) -> None:
     export_map["prs"][2]["files"] = ["sensor.py", "services.py", "services.yaml"]
     root = make_repo(tmp_path, export_map=export_map, files={"services.py": services_py})
     assert any("cannot tell which action" in p for p in _expect_error(root, 2)), _expect_error(root, 2)
+
+
+# --- P.21d: core's own ruff, the comment block, the parameter, a marker that empties a block --------------
+
+#: Core's own settings for the two rules this repository cannot check: core's
+#: pyproject.toml sorts ``homeassistant`` into the first-party isort section,
+#: this repository's sorts it third-party.
+_CORE_PYPROJECT = """\
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["homeassistant"]
+known-third-party = ["hassfest"]
+combine-as-imports = true
+split-on-trailing-comma = false
+"""
+
+
+def _ruff(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run ruff on ``root`` with the configuration file that root carries."""
+    return subprocess.run(
+        [sys.executable, "-m", "ruff", *args, "--no-cache"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_strict_pr1_export_is_clean_under_cores_ruff(tmp_path: Path) -> None:
+    """Minor 1: the exported tree passes core's isort sections and formatter, not this repository's."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    core = make_core(tmp_path / "core")
+    component_dir, _ = exporter.write_export(export, core, DOMAIN)
+    (core / "pyproject.toml").write_text(_CORE_PYPROJECT, encoding="utf-8")
+    imports = _ruff(core, "check", "--select", "I")
+    assert imports.returncode == 0, imports.stdout + imports.stderr
+    formatter = _ruff(core, "format", "--check")
+    assert formatter.returncode == 0, formatter.stdout + formatter.stderr
+    const = (component_dir / "const.py").read_text(encoding="utf-8")
+    assert "PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (ha_const.Platform.SWITCH,)" in const
+    runtime = (component_dir / "runtime.py").read_text(encoding="utf-8")
+    assert (
+        "    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback\n"
+        "\n"
+        "    from .platform_setup import EntryPlan\n"
+    ) in runtime
+
+
+def test_a_cut_statement_takes_its_comment_block(tmp_path: Path) -> None:
+    """Minor 2: the `#:` block above a cut statement is that statement's, so it goes with it."""
+    flow = '''"""Flow."""
+
+#: The port the DHCP step probes: a DHCP advertisement carries an address.
+DHCP_PROBE_PORT = 80
+
+#: The abort a probe answer without a serial lands on.
+NO_SERIAL = "no_serial"
+
+# ------------------------------------------------------------------------- helpers
+
+
+def _helper() -> int:
+    """Keep."""
+    return 1
+'''
+    export_map = default_map()
+    export_map["members_from"] = {"config_flow.py": {"DHCP_PROBE_PORT": 2}}
+    root = make_repo(tmp_path, export_map=export_map, files={"config_flow.py": flow})
+    text = exporter.build_export(root, 1).component["config_flow.py"].decode()
+    assert "DHCP_PROBE_PORT" not in text
+    assert "The port the DHCP step probes" not in text
+    assert '#: The abort a probe answer without a serial lands on.\nNO_SERIAL = "no_serial"\n' in text
+    assert "def _helper" in text
+    assert "\n\n# ------------------------------------------------------------------------- helpers\n" in text
+
+
+def test_a_scheduled_parameter_leaves_the_signature(tmp_path: Path) -> None:
+    """Minor 2: a parameter of a later row leaves the signature, and the keyword-only `*` goes with it."""
+    flow = '''"""Flow."""
+
+
+async def claim(self, serial: str, *, discovered_host: str | None = None) -> None:
+    """Claim."""
+    print(serial)
+
+
+async def keep_separators(
+    a: int = 1, /, b: str = "x", *args: int, host: str | None = None, **kw: object
+) -> None:
+    """Keep every separator that still has a parameter."""
+    print(a, b, args, kw)
+'''
+    export_map = default_map()
+    export_map["members_from"] = {"config_flow.py": {"discovered_host": 2, "host": 2}}
+    root = make_repo(tmp_path, export_map=export_map, files={"config_flow.py": flow})
+    text = exporter.build_export(root, 1).component["config_flow.py"].decode()
+    assert "async def claim(self, serial: str) -> None:" in text, text
+    assert "discovered_host" not in text
+    assert 'async def keep_separators(a: int = 1, /, b: str = "x", *args: int, **kw: object) -> None:' in text
+
+
+def test_a_cut_parameter_the_rest_still_names_fails_the_export(tmp_path: Path) -> None:
+    """A cut parameter the exported text still names is an error: the docstring that describes it has to go too."""
+    flow = '''"""Flow."""
+
+
+async def claim(self, serial: str, *, discovered_host: str | None = None) -> None:
+    """Claim, writing the discovered_host to the entry."""
+    print(serial, discovered_host)
+'''
+    export_map = default_map()
+    export_map["members_from"] = {"config_flow.py": {"discovered_host": 2}}
+    root = make_repo(tmp_path, export_map=export_map, files={"config_flow.py": flow})
+    problems = _expect_error(root)
+    assert any(
+        "discovered_host is scheduled for a later row but the rest of the module still names it" in p for p in problems
+    ), problems
+
+
+def test_a_marker_that_would_empty_a_block_fails_the_export(tmp_path: Path) -> None:
+    """Nit: a marker on a block's only statement is the exporter's own error, not a raw IndentationError."""
+    flow = '''"""Flow."""
+
+
+def _helper() -> None:
+    _late()  # feature: sensor
+'''
+    root = make_repo(tmp_path, files={"config_flow.py": flow})
+    problems = _expect_error(root)
+    assert problems == [
+        "config_flow.py:5: `# feature: sensor` would leave the block started on line 4 empty"
+        " (an indented block needs a statement)"
+    ]
+
+
+def test_real_pr1_config_flow_carries_no_cut_step() -> None:
+    """Minor 2 on the real tree: PR 1's flow carries the step it has; the full build keeps the rest."""
+    text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
+    assert text.startswith('"""The config flow: one step per way in, each validated before it writes (WP-B.4).\n')
+    assert "DHCP_PROBE_PORT" not in text
+    assert "The port the DHCP step probes" not in text
+    assert "async def _async_claim_serial(self, serial: str) -> None:" in text
+    assert "discovered_host: str | None" not in text
+    full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
+    assert "async def _async_claim_serial(self, serial: str, *, discovered_host: str | None = None) -> None:" in full

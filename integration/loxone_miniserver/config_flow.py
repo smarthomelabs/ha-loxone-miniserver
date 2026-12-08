@@ -1,4 +1,4 @@
-"""The config flow: user, DHCP discovery, reauth and reconfigure (WP-B.4).
+"""The config flow: one step per way in, each validated before it writes (WP-B.4).
 
 Every path that writes an entry first **connects and authenticates** through
 ``aioloxone`` (R7 ``test-before-configure``) in
@@ -329,7 +329,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         A stored unique id is never re-spelt: a serial that names a configured
         entry in another spelling (:mod:`.serial`) is claimed in the stored one.
         A user or discovery flow then aborts ``already_configured`` for a known
-        serial — after writing *discovered_host* to that entry where the stored
+        serial — after writing the discovered host to that entry where the stored
         host is an address; a reauth or reconfigure flow aborts
         ``unique_id_mismatch`` when the serial is not its entry's own (D-3:
         the replacement is the ``miniserver_replaced`` repair, not this flow).

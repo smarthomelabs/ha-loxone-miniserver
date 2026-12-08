@@ -55,13 +55,16 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -562,10 +565,22 @@ def test_import_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) 
 #: Marker comment that ties a source line to what brings it: a module or a scheduled member.
 FEATURE_MARKER = "feature:"
 _MARKER = re.compile(r"#\s*feature:\s*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)\s*$")
-#: Section divider above a member (``# ---- dhcp``); it labels only that member, so it goes with it.
-_DIVIDER = re.compile(r"^\s*#\s*-{3,}")
 #: Longest line the exporter writes when it rewrites an import statement.
 _LINE_LIMIT = 120
+#: Core's ruff settings for the two rules the export must pass and this repository
+#: cannot check: core sorts ``homeassistant`` into the first-party isort section,
+#: this repository keeps it third-party, so a file copied from ``integration/``
+#: and a cut that leaves a shape the formatter rewrites both need one last pass.
+CORE_RUFF_CONFIG: dict[str, Any] = {
+    "line-length": _LINE_LIMIT,
+    "lint.isort.force-sort-within-sections": True,
+    "lint.isort.known-first-party": ["homeassistant"],
+    "lint.isort.known-third-party": ["hassfest"],
+    "lint.isort.combine-as-imports": True,
+    "lint.isort.split-on-trailing-comma": False,
+}
+#: The two ruff runs that produce that style: the import sections, then the formatter.
+_CORE_RUFF_RUNS = (("check", "--select", "I", "--fix"), ("format",))
 _MAX_STAGES = 40
 
 
@@ -757,20 +772,45 @@ def _is_type_checking(test: ast.expr) -> bool:
     return name == "TYPE_CHECKING"
 
 
+def _empty_suite(node: ast.stmt, parents: dict[int, ast.AST], removed: set[int]) -> int | None:
+    """The line of the block that loses its last statement when ``node`` goes (an indented block needs one).
+
+    A ``TYPE_CHECKING`` block is no such block: an export that cannot fill it
+    drops it whole (:func:`_drop_emptied`), which is what a cut of its last
+    type-only import is meant to reach.
+    """
+    parent = parents.get(id(node))
+    if parent is None or isinstance(parent, ast.Module):
+        return None
+    if isinstance(parent, ast.If) and _is_type_checking(parent.test):
+        return None
+    for field_name in ("body", "orelse", "finalbody"):
+        suite = getattr(parent, field_name, None)
+        if (
+            isinstance(suite, list)
+            and any(stmt is node for stmt in suite)
+            and all(stmt is node or _gone(stmt, removed) for stmt in suite)
+        ):
+            return cast("ast.stmt", parent).lineno
+    return None
+
+
 def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
     name: str, source: str, *, export_map: ExportMap, pr: int, exported: set[str], modules: set[str]
 ) -> Cut:
     """Apply one PR's cuts to ``name``: members of later rows, lines marked for something not exported, unused imports.
 
     ``name`` is the module stem. A member the map schedules for a later row goes
-    whole (decorators and section divider included), as does a statement whose
-    line carries ``# feature: <owner>`` while ``owner`` is not in the export. The
-    imports those cuts leave unused go with them, so the rest of the module is
-    what a reviewer of that pull request would expect. A file without cuts comes
-    back byte for byte.
+    whole (decorators, section divider and the comment block above it included),
+    as does a statement whose line carries ``# feature: <owner>`` while ``owner``
+    is not in the export, and a parameter the map schedules for a later row leaves
+    the signature of its function. The imports those cuts leave unused go with
+    them, so the rest of the module is what a reviewer of that pull request would
+    expect. A file without cuts comes back byte for byte.
     """
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
+    parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     members = export_map.members_from.get(f"{name}.py", {})
     removed: set[int] = set()
     labels: list[str] = []
@@ -785,6 +825,13 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
             continue
         for pattern, scheduled in members.items():
             if _covers(pattern, member) and pr < scheduled:
+                if (block := _empty_suite(node, parents, removed)) is not None:
+                    raise ExportError(
+                        [
+                            f"{name}.py:{first}: cutting {member} would leave the block started on line"
+                            f" {block} empty (an indented block needs a statement)"
+                        ]
+                    )
                 removed.update(range(first, last + 1))
                 labels.append(member)
     for number, line in enumerate(lines, 1):
@@ -800,27 +847,141 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
                 [f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no statement"]
             )
         first, last = _span(statement)
+        if (block := _empty_suite(statement, parents, removed)) is not None:
+            raise ExportError(
+                [
+                    f"{name}.py:{number}: `# feature: {marker['owner']}` would leave the block started on line"
+                    f" {block} empty (an indented block needs a statement)"
+                ]
+            )
         removed.update(range(first, last + 1))
         labels.append(f"{_defines(statement) or 'statement'} (feature: {marker['owner']})")
-    if not removed:
-        return Cut(name=name, text=source)
-    for start in sorted(removed):
-        first = start
-        while first > 1 and not lines[first - 2].strip():
-            first -= 1
-            removed.add(first)
-        if first > 1 and _DIVIDER.match(lines[first - 2]):
-            removed.add(first - 1)
-    _drop_emptied(tree, removed)
-    out: list[str] = []
-    boundaries: set[int] = set()
-    for number, line in enumerate(lines, 1):
-        if number in removed:
-            boundaries.add(len(out))
+    if removed:
+        for start in sorted(removed):
+            first = start
+            while first > 1 and (not lines[first - 2].strip() or lines[first - 2].lstrip().startswith("#")):
+                first -= 1
+                removed.add(first)
+        _drop_emptied(tree, removed)
+        out: list[str] = []
+        boundaries: set[int] = set()
+        for number, line in enumerate(lines, 1):
+            if number in removed:
+                boundaries.add(len(out))
+                continue
+            out.append(line)
+        text, dropped = _prune_imports("".join(_settle(out, boundaries)))
+        labels += dropped
+    else:
+        text = source
+    trimmed, parameters = _cut_parameters(text, name, members, pr)
+    return Cut(name=name, text=trimmed, removed=labels + parameters)
+
+
+def _parameter_text(text: str, arg: ast.arg, default: ast.expr | None) -> str:
+    """One parameter as the source spells it: its name, annotation and default."""
+    segment = ast.get_source_segment(text, arg) or arg.arg
+    return segment if default is None else f"{segment} = {ast.get_source_segment(text, default)}"
+
+
+def _parameters_with_defaults(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[tuple[ast.arg, ast.expr | None]]:
+    """Every parameter of ``node`` with its default, in signature order."""
+    args = node.args
+    positional = [*args.posonlyargs, *args.args]
+    defaults: list[ast.expr | None] = [None] * (len(positional) - len(args.defaults)) + list(args.defaults)
+    items = list(zip(positional, defaults, strict=True))
+    if args.vararg is not None:
+        items.append((args.vararg, None))
+    items += list(zip(args.kwonlyargs, args.kw_defaults, strict=True))
+    if args.kwarg is not None:
+        items.append((args.kwarg, None))
+    return items
+
+
+def _signature_text(text: str, node: ast.FunctionDef | ast.AsyncFunctionDef, kept: set[str]) -> str:
+    """The parameter list rebuilt from the parameters in ``kept``: separators follow what is left."""
+    args = node.args
+    items = [(arg, default) for arg, default in _parameters_with_defaults(node) if arg.arg in kept]
+    pieces = [_parameter_text(text, arg, default) for arg, default in items if arg in args.posonlyargs]
+    if any(arg in args.posonlyargs for arg, _ in items):
+        pieces.append("/")
+    pieces += [_parameter_text(text, arg, default) for arg, default in items if arg in args.args]
+    if args.vararg is not None and args.vararg.arg in kept:
+        pieces.append(f"*{_parameter_text(text, args.vararg, None)}")
+    elif any(arg in args.kwonlyargs for arg, _ in items):
+        pieces.append("*")
+    pieces += [_parameter_text(text, arg, default) for arg, default in items if arg in args.kwonlyargs]
+    if args.kwarg is not None and args.kwarg.arg in kept:
+        pieces.append(f"**{_parameter_text(text, args.kwarg, None)}")
+    return ", ".join(pieces)
+
+
+def _signature_edits(
+    text: str, tree: ast.Module, scheduled: list[str], name: str
+) -> tuple[list[tuple[int, int, str]], list[str]]:
+    """The signature rewrites one row's cuts need: where the parameter list is, what it becomes, what went."""
+    starts = [0]
+    for line in text.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+
+    def at(lineno: int, column: int) -> int:
+        return starts[lineno - 1] + column
+
+    edits: list[tuple[int, int, str]] = []
+    labels: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
-        out.append(line)
-    pruned, dropped = _prune_imports("".join(_settle(out, boundaries)))
-    return Cut(name=name, text=pruned, removed=labels + dropped)
+        items = _parameters_with_defaults(node)
+        dropped = {arg.arg for arg, _ in items if any(_covers(pattern, arg.arg) for pattern in scheduled)}
+        if not dropped:
+            continue
+        end = items[-1][1] or items[-1][0]
+        if end.end_lineno is None or end.end_col_offset is None:
+            raise ExportError([f"{name}.py: the tree carries no position for the parameters of {node.name}"])
+        kept = {arg.arg for arg, _ in items} - dropped
+        opening = text.index("(", at(node.lineno, node.col_offset))
+        closing = text.index(")", at(end.end_lineno, end.end_col_offset))
+        edits.append((opening, closing, _signature_text(text, node, kept)))
+        labels += [f"parameter {parameter}" for parameter in sorted(dropped)]
+    return edits, labels
+
+
+def _cut_parameters(text: str, name: str, members: dict[str, int], pr: int) -> tuple[str, list[str]]:
+    """Drop a function parameter the map schedules for a later row, and say which ones went.
+
+    ``members_from`` names what a module carries only from a given row on, and a
+    name that is a parameter of one of its functions is one of those: PR 1 keeps
+    ``_async_claim_serial`` but no DHCP step is there to pass its
+    ``discovered_host``. The signature is rebuilt from the parameters that stay,
+    so the keyword-only ``*`` goes with the last of them, and a cut that leaves
+    text which is not Python is an export error, not a traceback.
+    """
+    scheduled = [pattern for pattern, first in members.items() if first > pr]
+    if not scheduled:
+        return text, []
+    edits, labels = _signature_edits(text, ast.parse(text), scheduled, name)
+    if not edits:
+        return text, []
+    cut = text
+    for opening, closing, body in sorted(edits, reverse=True):
+        cut = f"{cut[:opening]}({body}){cut[closing + 1 :]}"
+    for label in labels:
+        parameter = label.removeprefix("parameter ")
+        if _mentions(cut, parameter):
+            raise ExportError(
+                [
+                    f"{name}.py: {parameter} is scheduled for a later row but the rest of the module still"
+                    " names it (a docstring that describes the cut step has to go with it)"
+                ]
+            )
+    try:
+        ast.parse(cut)
+    except SyntaxError as err:
+        raise ExportError(
+            [f"{name}.py: cutting {', '.join(labels)} leaves text that is not Python: {err.msg} (line {err.lineno})"]
+        ) from err
+    return cut, labels
 
 
 def _module_of(element: ast.expr, where: str) -> str:
@@ -1736,6 +1897,42 @@ def _dump_json(data: dict[str, Any]) -> bytes:
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
 
 
+def _core_style(files: dict[str, bytes]) -> dict[str, bytes]:
+    """Rewrite the export's Python to the style core's ruff enforces: its isort sections, then its formatter.
+
+    A cut leaves text that is right, not pretty: dropping the type-only imports
+    of a ``TYPE_CHECKING`` block takes the blank line between the two groups with
+    them, and a registration tuple cut down to one item keeps the three-line
+    shape. A file copied byte for byte from ``integration/`` has core's isort
+    complaint too, because core sorts ``homeassistant`` first-party where this
+    repository sorts it third-party. Both are ruff's job, on the written text, so
+    nothing here has to re-implement the rules.
+    """
+    pythons = {name: content for name, content in files.items() if name.endswith(".py")}
+    if not pythons:
+        return dict(files)
+    if importlib.util.find_spec("ruff") is None:
+        raise ExportError(["the export formats its files with ruff, which this environment does not have (uv sync)"])
+    with tempfile.TemporaryDirectory(prefix="export-core-") as tmp:
+        root = Path(tmp)
+        for name, content in pythons.items():
+            file = root / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(content)
+        flags = [f"--config={key}={json.dumps(value)}" for key, value in CORE_RUFF_CONFIG.items()]
+        for run in _CORE_RUFF_RUNS:
+            done = subprocess.run(  # noqa: S603 - a fixed argv of ruff's own flags
+                [sys.executable, "-m", "ruff", *run, "--isolated", *flags, str(root)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if done.returncode != 0:
+                raise ExportError([f"ruff {run[0]} on the export failed: {done.stderr.strip() or done.stdout.strip()}"])
+        styled = {name: (root / name).read_bytes() for name in pythons}
+    return {**files, **styled}
+
+
 @dataclass(slots=True)
 class _Staged:
     """One pass over the file set: the cut modules and their analysis, and what the pass added or missed."""
@@ -1922,8 +2119,8 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     component[QUALITY_SCALE] = quality.text.encode()
     return Export(
         pr=pr,
-        component=component,
-        tests=tests,
+        component=_core_style(component),
+        tests=_core_style(tests),
         closure_added=closure_added,
         warnings=warnings,
         notes=notes,

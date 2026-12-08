@@ -217,7 +217,10 @@ def test_a_cut_file_is_diffed_never_written(tmp_path: Path, capsys: pytest.Captu
     edited = (
         _core_file(core, "const.py")
         .read_text(encoding="utf-8")
-        .replace("    ha_const.Platform.SWITCH,\n", "    ha_const.Platform.SWITCH,\n    ha_const.Platform.SENSOR,\n")
+        .replace(
+            "(ha_const.Platform.SWITCH,)",
+            "(\n    ha_const.Platform.SWITCH,\n    ha_const.Platform.SENSOR,\n)",
+        )
     )
     _core_file(core, "const.py").write_text(edited, encoding="utf-8")
     before = _repo_file(root, "const.py").read_bytes()
