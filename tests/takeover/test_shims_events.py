@@ -402,15 +402,16 @@ async def test_a_malformed_send_value_is_refused_with_the_translated_error(
     setup_integration: SetupIntegration,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Spec §2: the value is validated "exactly as §1's raw-command actions are" — B.28's translated
-    ServiceValidationError lands as a warning, never as an unretrieved task exception (review M1).
+    """Spec §2: the value is validated "exactly as §1's raw-command actions are" — the library's
+    refusal (``LoxoneArgumentError``) lands as a warning, never as an unretrieved task exception
+    (review M1).
     """
     await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
     hass.bus.async_fire(LEGACY_EVENT_SEND, {"uuid": BLIND, "value": "../x"})
     await silent(hass)
     assert writes(loxone_harness) == []
     assert "was refused" in caplog.text
-    assert "well-formed command path" in caplog.text  # B.28's translated message, unchanged
+    assert "not a well-formed action segment" in caplog.text  # the library's refusal reason (0.2.0)
     assert "Error doing job" not in caplog.text  # the outcome ac7b56c exists to prevent
 
 

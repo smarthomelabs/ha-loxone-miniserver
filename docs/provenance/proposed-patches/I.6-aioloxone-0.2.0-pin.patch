@@ -1,0 +1,38 @@
+From: WP-I.6 (docs/rework/reports/WP-I.6.md items 1 and 5)
+Subject: [PATCH] pin: require aioloxone 0.2.0 exactly, as the manifest already does
+
+Why: WP-I.6 adopts the aioloxone 0.2.0 public API (one `Structure` type, the
+client and its companions at the package root, `probe()`,
+`validate_command_path`). `integration/loxone_miniserver/manifest.json` now
+requires `aioloxone==0.2.0` in this branch; `pyproject.toml` still says
+`0.1.0`, and hassfest plus the release gate compare nothing, so the two would
+drift silently. The line is one string and `pyproject.toml` is an owner-only
+file, so it comes as a patch.
+
+What: `dependencies` becomes `"aioloxone==0.2.0"`. Nothing else: the
+`[tool.uv.sources]` path source stays `../aioloxone` (an editable path resolves
+whatever the sibling checkout holds, which is how this branch was gated while
+0.2.0 is unpublished).
+
+Not in this patch, deliberately: `uv.lock` (a lock refresh is the owner's
+`uv lock --upgrade-package aioloxone` once 0.2.0 is on PyPI; the path source
+resolves the candidate today, and `uv run --frozen` keeps using it), and
+`.github/workflows/ci.yaml`'s `AIOLOXONE_REF: v0.1.0`, which can only move to
+`v0.2.0` after that tag exists. Both are named in the report.
+
+Applies: `git apply docs/provenance/proposed-patches/I.6-aioloxone-0.2.0-pin.patch`
+from the repository root, on top of this branch (it touches one line of
+`pyproject.toml` and no other patch in this directory does).
+
+diff --git a/pyproject.toml b/pyproject.toml
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -15,7 +15,7 @@ dependencies = [
+     # Home Assistant installs it from PyPI; for development and CI,
+     # [tool.uv.sources] below resolves it from the sibling checkout at the
+     # matching tag (see docs/development.md and scripts/link-aioloxone.sh).
+-    "aioloxone==0.1.0",
++    "aioloxone==0.2.0",
+ ]
+
+ [dependency-groups]

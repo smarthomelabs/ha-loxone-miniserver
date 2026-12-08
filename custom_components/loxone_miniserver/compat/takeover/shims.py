@@ -67,7 +67,7 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, cast
 
-from aioloxone import Command, LoxoneError
+from aioloxone import Command, LoxoneArgumentError, LoxoneError, validate_command_path
 from aioloxone.controls.security import NfcCodeTouch, nfc_timestamp
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_setup_control_devices
@@ -79,7 +79,6 @@ from custom_components.loxone_miniserver.services import (
     FIELD_VALUE,
     _control_by_uuid,
     _translate_service_error,
-    validate_command_value,
 )
 from homeassistant.config_entries import (
     SIGNAL_CONFIG_ENTRY_CHANGED,
@@ -111,9 +110,8 @@ from .legacy import LEGACY_DOMAIN, legacy_compat_enabled
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from aioloxone import Snapshot, StateValue
+    from aioloxone import MiniserverClient, Snapshot, StateValue
     from aioloxone.structure import Control, Structure
-    from aioloxone.transport import MiniserverClient
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -751,10 +749,11 @@ class LegacyEventBridge:
         if control is None:
             return
         try:
-            command = Command(uuid=control.uuid_action, action=validate_command_value(value))
-        except HomeAssistantError as err:
-            # §2: the value is "validated exactly as §1's raw-command actions are" — this is
-            # B.28's translated ServiceValidationError, refused before the wire (review M1).
+            command = Command(uuid=control.uuid_action, action=validate_command_path(value))
+        except (HomeAssistantError, LoxoneArgumentError) as err:
+            # §2: the value is "validated exactly as §1's raw-command actions are" — the
+            # library's validate_command_path refuses it before the wire (LoxoneArgumentError,
+            # its fixed reason; the value is never in the message) (review M1, aioloxone 0.2.0).
             # A fired event has no caller to raise to, so it lands as the refusal warning.
             _LOGGER.info("A %s command for uuid %s was refused: %s", event.event_type, uuid, str(err))
             return

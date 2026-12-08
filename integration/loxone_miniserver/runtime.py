@@ -21,7 +21,7 @@ transient-401 window (aioloxone ``transport.md`` §7.5, owner ruling
 2026-11-11, WP-A.7b) counts credentials rejections across setup attempts, and
 Home Assistant builds a new session for every retry while ``runtime_data``
 exists only after a successful setup. So each entry keeps one
-:class:`~aioloxone.transport.AuthFailureLedger` for its whole lifetime under
+:class:`~aioloxone.AuthFailureLedger` for its whole lifetime under
 the typed key :data:`AUTH_FAILURES` (never ``hass.data[DOMAIN]``), handed to
 every session built for the entry and dropped when the entry is removed.
 """
@@ -31,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from aioloxone.transport import AuthFailureLedger
+from aioloxone import AuthFailureLedger
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.signal_type import SignalType
@@ -39,8 +39,7 @@ from homeassistant.util.signal_type import SignalType
 from .const import DOMAIN
 
 if TYPE_CHECKING:
-    from aioloxone.structure import Structure
-    from aioloxone.transport import MiniserverClient
+    from aioloxone import MiniserverClient, Structure
     from homeassistant.const import Platform
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -64,7 +63,7 @@ class LoxoneRuntime:
     """What one loaded entry holds while it runs.
 
     Attributes:
-        session: The library session (``aioloxone.transport.MiniserverClient``,
+        session: The library session (``aioloxone.MiniserverClient``,
             the contract's ``MiniserverSession``), connected and pushing.
         structure: The structure the session has applied; refreshed on every
             ``StructureChanged`` (the contract guarantees the session applied it

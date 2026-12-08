@@ -25,6 +25,7 @@ from unittest.mock import patch
 import probatio
 import pytest
 from aioloxone import (
+    LoxoneArgumentError,
     LoxoneCommandRejected,
     LoxoneConnectionError,
     LoxoneError,
@@ -456,6 +457,34 @@ async def test_an_unknown_device_id_is_refused(
     assert writes(loxone_harness) == []
 
 
+# ------------------------------------------------------ refusal order (value first)
+
+
+async def test_a_call_invalid_on_both_counts_hears_about_the_value(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    loxone_harness: MiniserverHarness,
+    setup_integration: SetupIntegration,
+) -> None:
+    """A call with a bad value **and** an unknown target is refused on the value.
+
+    The order is the shipped one (``_send_raw`` judges the value, then
+    ``_resolve_target``), and it is the one the P.8 review's minor 2 asked to
+    keep when the library's ``validate_command_path`` replaced the local rules:
+    moving the validation inside the send's ``try``, after the target, would
+    answer ``uuid_not_in_structure`` here instead. Both refusals happen before
+    the wire, so this pins the *message* a caller gets, and that nothing was
+    sent either way.
+    """
+    await set_up(hass, mock_config_entry, setup_integration)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "send_command", {"uuid": "no-such-uuid-at-all", "value": "a b"})
+
+    assert raised.value.translation_key == "command_value_invalid"
+    assert writes(loxone_harness) == []
+
+
 # ------------------------------------------------------------- value validation
 
 
@@ -642,6 +671,12 @@ async def test_a_secured_control_refuses_the_plain_action(
 @pytest.mark.parametrize(
     ("error", "key", "expected"),
     [
+        pytest.param(
+            LoxoneArgumentError("refused", reason="no_such_command"),
+            "command_value_invalid",
+            ServiceValidationError,
+            id="argument",
+        ),
         pytest.param(LoxoneCommandRejected(500), "command_failed", HomeAssistantError, id="rejected"),
         pytest.param(LoxoneTimeoutError(), "command_timeout", HomeAssistantError, id="timeout"),
         pytest.param(LoxoneConnectionError(), "not_connected", HomeAssistantError, id="disconnected"),
@@ -670,6 +705,11 @@ async def test_every_library_failure_reaches_the_caller_translated(  # noqa: PLR
     drop exactly at the call) are not faults the fake can inject for an
     ``io`` route, so the session call of **this entry** is patched to raise —
     the one error-the-fake-cannot-produce exemption of skill ``ha-testing``.
+    The ``argument`` row is the library's refusal *before* the wire, which
+    ``_send_raw`` already raises itself for a malformed value
+    (``test_a_malformed_value_is_refused_before_the_wire``); this row pins the
+    key such a refusal carries if it reaches translation, and without the
+    branch it reads ``command_failed``.
     """
 
     async def refuse(*_args: object) -> None:

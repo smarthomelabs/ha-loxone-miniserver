@@ -229,6 +229,35 @@ async def test_the_card_is_fixable_without_the_entry_being_loaded(hass: HomeAssi
     assert type(flow).__name__ == "MiniserverReplacedFixFlow"
 
 
+async def test_the_fix_flow_reads_the_new_serial_from_the_probe_answer(
+    hass: HomeAssistant,
+    hass_client: Any,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """The fix flow's identity comes from the library's ``probe()`` answer, before any login.
+
+    This is the ``replaced.py`` site of the P.8 review's Major 1: the local that
+    holds the answer is not named ``probe``, or ``probe = await probe(...)``
+    raises ``UnboundLocalError`` and the repair can never complete. The entry is
+    not set up again here — the fix flow is the only thing driven — so the
+    assertion is the re-key's one visible effect: the entry's unique id.
+    """
+    entry = loxone_entry_factory(loxone_harness)
+    await setup_integration(hass, entry, platforms=[Platform.SENSOR])
+    loxone_harness.fake.config.serial = NEW_SERIAL  # the hardware swap
+    issues.async_raise_miniserver_replaced(hass, entry, new_serial=NEW_SERIAL)
+    client, result = await _open_fix_flow(hass, hass_client, entry.entry_id)
+
+    final = dict(await process_repair_fix_flow(client, result["flow_id"], {CONF_PASSWORD: "test"}))
+    await hass.async_block_till_done()
+
+    assert final["type"] == "create_entry"
+    assert entry.unique_id == NEW_SERIAL
+    assert _serial_records(hass, entry.entry_id, FAKE_SERIAL) == {}
+
+
 async def test_a_replaced_miniserver_is_repaired_onto_the_new_serial(
     hass: HomeAssistant,
     hass_client: Any,

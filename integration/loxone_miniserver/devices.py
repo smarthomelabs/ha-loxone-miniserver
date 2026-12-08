@@ -53,8 +53,8 @@ from .const import (
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+    from aioloxone import ApiKeyInfo
     from aioloxone.structure import Control, Structure
-    from aioloxone.transport import ApiKeyInfo
     from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
 

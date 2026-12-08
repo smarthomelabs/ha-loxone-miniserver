@@ -63,7 +63,7 @@ from .selective import control_options, excluded_count, preview, select_options,
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from aioloxone.structure import Structure
+    from aioloxone import Structure
 
 #: The options steps, in menu order (extension point for WP-B.26; the ``import``
 #: step is WP-B.26's, registered per its card — B.4 declared the step and the

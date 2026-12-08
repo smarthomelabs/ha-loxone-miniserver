@@ -44,12 +44,11 @@ flow removes the card when the fix flow finishes
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
 import probatio
-from aioloxone.transport import DialTarget, HttpApi, MiniserverClient, parse_url
+from aioloxone import MiniserverClient, probe
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.data_entry_flow import AbortFlow
@@ -176,15 +175,12 @@ class MiniserverReplacedFixFlow(RepairsFlow):
             use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
             http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
             url = str(miniserver_url(data))
-            address = parse_url(url)
-            probe, _ = await HttpApi(
-                http,
-                DialTarget(scheme=address.scheme, host=address.host, port=address.port),
-                ssl=use_tls,
-                sleep=asyncio.sleep,
-                tries=1,
-            ).probe_api_key()
-            serial = probe.serial
+            # The library's one-call probe: it parses the URL, dials the entry's
+            # own scheme and returns the ``ApiKeyInfo`` this fix reads the serial
+            # from (aioloxone 0.2.0). ``ssl`` is ``False`` for plain and ``None``
+            # for "the scheme decides" — an ``https`` URL is TLS either way.
+            info = await probe(http, url, ssl=False if not use_tls else None)
+            serial = info.serial
             if not same_serial(serial, entry.unique_id) and _entry_with_serial(self.hass, serial) is not None:
                 # A box configured elsewhere already: no login, no token (the flow's rule).
                 return self.async_abort(reason="already_configured", description_placeholders={"new_serial": serial})

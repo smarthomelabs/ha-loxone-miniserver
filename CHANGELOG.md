@@ -94,6 +94,19 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
+  probe result, the auth ledger, one `Structure` type and the raw-command gate
+  come from the library's package root, and the ~90 lines of command-path rules
+  the `loxone_miniserver.send_command` / `send_secured_command` actions used to
+  carry are the library's `validate_command_path` now. What those actions
+  accept and the order in which they refuse a call (the value before the
+  target) are unchanged; the manifest requires `aioloxone==0.2.0`, and the same
+  bump in `pyproject.toml` is the owner patch
+  `docs/provenance/proposed-patches/I.6-aioloxone-0.2.0-pin.patch` (0.2.0 is
+  not on PyPI yet, so the lock still names 0.1.0 and the path source resolves
+  the candidate). A host that stops answering now costs the library's
+  documented three-try budget in the configuration, reauth, reconfigure and
+  replacement flows; DHCP discovery keeps a single attempt.
 - Internal structure only, no change in behaviour: the registry reads its
   platform modules from `const.PLATFORMS`, and the actions, repair cards,
   structure cache and watch, value links, unsupported controls, health pass,

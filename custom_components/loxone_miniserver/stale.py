@@ -46,7 +46,7 @@ from .const import DOMAIN
 from .features import Feature
 
 if TYPE_CHECKING:
-    from aioloxone.structure import Structure
+    from aioloxone import Structure
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import AnyDeviceEntry
 

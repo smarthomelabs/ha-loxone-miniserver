@@ -6,7 +6,8 @@ fake Miniserver on loopback, with the probe port moved to the fake's port.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import asyncio
+from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
 import pytest
@@ -29,6 +30,10 @@ pytestmark = pytest.mark.usefixtures("mock_setup_entry")
 
 #: The fixture serial, as a DHCP advertisement spells it.
 DHCP_MAC = "504f94000001"
+
+#: A second synthetic serial, deliberately unlike the advertisement's MAC: it can
+#: only come from the probe answer.
+OTHER_SERIAL: Final = "504F94000002"
 
 
 @pytest.fixture
@@ -69,6 +74,72 @@ async def test_new_miniserver_is_confirmed_with_credentials_only(
         CONF_PORT: probe_port,
         CONF_SSL: False,
     }
+
+
+async def test_the_probe_answer_names_the_serial_the_discovery_claims(
+    hass: HomeAssistant, loxone_harness: MiniserverHarness, probe_port: int
+) -> None:
+    """The card's serial is the library's probe answer, not the advertisement's MAC.
+
+    A MAC is the serial in another spelling and other Loxone devices share the
+    OUI, so the two values are deliberately different here: only
+    ``GET /jdev/cfg/apiKey`` says which box answered, and the card must carry
+    that. The local holding the answer is called ``info`` and not ``probe`` for
+    the same reason as the ``probe()`` sites — defensively: this step keeps
+    ``HttpApi(..., tries=1)`` and calls no ``probe()``, so no defect at this
+    site can be written as ``probe = await probe(...)`` and no mutation of this
+    test fails on the name. The shadowing trap bites where ``probe()`` is
+    called (``test_user.py``, ``test_replaced.py``); what this test proves is
+    that the serial on the card comes from the probe answer at all.
+    """
+    loxone_harness.fake.config.serial = OTHER_SERIAL
+    host = address(loxone_harness).host
+
+    result = await _discover(hass, host)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    flow = hass.config_entries.flow.async_get(result["flow_id"])
+    assert flow["context"]["title_placeholders"] == {"host": host, "serial": OTHER_SERIAL}
+
+
+@pytest.mark.usefixtures("socket_enabled")  # a loopback listener of its own, no fake
+async def test_the_dhcp_probe_dials_the_host_once(hass: HomeAssistant) -> None:
+    """A host that hangs up is not retried: the discovery step spends one attempt.
+
+    The library's standalone ``probe()`` carries the §3.3 three-try budget with
+    back-off, so a host that does not answer would be dialled three times before
+    ``not_loxone_miniserver`` — and an advertisement is cheap and repeated, so
+    this step keeps one attempt (P.8 review minor 3, accepted knowingly).
+
+    The listener is a plain TCP server that reads the request and hangs up, a
+    transport-level failure — the class the library's budget retries. It counts
+    the connections it accepts rather than reading the library's log line (the
+    wording ``bootstrap GET try n of m`` is the library's to reword, the number
+    of dials is the behaviour): one attempt costs two connections with this
+    aiohttp, which redials the connection it sees dropped, so the budget reads 2
+    here and 6 under ``probe()``'s three tries.
+    """
+    connections: list[None] = []
+
+    async def hang_up(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        connections.append(None)
+        await reader.read(1024)
+        writer.close()
+
+    server = await asyncio.start_server(hang_up, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        with patch.object(config_flow, "DHCP_PROBE_PORT", port):
+            result = await _discover(hass, "127.0.0.1")
+    finally:
+        server.close()
+        await server.wait_closed()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_loxone_miniserver"
+    assert len(connections) in {1, 2}
+    assert len(hass.config_entries.flow.async_progress()) == 0
 
 
 @pytest.mark.usefixtures("probe_port")
