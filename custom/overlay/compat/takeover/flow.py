@@ -93,7 +93,7 @@ from .scanner import async_count_findings
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from aioloxone.transport import AuthFailureLedger
+    from aioloxone import AuthFailureLedger
     from custom_components.loxone_miniserver.config_flow import ValidatedMiniserver
     from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
     from homeassistant.helpers.selector import SelectOptionDict

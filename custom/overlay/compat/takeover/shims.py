@@ -110,9 +110,8 @@ from .legacy import LEGACY_DOMAIN, legacy_compat_enabled
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from aioloxone import Snapshot, StateValue
+    from aioloxone import MiniserverClient, Snapshot, StateValue
     from aioloxone.structure import Control, Structure
-    from aioloxone.transport import MiniserverClient
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
