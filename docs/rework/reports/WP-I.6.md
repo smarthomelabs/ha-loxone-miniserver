@@ -22,10 +22,12 @@
 | `c68f32a` | `services: pin the raw-command refusal order (value before target)` | 3 |
 | `6cfbf56` | `pin: require aioloxone 0.2.0 in the manifest, propose the pyproject bump` | 5 |
 | `758883b` | `docs: report the I.6 run` | this report |
-| this commit | `docs: correct the I.6 report's counts and its clean-room line` | §1, §2, §11 |
+| `f82f60f` | `docs: correct the I.6 report's counts and its clean-room line` | §1, §2, §11 |
+| this commit | `docs: carry the I.6 report's gate run to the final head` | §8 |
 
-`git log --oneline main..HEAD` shows exactly these six commits, one topic each,
-and `git status` is clean.
+`git log --oneline main..HEAD` shows exactly these seven commits, one topic
+each, and `git status` is clean. The last three are the report and its two
+corrections; nothing in them touches code, a test or a manifest.
 
 ## 2. Item 1 — one import path, no obsolete casts, no local rule set
 
@@ -242,8 +244,10 @@ moves.
 
 ## 8. Gates
 
-All run in this session, each with `--frozen`, from the worktree root, after the
-last code commit and before this report.
+All run in this session, each with `--frozen`, from the worktree root. The
+suite ran twice on the same code — once after the last code commit (2429
+passed, 7 skipped, 472.86 s) and once at the branch tip, whose only later
+commits are this report (461.70 s); the block below is the tip's.
 
 ```
 $ uv run --frozen pytest -q -p no:cacheprovider
@@ -252,7 +256,7 @@ TOTAL                                                              8840     57  
 Coverage JSON written to file coverage.json
 ----------------------------------------------- snapshot report summary ------------------------------------------------
 472 snapshots passed.
-2429 passed, 7 skipped, 7 warnings in 472.86s (0:07:52)
+2429 passed, 7 skipped, 7 warnings in 461.70s (0:07:41)
 
 $ uv run --frozen python scripts/check_coverage.py
 100 % file _core/config_flow.py: enforced
