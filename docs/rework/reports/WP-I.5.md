@@ -121,8 +121,9 @@ Notes on the proof, for the record:
   `ruff check --select I --fix` pass normalises the sections; the pre-fix file
   failed only on PLC0415).
 - Later PR rows carry the same long-noqa shape in files PR 1 does not export:
-  `unsupported.py` (×3), `selective.py` (×2), `energy.py`,
-  `media_diagnostics.py`, `repairs.py`, `value_links.py`. Out of scope here;
+  `unsupported.py` (×3), `selective.py` (×2), `repairs.py`,
+  `value_links.py` (`energy.py` and `media_diagnostics.py` pass core's ruff
+  once formatted, so they need nothing). Out of scope here;
   those exports will need the same treatment.
 
 Commit `de6ae94`.
