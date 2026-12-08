@@ -1,0 +1,126 @@
+diff --git a/.github/workflows/core-checks.yml b/.github/workflows/core-checks.yml
+--- a/.github/workflows/core-checks.yml
++++ b/.github/workflows/core-checks.yml
+@@ -1,12 +1,42 @@
+-# Real core validators on demand (R7 §7.3, last paragraph): hassfest skips
++# Real core validators on demand (R7 §7.3, WP-P.21): hassfest skips
+ # quality_scale.yaml for custom integrations, so the only way to run core's
+-# rule validators and the pylint plugin against this integration is to put
+-# it inside a core checkout. Manual only - core moves weekly and the job is
+-# advisory (continue-on-error): run it before a core submission, not per push.
++# rule validators, the pylint plugin and core's pytest against this
++# integration is to export it into a core checkout. scripts/export_core.py
++# writes exactly one core PR's subset (docs/core/export-map.yaml), the core
++# manifest, the reduced strings.json and that PR's quality_scale.yaml;
++# scripts/core_test.sh builds the venv and runs each check. Manual only - core
++# moves weekly and the job is advisory (continue-on-error): run it before a
++# core submission, not per push.
++#
++# Defaults are reproducible: core at the released tag this repository pins
++# (pyproject.toml's pytest-homeassistant==X pins Home Assistant X, and the
++# venv installs pytest-homeassistant at the checkout's version, which exists
++# on the package index only for released tags), and the strict export of the
++# PR (it fails while PR 1's row imports later rows: that list is the refactor
++# checklist). with_closure exports those later modules too, as a diagnostic.
++# any_ha allows a core_ref other than the pinned release; it must still be a
++# released tag, because a dev ref has no matching pytest-homeassistant.
+ name: Core checks (manual)
+
+ on:
+   workflow_dispatch:
++    inputs:
++      pr:
++        description: Core PR number of docs/core/export-map.yaml to export (cumulative)
++        required: true
++        default: "1"
++      with_closure:
++        description: Diagnostic - also export modules of later PRs that the row files import
++        type: boolean
++        default: false
++      core_ref:
++        description: home-assistant/core released tag to check against (default - this repository's pin)
++        required: true
++        default: "2026.11.0"
++      any_ha:
++        description: Allow a core_ref other than this repository's pinned Home Assistant (still a released tag)
++        type: boolean
++        default: false
+
+ permissions:
+   contents: read
+@@ -19,41 +49,50 @@
+   core-checks:
+     runs-on: ubuntu-latest
+     continue-on-error: true
++    env:
++      ANY_HA: ${{ inputs.any_ha && '--any-ha' || '' }}
+     steps:
+       - uses: actions/checkout@v7
+         with:
+           path: integration
+-      - name: Check out Home Assistant core (dev)
++      - name: Check out Home Assistant core
+         uses: actions/checkout@v7
+         with:
+           repository: home-assistant/core
+-          ref: dev
++          ref: ${{ inputs.core_ref }}
+           path: core
+       - uses: astral-sh/setup-uv@v7
+         with:
+           python-version: ${{ env.PYTHON_VERSION }}
+-      - name: Core test environment
++      - name: Export the core PR subset
++        env:
++          PR: ${{ inputs.pr }}
++          WITH_CLOSURE: ${{ inputs.with_closure }}
++        run: |
++          closure=()
++          if [[ "$WITH_CLOSURE" == "true" ]]; then closure=(--with-closure); fi
++          # The exporter needs PyYAML only, not the integration's venv.
++          uv run --no-project --with pyyaml python integration/scripts/export_core.py \
++            --pr "$PR" --dest core "${closure[@]}"
++      - name: Core venv (pytest-homeassistant at core's version, core's tool pins)
++        run: bash integration/scripts/core_test.sh --core core --online $ANY_HA venv
++      - name: hassfest (real rule validators)
++        if: ${{ !cancelled() }}
++        run: bash integration/scripts/core_test.sh --core core $ANY_HA hassfest
++      - name: Import every exported module as homeassistant.components.*
++        if: ${{ !cancelled() }}
++        run: bash integration/scripts/core_test.sh --core core $ANY_HA import
++      - name: pylint with the core plugin
++        if: ${{ !cancelled() }}
++        run: bash integration/scripts/core_test.sh --core core $ANY_HA pylint
++      - name: Core pytest (tests/components/loxone_miniserver)
++        # Exit 4: the PR exports no core-layout tests yet (P.22 ports them).
++        if: ${{ !cancelled() }}
++        run: bash integration/scripts/core_test.sh --core core $ANY_HA pytest
++      - name: Generated files a core PR carries (CODEOWNERS, config_flows.py, mypy.ini)
++        if: ${{ !cancelled() }}
+         working-directory: core
+         run: |
+-          uv venv
+-          uv pip install -r requirements_test.txt
+-      - name: Copy the integration into core
+-        run: |
+-          cp -r integration/custom_components/${INTEGRATION} core/homeassistant/components/${INTEGRATION}
+-          # custom-integration keys a core PR must drop anyway; hassfest should still
+-          # be run against a tree a human will actually submit.
+-          echo "copied; expect hassfest findings for version/requirements until the core PR"
+-      - name: hassfest (real rule validators)
+-        working-directory: core
+-        run: |
+-          .venv/bin/python -m script.hassfest \
+-            --integration-path homeassistant/components/${INTEGRATION}
+-      - name: pylint with the core plugin
+-        working-directory: core
+-        # The plugin lives in core (packages/pylint-home-assistant); its import
+-        # name is as of 2026-10 - adjust if core renames it.
+-        run: |
+-          .venv/bin/python -m pip install ./packages/pylint-home-assistant
+-          .venv/bin/python -m pylint homeassistant/components/${INTEGRATION} \
+-            --load-plugins=pylint_home_assistant \
+-            --disable=import-error
++          PYTHONPATH=packages/hassfest .venv-loxone/bin/python -m script.hassfest \
++            --action generate -p codeowners,config_flow,dhcp,mypy_config
++          git diff -- CODEOWNERS homeassistant/generated mypy.ini .strict-typing

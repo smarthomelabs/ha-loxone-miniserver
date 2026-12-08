@@ -40,6 +40,7 @@ re-cut patch must also re-measure the verification its header claims).
 | `I.2-agents-md.patch` | same | `I.2-ci-matrix` | `6661258cd7215e4f279b4d46fdb21c9807fa3fc5331b80f5fede8caaafba3013` |
 | `I.3-ci-beta-newer-than-latest.patch` | the I.2-applied tree (`ci.yaml` = `main@19cbb4d` + `I.2-imports` + `I.2-uv-lock-switch` + `I.2-ci-matrix`, each applied with `git apply` and no other edit) | `I.2-ci-matrix` | `2fb6fd35d49a160c8ccff590e04e7e5067e8acbae917520cf1b8f3adac58239a` |
 | `B.9-aioloxone-automatic-modes-read-auto.patch` | **library** `aioloxone` `main@4c2478b` (apply in `~/github/aioloxone`, not here) | - (independent) | `47390ab9453b38fca6f7d31ba657d3d01311aec1db58a791d926466289659455` |
+| `P.21-core-checks.patch` | `main@a224590` (`.github/workflows/core-checks.yml` only) | - (independent; needs `scripts/export_core.py` and `scripts/core_test.sh` from WP-P.21) | `8722fcc5b35d7aaeb873257a47b5c065344753c41bcfa9af4c59d7e5d392d569` |
 
 The four `I.2-*` shas are the ones `docs/rework/reports/WP-I.2.md` §0.1
 records for the final-release re-cut; `I.3-ci-beta-newer-than-latest.patch`

@@ -10,6 +10,49 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- Core export tooling for the Home Assistant core submission (WP-P.21, core
+  plan §2.1, §2.4, §2.7, §3), no change to the shipped integration:
+  `scripts/export_core.py --pr <n> --dest <core checkout>` writes one core
+  pull request's file subset from `docs/core/export-map.yaml`, the core
+  manifest variant, a `strings.json` reduced to the keys those files use
+  (every `translation_key` checked), a reduced `icons.json` and that PR's
+  `quality_scale.yaml`, and fails on any custom-only import or on a module
+  of a later PR (`--with-closure` adds those and lists them);
+  `scripts/sync_from_core.py` pulls merged files back from core and refuses
+  to overwrite a local edit; `scripts/core_test.sh` builds the core venv and
+  runs hassfest, an import check, the pylint plugin and core's pytest in the
+  checkout. The rewired `core-checks.yml` is an owner patch
+  (`docs/provenance/proposed-patches/P.21-core-checks.patch`). Fix round
+  WP-P.21b: a quality-scale rule is written `done` only when the code and
+  tests it names are in the export, and an action exemption only while no
+  action is exported; the map schedules Silver at PR 20, Gold at PR 25 and
+  Platinum with strict typing at PR 29 (the exporter adds the domain to
+  core's `.strict-typing`); the strings check resolves every translation key
+  the exported code uses (helper call sites, `Literal` aliases, local
+  variables, declared computed key sets) and fails on any it cannot; exported
+  tests pass the custom-only import guard; `--init-base` never moves a
+  recorded base over a local edit without `--force-base`; `core_test.sh`
+  exits 2 on a manifest or option error and 3 only for a package missing
+  offline; the workflow defaults to the pinned core release and a strict
+  export. Fix round WP-P.21c: an export of a partial file set carries only
+  that pull request's registrations (`const.PLATFORMS` and `const.FEATURES`
+  cut to the modules it ships), its `runtime.py` fields and type-only imports
+  (a `# feature:` marker) and its own config-flow steps (the map schedules the
+  DHCP, reauth and reconfigure members), and `sync_from_core.py` compares
+  those files against what the exporter writes instead of byte for byte; a
+  quality-scale test claim needs a test case, not a test file; the action
+  rules follow the actions the exported Python registers and fail when
+  `services.yaml` disagrees; and a constant or a `Literal` alias binds in the
+  module that defines it or through an explicit import. Fix round WP-P.21d:
+  every Python file the export writes is formatted to core's own ruff style
+  (core's isort sections, then the formatter) while the export is built. Fix
+  round WP-P.21e: a `# feature:` marker makes its file the exporter's wherever
+  it sits in the file, `sync_from_core.py` compares every file the exporter
+  rewrites against the export instead of byte for byte and never writes one
+  back, the export uses core's real ruff settings (no invented line length),
+  and PR 1's config flow carries none of the later pull requests' steps or
+  state.
+
 - Entries that keep `legacy_compat` on now carry a standing repair card
   ("*Legacy Loxone compatibility ends when the built-in integration takes
   over*"): the `loxone.*` actions, the `loxone_event` and `loxone_nfc_auth`

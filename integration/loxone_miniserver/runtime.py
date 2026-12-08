@@ -45,9 +45,9 @@ if TYPE_CHECKING:
     from homeassistant.core import CALLBACK_TYPE, HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from .coordinator import LoxoneHealthCoordinator, MessageCenterSensorView
-    from .cover import LoxoneCover
-    from .dynamic import StructureWatch
+    from .coordinator import LoxoneHealthCoordinator, MessageCenterSensorView  # feature: coordinator
+    from .cover import LoxoneCover  # feature: cover
+    from .dynamic import StructureWatch  # feature: dynamic
     from .platform_setup import EntryPlan
 
 
@@ -110,10 +110,10 @@ class LoxoneRuntime:
     add_entities: dict[Platform, AddConfigEntryEntitiesCallback] = field(default_factory=dict)
     unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     plan: EntryPlan = field(default_factory=_no_plan)
-    health: LoxoneHealthCoordinator | None = None
-    structure_watch: StructureWatch | None = None
-    message_center_sensors: dict[str, MessageCenterSensorView] = field(default_factory=dict)
-    covers: dict[str, LoxoneCover] = field(default_factory=dict)
+    health: LoxoneHealthCoordinator | None = None  # feature: coordinator
+    structure_watch: StructureWatch | None = None  # feature: dynamic
+    message_center_sensors: dict[str, MessageCenterSensorView] = field(default_factory=dict)  # feature: coordinator
+    covers: dict[str, LoxoneCover] = field(default_factory=dict)  # feature: cover
 
 
 type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]
