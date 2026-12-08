@@ -81,6 +81,9 @@ Submodule imports that stay, and why:
   does not exist (measured — `AttributeError: module 'aioloxone' has no
   attribute 'Control'`; mypy calls it "not valid as a type"), so the
   annotation keeps `aioloxone.structure`.
+* `aioloxone.structure` `Structure`, type-only, at 11 sites where the same
+  import line takes `Control`; the root exports the same class, so this is a
+  spelling, not a second type.
 * `aioloxone.controls.*` (the typed control model), `aioloxone.protocol.tables`
   (`WeatherTableEntry`) and `aioloxone.protocol.timebase` — not root exports.
 * `aioloxone.redaction` — the root docstring names that module as the way in.
@@ -235,13 +238,14 @@ moves.
 
   ```
   $ uv run --frozen python -c "import aioloxone, importlib.metadata as m; print(m.version('aioloxone'), aioloxone.__file__)"
-  0.1.0 /…/I.6/aioloxone/src/aioloxone/__init__.py
+  0.1.0 ../aioloxone/src/aioloxone/__init__.py
   ```
 
   The lock names 0.1.0 because the library's own `pyproject.toml` still does;
   0.2.0 is not on PyPI, so that is the only state that can exist today.
 * Deliberately left to the release, and named here: the `uv.lock` refresh
-  (owner: `uv lock --upgrade-package aioloxone` once 0.2.0 is published),
+  (owner: `uv lock --upgrade-package aioloxone` once the library's own
+  `pyproject.toml` says 0.2.0 and the sibling checkout is at that tag),
   `.github/workflows/ci.yaml`'s `AIOLOXONE_REF: v0.1.0`, which can only move to
   `v0.2.0` once the tag exists, and `docs/development.md`'s sentence
   "aioloxone 0.1.0 is on PyPI". All three are owner-only or describe a state
@@ -429,10 +433,13 @@ the DHCP one, and its own comment says so.
 `custom/overlay/compat/takeover/flow.py` and `shims.py` now take
 `AuthFailureLedger` and `MiniserverClient` from the `aioloxone` root, and the
 generated tree was rebuilt (`scripts/build_custom.py`, then `--check`: current).
-Both names are in the 0.2.0 root's `__all__`. §2's "submodule imports that stay"
-list needed no addition after this: the only root-exported names still imported
-from a submodule are `DialTarget` and `HttpApi` in `config_flow.py`, the line
-item 4 defends.
+Both names are in the 0.2.0 root's `__all__`. After this the only runtime
+submodule import of the client side is `DialTarget`/`HttpApi` in
+`config_flow.py` (neither is a root export), the line item 4 defends.
+`Structure`, a root export, still comes from `aioloxone.structure` at 11
+`TYPE_CHECKING` sites, on the line that also takes `Control` (which the root
+does not export); it is the same class (`aioloxone.Structure is
+aioloxone.structure.Structure`), so there is still one `Structure` type.
 
 ### Item 5 — Minor 5, the "same table" claim
 

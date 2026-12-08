@@ -751,8 +751,9 @@ class LegacyEventBridge:
         try:
             command = Command(uuid=control.uuid_action, action=validate_command_path(value))
         except (HomeAssistantError, LoxoneArgumentError) as err:
-            # §2: the value is "validated exactly as §1's raw-command actions are" — this is
-            # B.28's translated ServiceValidationError, refused before the wire (review M1).
+            # §2: the value is "validated exactly as §1's raw-command actions are" — the
+            # library's validate_command_path refuses it before the wire (LoxoneArgumentError,
+            # its fixed reason; the value is never in the message) (review M1, aioloxone 0.2.0).
             # A fired event has no caller to raise to, so it lands as the refusal warning.
             _LOGGER.info("A %s command for uuid %s was refused: %s", event.event_type, uuid, str(err))
             return

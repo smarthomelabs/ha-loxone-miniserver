@@ -131,10 +131,10 @@ def _translate_service_error(  # noqa: PLR0911 - one branch per contract error c
     """Map one library error to its translated Home Assistant error, most specific class first.
 
     The rows are :func:`.commands.translate_error`'s (``foundation.md`` §5,
-    contract §Errors), and three keys differ because no entity stands behind a
+    contract §Errors), and three rows differ because no entity stands behind a
     raw command. There is no decoded lock that could name the holder, so
-    ``jLocked`` maps to the generic ``control_locked`` and a pre-send refusal
-    of a read-only control to ``control_read_only``. There is no typed builder
+    ``jLocked`` maps to the generic ``control_locked`` (a pre-send refusal of a
+    read-only control is ``control_read_only`` in both tables). There is no typed builder
     choosing the argument either, so a ``LoxoneArgumentError`` — a command path
     the library refused **before** the wire — means the caller picked a bad
     *value*: B.28's ``command_value_invalid`` (P.8 review M4), where the entity
