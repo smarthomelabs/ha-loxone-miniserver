@@ -200,16 +200,20 @@ prs:
     files: []
     tests:
       - test_dhcp.py
-    quality_scale:
-      discovery: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
-      discovery-update-info: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+    # Not claimed yet (P.22a2 recheck N1): test_dhcp.py only shows the
+    # discovery card, and test_config_flow.py holds the user flow only, so the
+    # host update, the not_loxone_miniserver abort and the confirm submit go
+    # unreached. Claim discovery and discovery-update-info when the PR 2
+    # package ports tests/config_flow/test_dhcp.py.
+    quality_scale: {}
   3:
     title: Reauthentication and reconfigure
     files: []
     tests: []
-    quality_scale:
-      reauthentication-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
-      reconfiguration-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+    # Not claimed yet (same reason as PR 2): test_config_flow.py holds the
+    # user flow only. Claim reauthentication-flow and reconfiguration-flow
+    # when the PR 3 package ports the reauth and reconfigure tests.
+    quality_scale: {}
   4:
     title: binary_sensor and window contacts
     files: [binary_sensor.py, window_contacts.py]
