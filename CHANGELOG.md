@@ -92,6 +92,15 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   stores a fresh token and reloads; if another entry already claims the new
   serial the fix aborts without logging in (owner decision D-2, audit M1).
 
+- The user config-flow suite now ships with the core PR 1 export (WP-P.22a,
+  core plan §2.2): `tests_core/loxone_miniserver/test_config_flow.py` is
+  `tests/config_flow/test_user.py` ported to the in-memory `FakeClient` at the
+  flow's own seams instead of the wire fake; `tests_core/conftest.py` (local
+  only, never exported) aliases the `homeassistant` spellings onto the custom
+  build's running modules so the one file runs in both trees, and the
+  issued-token assertions become login-attempt counts (the library fake
+  issues no token).
+
 ### Changed
 
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
