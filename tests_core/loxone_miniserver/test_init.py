@@ -8,7 +8,11 @@ stop, and the entry-version guards. The Miniserver is the library's in-memory
 never a socket. The fake issues no token and runs no login commands, so the
 source suite's token-persistence, kill-token and 401-ledger tests stay in the
 custom suite (WP-P.22c report lists each and why); nothing ported here reads
-integration internals.
+integration internals. Two source assertions have no counterpart in this
+file: the reauth flow a failed auth setup starts (PR 1's export cuts
+``async_step_reauth`` out of ``config_flow.py``, so it is asserted in
+``test_reauth.py``, listed on PR 3) and the wire fake's closed socket on
+Home Assistant's stop (the in-memory ``run()`` waits for the unload).
 """
 
 from __future__ import annotations
@@ -16,7 +20,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Callable
 from typing import Any
 
 import homeassistant.components.loxone_miniserver as integration
@@ -25,14 +28,14 @@ from aioloxone import ConnectionState, LoxoneConnectionError
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
 from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN
 from homeassistant.components.loxone_miniserver.exceptions import UnknownEntryVersionError
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_RESTORED, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
 
-from .conftest import MINISERVER_SERIAL, SessionSeam, setup_entry, synthetic_entry
+from .conftest import MINISERVER_SERIAL, SessionSeam, reauth_flows, setup_entry, synthetic_entry
 
 #: Loggers whose warnings would mean "the integration logged before raising" (R7 test-before-setup).
 #: The custom-build spelling rides along: the local alias run executes those modules.
@@ -52,21 +55,6 @@ _UUID_FAMILY = "0f1e5a17"
 
 def _ours(caplog: pytest.LogCaptureFixture, level: int) -> list[logging.LogRecord]:
     return [r for r in caplog.records if r.name.startswith(_OUR_LOGGERS) and r.levelno >= level]
-
-
-def _reauth_flows(hass: HomeAssistant, entry: MockConfigEntry) -> list[Any]:
-    return [
-        flow
-        for flow in hass.config_entries.flow.async_progress()
-        if flow["context"]["source"] == SOURCE_REAUTH and flow["context"].get("entry_id") == entry.entry_id
-    ]
-
-
-async def _wait_until(predicate: Callable[[], bool], *, within: float = 5.0) -> None:
-    """Wait for *predicate*, the way the source suite's ``wait_until`` does."""
-    async with asyncio.timeout(within):
-        while not predicate():  # noqa: ASYNC110 - the value arrives from the fake's dispatcher, not an event we own
-            await asyncio.sleep(0.01)
 
 
 def _shifted(document: dict[str, Any]) -> dict[str, Any]:
@@ -112,15 +100,21 @@ async def test_unreachable_miniserver_retries_quietly(
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert entry.error_reason_translation_key == "cannot_connect"
     assert _ours(caplog, logging.WARNING) == []
-    assert _reauth_flows(hass, entry) == []
+    assert reauth_flows(hass, entry) == []
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_wrong_password_fails_setup_and_starts_reauth(
+async def test_wrong_password_fails_setup(
     hass: HomeAssistant,
     fake_session: SessionSeam,
 ) -> None:
-    """A refused password -> ``SETUP_ERROR`` (``invalid_auth``) and a reauth flow in progress."""
+    """A refused password -> ``SETUP_ERROR`` (``invalid_auth``).
+
+    The source also asserted the reauth flow the failure starts; PR 1's
+    ``config_flow.py`` is exported without ``async_step_reauth``, so no flow
+    can exist against this export and the assertion lives in
+    ``test_reauth.py``, which ``docs/core/export-map.yaml`` lists on PR 3.
+    """
     refusing = FakeClient(serial=MINISERVER_SERIAL)
     # The wire source stored a wrong password; the in-memory fake answers the
     # login attempt with the same 401 the device sends for one.
@@ -133,7 +127,7 @@ async def test_wrong_password_fails_setup_and_starts_reauth(
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert entry.error_reason_translation_key == "invalid_auth"
-    assert len(_reauth_flows(hass, entry)) == 1
+    # (the reauth-flow assertion of the source lives in test_reauth.py)
     assert refusing.state is not ConnectionState.CONNECTED  # the failed pass left nothing open
 
 
@@ -144,13 +138,17 @@ async def test_wrong_password_fails_setup_and_starts_reauth(
         pytest.param(Fault.CLOSE_4006, "user_disabled", id="close-4006"),
     ],
 )
-async def test_fatal_auth_answers_at_setup_start_reauth(
+async def test_fatal_auth_answers_at_setup(
     hass: HomeAssistant,
     fake_session: SessionSeam,
     fault: Fault,
     key: str,
 ) -> None:
-    """A blocked or disabled user during setup -> ``SETUP_ERROR`` with its own key, and reauth."""
+    """A blocked or disabled user during setup -> ``SETUP_ERROR`` with its own key.
+
+    The reauth flow the source asserted here travels with
+    ``test_wrong_password_fails_setup`` (see its docstring).
+    """
     fatal = FakeClient(serial=MINISERVER_SERIAL)
     fatal.inject(fault)
     fake_session.add(fatal)
@@ -160,7 +158,7 @@ async def test_fatal_auth_answers_at_setup_start_reauth(
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert entry.error_reason_translation_key == key
-    assert len(_reauth_flows(hass, entry)) == 1
+    # (the reauth-flow assertion of the source lives in test_reauth.py)
 
 
 async def test_start_updates_failure_unloads_the_platforms_and_retries(
@@ -233,6 +231,12 @@ async def test_unload_closes_the_session_and_keeps_the_token(
 
     assert entry.state is ConfigEntryState.NOT_LOADED
     assert session.state is ConnectionState.CLOSED
+    orphaned = hass.states.get(_switch_entity(hass, entry))
+    # The unload really released the platform (WP-P.22c addition to the
+    # source's oracle for the config-entry-unloading rule: the entity may
+    # survive only as Home Assistant's restored orphan, never as a live one).
+    assert orphaned is not None
+    assert orphaned.attributes.get(ATTR_RESTORED)
     assert not any("killtoken" in sent.command for sent in session.sent)
     assert dict(entry.data) == data_before
     leftover = [
@@ -326,31 +330,6 @@ async def test_older_minor_version_is_migrated_and_loads(
 
 
 # ----------------------------------------------------------------- runtime and stop
-
-
-async def test_user_blocked_at_runtime_starts_reauth_without_a_reconnect_storm(
-    hass: HomeAssistant,
-    fake_session: SessionSeam,
-) -> None:
-    """Close 4003 after setup: reauth from the callback, the entry stays loaded, unavailable, no retry.
-
-    The callback starts the flow (``entry.async_start_reauth``); a setup
-    exception raised there would do nothing (``services-and-events.md`` §4).
-    The source additionally watched the dispatcher signal and the task ending;
-    the in-memory fake keeps ``run()`` alive after a fatal row until the entry
-    unloads, so the storm is read off the fake's own reconnect counter here.
-    """
-    await setup_entry(hass, synthetic_entry())
-    entry = fake_session.entries[-1]
-    runtime = entry.runtime_data
-    fake_session.fake.inject(Fault.CLOSE_4003)
-    await _wait_until(lambda: runtime.session.state is ConnectionState.AUTH_REQUIRED)
-    await hass.async_block_till_done()
-
-    assert entry.state is ConfigEntryState.LOADED
-    assert runtime.connected is False
-    assert len(_reauth_flows(hass, entry)) == 1
-    assert runtime.session.stats.reconnects == 0  # stopped on the fatal row, no second pass
 
 
 async def test_home_assistant_stop_ends_the_session(

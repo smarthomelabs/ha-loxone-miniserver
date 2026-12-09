@@ -153,6 +153,7 @@ prs:
       - __init__.py
       - conftest.py
       - test_config_flow.py
+      - test_init.py
     quality_scale:
       # Bronze
       action-setup:
@@ -186,12 +187,21 @@ prs:
       # Silver and Gold rules whose code is in this pull request
       action-exceptions: {status: done, files: [commands.py], tests: [test_switch.py]}
       config-entry-unloading: {status: done, files: [__init__.py], tests: [test_init.py]}
-      docs-installation-parameters: done
       entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
       integration-owner: done
-      log-when-unavailable: {status: done, files: [entity.py], tests: [test_init.py]}
+      # Not claimed yet (P.22c rule audit): the ported test_init.py never
+      # reads the availability log; with the loss and recovery lines lowered
+      # from info to debug all twelve of its tests still pass (perturbation
+      # P4, docs/rework/reports/WP-P.22c.md). Claim log-when-unavailable when
+      # a core-layout test asserts the two info lines on a real flip.
       parallel-updates: {status: done, files: [switch.py]}
-      devices: {status: done, files: [devices.py], tests: [test_init.py]}
+      # Not claimed yet (P.22c rule audit): no core-layout test reads the
+      # device registry yet; dropping the hub's identifiers, giving every hub
+      # the same one, or dropping its sw_version all leave test_init.py green
+      # (perturbations P5, P5b, P5c; the surviving hub_device_id inequality
+      # rides on the fake's per-serial MAC connection, not on the DeviceInfo
+      # the rule is about). Claim devices with a test that reads the hub
+      # DeviceInfo from the registry.
       entity-translations: {status: done, files: [entity.py, switch.py], tests: [test_switch.py]}
       exception-translations: {status: done, files: [exceptions.py, commands.py], tests: [test_init.py, test_switch.py]}
       icon-translations: done
@@ -209,10 +219,13 @@ prs:
   3:
     title: Reauthentication and reconfigure
     files: []
-    tests: []
-    # Not claimed yet (same reason as PR 2): test_config_flow.py holds the
-    # user flow only. Claim reauthentication-flow and reconfiguration-flow
-    # when the PR 3 package ports the reauth and reconfigure tests.
+    tests:
+      - test_reauth.py
+    # Not claimed yet (same reason as PR 2): the flow tests for the reauth
+    # and reconfigure steps arrive with that package. ``test_reauth.py`` is
+    # the one runtime test that needs the reauth step to exist (PR 1's cut
+    # ``config_flow.py`` has no ``async_step_reauth``), so it rides here
+    # (P.22c); the claim needs the flow tests, not this one.
     quality_scale: {}
   4:
     title: binary_sensor and window contacts
@@ -316,8 +329,12 @@ prs:
     files: [dynamic.py, stale.py, structure_cache.py]
     tests: []
     quality_scale:
-      dynamic-devices: {status: done, files: [dynamic.py], tests: [test_init.py]}
-      stale-devices: {status: done, files: [stale.py], tests: [test_init.py]}
+      # Not claimed yet (P.22c rule audit): test_init.py is PR 1's entry
+      # lifecycle file and reaches neither module; gutting the stale removal
+      # judgement and the structure watch leaves all twelve of its tests green
+      # (perturbation P7, docs/rework/reports/WP-P.22c.md). Claim both with
+      # this pull request's own tests (a removed control, a pushed structure
+      # change).
   25:
     title: Repairs and the miniserver_replaced flow
     tier: gold

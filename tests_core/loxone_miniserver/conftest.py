@@ -11,8 +11,9 @@ the divergences.
 
 from __future__ import annotations
 
+import asyncio
 import importlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import ModuleType
 from typing import Any
 from unittest.mock import Mock, patch
@@ -32,7 +33,7 @@ from homeassistant.components.loxone_miniserver.const import (
     CONFIG_ENTRY_VERSION,
     DOMAIN,
 )
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_USER
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -279,3 +280,19 @@ async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> bool:
     loaded = await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return bool(loaded)
+
+
+def reauth_flows(hass: HomeAssistant, entry: MockConfigEntry) -> list[Any]:
+    """Return the in-progress reauth flows for *entry*."""
+    return [
+        flow
+        for flow in hass.config_entries.flow.async_progress()
+        if flow["context"]["source"] == SOURCE_REAUTH and flow["context"].get("entry_id") == entry.entry_id
+    ]
+
+
+async def wait_until(predicate: Callable[[], bool], *, within: float = 5.0) -> None:
+    """Wait for *predicate*, the way the source suite's ``wait_until`` does."""
+    async with asyncio.timeout(within):
+        while not predicate():  # noqa: ASYNC110 - the value arrives from the fake's dispatcher, not an event we own
+            await asyncio.sleep(0.01)
