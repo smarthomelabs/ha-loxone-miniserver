@@ -153,6 +153,7 @@ prs:
       - __init__.py
       - conftest.py
       - test_config_flow.py
+      - test_switch.py
     quality_scale:
       # Bronze
       action-setup:
