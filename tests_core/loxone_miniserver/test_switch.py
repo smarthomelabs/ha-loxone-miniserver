@@ -29,8 +29,15 @@ from typing import TYPE_CHECKING, Any, Final
 import pytest
 from aioloxone.testing import Fault
 from homeassistant.components.loxone_miniserver.const import DOMAIN
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import (
+    EVENT_STATE_CHANGED,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    Platform,
+)
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
@@ -202,6 +209,37 @@ async def test_a_rejected_command_raises_command_failed(
 
     assert type(raised.value) is HomeAssistantError
     assert raised.value.translation_key == "command_failed"
+
+
+async def test_a_switch_goes_unavailable_and_back(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """``Fault.DROP_TCP`` writes ``unavailable``; the reconnect brings the reported state back.
+
+    Ported from ``tests/registry/test_entity.py`` (P.22b review major 1), same
+    fault and recovery on the plain ``Switch`` row this pull request ships. The
+    in-memory fake ends the pass and comes back in one tick (§4.2, no back-off
+    to wait out), so the ``unavailable`` write is read off the event bus: it is
+    written and undone inside the tick the drop is handled in.
+    """
+    loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
+    assert (await _push(hass, loaded.client, HALL, HALL_ACTIVE, 1.0)).state == STATE_ON
+
+    entity_id = _entity_id(hass, HALL)
+    written: list[str] = []
+
+    @callback
+    def record(event: Event[Any]) -> None:
+        if event.data["entity_id"] == entity_id:
+            written.append("-" if event.data["new_state"] is None else event.data["new_state"].state)
+
+    hass.bus.async_listen(EVENT_STATE_CHANGED, record)
+    loaded.client.inject(Fault.DROP_TCP)  # the open pass dies; the fake comes back at once (§4.2)
+    await hass.async_block_till_done()
+
+    assert written == [STATE_UNAVAILABLE, STATE_ON]  # the loss and the return, both written
+    assert _state(hass, HALL).state == STATE_ON  # the reported value survived the pass
 
 
 async def test_every_switch_entity(
