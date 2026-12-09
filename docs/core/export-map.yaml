@@ -149,7 +149,10 @@ prs:
       - exceptions.py
       - serial.py
       - switch.py
-    tests: []
+    tests:
+      - __init__.py
+      - conftest.py
+      - test_config_flow.py
     quality_scale:
       # Bronze
       action-setup:
