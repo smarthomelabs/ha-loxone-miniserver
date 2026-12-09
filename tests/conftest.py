@@ -335,7 +335,7 @@ def loxone_fake_config(loxone_fake_config_factory: FakeConfigFactory) -> FakeMin
 @pytest.fixture
 async def loxone_harness(
     hass: HomeAssistant,
-    client_session: aiohttp.ClientSession,
+    miniserver_client_session: aiohttp.ClientSession,
     loxone_fake_config: FakeMiniserverConfig,
 ) -> AsyncIterator[MiniserverHarness]:
     """The kit's harness bound to ``tests/fixtures/LoxAPP3.json`` (library ``testing.md`` §8.4).
@@ -346,14 +346,14 @@ async def loxone_harness(
     aiohttp session (``entry.runtime_data.session``), which is the client under
     test. ``harness.session`` is the kit's own client; it stays unconnected.
     """
-    async with run_harness(client_session=client_session, config=loxone_fake_config) as harness:
+    async with run_harness(client_session=miniserver_client_session, config=loxone_fake_config) as harness:
         yield harness
 
 
 @pytest.fixture
 async def loxone_harness_factory(
     hass: HomeAssistant,
-    client_session: aiohttp.ClientSession,
+    miniserver_client_session: aiohttp.ClientSession,
 ) -> AsyncIterator[HarnessFactory]:
     """More harnesses for one test - a second Miniserver, or a device with other knobs.
 
@@ -364,7 +364,9 @@ async def loxone_harness_factory(
     async with AsyncExitStack() as harnesses:
 
         async def create(config: FakeMiniserverConfig) -> MiniserverHarness:
-            return await harnesses.enter_async_context(run_harness(client_session=client_session, config=config))
+            return await harnesses.enter_async_context(
+                run_harness(client_session=miniserver_client_session, config=config)
+            )
 
         yield create
 
