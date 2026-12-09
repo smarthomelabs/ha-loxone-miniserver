@@ -100,3 +100,129 @@ alias, not a stub.
 - The `pyproject.toml` edit needed `ALLOW_PROTECTED_EDIT=1`; every other file
   is normally writable.
 - No live checks: nothing here asserts hardware semantics.
+
+---
+
+# WP P.22a2 (fix round 1 of P.22a)
+
+Branch `wp/P.22a-core-tests-flow` in `wt/P.22a2/ha-loxone-miniserver`, on top
+of `eff1988`. Review answered: `P.0/reports/P.22a-review.md` (FIX FIRST).
+Fix commit: `dddb534` (`tests: fix the P.22a review findings in the
+core-layout suite`); this section rides as a docs commit on top.
+`pyproject.toml` and every other protected path were not touched.
+
+## Blocker 1 — the DHCP test is no longer in PR 1's file
+
+`test_a_pending_discovery_does_not_end_a_manual_add` moved, verbatim apart
+from the lazy `flow_module()` patch seam, into
+`tests_core/loxone_miniserver/test_dhcp.py`, listed on the PR 2 row of
+`docs/core/export-map.yaml` (`tests: [test_dhcp.py]`) — the row whose
+`members_from` schedules `async_step_dhcp` and `async_step_discovery_confirm`.
+The export map supports per-row `tests`, so no marking hack was needed.
+
+Proofs (stub core trees as the reviewer built: `homeassistant/components` +
+`script/hassfest` dirs, exported component appended to
+`homeassistant.components.__path__` via a `-p` plugin, run from the tree's
+cwd so the pytest-homeassistant plugin loads no `custom_components`):
+
+- `uv run --frozen python scripts/export_core.py --pr 1 --dest /tmp/p22a2-exp`
+  → exported `tests/components/loxone_miniserver/{__init__,conftest,test_config_flow}.py`;
+  run: **19 passed**, `config_flow.__file__` = the exported file,
+  `custom_components` not in `sys.modules`.
+- same for `--pr 2 --dest /tmp/p22a2-exp2` → **20 passed** (the moved DHCP
+  test green against the export that carries the step).
+
+## Major 1 — the token assertion is back and non-vacuous
+
+`test_user_step_creates_the_entry_after_a_login` answers `FakeClient.token`
+with `TokenData(token=SYNTHETIC_TOKEN, valid_until=1, hash_alg="SHA256")`
+(`PropertyMock` on the class, so the fresh per-attempt client sees it) and
+asserts `entry.data[CONF_TOKEN] == SYNTHETIC_TOKEN` plus the token-key
+subset check. Perturbation (copy in `/tmp/p22a2-perturb`,
+`mapping = token.to_mapping() if token is not None else {}` →
+`mapping = {}` in the running `_core/config_flow.py`):
+
+```
+FAILED tests_core/loxone_miniserver/test_config_flow.py::test_user_step_creates_the_entry_after_a_login - KeyError: 'token'
+1 failed, 19 passed
+```
+
+The changelog and this report's earlier token sentence are corrected
+(minor 7's second half).
+
+## Major 2 — the two coverage rules are `todo` again
+
+`docs/core/export-map.yaml` PR 1 no longer claims `config-flow` /
+`config-flow-test-coverage` (comment says why: the cut leaves the
+options-flow and subentry hooks and `_without_token` unreached → 94 %);
+`tests/test_export_core.py::test_real_pr1_claims_only_what_it_can_back`
+asserts `todo` again and its docstring states the measured reason instead
+of pointing at the exporter. The real `--pr 1` export now writes both rules
+as `todo` (seen in the export output). I left `test-before-configure`,
+`test-before-setup` and `unique-config-entry` as the review left them: the
+review only challenged the two coverage rules, and those claims name tests
+that are in the export. Getting to `done` needs the reviewer's own recipe
+(hook tests + an exporter cut of `_without_token` with the reauth row),
+which is exporter follow-up, not this WP's code.
+
+## Minors
+
+1. **Fixed, not just documented.** Root cause (probed in-process): while the
+   `tests/` suites run, the integration is (re)imported, which rebinds the
+   package attribute `homeassistant.components.loxone_miniserver.config_flow`
+   to the takeover wrapper; only that attribute drifted — the `sys.modules`
+   alias entry stays `_core.config_flow`. The exported conftest now exposes
+   `flow_module()`, which resolves via `importlib.import_module` (i.e. the
+   `sys.modules` key) **when called**; the fixtures and the four patching
+   tests use it. `pytest tests/config_flow tests_core` and the reverse order
+   both give **82 passed** (was 17 errors / 82 passed).
+2. Dead second probe answer removed: the seam now returns one identity
+   `ApiKeyInfo` and the comment moved to the `miniserver.serial = stored`
+   line, matching what the flow does (one probe, before the login).
+3. Disclosed: in-code comment on the `cannot_connect` breaker (fault now
+   fires inside `connect()`, after the serial claim, same error key) and a
+   sentence in the file docstring area; also this report.
+4. The no-serial seam raises with the library's literal
+   `reason="probe-reply-unparsable"` (module constant, comment cites
+   transport §2.7), not `config_flow.PROBE_UNPARSABLE`.
+5. **Out of scope, agreed note**: the UDP-import scan and the log filter
+   still cover only the `_core/` tree locally (the source suite covers the
+   takeover wrapper and overlay files, and in core those files are the whole
+   package). Narrowing only exists in the local alias run; porting that
+   scope would mean the exported test reading custom-build-only paths, which
+   core cannot run.
+6. `check_firmware_floor` is not imported any more. The seam repeats its
+   refusal with the public `aioloxone.structure.meets_minimum_firmware` (in
+   that module's `__all__`, the same module the flow itself imports from)
+   and the literal reason `"firmware-below-floor"`; the `firmware_unsupported`
+   parametrization still passes.
+7. The changelog entry leads with "no user-visible change", tells what
+   travels to core, and states the token sentence truthfully.
+
+## Gates (all `uv run --frozen`, all run in this session)
+
+- `pytest -q -p no:cacheprovider tests_core` → **20 passed**
+- `pytest -q -p no:cacheprovider tests/config_flow` → **62 passed**
+- `pytest -q -p no:cacheprovider tests/test_export_core.py` → **111 passed**
+  (added to the brief's list: the file this round changed)
+- `pytest` (full, regenerates `coverage.json`) → **2431 passed, 7 skipped**
+- `python scripts/check_coverage.py` → **Coverage gate passed for 71 modules**
+- `mypy` → **Success: no issues found in 229 source files**
+- `ruff check` → **All checks passed!**; `ruff format --check` → **299 files
+  already formatted**
+- `python scripts/build_custom.py --check` → **current**
+- `python scripts/export_core.py --pr 1` → exit 0, "20 component files,
+  3 test files", `config-flow`/`config-flow-test-coverage` among the
+  rules written `todo`; submission NOT READY (expected, P.22b+ tests pending)
+- Combined-order runs: both directions **82 passed** (minor 1 proof)
+- prek hooks ran on the fix commit and passed (fast pytest subset, mypy,
+  ruff, gitleaks, protected files, trailer check). `prek run --all-files`
+  was not run separately: it is not in this brief's gate list and every
+  hook it would run here ran on the commit.
+
+## Left out
+
+- Minor 5 (stated above), the exporter follow-up from M2's alternative
+  (cutting `_without_token`), and the owner-suggested export-and-run CI check
+  from the review's summary (needs the protected `ci.yaml`; an owner patch
+  candidate with the P.26+ rounds).
