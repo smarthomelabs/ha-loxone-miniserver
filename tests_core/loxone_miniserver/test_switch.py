@@ -23,11 +23,13 @@ row this pull request ships.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, Final
+from unittest.mock import patch
 
 import pytest
-from aioloxone.testing import Fault
+from aioloxone.testing import FakeClient, Fault
 from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -43,7 +45,6 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
 
 if TYPE_CHECKING:
-    from aioloxone.testing import FakeClient
     from homeassistant.core import State
     from syrupy.assertion import SnapshotAssertion
 
@@ -240,6 +241,53 @@ async def test_a_switch_goes_unavailable_and_back(
 
     assert written == [STATE_UNAVAILABLE, STATE_ON]  # the loss and the return, both written
     assert _state(hass, HALL).state == STATE_ON  # the reported value survived the pass
+
+
+async def test_removal_releases_the_value_subscription(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """The removal half of ``entity-event-setup``: the streams leave with the entity.
+
+    Core silently drops a write from a removed entity and unload closes the
+    fake (whose push after ``close`` delivers nothing, ``client.py`` §5.2), so
+    neither the state machine nor a late push can show a leaked stream — the
+    streams the entities hold on the fake's public ``subscribe`` are counted
+    instead: removing "Hall Light" must release its one stream, Porch's two
+    stay open (``entity.py`` §3; P.22b review minor 2).
+    """
+    real = FakeClient.subscribe
+    open_streams: dict[int, str] = {}
+    released: list[str] = []
+    counter = itertools.count()
+
+    def counting_subscribe(self: FakeClient, uuid: str, cb: Any) -> Any:
+        unsub = real(self, uuid, cb)
+        token = next(counter)
+        open_streams[token] = uuid
+
+        def release() -> None:
+            released.append(open_streams.pop(token))
+            unsub()
+
+        return release
+
+    with patch.object(FakeClient, "subscribe", counting_subscribe):
+        loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={}, platforms=[Platform.SWITCH])
+        entity_id = _entity_id(hass, HALL)
+        assert (await _push(hass, loaded.client, HALL, HALL_ACTIVE, 1.0)).state == STATE_ON
+        assert sorted(open_streams.values()) == [HALL_ACTIVE, PORCH_ACTIVE, PORCH_LOCK]
+
+        er.async_get(hass).async_remove(entity_id)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id) is None
+        assert released == [HALL_ACTIVE]  # with the unsubscribe skipped, Hall's stream stays open
+
+        loaded.client.push(HALL_ACTIVE, 0.0)  # a push on the dead stream finds no listener, raises nothing
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id) is None
+
+    assert set(open_streams.values()) == {PORCH_ACTIVE, PORCH_LOCK}  # nothing else was touched
 
 
 async def test_every_switch_entity(
