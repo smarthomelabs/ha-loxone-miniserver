@@ -26,8 +26,10 @@ What the protocol is, measured, not read: `dir(MiniserverSession)`
 `subscribe_connection`, `subscribe_events`, `subscribe_structure_changed`,
 `sys_info`, `target`, `token_rights`. `MiniserverClient`
 (`aioloxone.transport.session`) and `aioloxone.testing.FakeClient` are
-supersets; the three members only the client has are `probe`, `run()` and
-`token`.
+supersets; the six members only the client has (measured as
+`dir(MiniserverClient) - dir(MiniserverSession)`) are `client_uuid`,
+`kill_token`, `probe`, `run()`, `token` and `wait_ended`. The integration uses
+four of them today: `probe`, `run()`, `token` and `kill_token`.
 
 Retyped (`83991f8`):
 
@@ -128,9 +130,10 @@ mirrors carry the same code under `_core/` with a small line offset):
 | `.run()` | `integration/loxone_miniserver/entry.py:190` | `_async_run_session(session: MiniserverClient)` awaits `session.run()`; the protocol has no `run` (connect + `start_updates` are separate calls on it) |
 | `.token` | `integration/loxone_miniserver/replaced.py:196` | the token-replacement flow reads `session.token` |
 | `.token` | `integration/loxone_miniserver/config_flow.py:417` | same, in the flow |
+| `.kill_token` | `integration/loxone_miniserver/__init__.py:252` | the entry-removal path revokes the token |
 
 Annotations that hold the client because they construct or store it:
-`entry.py:120/142` (`_build_session`), `config_flow.py:393/407`,
+`entry.py:120/142` (`_build_session`), `__init__.py:248`, `config_flow.py:393/407`,
 `replaced.py:170/187`, `runtime.py:105` (the field, §2).
 
 Not session members, listed so P.22 does not chase them: `validated.token`

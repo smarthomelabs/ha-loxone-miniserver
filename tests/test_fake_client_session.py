@@ -3,8 +3,9 @@
 Every other test in this repository runs the integration against the *wire*
 fake: ``run_harness`` binds a real ``MiniserverClient`` to a local HTTP +
 websocket server. ``FakeClient`` implements the same surface in memory — the
-protocol ``MiniserverSession`` plus the client-only members ``probe``, ``run``
-and ``token`` — so a test can patch ``_build_session`` and exercise the real
+protocol ``MiniserverSession`` plus the six client-only members
+(``client_uuid``, ``kill_token``, ``probe``, ``run``, ``token``,
+``wait_ended``) — so a test can patch ``_build_session`` and exercise the real
 Home Assistant setup path (identity check, platform forward, per-UUID
 subscriptions, the connection signal) without a socket.
 
