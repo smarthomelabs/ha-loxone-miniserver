@@ -7,7 +7,11 @@ for real; here the same spellings must resolve to the modules that actually
 run — the custom build's ``_core`` code — before any test module imports them.
 ``sys.modules`` and the parent-package attributes are pointed at the
 ``custom_components`` objects so a patch through the ``homeassistant`` spelling
-hits the code under test (the I.7 lesson: patch bindings where used).
+hits the code under test (the I.7 lesson: patch bindings where used). The
+ported files resolve the flow module with ``importlib`` when they patch it:
+Home Assistant's loader rebinds the package attribute to the takeover
+wrapper while the ``tests/`` suites run, so an import-time binding in this
+tree was order-dependent in a combined process (P.22a review minor 1).
 """
 
 from __future__ import annotations

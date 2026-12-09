@@ -2,10 +2,12 @@
 
 Same outcomes as ``tests/config_flow/test_user.py``: the success path, every
 error key on the form, the aborts, the conditional ``verify_ssl`` field and
-the DHCP race. The Miniserver is the in-memory ``FakeClient`` behind the
-flow's own seams (see ``.conftest``); the two issued-token assertions of the
-source suite become login-attempt counts, because the library fake issues no
-token.
+the TLS dial. The Miniserver is the in-memory ``FakeClient`` behind the
+flow's own seams (see ``.conftest``); it issues no token, so the success
+path answers its token with a synthetic ``TokenData`` and the two
+issued-token guards of the source suite become login-attempt counts. The
+DHCP race moved to ``test_dhcp.py`` with the pull request that adds the
+DHCP step (P.22a review blocker 1).
 """
 
 from __future__ import annotations
@@ -16,30 +18,27 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 import probatio
 import pytest
-from aioloxone import ApiKeyInfo, LoxoneConnectionError
+from aioloxone import ApiKeyInfo, LoxoneConnectionError, TokenData
 from aioloxone.testing import FakeClient, Fault
 from aioloxone.testing.device import FAKE_DEVICE_NAME, FAKE_FIRMWARE_VERSION, FAKE_PASSWORD, FAKE_USER
-from aioloxone.transport.http import check_firmware_floor
-from homeassistant.components.loxone_miniserver import config_flow
 from homeassistant.components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PASSWORD,
     CONF_PORT,
     CONF_SSL,
+    CONF_TOKEN,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from homeassistant.config_entries import SOURCE_DHCP
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
 
 from .conftest import (
@@ -47,6 +46,7 @@ from .conftest import (
     FakeDevice,
     _probe_answer,
     address,
+    flow_module,
     marker,
     start_user,
     submit,
@@ -55,6 +55,16 @@ from .conftest import (
 
 pytestmark = pytest.mark.usefixtures("mock_setup_entry")
 
+#: The token the success path answers with (rule 2: invented; the library's
+#: fake issues none, so the flow reads exactly this back into the entry).
+SYNTHETIC_TOKEN = "synthetic-token"  # noqa: S105 - an invented value, not a secret
+
+#: The library's refusal reason for an unreadable probe answer (aioloxone
+#: transport §2.7). The literal on purpose: the flow maps its own constant,
+#: and a drift between the two must fail here, not abort real devices wrongly
+#: (P.22a review minor 4).
+PROBE_UNPARSABLE_REASON = "probe-reply-unparsable"
+
 
 async def test_user_step_creates_the_entry_after_a_login(hass: HomeAssistant, miniserver: FakeDevice) -> None:
     """Success: the entry carries the connection and the credentials the login verified."""
@@ -62,7 +72,11 @@ async def test_user_step_creates_the_entry_after_a_login(hass: HomeAssistant, mi
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    result = await submit(hass, result["flow_id"], user_input(miniserver))
+    # The library fake issues no token, so the token the login earned is
+    # answered here (the source suite asserted the wire fake's real one).
+    issued = TokenData(token=SYNTHETIC_TOKEN, valid_until=1, hash_alg="SHA256")
+    with patch.object(FakeClient, "token", new_callable=PropertyMock, return_value=issued):
+        result = await submit(hass, result["flow_id"], user_input(miniserver))
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
@@ -76,8 +90,7 @@ async def test_user_step_creates_the_entry_after_a_login(hass: HomeAssistant, mi
         CONF_USERNAME: FAKE_USER,
         CONF_PASSWORD: FAKE_PASSWORD,
     }
-    # ``FakeClient`` issues no token, so the entry carries no token key; the
-    # wire-fake suite (tests/) keeps the token-presence assertion.
+    assert entry.data[CONF_TOKEN] == SYNTHETIC_TOKEN  # setup must not log in a second time
     assert set(entry.data) - {CONF_HOST, CONF_PORT, CONF_SSL, CONF_USERNAME, CONF_PASSWORD} <= TOKEN_DATA_KEYS
 
 
@@ -118,6 +131,10 @@ def _nothing(device: FakeDevice) -> AbstractContextManager[Any]:
         pytest.param(Breaker("invalid_auth", {CONF_PASSWORD: "wrong"}, _nothing), id="invalid_auth"),
         pytest.param(Breaker("user_blocked", {}, _inject(Fault.CLOSE_4003)), id="user_blocked"),
         pytest.param(Breaker("user_disabled", {}, _inject(Fault.CLOSE_4006)), id="user_disabled"),
+        # In the source the HTTP 500 was answered by the flow's identity probe
+        # before any login; the fake here always answers the probe, so this
+        # fault is answered by ``connect()`` after the serial was claimed.
+        # Same error key, later stage (P.22a review minor 3).
         pytest.param(
             Breaker("cannot_connect", {}, _inject(Fault.HTTP_STATUS, code=500, path="/jdev/cfg/apiKey")),
             id="cannot_connect",
@@ -135,13 +152,14 @@ async def test_each_error_shows_and_then_recovers(
 ) -> None:
     """Every error key is shown on the form, only ``unknown`` logs, and the next try creates the entry."""
     result = await start_user(hass)
-    caplog.set_level(logging.DEBUG, logger=config_flow.__name__)
+    flow = flow_module()
+    caplog.set_level(logging.DEBUG, logger=flow.__name__)
     with breaker.arm(miniserver):
         result = await submit(hass, result["flow_id"], user_input(miniserver, **breaker.overrides))
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": breaker.error}
-    ours = [r for r in caplog.records if r.name.startswith(config_flow.__name__.rsplit(".", 1)[0])]
+    ours = [r for r in caplog.records if r.name.startswith(flow.__name__.rsplit(".", 1)[0])]
     assert any(r.levelno >= logging.ERROR for r in ours) is breaker.logged
 
     miniserver.clear_faults()
@@ -190,12 +208,14 @@ async def test_a_configured_serial_aborts(hass: HomeAssistant, miniserver: FakeD
 
 async def test_a_device_without_serial_aborts(hass: HomeAssistant, miniserver: FakeDevice) -> None:
     """A probe answer with no ``snr`` aborts ``no_serial``: the flow decides identity up front."""
-    unparsable = "the probe answer carries no serial"
 
+    # The library's own refusal for an unreadable probe answer, built from
+    # its literal reason (P.22a review minor 4).
     async def no_serial_probe(http: Any, url: str, **kwargs: Any) -> ApiKeyInfo:
-        raise LoxoneConnectionError(unparsable, reason=config_flow.PROBE_UNPARSABLE)
+        message = "the API-key probe answer cannot be read"
+        raise LoxoneConnectionError(message, reason=PROBE_UNPARSABLE_REASON)
 
-    with patch.object(config_flow, "probe", side_effect=no_serial_probe):
+    with patch.object(flow_module(), "probe", side_effect=no_serial_probe):
         result = await start_user(hass)
         result = await submit(hass, result["flow_id"], user_input(miniserver))
 
@@ -219,7 +239,9 @@ def test_the_package_runs_no_threaded_udp_discovery() -> None:
     which ``async-dependency`` does not allow; the prefill comes back only once
     the library probes on the event loop (``create_datagram_endpoint``).
     """
-    package = Path(config_flow.__file__).parent
+    flow_file = flow_module().__file__
+    assert flow_file is not None  # an imported module here always has a source file
+    package = Path(flow_file).parent
     offenders = [
         str(path.relative_to(package))
         for path in package.rglob("*.py")
@@ -269,9 +291,10 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, 
         return _probe_answer(miniserver)
 
     result = await start_user(hass)
+    flow = flow_module()
     with (
-        patch.object(config_flow, "MiniserverClient", side_effect=build),
-        patch.object(config_flow, "probe", side_effect=one_probe),
+        patch.object(flow, "MiniserverClient", side_effect=build),
+        patch.object(flow, "probe", side_effect=one_probe),
     ):
         result = await submit(
             hass, result["flow_id"], user_input(miniserver, **{CONF_SSL: True, CONF_VERIFY_SSL: False})
@@ -301,56 +324,27 @@ async def test_host_is_stored_without_surrounding_spaces(hass: HomeAssistant, mi
     assert result["result"].data[CONF_HOST] == host
 
 
-async def test_a_pending_discovery_does_not_end_a_manual_add(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """A DHCP card for the same Miniserver is pending: the manual add still creates the entry, and the card goes."""
-    where = address(miniserver)
-
-    class ProbeApi:
-        """The in-memory stand-in for the library's one-shot probe client."""
-
-        def __init__(self, *args: Any, **kwargs: Any) -> None:
-            pass
-
-        async def probe_api_key(self) -> tuple[ApiKeyInfo, str]:
-            return _probe_answer(miniserver), ""
-
-    # The source suite pointed the flow's one-shot probe at the wire fake's
-    # port; the in-memory fake listens nowhere, so the probe client itself is
-    # the seam.
-    with patch.object(config_flow, "HttpApi", ProbeApi):
-        card = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": SOURCE_DHCP},
-            data=DhcpServiceInfo(ip=where.host, hostname="loxone-test", macaddress="504f94000001"),
-        )
-    assert card["step_id"] == "discovery_confirm"
-    result = await start_user(hass)
-
-    result = await submit(hass, result["flow_id"], user_input(miniserver))
-
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []
-
-
 async def test_a_different_serial_at_login_is_checked_again(hass: HomeAssistant, miniserver: FakeDevice) -> None:
     """The login's own probe serial is checked too: another, configured device answering in between aborts."""
     stored = "504F94000002"
     MockConfigEntry(domain=DOMAIN, unique_id=stored, data={CONF_HOST: "192.0.2.10"}).add_to_hass(hass)
-    answers = iter([MINISERVER_SERIAL, stored])  # identity probe, then the login's probe
+    # The flow probes once, before the login (P.22a review minor 2: the
+    # second probe answer the source suite's port carried was dead). The
+    # identity probe answers with the configured-under serial; the login's
+    # own session then answers with the other device's.
+    identity = ApiKeyInfo(
+        serial=MINISERVER_SERIAL,
+        version=FAKE_FIRMWARE_VERSION,
+        https_status=None,
+        local=None,
+        is_in_trust=None,
+    )
 
-    async def probe_answer(http: Any, url: str, **kwargs: Any) -> ApiKeyInfo:
-        info = ApiKeyInfo(
-            serial=next(answers),
-            version=FAKE_FIRMWARE_VERSION,
-            https_status=None,
-            local=None,
-            is_in_trust=None,
-        )
-        check_firmware_floor(info)
-        return info
+    async def identity_probe(http: Any, url: str, **kwargs: Any) -> ApiKeyInfo:
+        return identity
 
     miniserver.serial = stored  # the login's session answers with this serial
-    with patch.object(config_flow, "probe", side_effect=probe_answer):
+    with patch.object(flow_module(), "probe", side_effect=identity_probe):
         result = await start_user(hass)
         result = await submit(hass, result["flow_id"], user_input(miniserver))
 

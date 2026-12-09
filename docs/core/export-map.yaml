@@ -162,8 +162,12 @@ prs:
         status: done
         comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
       common-modules: done
-      config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
-      config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      # Not claimed yet (P.22a review major 2): the exporter cuts the DHCP,
+      # reauth and options members out of PR 1's config_flow.py, and nothing
+      # in this row's tests reaches the options-flow and subentry hooks or
+      # _without_token, so the exported flow sits at 94 %, not core's 100 %.
+      # Claim config-flow and config-flow-test-coverage again when that cut
+      # flow is covered end to end.
       docs-actions:
         status: exempt
         comment: This pull request adds no actions.
@@ -194,7 +198,8 @@ prs:
   2:
     title: DHCP discovery and discovery-update-info
     files: []
-    tests: []
+    tests:
+      - test_dhcp.py
     quality_scale:
       discovery: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
       discovery-update-info: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
