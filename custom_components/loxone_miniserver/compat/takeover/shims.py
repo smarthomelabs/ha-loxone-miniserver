@@ -110,7 +110,7 @@ from .legacy import LEGACY_DOMAIN, legacy_compat_enabled
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from aioloxone import MiniserverClient, Snapshot, StateValue
+    from aioloxone import MiniserverSession, Snapshot, StateValue
     from aioloxone.structure import Control, Structure
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
 
@@ -643,7 +643,7 @@ class LegacyEventBridge:
 
     # ------------------------------------------------------------------ loxone_nfc_auth
 
-    def _setup_reader(self, session: MiniserverClient, control: NfcCodeTouch, snapshot: Snapshot | None) -> None:
+    def _setup_reader(self, session: MiniserverSession, control: NfcCodeTouch, snapshot: Snapshot | None) -> None:
         """Subscribe one reader; the seeded ``historyDate`` is its baseline, so nothing fires at connect."""
         history_uuid = control.states[_NFC_HISTORY_DATE_STATE]
         last_user_uuid = control.last_user_state_uuid
