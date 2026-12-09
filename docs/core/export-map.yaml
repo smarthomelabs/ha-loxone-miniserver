@@ -293,7 +293,10 @@ prs:
     tests: []
     quality_scale:
       docs-configuration-parameters: done
-      test-coverage: done
+      # test-coverage not claimed yet (P.22a2 recheck N2): the exporter takes
+      # any core test as backing for it, and the ported suites so far are the
+      # user flow and DHCP only. Claim it when the exported tests_core suite
+      # keeps every module above 95 %.
   21:
     title: diagnostics
     files: [diagnostics.py]
