@@ -194,7 +194,13 @@ prs:
       log-when-unavailable: {status: done, files: [entity.py], tests: [test_init.py]}
       parallel-updates: {status: done, files: [switch.py]}
       devices: {status: done, files: [devices.py], tests: [test_init.py]}
-      entity-translations: {status: done, files: [entity.py, switch.py], tests: [test_switch.py]}
+      # Not claimed yet (P.22b review major 1): every entity test_switch.py
+      # builds is the main entity of its device (translation_key None,
+      # original_name None in its snapshot), so nothing this pull request
+      # ships reads a translated entity name. The switch rows that carry
+      # translation keys (mute, comfort_override, presence_*) ride with
+      # their control types in later pull requests; claim
+      # entity-translations there.
       exception-translations: {status: done, files: [exceptions.py, commands.py], tests: [test_init.py, test_switch.py]}
       icon-translations: done
   2:
