@@ -122,3 +122,95 @@ The switch tests therefore run the exported code through the core spelling.
   opened or grepped, per the brief.
 - No live checks: no hardware semantics are asserted here beyond what the
   source suite already encoded.
+
+# P.22b2 (fix round 1, P.22b review major 1 + minor 2)
+
+## Item 1 — entity-unavailable (review major 1, option a)
+
+Change: `tests_core/loxone_miniserver/test_switch.py::test_a_switch_goes_unavailable_and_back`
+(commit `eee732a`). `loaded.client.inject(Fault.DROP_TCP)` — the fake's public
+drop API — ends the open pass on the spot. The PR 1 row keeps `entity-unavailable:
+done`; it is now backed.
+
+Deviation from the recipe, with proof: the in-memory fake has no back-off to wait
+out — `_reconnect` delivers `RECONNECTING` then `CONNECTED` "in one tick"
+(`testing/client.py`, §4.2), so the switch is never observably `unavailable` to a
+polling loop (probe run: `session.state` stayed `CONNECTED` at 100 ms sampling for
+12 s after inject). The test therefore records the entity's `state_changed` writes
+and asserts `written == [unavailable, on]`: the entity writes `unavailable` and
+the return inside the drop tick, and the reported value survives the pass.
+FakeClient CAN drop the connection through its public API, so option (b) was not
+taken for this rule.
+
+Non-vacuity (/tmp copy, per brief): `LoxoneEntity.available` → `return True`
+unconditionally → `test_a_switch_goes_unavailable_and_back` FAILED
+(`written == []` vs `['unavailable', 'on']`).
+
+## Item 2 — entity-translations (review major 1, option b)
+
+Change: `docs/core/export-map.yaml` PR 1 row: the `entity-translations` line is
+removed and a "Not claimed yet (P.22b review major 1)" comment names the reason
+(every built entity is main-named, `translation_key: None`) and the later slice
+that carries the translation-keyed switch rows (mute, comfort_override,
+presence_*). Style follows the config-flow unclaim of `e1c9231`. Commit `fb595c1`.
+
+## Item 3 — entity-event-setup removal half (review minor 2)
+
+Change: `test_removal_releases_the_value_subscription` (commit `90cdb82`).
+
+Deviation, with proof: the brief's "unload, push, assert unchanged" variant is
+provably vacuous — under the review's own mutation (unsubscribe replaced by
+`pass`) it still PASSED. Core's `__async_remove_impl` leaves the entity writable
+and `_async_write_ha_state` silently returns for a `REMOVED` entity (instrumented:
+the orphan callback fires, no state appears), and unload closes the fake, whose
+push after `close` "sets the device store only" (§5.2) — delivery is gone, leak or
+not. The fake exposes no public subscriber count either. The test therefore
+removes the entity from the registry while the session stays live and counts
+streams on the fake's PUBLIC `subscribe` (class-level wrapper installed before
+setup; no private members touched): removal must release Hall's one stream while
+Porch keeps its two, and a push on the dead stream raises nothing.
+
+Non-vacuity (/tmp copy): `self.async_on_remove(self._unsubscribe_streams)` →
+`pass` → `test_removal_releases_the_value_subscription` FAILED
+(`released == []` vs `[HALL_ACTIVE]`).
+
+## Unblock that was needed to commit anything
+
+The sibling aioloxone checkout carries the merged P.9 plugin change (396f004):
+the kit session fixture is `miniserver_client_session`, so every harness fixture
+in `tests/conftest.py` errored on `client_session` and the `pytest-fast` prek hook
+blocked every commit (same failure in the P.22b original worktree — pre-existing
+here, not introduced by this round). Ported main's byte-identical rename of these
+hunks (`git diff main -- tests/conftest.py` is empty after it): commit `ce6ba98`.
+Full fast hook afterwards: `2429 passed, 7 skipped, 2 deselected` in 7:38.
+
+## Export rows (stub core checkout, `export_core.py --pr 1`)
+
+    entity-event-setup: done      (quality_scale.yaml line 26)
+    entity-unavailable: done      (line 39)
+    entity-translations: todo     (line 62)
+
+`submission: NOT READY` with exactly the six pre-existing bronze todos (brands,
+config-flow, config-flow-test-coverage, dependency-transparency, runtime-data,
+test-before-setup); the `test_init.py` warnings are P.22c+ rules, unchanged.
+
+## Gates (all `uv run --frozen`, all run in this session, tail -5 each)
+
+- `pytest -q -p no:cacheprovider tests_core` → **27 passed** (was 25)
+- `pytest -q -p no:cacheprovider tests/test_export_core.py` → **111 passed**
+- `mypy` → **Success: no issues found in 230 source files**
+- `ruff check` → **All checks passed!**; `ruff format --check` → **300 files already formatted**
+- `python scripts/build_custom.py --check` → **current**
+- `python -m pytest -x -q -m "not slow" --no-cov` (the fast hook, full repo) → **2429 passed, 7 skipped** after `ce6ba98`
+- `python scripts/export_core.py --pr 1` → the three rows above
+- Skipped: `pytest` full custom suite + `check_coverage.py` as a separate pass — the hook command
+  (`-m "not slow"`) ran the full repo green; coverage numbers are unchanged by test-only edits on tests_core.
+
+## Notes
+
+- Commits: `ce6ba98` (conftest rename), `eee732a` (unavailable test), `fb595c1`
+  (entity-translations unclaim), `90cdb82` (removal test).
+- Snapshots: unchanged. New English strings: none. Proposed owner patches: none.
+  Questions: none. No live checks (no new hardware semantics).
+- The removal test patches `FakeClient.subscribe` (public method) for the test's
+  duration only; no Home Assistant API is mocked.
