@@ -76,6 +76,10 @@ jobs:
         run: uv run --no-sync ruff check --output-format=github .
       - name: ruff format --check
         run: uv run --no-sync ruff format --check .
+      # custom_components/ is generated from integration/ + custom/overlay/ (WP-P.19);
+      # tests/test_custom_build.py checks the same, this step names the cause first.
+      - name: Generated custom build is current
+        run: uv run --no-sync python scripts/build_custom.py --check
       - name: prek (all hooks, all files)
         run: uv run --no-sync prek run --all-files --show-diff-on-failure
 

@@ -28,7 +28,9 @@ legacy `loxone` domain (upstream PyLoxone and its fork).
 ## Repository map
 
 ```
-custom_components/loxone_miniserver/
+integration/loxone_miniserver/   core-bound: what a core PR ships
+custom/overlay/                  custom-only: takeover/ translations/ brand/
+custom_components/loxone_miniserver/ GENERATED from both; never edit
   __init__.py      thin; delegates to entry.py; async_setup registers services
   entry.py         setup/unload/migrate; return None, raise ConfigEntry* errors
   runtime.py       LoxoneRuntime and the `LoxoneConfigEntry` alias; the one
@@ -55,6 +57,7 @@ uv run --frozen pytest                 # full suite; prints coverage and writes 
 uv run --frozen python scripts/check_coverage.py   # the gate: >95 % per module, 100 % config_flow/diagnostics
 uv run --frozen pytest tests/test_x.py -x -q
 uv run --frozen pytest --snapshot-update # only with reviewed .ambr diffs
+uv run --frozen python scripts/build_custom.py   # after editing a source tree
 uv run --frozen mypy
 uv run --frozen python scripts/sync-agent-files.py   # after editing AGENTS.md
 ```

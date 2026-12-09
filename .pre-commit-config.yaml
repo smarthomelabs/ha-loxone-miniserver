@@ -123,6 +123,15 @@ repos:
         pass_filenames: false
         files: ^(AGENTS\.md|.*/AGENTS\.md|CLAUDE\.md|\.github/|\.agents/|\.claude/|opencode\.json|\.gemini/|\.gitignore|tests/meta/)
 
+      # custom_components/ is generated (WP-P.19): a hand edit there, or a source
+      # edit without `scripts/build_custom.py`, fails before the commit lands.
+      - id: custom-build
+        name: custom build generated from integration/ + custom/overlay/
+        entry: uv run --no-sync python scripts/build_custom.py --check
+        language: system
+        pass_filenames: false
+        files: ^(integration/|custom/|custom_components/|scripts/build_custom\.py$)
+
       - id: pytest-fast
         name: pytest (fast subset, no network)
         entry: uv run --no-sync pytest -x -q -m "not slow" --no-cov -p no:cacheprovider
