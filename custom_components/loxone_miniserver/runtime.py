@@ -63,8 +63,8 @@ class LoxoneRuntime:
     """What one loaded entry holds while it runs.
 
     Attributes:
-        session: The library session (``aioloxone.MiniserverClient``,
-            the contract's ``MiniserverSession``), connected and pushing.
+        session: The library session (the contract's ``aioloxone.MiniserverSession``,
+            built by ``aioloxone.transport.MiniserverClient``), connected and pushing.
         structure: The structure the session has applied; refreshed on every
             ``StructureChanged`` (the contract guarantees the session applied it
             before the event, ``docs/contract.md`` §StructureChanged).
