@@ -28,10 +28,13 @@ from homeassistant.components.loxone_miniserver.const import (
     CONF_PORT,
     CONF_SSL,
     CONF_USERNAME,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
     DOMAIN,
 )
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 #: Synthetic serial in the OUI spelling the source tests store (rule 2: invented).
 MINISERVER_SERIAL = "504F94000001"
@@ -175,3 +178,104 @@ async def submit(hass: HomeAssistant, flow_id: str, data: dict[str, Any]) -> dic
 def marker(result: dict[str, Any], name: str) -> Any:
     """Return the rendered schema field named *name*."""
     return next(key for key in result["data_schema"].schema if key.schema == name)
+
+
+# ------------------------------------------------------------------ entry setup seam
+
+
+def runtime_module() -> ModuleType:
+    """Return the module whose ``_build_session`` a test must patch, when called.
+
+    In a core checkout the exported ``__init__.py`` calls ``_build_session``
+    from its own namespace, so the package module is the seam. The local alias
+    run executes the custom build: its takeover wrapper delegates to
+    ``_core/__init__.py``, whose globals hold the binding the running hook
+    reads (the I.7 lesson: patch the binding the running code reads). Keyed
+    off ``package.__name__`` so the import returns the one module object that
+    is already running, never a second copy under the alias key. Resolved by
+    ``importlib`` like :func:`flow_module`, never at import.
+    """
+    package = importlib.import_module("homeassistant.components.loxone_miniserver")
+    if hasattr(package, "_build_session"):
+        return package
+    return importlib.import_module(f"{package.__name__}._core")
+
+
+class SessionSeam:
+    """The integration's ``_build_session`` replaced by the library's in-memory fake.
+
+    Every call gets the next queued ``FakeClient``; an empty queue answers the
+    synthetic default device with ``MINISERVER_SERIAL``. Nothing is ever
+    dialled; a test that needs "nothing was contacted" asserts :attr:`calls`.
+    """
+
+    def __init__(self) -> None:
+        self.queued: list[FakeClient] = []
+        self.built: list[FakeClient] = []
+        self.entries: list[Any] = []
+
+    def add(self, *fakes: FakeClient) -> None:
+        """Queue fakes for the next build calls, in order."""
+        self.queued.extend(fakes)
+
+    @property
+    def calls(self) -> int:
+        """How many sessions the integration has asked for."""
+        return len(self.built)
+
+    @property
+    def fake(self) -> FakeClient:
+        """The fake of the most recent build."""
+        return self.built[-1]
+
+    def build(self, hass: Any, entry: Any, *, structure_cache: bool = True) -> FakeClient:
+        """Return the next queued fake for one ``_build_session`` call."""
+        self.entries.append(entry)
+        fake = self.queued.pop(0) if self.queued else FakeClient(serial=MINISERVER_SERIAL)
+        self.built.append(fake)
+        return fake
+
+
+@pytest.fixture
+def fake_session() -> Iterator[SessionSeam]:
+    """Stand the in-memory fake in for the integration's session factory."""
+    seam = SessionSeam()
+    with patch.object(runtime_module(), "_build_session", side_effect=seam.build):
+        yield seam
+
+
+def synthetic_entry(
+    *,
+    serial: str = MINISERVER_SERIAL,
+    version: int = CONFIG_ENTRY_VERSION,
+    minor_version: int = CONFIG_ENTRY_MINOR_VERSION,
+    **data_overrides: Any,
+) -> MockConfigEntry:
+    """Return an entry for the synthetic device; the seam ignores host and credentials.
+
+    Only the identity (``unique_id`` = serial) and the entry version are read
+    by the setup path; the data keys are the ones a finished user flow stores.
+    """
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="Synthetic Miniserver",
+        data={
+            CONF_HOST: "127.0.0.1",
+            CONF_PORT: 80,
+            CONF_USERNAME: FAKE_USER,
+            CONF_PASSWORD: FAKE_PASSWORD,
+            CONF_SSL: False,
+            **data_overrides,
+        },
+        version=version,
+        minor_version=minor_version,
+        unique_id=serial,
+    )
+
+
+async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> bool:
+    """Add and set up *entry* the way Home Assistant does, without asserting the outcome."""
+    entry.add_to_hass(hass)
+    loaded = await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return bool(loaded)
