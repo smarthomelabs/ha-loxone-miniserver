@@ -154,6 +154,7 @@ prs:
       - conftest.py
       - test_config_flow.py
       - test_switch.py
+      - snapshots/test_switch.ambr
     quality_scale:
       # Bronze
       action-setup:
