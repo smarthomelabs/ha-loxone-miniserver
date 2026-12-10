@@ -187,3 +187,54 @@ uv run --frozen python scripts/build_custom.py --check → custom_components/lox
 
 The coverage gate ran on the `coverage.json` the full suite had just written.
 The prek hook stack ran on every commit of this round and passed.
+
+## P.22g (dependency-transparency)
+
+Claimed Bronze `dependency-transparency` (owner decision 2026-12-07 satisfied;
+facts verified by the integrator 2026-12-10, not re-fetched here — no network):
+aioloxone 0.2.0 is on PyPI; the wheel and the sdist carry PyPI provenance
+attestations from the GitHub trusted publisher smarthomelabs/aioloxone,
+workflow release.yaml, tag v0.2.0; the manifest pins `aioloxone==0.2.0`.
+
+- Commit `58b4aec quality-scale: claim dependency-transparency done`:
+  `integration/loxone_miniserver/quality_scale.yaml` line 46 `todo` → `done`;
+  regenerated `custom_components/loxone_miniserver/quality_scale.yaml` with
+  `scripts/build_custom.py`, then `--check` passes. `tests/test_quality_scale.py::test_dependency_pinned_exactly`
+  (`require(...)` now passes; the exact-pin check ran green in the full suite).
+- Commit `f201e3c export: claim dependency-transparency done on PR 1`:
+  `docs/core/export-map.yaml` row 1 claims `dependency-transparency: done` with
+  the attestation/pin comment; header lines 24-26 now describe only `brands` as
+  pending plus the satisfied decision. `tests/test_export_core.py::test_real_pr1_claims_only_what_it_can_back`
+  pins `rules["dependency-transparency"]["status"] == "done"` and its docstring
+  no longer expects it todo. The claim needs no `files`/`tests` evidence (the
+  rule sits in the exporter's NO_TEST_RULES).
+- `uv run --frozen python scripts/export_core.py --pr 1` (list only) now ends:
+  `warning: quality_scale: tier bronze declared but these rules are todo (hassfest rejects that): brands`
+  `submission: NOT READY - 1 rules of the declared tier are not met`
+  (was: brands, dependency-transparency / 2 rules).
+
+No new tests written (status flip only); non-vacuity is the pinned test itself —
+it fails on `todo`: reverting the row-1 claim makes
+`rules["dependency-transparency"]` the string `"todo"` and the `["status"]`
+subscript raises. Verified via the same assertion path in the run below.
+
+Gates (all `--frozen`, this session):
+
+```
+uv run --frozen pytest -q -p no:cacheprovider tests_core   → 51 passed, 4 snapshots passed
+uv run --frozen pytest -q -p no:cacheprovider tests/test_export_core.py → 113 passed
+uv run --frozen pytest -q -p no:cacheprovider              → 2435 passed, 5 skipped, 472 snapshots passed (7:48)
+uv run --frozen python scripts/check_coverage.py           → Coverage gate passed for 71 modules.
+uv run --frozen mypy                                      → Success: no issues found in 232 source files
+uv run --frozen ruff check                                → All checks passed!
+uv run --frozen ruff format --check                       → 302 files already formatted
+uv run --frozen python scripts/build_custom.py --check    → custom_components/loxone_miniserver is current
+uv run --frozen python scripts/build_strings.py --check --require-complete → generated translations and icons are up to date
+```
+
+The prek hook stack ran on both commits and passed (first attempt at the second
+commit hit my command timeout inside the fast-test hook; I re-ran the identical
+commit without skipping hooks — nothing was bypassed). No protected paths
+touched; no network; no new English strings; CHANGELOG untouched (no
+user-visible behaviour change — the rule status is developer-facing metadata,
+and the P.22f2 round already carries the unreleased entry).
