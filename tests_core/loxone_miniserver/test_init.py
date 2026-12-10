@@ -29,16 +29,18 @@ from aioloxone import ConnectionState, LoxoneConnectionError
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
 from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN, MANUFACTURER
 from homeassistant.components.loxone_miniserver.exceptions import UnknownEntryVersionError
+from homeassistant.components.loxone_miniserver.runtime import signal_connection
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_RESTORED, STATE_UNAVAILABLE
-from homeassistant.core import HomeAssistant
+from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
 
-from .conftest import MINISERVER_SERIAL, SessionSeam, reauth_flows, setup_entry, synthetic_entry
+from .conftest import MINISERVER_SERIAL, SessionSeam, reauth_flows, setup_entry, synthetic_entry, wait_until
 
 #: Loggers whose warnings would mean "the integration logged before raising" (R7 test-before-setup).
 #: The custom-build spelling rides along: the local alias run executes those modules.
@@ -354,6 +356,67 @@ async def test_two_hubs_keep_distinct_devices(
     assert hub_two.id == entry_two.runtime_data.hub_device_id
     assert hub_two.identifiers == {(DOMAIN, SECOND_SERIAL)}
     assert hub_one.identifiers.isdisjoint(hub_two.identifiers)
+
+
+# ------------------------------------------------------------- availability logging
+
+
+async def test_connection_loss_and_recovery_log_once_each_at_info(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The loss and the recovery of a pass are each logged once, at info; entities ride the flip.
+
+    Quality scale `log-when-unavailable` (ported from ``test_runtime.py``'s
+    availability test). The in-memory fake ends the pass and comes back in one
+    tick (§4.2, no back-off), so ``unavailable`` is read off the event bus
+    inside the tick, and a second drop after the recovery shows the guard
+    reset: each down period logs one loss line and one return line, never a
+    repeat. Caplog is pinned to INFO so a line demoted below info is not
+    captured.
+
+    Non-vacuity (P4): ``_LOGGER.info`` -> ``_LOGGER.debug`` on both lines in
+    ``entry.py`` leaves no INFO records and fails the level and text
+    assertions below.
+    """
+    await setup_entry(hass, synthetic_entry())
+    entry = fake_session.entries[-1]
+    session = entry.runtime_data.session
+    flips: list[bool] = []
+    written: list[str] = []
+    entity_id = _switch_entity(hass, entry)
+
+    @callback
+    def record(event: Event[Any]) -> None:
+        if event.data["entity_id"] == entity_id:
+            written.append("-" if event.data["new_state"] is None else event.data["new_state"].state)
+
+    unsubscribe = async_dispatcher_connect(hass, signal_connection(entry.entry_id), flips.append)
+    hass.bus.async_listen(EVENT_STATE_CHANGED, record)
+    caplog.set_level(logging.INFO)
+    caplog.clear()
+
+    session.inject(Fault.DROP_TCP)
+    await wait_until(lambda: session.stats.reconnects == 1)
+    await hass.async_block_till_done()
+
+    assert entry.runtime_data.connected is True  # the fake is back within the tick
+    assert session.state is ConnectionState.CONNECTED
+
+    session.inject(Fault.DROP_TCP)
+    await wait_until(lambda: session.stats.reconnects == 2)
+    await hass.async_block_till_done()
+
+    unsubscribe()
+    assert flips == [False, True, False, True]
+    assert written == [STATE_UNAVAILABLE, "off"] * 2
+    ours = _ours(caplog, logging.INFO)
+    assert [r.levelno for r in ours] == [logging.INFO] * 4
+    assert [r.getMessage().split(";")[0] for r in ours] == [
+        f"Lost the connection to the Miniserver (entry {entry.entry_id})",
+        f"The connection to the Miniserver (entry {entry.entry_id}) is back",
+    ] * 2
 
 
 # --------------------------------------------------------------------- migration
