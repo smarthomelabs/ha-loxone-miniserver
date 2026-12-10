@@ -4,6 +4,10 @@ Branch `wp/P.22f-pr1-devices-log`, worktree `wt/P.22f/ha-loxone-miniserver`,
 on the P.22e branch head `6210a20` (`wp/P.22e-pr1-flow-coverage`; main does
 not have P.22e).
 
+Note (integrator, after the rebase onto main `162bf45`): the P.22f commits
+named below as `b0168ee`, `62f69ca` and `283cf4b` are now `1a25c0d`,
+`d77d8d7` and `0fc5dbd`.
+
 ## What was built
 
 - `tests_core/loxone_miniserver/test_init.py` — three tests (commits
@@ -236,6 +240,5 @@ uv run --frozen python scripts/build_strings.py --check --require-complete → g
 The prek hook stack ran on both commits and passed (first attempt at the second
 commit hit my command timeout inside the fast-test hook; I re-ran the identical
 commit without skipping hooks — nothing was bypassed). No protected paths
-touched; no network; no new English strings; CHANGELOG untouched (no
-user-visible behaviour change — the rule status is developer-facing metadata,
-and the P.22f2 round already carries the unreleased entry).
+touched; no network; no new English strings; CHANGELOG untouched (test and
+metadata only; no user-visible behaviour change).
