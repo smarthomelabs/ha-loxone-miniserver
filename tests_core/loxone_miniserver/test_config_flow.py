@@ -416,9 +416,10 @@ def ensure_handler_registered() -> None:
     registers the takeover subclass of the same flow; core registers the flow
     itself — either inherits the hooks under test unchanged.
     """
+    base = flow_module().LoxoneConfigFlow
     handler = config_entries.HANDLERS.get(DOMAIN)
     assert handler is not None
-    assert issubclass(handler, flow_module().LoxoneConfigFlow)
+    assert issubclass(handler, base)
 
 
 async def test_no_options_flow_means_the_entry_offers_no_options(hass: HomeAssistant) -> None:
