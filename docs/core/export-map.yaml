@@ -187,6 +187,7 @@ prs:
       # Silver and Gold rules whose code is in this pull request
       action-exceptions: {status: done, files: [commands.py], tests: [test_switch.py]}
       config-entry-unloading: {status: done, files: [__init__.py], tests: [test_init.py]}
+      docs-installation-parameters: done
       entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
       integration-owner: done
       # Not claimed yet (P.22c rule audit): the ported test_init.py never
