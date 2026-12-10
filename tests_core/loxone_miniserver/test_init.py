@@ -27,12 +27,14 @@ import homeassistant.components.loxone_miniserver as integration
 import pytest
 from aioloxone import ConnectionState, LoxoneConnectionError
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
-from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN
+from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN, MANUFACTURER
 from homeassistant.components.loxone_miniserver.exceptions import UnknownEntryVersionError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_RESTORED, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -282,6 +284,76 @@ async def test_two_entries_are_isolated(
     assert entry_two.state is ConfigEntryState.LOADED
     assert entry_two.runtime_data.connected is True
     assert entry_two.runtime_data.session.state is ConnectionState.CONNECTED
+
+
+# ------------------------------------------------------------------- hub device
+
+
+async def test_the_hub_device_is_registered_in_full(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """The hub lands in the device registry with the full, verbatim DeviceInfo.
+
+    Quality scale `devices`: identifier ``(loxone_miniserver, <serial>)`` with
+    the probe serial verbatim, the serial as network MAC connection [O R4 §2.2,
+    owner decision D-2], model from the structure's generation code, name from
+    ``msInfo.msName``, firmware from the probe, configuration url from the entry.
+
+    Non-vacuity (P5): dropping the identifiers line fails the by-identifier
+    lookup; (P5c): dropping ``sw_version`` fails its assertion.
+    """
+    await setup_entry(hass, synthetic_entry())
+    entry = fake_session.entries[-1]
+
+    registry = dr.async_get(hass)
+    by_id = registry.async_get(entry.runtime_data.hub_device_id)
+    hub = registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry.entry_id)
+
+    assert by_id is not None
+    assert hub is by_id
+    assert hub.identifiers == {(DOMAIN, MINISERVER_SERIAL)}
+    assert hub.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
+    assert hub.manufacturer == MANUFACTURER
+    assert hub.model == "Miniserver (Gen 1)"
+    assert hub.name == "Synthetic Miniserver"
+    assert hub.serial_number == MINISERVER_SERIAL
+    assert hub.sw_version == "17.0.0.0"
+    assert hub.configuration_url == "http://127.0.0.1"
+    assert hub.via_device_id is None
+
+
+async def test_two_hubs_keep_distinct_devices(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """Two Miniservers register two devices with disjoint identifiers, never one shared.
+
+    Non-vacuity (P5b): fixing the identifier to one shared literal fails the
+    disjointness and the by-identifier lookups below.
+    """
+    first = FakeClient(serial=MINISERVER_SERIAL)
+    second = FakeClient(
+        serial=SECOND_SERIAL,
+        structure=_shifted(default_structure()),
+        states=_shifted(dict(default_states())),
+    )
+    fake_session.add(first, second)
+    entry_one = synthetic_entry()
+    entry_two = synthetic_entry(serial=SECOND_SERIAL)
+    await setup_entry(hass, entry_one)
+    await setup_entry(hass, entry_two)
+
+    registry = dr.async_get(hass)
+    hub_one = registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry_one.entry_id)
+    hub_two = registry.async_get_device_by_identifier((DOMAIN, SECOND_SERIAL), entry_two.entry_id)
+
+    assert hub_one is not None
+    assert hub_two is not None
+    assert hub_one.id == entry_one.runtime_data.hub_device_id
+    assert hub_two.id == entry_two.runtime_data.hub_device_id
+    assert hub_two.identifiers == {(DOMAIN, SECOND_SERIAL)}
+    assert hub_one.identifiers.isdisjoint(hub_two.identifiers)
 
 
 # --------------------------------------------------------------------- migration
