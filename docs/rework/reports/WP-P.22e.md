@@ -21,10 +21,12 @@ on main `e2453c5`.
   patched per test through `FeatureHooks`, so the registered-side assertions
   read the same in the custom build (takeover subclass registers the features)
   and in the export (PR 1 cuts `options_flow.py`/`subentry_flow.py`);
-  `ensure_handler_registered()` pins that `config_entries.HANDLERS` really
-  holds our flow class, so the property assertions cannot pass vacuously on an
-  empty registry. Synthetic flow classes are invented (rule 2); no hardware
-  semantics enter.
+  `ensure_handler_registered()` imports the flow module and then pins that
+  `config_entries.HANDLERS` really holds our flow class, so the property
+  assertions cannot pass vacuously on an empty registry (as written in this
+  run's first round the import came after the read, which only worked when an
+  earlier test had imported the flow — fixed in P.22e2 below). Synthetic flow
+  classes are invented (rule 2); no hardware semantics enter.
 - `docs/core/export-map.yaml` — `members_from: config_flow.py:` gains
   `_without_token: 3` (commit `e28b755`): the token-stripping helper's only
   callers (`async_step_reauth*`, `async_step_reconfigure`) already ride PR 3,
@@ -145,4 +147,74 @@ semantics enter — the synthetic flow classes are invented and marked as such).
   machinery core CI does not have; the exporter-level pin
   (`test_real_token_helper_rides_the_reauth_pull_request`) is in the suite.
 
-WP P.22e STATUS: DONE | head 678b35e (+this report commit) | report docs/rework/reports/WP-P.22e.md | exported PR 1 config_flow.py at 100% line+branch (43 passed, non-vacuity 99% per hook test), _without_token scheduled to PR 3, config-flow + config-flow-test-coverage claimed done, bronze-todo only brands + dependency-transparency, all gates green.
+WP P.22e STATUS: DONE | head 678b35e (+this report commit) | report docs/rework/reports/WP-P.22e.md | exported PR 1 config_flow.py at 100% line+branch (43 passed, non-vacuity 99% per hook test), _without_token scheduled to PR 3, config-flow + config-flow-test-coverage claimed done, bronze-todo only brands + dependency-transparency, all gates green. (Superseded below by P.22e2.)
+
+
+## P.22e2 (fix round)
+
+Review: `P.0/reports/P.22e-review.md` (FIX FIRST). One commit per finding;
+`pyproject.toml` and every other protected path untouched.
+
+### M1 — four hook tests depended on test order in the core layout (commit `1c062ba`)
+
+`ensure_handler_registered()` read `config_entries.HANDLERS` before importing
+the flow module, so in the core export a lone test or a `-k` selection failed
+on the empty registry (4 of 6). Fix: import first, then read and assert.
+
+Proof (fresh PR 1 stub-core export at head, P.22a2 recipe — empty
+`homeassistant/components` + `script/hassfest` dirs, exported component
+appended to `homeassistant.components.__path__` by a `/tmp` conftest, run from
+the tree cwd, `translations/en.json` = exported `strings.json`):
+
+```text
+test_no_options_flow_means_the_entry_offers_no_options -> 1 passed
+test_an_options_flow_from_a_feature_is_offered -> 1 passed
+test_no_options_flow_factory_raises_unknown_handler -> 1 passed
+test_an_options_flow_factory_builds_the_flow -> 1 passed
+test_an_unloaded_entry_offers_no_subentry_types -> 1 passed
+test_a_subentry_type_from_a_feature_is_offered -> 1 passed
+$ pytest <file> -k "options or subentry"   -> 6 passed, 19 deselected
+```
+
+Reverting the one-line order in a copy of the export reproduces the review's
+result (`-k` group: 2 failed, 4 passed), so the fix is what makes them pass.
+
+### M2 — the coverage claim carried done into PRs 2-29 (commit `2399dc1`)
+
+Rows 2 and 3 of `docs/core/export-map.yaml` now override
+`config-flow-test-coverage` to `todo` with a comment (DHCP for PR 2, reauth
+and reconfigure for PR 3; their flow tests are not ported, so the exported
+`config_flow.py` measures 91 % / 81 % there); the row-3 override carries to
+PRs 4-29 since claims are cumulative. The new test
+`test_coverage_claim_is_overridden_until_the_flow_tests_arrive` in
+`tests/test_export_core.py` pins PR 1 `done` and PRs 2, 3 and 10 `todo`
+through `exporter.build_export`. One CHANGELOG line added to the P.22e entry.
+
+### Minors
+
+1. `0771119`: `test_an_options_flow_from_a_feature_is_offered` passes
+   `SyntheticOptionsFlow`, not `SyntheticSubentryFlow`, as the options factory.
+2. `888b182`: the PR 1 `config-flow-test-coverage` claim names
+   `files: [config_flow.py]`.
+3. This section; the sentence above about `ensure_handler_registered()` is
+   corrected.
+4. (exported `config_flow.py` ruff `F401`/`I001` under default rules) —
+   pre-existing at base, left as the review said.
+
+### Gates (P.22e2, all `--frozen`, `-p no:cacheprovider`)
+
+```text
+$ uv run --frozen pytest -q tests_core                     48 passed
+$ uv run --frozen pytest -q tests/test_export_core.py      113 passed
+$ uv run --frozen pytest -q tests/config_flow              62 passed
+$ uv run --frozen pytest (full)                            2433 passed, 7 skipped; 472 snapshots
+$ uv run --frozen python scripts/check_coverage.py         Coverage gate passed for 71 modules.
+$ uv run --frozen mypy                                     Success: no issues found in 232 source files
+$ uv run --frozen ruff check .                             All checks passed!
+$ uv run --frozen ruff format --check .                    302 files already formatted
+$ uv run --frozen python scripts/build_custom.py --check   custom_components/loxone_miniserver is current
+```
+
+PR 1 stub export re-run at head with coverage (outer `coverage run --branch
+--source=<component dir>` + `--no-cov`, the Notes recipe): 43 passed,
+`homeassistant/components/loxone_miniserver/config_flow.py 132 0 22 0 100%`.
