@@ -1,0 +1,53 @@
+From: WP-P.22d (docs/rework/reports/WP-P.22d.md)
+Subject: [PATCH] test: run the core-layout tests in the default pytest run
+
+Why: `[tool.pytest.ini_options] testpaths = ["tests"]` makes the plain
+`pytest` the CI matrix runs (`.github/workflows/ci.yaml`, the `pytest` step:
+`uv run --no-sync pytest $ARGS` with no path argument) collect only `tests/`,
+so the core-layout ports under `tests_core/` (P.22a config flow, P.22a dhcp,
+P.22b switch) never run in CI - they execute only when someone names the
+directory by hand - and `scripts/check_coverage.py` gates a `coverage.json`
+that was measured without them. Adding `tests_core` to `testpaths` makes one
+plain process run both trees, and the coverage gate then measures what CI
+claims to have run.
+
+What:
+  - `testpaths = ["tests", "tests_core"]`; that is the whole diff.
+  - No workflow change is needed: the `test` job passes no path, so
+    `testpaths` drives collection, and the only explicit-path pytest runs -
+    `uv run --no-sync pytest tests/meta` (ci.yaml and the `agent-files` prek
+    hook) - are meta tests that deliberately do not belong to the suite.
+  - Known side effect: the `pytest-fast` prek hook relies on `testpaths` too
+    (`pass_filenames: false`, no path argument), so the fast pre-commit
+    subset gains the `tests_core/` tests as well (`-m "not slow"` and
+    `--no-cov` still apply; none of the core-layout tests is marked slow).
+
+Verified: in a copy of the branch wp/P.22d-tests-core-ci (head 272bc6d) with
+only this diff applied, all three orders run both trees in one process with
+no errors from the `tests_core/conftest.py` `homeassistant.components.loxone_miniserver`
+alias: plain `uv run --frozen pytest -q -p no:cacheprovider` -> 2458 passed,
+7 skipped, 476 snapshots; `pytest tests_core tests` -> 2458 passed, 7
+skipped; `pytest tests tests_core` -> 2458 passed, 7 skipped.
+`scripts/check_coverage.py` on the combined run: "Coverage gate passed for
+71 modules." (every module above the bar, the 100 % files enforced).
+
+Apply: from the repository root,
+`git apply docs/provenance/proposed-patches/P.22d-tests-core-in-ci.patch`,
+then commit as the owner with `ALLOW_PROTECTED_EDIT=1` (`pyproject.toml` is
+protected; only the owner applies it). It applies cleanly to head 272bc6d
+(`git apply --check`); no other proposed patch needs to land first - the
+`I.2-*` switch-over, the only earlier one editing this file, is already in
+the tree.
+diff --git a/pyproject.toml b/pyproject.toml
+index c818ce4..15ac707 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -139,7 +139,7 @@ module = ["homeassistant.components.loxone_miniserver.*"]
+ ignore_missing_imports = true
+
+ [tool.pytest.ini_options]
+-testpaths = ["tests"]
++testpaths = ["tests", "tests_core"]
+ # "." so `custom_components.loxone_miniserver` imports from the repository root.
+ pythonpath = ["."]
+ # Bare `async def test_*` runs without an explicit marker (fork pytest.ini).
