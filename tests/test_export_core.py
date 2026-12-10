@@ -509,6 +509,19 @@ def test_real_pr1_claims_only_what_it_can_back() -> None:
     assert not export.ready
 
 
+def test_coverage_claim_is_overridden_until_the_flow_tests_arrive() -> None:
+    """PR 1 exports config-flow-test-coverage done; PRs 2, 3 and later export the
+    row override todo, because their flow tests (DHCP, reauth, reconfigure) are
+    not ported yet and the exported flow sits below 100 % there."""
+    pr1 = yaml.safe_load(exporter.build_export(REPO_ROOT, 1).component["quality_scale.yaml"])["rules"]
+    assert pr1["config-flow-test-coverage"] == "done"
+    for pr, kwargs in ((2, {}), (3, {}), (10, {"with_closure": True})):
+        rules = yaml.safe_load(exporter.build_export(REPO_ROOT, pr, **kwargs).component["quality_scale.yaml"])["rules"]
+        claim = rules["config-flow-test-coverage"]
+        status = claim["status"] if isinstance(claim, dict) else claim
+        assert status == "todo", f"PR {pr}"
+
+
 def test_map_code_claims_name_their_tests() -> None:
     """Every done claim of a rule that core checks in code names the tests that prove it."""
     export_map = exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP)

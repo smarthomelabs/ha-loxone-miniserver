@@ -224,7 +224,13 @@ prs:
     # host update, the not_loxone_miniserver abort and the confirm submit go
     # unreached. Claim discovery and discovery-update-info when the PR 2
     # package ports tests/config_flow/test_dhcp.py.
-    quality_scale: {}
+    quality_scale:
+      # The DHCP/reauth/reconfigure flow tests are not ported yet, so the
+      # exported config_flow.py sits below 100 % (91 % for PR 2). Claim
+      # config-flow-test-coverage done again when those tests arrive.
+      config-flow-test-coverage:
+        status: todo
+        comment: The DHCP flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
   3:
     title: Reauthentication and reconfigure
     files: []
@@ -236,7 +242,12 @@ prs:
     # close-4003 one and the setup-auth one, P.22c2; PR 1's cut
     # ``config_flow.py`` has no ``async_step_reauth``), so it rides here; the
     # claim needs the flow tests, not these.
-    quality_scale: {}
+    quality_scale:
+      # Same override carries past PR 3 (claims are cumulative) until the
+      # reauth and reconfigure flow tests are ported (81 % on this export).
+      config-flow-test-coverage:
+        status: todo
+        comment: The reauth and reconfigure flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
   4:
     title: binary_sensor and window contacts
     files: [binary_sensor.py, window_contacts.py]

@@ -125,6 +125,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `config_flow.py` to 100 % line and branch coverage, and the map now
   claims `config-flow` and `config-flow-test-coverage` on PR 1's row;
   `_without_token` rides PR 3 with its only callers.
+  Fix round P.22e2: PR 2 and PR 3's rows override `config-flow-test-coverage`
+  back to `todo` (claims are cumulative, and those exports sit below 100 %
+  until the DHCP, reauth and reconfigure flow tests are ported), and the
+  core-layout flow tests import the flow module before reading
+  `config_entries.HANDLERS`, so every hook test passes on its own.
 
 ### Changed
 
