@@ -189,6 +189,7 @@ prs:
       action-exceptions: {status: done, files: [commands.py], tests: [test_switch.py]}
       config-entry-unloading: {status: done, files: [__init__.py], tests: [test_init.py]}
       devices: {status: done, files: [devices.py], tests: [test_init.py]}
+      docs-installation-parameters: done
       entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
       integration-owner: done
       log-when-unavailable: {status: done, files: [entry.py], tests: [test_init.py]}

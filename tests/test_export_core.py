@@ -497,13 +497,16 @@ def test_evidence_file_of_a_later_row_downgrades(tmp_path: Path) -> None:
 
 
 def test_real_pr1_claims_only_what_it_can_back() -> None:
-    """PR 1 claims the two flow rules it can back (the exported flow is at core's
-    100 %, WP P.22e), the exemptions hold, and PR 1 is still not ready: brands
-    (not merged) and dependency-transparency (owner) stay todo."""
+    """PR 1 claims the flow rules and the device rule it can back (the exported
+    flow is at core's 100 %, WP P.22e; the hub registry tests are ported, WP
+    P.22f), the exemptions hold, and PR 1 is still not ready: brands (not
+    merged) and dependency-transparency (owner) stay todo."""
     export = exporter.build_export(REPO_ROOT, 1)
     rules = yaml.safe_load(export.component["quality_scale.yaml"])["rules"]
     assert rules["config-flow-test-coverage"] == "done"
     assert rules["config-flow"] == "done"
+    assert rules["docs-installation-parameters"] == "done"
+    assert rules["devices"] == "done"
     assert rules["action-setup"]["status"] == "exempt"
     assert rules["docs-actions"]["status"] == "exempt"
     assert not export.ready
