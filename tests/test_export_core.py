@@ -497,13 +497,13 @@ def test_evidence_file_of_a_later_row_downgrades(tmp_path: Path) -> None:
 
 
 def test_real_pr1_claims_only_what_it_can_back() -> None:
-    """PR 1's exported flow is not at core's 100 % (the cut leaves the options-flow
-    and subentry hooks and ``_without_token`` unreached), so the flow coverage rules
-    stay todo (P.22a review major 2), the exemptions hold, and PR 1 is not ready."""
+    """PR 1 claims the two flow rules it can back (the exported flow is at core's
+    100 %, WP P.22e), the exemptions hold, and PR 1 is still not ready: brands
+    (not merged) and dependency-transparency (owner) stay todo."""
     export = exporter.build_export(REPO_ROOT, 1)
     rules = yaml.safe_load(export.component["quality_scale.yaml"])["rules"]
-    assert rules["config-flow-test-coverage"] == "todo"
-    assert rules["config-flow"] == "todo"
+    assert rules["config-flow-test-coverage"] == "done"
+    assert rules["config-flow"] == "done"
     assert rules["action-setup"]["status"] == "exempt"
     assert rules["docs-actions"]["status"] == "exempt"
     assert not export.ready
