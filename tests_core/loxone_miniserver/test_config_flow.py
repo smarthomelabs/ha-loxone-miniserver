@@ -434,7 +434,7 @@ async def test_an_options_flow_from_a_feature_is_offered(hass: HomeAssistant) ->
     """A feature registers a factory: the entry reports options support."""
     ensure_handler_registered()
     entry = entry_for_hass(hass, loaded=True)
-    with FeatureHooks(options_flow=SyntheticSubentryFlow)("options_flow"):
+    with FeatureHooks(options_flow=SyntheticOptionsFlow)("options_flow"):
         assert entry.supports_options is True
 
 
