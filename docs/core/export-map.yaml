@@ -188,23 +188,11 @@ prs:
       # Silver and Gold rules whose code is in this pull request
       action-exceptions: {status: done, files: [commands.py], tests: [test_switch.py]}
       config-entry-unloading: {status: done, files: [__init__.py], tests: [test_init.py]}
-      docs-installation-parameters: done
+      devices: {status: done, files: [devices.py], tests: [test_init.py]}
       entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
       integration-owner: done
-      # Not claimed yet (P.22c rule audit): the ported test_init.py never
-      # reads the availability log; with the loss and recovery lines lowered
-      # from info to debug all ten of its test functions (eleven cases) still
-      # pass (perturbation P4, docs/rework/reports/WP-P.22c.md). Claim
-      # log-when-unavailable when a core-layout test asserts the two info
-      # lines on a real flip.
+      log-when-unavailable: {status: done, files: [entry.py], tests: [test_init.py]}
       parallel-updates: {status: done, files: [switch.py]}
-      # Not claimed yet (P.22c rule audit): no core-layout test reads the
-      # device registry yet; dropping the hub's identifiers, giving every hub
-      # the same one, or dropping its sw_version all leave test_init.py green
-      # (perturbations P5, P5b, P5c; the surviving hub_device_id inequality
-      # rides on the fake's per-serial MAC connection, not on the DeviceInfo
-      # the rule is about). Claim devices with a test that reads the hub
-      # DeviceInfo from the registry.
       # Not claimed yet (P.22b review major 1): every entity test_switch.py
       # builds is the main entity of its device (translation_key None,
       # original_name None in its snapshot), so nothing this pull request
