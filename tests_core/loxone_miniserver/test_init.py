@@ -27,7 +27,7 @@ import homeassistant.components.loxone_miniserver as integration
 import pytest
 from aioloxone import ConnectionState, LoxoneConnectionError
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
-from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN, MANUFACTURER
+from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN
 from homeassistant.components.loxone_miniserver.exceptions import UnknownEntryVersionError
 from homeassistant.components.loxone_miniserver.runtime import signal_connection
 from homeassistant.config_entries import ConfigEntryState
@@ -316,7 +316,7 @@ async def test_the_hub_device_is_registered_in_full(
     assert hub is by_id
     assert hub.identifiers == {(DOMAIN, MINISERVER_SERIAL)}
     assert hub.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
-    assert hub.manufacturer == MANUFACTURER
+    assert hub.manufacturer == "Loxone"
     assert hub.model == "Miniserver (Gen 1)"
     assert hub.name == "Synthetic Miniserver"
     assert hub.serial_number == MINISERVER_SERIAL
