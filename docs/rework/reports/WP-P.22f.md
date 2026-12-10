@@ -214,9 +214,10 @@ workflow release.yaml, tag v0.2.0; the manifest pins `aioloxone==0.2.0`.
   (was: brands, dependency-transparency / 2 rules).
 
 No new tests written (status flip only); non-vacuity is the pinned test itself —
-it fails on `todo`: reverting the row-1 claim makes
-`rules["dependency-transparency"]` the string `"todo"` and the `["status"]`
-subscript raises. Verified via the same assertion path in the run below.
+reverting the row-1 claim to `todo` makes it fail with
+`AssertionError: assert 'todo' == 'done'` on the `dependency-transparency`
+line (the exporter keeps the claim's comment, so the rule stays a dict).
+Observed by hand 2026-12-10, then restored (`git checkout`); map unchanged.
 
 Gates (all `--frozen`, this session):
 
