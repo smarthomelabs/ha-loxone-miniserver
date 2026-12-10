@@ -21,9 +21,9 @@
 # exported tests, and an action exemption holds only while the export registers
 # no action. Test names are core's conventional ones; the porting work package
 # updates them if it names a file otherwise. An `exempt` claim needs a comment.
-# `brands` stays `todo` until `brands_merged` is true (core plan 2.2), and
-# `dependency-transparency` is claimed once aioloxone 0.2.0 is published with
-# attestations (owner decision 2026-12-07: PR 1 waits for both).
+# `brands` stays `todo` until `brands_merged` is true (core plan 2.2);
+# `dependency-transparency` is claimed by PR 1 now that aioloxone 0.2.0 is
+# published with attestations (owner decision 2026-12-07 satisfied).
 #
 # `tier` is the manifest's `quality_scale` from that row on (plan 2.7): Bronze
 # from PR 1, Silver after PR 3 + PR 20, Gold after PR 21 + PR 25, Platinum with
@@ -170,6 +170,9 @@ prs:
       common-modules: done
       config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
       config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      dependency-transparency:
+        status: done
+        comment: aioloxone 0.2.0 is published on PyPI from the public repository's release workflow with provenance attestations, and this manifest pins aioloxone==0.2.0 exactly.
       docs-actions:
         status: exempt
         comment: This pull request adds no actions.
@@ -188,23 +191,20 @@ prs:
       # Silver and Gold rules whose code is in this pull request
       action-exceptions: {status: done, files: [commands.py], tests: [test_switch.py]}
       config-entry-unloading: {status: done, files: [__init__.py], tests: [test_init.py]}
+      devices: {status: done, files: [devices.py], tests: [test_init.py]}
       docs-installation-parameters: done
       entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
       integration-owner: done
-      # Not claimed yet (P.22c rule audit): the ported test_init.py never
-      # reads the availability log; with the loss and recovery lines lowered
-      # from info to debug all ten of its test functions (eleven cases) still
-      # pass (perturbation P4, docs/rework/reports/WP-P.22c.md). Claim
-      # log-when-unavailable when a core-layout test asserts the two info
-      # lines on a real flip.
+      # Not claimed yet (P.22f review major 2, option c): the core-layout
+      # test_init.py now proves one info line on loss and one on recovery per
+      # flip (perturbation P4 red), but the in-memory fake reconnects within
+      # the same tick, so no test can hold the link down across a second
+      # failed attempt until aioloxone's FakeClient can refuse reconnects
+      # (library follow-up); "no repeat while down" stays untested. When the
+      # rule is claimed, PRs 19 (media_player), 23 (camera) and 26
+      # (coordinator) must add their own log tests: their availability log
+      # lines live outside entry.py (review minor 3).
       parallel-updates: {status: done, files: [switch.py]}
-      # Not claimed yet (P.22c rule audit): no core-layout test reads the
-      # device registry yet; dropping the hub's identifiers, giving every hub
-      # the same one, or dropping its sw_version all leave test_init.py green
-      # (perturbations P5, P5b, P5c; the surviving hub_device_id inequality
-      # rides on the fake's per-serial MAC connection, not on the DeviceInfo
-      # the rule is about). Claim devices with a test that reads the hub
-      # DeviceInfo from the registry.
       # Not claimed yet (P.22b review major 1): every entity test_switch.py
       # builds is the main entity of its device (translation_key None,
       # original_name None in its snapshot), so nothing this pull request

@@ -29,14 +29,18 @@ from aioloxone import ConnectionState, LoxoneConnectionError
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
 from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN
 from homeassistant.components.loxone_miniserver.exceptions import UnknownEntryVersionError
+from homeassistant.components.loxone_miniserver.runtime import signal_connection
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_RESTORED, STATE_UNAVAILABLE
-from homeassistant.core import HomeAssistant
+from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
 
-from .conftest import MINISERVER_SERIAL, SessionSeam, reauth_flows, setup_entry, synthetic_entry
+from .conftest import MINISERVER_SERIAL, SessionSeam, reauth_flows, setup_entry, synthetic_entry, wait_until
 
 #: Loggers whose warnings would mean "the integration logged before raising" (R7 test-before-setup).
 #: The custom-build spelling rides along: the local alias run executes those modules.
@@ -282,6 +286,139 @@ async def test_two_entries_are_isolated(
     assert entry_two.state is ConfigEntryState.LOADED
     assert entry_two.runtime_data.connected is True
     assert entry_two.runtime_data.session.state is ConnectionState.CONNECTED
+
+
+# ------------------------------------------------------------------- hub device
+
+
+async def test_the_hub_device_is_registered_in_full(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """The hub lands in the device registry with the full, verbatim DeviceInfo.
+
+    Quality scale `devices`: identifier ``(loxone_miniserver, <serial>)`` with
+    the probe serial verbatim, the serial as network MAC connection [O R4 §2.2,
+    owner decision D-2], model from the structure's generation code, name from
+    ``msInfo.msName``, firmware from the probe, configuration url from the entry.
+
+    Non-vacuity (P5): dropping the identifiers line fails the by-identifier
+    lookup; (P5c): dropping ``sw_version`` fails its assertion.
+    """
+    await setup_entry(hass, synthetic_entry())
+    entry = fake_session.entries[-1]
+
+    registry = dr.async_get(hass)
+    by_id = registry.async_get(entry.runtime_data.hub_device_id)
+    hub = registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry.entry_id)
+
+    assert by_id is not None
+    assert hub is by_id
+    assert hub.identifiers == {(DOMAIN, MINISERVER_SERIAL)}
+    assert hub.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
+    assert hub.manufacturer == "Loxone"
+    assert hub.model == "Miniserver (Gen 1)"
+    assert hub.name == "Synthetic Miniserver"
+    assert hub.serial_number == MINISERVER_SERIAL
+    assert hub.sw_version == "17.0.0.0"
+    assert hub.configuration_url == "http://127.0.0.1"
+    assert hub.via_device_id is None
+
+
+async def test_two_hubs_keep_distinct_devices(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """Two Miniservers register two devices with disjoint identifiers, never one shared.
+
+    Non-vacuity (P5b): fixing the identifier to one shared literal fails the
+    disjointness and the by-identifier lookups below.
+    """
+    first = FakeClient(serial=MINISERVER_SERIAL)
+    second = FakeClient(
+        serial=SECOND_SERIAL,
+        structure=_shifted(default_structure()),
+        states=_shifted(dict(default_states())),
+    )
+    fake_session.add(first, second)
+    entry_one = synthetic_entry()
+    entry_two = synthetic_entry(serial=SECOND_SERIAL)
+    await setup_entry(hass, entry_one)
+    await setup_entry(hass, entry_two)
+
+    registry = dr.async_get(hass)
+    hub_one = registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry_one.entry_id)
+    hub_two = registry.async_get_device_by_identifier((DOMAIN, SECOND_SERIAL), entry_two.entry_id)
+
+    assert hub_one is not None
+    assert hub_two is not None
+    assert hub_one.id == entry_one.runtime_data.hub_device_id
+    assert hub_two.id == entry_two.runtime_data.hub_device_id
+    assert hub_two.identifiers == {(DOMAIN, SECOND_SERIAL)}
+    assert hub_one.identifiers.isdisjoint(hub_two.identifiers)
+
+
+# ------------------------------------------------------------- availability logging
+
+
+async def test_connection_loss_and_recovery_log_once_each_at_info(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The loss and the recovery of a pass are each logged once, at info; entities ride the flip.
+
+    Quality scale `log-when-unavailable` (ported from ``test_runtime.py``'s
+    availability test). What this proves, exactly: across two separate down
+    periods, each flip logs one loss line and one recovery line at info and
+    nothing else. The in-memory fake ends the pass and comes back in one tick
+    (§4.2, no back-off), so ``unavailable`` is read off the event bus inside
+    the tick; it cannot hold the link down across a second failed attempt, so
+    "no repeat while down" is not covered here (export-map comment, P.22f
+    review major 2). Caplog is pinned to INFO so a line demoted below info is
+    not captured.
+
+    Non-vacuity (P4): ``_LOGGER.info`` -> ``_LOGGER.debug`` on both lines in
+    ``entry.py`` leaves no INFO records and fails the level and text
+    assertions below.
+    """
+    await setup_entry(hass, synthetic_entry())
+    entry = fake_session.entries[-1]
+    session = entry.runtime_data.session
+    flips: list[bool] = []
+    written: list[str] = []
+    entity_id = _switch_entity(hass, entry)
+
+    @callback
+    def record(event: Event[Any]) -> None:
+        if event.data["entity_id"] == entity_id:
+            written.append("-" if event.data["new_state"] is None else event.data["new_state"].state)
+
+    unsubscribe = async_dispatcher_connect(hass, signal_connection(entry.entry_id), flips.append)
+    hass.bus.async_listen(EVENT_STATE_CHANGED, record)
+    caplog.set_level(logging.INFO)
+    caplog.clear()
+
+    session.inject(Fault.DROP_TCP)
+    await wait_until(lambda: session.stats.reconnects == 1)
+    await hass.async_block_till_done()
+
+    assert entry.runtime_data.connected is True  # the fake is back within the tick
+    assert session.state is ConnectionState.CONNECTED
+
+    session.inject(Fault.DROP_TCP)
+    await wait_until(lambda: session.stats.reconnects == 2)
+    await hass.async_block_till_done()
+
+    unsubscribe()
+    assert flips == [False, True, False, True]
+    assert written == [STATE_UNAVAILABLE, "off"] * 2
+    ours = _ours(caplog, logging.INFO)
+    assert [r.levelno for r in ours] == [logging.INFO] * 4
+    assert [r.getMessage().split(";")[0] for r in ours] == [
+        f"Lost the connection to the Miniserver (entry {entry.entry_id})",
+        f"The connection to the Miniserver (entry {entry.entry_id}) is back",
+    ] * 2
 
 
 # --------------------------------------------------------------------- migration
