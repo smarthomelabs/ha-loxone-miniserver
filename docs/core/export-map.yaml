@@ -169,7 +169,7 @@ prs:
         comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
       common-modules: done
       config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
-      config-flow-test-coverage: {status: done, tests: [test_config_flow.py]}
+      config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
       docs-actions:
         status: exempt
         comment: This pull request adds no actions.
