@@ -36,7 +36,7 @@ not have P.22e).
     dispatcher signal records `[False, True, False, True]`, the entity's bus
     writes `[unavailable, off]` per period, and the four INFO records are
     exactly `Lost the connection … / … is back` twice — the `_loss_logged`
-    guard resets and never repeats a line within a period. Caplog pinned to
+    guard resets between periods. Caplog pinned to
     INFO is what makes P4 red.
 - `docs/core/export-map.yaml` (commit `283cf4b`) — PR 1 `quality_scale:`
   replaces the two P.22c-audit comments with
@@ -113,7 +113,77 @@ all passed; the standalone gates above cover the rest.
 - The log test drives two down periods because the in-memory fake reconnects
   within the same tick (§4.2) — a "stays down" state cannot be held with the
   in-memory fake (`REFUSE_CONNECTIONS` is never met by the fake's reconnect,
-  which is not a `connect()` call). Two periods still pin the rule exactly:
-  one loss line and one return line per flip, at info, never a repeat.
+  which is not a `connect()` call). What the two periods pin is one loss
+  line and one return line per flip, at info, across two separate flips;
+  "no repeat while down" is not covered (see P.22f2 below).
 
-WP P.22f int-builder STATUS: DONE | head 283cf4b | report docs/rework/reports/WP-P.22f.md | devices and log-when-unavailable tested (P4/P5/P5b/P5c red) and claimed for PR 1; all gates green
+WP P.22f int-builder STATUS: DONE | head 283cf4b | report docs/rework/reports/WP-P.22f.md | devices and log-when-unavailable tested (P4/P5/P5b/P5c red) and claimed for PR 1; all gates green. (Superseded below by P.22f2: the log-when-unavailable claim was withdrawn.)
+
+## P.22f2 (fix round)
+
+Review: `P.0/reports/P.22f-review.md` (FIX FIRST). One commit per finding;
+the integrator rebased the branch onto the P.22e2 head `162bf45` before this
+round, so the commits below sit on the four P.22f commits.
+
+### M1 — `283cf4b` deleted PR 1's `docs-installation-parameters` claim (commit `1cde50a`)
+
+`docs/core/export-map.yaml` gets `docs-installation-parameters: done` back
+beside the new `devices:` line, and
+`tests/test_export_core.py::test_real_pr1_claims_only_what_it_can_back` now
+pins `docs-installation-parameters` and `devices` as `done` for PR 1 — the
+pin that would have caught the overwrite.
+
+Proof (fresh PR 1 exports, base = `git archive 162bf45` in `/tmp/p22f2-base`
+with `--repo-root`, head = the worktree, both into stub-core dirs): after
+this fix round the generated `quality_scale.yaml` differs from the P.22e
+head by one line only (before M2 it was `devices` + `log-when-unavailable`,
+before this round `docs-installation-parameters` had also flipped to todo):
+
+```text
+$ diff /tmp/p22f2-stubbase/…/quality_scale.yaml /tmp/p22f2-stubhead/…/quality_scale.yaml
+47c47
+<   devices: todo
+---
+>   devices: done
+```
+
+### M2 — `log-when-unavailable` goes back to not claimed (commit `a15118e`)
+
+Integrator decision: review option (c), without the claim. The FakeClient
+cannot hold a connection down, so "no repeat while down" is untested (PL1 and
+PL2 stay green per the review). The export map carries a "Not claimed yet"
+comment in the existing style: the core-layout test proves one info line on
+loss and one on recovery per flip (P4 red) but cannot hold the link down
+across a second failed attempt until aioloxone's FakeClient can refuse
+reconnects (library follow-up), and PRs 19 (media_player), 23 (camera) and
+26 (coordinator) must add their own log tests when the rule is claimed
+(review minor 3, noted in the same comment). The test stays; its docstring
+now says exactly that (two separate flips, one loss and one recovery line
+each; no "never a repeat"), and the two sentences above about "never
+repeats" are corrected. `tests/test_export_core.py` had no
+`log-when-unavailable` pin to flip (`git grep` finds none), so nothing was
+changed there beyond M1's pins.
+
+### Minors
+
+- Minor 4 (`70e5dd6`): `test_the_hub_device_is_registered_in_full` asserts
+  `hub.manufacturer == "Loxone"`; the `MANUFACTURER` import is gone.
+- Minor 5 (`802165b`): line 4 names the P.22e branch head, and the "every
+  other rule untouched" sentence is corrected (this section's M1).
+- This section.
+
+### Gates (all `--frozen`, `-p no:cacheprovider`, worktree head `802165b` + this commit)
+
+```text
+uv run --frozen pytest -q tests_core            → 51 passed, 5 warnings (4 snapshots)
+uv run --frozen pytest -q tests/test_export_core.py → 113 passed, 5 warnings
+uv run --frozen pytest -q                       → 2433 passed, 7 skipped (472 snapshots)
+uv run --frozen python scripts/check_coverage.py → Coverage gate passed for 71 modules
+uv run --frozen mypy                            → Success: no issues found in 232 source files
+uv run --frozen ruff check .                    → All checks passed!
+uv run --frozen ruff format --check .           → 302 files already formatted
+uv run --frozen python scripts/build_custom.py --check → custom_components/loxone_miniserver is current
+```
+
+The coverage gate ran on the `coverage.json` the full suite had just written.
+The prek hook stack ran on every commit of this round and passed.
