@@ -168,3 +168,101 @@ export map instead of being left falsely claimed.
   unaffected by them.
 
 WP P.22c STATUS: DONE | head 50a39d0 | report docs/rework/reports/WP-P.22c.md | 11 entry-lifecycle tests ported to tests_core (test_init.py on PR 1, test_reauth.py on PR 3), six-rule audit done with perturbations: four claimed, log-when-unavailable/devices/dynamic/stale unclaimed in export-map.yaml, all gates green.
+
+---
+
+# WP-P.22c2 — fix round 1 for P.22c (review M1, M2, minors 3/4/7)
+
+Same branch and worktree; review at `wt/P.0/reports/P.22c-review.md`
+(`wt/P.22c2/ha-loxone-miniserver` is a symlink to this worktree).
+
+## M1 — the setup-time reauth assertions (commit `700031a`)
+
+- `tests_core/loxone_miniserver/test_reauth.py` now carries
+  `test_setup_auth_failure_starts_reauth`, parametrized over
+  `Fault.HTTP_STATUS code=401` / `invalid_auth`, `Fault.CLOSE_4003` /
+  `user_blocked` and `Fault.CLOSE_4006` / `user_disabled` — the same fake
+  faults the ported `test_init.py` uses. It sets the entry up, asserts
+  `SETUP_ERROR` with that `error_reason_translation_key` and
+  `len(reauth_flows(hass, entry)) == 1`.
+- Non-vacuity: in `/tmp/p22c2-proof` (repo copied, `.venv` symlinked) every
+  setup `raise ConfigEntryAuthFailed(` became `raise ConfigEntryError(`;
+  `pytest -q tests_core/loxone_miniserver/test_reauth.py` →
+  `3 failed, 1 passed` — each parametrized case fails `assert 0 == 1` on
+  `reauth_flows(...)` while `SETUP_ERROR` and the key still hold; the
+  runtime close-4003 test passes (it does not go through the setup raise).
+  On the real tree the file is `4 passed`.
+- The three claims now name the test: the `test_init.py` module docstring
+  and the docstrings of `test_wrong_password_fails_setup` (the `http-401`
+  case) and `test_fatal_auth_answers_at_setup` (the `close-4003`/`4006`
+  cases); the Divergences bullet above says where the assertions live.
+
+## M2 — `docs-installation-parameters` (commit `7627da7`)
+
+- Restored `docs-installation-parameters: done` on PR 1's row of
+  `docs/core/export-map.yaml`, byte-identical to `14929f3` (line 189 there,
+  between `config-entry-unloading` and `entity-unavailable`).
+
+## Minors 3, 4, 7 (commit `17e940a`)
+
+- Export map: the two "all twelve of its tests" comments (log-when-
+  unavailable on PR 1, dynamic/stale on PR 24) now read "all ten of its
+  test functions (eleven cases)"; the report's "11 tests (12 cases)" and
+  "11 functions (12 cases)" are corrected to 10 / 11.
+- The report (Rule → test → perturbation note) now states that
+  `exception-translations` stays claimed in the map but renders `todo`,
+  with an exporter warning, in every export until `test_switch.py` is
+  exported — the same render as at base.
+- Report status line: head `80c1ded` → `50a39d0` (the head the review saw)
+  and "12 entry-lifecycle tests" → 11. The dynamic/stale row was already
+  named PR 24 in the report and the map; the original brief's "PR 26" was
+  the wrong number (minor 7) — nothing to change, recorded here.
+- Truthfulness rides along: the PR 3 row comment and the report's
+  `test_reauth.py` bullet now cover the setup-auth test M1 added to that
+  file (it no longer holds "the one runtime test").
+
+## Export proofs (this round)
+
+`uv run --frozen python scripts/export_core.py --pr 1 --dest /tmp/p22c2-core1`
+and `--pr 3 --dest /tmp/p22c2-core3` (scratch core skeletons; list-only mode
+prints no quality scale). Rendered `quality_scale.yaml`, identical rows in
+both exports:
+
+```text
+$ grep -n "docs-installation-parameters\|reauthentication-flow" \
+      <dest>/homeassistant/components/loxone_miniserver/quality_scale.yaml
+38:  docs-installation-parameters: done
+43:  reauthentication-flow: todo
+```
+
+`docs-installation-parameters` renders `done` again (it had been `todo` in
+every export since `80c1ded`); `reauthentication-flow` is `todo` in both
+because the PR 3 row claims no rule yet ("the claim needs the flow tests",
+map comment). The `--pr 1` run still warns "exception-translations claimed
+done but test_switch.py is not in the export; written as todo" — minor 4,
+as documented above.
+
+## Gates (all `--frozen`, `-p no:cacheprovider`)
+
+```text
+$ uv run --frozen pytest -q tests_core
+35 passed, 5 warnings in 2.36s
+$ uv run --frozen pytest -q tests/test_export_core.py
+111 passed, 5 warnings in 23.73s
+$ uv run --frozen mypy
+Success: no issues found in 231 source files
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check
+301 files already formatted
+```
+
+Skipped, per the brief's gate set: the full suite, `check_coverage.py`,
+`build_strings.py --check --require-complete`, the `gen_*.py --check` trio,
+`check-aioloxone-ref.sh` and `prek run --all-files` — this round touches no
+strings, generated files or library ref, and the per-commit prek hooks ran
+ruff, mypy --strict, gitleaks, the protected-files guard and the fast
+pytest subset on every commit above. No protected paths touched; no owner
+patch needed.
+
+WP P.22c2 STATUS: DONE | head 17e940a (+this report commit) | report docs/rework/reports/WP-P.22c.md | setup-auth reauth test added and proven non-vacuous (3 failed under ConfigEntryError), docs-installation-parameters restored and rendering done, minors 3/4/7 corrected, all five gates green.
