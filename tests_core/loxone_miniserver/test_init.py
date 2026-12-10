@@ -9,10 +9,11 @@ never a socket. The fake issues no token and runs no login commands, so the
 source suite's token-persistence, kill-token and 401-ledger tests stay in the
 custom suite (WP-P.22c report lists each and why); nothing ported here reads
 integration internals. Two source assertions have no counterpart in this
-file: the reauth flow a failed auth setup starts (PR 1's export cuts
-``async_step_reauth`` out of ``config_flow.py``, so it is asserted in
-``test_reauth.py``, listed on PR 3) and the wire fake's closed socket on
-Home Assistant's stop (the in-memory ``run()`` waits for the unload).
+file: the reauth flow a failed auth setup starts (asserted by
+``test_setup_auth_failure_starts_reauth`` in ``test_reauth.py``, listed on
+PR 3, because PR 1's export cuts ``async_step_reauth`` out of
+``config_flow.py``) and the wire fake's closed socket on Home Assistant's
+stop (the in-memory ``run()`` waits for the unload).
 """
 
 from __future__ import annotations
@@ -113,7 +114,8 @@ async def test_wrong_password_fails_setup(
     The source also asserted the reauth flow the failure starts; PR 1's
     ``config_flow.py`` is exported without ``async_step_reauth``, so no flow
     can exist against this export and the assertion lives in
-    ``test_reauth.py``, which ``docs/core/export-map.yaml`` lists on PR 3.
+    ``test_reauth.py::test_setup_auth_failure_starts_reauth`` (the
+    ``http-401`` case), which ``docs/core/export-map.yaml`` lists on PR 3.
     """
     refusing = FakeClient(serial=MINISERVER_SERIAL)
     # The wire source stored a wrong password; the in-memory fake answers the
@@ -146,8 +148,9 @@ async def test_fatal_auth_answers_at_setup(
 ) -> None:
     """A blocked or disabled user during setup -> ``SETUP_ERROR`` with its own key.
 
-    The reauth flow the source asserted here travels with
-    ``test_wrong_password_fails_setup`` (see its docstring).
+    The reauth flow the source asserted here lives in
+    ``test_reauth.py::test_setup_auth_failure_starts_reauth`` (the
+    ``close-4003`` and ``close-4006`` cases), which PR 3 ships.
     """
     fatal = FakeClient(serial=MINISERVER_SERIAL)
     fatal.inject(fault)

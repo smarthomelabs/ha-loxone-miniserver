@@ -97,8 +97,11 @@ half it can back, and carries dated "Not claimed yet" comments for the rest.
 - `test_home_assistant_stop…`: the session task being gone after stop replaces
   the wire close (the in-memory `run()` waits for the unload).
 - The reauth-flow assertions of `test_wrong_password…` and
-  `test_fatal_auth…` are absent from PR 1's file (docstrings say why); the
-  positive reauth assertion lives in `test_reauth.py` on PR 3.
+  `test_fatal_auth…` are absent from PR 1's file; since the P.22c2 fix round
+  they live in `test_reauth.py::test_setup_auth_failure_starts_reauth`
+  (parametrized `http-401` / `close-4003` / `close-4006`, review M1), on
+  PR 3, because PR 1's export cuts `async_step_reauth` out of
+  `config_flow.py`.
 
 ## Export proofs
 
