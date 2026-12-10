@@ -1,4 +1,4 @@
-"""Fixtures and helpers for the core-layout config-flow tests.
+"""Fixtures and helpers for the core-layout tests (config flow, switch platform).
 
 The Miniserver is faked with :class:`aioloxone.testing.FakeClient` patched
 into the flow's own seams (``config_flow.probe`` and
@@ -11,27 +11,31 @@ the divergences.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from types import ModuleType
-from typing import Any
+from typing import Any, NamedTuple, cast
 from unittest.mock import Mock, patch
 
 import pytest
 from aioloxone import ApiKeyInfo, LoxoneInvalidCredentialsError, LoxoneUnsupportedError
 from aioloxone.structure import meets_minimum_firmware
 from aioloxone.testing import FakeClient, Fault
-from aioloxone.testing.device import FAKE_FIRMWARE_VERSION, FAKE_PASSWORD, FAKE_USER
+from aioloxone.testing.device import FAKE_FIRMWARE_VERSION, FAKE_PASSWORD, FAKE_SERIAL, FAKE_USER
 from homeassistant.components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PASSWORD,
     CONF_PORT,
     CONF_SSL,
     CONF_USERNAME,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
     DOMAIN,
 )
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 #: Synthetic serial in the OUI spelling the source tests store (rule 2: invented).
 MINISERVER_SERIAL = "504F94000001"
@@ -58,6 +62,76 @@ def flow_module() -> ModuleType:
     just the exported module.
     """
     return importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
+
+
+def init_module() -> ModuleType:
+    """Return the module whose ``async_setup_entry`` reads ``_build_session``, resolved when called.
+
+    In a core checkout that is the flat component package: its ``__init__.py``
+    imports ``_build_session`` from ``entry.py`` and calls it through its own
+    globals. The custom build runs the same code from ``_core/``; its outer
+    package re-exports the hooks but never binds the factory, so the probe
+    falls back to the ``_core`` attribute the outer ``__init__`` sets — the
+    same rule as :func:`flow_module`: patch the binding where it is read.
+    """
+    package = importlib.import_module("homeassistant.components.loxone_miniserver")
+    return cast("ModuleType", getattr(package, "_core", package))
+
+
+class Loaded(NamedTuple):
+    """A set-up entry and the fake session running behind it."""
+
+    entry: MockConfigEntry
+    client: FakeClient
+
+
+@pytest.fixture
+async def fake_miniserver(hass: HomeAssistant) -> AsyncIterator[Callable[..., Awaitable[Loaded]]]:
+    """Put a ``FakeClient`` behind ``_build_session`` and set up an entry on it.
+
+    ``loaded = await fake_miniserver(structure=..., states=...)`` builds the
+    fake (never a socket, never the wire harness), patches the factory seam for
+    the rest of the test — the session setup builds is the one the entities
+    command through — and loads a config entry with the fake's credentials.
+    Entries this fixture loaded are unloaded on teardown, before the patch
+    goes away.
+    """
+    entries: list[MockConfigEntry] = []
+    with contextlib.ExitStack() as patches:
+
+        async def start(*, structure: Any = None, states: Any = None, platforms: Any = None) -> Loaded:
+            client = FakeClient(structure=structure, states=states)
+            patches.enter_context(patch.object(init_module(), "_build_session", return_value=client))
+            if platforms is not None:
+                # As the source suite's `setup_integration(platforms=...)`: the platform
+                # list an entry forwards, patched for the rest of the test.
+                entry_helpers = init_module().entry_helpers
+                patches.enter_context(patch.object(entry_helpers, "PLATFORMS", list(platforms)))
+            entry = MockConfigEntry(
+                domain=DOMAIN,
+                title="Synthetic Miniserver",
+                data={
+                    CONF_HOST: "127.0.0.1",
+                    CONF_PORT: 80,
+                    CONF_USERNAME: FAKE_USER,
+                    CONF_PASSWORD: FAKE_PASSWORD,
+                    CONF_SSL: False,
+                },
+                version=CONFIG_ENTRY_VERSION,
+                minor_version=CONFIG_ENTRY_MINOR_VERSION,
+                unique_id=FAKE_SERIAL,
+            )
+            entry.add_to_hass(hass)
+            entries.append(entry)
+            await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            assert entry.state is ConfigEntryState.LOADED
+            return Loaded(entry=entry, client=client)
+
+        yield start
+        for entry in entries:
+            if entry.state is ConfigEntryState.LOADED:
+                await hass.config_entries.async_unload(entry.entry_id)
 
 
 class FakeDevice:

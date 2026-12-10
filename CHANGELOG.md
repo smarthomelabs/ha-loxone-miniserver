@@ -106,6 +106,16 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `homeassistant` spellings onto the custom build's running modules so the
   files run in both trees.
 
+- The plain-`Switch` switch tests now ship with the core PR 1 export
+  (WP-P.22b, core plan §2.2); no user-visible change, tests only.
+  `tests_core/loxone_miniserver/test_switch.py` ports the plain-row tests of
+  `tests/platforms/test_switch.py` to the in-memory `FakeClient` patched at
+  `_build_session` (the I.7 seam): a three-control synthetic house (a plain
+  switch, a lockable one and a read-only one) drives inventory, read-back
+  without optimism, the lock refusal, the refused write and the entity
+  snapshot; the rows of other control types stay with their later pull
+  requests.
+
 ### Changed
 
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
