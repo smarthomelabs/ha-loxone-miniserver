@@ -369,12 +369,14 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
     """The loss and the recovery of a pass are each logged once, at info; entities ride the flip.
 
     Quality scale `log-when-unavailable` (ported from ``test_runtime.py``'s
-    availability test). The in-memory fake ends the pass and comes back in one
-    tick (§4.2, no back-off), so ``unavailable`` is read off the event bus
-    inside the tick, and a second drop after the recovery shows the guard
-    reset: each down period logs one loss line and one return line, never a
-    repeat. Caplog is pinned to INFO so a line demoted below info is not
-    captured.
+    availability test). What this proves, exactly: across two separate down
+    periods, each flip logs one loss line and one recovery line at info and
+    nothing else. The in-memory fake ends the pass and comes back in one tick
+    (§4.2, no back-off), so ``unavailable`` is read off the event bus inside
+    the tick; it cannot hold the link down across a second failed attempt, so
+    "no repeat while down" is not covered here (export-map comment, P.22f
+    review major 2). Caplog is pinned to INFO so a line demoted below info is
+    not captured.
 
     Non-vacuity (P4): ``_LOGGER.info`` -> ``_LOGGER.debug`` on both lines in
     ``entry.py`` leaves no INFO records and fails the level and text

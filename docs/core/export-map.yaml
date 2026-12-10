@@ -192,7 +192,15 @@ prs:
       docs-installation-parameters: done
       entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
       integration-owner: done
-      log-when-unavailable: {status: done, files: [entry.py], tests: [test_init.py]}
+      # Not claimed yet (P.22f review major 2, option c): the core-layout
+      # test_init.py now proves one info line on loss and one on recovery per
+      # flip (perturbation P4 red), but the in-memory fake reconnects within
+      # the same tick, so no test can hold the link down across a second
+      # failed attempt until aioloxone's FakeClient can refuse reconnects
+      # (library follow-up); "no repeat while down" stays untested. When the
+      # rule is claimed, PRs 19 (media_player), 23 (camera) and 26
+      # (coordinator) must add their own log tests: their availability log
+      # lines live outside entry.py (review minor 3).
       parallel-updates: {status: done, files: [switch.py]}
       # Not claimed yet (P.22b review major 1): every entity test_switch.py
       # builds is the main entity of its device (translation_key None,
