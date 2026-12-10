@@ -37,7 +37,12 @@ from homeassistant.components.loxone_miniserver.const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from homeassistant.config_entries import ConfigEntryState, ConfigSubentryFlow
+from homeassistant.config_entries import (
+    ConfigEntryState,
+    ConfigFlowResult,
+    ConfigSubentryFlow,
+    OptionsFlow,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownHandler
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -442,6 +447,26 @@ async def test_no_options_flow_factory_raises_unknown_handler(hass: HomeAssistan
     entry = entry_for_hass(hass, loaded=True)
     with FeatureHooks(options_flow=None)("options_flow"), pytest.raises(UnknownHandler):
         await hass.config_entries.options.async_init(entry.entry_id)
+
+
+class SyntheticOptionsFlow(OptionsFlow):
+    """An options flow standing in for a feature's (rule 2: invented)."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_abort(reason="synthetic")
+
+
+async def test_an_options_flow_factory_builds_the_flow(hass: HomeAssistant) -> None:
+    """A feature's factory is called through the options manager: the flow runs.
+
+    Covers ``async_get_options_flow`` returning the built flow, the other
+    side of the ``UnknownHandler`` refusal above, through the same public call.
+    """
+    entry = entry_for_hass(hass, loaded=True)
+    with FeatureHooks(options_flow=SyntheticOptionsFlow)("options_flow"):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "synthetic"
 
 
 async def test_an_unloaded_entry_offers_no_subentry_types(hass: HomeAssistant) -> None:

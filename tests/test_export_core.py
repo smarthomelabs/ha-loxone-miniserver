@@ -957,6 +957,16 @@ def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: 
     )
 
 
+def test_real_token_helper_rides_the_reauth_pull_request() -> None:
+    """WP P.22e: PR 1 cuts the token-stripping helper with its two callers; PR 3 carries it."""
+    one = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
+    assert "_without_token" not in one
+    assert "TOKEN_DATA_KEYS" not in one
+    three = exporter.build_export(REPO_ROOT, 3).component["config_flow.py"].decode()
+    assert "_without_token" in three
+    assert "TOKEN_DATA_KEYS" in three
+
+
 _PROBE = """\
 import importlib, importlib.util, json, sys
 from pathlib import Path

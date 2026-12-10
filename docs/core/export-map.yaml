@@ -79,6 +79,9 @@ members_from:
     __init__: 2
     async_step_reauth*: 3
     async_step_reconfigure: 3
+    # The token-stripping helper the reauth and reconfigure steps call; PR 1
+    # cuts both of them, so nothing is left to call it (WP P.22e).
+    _without_token: 3
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
