@@ -79,6 +79,9 @@ members_from:
     __init__: 2
     async_step_reauth*: 3
     async_step_reconfigure: 3
+    # The token-stripping helper the reauth and reconfigure steps call; PR 1
+    # cuts both of them, so nothing is left to call it (WP P.22e).
+    _without_token: 3
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
@@ -165,12 +168,8 @@ prs:
         status: done
         comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
       common-modules: done
-      # Not claimed yet (P.22a review major 2): the exporter cuts the DHCP,
-      # reauth and options members out of PR 1's config_flow.py, and nothing
-      # in this row's tests reaches the options-flow and subentry hooks or
-      # _without_token, so the exported flow sits at 94 %, not core's 100 %.
-      # Claim config-flow and config-flow-test-coverage again when that cut
-      # flow is covered end to end.
+      config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
       docs-actions:
         status: exempt
         comment: This pull request adds no actions.
@@ -225,7 +224,13 @@ prs:
     # host update, the not_loxone_miniserver abort and the confirm submit go
     # unreached. Claim discovery and discovery-update-info when the PR 2
     # package ports tests/config_flow/test_dhcp.py.
-    quality_scale: {}
+    quality_scale:
+      # The DHCP/reauth/reconfigure flow tests are not ported yet, so the
+      # exported config_flow.py sits below 100 % (91 % for PR 2). Claim
+      # config-flow-test-coverage done again when those tests arrive.
+      config-flow-test-coverage:
+        status: todo
+        comment: The DHCP flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
   3:
     title: Reauthentication and reconfigure
     files: []
@@ -237,7 +242,12 @@ prs:
     # close-4003 one and the setup-auth one, P.22c2; PR 1's cut
     # ``config_flow.py`` has no ``async_step_reauth``), so it rides here; the
     # claim needs the flow tests, not these.
-    quality_scale: {}
+    quality_scale:
+      # Same override carries past PR 3 (claims are cumulative) until the
+      # reauth and reconfigure flow tests are ported (81 % on this export).
+      config-flow-test-coverage:
+        status: todo
+        comment: The reauth and reconfigure flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
   4:
     title: binary_sensor and window contacts
     files: [binary_sensor.py, window_contacts.py]

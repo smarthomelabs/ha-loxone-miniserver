@@ -116,6 +116,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   snapshot; the rows of other control types stay with their later pull
   requests.
 
+- The core PR 1 export is covered to Home Assistant's flow bar (WP P.22e);
+  no user-visible change, tests and export metadata only. Six tests in
+  `tests_core/loxone_miniserver/test_config_flow.py` drive the three
+  flow-class hooks the export keeps (options support, the options-flow
+  factory and refusal, the subentry-type table) through Home Assistant's
+  public entry properties and options manager, bringing the exported
+  `config_flow.py` to 100 % line and branch coverage, and the map now
+  claims `config-flow` and `config-flow-test-coverage` on PR 1's row;
+  `_without_token` rides PR 3 with its only callers.
+  Fix round P.22e2: PR 2 and PR 3's rows override `config-flow-test-coverage`
+  back to `todo` (claims are cumulative, and those exports sit below 100 %
+  until the DHCP, reauth and reconfigure flow tests are ported), and the
+  core-layout flow tests import the flow module before reading
+  `config_entries.HANDLERS`, so every hook test passes on its own.
+
 ### Changed
 
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its

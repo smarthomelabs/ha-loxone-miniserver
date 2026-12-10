@@ -497,16 +497,29 @@ def test_evidence_file_of_a_later_row_downgrades(tmp_path: Path) -> None:
 
 
 def test_real_pr1_claims_only_what_it_can_back() -> None:
-    """PR 1's exported flow is not at core's 100 % (the cut leaves the options-flow
-    and subentry hooks and ``_without_token`` unreached), so the flow coverage rules
-    stay todo (P.22a review major 2), the exemptions hold, and PR 1 is not ready."""
+    """PR 1 claims the two flow rules it can back (the exported flow is at core's
+    100 %, WP P.22e), the exemptions hold, and PR 1 is still not ready: brands
+    (not merged) and dependency-transparency (owner) stay todo."""
     export = exporter.build_export(REPO_ROOT, 1)
     rules = yaml.safe_load(export.component["quality_scale.yaml"])["rules"]
-    assert rules["config-flow-test-coverage"] == "todo"
-    assert rules["config-flow"] == "todo"
+    assert rules["config-flow-test-coverage"] == "done"
+    assert rules["config-flow"] == "done"
     assert rules["action-setup"]["status"] == "exempt"
     assert rules["docs-actions"]["status"] == "exempt"
     assert not export.ready
+
+
+def test_coverage_claim_is_overridden_until_the_flow_tests_arrive() -> None:
+    """PR 1 exports config-flow-test-coverage done; PRs 2, 3 and later export the
+    row override todo, because their flow tests (DHCP, reauth, reconfigure) are
+    not ported yet and the exported flow sits below 100 % there."""
+    pr1 = yaml.safe_load(exporter.build_export(REPO_ROOT, 1).component["quality_scale.yaml"])["rules"]
+    assert pr1["config-flow-test-coverage"] == "done"
+    for pr, kwargs in ((2, {}), (3, {}), (10, {"with_closure": True})):
+        rules = yaml.safe_load(exporter.build_export(REPO_ROOT, pr, **kwargs).component["quality_scale.yaml"])["rules"]
+        claim = rules["config-flow-test-coverage"]
+        status = claim["status"] if isinstance(claim, dict) else claim
+        assert status == "todo", f"PR {pr}"
 
 
 def test_map_code_claims_name_their_tests() -> None:
@@ -955,6 +968,16 @@ def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: 
         for name in export.component
         if name.endswith(".py") and name != "__init__.py"
     )
+
+
+def test_real_token_helper_rides_the_reauth_pull_request() -> None:
+    """WP P.22e: PR 1 cuts the token-stripping helper with its two callers; PR 3 carries it."""
+    one = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
+    assert "_without_token" not in one
+    assert "TOKEN_DATA_KEYS" not in one
+    three = exporter.build_export(REPO_ROOT, 3).component["config_flow.py"].decode()
+    assert "_without_token" in three
+    assert "TOKEN_DATA_KEYS" in three
 
 
 _PROBE = """\
