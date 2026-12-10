@@ -21,9 +21,9 @@
 # exported tests, and an action exemption holds only while the export registers
 # no action. Test names are core's conventional ones; the porting work package
 # updates them if it names a file otherwise. An `exempt` claim needs a comment.
-# `brands` stays `todo` until `brands_merged` is true (core plan 2.2), and
-# `dependency-transparency` is claimed once aioloxone 0.2.0 is published with
-# attestations (owner decision 2026-12-07: PR 1 waits for both).
+# `brands` stays `todo` until `brands_merged` is true (core plan 2.2);
+# `dependency-transparency` is claimed by PR 1 now that aioloxone 0.2.0 is
+# published with attestations (owner decision 2026-12-07 satisfied).
 #
 # `tier` is the manifest's `quality_scale` from that row on (plan 2.7): Bronze
 # from PR 1, Silver after PR 3 + PR 20, Gold after PR 21 + PR 25, Platinum with
@@ -170,6 +170,9 @@ prs:
       common-modules: done
       config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
       config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      dependency-transparency:
+        status: done
+        comment: aioloxone 0.2.0 is published on PyPI from the public repository's release workflow with provenance attestations, and this manifest pins aioloxone==0.2.0 exactly.
       docs-actions:
         status: exempt
         comment: This pull request adds no actions.
