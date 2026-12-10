@@ -28,6 +28,10 @@ _ALIASES: dict[str, str] = {
     "homeassistant.components.loxone_miniserver": _PACKAGE,
     "homeassistant.components.loxone_miniserver.config_flow": f"{_PACKAGE}._core.config_flow",
     "homeassistant.components.loxone_miniserver.const": f"{_PACKAGE}.const",
+    # ``exceptions`` must join the map: importing it under the ``homeassistant``
+    # spelling without an entry would run the same file a second time and the
+    # raised class would not be the class a test imports (P.22c).
+    "homeassistant.components.loxone_miniserver.exceptions": f"{_PACKAGE}.exceptions",
 }
 
 for _ha_name, _custom_name in _ALIASES.items():
