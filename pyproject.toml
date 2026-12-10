@@ -15,7 +15,7 @@ dependencies = [
     # Home Assistant installs it from PyPI; for development and CI,
     # [tool.uv.sources] below resolves it from the sibling checkout at the
     # matching tag (see docs/development.md and scripts/link-aioloxone.sh).
-    "aioloxone==0.1.0",
+    "aioloxone==0.2.0",
 ]
 
 [dependency-groups]
