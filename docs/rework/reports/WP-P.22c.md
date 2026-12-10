@@ -4,7 +4,7 @@ Branch `wp/P.22c-core-tests-init`, worktree `wt/P.22c/ha-loxone-miniserver`.
 
 ## What was built
 
-- `tests_core/loxone_miniserver/test_init.py` — 11 tests (12 cases) ported
+- `tests_core/loxone_miniserver/test_init.py` — 10 tests (11 cases) ported
   from `tests/test_entry.py` for core PR 1, faking the Miniserver with
   `aioloxone.testing.FakeClient` patched at the integration's `_build_session`
   seam (`runtime_module()` in the package conftest resolves the *running*
@@ -12,11 +12,13 @@ Branch `wp/P.22c-core-tests-init`, worktree `wt/P.22c/ha-loxone-miniserver`.
   patching the alias package itself would create a second module object and
   the patch would miss — the first local run proved it by dialling a real
   socket, `HASocketBlockedError`).
-- `tests_core/loxone_miniserver/test_reauth.py` — the one runtime test that
-  needs `async_step_reauth` to exist (the P.22a blocker-1 rule: never ship a
-  test to a PR whose cut cannot run it; PR 1's export cuts the reauth step),
-  listed on the PR 3 row of `docs/core/export-map.yaml`. Against the PR 1
-  export the flow cannot start and teardown raises `UnknownStep`.
+- `tests_core/loxone_miniserver/test_reauth.py` — the tests that need
+  `async_step_reauth` to exist: the runtime close-4003 test, and since the
+  P.22c2 fix round the setup-auth reauth test too (review M1; the P.22a
+  blocker-1 rule: never ship a test to a PR whose cut cannot run it; PR 1's
+  export cuts the reauth step), listed on the PR 3 row of
+  `docs/core/export-map.yaml`. Against the PR 1 export the flow cannot start
+  and teardown raises `UnknownStep`.
 - `tests_core/loxone_miniserver/conftest.py` — `runtime_module()`,
   `SessionSeam` + `fake_session` (queue of `FakeClient`s standing in for
   `_build_session`), `synthetic_entry()`, `setup_entry()`, and the shared
@@ -47,11 +49,16 @@ reverted. Outputs are verbatim `pytest -q` tails.
 The export map now states exactly this: PR 1 keeps `runtime-data`,
 `test-before-setup`, `config-entry-unloading` and the `exception-translations`
 half it can back, and carries dated "Not claimed yet" comments for the rest.
+`exception-translations` stays claimed in the map, but the claim names
+`test_switch.py`, which PR 1 does not export, so the exporter renders it
+`todo` (with a warning) in every export until `test_switch.py` is ported —
+the same render as at base (P.22c2, review minor 4).
 
 ## Source tests not ported, with reasons
 
-`tests/test_entry.py` has 28 tests; 11 functions (12 cases) ported to
-`test_init.py`, 1 to `test_reauth.py`, 17 stay custom-only:
+`tests/test_entry.py` has 28 tests; 10 functions (11 cases) ported to
+`test_init.py`, 1 to `test_reauth.py` (P.22c2 added a second, setup-auth test
+to that file; the split counts source tests), 17 stay custom-only:
 
 - `test_token_is_persisted_without_a_reload`, `test_reload_reuses_the_stored_token`,
   `test_unreadable_stored_token_falls_back_to_the_password`,
@@ -160,4 +167,4 @@ export map instead of being left falsely claimed.
 - `tests_core/` files are not generated, so `build_custom.py --check` is
   unaffected by them.
 
-WP P.22c STATUS: DONE | head 80c1ded | report docs/rework/reports/WP-P.22c.md | 12 entry-lifecycle tests ported to tests_core (test_init.py on PR 1, test_reauth.py on PR 3), six-rule audit done with perturbations: four claimed, log-when-unavailable/devices/dynamic/stale unclaimed in export-map.yaml, all gates green.
+WP P.22c STATUS: DONE | head 50a39d0 | report docs/rework/reports/WP-P.22c.md | 11 entry-lifecycle tests ported to tests_core (test_init.py on PR 1, test_reauth.py on PR 3), six-rule audit done with perturbations: four claimed, log-when-unavailable/devices/dynamic/stale unclaimed in export-map.yaml, all gates green.

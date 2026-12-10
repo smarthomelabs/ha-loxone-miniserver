@@ -192,9 +192,10 @@ prs:
       integration-owner: done
       # Not claimed yet (P.22c rule audit): the ported test_init.py never
       # reads the availability log; with the loss and recovery lines lowered
-      # from info to debug all twelve of its tests still pass (perturbation
-      # P4, docs/rework/reports/WP-P.22c.md). Claim log-when-unavailable when
-      # a core-layout test asserts the two info lines on a real flip.
+      # from info to debug all ten of its test functions (eleven cases) still
+      # pass (perturbation P4, docs/rework/reports/WP-P.22c.md). Claim
+      # log-when-unavailable when a core-layout test asserts the two info
+      # lines on a real flip.
       parallel-updates: {status: done, files: [switch.py]}
       # Not claimed yet (P.22c rule audit): no core-layout test reads the
       # device registry yet; dropping the hub's identifiers, giving every hub
@@ -223,10 +224,11 @@ prs:
     tests:
       - test_reauth.py
     # Not claimed yet (same reason as PR 2): the flow tests for the reauth
-    # and reconfigure steps arrive with that package. ``test_reauth.py`` is
-    # the one runtime test that needs the reauth step to exist (PR 1's cut
-    # ``config_flow.py`` has no ``async_step_reauth``), so it rides here
-    # (P.22c); the claim needs the flow tests, not this one.
+    # and reconfigure steps arrive with that package. ``test_reauth.py``
+    # holds the tests that need the reauth step to exist (the runtime
+    # close-4003 one and the setup-auth one, P.22c2; PR 1's cut
+    # ``config_flow.py`` has no ``async_step_reauth``), so it rides here; the
+    # claim needs the flow tests, not these.
     quality_scale: {}
   4:
     title: binary_sensor and window contacts
@@ -332,8 +334,9 @@ prs:
     quality_scale:
       # Not claimed yet (P.22c rule audit): test_init.py is PR 1's entry
       # lifecycle file and reaches neither module; gutting the stale removal
-      # judgement and the structure watch leaves all twelve of its tests green
-      # (perturbation P7, docs/rework/reports/WP-P.22c.md). Claim both with
+      # judgement and the structure watch leaves all ten of its test
+      # functions (eleven cases) green (perturbation P7,
+      # docs/rework/reports/WP-P.22c.md). Claim both with
       # this pull request's own tests (a removed control, a pushed structure
       # change).
   25:
