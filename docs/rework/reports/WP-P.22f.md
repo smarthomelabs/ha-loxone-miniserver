@@ -1,7 +1,8 @@
 # WP-P.22f — core-layout tests for `devices` and `log-when-unavailable`; claim both
 
 Branch `wp/P.22f-pr1-devices-log`, worktree `wt/P.22f/ha-loxone-miniserver`,
-on main `6210a20`.
+on the P.22e branch head `6210a20` (`wp/P.22e-pr1-flow-coverage`; main does
+not have P.22e).
 
 ## What was built
 
@@ -41,7 +42,9 @@ on main `6210a20`.
   replaces the two P.22c-audit comments with
   `devices: {status: done, files: [devices.py], tests: [test_init.py]}` and
   `log-when-unavailable: {status: done, files: [entry.py], tests: [test_init.py]}`;
-  the `entity-translations` comment and every other rule are untouched.
+  as written this was false — the hunk replaced
+  `docs-installation-parameters: done` instead of adding beside it; the fix
+  round (P.22f2, below) restored it.
   `tests/test_export_core.py` needed no flip: `test_real_pr1_claims_only_what_it_can_back`
   pins the config-flow rules and the exemptions only, and
   `test_map_code_claims_name_their_tests` accepts the new claims as they name
