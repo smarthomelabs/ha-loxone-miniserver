@@ -497,7 +497,9 @@ def test_evidence_file_of_a_later_row_downgrades(tmp_path: Path) -> None:
 
 
 def test_real_pr1_claims_only_what_it_can_back() -> None:
-    """PR 1 carries no core tests and registers no action: the test rules stay todo and the exemptions hold."""
+    """PR 1's exported flow is not at core's 100 % (the cut leaves the options-flow
+    and subentry hooks and ``_without_token`` unreached), so the flow coverage rules
+    stay todo (P.22a review major 2), the exemptions hold, and PR 1 is not ready."""
     export = exporter.build_export(REPO_ROOT, 1)
     rules = yaml.safe_load(export.component["quality_scale.yaml"])["rules"]
     assert rules["config-flow-test-coverage"] == "todo"
@@ -575,6 +577,7 @@ def _real_copy(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     shutil.copytree(REPO_ROOT / "integration", root / "integration")
     shutil.copytree(REPO_ROOT / "custom" / "overlay", root / "custom" / "overlay")
+    shutil.copytree(REPO_ROOT / "tests_core", root / "tests_core", ignore=shutil.ignore_patterns("__pycache__"))
     (root / "docs" / "core").mkdir(parents=True)
     shutil.copy2(REPO_ROOT / exporter.DEFAULT_MAP, root / exporter.DEFAULT_MAP)
     return root
