@@ -42,11 +42,9 @@ from homeassistant.const import (
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import snapshot_platform
 
 if TYPE_CHECKING:
     from homeassistant.core import State
-    from syrupy.assertion import SnapshotAssertion
 
     from .conftest import Loaded
 
@@ -179,11 +177,15 @@ async def test_a_locked_switch_refuses_and_sends_nothing(
     hass: HomeAssistant,
     fake_miniserver: Callable[..., Awaitable[Loaded]],
 ) -> None:
-    """``jLocked.locked = 1`` → the translated ``ServiceValidationError``, nothing sent (``foundation.md`` §5)."""
+    """``jLocked.locked = 1`` → the translated ``ServiceValidationError``, nothing sent (``foundation.md`` §5).
+
+    The refusal is the command path's, not the attribute's: the ``locked``
+    state attribute itself rides the diagnostics row (M4, WP P.23b), so this
+    test never reads it — the push landing is proven by the refusal.
+    """
     loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
     loaded.client.push(PORCH_LOCK, '{"locked":1,"reason":"x"}')
     await hass.async_block_till_done()
-    assert _state(hass, PORCH).attributes["locked"] is True
 
     for service in ("turn_on", "turn_off"):
         with pytest.raises(ServiceValidationError) as raised:
@@ -288,18 +290,6 @@ async def test_removal_releases_the_value_subscription(
         assert hass.states.get(entity_id) is None
 
     assert set(open_streams.values()) == {PORCH_ACTIVE, PORCH_LOCK}  # nothing else was touched
-
-
-async def test_every_switch_entity(
-    hass: HomeAssistant,
-    fake_miniserver: Callable[..., Awaitable[Loaded]],
-    snapshot: SnapshotAssertion,
-) -> None:
-    """Registry entry and state of every switch the plain rows build, one of them reported."""
-    loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={}, platforms=[Platform.SWITCH])
-    await _push(hass, loaded.client, HALL, HALL_ACTIVE, 1.0)
-
-    await snapshot_platform(hass, er.async_get(hass), snapshot, loaded.entry.entry_id)
 
 
 async def test_every_writable_row_ships_a_command_builder(

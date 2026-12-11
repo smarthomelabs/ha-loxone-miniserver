@@ -152,8 +152,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   tuple in row 1, the structure store is the caller's decision passed into
   `build_session` (the kill-token pass simply builds without one), and the
   five static state attributes and `STATIC_ATTRIBUTES` ship with row 21, so
-  PR 1's `SHARED_ATTRIBUTES` keeps only the lock attributes; the subentry
-  hook ships with row 28, the row that ships `subentry_flow.py`; and the
+  PR 1's `SHARED_ATTRIBUTES` is an empty floor (the lock attributes joined
+  them there with WP P.23b); the subentry
   flow-hook tests split so the options-hook tests ship with row 20 (they
   failed 4/4 on the row 19 export and pass 4/4 on row 20's; the subentry
   file passes 2/2 on row 28's).
@@ -190,6 +190,25 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   lets Home Assistant place the device at creation and later rows restore
   the pass-owned rule verbatim. No behaviour change for the custom
   integration: the flag runs `False` there, as before.
+
+- Core pull request 1 ships the two plain switch rows only (WP P.23b, core
+  review M2 #4, M4, M5): the mute, comfort-override, LCV2-presence and
+  zone-presence rows move out of the base `SCHEMAS` tuple into a builder
+  function each — `_mute_schemas`, `_comfort_override_schemas`,
+  `_lcv2_presence_schemas`, `_zone_presence_schemas` — whose
+  `SCHEMAS += …()` line marks itself, so each row arrives with its platform
+  (7, 10, 19, 23) with the same strings, icons and write commands; the
+  timed-switch countdown pair and the lock state attributes ride the
+  diagnostics row (21) through the `_COUNTDOWN`, `_TIMED_ATTRS` and
+  `SHARED_ATTRIBUTES` floors and the `LOCK_ATTRIBUTES` member schedule; and
+  the stairwell kind guess in `timed_switch_turn_on` now carries the one
+  plain comment a core reviewer asked for (M5, owner decision).
+  `tests_core/loxone_miniserver/test_switch.py` drops the snapshot test —
+  it asserts the `locked` attribute and the four late rows, which PR 1 does
+  not ship — and row 21 gains `test_switch_attributes.py`, which snapshots
+  the attributes when they arrive. No behaviour change for the custom
+  integration: every floor runs its full value there. PR 1 export: 3671
+  component lines before, 3443 after.
 
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
   probe result, the auth ledger, one `Structure` type and the raw-command gate

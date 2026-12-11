@@ -99,7 +99,10 @@ LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
 #: Everything the entity classes keep out of the recorder, whatever ends up on
 #: the state. The static half rides ``STATIC_ATTRIBUTES`` (row 21 of the core
 #: export map, review P.23a M2): an export without it keeps only the locks.
-SHARED_ATTRIBUTES = LOCK_ATTRIBUTES
+#: PR 1 keeps the locks out too (M4, WP P.23b): the base set is empty and each
+#: marked line brings its half back with its row.
+SHARED_ATTRIBUTES: frozenset[str] = frozenset()
+SHARED_ATTRIBUTES = LOCK_ATTRIBUTES  # feature: LOCK_ATTRIBUTES
 SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES  # feature: STATIC_ATTRIBUTES
 
 
@@ -330,18 +333,20 @@ class LoxoneEntity(Entity):
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
-        """The lock attributes plus the platform's own; the static five only on the taken-over compat path.
+        """The platform's own attributes; the static five and the locks only on later rows.
 
         Owner decision D-4 (audit M3): ``uuid``, ``device_type``, ``state_uuid``,
         ``room`` and ``category`` never change at runtime and travel in device
         diagnostics instead of the state; they appear here only while the entry
         carries takeover data with ``legacy_compat`` on
-        (:func:`_legacy_state_attributes_wanted`). ``locked_by`` and
-        ``lock_reason`` appear only while the control is locked.
+        (:func:`_legacy_state_attributes_wanted`). The lock attributes
+        (``locked``, ``locked_by``, ``lock_reason``) arrive with the
+        diagnostics row (M4, WP P.23b).
         """
-        lock = self._lock_state
-        attributes: dict[str, Any] = {ATTR_LOCKED: lock.is_locked}
-        if lock.is_locked:
+        attributes: dict[str, Any] = {}
+        lock = self._lock_state  # feature: LOCK_ATTRIBUTES
+        attributes[ATTR_LOCKED] = lock.is_locked  # feature: LOCK_ATTRIBUTES
+        if lock.is_locked:  # feature: LOCK_ATTRIBUTES
             attributes[ATTR_LOCKED_BY] = lock.locked.value
             attributes[ATTR_LOCK_REASON] = lock.reason
         if self._legacy_static_attributes:  # feature: _legacy_state_attributes_wanted

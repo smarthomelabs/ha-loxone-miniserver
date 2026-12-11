@@ -136,11 +136,49 @@ members_from:
     # the state attributes static_attributes_of() copies ride the dynamic
     # entity layer (row 21): nothing before it reads them (review P.23a M2).
     STATIC_ATTRIBUTES: 21
+    # the three lock attributes leave PR 1 too (M4, WP P.23b): the entity's
+    # extra_state_attributes keeps only the platform's own until the
+    # diagnostics row brings the locks back.
+    LOCK_ATTRIBUTES: 21
     # the description field, however, is written by energy.py (row 6) and
     # light.py (row 7): the field's first writer schedules it, or those rows'
     # exports raise TypeError building their schemas. device_type_of and the
     # static-attribute path keep their row 21.
     device_type: 6
+  switch.py:
+    # M2 #4 (WP P.23b): the four rows whose platform ships later leave with
+    # that platform — each `SCHEMAS +=` line is marked for its row's builder
+    # function, and the readers, builders, id helpers and constants go with it.
+    _mute_schemas: 23
+    mute_is_on: 23
+    mute_on: 23
+    mute_off: 23
+    _mute_id: 23
+    _comfort_override_schemas: 10
+    comfort_override_is_on: 10
+    comfort_mode_id: 10
+    comfort_override_on: 10
+    comfort_override_off: 10
+    _override_id: 10
+    COMFORT_OVERRIDE_REASON: 10
+    _lcv2_presence_schemas: 7
+    lcv2_presence_is_on: 7
+    lcv2_presence_on: 7
+    lcv2_presence_off: 7
+    _presence_id: 7
+    _has_presence_state: 7
+    _PRESENCE: 7
+    _zone_presence_schemas: 19
+    zone_presence_is_on: 19
+    zone_presence_on: 19
+    zone_presence_off: 19
+    _zone_presence_allowed: 19
+    # M4 (WP P.23b): the countdown attributes ride the diagnostics row; the
+    # timed row's attrs_fn falls back to the entity's no-op until then.
+    # _DELAY_TOTAL stays: the base timed row subscribes it.
+    timed_switch_attributes: 21
+    ATTR_DEACTIVATION_DELAY: 21
+    ATTR_DEACTIVATION_DELAY_TOTAL: 21
   const.py:
     # FEATURES is the feature-seam schedule; const.py ships in row 1, so the
     # tuple rides row 8, the first PR with a feature that reads it (review P.23a M2).
@@ -157,6 +195,11 @@ members_from:
     ATTR_STATE_UUID: 21
     ATTR_ROOM: 21
     ATTR_CATEGORY: 21
+    # the lock attributes ride the entity's lock row (M4, WP P.23b): the
+    # entity's extra_state_attributes is the only reader.
+    ATTR_LOCKED: 21
+    ATTR_LOCKED_BY: 21
+    ATTR_LOCK_REASON: 21
   devices.py:
     # M3 (WP P.23b): the §1.4 area pass ships with the row that ships the
     # dynamic devices; until then PR 1 suggests the room through
@@ -248,7 +291,6 @@ prs:
       - test_init.py
       - test_reauth.py
       - test_switch.py
-      - snapshots/test_switch.ambr
     quality_scale:
       # Bronze
       action-setup:
@@ -423,7 +465,9 @@ prs:
   21:
     title: diagnostics
     files: [diagnostics.py]
-    tests: []
+    tests:
+      - test_switch_attributes.py
+      - snapshots/test_switch_attributes.ambr
     quality_scale:
       diagnostics: {status: done, files: [diagnostics.py], tests: [test_diagnostics.py]}
   22:

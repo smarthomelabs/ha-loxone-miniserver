@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -1624,3 +1625,95 @@ def test_real_areas_row_ships_the_pass_again() -> None:
     assert "AREA_STORE_VERSION" in devices
     assert "CONF_CREATE_AREAS" in const
     assert "await _async_remove_area_store(hass, entry)" in init
+
+
+def test_real_pr1_switch_ships_only_the_plain_rows() -> None:
+    """M2 #4 + M5 + M4 on the real tree: PR 1's switch.py is the two plain rows alone."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    switch = export.component["switch.py"].decode()
+    assert 'key="switch",' in switch
+    assert 'key="timed_switch",' in switch
+    # the four late rows: builder functions, their `SCHEMAS +=` lines and their parts
+    for gone in (
+        "_mute_schemas",
+        "_comfort_override_schemas",
+        "_lcv2_presence_schemas",
+        "_zone_presence_schemas",
+        "mute_is_on",
+        "comfort_override",
+        "lcv2_presence",
+        "zone_presence",
+        "presence_command",
+        "COMFORT_OVERRIDE_REASON",
+        "_PRESENCE",
+        "IntercomV2",
+        "IRoomControllerV2",
+        "LightControllerV2",
+        "AudioZoneV2",
+        "EntityCategory",
+        "unique_ids",
+        "ATTR_DEACTIVATION_DELAY",
+        "timed_switch_attributes",
+    ):
+        assert gone not in switch, gone
+    # the timed row keeps its behaviour through the floors (the export is
+    # core-formatted at 88 columns, so compare without whitespace)
+    compact = "".join(switch.split())
+    assert "attrs_fn=_TIMED_ATTRS," in switch
+    # the core formatter may parenthesise the long floor assignment
+    assert re.search(r"_TIMED_ATTRS:.*?=\s*\(?\s*_no_attributes\b", switch, re.DOTALL)
+    assert "_COUNTDOWN:frozenset[str]=frozenset()" in compact
+    assert "_unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN" in switch
+    # M5: the kind guess is explained where it happens
+    assert "pulse` would switch it" in switch
+    # the four rows' strings are not exported either
+    strings = _strings(export)
+    assert set(strings.get("entity", {}).get("switch", {})) == set()
+
+
+def test_real_pr1_entity_ships_no_lock_attributes() -> None:
+    """M4 on the real tree: the lock half of the shared attributes is a later row."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    entity = export.component["entity.py"].decode()
+    const = export.component["const.py"].decode()
+    assert "SHARED_ATTRIBUTES: frozenset[str] = frozenset()" in entity
+    assert "LOCK_ATTRIBUTES" not in entity
+    assert "attributes: dict[str, Any] = {}" in entity
+    assert "ATTR_LOCKED" not in entity
+    for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
+        assert gone not in const, gone
+
+
+def test_real_later_rows_bring_back_their_switch_row() -> None:
+    """Each platform row brings exactly its own switch row; later rows' rows stay out."""
+    schedule = {
+        "_mute_schemas": 23,
+        "_comfort_override_schemas": 10,
+        "_lcv2_presence_schemas": 7,
+        "_zone_presence_schemas": 19,
+    }
+    for pr in (7, 10, 19, 23):
+        switch = exporter.build_export(REPO_ROOT, pr, with_closure=True).component["switch.py"].decode()
+        for member, first in schedule.items():
+            if first <= pr:
+                assert f"SCHEMAS += {member}()" in switch, (pr, member)
+            else:
+                assert member not in switch, (pr, member)
+
+
+def test_real_diagnostics_row_restores_the_attributes() -> None:
+    """Row 21 brings the lock attributes and the countdown pair back whole."""
+    export = exporter.build_export(REPO_ROOT, 21, with_closure=True)
+    entity = export.component["entity.py"].decode()
+    switch = export.component["switch.py"].decode()
+    assert "SHARED_ATTRIBUTES = LOCK_ATTRIBUTES" in entity
+    assert "attributes[ATTR_LOCKED] = lock.is_locked" in entity
+    assert "_COUNTDOWN = frozenset(" in switch
+    assert "_TIMED_ATTRS = timed_switch_attributes" in switch
+    strings = _strings(export)
+    # the three rows scheduled up to 21 ship their keys; the mute row (23) does not
+    assert set(strings.get("entity", {}).get("switch", {})) == {
+        "comfort_override",
+        "presence_detection",
+        "presence_simulation",
+    }
