@@ -93,11 +93,13 @@ members_from:
     # cuts both of them, so nothing is left to call it (WP P.22e).
     _without_token: 3
     # The options and subentry hooks ask features.py, which brings their
-    # modules only from row 20 (options_flow.py) and row 27 (subentry_flow.py)
-    # on (review P.23 B1); PR 1's flow is the user flow alone.
+    # modules only from row 20 (options_flow.py) and row 28 (subentry_flow.py)
+    # on (review P.23 B1); PR 1's flow is the user flow alone. The subentry
+    # hook ships with the row that ships subentry_flow.py itself (review P.23a
+    # Minor 1): row 27 exported it a row early, answering {} until 28.
     async_get_options_flow: 20
     async_supports_options_flow: 20
-    async_get_supported_subentry_types: 27
+    async_get_supported_subentry_types: 28
   entity.py:
     # The frozen legacy labels and the static-attribute path behind them
     # (review P.23 B2): PR 1's entity carries the lock attributes only; the
