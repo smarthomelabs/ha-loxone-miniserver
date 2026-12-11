@@ -30,7 +30,6 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import FakeClient, Fault
-from homeassistant.components.loxone_miniserver import switch
 from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -303,16 +302,20 @@ async def test_every_switch_entity(
     await snapshot_platform(hass, er.async_get(hass), snapshot, loaded.entry.entry_id)
 
 
-def test_a_writable_switch_row_names_both_builders() -> None:
-    """Review minor 1 (the table-build assert as a test): a row that writes
-    names both command builders; the ``_no_command`` sentinel is never shipped
-    behind a writable row, where it would raise ``NotImplementedError``."""
-    bad = [
-        d.key
-        for row in switch.SCHEMAS
-        if isinstance(d := row.description, switch.LoxoneSwitchDescription)
-        and d.writes
-        # sentinel identity: the module's own default, not an equal lambda
-        and (d.turn_on_cmd is switch._no_command or d.turn_off_cmd is switch._no_command)  # noqa: SLF001 - the sentinel is private on purpose
-    ]
-    assert not bad, f"writable switch rows without a command builder: {bad}"
+async def test_every_writable_row_ships_a_command_builder(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """Review P.23a Minor 3: the sentinel invariant through behaviour, not the private name.
+
+    Turning every writable row of this pull request on and off sends both wire
+    commands; the ``_no_command`` sentinel behind a writable row would raise
+    instead of sending. The table-identity twin (which also covers the rows of
+    later pull requests) stays in ``tests/platforms/test_switch.py``, where
+    reading the private sentinel is not exported to core.
+    """
+    loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
+    for uid in (HALL, PORCH):  # Garage is read-only and never built
+        await _call(hass, "turn_on", uid)
+        await _call(hass, "turn_off", uid)
+    assert _writes(loaded.client) == [f"{HALL}/on", f"{HALL}/off", f"{PORCH}/on", f"{PORCH}/off"]
