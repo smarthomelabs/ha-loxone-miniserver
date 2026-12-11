@@ -220,3 +220,148 @@ uv run --frozen prek run --all-files                    all hooks Passed (442 s)
 - `custom_components/` regenerated after each source edit and committed.
 - No new hardware assumptions: no live-check entries. No protected path
   touched; no `ALLOW_PROTECTED_EDIT`.
+
+## Fix round P.23a2 (review of 2026-12-10, `P.0/reports/P.23a-review.md`)
+
+Worktree `wt/P.23a2/ha-loxone-miniserver`, branch `wp/P.23a-core-structure`,
+base head `1dbf3e8`. One commit per item: M1 `30ff116`, M2 `1a6971b`,
+Minor 1 `a4d5e8a`, Minor 2 `7592e14` (carries the `device_type` retime found
+by its verification, see below), Minor 3 `9c4b4fe`, Minor 5 `632f810`,
+Minor 6 `9006401`, Minor 7 `882b79d`. Minor 4 is this report section.
+
+### M1 — the takeover steps run inside the core hook again (`30ff116`)
+
+The extension seam gained `after_platforms` / `after_start` (default no-op in
+`extension.py`); `__init__.py` marks the two calls inside `async_setup_entry`'s
+error mapping (`after_platforms` after the platforms forward, before
+`start_updates`; `after_start` after `features.async_after_updates`), and the
+overlay registers the real bodies in `custom/overlay/compat/hooks.py` (adopt
+finish; scanner, takeover issues, legacy-note, event bridge, bridge-issue
+refresh). The overlay's own hook is now a thin wrapper again.
+
+New order test `tests/takeover/test_setup_order.py::test_the_takeover_steps_run_around_the_first_push_update`
+pins the seam: at `async_finish_after_platforms` the session is still
+`CONNECTING` and the entry has its "not continued" report; at the scanner step
+it is `CONNECTED` and the phase is done. Non-vacuity proven both directions:
+moving the `after_platforms` call past `start_updates` fails the first assert;
+moving it before the platform forward fails the second.
+
+### M2 — the PR 1 residue (`1a6971b`)
+
+- `const.FEATURES` is now a `members_from` row-8 member of `const.py` (its
+  first reader is `features.py`, row 8) instead of an emptied tuple in every
+  export: rows 1-7 have no tuple at all; row 8 has the four features of its
+  own row. `cut_registrations` gained the `already_cut` tolerance (a declared
+  tuple a scheduled member already carried out is absent on purpose; the
+  exact label only, not a prefix). Two synthetic tests pin both edges, each
+  proven red by its mutation. `tests/test_core_pr1.py` and the export test
+  now expect absence, not emptiness.
+- `build_session(hass, entry, *, structure_store: StructureStore | None = None)`
+  — the caller decides. Setup marks its `features.structure_store(...)`
+  lookup; PR 1's export keeps only the honest default (`store = None`, the
+  library's own default value) and a comment. The kill-token pass simply
+  calls `build_session(hass, entry)`: no store, so it cannot write back the
+  cache file it just deleted. The docstring is caller-agnostic now.
+- `STATIC_ATTRIBUTES` and the five `ATTR_*` constants ride row 21 (their only
+  reader is the row-21 static path); `SHARED_ATTRIBUTES` is
+  `SHARED_ATTRIBUTES = LOCK_ATTRIBUTES` plus a marked union line, so PR 1's
+  `_unrecorded_attributes` is exactly what PR 1 puts on the state.
+  `ATTR_DEVICE_TYPE_SUB` (row 4's binary_sensor) and the lock attributes stay
+  in row 1.
+
+Consequence found while verifying Minor 2 and fixed in `7592e14`: the review's
+literal "schedule `device_type` with row 21" breaks every export of rows
+6-27 — `energy.py` (row 6) and `light.py` (row 7) pass `device_type=` to the
+description, and building their schemas raised `TypeError` (reproduced on the
+row-20 export). The field therefore rides row 6, its first writer; the
+static-attribute path keeps row 21. If the owner wants the field at 21 after
+all, rows 6/7 must not ship before it — that is a submission-plan decision,
+not a code question.
+
+### Minor 1 — subentry hook row (`a4d5e8a`)
+
+`async_get_supported_subentry_types` now ships at row 28 with
+`subentry_flow.py`; verified on the exports: row 27 has neither the hook nor
+the module, row 28 has both.
+
+### Minor 2 — hook tests per row (`7592e14`)
+
+`tests_core/loxone_miniserver/test_feature_hooks.py` split: the four options
+tests moved to `test_options_flow_hooks.py` (row 20's `tests:`), the two
+subentry tests stay in `test_feature_hooks.py` (row 28's). Row-verified in a
+stub core: options file 4 passed on row 20, 4 failed on row 19; subentry
+file 2 passed on row 28, 1 failed + 1 passed on row 19 (the {}-default test
+passes early by design — it asserts the absent-hook behaviour). The shared
+helpers are duplicated between the files on purpose: the exporter copies
+files, and each must run alone against its row's export.
+
+### Minor 3 — no private name in an exported test (`9c4b4fe`)
+
+`test_a_writable_switch_row_names_both_builders` left
+`tests_core/loxone_miniserver/test_switch.py`; `test_every_writable_row_ships_a_command_builder`
+turns HALL and PORCH on and off through the services and asserts the four
+wire commands on the fake. Non-vacuity: swapping the plain row's
+`turn_on_cmd` back to `_no_command` fails it with `NotImplementedError`; the
+table-identity twin (which covers later rows too) stays in
+`tests/platforms/test_switch.py`.
+
+### Minor 4 — stale docstrings in the PR 1 export (this section; P.23c's pass)
+
+P.23c's comment pass should fix these exported-docstring statements this WP
+made false (they are true of the custom source, false of rows 1-7):
+
+- `__init__.py:11` — "`async_setup` stays the domain-level hook" (cut);
+  `__init__.py:16-21` — `:mod:\`.features\`` and "the custom distribution's
+  own `__init__.py`" (cut module); after M2 also the "No feature offers a
+  structure cache…" comment is only true vacuously.
+- `entry.py:13,20-30,48` — the `custom_components…` module refs, the takeover
+  steps 4/7 (M1 made these *more* false: they now name `after_platforms`/
+  `after_start`), `const.FEATURES` (gone from row 1 since M2).
+- `config_flow.py:17-22` — the custom overlay paragraph.
+- after M2, `entity.py`'s class docstring keeps its `:device_type:`
+  paragraph in PR 1's export while the field itself ships only from row 6
+  (the member cut takes the field line, not the class docstring line —
+  confirmed on the PR 1 export: docstring present, field absent). The
+  `SHARED_ATTRIBUTES` docstring's "whatever ends up on the state" likewise
+  reads oddly in rows 1-20, where the static half is absent. Both are
+  comment-only fixes for P.23c.
+
+The exporter deliberately does not fail on `custom_components`/`takeover` in
+docstrings (the review's alternative): too blunt while rows 1-7 legitimately
+reference later rows in prose.
+
+### Minor 5 (`632f810`), Minor 6 (`9006401`), Minor 7 (`882b79d`)
+
+- Owner-local path replaced by `wt/opencode/P.23a-prompt.md`; `grep /Users/`
+  over the report is empty.
+- `fake_miniserver` patches both seams through the string target
+  `homeassistant.components.loxone_miniserver.entry.…` (one spelling with
+  `fake_session`); verified in the aliased run (52 passed) and in the PR 1
+  stub-core export (14+19+8 passed with the new conftest).
+- Three synthetic `_prune_exports` tests (computed entry, non-list, empty)
+  next to the prune-imports test; each proven red by deleting/mutating its
+  guard in the exporter.
+
+### Gates (final tree, `--frozen`, `-p no:cacheprovider`)
+
+```text
+uv run --frozen pytest -q                        2442 passed, 5 skipped (443 s), 472 snapshots
+uv run --frozen python scripts/check_coverage.py gate passed, 71 modules
+uv run --frozen mypy                             Success: 234 source files
+build_custom --check / build_strings --check     current / up to date
+gen_supported --check                            up to date
+export sweep 1..29 vs base 1dbf3e8               intended diffs only:
+  component: __init__/const/entity/entry (+features from 5, +extension from 18,
+  config_flow at 27); tests: conftest+test_switch (Minor 3/6),
+  test_options_flow_hooks from 20, test_feature_hooks 27 -> 28; no lost names,
+  no rule changes; row 4 ExportError identical to base (pre-existing).
+stub core, per-row runs: PR1 14+19+8, PR2 dhcp 1, PR3 reauth 4,
+  PR19 options-file 4 failed / PR20 options-file 4 passed, PR28 hooks 2 passed.
+PR 1 component: 18 files, 3748 lines of Python.
+```
+
+M1 is user-visible in the custom build only (setup ordering/error mapping);
+M2 and the minors change the export and tests only. `CHANGELOG.md`
+`## Unreleased` carries both fix-round sentences in the P.23a entry.
+
+WP P.23a2 STATUS: DONE | head 882b79d (+this report commit) | report docs/rework/reports/WP-P.23a.md | M1, M2 and Minor 1,2,3,5,6,7 fixed, one commit each, all gates and per-row export runs green; device_type retimed to row 6 (owner decision flagged).
