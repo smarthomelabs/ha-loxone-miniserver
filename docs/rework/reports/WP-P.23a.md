@@ -1,7 +1,7 @@
 # WP-P.23a — core PR 1 structure (B1, B2, M6, minor 1, minor 2)
 
 Branch `wp/P.23a-core-structure` in `wt/P.23a/ha-loxone-miniserver`, base
-`bce9a41`. Brief `/Users/alexandergeeraerts/github/wt/opencode/P.23a-prompt.md`;
+`bce9a41`. Brief `wt/opencode/P.23a-prompt.md`;
 input `P.0/reports/P.23-core-readiness.md`. One commit per step:
 `5fe4eaf` (step 1), `7965157` (step 2), `151cd95` (step 3), `5d9ae20` (step 4),
 this docs commit (step 5 + changelog + report).
