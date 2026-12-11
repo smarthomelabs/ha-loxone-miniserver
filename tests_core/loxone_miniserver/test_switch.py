@@ -29,7 +29,15 @@ from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
 import pytest
-from aioloxone.testing import FakeClient, Fault
+from aioloxone import (
+    Command,
+    CommandResult,
+    LoxoneArgumentError,
+    LoxoneConnectionError,
+    LoxoneError,
+    LoxoneLockedError,
+)
+from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault
 from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -42,6 +50,8 @@ from homeassistant.const import (
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+
+from .conftest import MINISERVER_SERIAL, SessionSeam, setup_entry, synthetic_entry
 
 if TYPE_CHECKING:
     from homeassistant.core import State
@@ -309,3 +319,247 @@ async def test_every_writable_row_ships_a_command_builder(
         await _call(hass, "turn_on", uid)
         await _call(hass, "turn_off", uid)
     assert _writes(loaded.client) == [f"{HALL}/on", f"{HALL}/off", f"{PORCH}/on", f"{PORCH}/off"]
+
+
+# --------------------------------------------------------------- timed switches
+
+
+STAIR, STAIR_DELAY, STAIR_TOTAL = P + "e031", P + "e032", P + "e033"
+COMFORT, COMFORT_DELAY, COMFORT_TOTAL = P + "e041", P + "e042", P + "e043"
+MYSTERY, MYSTERY_DELAY = P + "e051", P + "e052"
+
+#: Three ``TimedSwitch`` controls, one per reading of ``isStairwayLs``: true
+#: (stairwell), false (comfort) and the detail never published (``switch.md``
+#: §2). Values synthetic (rule 2).
+TIMED_HOUSE: Final[dict[str, Any]] = {
+    "lastModified": "2026-01-01 00:00:00",
+    "msInfo": {"serialNr": "000000000000", "msName": "Synthetic Miniserver", "projectName": "Synthetic House"},
+    "rooms": {P + "a001": {"uuid": P + "a001", "name": "Synthetic Room", "defaultRating": 0}},
+    "cats": {P + "a002": {"uuid": P + "a002", "name": "Synthetic Category", "defaultRating": 0}},
+    "controls": {
+        STAIR: {
+            "name": "Stairwell Light",
+            "type": "TimedSwitch",
+            "uuidAction": STAIR,
+            "room": P + "a001",
+            "cat": P + "a002",
+            "defaultRating": 0,
+            "isSecured": False,
+            "details": {"isStairwayLs": True},
+            "states": {"deactivationDelay": STAIR_DELAY, "deactivationDelayTotal": STAIR_TOTAL},
+        },
+        COMFORT: {
+            "name": "Comfort Light",
+            "type": "TimedSwitch",
+            "uuidAction": COMFORT,
+            "room": P + "a001",
+            "cat": P + "a002",
+            "defaultRating": 0,
+            "isSecured": False,
+            "details": {"isStairwayLs": False},
+            "states": {"deactivationDelay": COMFORT_DELAY, "deactivationDelayTotal": COMFORT_TOTAL},
+        },
+        MYSTERY: {
+            "name": "Mystery Light",
+            "type": "TimedSwitch",
+            "uuidAction": MYSTERY,
+            "room": P + "a001",
+            "cat": P + "a002",
+            "defaultRating": 0,
+            "isSecured": False,
+            "details": {},
+            "states": {"deactivationDelay": MYSTERY_DELAY},
+        },
+    },
+}
+
+
+async def test_a_timed_switch_reads_the_countdown_alone(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """The countdown decides on its own: ``0`` off, ``-1`` permanently on, anything else counting down (on).
+
+    v17 documents no ``active`` state for ``TimedSwitch`` [D p. 133]; the
+    library's ``timed_switch_is_on`` is the decoder and ``-1`` is this state's
+    own documented "permanently on", not "no value" (``switch.md`` §2).
+    """
+    loaded: Loaded = await fake_miniserver(structure=TIMED_HOUSE, states={})
+    assert _state(hass, STAIR).state == STATE_UNKNOWN
+
+    assert (await _push(hass, loaded.client, STAIR, STAIR_DELAY, 0.0)).state == STATE_OFF
+    assert (await _push(hass, loaded.client, STAIR, STAIR_DELAY, 12.0)).state == STATE_ON
+    assert (await _push(hass, loaded.client, STAIR, STAIR_DELAY, -1.0)).state == STATE_ON
+
+
+async def test_a_timed_switch_turns_on_per_its_published_kind(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """Stairwell turns on with ``pulse``, comfort with ``on``; ``off`` in every branch (``switch.md`` §2).
+
+    On a comfort block ``pulse`` would turn it OFF, so it is never sent there;
+    the refusal for a block whose kind was never published is the next test.
+    """
+    loaded: Loaded = await fake_miniserver(structure=TIMED_HOUSE, states={})
+    await _call(hass, "turn_on", STAIR)
+    await _call(hass, "turn_off", STAIR)
+    await _call(hass, "turn_on", COMFORT)
+    await _call(hass, "turn_off", COMFORT)
+    assert _writes(loaded.client) == [
+        f"{STAIR}/pulse",
+        f"{STAIR}/off",
+        f"{COMFORT}/on",
+        f"{COMFORT}/off",
+    ]
+
+
+async def test_a_timed_switch_of_unknown_kind_refuses_turn_on(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """``isStairwayLs`` never published: turn-on is refused naming the detail, nothing sent.
+
+    An impulse is never presented as "start the countdown" on a block whose
+    kind was never published (``switch.md`` §2, refusal ``LC-I.F8-3``); turn-off
+    is safe in every branch and still works.
+    """
+    loaded: Loaded = await fake_miniserver(structure=TIMED_HOUSE, states={})
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await _call(hass, "turn_on", MYSTERY)
+
+    assert raised.value.translation_key == "timed_switch_kind_unknown"
+    assert raised.value.translation_placeholders == {"detail": "isStairwayLs"}
+    assert _writes(loaded.client) == []
+
+    await _call(hass, "turn_off", MYSTERY)
+    assert _writes(loaded.client) == [f"{MYSTERY}/off"]
+
+
+# --------------------------------------------------- reported-state boundaries
+
+
+async def test_a_confirmed_state_seeds_the_entity_at_add(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """A state the snapshot already carries reads at once: no push, no assumed state.
+
+    The value was reported by the Miniserver (the fake's confirmed snapshot),
+    so the entity starts from it (``entity.py`` §3); a control the snapshot
+    leaves out stays unknown.
+    """
+    await fake_miniserver(structure=SWITCH_HOUSE, states={HALL_ACTIVE: 1.0})
+    assert _state(hass, HALL).state == STATE_ON
+    assert _state(hass, PORCH).state == STATE_UNKNOWN
+
+
+# ------------------------------------------------------ command-error translation
+
+
+def _failing_device(error: Exception) -> FakeClient:
+    """Return a device whose every command raises *error*.
+
+    The wire fault each error class stands for (refused lock, refused
+    argument, dead connection, anything else) is not steerable in the
+    in-memory fake, so the subclass raises it from ``command`` itself — the
+    same error the transport raises, before anything is recorded as sent.
+    """
+
+    class Failing(FakeClient):
+        async def command(self, cmd: Command) -> CommandResult:
+            """Refuse every command with the stored error."""
+            raise error
+
+    return Failing(serial=MINISERVER_SERIAL)
+
+
+async def _refusal_on_hall(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+    error: Exception,
+) -> HomeAssistantError:
+    """Load the fake's default house on a device failing every command with *error*; return the raised error."""
+    fake_session.add(_failing_device(error))
+    entry = synthetic_entry()
+    assert await setup_entry(hass, entry)
+    with pytest.raises(HomeAssistantError) as raised:
+        await _call(hass, "turn_on", SWITCH_ACTION_UUID)
+    return raised.value
+
+
+async def test_a_locked_command_from_the_device_is_named(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """``jLocked`` out of the command on a control the entity reads unlocked: the generic lock refusal.
+
+    The holder is unknown — the refusal beat the entity's own ``jLocked``
+    callback — so ``control_locked`` names no holder (``commands.py``).
+    """
+    err = await _refusal_on_hall(hass, fake_session, LoxoneLockedError("jLocked"))
+    assert err.translation_key == "control_locked"
+
+
+async def test_a_read_only_command_is_refused_as_read_only(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """A write refused as read-only (a locked-class error without ``jLocked``, entity unlocked): ``control_read_only``.
+
+    The locked class of error on a control the entity does not read locked is
+    a restriction, not a lock the user can lift — a different message
+    (``commands.py``).
+    """
+    err = await _refusal_on_hall(hass, fake_session, LoxoneLockedError("readonly"))
+    assert err.translation_key == "control_read_only"
+
+
+async def test_a_refused_argument_raises_command_argument_invalid(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """The Miniserver refuses the command's argument: the translated validation error."""
+    err = await _refusal_on_hall(hass, fake_session, LoxoneArgumentError("refused", reason="arg"))
+    assert err.translation_key == "command_argument_invalid"
+
+
+async def test_a_dead_connection_raises_not_connected(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """The connection dies under the command: the translated ``not_connected``, not a generic failure."""
+    err = await _refusal_on_hall(hass, fake_session, LoxoneConnectionError("gone", reason="network"))
+    assert err.translation_key == "not_connected"
+
+
+async def test_an_unclassified_failure_raises_command_failed(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """A library error of no specific class still reaches the caller as the translated ``command_failed``."""
+    err = await _refusal_on_hall(hass, fake_session, LoxoneError("failed"))
+    assert err.translation_key == "command_failed"
+
+
+async def test_a_command_without_a_reply_raises_command_timeout(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """The Miniserver accepts the write and never answers: the translated ``command_timeout``.
+
+    The watchdog is the library's (a short ``command_timeout`` on the fake);
+    ``Code 200`` proves nothing, so no state moves (``switch.md`` §2).
+    """
+    quick = FakeClient(serial=MINISERVER_SERIAL, command_timeout=0.1)
+    fake_session.add(quick)
+    entry = synthetic_entry()
+    assert await setup_entry(hass, entry)
+    quick.inject(Fault.NO_REPLIES)  # from here on the device answers nothing
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await _call(hass, "turn_on", SWITCH_ACTION_UUID)
+
+    assert raised.value.translation_key == "command_timeout"
+    assert _state(hass, SWITCH_ACTION_UUID).state != STATE_ON  # no reply proves nothing; the countdown never moved

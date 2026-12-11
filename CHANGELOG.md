@@ -256,6 +256,37 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `test_strings_subset_keeps_exactly_what_pr1_uses`,
   `test_title_placeholders_imply_flow_title`).
 
+- Core pull request 1's synthetic options flow now finishes with a created
+  entry instead of an invented `options.abort.synthetic` abort (WP P.23b,
+  core dry-run finding): Home Assistant's options-flow test harness refuses
+  an abort reason the integration's strings do not define, and a created
+  entry is the honest shape of the hooks being exercised — the row-20 hooks
+  run inside `async_update_entry`, then the flow ends. The test's docstring
+  records why the abort was dropped (dry-run `P.23-core-dryrun.md`).
+
+- The exported tests of core pull request 1 now meet Home Assistant's
+  coverage bar on their own (WP P.23b, core review: every exported file at
+  least 95 % from the exported tests alone, measured in a stub core tree):
+  `test_switch.py` gains the timed-switch rows (countdown-only read, the
+  per-kind turn-on verbs, the unknown-kind refusal), the confirmed-snapshot
+  seed and the command-error translations (`control_locked`,
+  `control_read_only`, `command_argument_invalid`, `not_connected`,
+  `command_failed`, `command_timeout`) through a device that fails every
+  command; `test_init.py` gains the replaced-card and firmware-floor setup
+  failures, the three removal paths (no token builds no session, a stored
+  token gets its kill-token session, a refusing device only logs at debug),
+  the unreadable token store, the `TokenChanged` and `StructureChanged`
+  persistence paths, the quiet session end and direct tests of the plan and
+  identity primitives (`primary`, `PlannedEntity`, `plan_entities`,
+  `plan_entry`, `ControlSchema`, `is_unmatched`, `device_control`,
+  `strip_device_prefix`, `same_serial`, the empty runtime plan). The
+  exported tree measures 98.5 % (787 statements) with every file at or
+  above 95 %; the twelve lines still open are listed with their reason in
+  `docs/rework/reports/WP-P.23b.md`. Non-vacuity: disabling the serial check
+  in `_check_identity`, the no-token early return in `async_remove_entry`
+  or the unknown-kind refusal in `timed_switch_turn_on` each fails its named
+  test.
+
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
   probe result, the auth ledger, one `Structure` type and the raw-command gate
   come from the library's package root, and the ~90 lines of command-path rules
