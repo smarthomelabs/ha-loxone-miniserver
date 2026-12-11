@@ -102,7 +102,7 @@ def test_the_legacy_service_map_is_c6_whole_table() -> None:
         # HA's own entry reload; the id naming follows §2 (legacy id while legacy_compat is on).
         "reload": ("homeassistant", "reload_config_entry", {"entry_id": "entry_id"}),
         # Not a service: the alias runs the foundation §1.4 area pass once, honouring its own
-        # create_areas (devices.async_setup_control_devices); the alias owns no logic (§1).
+        # create_areas (devices.async_apply_room_areas); the alias owns no logic (§1).
         "sync_areas": ("loxone_miniserver", None, {"create_areas": "create_areas"}),
         # The no-op alias (owner decision O5 default): nothing to refresh in the new session.
         "refresh_token": (None, None, {}),

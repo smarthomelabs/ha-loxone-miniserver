@@ -1,7 +1,9 @@
 """The one command path every write goes through (WP-B.5, ``foundation.md`` §4-§5).
 
-:func:`async_send` awaits the library's ``command()`` / ``secured_command()`` and
-returns its :class:`~aioloxone.CommandResult`; nothing here is fire-and-forget
+:func:`async_send` awaits the library's ``command()`` and returns its
+:class:`~aioloxone.CommandResult`.
+A write that carries a visualisation password goes over ``secured_command()``.  # feature: secured_code
+Nothing here is fire-and-forget
 (R7 ``action-exceptions``): a failure reaches the service caller as a translated
 Home Assistant error. Entity methods that build a command and may hit a library
 refusal before sending (an argument out of range) wrap themselves in
@@ -24,25 +26,26 @@ library error                   Home Assistant error        translation key
                                                             ``control_locked`` /
                                                             ``control_read_only``
 ``LoxoneArgumentError``         ``ServiceValidationError``  ``command_argument_invalid``
-``LoxoneSecuredCodeError``      ``HomeAssistantError``      ``secured_code_wrong``
-                                                             (a platform whose own
-                                                             error text names the
-                                                             code may pass another
-                                                             key: the alarm panel
-                                                             passes ``invalid_code``)
+``LoxoneSecuredCodeError``      ``HomeAssistantError``      ``secured_code_wrong``   # feature: wrong_code_key
+                                                             (a platform whose own   # feature: wrong_code_key
+                                                             error text names the    # feature: wrong_code_key
+                                                             code may pass another   # feature: wrong_code_key
+                                                             key: the alarm panel    # feature: wrong_code_key
+                                                             passes ``invalid_code``) # feature: wrong_code_key
 ``LoxoneCommandError`` (rest)   ``HomeAssistantError``      ``command_failed``
 ``LoxoneTimeoutError``          ``HomeAssistantError``      ``command_timeout``
 ``LoxoneConnectionError``       ``HomeAssistantError``      ``not_connected``
-``LoxoneUnsupportedError``      ``ServiceValidationError``  ``secured_code_required``
-  (``secured-control``)
+``LoxoneUnsupportedError``      ``ServiceValidationError``  ``secured_code_required``  # feature: SECURED_CONTROL
+  (``secured-control``)                                                               # feature: SECURED_CONTROL
 ==============================  ==========================  ======================
 
 Read-back (``Code 200`` proves nothing [O] R4 §2.8): with ``verify=True`` the
 command's own ``VerifySpec`` (built by the library's command builders) is kept,
-and a result whose ``verified`` is ``False`` is logged at debug level and handed
-to :func:`on_unverified`, which sends the entry's :func:`signal_unverified` — the
-hook B.29 may turn into a repair. It never raises: the write was accepted, only
-its effect was not observed.
+and the result is returned honestly: ``verified`` may be ``None``.
+A result whose ``verified`` is ``False`` is logged at debug level and handed  # feature: on_unverified
+to :func:`on_unverified`, which sends the entry's :func:`signal_unverified` —  # feature: on_unverified
+the hook B.29 may turn into a repair. It never raises: the write was          # feature: on_unverified
+accepted, only its effect was not observed.                                    # feature: on_unverified
 """
 
 from __future__ import annotations
@@ -73,15 +76,14 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine
     from typing import Any
 
-    from aioloxone import Command, CommandResult
+    from aioloxone import Command, CommandResult, MiniserverClient
 
     from .entity import LoxoneEntity
 
 _LOGGER = logging.getLogger(__name__)
 
-#: Every translation key a command can fail with (B.5's fragment ``strings/en/entry.json``;
-#: ``invalid_code`` is the alarm platform's own key in its fragment ``strings/en/alarm_control_panel.json``,
-#: WP-B.20 ``alarm_control_panel.md`` §4).
+#: Every translation key a command can fail with (B.5's fragment
+#: ``strings/en/entry.json``; a platform's own code key is named by its row).
 type CommandErrorKey = Literal[
     "command_argument_invalid",
     "command_failed",
@@ -90,10 +92,10 @@ type CommandErrorKey = Literal[
     "control_locked_by_logic",
     "control_locked_by_visualisation",
     "control_read_only",
-    "invalid_code",
+    "invalid_code",  # feature: wrong_code_key
     "not_connected",
-    "secured_code_required",
-    "secured_code_wrong",
+    "secured_code_required",  # feature: SECURED_CONTROL
+    "secured_code_wrong",  # feature: wrong_code_key
 ]
 
 #: The library's refusal word for ``command()`` on an ``isSecured`` control
@@ -152,9 +154,9 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
 ) -> HomeAssistantError:
     """Map one library error to its translated Home Assistant error, most specific class first.
 
-    The keyword argument is the translation a refused visualisation password
-    carries; every caller keeps B.5's ``secured_code_wrong`` unless it names
-    the code in its own error text (the alarm panel: ``invalid_code``).
+    The keyword argument is the translation a refused visualisation password   # feature: wrong_code_key
+    carries; every caller keeps B.5's ``secured_code_wrong`` unless it names    # feature: wrong_code_key
+    the code in its own error text (the alarm panel: ``invalid_code``).         # feature: wrong_code_key
     """
     if isinstance(err, LoxoneLockedError):
         if entity.lock_state.is_locked or err.reason == "jLocked":
@@ -175,6 +177,16 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
     return _error("command_failed")
 
 
+async def _send_plain(session: MiniserverClient, command: Command) -> CommandResult:
+    """Send one command over the plain path and await its result."""
+    return await session.command(command)
+
+
+async def _send_secured(session: MiniserverClient, command: Command, secured_code: str) -> CommandResult:
+    """Send one command with a visualisation password and await its result."""
+    return await session.secured_command(command, secured_code)
+
+
 async def async_send(
     entity: LoxoneEntity,
     command: Command,
@@ -192,9 +204,9 @@ async def async_send(
             it without one, and the result is honestly ``verified=None``.
 
     Raises:
-        ServiceValidationError: locked or read-only control, argument refused,
-            secured control without a code.
-        HomeAssistantError: any other command failure (translated).
+        ServiceValidationError: locked or read-only control, argument refused.
+        A secured control without a code raises the same.   # feature: secured_code
+
     """
     control = entity.control
     if not is_writable(control, entity.lock_state):
@@ -203,19 +215,18 @@ async def async_send(
         command = dataclasses.replace(command, verify=None)
     session = entity.runtime.session
     try:
-        # PR 1's floor (WP-P.23b M2 #10): no visualisation password exists yet,
-        # so every command goes over the plain path; the secured branch arrives
-        # with the alarm panel that supplies a code (row 12).
-        code: str | None = None
-        code = secured_code  # feature: secured_code
-        if code is None:
-            result = await session.command(command)
-        if code is not None:  # feature: secured_code
-            result = await session.secured_command(command, code)
+        if secured_code is not None:  # feature: secured_code
+            secured = await _send_secured(session, command, secured_code)
+            if secured.verified is False:  # feature: on_unverified
+                on_unverified(entity, command, secured)  # feature: on_unverified
+            return secured
+        result = await _send_plain(session, command)
     except LoxoneError as err:
-        err_out = translate_error(entity, err)
-        err_out = translate_error(entity, err, wrong_code_key=wrong_code_key)  # feature: wrong_code_key
-        raise err_out from err
+        raise translate_error(
+            entity,
+            err,
+            wrong_code_key=wrong_code_key,  # feature: wrong_code_key
+        ) from err
     if result.verified is False:  # feature: on_unverified
         on_unverified(entity, command, result)  # feature: on_unverified
     return result

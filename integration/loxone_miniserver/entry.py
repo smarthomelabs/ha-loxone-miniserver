@@ -134,12 +134,12 @@ def build_session(
     passes ``ssl=None`` and lets the shared session's connector decide
     verification, which ``async_get_clientsession(verify_ssl=…)`` already set up
     — so no SSL context is built here, in or out of the loop.
-
-    ``structure_store`` is the caller's: a session built with one reads and
-    writes it (library contract §StructureStore, CG-F12-7), so a reconnect whose
-    ``LoxAPPversion3`` is unchanged skips the download; ``None`` (the library's
-    default) caches nothing. Which store an entry uses, and whether removal
-    builds a session without one, is the caller's decision, not this builder's.
+                                                                  # feature: structure_store
+    ``structure_store`` is the caller's: a session built with one reads and   # feature: structure_store
+    writes it (library contract §StructureStore, CG-F12-7), so a reconnect whose  # feature: structure_store
+    ``LoxAPPversion3`` is unchanged skips the download; ``None`` (the library's  # feature: structure_store
+    default) caches nothing. Which store an entry uses, and whether removal    # feature: structure_store
+    builds a session without one, is the caller's decision, not this builder's. # feature: structure_store
     """
     data = entry.data
     use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
@@ -152,7 +152,7 @@ def build_session(
         ssl=None if use_tls else False,
         token=_stored_token(data),
         auth_failures=auth_failure_ledger(hass, entry.entry_id),
-        structure_store=structure_store,
+        structure_store=structure_store,  # feature: structure_store
     )
 
 

@@ -70,7 +70,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 from aioloxone import Command, LoxoneArgumentError, LoxoneError, validate_command_path
 from aioloxone.controls.security import NfcCodeTouch, nfc_timestamp
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.devices import async_setup_control_devices
+from custom_components.loxone_miniserver.devices import async_apply_room_areas
 from custom_components.loxone_miniserver.runtime import signal_connection
 from custom_components.loxone_miniserver.services import (
     _LEGACY_FIELD_RENAMES,
@@ -172,7 +172,7 @@ _NFC_HISTORY_DATE_STATE: Final = "historyDate"
 #:   left to call).
 #: * ``target service`` ``None`` (``sync_areas``) — not a service: the alias
 #:   runs the ``foundation.md`` §1.4 area pass once
-#:   (``.devices.async_setup_control_devices``), honouring the call's own
+#:   (``.devices.async_apply_room_areas``), honouring the call's own
 #:   ``create_areas`` for that run; the alias owns no logic beyond invoking it
 #:   and reports what it applied (``services-and-events.md`` §1).
 #: * ``reload`` — Home Assistant's own entry reload; while ``legacy_compat``
@@ -382,7 +382,7 @@ async def _run_sync_areas(hass: HomeAssistant, *, create_areas: bool) -> Service
         if entry.state is not ConfigEntryState.LOADED:
             continue
         typed = cast("LoxoneConfigEntry", entry)
-        applied = await async_setup_control_devices(
+        applied = await async_apply_room_areas(
             hass, typed, typed.runtime_data.plan.device_controls(), create_areas=create_areas
         )
         moved += applied["devices_moved"]

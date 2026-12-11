@@ -38,7 +38,7 @@ from homeassistant.exceptions import ServiceValidationError
 from . import platform_setup, unique_ids
 from .commands import async_send, loxone_command
 from .const import DOMAIN
-from .entity import SHARED_ATTRIBUTES, LoxoneEntity, LoxoneEntityDescription, _no_attributes
+from .entity import SHARED_ATTRIBUTES, LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
 
 if TYPE_CHECKING:
@@ -55,13 +55,15 @@ if TYPE_CHECKING:
 PARALLEL_UPDATES = 1
 
 #: ``switch.md`` §3: the countdown of a ``TimedSwitch`` - remaining seconds while it runs, and the configured total.
-ATTR_DEACTIVATION_DELAY: Final = "deactivation_delay"
-ATTR_DEACTIVATION_DELAY_TOTAL: Final = "deactivation_delay_total"
+ATTR_DEACTIVATION_DELAY: Final = "deactivation_delay"  # feature: timed_switch_attributes
+ATTR_DEACTIVATION_DELAY_TOTAL: Final = "deactivation_delay_total"  # feature: timed_switch_attributes
 
-#: The countdown attributes kept out of the recorder; the pair arrives with
-#: the diagnostics row (M4, WP P.23b), so the base set stays empty.
-_COUNTDOWN: frozenset[str] = frozenset()
-_COUNTDOWN = frozenset({ATTR_DEACTIVATION_DELAY, ATTR_DEACTIVATION_DELAY_TOTAL})  # feature: timed_switch_attributes
+#: The countdown attributes kept out of the recorder; the whole set arrives
+#: with the diagnostics row — until then nothing on the switch state is
+#: recorded-away beyond the entity's shared set.
+_COUNTDOWN: frozenset[str] = frozenset(  # feature: timed_switch_attributes
+    {ATTR_DEACTIVATION_DELAY, ATTR_DEACTIVATION_DELAY_TOTAL}
+)
 
 #: The comfort-override reason code of ``overrideEntries`` [D Structure File v17 p. 74-76; library ``override_reason``].
 COMFORT_OVERRIDE_REASON: Final = 3
@@ -70,7 +72,7 @@ COMFORT_OVERRIDE_REASON: Final = 3
 STAIRWAY_DETAIL: Final = "isStairwayLs"
 
 _DELAY: Final = "deactivationDelay"
-_DELAY_TOTAL: Final = "deactivationDelayTotal"
+_DELAY_TOTAL: Final = "deactivationDelayTotal"  # feature: timed_switch_attributes
 _PRESENCE: Final = "presence"
 
 
@@ -150,12 +152,6 @@ def timed_switch_attributes(control: Control, values: Mapping[str, RawValue]) ->
     if total is not None:
         attributes[ATTR_DEACTIVATION_DELAY_TOTAL] = total
     return attributes
-
-
-#: The timed row's attributes: the countdown pair arrives with the diagnostics
-#: row (M4, WP P.23b); until then the timed row ships the entity's no-op.
-_TIMED_ATTRS: Callable[[Control, Mapping[str, RawValue]], Mapping[str, Any]] = _no_attributes
-_TIMED_ATTRS = timed_switch_attributes  # feature: timed_switch_attributes
 
 
 # ---------------------------------------------------------------- writes
@@ -288,7 +284,7 @@ class LoxoneSwitchEntity(LoxoneEntity, SwitchEntity):
     """One switch; the state is read back, never set from a command (``switch.md`` §2, §5)."""
 
     entity_description: LoxoneSwitchDescription
-    _unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN
+    _unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN  # feature: timed_switch_attributes
 
     @property
     def is_on(self) -> bool | None:
@@ -446,10 +442,13 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         platform=Platform.SWITCH,
         description=LoxoneSwitchDescription(
             key="timed_switch",
-            state_keys=(_DELAY, _DELAY_TOTAL),
+            state_keys=(
+                _DELAY,
+                _DELAY_TOTAL,  # feature: timed_switch_attributes
+            ),
             primary=True,
             is_on_fn=timed_switch_on,
-            attrs_fn=_TIMED_ATTRS,
+            attrs_fn=timed_switch_attributes,  # feature: timed_switch_attributes
             turn_on_cmd=timed_switch_turn_on,
             turn_off_cmd=timed_switch_off,
         ),

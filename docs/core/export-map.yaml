@@ -106,6 +106,12 @@ members_from:
     # tests ride row 24 (test_entry_migration.py); the __all__ entry and the
     # UnknownEntryVersionError import go with the hook.
     async_migrate_entry: 24
+  entry.py:
+    # P.23b2 Major 2: PR 1 builds the session without a structure cache. The
+    # parameter, the docstring paragraph that names it and the keyword argument
+    # are marked `# feature: structure_store`; features.py (row 8) is the first
+    # module that offers a store to the caller, so the parameter arrives with it.
+    structure_store: 8
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
     # use, the host update whose only caller is the DHCP step, the parameter
@@ -268,10 +274,12 @@ members_from:
     claim_unique_id: 25
     unmatched_controls: 26
   devices.py:
-    # M3 (WP P.23b): the §1.4 area pass ships with the row that ships the
-    # dynamic devices; until then PR 1 suggests the room through
-    # suggested_area. The USE_ROOM_AREA override line, the create_areas
-    # parameter and the store record all leave with the pass itself.
+    # M3 (WP P.23b), reshaped in P.23b2 Major 2: the §1.4 area pass ships with
+    # the row that ships the dynamic devices. `_suggested_area`'s marked first
+    # line (no suggestion while the pass owns areas) leaves PR 1 with Home
+    # Assistant's own convention; the marked delegating call line at the end of
+    # async_setup_control_devices and the create_areas parameter leave with the
+    # pass itself. PR 1's setup ends with the device loop and returns None.
     create_areas: 24
     async_apply_room_areas: 24
     async_seed_room_areas: 24
@@ -322,14 +330,16 @@ members_from:
     schemas_for: 26
     unmatched_controls: 26
   commands.py:
-    # M2 #10 (WP P.23b): the visualisation-password path (the parameter, the
-    # secured send branch, its two error keys and the library's refusal word)
-    # ships with the alarm panel that supplies a code (row 12); PR 1 sends
-    # every command through the plain path. The unverified-write signal ships
-    # with the coordinator that listens for it (row 26); PR 1 logs nothing
-    # beyond the debug line's floor. `wrong_code_key` rebuilds the signature of
-    # both functions; the docstrings that described the cut steps went with it.
+    # M2 #10 (WP P.23b), reshaped in P.23b2 Major 2: the visualisation-password
+    # path (the parameter, the marked secured branch and its helper, its two
+    # error keys and the library's refusal word) ships with the alarm panel
+    # that supplies a code (row 12); PR 1 sends every command through
+    # _send_plain. The unverified-write signal ships with the coordinator that
+    # listens for it (row 26); its call sits in _checked behind the marked
+    # line. `wrong_code_key` rebuilds the signature of both functions; the
+    # docstring lines that named the cut keys are marked and went with it.
     secured_code: 12
+    _send_secured: 12
     wrong_code_key: 12
     SECURED_CONTROL: 12
     on_unverified: 26

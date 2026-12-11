@@ -97,12 +97,10 @@ STATIC_ATTRIBUTES = frozenset({ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID, ATT
 LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
 
 #: Everything the entity classes keep out of the recorder, whatever ends up on
-#: the state. The static half rides ``STATIC_ATTRIBUTES`` (row 21 of the core
-#: export map, review P.23a M2): an export without it keeps only the locks.
-#: PR 1 keeps the locks out too (M4, WP P.23b): the base set is empty and each
-#: marked line brings its half back with its row.
+#: the state. An attribute joins this set with the code that actually shows it
+#: on the state, through a marked line below it.
 SHARED_ATTRIBUTES: frozenset[str] = frozenset()
-SHARED_ATTRIBUTES = LOCK_ATTRIBUTES  # feature: LOCK_ATTRIBUTES
+SHARED_ATTRIBUTES |= LOCK_ATTRIBUTES  # feature: LOCK_ATTRIBUTES
 SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES  # feature: STATIC_ATTRIBUTES
 
 

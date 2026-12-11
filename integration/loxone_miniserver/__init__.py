@@ -52,7 +52,7 @@ from .runtime import LoxoneRuntime, drop_auth_failure_ledger
 from .serial import same_serial
 
 if TYPE_CHECKING:
-    from aioloxone import ApiKeyInfo, StructureStore
+    from aioloxone import ApiKeyInfo
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import AnyDeviceEntry
     from homeassistant.helpers.typing import ConfigType
@@ -109,11 +109,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
     :mod:`.entry` (WP-B.3, ``foundation.md`` §3); the hook itself is here
     because Home Assistant's checks read ``__init__.py`` (module docstring).
     """
-    # No feature offers a structure cache before its row (review P.23a M2);
-    # None is the library's own no-cache default.
-    store: StructureStore | None = None
-    store = features.structure_store(hass, entry.entry_id)  # feature: features
-    session = build_session(hass, entry, structure_store=store)
+    session = build_session(
+        hass,
+        entry,
+        structure_store=features.structure_store(hass, entry.entry_id),  # feature: features
+    )
     events = SessionEvents(hass, entry)
     unsubscribe = session.subscribe_events(events.handle)
     # Also on any failure path: Home Assistant runs these when the setup raises,

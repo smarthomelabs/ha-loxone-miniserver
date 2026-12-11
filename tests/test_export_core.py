@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 import subprocess
 import sys
 import tomllib
@@ -1695,11 +1694,14 @@ def test_real_pr1_devices_suggests_the_room_area() -> None:
     devices = export.component["devices.py"].decode()
     init = export.component["__init__.py"].decode()
     const = export.component["const.py"].decode()
-    assert "USE_ROOM_AREA = True" in devices
-    assert "suggested_area=area," in devices
-    # the pass, its parameter, its store and its option are all later rows
+    compact = "".join(devices.split())
+    # the suggestion is a function whose floor is Home Assistant's own convention
+    assert "suggested_area=_suggested_area(control)," in devices
+    assert "return(control.room.nameifcontrol.roomisnotNoneandcontrol.room.nameelseUNDEFINED)" in compact
+    # the pass, its parameter, its store and its option are all later rows;
+    # P.23b2 Major 2: setup ends with the device loop and returns None
     for gone in (
-        "USE_ROOM_AREA = False",
+        "USE_ROOM_AREA",
         "_async_apply_area_pass",
         "async_apply_room_areas",
         "async_seed_room_areas",
@@ -1707,12 +1709,13 @@ def test_real_pr1_devices_suggests_the_room_area() -> None:
         "area_store_key",
         "create_areas",
         "helpers.storage import Store",
+        "devices_moved",
+        "pairs",
     ):
         assert gone not in devices, gone
     assert "CONF_CREATE_AREAS" not in const
     for gone in ("_async_remove_area_store", "area_store_key", "helpers.storage import Store"):
         assert gone not in init, gone
-    assert 'return {"devices_moved": 0, "areas_created": 0}' in devices
 
 
 def test_real_areas_row_ships_the_pass_again() -> None:
@@ -1721,7 +1724,9 @@ def test_real_areas_row_ships_the_pass_again() -> None:
     devices = export.component["devices.py"].decode()
     init = export.component["__init__.py"].decode()
     const = export.component["const.py"].decode()
-    assert "USE_ROOM_AREA = False" in devices
+    compact = "".join(devices.split())
+    assert "returnUNDEFINED" in compact
+    assert "awaitasync_apply_room_areas(hass,entry,controls,create_areas=create_areas)" in compact
     assert "_async_apply_area_pass" in devices
     assert "create_areas: bool | None = None" in devices
     assert "AREA_STORE_VERSION" in devices
@@ -1758,14 +1763,17 @@ def test_real_pr1_switch_ships_only_the_plain_rows() -> None:
         "timed_switch_attributes",
     ):
         assert gone not in switch, gone
-    # the timed row keeps its behaviour through the floors (the export is
-    # core-formatted at 88 columns, so compare without whitespace)
-    compact = "".join(switch.split())
-    assert "attrs_fn=_TIMED_ATTRS," in switch
-    # the core formatter may parenthesise the long floor assignment
-    assert re.search(r"_TIMED_ATTRS:.*?=\s*\(?\s*_no_attributes\b", switch, re.DOTALL)
-    assert "_COUNTDOWN:frozenset[str]=frozenset()" in compact
-    assert "_unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN" in switch
+    # P.23b2 Major 2: the timed row's parts are markers, not floors — the
+    # countdown constants, its recorder exclusion, the total subscription and
+    # the attribute function all leave with their row
+    for gone in (
+        "attrs_fn=timed_switch_attributes,",
+        "_unrecorded_attributes",
+        "_COUNTDOWN",
+        "_DELAY_TOTAL",
+        "deactivationDelayTotal",
+    ):
+        assert gone not in switch, gone
     # M5: the kind guess is explained where it happens
     assert "pulse` would switch it" in switch
     # the four rows' strings are not exported either
@@ -1808,10 +1816,13 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
     export = exporter.build_export(REPO_ROOT, 21, with_closure=True)
     entity = export.component["entity.py"].decode()
     switch = export.component["switch.py"].decode()
-    assert "SHARED_ATTRIBUTES = LOCK_ATTRIBUTES" in entity
+    assert "SHARED_ATTRIBUTES |= LOCK_ATTRIBUTES" in entity
+    assert "SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES" in entity
     assert "attributes[ATTR_LOCKED] = lock.is_locked" in entity
-    assert "_COUNTDOWN = frozenset(" in switch
-    assert "_TIMED_ATTRS = timed_switch_attributes" in switch
+    assert "_COUNTDOWN: frozenset[str] = frozenset(" in switch
+    assert "attrs_fn=timed_switch_attributes," in switch
+    # the core formatter may parenthesise the long union assignment
+    assert "_unrecorded_attributes=(SHARED_ATTRIBUTES|_COUNTDOWN)" in "".join(switch.split())
     strings = _strings(export)
     # the three rows scheduled up to 21 ship their keys; the mute row (23) does not
     assert set(strings.get("entity", {}).get("switch", {})) == {
@@ -1835,6 +1846,7 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     registry = export.component["registry.py"].decode()
     const = export.component["const.py"].decode()
     entity = export.component["entity.py"].decode()
+    entry = export.component["entry.py"].decode()
     assert "async_migrate_entry" not in init
     assert "def async_remove_unplanned" not in platform_setup
     assert "def _unplanned_reason" not in platform_setup
@@ -1847,10 +1859,29 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     # PR 1's registry has no later-row sweeps and no energy/climate exclude
     for name in ("def nothing_built", "def schemas_for", "def unmatched_controls", "def type_unsupported_controls"):
         assert name not in registry, name
-    # the secured path and the unverified signal
-    assert "secured_command" not in commands.replace("``command()`` / ``secured_command()``", "")
-    assert "wrong_code_key" not in commands
-    assert "on_unverified" not in commands.replace(":func:`on_unverified`", "").replace(":func:`signal_unverified`", "")
+    # the secured path and the unverified signal (P.23b2 Major 2: the whole
+    # branch, its parameter, its error keys and the docstring rows are markers,
+    # so PR 1's commands.py carries neither the words nor the dead stores)
+    for gone in (
+        "secured_command",
+        "secured_code",
+        "wrong_code_key",
+        "invalid_code",
+        "secured_code_required",
+        "secured_code_wrong",
+        "on_unverified",
+        "signal_unverified",
+        "LoxoneSecuredCodeError",
+        "LoxoneUnsupportedError",
+        "_send_secured",
+    ):
+        assert gone not in commands, gone
+    # the structure store: PR 1 builds the session without one, and the type
+    # that named it is gone from both callers
+    assert "structure_store" not in entry
+    for module in (init, entry):
+        assert "StructureStore" not in module
+    assert "features.structure_store" not in init
     # the structure subscription
     assert "subscribe_structure_changed" not in entity
     # the option keys
@@ -1876,8 +1907,9 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     devices = export.component["devices.py"].decode()
     platform_setup = export.component["platform_setup.py"].decode()
     compact = "".join(commands.split())
-    assert "code:str|None=None" in compact
-    assert "result=awaitsession.command(command)" in compact
+    # P.23b2 Major 2: the plain path is a named helper, not a dead store
+    assert "result=await_send_plain(session,command)" in compact
+    assert "returnawaitsession.command(command)" in compact
     assert "model=_model_of(control)" in devices
     assert "returncontrol.type" in "".join(devices.split())
     # the write-on-read-only guard survives as the loop's floor
@@ -1895,7 +1927,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (5, "ATTR_DEVICE_TYPE_SUB", "const.py"),
         (5, "def meter_model", "devices.py"),
         (7, "def sub_control", "unique_ids.py"),
-        (12, "secured_command(command, code)", "commands.py"),
+        (12, "session.secured_command(command, secured_code)", "commands.py"),
         (12, "CONF_ALARM_CODE_FORMAT", "const.py"),
         (18, "def mood", "unique_ids.py"),
         (20, "def _unplanned_reason", "platform_setup.py"),

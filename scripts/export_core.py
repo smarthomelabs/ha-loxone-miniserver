@@ -965,6 +965,11 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     else:
         text = source
     trimmed, parameters = _cut_parameters(text, name, members, pr)
+    if parameters:
+        # a cut parameter can strand the type its annotation named (P.23b2
+        # Major 2: `structure_store: StructureStore | None` in entry.py)
+        trimmed, dropped = _prune_imports(trimmed)
+        labels += dropped
     return Cut(name=name, text=trimmed, removed=labels + parameters)
 
 
