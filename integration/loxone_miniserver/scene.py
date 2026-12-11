@@ -510,9 +510,6 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         ),
         predicate=_is_scene_pushbutton,
         wanted=wants_scenes,
-        live_checks=("LC-B.7-1",),
-        evidence="D",
-        notes="type 511 only; activation sends pulse",
     ),
 )
 # A writable scene row must name its builder (minor m9), checked at table build.

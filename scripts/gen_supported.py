@@ -14,10 +14,11 @@ same sensor), which the page says once instead of listing the unlistable.
 Columns follow the WP-B.26 deliverable list: Loxone type, HA platforms, entities
 (translation-key names), since version (the manifest's — nothing of this rewrite
 has been released yet, so every current row shares it), evidence (D/O/I) and open
-live checks, notes. Evidence and live checks read the row's optional ``evidence``
-and ``live_checks`` fields and Notes its ``notes`` — the small additive B.5
-dataclass fields this package added; a row whose owning package has not filled
-them shows "-". A type whose every row carries the shared ``nothing_built``
+live checks, notes. Evidence, live checks and notes come from ``_ROW_METADATA``
+below — a generator-side table keyed by platform and entity-description key, so
+the runtime registry rows carry no documentation fields (core PR 1, review minor
+m1); a row the table has no entry for shows "-". A type whose every row carries
+the shared ``nothing_built``
 exclude (``registry.nothing_built``: EnergyManager/EnergyFlowMonitor, the
 daytimer family) is still **supported** but renders "(none in 1.0)" and is
 counted apart from the types that build entities.
@@ -60,6 +61,14 @@ _TABLE_HEADER = (
     "| Loxone type | Home Assistant platforms | Entities | Since | Evidence (D/O/I) | Open live checks | Notes |"
 )
 _TABLE_RULE = "|---|---|---|---|---|---|---|"
+
+#: A row's evidence grade, open live-check ids and page note, keyed by
+#: ``(platform, entity-description key)``. The generator keeps this table; the
+#: runtime registry rows carry no documentation fields. A row without an entry
+#: shows "-" in those three columns.
+_ROW_METADATA: dict[tuple[str, str], tuple[str, tuple[str, ...], str]] = {
+    ("scene", "scene_pushbutton"): ("D", ("LC-B.7-1",), "type 511 only; activation sends pulse"),
+}
 
 
 def _entity_name(schema: ControlSchema) -> str:
@@ -146,9 +155,10 @@ def render_page(schemas: Iterable[ControlSchema], version: str) -> str:
     ]
     for control_type in supported:
         rows = by_type[control_type]
-        checks = _joined_cell(check for row in rows for check in row.live_checks)
-        evidence = _joined_cell(row.evidence for row in rows if row.evidence)
-        notes = _joined_cell(row.notes for row in rows if row.notes)
+        metadata = [_ROW_METADATA.get((str(row.platform), str(row.description.key)), ("", (), "")) for row in rows]
+        checks = _joined_cell(check for _, checks, _ in metadata for check in checks)
+        evidence = _joined_cell(evidence for evidence, _, _ in metadata)
+        notes = _joined_cell(note for _, _, note in metadata)
         lines.append(
             f"| `{control_type}` | {_platform_cell(rows)} | {_entities_cell(rows)} | {version} "
             f"| {evidence} | {checks} | {notes} |"

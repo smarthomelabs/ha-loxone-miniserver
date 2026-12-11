@@ -30,6 +30,7 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import FakeClient, Fault
+from homeassistant.components.loxone_miniserver import switch
 from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -300,3 +301,18 @@ async def test_every_switch_entity(
     await _push(hass, loaded.client, HALL, HALL_ACTIVE, 1.0)
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, loaded.entry.entry_id)
+
+
+def test_a_writable_switch_row_names_both_builders() -> None:
+    """Review minor 1 (the table-build assert as a test): a row that writes
+    names both command builders; the ``_no_command`` sentinel is never shipped
+    behind a writable row, where it would raise ``NotImplementedError``."""
+    bad = [
+        d.key
+        for row in switch.SCHEMAS
+        if isinstance(d := row.description, switch.LoxoneSwitchDescription)
+        and d.writes
+        # sentinel identity: the module's own default, not an equal lambda
+        and (d.turn_on_cmd is switch._no_command or d.turn_off_cmd is switch._no_command)  # noqa: SLF001 - the sentinel is private on purpose
+    ]
+    assert not bad, f"writable switch rows without a command builder: {bad}"

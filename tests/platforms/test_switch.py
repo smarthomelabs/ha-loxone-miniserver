@@ -448,3 +448,18 @@ def test_the_comfort_id_comes_from_the_timer_modes_or_is_the_documented_one(
 
     assert switch.comfort_mode_id(structure.all_controls[BEDROOM]) == 1
     assert switch.comfort_mode_id(structure.all_controls[STUDY]) == 1
+
+
+def test_a_writable_switch_row_names_both_builders() -> None:
+    """Review minor 1 (the table-build assert as a test): a row that writes
+    names both command builders; the ``_no_command`` sentinel is never shipped
+    behind a writable row, where it would raise ``NotImplementedError``."""
+    bad = [
+        d.key
+        for row in switch.SCHEMAS
+        if isinstance(d := row.description, switch.LoxoneSwitchDescription)
+        and d.writes
+        # sentinel identity: the module's own default, not an equal lambda
+        and (d.turn_on_cmd is switch._no_command or d.turn_off_cmd is switch._no_command)  # noqa: SLF001 - the sentinel is private on purpose
+    ]
+    assert not bad, f"writable switch rows without a command builder: {bad}"

@@ -85,16 +85,6 @@ class ControlSchema:
             existing record removed — but by the control's answer, not the
             entry's option, so the removal waits while the entry's takeover
             review is open. ``None`` is never refused.
-        live_checks: Open live-check ids (``LC-…``/``F#…``) the owning package
-            declared for this row (WP-B.26: read by ``scripts/gen_supported.py``
-            for the "open live checks" column; a small additive field on B.5's
-            dataclass, per the WP-B.26 deliverable list).
-        evidence: The evidence grade of this row's hardware claims for the
-            generated page's "evidence (D/O/I)" column (same deliverable list:
-            ``D`` documented, ``O`` observed on hardware, ``I`` inferred; the
-            owning package fills it, ``-`` on the page until it does).
-        notes: One line the generated page shows beside the row (same
-            provenance).
     """
 
     control_types: frozenset[str]
@@ -107,9 +97,6 @@ class ControlSchema:
     wanted: Callable[[Control, Control | None, Mapping[str, Any]], bool] | None = None
     exclude: Callable[[Control, Control | None], bool] | None = None
     refused: Callable[[Control], bool] | None = None
-    live_checks: tuple[str, ...] = ()
-    evidence: str = ""
-    notes: str = ""
 
     def matches(self, control: Control, parent: Control | None = None) -> bool:
         """Whether this row applies to ``control`` (whose parent control is ``parent``).
