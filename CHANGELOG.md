@@ -146,6 +146,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `after_platforms` / `after_start`, and the overlay registers their bodies —
   so the "not continued" report stays ahead of the first push update and a
   failing step maps to a translated setup error, as before the seam moved.
+  Fix round P.23a2 (review M2): three seam timings moved into
+  `docs/core/export-map.yaml` where a reviewer can see them — `const.FEATURES`
+  ships with row 8 (its first reader) instead of an emptied tuple in row 1,
+  the structure store is the caller's decision passed into `build_session`
+  (the kill-token pass simply builds without one), and the five static state
+  attributes, `STATIC_ATTRIBUTES` and the `device_type` description field ship
+  with row 21, so PR 1's `SHARED_ATTRIBUTES` keeps only the lock attributes.
 
 ### Changed
 

@@ -1036,14 +1036,17 @@ def _module_of(element: ast.expr, where: str) -> str:
     raise ExportError([f"{where}: cannot tell which module {ast.unparse(element)} registers"])
 
 
-def cut_registrations(source: str, *, export_map: ExportMap, exported: set[str], modules: set[str]) -> Cut:
+def cut_registrations(
+    source: str, *, export_map: ExportMap, exported: set[str], modules: set[str], already_cut: list[str]
+) -> Cut:
     """Keep one line per exported module in each declared tuple of the registrations module (WP-P.21r).
 
     A line in ``const.PLATFORMS`` or ``const.FEATURES`` is a module's whole
     registration, so an export that does not carry the module does not carry the
-    line. A tuple the map declares but the file lacks, a line the exporter cannot
-    map to a module, and a line naming a module the package does not have all
-    fail the export.
+    line. A tuple a scheduled member or a marker already carried out (``already_cut``,
+    its cut labels) is absent on purpose. A tuple the map declares, the file lacks
+    and no cut accounts for, a line the exporter cannot map to a module, and a
+    line naming a module the package does not have all fail the export.
     """
     registrations = export_map.registrations
     assert registrations is not None  # noqa: S101 - only called when the map declares one
@@ -1061,6 +1064,8 @@ def cut_registrations(source: str, *, export_map: ExportMap, exported: set[str],
             None,
         )
         if node is None:
+            if any(label == tuple_name or label.startswith(f"{tuple_name} ") for label in already_cut):
+                continue  # a scheduled member or a marker cut the whole tuple
             raise ExportError(
                 [f"{name}.py: the map declares the registration tuple {tuple_name}, which the file has not"]
             )
@@ -2078,8 +2083,16 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     selected = set(staged.selected)
     registrations = export_map.registrations
     if registrations is not None and registrations.module in selected:
+        # A scheduled member or a marked statement may have carried a declared
+        # tuple out before this step (FEATURES, review P.23a M2); the tuple
+        # names already cut are not missing.
+        already = cuts[registrations.module].removed if registrations.module in cuts else []
         registered = cut_registrations(
-            texts[registrations.module], export_map=export_map, exported=selected, modules=all_modules
+            texts[registrations.module],
+            export_map=export_map,
+            exported=selected,
+            modules=all_modules,
+            already_cut=already,
         )
         texts[registrations.module] = registered.text
         if registered.removed:

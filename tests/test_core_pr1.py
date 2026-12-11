@@ -102,7 +102,8 @@ async def test_pr1_sets_an_entry_up_with_a_switch(hass, enable_custom_integratio
 
     assert Path(const.__file__).parent == Path(__file__).parent / "custom_components" / "loxone_miniserver"
     assert const.PLATFORMS == ("switch",)
-    assert const.FEATURES == ()
+    # FEATURES ships with row 8, its first reader (review P.23a M2): PR 1 has no tuple at all.
+    assert not hasattr(const, "FEATURES")
     document = json.loads(Path(STRUCTURE).read_text(encoding="utf-8"))
     config = FakeMiniserverConfig(
         structure=document,

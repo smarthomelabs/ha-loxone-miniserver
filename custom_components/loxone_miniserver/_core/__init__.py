@@ -52,7 +52,7 @@ from ..runtime import LoxoneRuntime, drop_auth_failure_ledger
 from ..serial import same_serial
 
 if TYPE_CHECKING:
-    from aioloxone import ApiKeyInfo
+    from aioloxone import ApiKeyInfo, StructureStore
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import AnyDeviceEntry
     from homeassistant.helpers.typing import ConfigType
@@ -109,7 +109,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
     :mod:`.entry` (WP-B.3, ``foundation.md`` §3); the hook itself is here
     because Home Assistant's checks read ``__init__.py`` (module docstring).
     """
-    session = build_session(hass, entry)
+    # No feature offers a structure cache before its row (review P.23a M2);
+    # None is the library's own no-cache default.
+    store: StructureStore | None = None
+    store = features.structure_store(hass, entry.entry_id)  # feature: features
+    session = build_session(hass, entry, structure_store=store)
     events = SessionEvents(hass, entry)
     unsubscribe = session.subscribe_events(events.handle)
     # Also on any failure path: Home Assistant runs these when the setup raises,
@@ -223,15 +227,16 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     need no cleanup here: every issue is created with ``config_entry_id`` and
     Home Assistant deletes it with the entry (``services-and-events.md`` §4).
     The entry's area record (``foundation.md`` §1.4) and every feature's own
-    record (the structure cache, WP-B.25, :mod:`.structure_cache`) are deleted first; the kill-token session
-    runs with the cache off so it cannot write the file back after the delete.
+    record (the structure cache, WP-B.25, :mod:`.structure_cache`) are deleted
+    first; the kill-token session builds without a structure store, so it
+    cannot write the deleted cache file back.
     """
     await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
     await features.async_remove_entry(hass, entry.entry_id)  # feature: features
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)
         return
-    session = build_session(hass, entry, structure_cache=False)
+    session = build_session(hass, entry)
     try:
         async with asyncio.timeout(entry_helpers.KILL_TOKEN_TIMEOUT):
             await session.connect()

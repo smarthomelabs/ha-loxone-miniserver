@@ -798,8 +798,16 @@ def _registrations(text: str) -> dict[str, list[str]]:
 def test_const_keeps_one_line_per_exported_module() -> None:
     """Part A1: PR 1 registers the switch and no feature; the last row registers all 17 and 11, uncut."""
     one = exporter.build_export(REPO_ROOT, 1)
-    assert _registrations(one.component["const.py"].decode()) == {"PLATFORMS": ["switch"], "FEATURES": []}
-    assert "const.py" in one.cuts
+    # FEATURES ships with row 8, its first reader (review P.23a M2): gone wholesale, not emptied.
+    assert _registrations(one.component["const.py"].decode()) == {"PLATFORMS": ["switch"]}
+    assert "FEATURES" not in one.component["const.py"].decode()
+    eight = exporter.build_export(REPO_ROOT, 8, with_closure=True)
+    assert _registrations(eight.component["const.py"].decode())["FEATURES"] == [
+        "selective",
+        "value_links",
+        "unsupported",
+        "services",
+    ]
     assert "alarm_control_panel" in one.cuts["const.py"]
     last = exporter.build_export(REPO_ROOT, 29)
     assert _registrations(last.component["const.py"].decode()) == {
@@ -871,6 +879,34 @@ def test_a_registration_the_exporter_cannot_cut_fails(tmp_path: Path, const: str
     """A tuple the file lacks, a line it cannot map, and a line naming no module all stop the export."""
     root = make_repo(tmp_path, files={"const.py": const})
     assert any(message in p for p in _expect_error(root)), _expect_error(root)
+
+
+def test_a_registration_tuple_a_member_cut_carried_out_is_not_missing(tmp_path: Path) -> None:
+    """Review P.23a M2: FEATURES scheduled out of PR 1 is absent on purpose — the export proceeds.
+
+    Proven non-vacuous: without the already-cut tolerance in cut_registrations,
+    this export raises "the map declares the registration tuple FEATURES".
+    """
+    export_map = default_map()
+    export_map["members_from"] = {"const.py": {"FEATURES": 2}}
+    root = make_repo(tmp_path, export_map=export_map)
+    text = exporter.build_export(root, 1).component["const.py"].decode()
+    assert "FEATURES" not in text
+    # the tolerance names the tuple, so a second declaration it cannot account for still fails
+    assert "PLATFORMS" in text
+
+
+def test_the_already_cut_tolerance_does_not_overmatch(tmp_path: Path) -> None:
+    """A cut labelled FEATURES accounts for FEATURES, not for a tuple it merely starts.
+
+    Proven non-vacuous: matching on ``label.startswith(tuple_name)`` without the
+    space lets this export through.
+    """
+    export_map = default_map()
+    export_map["registrations"]["tuples"] = ["PLATFORMS", "FEATURE"]
+    export_map["members_from"] = {"const.py": {"FEATURES": 2}}
+    root = make_repo(tmp_path, export_map=export_map)
+    assert any("registration tuple FEATURE," in p for p in _expect_error(root)), _expect_error(root)
 
 
 def test_scheduled_member_goes_whole_and_its_imports_with_it(tmp_path: Path) -> None:
@@ -1046,7 +1082,7 @@ const = importlib.import_module("pr1_export_probe.const")
 print(json.dumps({
     "steps": [name for name in vars(config_flow.LoxoneConfigFlow) if name.startswith("async_step_")],
     "platforms": [platform.value for platform in const.PLATFORMS],
-    "features": list(const.FEATURES),
+    "features": list(getattr(const, "FEATURES", ())),
     "modules": sorted(name for name in sys.modules if name.startswith("pr1_export_probe.")),
 }))
 """

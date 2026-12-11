@@ -120,7 +120,9 @@ FIRMWARE_BELOW_FLOOR: Final = "firmware-below-floor"
 KILL_TOKEN_TIMEOUT: Final = 30.0
 
 
-def build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_cache: bool = True) -> MiniserverClient:
+def build_session(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_store: StructureStore | None = None
+) -> MiniserverClient:
     """Build the library session for an entry on Home Assistant's own aiohttp session.
 
     Every session of the entry shares the entry's 401 ledger
@@ -133,18 +135,15 @@ def build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_ca
     verification, which ``async_get_clientsession(verify_ssl=…)`` already set up
     — so no SSL context is built here, in or out of the loop.
 
-    ``structure_cache`` attaches the entry-scoped structure cache
-    (:mod:`.structure_cache`, library contract §StructureStore, CG-F12-7): the
-    entry's sessions read and write it, so a restart whose ``LoxAPPversion3``
-    is unchanged skips the download. ``async_remove_entry`` passes False — its
-    kill-token pass must not write back the cache file it just deleted.
+    ``structure_store`` is the caller's: a session built with one reads and
+    writes it (library contract §StructureStore, CG-F12-7), so a reconnect whose
+    ``LoxAPPversion3`` is unchanged skips the download; ``None`` (the library's
+    default) caches nothing. Which store an entry uses, and whether removal
+    builds a session without one, is the caller's decision, not this builder's.
     """
     data = entry.data
     use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
     http = async_get_clientsession(hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
-    store: StructureStore | None = None
-    if structure_cache:  # feature: features
-        store = features.structure_store(hass, entry.entry_id)
     return MiniserverClient(
         http,
         str(miniserver_url(data)),
@@ -153,7 +152,7 @@ def build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_ca
         ssl=None if use_tls else False,
         token=_stored_token(data),
         auth_failures=auth_failure_ledger(hass, entry.entry_id),
-        structure_store=store,
+        structure_store=structure_store,
     )
 
 

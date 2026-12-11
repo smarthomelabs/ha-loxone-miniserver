@@ -96,8 +96,11 @@ STATIC_ATTRIBUTES = frozenset({ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID, ATT
 #: they belong on the state (audit M3 keeps exactly these).
 LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
 
-#: Everything the entity classes keep out of the recorder, whatever ends up on the state.
-SHARED_ATTRIBUTES = STATIC_ATTRIBUTES | LOCK_ATTRIBUTES
+#: Everything the entity classes keep out of the recorder, whatever ends up on
+#: the state. The static half rides ``STATIC_ATTRIBUTES`` (row 21 of the core
+#: export map, review P.23a M2): an export without it keeps only the locks.
+SHARED_ATTRIBUTES = LOCK_ATTRIBUTES
+SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES  # feature: STATIC_ATTRIBUTES
 
 
 def _always_available(_entity: LoxoneEntity) -> bool:

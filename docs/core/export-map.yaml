@@ -111,6 +111,23 @@ members_from:
     state_uuid_of: 21
     placement_of: 21
     _legacy_state_attributes_wanted: 21
+    # the state attributes static_attributes_of() copies and the entity field
+    # that carries them: they are the dynamic entity layer (row 21), and the
+    # energy/light schemas that pass device_type= arrive in rows 6 and 7, which
+    # ship without tests (review P.23a M2).
+    STATIC_ATTRIBUTES: 21
+    device_type: 21
+  const.py:
+    # FEATURES is the feature-seam schedule; const.py ships in row 1, so the
+    # tuple rides row 8, the first PR with a feature that reads it (review P.23a M2).
+    FEATURES: 8
+    # the five attributes static_attributes_of() copies onto the state, with it in row 21;
+    # ATTR_DEVICE_TYPE_SUB and the lock attributes do not: an earlier row reads them.
+    ATTR_UUID: 21
+    ATTR_DEVICE_TYPE: 21
+    ATTR_STATE_UUID: 21
+    ATTR_ROOM: 21
+    ATTR_CATEGORY: 21
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
