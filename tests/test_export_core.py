@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import subprocess
@@ -1034,6 +1035,66 @@ class Pulse:
     ), _expect_error(root)
 
 
+def test_a_marker_on_one_line_of_a_statement_drops_just_that_line(tmp_path: Path) -> None:
+    """P.23b2 M2: a marker may sit on one element of a multi-line statement; only that line leaves.
+
+    Non-vacuity: without the line-level fallback the two marked lines start no statement and the
+    cut is silently skipped, so the secured keyword and the ``Literal`` member ride into PR 1.
+    """
+    switch = '''"""Switch."""
+
+from typing import Literal
+
+
+def send(code):
+    """Send."""
+    return call(
+        "jdev/sps/io",
+        code=code,  # feature: late_feature
+        extra=1,
+    )
+
+
+Key = Literal[
+    "plain",
+    "secured",  # feature: late_feature
+]
+'''
+    text = _export_switch(tmp_path, switch, "late_feature")
+    assert "code=code" not in text
+    assert "extra=1," in text
+    assert '"secured"' not in text
+    assert '"plain"' in text
+
+
+def test_a_line_cut_that_would_break_the_file_names_the_guidance(tmp_path: Path) -> None:
+    """A marker on a continuation line the rest of the statement needs is the exporter's error, not a SyntaxError.
+
+    Non-vacuity: without the parse check the export writes ``total = (1 +`` and the child import test
+    (or core) is what breaks.
+    """
+    switch = '''"""Switch."""
+
+
+def send(code):
+    """Send."""
+    total = 1 + code + (
+        2
+    )  # feature: late_feature
+    return total
+'''
+    problems = _expect_error(_switch_root(tmp_path, switch, "late_feature"))
+    assert any("leaves text that is not Python" in p and "starts a statement" in p for p in problems), problems
+
+
+def _switch_root(tmp_path: Path, switch: str, cut: str) -> Path:
+    """The repository ``_export_switch`` would build, for the tests that expect it to fail."""
+    export_map = default_map()
+    del export_map["computed_translation_keys"]
+    export_map["members_from"] = {"switch.py": {cut: 2}}
+    return make_repo(tmp_path, export_map=export_map, files={"switch.py": switch})
+
+
 def test_a_partial_single_line_import_loses_the_unused_name(tmp_path: Path) -> None:
     """One line, two names: the cut name leaves the statement, the kept name stays (the P.23a entity import).
 
@@ -1071,6 +1132,36 @@ def _export_switch(tmp_path: Path, switch: str, cut: str, *, label: str = "") ->
     root = make_repo(tmp_path / (label or cut), export_map=export_map, files={"switch.py": switch})
     text: str = exporter.build_export(root, 1).component["switch.py"].decode()
     return text
+
+
+def test_entity_keys_follow_translation_sites_not_colliding_literals(tmp_path: Path) -> None:
+    """A strings key only rides an exported platform while a resolved ``translation_key`` site can set it.
+
+    Non-vacuity (review P.23b M1 #1): keying ``entity`` on the literal pool instead keeps
+    ``unused``, whose string appears in the file only as an unrelated dictionary key.
+    """
+    switch = '''"""Switch."""
+
+from .const import DOMAIN
+
+MODES = {"unused": 1}
+
+
+class Pulse:
+    """Entity."""
+
+    _attr_translation_key = "pulse"
+
+    def cause(self, kind):
+        """Built at runtime."""
+        return Desc(translation_key=f"cause_{kind}")
+'''
+    strings = copy.deepcopy(BASE_STRINGS)
+    del strings["exceptions"]["sensor_only"]
+    export_map = default_map()
+    root = make_repo(tmp_path, export_map=export_map, files={"switch.py": switch}, strings=strings)
+    entity = _strings(exporter.build_export(root, 1))["entity"]["switch"]
+    assert sorted(entity) == ["cause_a", "pulse"]
 
 
 def test_a_computed_all_entry_stays_alone(tmp_path: Path) -> None:
@@ -1834,11 +1925,19 @@ def test_real_guard_and_migration_strings_ride_their_rows() -> None:
 
 
 def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
-    """PR 1 shows no discovered-flow title and no repair fix flow: those keys must not ride along."""
+    """PR 1 shows no discovered-flow title and reaches no repair: those keys must not ride along."""
     strings = _strings(exporter.build_export(REPO_ROOT, 1))
     assert "flow_title" not in strings["config"]
-    # the fix flow of the replaced repair is row 25's; PR 1 ships no repairs.py
-    assert "entry_not_found" not in json.dumps(strings["issues"]["miniserver_replaced"])
+    # The issues section is keyed on what an exported ``async_create_issue`` can raise; PR 1
+    # exports no create site (the replaced repair and the duplicate-uuid hook arrive at row 25),
+    # and no leaf of PR 1 may promise a repair that does not exist yet.
+    assert "issues" not in strings
+    assert "repair" not in json.dumps(strings).lower()
+    # reauth ships in row 1, reconfigure in row 3: the abort texts follow their own step
+    assert "reauth_successful" in strings["config"]["abort"]
+    assert "reconfigure_successful" not in strings["config"]["abort"]
+    three = _strings(exporter.build_export(REPO_ROOT, 3))
+    assert "reconfigure_successful" in three["config"]["abort"]
     # the firmware exception text is filled from the library floor, not hard-coded
     assert "{minimum_firmware}" in strings["exceptions"]["firmware_unsupported"]["message"]
 
@@ -1909,11 +2008,13 @@ def test_fix_flow_children_prune_to_the_names_the_flow_spells(tmp_path: Path) ->
 
     async def fix(self):
         """Repair flow."""
+        ir.async_create_issue(hass, "loxone_miniserver", ISSUE_KEY, translation_key=ISSUE_KEY)
         self.async_abort(reason="done")
         return self.async_show_form(step_id="confirm", errors={"base": "cannot_connect"})
 ''',
     )
     flow += '\nISSUE_KEY = "weak_password"\n'
+    flow = "from homeassistant import issue as ir\n" + flow
     root = make_repo(tmp_path, files={"switch.py": flow}, strings=strings)
     issues = _strings(exporter.build_export(root, 1))["issues"]["weak_password"]
     assert issues["title"] == "Weak"
@@ -1921,3 +2022,29 @@ def test_fix_flow_children_prune_to_the_names_the_flow_spells(tmp_path: Path) ->
     assert sorted(issues["fix_flow"]["abort"]) == ["done"]
     assert sorted(issues["fix_flow"]["error"]) == ["cannot_connect"]
     assert sorted(issues["fix_flow"]["step"]) == ["confirm"]
+
+
+def test_reload_and_abort_reasons_follow_the_steps_the_flow_spells(tmp_path: Path) -> None:
+    """Each abort text of async_update_reload_and_abort rides only while its own step is exported.
+
+    Non-vacuity: without the step gate PR 1's strings keep ``reconfigure_successful`` although the
+    row ships no reconfigure step, and case B below loses its pair when the gate fires blindly.
+    """
+    strings = copy.deepcopy(BASE_STRINGS)
+    strings["config"]["abort"]["reconfigure_successful"] = "Resized"
+    helper = "        return self.async_update_reload_and_abort(self._reauth_entry{})\n"
+    reauth = CONFIG_FLOW.replace(
+        '        return self.async_show_form(step_id="user", errors=errors)',
+        helper.format(', step_id="reauth_confirm"'),
+    )
+    shared = CONFIG_FLOW.replace(
+        '        return self.async_show_form(step_id="user", errors=errors)', helper.format("")
+    )
+    only_reauth = make_repo(tmp_path / "a", files={"config_flow.py": reauth}, strings=strings)
+    aborts = _strings(exporter.build_export(only_reauth, 1))["config"]["abort"]
+    assert "reauth_successful" in aborts
+    assert "reconfigure_successful" not in aborts
+    both = make_repo(tmp_path / "b", files={"config_flow.py": shared}, strings=strings)
+    aborts = _strings(exporter.build_export(both, 1))["config"]["abort"]
+    assert "reauth_successful" in aborts
+    assert "reconfigure_successful" in aborts

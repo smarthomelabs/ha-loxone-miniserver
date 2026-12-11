@@ -914,9 +914,23 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
             (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and _span(node)[0] == number), None
         )
         if statement is None:
-            raise ExportError(
-                [f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no statement"]
-            )
+            # A marker may sit on one element of a multi-line statement (a Literal member,
+            # one keyword of a call): drop just that line when the rest still parses (P.23b2).
+            rest = "".join(ln for n, ln in enumerate(lines, 1) if n != number and n not in removed)
+            try:
+                ast.parse(rest)
+            except SyntaxError as err:
+                raise ExportError(
+                    [
+                        f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no"
+                        f" statement and dropping it alone leaves text that is not Python ({err.msg},"
+                        f" line {err.lineno}) — put the marker on a line that starts a statement or on"
+                        " one element of a multi-line statement"
+                    ]
+                ) from err
+            removed.add(number)
+            labels.append(f"line {number} (feature: {marker['owner']})")
+            continue
         first, last = _span(statement)
         if all(line in removed for line in range(first, last + 1)):
             continue  # a scheduled member already carried this line out
@@ -1128,9 +1142,6 @@ def cut_registrations(
     return Cut(name=registrations.module, text="".join(lines), removed=dropped)
 
 
-# --- strings -------------------------------------------------------------------------
-
-
 @dataclass(slots=True)
 class Usage:
     """String identifiers the exported code names."""
@@ -1139,6 +1150,11 @@ class Usage:
     prefixes: set[str]
     files: set[str]
     services: set[str]
+    #: Entity translation keys the exported code can set, per platform; ``"*"`` is a site whose
+    #: platform is only known at runtime. From resolved ``translation_key=`` sites, not literals.
+    entity_keys: dict[str, set[str]] = field(default_factory=dict)
+    #: Issue ids an exported ``async_create_issue`` call can raise (WP-P.23b2, review M1 #1).
+    issue_keys: set[str] = field(default_factory=set)
 
     def uses(self, key: str) -> bool:
         """Whether ``key`` is named by the code, literally or by an f-string prefix."""
@@ -1151,13 +1167,23 @@ def _implied(referenced: set[str], literals: set[str]) -> set[str]:
     for helper, keys in IMPLIED_KEYS.items():
         if helper in referenced:
             pool |= keys
+    # ``async_update_reload_and_abort`` aborts with the reason of the step that calls it, so each
+    # text rides only while its own step is exported (WP-P.23b2, review M1 #2). A call site that
+    # spells neither step name (a shared helper) keeps the pair.
+    if "async_update_reload_and_abort" in referenced:
+        steps = {s for s in literals if s in {"reauth", "reauth_confirm", "reconfigure"}}
+        if steps:
+            if "reauth_confirm" not in steps:
+                pool -= {"reauth_successful"}
+            if "reconfigure" not in steps:
+                pool -= {"reconfigure_successful"}
     for literal, keys in IMPLIED_LITERALS.items():
         if literal in literals:
             pool |= keys
     return pool
 
 
-def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str]) -> Usage:
+def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str], refs: list[KeyRef]) -> Usage:
     """The identifier pool: literals of exported modules; of ``const``-like modules only referenced constants."""
     referenced: set[str] = set()
     for info in infos.values():
@@ -1174,7 +1200,21 @@ def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str
             continue
         literals |= info.literals
     literals |= _implied(referenced, literals)
-    return Usage(literals=literals, prefixes=prefixes, files=files, services=services)
+    entity_keys: dict[str, set[str]] = {}
+    issue_keys: set[str] = set()
+    for ref in refs:
+        if ref.section == "entity":
+            entity_keys.setdefault(ref.platform or "*", set()).update(ref.keys)
+        elif ref.section == "issues":
+            issue_keys |= ref.keys
+    return Usage(
+        literals=literals,
+        prefixes=prefixes,
+        files=files,
+        services=services,
+        entity_keys=entity_keys,
+        issue_keys=issue_keys,
+    )
 
 
 def _keyed(section: dict[str, Any], usage: Usage) -> dict[str, Any]:
@@ -1219,16 +1259,16 @@ def reduce_strings(strings: dict[str, Any], usage: Usage) -> dict[str, Any]:  # 
             reduced: dict[str, Any] = section
         elif top == "entity":
             reduced = {}
+            shared = usage.entity_keys.get("*", set())
             for platform, keys in value.items():
                 if f"{platform}.py" in usage.files and isinstance(keys, dict):
-                    kept = _keyed(keys, usage)
+                    reach = usage.entity_keys.get(platform, set()) | shared
+                    kept = {key: child for key, child in keys.items() if key in reach}
                     if kept:
                         reduced[platform] = kept
-        elif top == "services":
-            reduced = {key: child for key, child in value.items() if key in usage.services}
         elif top == "issues":
             reduced = {}
-            for issue, body in _keyed(value, usage).items():
+            for issue, body in ((k, v) for k, v in value.items() if k in usage.issue_keys):
                 flow = body.get("fix_flow") if isinstance(body, dict) else None
                 if isinstance(flow, dict):
                     reduced[issue] = {**body, "fix_flow": _fix_flow(flow, usage)}
@@ -2209,14 +2249,14 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     problems += action_problems
     problems += _action_disagreement(actions, described, file_set)
     services = actions | described
-    usage = build_usage(infos, file_set, services)
     full = json.loads((core_dir / STRINGS).read_text("utf-8"))
     resolver = KeyResolver(infos, export_map.computed_keys)
     platforms = {name for name in full.get("entity", {}) if f"{name}.py" in file_set}
     platforms |= {name for name in infos if name in full.get("entity", {})}
     refs = resolver.refs(platforms, export_map.entity_platforms)
-    for key_ref in refs:
-        usage.literals |= key_ref.keys
+    # The strings ride what the exported code can reach: resolved translation-key sites pick the
+    # entity and issue keys; literals pick everything else (WP-P.23b2, review M1 #1).
+    usage = build_usage(infos, file_set, services, refs)
     subset = reduce_strings(full, usage)
     apply_strings_overrides(subset, export_map.strings_overrides, pr)
     problems += resolve_placeholders(subset, full, export_map.domain)

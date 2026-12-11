@@ -1033,7 +1033,7 @@
       "title": "Geen eventslot vrij op de Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Deze Miniserver wijst verbindingen af omdat zijn firmware onder het ondersteunde minimum van 10.2 ligt. Werk de firmware bij met Loxone Config en herlaad dit integratie-item.\n\nItem: `{entry_id}`",
+      "description": "Deze Miniserver wijst verbindingen af omdat zijn firmware onder het ondersteunde minimum van {minimum_firmware} ligt. Werk de firmware bij met Loxone Config en herlaad dit integratie-item.\n\nItem: `{entry_id}`",
       "title": "De Miniserver-firmware is te oud ({entry_id})"
     },
     "legacy_compat_ends": {

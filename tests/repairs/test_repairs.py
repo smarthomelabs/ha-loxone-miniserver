@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from aioloxone import Command, CommandResult
+from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import health, issues, repairs
 from custom_components.loxone_miniserver.commands import signal_unverified
@@ -90,6 +91,9 @@ async def test_old_firmware_raises_firmware_unsupported_bound_to_the_entry(
     assert issue.config_entry_id == entry.entry_id
     assert issue.severity is ir.IssueSeverity.WARNING
     assert issue.learn_more_url == issues.LEARN_MORE_URL
+    # the floor in the text is the library constant, not a hard-coded version (P.23b2 M1 #4)
+    floor = ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE)
+    assert issue.translation_placeholders == {"entry_id": entry.entry_id, "minimum_firmware": floor}
 
 
 async def test_a_healthy_pass_clears_the_firmware_issue_and_keeps_foreign_keys(

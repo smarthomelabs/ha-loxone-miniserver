@@ -918,7 +918,7 @@
       "title": "No event slot free on the Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of 10.2. Update it with Loxone Config, then reload this integration entry.\n\nEntry: `{entry_id}`",
+      "description": "This Miniserver refuses connections because its firmware is below the supported minimum of {minimum_firmware}. Update it with Loxone Config, then reload this integration entry.\n\nEntry: `{entry_id}`",
       "title": "The Miniserver firmware is too old ({entry_id})"
     },
     "legacy_field_device": {

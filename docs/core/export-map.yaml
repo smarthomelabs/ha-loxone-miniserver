@@ -58,15 +58,18 @@ registrations:
 # Strings a range of pull requests ships differently from `strings.json` (the
 # source stays the custom truth; the override rewrites the exported text).
 # PRs 1 to 24 have no Miniserver-replaced repair: `issues.miniserver_replaced`
-# arrives with row 25 (repairs), so an exception text pointing at it would be a
-# dangling promise; the later override restores the source wording at row 25.
+# arrives with row 25 (repairs), so an abort or exception text pointing at it
+# would be a dangling promise (review P.23b M1 #3). The texts without the
+# promise live only here — `strings.json` stays the custom truth; from row 25
+# on no override applies and the source wording ships (P.23b2 drops the old
+# until-29 override, which only repeated the source text).
 strings_overrides:
   - key: [exceptions, miniserver_replaced, message]
     until: 24
     text: "A different Miniserver answered at this entry's address. Remove the Miniserver and add it again."
-  - key: [exceptions, miniserver_replaced, message]
-    until: 29
-    text: "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
+  - key: [config, abort, unique_id_mismatch]
+    until: 24
+    text: "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, remove this entry and add the new Miniserver as its own entry."
 # What a module carries only from a given PR on: the exporter removes it from an
 # earlier PR's copy and removes the imports the cut left unused. A scheduled
 # member goes whole (the definition with its decorators, its section divider and
