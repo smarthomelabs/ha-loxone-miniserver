@@ -70,19 +70,25 @@ async def fake_miniserver(hass: HomeAssistant) -> AsyncIterator[Callable[..., Aw
     credentials. Entries this fixture loaded are unloaded on teardown, before
     the patch goes away.
     """
-    entry_module = importlib.import_module("homeassistant.components.loxone_miniserver.entry")
+    # One spelling for both seams (review P.23a Minor 6): the string target
+    # resolves through tests_core/conftest.py's alias map in the custom layout
+    # and through homeassistant.components in the core export.
     entries: list[MockConfigEntry] = []
     with contextlib.ExitStack() as patches:
 
         async def start(*, structure: Any = None, states: Any = None, platforms: Any = None) -> Loaded:
             client = FakeClient(structure=structure, states=states)
-            patches.enter_context(patch.object(entry_module, "MiniserverClient", return_value=client))
+            patches.enter_context(
+                patch("homeassistant.components.loxone_miniserver.entry.MiniserverClient", return_value=client)
+            )
             if platforms is not None:
                 # As the source suite's `setup_integration(platforms=...)`: the platform
                 # list an entry forwards, patched for the rest of the test.
                 # ``__init__.py`` reads ``entry.PLATFORMS`` when it forwards, so
                 # patching the attribute where it is read steers both layouts.
-                patches.enter_context(patch.object(entry_module, "PLATFORMS", list(platforms)))
+                patches.enter_context(
+                    patch("homeassistant.components.loxone_miniserver.entry.PLATFORMS", list(platforms))
+                )
             entry = MockConfigEntry(
                 domain=DOMAIN,
                 title="Synthetic Miniserver",
