@@ -1008,6 +1008,91 @@ def also() -> str:
     assert "late" not in text
 
 
+def _export_switch(tmp_path: Path, switch: str, cut: str, *, label: str = "") -> str:
+    """PR 1's export of ``switch`` with ``cut`` scheduled to row 2."""
+    export_map = default_map()
+    del export_map["computed_translation_keys"]
+    export_map["members_from"] = {"switch.py": {cut: 2}}
+    root = make_repo(tmp_path / (label or cut), export_map=export_map, files={"switch.py": switch})
+    text: str = exporter.build_export(root, 1).component["switch.py"].decode()
+    return text
+
+
+def test_a_computed_all_entry_stays_alone(tmp_path: Path) -> None:
+    """_prune_exports: a computed element means the author's __all__ is not touched.
+
+    Non-vacuity: dropping the computed-entry guard rewrites this __all__ and
+    loses the expression.
+    """
+    switch = '''"""Switch."""
+
+__all__ = ["keeper", f"dyn_{1 + 1}", "also"]
+
+
+def keeper() -> str:
+    """Here."""
+    return "k"
+
+
+def also() -> str:
+    """Of a later row."""
+    return "a"
+'''
+    text = _export_switch(tmp_path, switch, "also")
+    assert '__all__ = ["keeper", f"dyn_{1 + 1}", "also"]' in text
+
+
+def test_a_non_list_all_stays_alone(tmp_path: Path) -> None:
+    """_prune_exports: an __all__ that is not a list literal is not a name list to prune.
+
+    Non-vacuity: without the non-list guard the tuple's names get rewritten.
+    """
+    switch = '''"""Switch."""
+
+__all__ = ("keeper", "also")
+
+
+def keeper() -> str:
+    """Here."""
+    return "k"
+
+
+def also() -> str:
+    """Of a later row."""
+    return "a"
+'''
+    text = _export_switch(tmp_path, switch, "also")
+    assert '__all__ = ("keeper", "also")' in text
+
+
+def test_an_all_left_without_names_goes_whole(tmp_path: Path) -> None:
+    """_prune_exports: the last name cut takes the empty __all__ with it.
+
+    Non-vacuity: keeping the empty assignment exports an __all__ naming
+    nothing; the assert below fails on either an empty list or a stranded
+    ``__all__ = []``.
+    """
+    switch = '''"""Switch."""
+
+__all__ = ["also"]
+
+
+def also() -> str:
+    """Of a later row."""
+    return "a"
+'''
+    text = _export_switch(tmp_path, switch, "also")
+    assert "__all__" not in text
+    # the kept-name branch too: the remaining name stays, the cut name goes
+    both = _export_switch(
+        tmp_path,
+        switch.replace('["also"]', '["also", "keeper"]') + '\ndef keeper() -> str:\n    """Here."""\n    return "k"\n',
+        "also",
+        label="both",
+    )
+    assert '__all__ = [\n    "keeper",\n]\n' in both
+
+
 def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
     """Part A2 on the real tree: the four per-feature fields and their three type-only imports are gone."""
     text = exporter.build_export(REPO_ROOT, 1).component["runtime.py"].decode()
