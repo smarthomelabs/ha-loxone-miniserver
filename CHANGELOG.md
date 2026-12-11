@@ -146,13 +146,17 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `after_platforms` / `after_start`, and the overlay registers their bodies —
   so the "not continued" report stays ahead of the first push update and a
   failing step maps to a translated setup error, as before the seam moved.
-  Fix round P.23a2 (review M2): three seam timings moved into
-  `docs/core/export-map.yaml` where a reviewer can see them — `const.FEATURES`
-  ships with row 8 (its first reader) instead of an emptied tuple in row 1,
-  the structure store is the caller's decision passed into `build_session`
-  (the kill-token pass simply builds without one), and the five static state
-  attributes, `STATIC_ATTRIBUTES` and the `device_type` description field ship
-  with row 21, so PR 1's `SHARED_ATTRIBUTES` keeps only the lock attributes.
+  Fix round P.23a2 (review M2, Minor 1, Minor 2): three seam timings moved
+  into `docs/core/export-map.yaml` where a reviewer can see them —
+  `const.FEATURES` ships with row 8 (its first reader) instead of an emptied
+  tuple in row 1, the structure store is the caller's decision passed into
+  `build_session` (the kill-token pass simply builds without one), and the
+  five static state attributes and `STATIC_ATTRIBUTES` ship with row 21, so
+  PR 1's `SHARED_ATTRIBUTES` keeps only the lock attributes; the subentry
+  hook ships with row 28, the row that ships `subentry_flow.py`; and the
+  flow-hook tests split so the options-hook tests ship with row 20 (they
+  failed 4/4 on the row 19 export and pass 4/4 on row 20's; the subentry
+  file passes 2/2 on row 28's).
 
 ### Changed
 

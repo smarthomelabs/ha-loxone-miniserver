@@ -113,12 +113,14 @@ members_from:
     state_uuid_of: 21
     placement_of: 21
     _legacy_state_attributes_wanted: 21
-    # the state attributes static_attributes_of() copies and the entity field
-    # that carries them: they are the dynamic entity layer (row 21), and the
-    # energy/light schemas that pass device_type= arrive in rows 6 and 7, which
-    # ship without tests (review P.23a M2).
+    # the state attributes static_attributes_of() copies ride the dynamic
+    # entity layer (row 21): nothing before it reads them (review P.23a M2).
     STATIC_ATTRIBUTES: 21
-    device_type: 21
+    # the description field, however, is written by energy.py (row 6) and
+    # light.py (row 7): the field's first writer schedules it, or those rows'
+    # exports raise TypeError building their schemas. device_type_of and the
+    # static-attribute path keep their row 21.
+    device_type: 6
   const.py:
     # FEATURES is the feature-seam schedule; const.py ships in row 1, so the
     # tuple rides row 8, the first PR with a feature that reads it (review P.23a M2).
@@ -374,7 +376,8 @@ prs:
     title: Options flow (selective.py only if O-5 says core)
     tier: silver
     files: [options_flow.py, selective.py]
-    tests: []
+    # the options hooks ship here; their tests ship with them (review P.23a Minor 2)
+    tests: [test_options_flow_hooks.py]
     quality_scale:
       docs-configuration-parameters: done
       # test-coverage not claimed yet (P.22a2 recheck N2): the exporter takes
@@ -428,11 +431,12 @@ prs:
   27:
     title: send_command and send_secured_command (O-4)
     files: []
-    tests: [test_feature_hooks.py]
+    tests: []
   28:
     title: Value link subentries (O-6)
     files: [value_links.py, subentry_flow.py]
-    tests: []
+    # the subentry hook and its module ship together here (review P.23a Minor 1, 2)
+    tests: [test_feature_hooks.py]
   29:
     title: Platinum claim
     tier: platinum
