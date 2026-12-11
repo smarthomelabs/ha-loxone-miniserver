@@ -38,7 +38,7 @@ from .. import entry as entry_helpers
 from .. import features  # feature: features
 from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from ..devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
-from ..entry import _async_run_session, _auth_failure_key, _build_session, _SessionEvents
+from ..entry import SessionEvents, async_run_session, auth_failure_key, build_session
 from ..exceptions import (
     CannotConnectError,
     FirmwareUnsupportedError,
@@ -107,8 +107,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
     :mod:`.entry` (WP-B.3, ``foundation.md`` §3); the hook itself is here
     because Home Assistant's checks read ``__init__.py`` (module docstring).
     """
-    session = _build_session(hass, entry)
-    events = _SessionEvents(hass, entry)
+    session = build_session(hass, entry)
+    events = SessionEvents(hass, entry)
     unsubscribe = session.subscribe_events(events.handle)
     # Also on any failure path: Home Assistant runs these when the setup raises,
     # and both are idempotent, so the unload below may run them first.
@@ -158,7 +158,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             # A retry forwards again; platforms left loaded would refuse that.
             await hass.config_entries.async_unload_platforms(entry, entry_helpers.PLATFORMS)
         if isinstance(err, LoxoneAuthError):
-            key = _auth_failure_key(err)
+            key = auth_failure_key(err)
             if key == "user_blocked":
                 raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="user_blocked") from err
             if key == "user_disabled":
@@ -172,7 +172,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             features.firmware_refused(hass, entry)  # feature: features
             raise FirmwareUnsupportedError from err
         raise CannotConnectError from err
-    entry.async_create_background_task(hass, _async_run_session(session), name=f"{DOMAIN} session {entry.entry_id}")
+    entry.async_create_background_task(hass, async_run_session(session), name=f"{DOMAIN} session {entry.entry_id}")
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -222,7 +222,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)
         return
-    session = _build_session(hass, entry, structure_cache=False)
+    session = build_session(hass, entry, structure_cache=False)
     try:
         async with asyncio.timeout(entry_helpers.KILL_TOKEN_TIMEOUT):
             await session.connect()

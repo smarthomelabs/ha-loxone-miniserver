@@ -117,7 +117,7 @@ FIRMWARE_BELOW_FLOOR: Final = "firmware-below-floor"
 KILL_TOKEN_TIMEOUT: Final = 30.0
 
 
-def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_cache: bool = True) -> MiniserverClient:
+def build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_cache: bool = True) -> MiniserverClient:
     """Build the library session for an entry on Home Assistant's own aiohttp session.
 
     Every session of the entry shares the entry's 401 ledger
@@ -169,7 +169,7 @@ def _stored_token(data: Mapping[str, Any]) -> TokenData | None:
         return None
 
 
-def _auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:
+def auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:
     """Return the translation key for an authentication refusal (contract §Errors)."""
     if isinstance(err, LoxoneUserBlockedError):
         return "user_blocked"
@@ -178,7 +178,7 @@ def _auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:
     return "invalid_auth"
 
 
-async def _async_run_session(session: MiniserverClient) -> None:
+async def async_run_session(session: MiniserverClient) -> None:
     """Supervise the session for as long as the entry is loaded.
 
     ``run()`` after ``connect()`` and ``start_updates()`` only waits while the
@@ -195,7 +195,7 @@ async def _async_run_session(session: MiniserverClient) -> None:
         _LOGGER.debug("The Miniserver session ended: %s", type(err).__name__)
 
 
-class _SessionEvents:
+class SessionEvents:
     """Turn one entry's session events into Home Assistant actions (one subscriber)."""
 
     def __init__(self, hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

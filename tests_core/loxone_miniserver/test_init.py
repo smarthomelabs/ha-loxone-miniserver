@@ -4,7 +4,7 @@ Same outcomes as ``tests/test_entry.py``: every ``ConfigEntry*`` mapping of a
 failed setup, the platform unload when a pass fails after the forward, the
 isolation of two entries, the session close on unload and on Home Assistant's
 stop, and the entry-version guards. The Miniserver is the library's in-memory
-``FakeClient`` behind the integration's ``_build_session`` (see ``.conftest``),
+``FakeClient`` behind ``entry.MiniserverClient`` (see ``.conftest``),
 never a socket. The fake issues no token and runs no login commands, so the
 source suite's token-persistence, kill-token and 401-ledger tests stay in the
 custom suite (WP-P.22c report lists each and why); nothing ported here reads
@@ -42,13 +42,11 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from .conftest import MINISERVER_SERIAL, SessionSeam, reauth_flows, setup_entry, synthetic_entry, wait_until
 
-#: Loggers whose warnings would mean "the integration logged before raising" (R7 test-before-setup).
-#: The custom-build spelling rides along: the local alias run executes those modules.
-_OUR_LOGGERS = (
-    "homeassistant.components.loxone_miniserver",
-    "custom_components.loxone_miniserver",
-    "aioloxone",
-)
+#: Loggers whose records count as ours: "the integration logged before raising"
+#: (R7 test-before-setup) and the connection-loss INFO pair. Read off the
+#: running package's own name, the same way the flow tests read theirs, so the
+#: test says the core thing and still sees the records wherever it runs.
+_OUR_LOGGERS = (integration.__name__, "aioloxone")
 
 #: The second synthetic serial of the isolation test (rule 2: invented).
 SECOND_SERIAL = "504F94000002"
@@ -227,8 +225,8 @@ async def test_unload_closes_the_session_and_keeps_the_token(
     The in-memory fake issues no token, so the source's stored-token
     comparison reads ``entry.data`` as a whole: an unload keeps every key.
     """
-    await setup_entry(hass, synthetic_entry())
-    entry = fake_session.entries[-1]
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
     session = entry.runtime_data.session
     data_before = dict(entry.data)
     caplog.set_level(logging.INFO)
@@ -305,8 +303,8 @@ async def test_the_hub_device_is_registered_in_full(
     Non-vacuity (P5): dropping the identifiers line fails the by-identifier
     lookup; (P5c): dropping ``sw_version`` fails its assertion.
     """
-    await setup_entry(hass, synthetic_entry())
-    entry = fake_session.entries[-1]
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
 
     registry = dr.async_get(hass)
     by_id = registry.async_get(entry.runtime_data.hub_device_id)
@@ -382,8 +380,8 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
     ``entry.py`` leaves no INFO records and fails the level and text
     assertions below.
     """
-    await setup_entry(hass, synthetic_entry())
-    entry = fake_session.entries[-1]
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
     session = entry.runtime_data.session
     flips: list[bool] = []
     written: list[str] = []
@@ -484,8 +482,8 @@ async def test_home_assistant_stop_ends_the_session(
     it; the in-memory fake keeps ``run()`` open after a cancel until the
     entry unloads, so the closed socket has no counterpart here (WP-P.22c).
     """
-    await setup_entry(hass, synthetic_entry())
-    entry = fake_session.entries[-1]
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
     name = f"{DOMAIN} session {entry.entry_id}"
     assert [t for t in asyncio.all_tasks() if t.get_name() == name and not t.done()]
 

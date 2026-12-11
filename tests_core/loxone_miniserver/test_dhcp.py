@@ -24,7 +24,6 @@ from .conftest import (
     FakeDevice,
     _probe_answer,
     address,
-    flow_module,
     start_user,
     submit,
     user_input,
@@ -49,7 +48,7 @@ async def test_a_pending_discovery_does_not_end_a_manual_add(hass: HomeAssistant
     # The source suite pointed the flow's one-shot probe at the wire fake's
     # port; the in-memory fake listens nowhere, so the probe client itself is
     # the seam.
-    with patch.object(flow_module(), "HttpApi", ProbeApi):
+    with patch("homeassistant.components.loxone_miniserver.config_flow.HttpApi", ProbeApi):
         card = await hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": SOURCE_DHCP},

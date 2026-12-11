@@ -409,7 +409,7 @@ prs:
   27:
     title: send_command and send_secured_command (O-4)
     files: []
-    tests: []
+    tests: [test_feature_hooks.py]
   28:
     title: Value link subentries (O-6)
     files: [value_links.py, subentry_flow.py]

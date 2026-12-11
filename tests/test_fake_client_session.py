@@ -5,7 +5,7 @@ fake: ``run_harness`` binds a real ``MiniserverClient`` to a local HTTP +
 websocket server. ``FakeClient`` implements the same surface in memory — the
 protocol ``MiniserverSession`` plus the six client-only members
 (``client_uuid``, ``kill_token``, ``probe``, ``run``, ``token``,
-``wait_ended``) — so a test can patch ``_build_session`` and exercise the real
+``wait_ended``) — so a test can patch ``build_session`` and exercise the real
 Home Assistant setup path (identity check, platform forward, per-UUID
 subscriptions, the connection signal) without a socket.
 
@@ -43,7 +43,7 @@ async def test_fake_client_carries_setup_and_push(
     hass: HomeAssistant,
     setup_integration: SetupIntegration,
 ) -> None:
-    """A ``FakeClient`` behind ``_build_session`` carries a real setup end to end.
+    """A ``FakeClient`` behind ``build_session`` carries a real setup end to end.
 
     The oracle is the push at the end: the entity only changes state if the
     integration subscribed to the fake's stream and the fake's value reached a
@@ -65,10 +65,10 @@ async def test_fake_client_carries_setup_and_push(
         unique_id=FAKE_SERIAL,
     )
 
-    # The setup path reaches ``_build_session`` through the ``_core``
+    # The setup path reaches ``build_session`` through the ``_core``
     # namespace: ``_core/__init__.py`` binds the symbol at import time, so
     # that is the attribute to patch, not the ``entry`` module's binding.
-    with patch("custom_components.loxone_miniserver._core._build_session", return_value=fake):
+    with patch("custom_components.loxone_miniserver._core.build_session", return_value=fake):
         await setup_integration(hass, entry)
 
     assert entry.state is ConfigEntryState.LOADED

@@ -38,8 +38,8 @@ async def test_user_blocked_at_runtime_starts_reauth_without_a_reconnect_storm(
     the in-memory fake keeps ``run()`` alive after a fatal row until the entry
     unloads, so the storm is read off the fake's own reconnect counter here.
     """
-    await setup_entry(hass, synthetic_entry())
-    entry = fake_session.entries[-1]
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
     runtime = entry.runtime_data
     fake_session.fake.inject(Fault.CLOSE_4003)
     await wait_until(lambda: runtime.session.state is ConnectionState.AUTH_REQUIRED)

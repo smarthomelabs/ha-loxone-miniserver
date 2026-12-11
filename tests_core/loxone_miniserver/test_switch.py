@@ -1,8 +1,8 @@
 """The plain ``Switch`` rows on the core-layout fake (ported from ``tests/platforms/test_switch.py``).
 
 Same states, same service outcomes, same errors as the source suite; the
-Miniserver is ``aioloxone.testing.FakeClient`` patched at ``_build_session``
-(the I.7 seam), never a socket. The house below is the plain-``Switch`` cast of
+Miniserver is ``aioloxone.testing.FakeClient`` patched at
+``entry.MiniserverClient`` (the I.7 seam), never a socket. The house below is the plain-``Switch`` cast of
 the source fixture: "Hall Light", the lockable "Porch Switch" and the
 read-only "Garage Socket" (``restrictions`` bit 1, never built). No read state
 is served, so every switch starts unknown and a command never moves a state —
