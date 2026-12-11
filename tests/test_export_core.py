@@ -42,24 +42,39 @@ def test_map_assigns_every_core_bound_file_to_exactly_one_pr() -> None:
 
 
 def test_real_pr1_exports_strictly() -> None:
-    """PR 1's row files import no module of a later row: the strict export needs no closure (P.21r seams)."""
+    """PR 1's row files import no module of a later row: the strict export needs no closure (P.23a seams cut)."""
     export = exporter.build_export(REPO_ROOT, 1)
     assert export.closure_added == []
     modules = {name for name in export.component if name.endswith(".py")}
     assert modules == set(exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP).files(1))
-    assert "features.py" in modules
+    # Review P.23 B1: the seam modules leave PR 1; nothing core imports them.
+    assert "features.py" not in modules
+    assert "extension.py" not in modules
+    # Review P.23 B1: the hooks nothing in PR 1 registers behind leave too —
+    # the domain hook with its schema, the device hook, the options/subentry
+    # classmethods — and their `__all__` names with them.
+    init = export.component["__init__.py"].decode()
+    flow = export.component["config_flow.py"].decode()
+    for gone in ("CONFIG_SCHEMA", "async_setup(", "async_remove_config_entry_device"):
+        assert gone not in init, gone
+    for gone in (
+        "async_get_options_flow",
+        "async_supports_options_flow",
+        "async_get_supported_subentry_types",
+    ):
+        assert gone not in flow, gone
 
 
 def test_real_pr1_fails_when_a_seam_module_is_scheduled_later(tmp_path: Path) -> None:
-    """The loud path still exists on the real tree: a seam module in a later row stops the export by name."""
+    """The loud path still exists on the real tree: a module core imports, scheduled later, stops the export by name."""
     root = _real_copy(tmp_path)
     path = root / exporter.DEFAULT_MAP
     export_map = yaml.safe_load(path.read_text(encoding="utf-8"))
-    export_map["prs"][1]["files"].remove("features.py")
-    export_map["prs"][26]["files"].append("features.py")
+    export_map["prs"][1]["files"].remove("platform_setup.py")
+    export_map["prs"][26]["files"].append("platform_setup.py")
     path.write_text(yaml.safe_dump(export_map, sort_keys=False), encoding="utf-8")
     problems = _expect_error(root)
-    assert any(p.startswith("features.py: imported by __init__.py:") for p in problems), problems
+    assert any(p.startswith("platform_setup.py: imported by __init__.py:") for p in problems), problems
     assert any(" (move the code, add the file to a row, or export with --with-closure)" in p for p in problems)
 
 
@@ -783,8 +798,16 @@ def _registrations(text: str) -> dict[str, list[str]]:
 def test_const_keeps_one_line_per_exported_module() -> None:
     """Part A1: PR 1 registers the switch and no feature; the last row registers all 17 and 11, uncut."""
     one = exporter.build_export(REPO_ROOT, 1)
-    assert _registrations(one.component["const.py"].decode()) == {"PLATFORMS": ["switch"], "FEATURES": []}
-    assert "const.py" in one.cuts
+    # FEATURES ships with row 8, its first reader (review P.23a M2): gone wholesale, not emptied.
+    assert _registrations(one.component["const.py"].decode()) == {"PLATFORMS": ["switch"]}
+    assert "FEATURES" not in one.component["const.py"].decode()
+    eight = exporter.build_export(REPO_ROOT, 8, with_closure=True)
+    assert _registrations(eight.component["const.py"].decode())["FEATURES"] == [
+        "selective",
+        "value_links",
+        "unsupported",
+        "services",
+    ]
     assert "alarm_control_panel" in one.cuts["const.py"]
     last = exporter.build_export(REPO_ROOT, 29)
     assert _registrations(last.component["const.py"].decode()) == {
@@ -858,6 +881,34 @@ def test_a_registration_the_exporter_cannot_cut_fails(tmp_path: Path, const: str
     assert any(message in p for p in _expect_error(root)), _expect_error(root)
 
 
+def test_a_registration_tuple_a_member_cut_carried_out_is_not_missing(tmp_path: Path) -> None:
+    """Review P.23a M2: FEATURES scheduled out of PR 1 is absent on purpose — the export proceeds.
+
+    Proven non-vacuous: without the already-cut tolerance in cut_registrations,
+    this export raises "the map declares the registration tuple FEATURES".
+    """
+    export_map = default_map()
+    export_map["members_from"] = {"const.py": {"FEATURES": 2}}
+    root = make_repo(tmp_path, export_map=export_map)
+    text = exporter.build_export(root, 1).component["const.py"].decode()
+    assert "FEATURES" not in text
+    # the tolerance names the tuple, so a second declaration it cannot account for still fails
+    assert "PLATFORMS" in text
+
+
+def test_the_already_cut_tolerance_does_not_overmatch(tmp_path: Path) -> None:
+    """A cut labelled FEATURES accounts for FEATURES, not for a tuple it merely starts.
+
+    Proven non-vacuous: matching on ``label.startswith(tuple_name)`` without the
+    space lets this export through.
+    """
+    export_map = default_map()
+    export_map["registrations"]["tuples"] = ["PLATFORMS", "FEATURE"]
+    export_map["members_from"] = {"const.py": {"FEATURES": 2}}
+    root = make_repo(tmp_path, export_map=export_map)
+    assert any("registration tuple FEATURE," in p for p in _expect_error(root)), _expect_error(root)
+
+
 def test_scheduled_member_goes_whole_and_its_imports_with_it(tmp_path: Path) -> None:
     """Part A3: a member of a later row leaves with its decorator, section divider and unused imports."""
     flow = '''"""Flow."""
@@ -926,6 +977,120 @@ class Pulse:
     assert any(
         "`# feature: ghost` names neither a scheduled member of switch nor a module" in p for p in _expect_error(root)
     ), _expect_error(root)
+
+
+def test_a_partial_single_line_import_loses_the_unused_name(tmp_path: Path) -> None:
+    """One line, two names: the cut name leaves the statement, the kept name stays (the P.23a entity import).
+
+    Non-vacuity: with `_prune_imports`' early return back (only `removed`, not
+    `replacements`), `late` stays on the line and the first assert fails.
+    """
+    switch = '''"""Switch."""
+
+from . import keeper, late
+
+
+def uses() -> str:
+    """Only the keeper."""
+    return keeper.NAME
+
+
+def also() -> str:
+    """Of a later row."""
+    return late.NAME
+'''
+    export_map = default_map()
+    del export_map["computed_translation_keys"]
+    export_map["members_from"] = {"switch.py": {"also": 2}}
+    root = make_repo(tmp_path, export_map=export_map, files={"switch.py": switch})
+    text = exporter.build_export(root, 1).component["switch.py"].decode()
+    assert "from . import keeper\n" in text
+    assert "late" not in text
+
+
+def _export_switch(tmp_path: Path, switch: str, cut: str, *, label: str = "") -> str:
+    """PR 1's export of ``switch`` with ``cut`` scheduled to row 2."""
+    export_map = default_map()
+    del export_map["computed_translation_keys"]
+    export_map["members_from"] = {"switch.py": {cut: 2}}
+    root = make_repo(tmp_path / (label or cut), export_map=export_map, files={"switch.py": switch})
+    text: str = exporter.build_export(root, 1).component["switch.py"].decode()
+    return text
+
+
+def test_a_computed_all_entry_stays_alone(tmp_path: Path) -> None:
+    """_prune_exports: a computed element means the author's __all__ is not touched.
+
+    Non-vacuity: dropping the computed-entry guard rewrites this __all__ and
+    loses the expression.
+    """
+    switch = '''"""Switch."""
+
+__all__ = ["keeper", f"dyn_{1 + 1}", "also"]
+
+
+def keeper() -> str:
+    """Here."""
+    return "k"
+
+
+def also() -> str:
+    """Of a later row."""
+    return "a"
+'''
+    text = _export_switch(tmp_path, switch, "also")
+    assert '__all__ = ["keeper", f"dyn_{1 + 1}", "also"]' in text
+
+
+def test_a_non_list_all_stays_alone(tmp_path: Path) -> None:
+    """_prune_exports: an __all__ that is not a list literal is not a name list to prune.
+
+    Non-vacuity: without the non-list guard the tuple's names get rewritten.
+    """
+    switch = '''"""Switch."""
+
+__all__ = ("keeper", "also")
+
+
+def keeper() -> str:
+    """Here."""
+    return "k"
+
+
+def also() -> str:
+    """Of a later row."""
+    return "a"
+'''
+    text = _export_switch(tmp_path, switch, "also")
+    assert '__all__ = ("keeper", "also")' in text
+
+
+def test_an_all_left_without_names_goes_whole(tmp_path: Path) -> None:
+    """_prune_exports: the last name cut takes the empty __all__ with it.
+
+    Non-vacuity: keeping the empty assignment exports an __all__ naming
+    nothing; the assert below fails on either an empty list or a stranded
+    ``__all__ = []``.
+    """
+    switch = '''"""Switch."""
+
+__all__ = ["also"]
+
+
+def also() -> str:
+    """Of a later row."""
+    return "a"
+'''
+    text = _export_switch(tmp_path, switch, "also")
+    assert "__all__" not in text
+    # the kept-name branch too: the remaining name stays, the cut name goes
+    both = _export_switch(
+        tmp_path,
+        switch.replace('["also"]', '["also", "keeper"]') + '\ndef keeper() -> str:\n    """Here."""\n    return "k"\n',
+        "also",
+        label="both",
+    )
+    assert '__all__ = [\n    "keeper",\n]\n' in both
 
 
 def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
@@ -1002,7 +1167,7 @@ const = importlib.import_module("pr1_export_probe.const")
 print(json.dumps({
     "steps": [name for name in vars(config_flow.LoxoneConfigFlow) if name.startswith("async_step_")],
     "platforms": [platform.value for platform in const.PLATFORMS],
-    "features": list(const.FEATURES),
+    "features": list(getattr(const, "FEATURES", ())),
     "modules": sorted(name for name in sys.modules if name.startswith("pr1_export_probe.")),
 }))
 """

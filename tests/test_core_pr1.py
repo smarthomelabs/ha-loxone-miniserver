@@ -1,32 +1,27 @@
-"""Core pull request 1's files load and set an entry up with a switch on their own (WP-P.21r).
+"""Core pull request 1's files load and set an entry up with a switch on their own (WP-P.21r, P.23a).
 
-Core plan section 3 row 1 is the first Home Assistant core pull request: setup and
-unload, the user step, the entity base, the registry and planner, devices, unique
-ids, commands and ``switch``. The P.21 exporter found that its files imported 27
-modules of later pull requests; WP-P.21r cut those imports into seams
-(``registry.py`` reads ``const.PLATFORMS``, every later module joins through
-``features.py`` and ``const.FEATURES``). This test is the proof that the seams
-hold: it copies **only** :data:`PR1_FILES` into a temporary
-``custom_components/loxone_miniserver``, cuts the two registration tuples in
-``const.py`` down to the modules that are there (:func:`cut_registrations`, the
-one edit an export of a partial file set needs), and runs a separate pytest
-process against that copy and the fake Miniserver: the real ``hass`` fixture, the
-real config-entry setup, one ``switch.turn_on`` action call and the ``on``
-command the fake received for it.
+Core plan section 3 row 1 is the first Home Assistant core pull request: setup
+and unload, the user step, the entity base, the registry and planner, devices,
+unique ids, commands and ``switch``. The P.21 exporter found that its files
+imported 27 modules of later pull requests; the rows since cut those imports
+into ``# feature:`` seams, and WP P.23a took the last two seam modules
+(``features.py``, ``extension.py``) out of the row entirely. This test is the
+proof that the result works: it writes the exporter's **own PR 1 output** into
+a temporary ``custom_components/loxone_miniserver`` (raw source would not prove
+anything — the cuts live in the export) and runs a separate pytest process
+against that copy and the fake Miniserver: the real ``hass`` fixture, the real
+config-entry setup, one ``switch.turn_on`` action call and the ``on`` command
+the fake received for it.
 
 The child also asserts what PR 1 must not carry: no package module outside the
 file set was imported, the domain has no actions and the flow offers no options.
-The file set is the plan's row plus the helpers the row's setup needs
-(``entry.py``, ``extension.py`` and ``features.py``), the same list the P.21 export
-map gives row 1 with ``features.py`` added.
+The file set is the plan's row 1 and nothing else.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
-import shutil
 import subprocess
 import sys
 import textwrap
@@ -34,9 +29,12 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from tests.test_core_standalone import CORE, STRUCTURE
+from tests.core_export_helpers import REPO_ROOT, load_script
+from tests.test_core_standalone import STRUCTURE
 
-#: Core plan section 3 row 1 (module files), plus ``features.py`` (WP-P.21r).
+exporter = load_script("export_core")
+
+#: Core plan section 3 row 1 (module files); PR 1 ships no seam module (P.23a).
 PR1_MODULES: Final = (
     "__init__",
     "commands",
@@ -46,8 +44,6 @@ PR1_MODULES: Final = (
     "entity",
     "entry",
     "exceptions",
-    "extension",
-    "features",
     "platform_setup",
     "registry",
     "runtime",
@@ -55,13 +51,14 @@ PR1_MODULES: Final = (
     "switch",
     "unique_ids",
 )
-PR1_FILES: Final = (*(f"{name}.py" for name in PR1_MODULES), "manifest.json", "strings.json", "icons.json")
-
-_REGISTRATION = re.compile(
-    r"^(?P<name>PLATFORMS|FEATURES): Final\[[^\n]*\] = \(\n(?P<body>.*?)^\)\n", re.MULTILINE | re.DOTALL
+PR1_FILES: Final = (
+    *(f"{name}.py" for name in PR1_MODULES),
+    "manifest.json",
+    "strings.json",
+    "icons.json",
+    "quality_scale.yaml",
 )
-_PLATFORM_LINE = re.compile(r"ha_const\.Platform\.(?P<member>[A-Z_]+),")
-_FEATURE_LINE = re.compile(r'"(?P<module>[a-z_]+)",')
+
 
 _CHILD_INI: Final = """\
 [pytest]
@@ -101,11 +98,12 @@ def _initial_states(document):
 
 
 async def test_pr1_sets_an_entry_up_with_a_switch(hass, enable_custom_integrations, socket_enabled):
-    from custom_components.loxone_miniserver import config_flow, const, features
+    from custom_components.loxone_miniserver import config_flow, const
 
     assert Path(const.__file__).parent == Path(__file__).parent / "custom_components" / "loxone_miniserver"
     assert const.PLATFORMS == ("switch",)
-    assert const.FEATURES == ()
+    # FEATURES ships with row 8, its first reader (review P.23a M2): PR 1 has no tuple at all.
+    assert not hasattr(const, "FEATURES")
     document = json.loads(Path(STRUCTURE).read_text(encoding="utf-8"))
     config = FakeMiniserverConfig(
         structure=document,
@@ -147,51 +145,28 @@ async def test_pr1_sets_an_entry_up_with_a_switch(hass, enable_custom_integratio
         assert f"jdev/sps/io/{switch.unique_id}/on" in [sent.command for sent in harness.sent]
 
         assert hass.services.async_services_for_domain(const.DOMAIN) == {}
+        # PR 1 exports no options/subentry hooks: the base ConfigFlow answers
+        # (no options flow, no subentry types) and nothing was registered.
         assert not config_flow.LoxoneConfigFlow.async_supports_options_flow(entry)
         assert config_flow.LoxoneConfigFlow.async_get_supported_subentry_types(entry) == {}
-        assert features.features() == ()
         loaded = {name.removeprefix(PACKAGE + ".") for name in sys.modules if name.startswith(PACKAGE + ".")}
         assert loaded <= SHIPPED, sorted(loaded - SHIPPED)
         assert await hass.config_entries.async_unload(entry.entry_id)
 '''
 
 
-def cut_registrations(const_source: str, modules: set[str]) -> str:
-    """Keep only the ``const.PLATFORMS`` and ``const.FEATURES`` lines whose module is in ``modules``.
-
-    The one edit an export of a partial file set makes (WP-P.21r): a platform's or
-    feature's line in ``const.py`` is its whole registration, so a pull request that
-    does not carry the module does not carry the line. A tuple that matches nothing
-    is an error, never a silent pass.
-    """
-    seen: set[str] = set()
-
-    def keep(match: re.Match[str]) -> str:
-        seen.add(match["name"])
-        line = _PLATFORM_LINE if match["name"] == "PLATFORMS" else _FEATURE_LINE
-        body = []
-        for row in match["body"].splitlines(keepends=True):
-            found = line.search(row)
-            assert found is not None, f"unexpected line in const.{match['name']}: {row!r}"
-            if next(iter(found.groupdict().values())).lower() in modules:
-                body.append(row)
-        head = match.group(0).split("\n", 1)[0]
-        return f"{head}\n{''.join(body)})\n"
-
-    cut = _REGISTRATION.sub(keep, const_source)
-    assert seen == {"PLATFORMS", "FEATURES"}, seen
-    return cut
-
-
 def _child_root(tmp_path: Path) -> Path:
-    """A directory holding PR 1's files as ``custom_components/loxone_miniserver`` and one test."""
+    """A directory holding PR 1's exported files as ``custom_components/loxone_miniserver`` and one test.
+
+    The files are :func:`exporter.build_export`'s own PR 1 output (WP P.23a):
+    the seam cuts are ``# feature:`` markers now, so the raw source imports
+    modules of later rows by design; only the export shows what core ships.
+    """
     root = tmp_path / "pr1"
     package = root / "custom_components" / "loxone_miniserver"
     package.mkdir(parents=True)
-    for name in PR1_FILES:
-        shutil.copyfile(CORE / name, package / name)
-    const = package / "const.py"
-    const.write_text(cut_registrations(const.read_text(encoding="utf-8"), set(PR1_MODULES)), encoding="utf-8")
+    for name, blob in exporter.build_export(REPO_ROOT, 1).component.items():
+        (package / name).write_bytes(blob)
     # Home Assistant refuses a *custom* integration whose manifest has no ``version``.
     manifest_path = package / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -202,28 +177,6 @@ def _child_root(tmp_path: Path) -> Path:
     )
     (root / "test_pr1_alone.py").write_text(textwrap.dedent(test), encoding="utf-8")
     return root
-
-
-def test_cut_registrations_keeps_only_the_shipped_modules() -> None:
-    """The cut keeps the switch line and drops every feature; the full tree's lists are untouched on disk."""
-    source = (CORE / "const.py").read_text(encoding="utf-8")
-    cut = cut_registrations(source, set(PR1_MODULES))
-
-    full, kept = namespace_of(source), namespace_of(cut)
-    assert len(full["PLATFORMS"]) > 1
-    assert full["FEATURES"]
-    assert kept == {"PLATFORMS": ("switch",), "FEATURES": ()}
-    assert len(cut.splitlines()) == len(source.splitlines()) - (len(full["PLATFORMS"]) - 1) - len(full["FEATURES"])
-
-
-def namespace_of(source: str) -> dict[str, tuple[object, ...]]:
-    """Execute a ``const.py`` source and return its two registration tuples."""
-    namespace: dict[str, object] = {}
-    exec(compile(source, "const.py", "exec"), namespace)  # noqa: S102 - our own const.py
-    platforms, listed = namespace["PLATFORMS"], namespace["FEATURES"]
-    assert isinstance(platforms, tuple)
-    assert isinstance(listed, tuple)
-    return {"PLATFORMS": platforms, "FEATURES": listed}
 
 
 @pytest.mark.slow

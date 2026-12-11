@@ -18,7 +18,8 @@ integration. This file wraps its hooks and adds, in this order:
        records under the legacy entry; a retry finds nothing left to move
        (the adoption is idempotent). Its own refusals (blocked, conflict)
        fail the setup before anything connects.
-    2. the core setup, with two steps inside its error mapping:
+    2. the core setup. Its error mapping runs the takeover's two steps
+       through the extension seam (WP P.23a2, review M1):
        ``after_platforms`` - :func:`~.compat.takeover.adopt.async_finish_after_platforms`,
        the "not continued" report, which must run after the platforms
        registered what they serve and before the first push update (the
@@ -38,8 +39,9 @@ integration. This file wraps its hooks and adds, in this order:
 Importing this package registers the custom build's answers to the core
 seams (:mod:`.extension`, :data:`.compat.hooks.COMPAT_EXTENSION`): the
 takeover review gate that holds every registry cleanup, the first-mood-list
-report and the five legacy state attributes. The core-bound modules ask the
-registered answers and never import ``compat`` (WP-P.20a fix round 2).
+report, the five legacy state attributes and the two setup steps above. The
+core-bound modules ask the registered answers and never import ``compat``
+(WP-P.20a fix round 2).
 
 Importing this package also registers the takeover's repair fix flows
 (``takeover_finish_…``, ``takeover_rollback_…``, WP-C.4): Home Assistant
@@ -67,14 +69,8 @@ from ._core import async_unload_entry as _core_async_unload_entry
 from .compat import takeover
 from .compat.bridge_issue import async_refresh_bridge_issue
 from .compat.hooks import COMPAT_EXTENSION
-from .compat.takeover import issues as takeover_issues
 from .compat.takeover import repairs as _takeover_repairs  # noqa: F401 - side effect: fix-flow registration
-from .compat.takeover import scanner as takeover_scanner
-from .compat.takeover.shims import (
-    async_note_legacy_entry,
-    async_setup_legacy_event_bridge,
-    async_setup_legacy_shims,
-)
+from .compat.takeover.shims import async_note_legacy_entry, async_setup_legacy_shims
 from .extension import register as _register_extension
 from .services import async_setup_services
 
@@ -107,42 +103,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def _async_finish_takeover(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """After the platform forward: the takeover's "not continued" report and the phase close (WP-C.3)."""
-    await takeover.async_finish_after_platforms(hass, entry, entry.runtime_data.plan)
-
-
-async def _async_start_compat(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """After the core start: scanner, takeover issues, bridge card, alias re-check, legacy event bridge."""
-    # WP-C.5: the takeover scan (no-op on a plain entry); its first pass
-    # waits for Home Assistant to be started, so no config is read yet.
-    await takeover_scanner.async_setup_scanner(hass, entry)
-    # WP-C.4: the finish/rollback cards, re-checked on every setup inside
-    # their own issue refresh - the refresh wraps the check, never the
-    # platform forward (services-and-events.md §4). No-op on a plain entry.
-    await takeover_issues.async_refresh_takeover_issues(hass, entry)
-    # WP-C.6 compat shims last (nothing after them may fail the setup): the
-    # alias re-check covers a foreign `loxone` entry that unloaded since the
-    # last check, and the bridge starts the legacy events / inbound
-    # listeners for a taken-over entry whose option is on.
-    async_note_legacy_entry(hass, entry.entry_id)
-    await async_setup_legacy_event_bridge(hass, entry)
-    # WP-P.20b (core plan §1.4 item 4): the bridge card for a compat entry —
-    # what ends when the custom folder goes; retired by the same pass when
-    # the switch is off. Raising an issue cannot fail the setup.
-    async_refresh_bridge_issue(hass, entry)
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Adopt the legacy records first, then the core setup with the takeover's two steps (module docstring)."""
+    """Adopt the legacy records first, then the core setup (module docstring)."""
     await takeover.async_adopt_if_needed(hass, entry)
     # WP-P.20b2 (P.20b review item 1): reconcile the bridge card from the saved
     # options before the connection-dependent setup. Home Assistant saves the
     # options before scheduling the reload, so an entry whose Miniserver is
     # unreachable still loses the card when the owner turns the switch off:
-    # the after_start hook alone never runs on a retrying setup.
+    # the post-start step alone never runs on a retrying setup.
     async_refresh_bridge_issue(hass, entry)
-    await _core_async_setup_entry(hass, entry, after_platforms=_async_finish_takeover, after_start=_async_start_compat)
+    # WP P.23a2 (review M1): the takeover's two steps ride the extension seam,
+    # so the core hook runs them inside its error mapping at the positions the
+    # takeover contract needs; nothing is awaited here after it returns.
+    await _core_async_setup_entry(hass, entry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

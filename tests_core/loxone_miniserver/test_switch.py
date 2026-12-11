@@ -1,8 +1,8 @@
 """The plain ``Switch`` rows on the core-layout fake (ported from ``tests/platforms/test_switch.py``).
 
 Same states, same service outcomes, same errors as the source suite; the
-Miniserver is ``aioloxone.testing.FakeClient`` patched at ``_build_session``
-(the I.7 seam), never a socket. The house below is the plain-``Switch`` cast of
+Miniserver is ``aioloxone.testing.FakeClient`` patched at
+``entry.MiniserverClient`` (the I.7 seam), never a socket. The house below is the plain-``Switch`` cast of
 the source fixture: "Hall Light", the lockable "Porch Switch" and the
 read-only "Garage Socket" (``restrictions`` bit 1, never built). No read state
 is served, so every switch starts unknown and a command never moves a state —
@@ -300,3 +300,22 @@ async def test_every_switch_entity(
     await _push(hass, loaded.client, HALL, HALL_ACTIVE, 1.0)
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, loaded.entry.entry_id)
+
+
+async def test_every_writable_row_ships_a_command_builder(
+    hass: HomeAssistant,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """Review P.23a Minor 3: the sentinel invariant through behaviour, not the private name.
+
+    Turning every writable row of this pull request on and off sends both wire
+    commands; the ``_no_command`` sentinel behind a writable row would raise
+    instead of sending. The table-identity twin (which also covers the rows of
+    later pull requests) stays in ``tests/platforms/test_switch.py``, where
+    reading the private sentinel is not exported to core.
+    """
+    loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
+    for uid in (HALL, PORCH):  # Garage is read-only and never built
+        await _call(hass, "turn_on", uid)
+        await _call(hass, "turn_off", uid)
+    assert _writes(loaded.client) == [f"{HALL}/on", f"{HALL}/off", f"{PORCH}/on", f"{PORCH}/off"]

@@ -700,6 +700,42 @@ def _import_line(node: ast.Import | ast.ImportFrom, aliases: list[ast.alias], in
     return [*body, f"{indent}){tail}\n"]
 
 
+def _prune_exports(text: str, gone: set[str]) -> tuple[str, list[str]]:
+    """Drop the ``__all__`` entries naming a cut member; a now-empty ``__all__`` goes whole.
+
+    A module that schedules members for later rows lists them in ``__all__``;
+    leaving the names behind would export a module that does not define them.
+    Only a plain ``__all__ = [...]`` of string constants is touched — anything
+    computed stays as the author wrote it.
+    """
+    tree = ast.parse(text)
+    lines = text.splitlines(keepends=True)
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and _string_targets(node) == ["__all__"]):
+            continue
+        if not isinstance(node.value, ast.List):
+            return text, []
+        names = [
+            element.value
+            for element in node.value.elts
+            if isinstance(element, ast.Constant) and isinstance(element.value, str)
+        ]
+        if len(names) != len(node.value.elts):
+            return text, []  # a computed entry: leave the author's __all__ alone
+        dropped = [name for name in names if name in gone]
+        if not dropped:
+            return text, []
+        first, last = _span(node)
+        kept = [name for name in names if name not in gone]
+        if kept:
+            body = "\n".join(f'    "{name}",' for name in kept)
+            replacement = f"__all__ = [\n{body}\n]\n"
+        else:
+            replacement = ""
+        return "".join([*lines[: first - 1], replacement, *lines[last:]]), [f"__all__ {name}" for name in dropped]
+    return text, []
+
+
 def _prune_imports(text: str) -> tuple[str, list[str]]:  # noqa: C901 - one branch per import shape
     """Drop the import names a cut left unused, and a ``TYPE_CHECKING`` block that lost them all."""
     tree = ast.parse(text)
@@ -732,7 +768,7 @@ def _prune_imports(text: str) -> tuple[str, list[str]]:  # noqa: C901 - one bran
             removed.update(range(first, last + 1))
             for stmt in block.body:
                 replacements.pop(_span(stmt)[0], None)
-    if not removed:
+    if not removed and not replacements:
         return text, []
     out: list[str] = []
     boundaries: set[int] = set()
@@ -795,7 +831,7 @@ def _empty_suite(node: ast.stmt, parents: dict[int, ast.AST], removed: set[int])
     return None
 
 
-def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
+def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     name: str, source: str, *, export_map: ExportMap, pr: int, exported: set[str], modules: set[str]
 ) -> Cut:
     """Apply one PR's cuts to ``name``: members of later rows, lines marked for something not exported, unused imports.
@@ -814,6 +850,7 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
     members = export_map.members_from.get(f"{name}.py", {})
     removed: set[int] = set()
     labels: list[str] = []
+    gone: set[str] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.stmt):
             continue
@@ -834,6 +871,7 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
                     )
                 removed.update(range(first, last + 1))
                 labels.append(member)
+                gone.add(member)
     for number, line in enumerate(lines, 1):
         if not (marker := _MARKER.search(line)) or "# feature:" not in line:
             continue
@@ -847,6 +885,8 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
                 [f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no statement"]
             )
         first, last = _span(statement)
+        if all(line in removed for line in range(first, last + 1)):
+            continue  # a scheduled member already carried this line out
         if (block := _empty_suite(statement, parents, removed)) is not None:
             raise ExportError(
                 [
@@ -856,6 +896,7 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
             )
         removed.update(range(first, last + 1))
         labels.append(f"{_defines(statement) or 'statement'} (feature: {marker['owner']})")
+        gone.update(filter(None, (_defines(statement),)))
     if removed:
         for start in sorted(removed):
             first = start
@@ -870,7 +911,9 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
                 boundaries.add(len(out))
                 continue
             out.append(line)
-        text, dropped = _prune_imports("".join(_settle(out, boundaries)))
+        text, dropped = _prune_exports("".join(_settle(out, boundaries)), gone)
+        labels += dropped
+        text, dropped = _prune_imports(text)
         labels += dropped
     else:
         text = source
@@ -993,14 +1036,17 @@ def _module_of(element: ast.expr, where: str) -> str:
     raise ExportError([f"{where}: cannot tell which module {ast.unparse(element)} registers"])
 
 
-def cut_registrations(source: str, *, export_map: ExportMap, exported: set[str], modules: set[str]) -> Cut:
+def cut_registrations(
+    source: str, *, export_map: ExportMap, exported: set[str], modules: set[str], already_cut: list[str]
+) -> Cut:
     """Keep one line per exported module in each declared tuple of the registrations module (WP-P.21r).
 
     A line in ``const.PLATFORMS`` or ``const.FEATURES`` is a module's whole
     registration, so an export that does not carry the module does not carry the
-    line. A tuple the map declares but the file lacks, a line the exporter cannot
-    map to a module, and a line naming a module the package does not have all
-    fail the export.
+    line. A tuple a scheduled member or a marker already carried out (``already_cut``,
+    its cut labels) is absent on purpose. A tuple the map declares, the file lacks
+    and no cut accounts for, a line the exporter cannot map to a module, and a
+    line naming a module the package does not have all fail the export.
     """
     registrations = export_map.registrations
     assert registrations is not None  # noqa: S101 - only called when the map declares one
@@ -1018,6 +1064,8 @@ def cut_registrations(source: str, *, export_map: ExportMap, exported: set[str],
             None,
         )
         if node is None:
+            if any(label == tuple_name or label.startswith(f"{tuple_name} ") for label in already_cut):
+                continue  # a scheduled member or a marker cut the whole tuple
             raise ExportError(
                 [f"{name}.py: the map declares the registration tuple {tuple_name}, which the file has not"]
             )
@@ -2035,8 +2083,16 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     selected = set(staged.selected)
     registrations = export_map.registrations
     if registrations is not None and registrations.module in selected:
+        # A scheduled member or a marked statement may have carried a declared
+        # tuple out before this step (FEATURES, review P.23a M2); the tuple
+        # names already cut are not missing.
+        already = cuts[registrations.module].removed if registrations.module in cuts else []
         registered = cut_registrations(
-            texts[registrations.module], export_map=export_map, exported=selected, modules=all_modules
+            texts[registrations.module],
+            export_map=export_map,
+            exported=selected,
+            modules=all_modules,
+            already_cut=already,
         )
         texts[registrations.module] = registered.text
         if registered.removed:

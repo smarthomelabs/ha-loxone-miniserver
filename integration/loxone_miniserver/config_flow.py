@@ -72,7 +72,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from . import features
+from . import features  # feature: features
 from .const import (
     CONF_HOST,
     CONF_PASSWORD,

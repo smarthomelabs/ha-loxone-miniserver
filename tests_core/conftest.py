@@ -32,6 +32,11 @@ _ALIASES: dict[str, str] = {
     # spelling without an entry would run the same file a second time and the
     # raised class would not be the class a test imports (P.22c).
     "homeassistant.components.loxone_miniserver.exceptions": f"{_PACKAGE}.exceptions",
+    # ``entry`` must join the map for the same reason: the session seam patches
+    # ``homeassistant.components.loxone_miniserver.entry.MiniserverClient``, and
+    # without an entry here ``patch`` would import the file a second time and
+    # patch a module object the running hooks never read (the P.22c lesson).
+    "homeassistant.components.loxone_miniserver.entry": f"{_PACKAGE}.entry",
 }
 
 for _ha_name, _custom_name in _ALIASES.items():

@@ -146,7 +146,9 @@ from ._core import async_unload_entry as _core_async_unload_entry
 
 async def async_setup_entry(hass, entry):
     await adopt(hass, entry)
-    await _core_async_setup_entry(hass, entry, after_platforms=step)
+    # WP P.23a2: the takeover's steps ride the extension seam; the core hook
+    # takes no step arguments and the overlay awaits nothing after it.
+    await _core_async_setup_entry(hass, entry)
 
 async def async_unload_entry(hass, entry):
     await _core_async_unload_entry(hass, entry)

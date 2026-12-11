@@ -1,12 +1,15 @@
 """Fixtures and helpers for the core-layout tests (config flow, switch platform).
 
-The Miniserver is faked with :class:`aioloxone.testing.FakeClient` patched
-into the flow's own seams (``config_flow.probe`` and
-``config_flow.MiniserverClient``), never with sockets. ``FakeClient.token`` is
-always ``None`` — the library fake issues no token — so the ported tests keep
-every observable the wire-fake suite shows and replace the issued-token
-assertions with the login attempts the seam records; the WP-P.22a report lists
-the divergences.
+One plain patch point per seam, spelled through ``homeassistant.components``:
+the flow seams are ``config_flow.probe`` / ``config_flow.MiniserverClient`` /
+``config_flow.HttpApi``; the session seam is
+``entry.MiniserverClient`` — the one call ``build_session`` makes — so the
+real ``build_session`` still runs (identity, 401 ledger, TLS choice) and only
+the client is the library's in-memory ``FakeClient``. Never sockets, never
+the wire harness. ``FakeClient.token`` is always ``None`` — the library fake
+issues no token — so the ported tests keep every observable the wire-fake
+suite shows and replace the issued-token assertions with the login attempts
+the seam records; the WP-P.22a report lists the divergences.
 """
 
 from __future__ import annotations
@@ -15,8 +18,7 @@ import asyncio
 import contextlib
 import importlib
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
-from types import ModuleType
-from typing import Any, NamedTuple, cast
+from typing import Any, NamedTuple
 from unittest.mock import Mock, patch
 
 import pytest
@@ -50,35 +52,6 @@ _REFUSAL = "synthetic refusal"  # the fake's credential check, rule 2: invented
 FIRMWARE_BELOW_FLOOR = "firmware-below-floor"
 
 
-def flow_module() -> ModuleType:
-    """Return the config-flow module to patch, resolved when called, not at import.
-
-    Home Assistant's loader re-imports the integration while other suites run,
-    and a re-import rebinds the package attribute to the custom build's
-    takeover wrapper, which holds none of the flow's patched globals. The
-    ``sys.modules`` entry that ``tests_core/conftest.py`` aliased is what the
-    flow code really runs in, and ``importlib.import_module`` reads exactly
-    that (P.22a review minor 1: the combined ``tests`` + ``tests_core`` run was
-    order-dependent on the import-time binding). In a core checkout this is
-    just the exported module.
-    """
-    return importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
-
-
-def init_module() -> ModuleType:
-    """Return the module whose ``async_setup_entry`` reads ``_build_session``, resolved when called.
-
-    In a core checkout that is the flat component package: its ``__init__.py``
-    imports ``_build_session`` from ``entry.py`` and calls it through its own
-    globals. The custom build runs the same code from ``_core/``; its outer
-    package re-exports the hooks but never binds the factory, so the probe
-    falls back to the ``_core`` attribute the outer ``__init__`` sets — the
-    same rule as :func:`flow_module`: patch the binding where it is read.
-    """
-    package = importlib.import_module("homeassistant.components.loxone_miniserver")
-    return cast("ModuleType", getattr(package, "_core", package))
-
-
 class Loaded(NamedTuple):
     """A set-up entry and the fake session running behind it."""
 
@@ -88,26 +61,34 @@ class Loaded(NamedTuple):
 
 @pytest.fixture
 async def fake_miniserver(hass: HomeAssistant) -> AsyncIterator[Callable[..., Awaitable[Loaded]]]:
-    """Put a ``FakeClient`` behind ``_build_session`` and set up an entry on it.
+    """Put a ``FakeClient`` behind ``entry.MiniserverClient`` and set up an entry on it.
 
     ``loaded = await fake_miniserver(structure=..., states=...)`` builds the
-    fake (never a socket, never the wire harness), patches the factory seam for
-    the rest of the test — the session setup builds is the one the entities
-    command through — and loads a config entry with the fake's credentials.
-    Entries this fixture loaded are unloaded on teardown, before the patch
-    goes away.
+    fake (never a socket, never the wire harness), patches the client seam for
+    the rest of the test — the session ``build_session`` builds is the one the
+    entities command through — and loads a config entry with the fake's
+    credentials. Entries this fixture loaded are unloaded on teardown, before
+    the patch goes away.
     """
+    # One spelling for both seams (review P.23a Minor 6): the string target
+    # resolves through tests_core/conftest.py's alias map in the custom layout
+    # and through homeassistant.components in the core export.
     entries: list[MockConfigEntry] = []
     with contextlib.ExitStack() as patches:
 
         async def start(*, structure: Any = None, states: Any = None, platforms: Any = None) -> Loaded:
             client = FakeClient(structure=structure, states=states)
-            patches.enter_context(patch.object(init_module(), "_build_session", return_value=client))
+            patches.enter_context(
+                patch("homeassistant.components.loxone_miniserver.entry.MiniserverClient", return_value=client)
+            )
             if platforms is not None:
                 # As the source suite's `setup_integration(platforms=...)`: the platform
                 # list an entry forwards, patched for the rest of the test.
-                entry_helpers = init_module().entry_helpers
-                patches.enter_context(patch.object(entry_helpers, "PLATFORMS", list(platforms)))
+                # ``__init__.py`` reads ``entry.PLATFORMS`` when it forwards, so
+                # patching the attribute where it is read steers both layouts.
+                patches.enter_context(
+                    patch("homeassistant.components.loxone_miniserver.entry.PLATFORMS", list(platforms))
+                )
             entry = MockConfigEntry(
                 domain=DOMAIN,
                 title="Synthetic Miniserver",
@@ -201,7 +182,7 @@ def miniserver() -> Iterator[FakeDevice]:
             raise LoxoneInvalidCredentialsError(_REFUSAL)
         return device.build_client()
 
-    flow = flow_module()
+    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
     with (
         patch.object(flow, "probe", side_effect=_probe),
         patch.object(flow, "MiniserverClient", side_effect=_factory),
@@ -255,36 +236,18 @@ def marker(result: dict[str, Any], name: str) -> Any:
 # ------------------------------------------------------------------ entry setup seam
 
 
-def runtime_module() -> ModuleType:
-    """Return the module whose ``_build_session`` a test must patch, when called.
-
-    In a core checkout the exported ``__init__.py`` calls ``_build_session``
-    from its own namespace, so the package module is the seam. The local alias
-    run executes the custom build: its takeover wrapper delegates to
-    ``_core/__init__.py``, whose globals hold the binding the running hook
-    reads (the I.7 lesson: patch the binding the running code reads). Keyed
-    off ``package.__name__`` so the import returns the one module object that
-    is already running, never a second copy under the alias key. Resolved by
-    ``importlib`` like :func:`flow_module`, never at import.
-    """
-    package = importlib.import_module("homeassistant.components.loxone_miniserver")
-    if hasattr(package, "_build_session"):
-        return package
-    return importlib.import_module(f"{package.__name__}._core")
-
-
 class SessionSeam:
-    """The integration's ``_build_session`` replaced by the library's in-memory fake.
+    """The client ``build_session`` constructs, replaced by the library's in-memory fake.
 
-    Every call gets the next queued ``FakeClient``; an empty queue answers the
-    synthetic default device with ``MINISERVER_SERIAL``. Nothing is ever
-    dialled; a test that needs "nothing was contacted" asserts :attr:`calls`.
+    Every construction call gets the next queued ``FakeClient``; an empty queue
+    answers the synthetic default device with ``MINISERVER_SERIAL``. Nothing is
+    ever dialled; a test that needs "nothing was contacted" asserts
+    :attr:`calls`.
     """
 
     def __init__(self) -> None:
         self.queued: list[FakeClient] = []
         self.built: list[FakeClient] = []
-        self.entries: list[Any] = []
 
     def add(self, *fakes: FakeClient) -> None:
         """Queue fakes for the next build calls, in order."""
@@ -300,9 +263,13 @@ class SessionSeam:
         """The fake of the most recent build."""
         return self.built[-1]
 
-    def build(self, hass: Any, entry: Any, *, structure_cache: bool = True) -> FakeClient:
-        """Return the next queued fake for one ``_build_session`` call."""
-        self.entries.append(entry)
+    def build(self, *args: Any, **kwargs: Any) -> FakeClient:
+        """Return the next queued fake for one ``MiniserverClient`` construction.
+
+        The constructor arguments (http session, url, credentials) mean
+        nothing to the fake, so they are ignored; a test steers the fake it
+        queued, or the default.
+        """
         fake = self.queued.pop(0) if self.queued else FakeClient(serial=MINISERVER_SERIAL)
         self.built.append(fake)
         return fake
@@ -312,7 +279,10 @@ class SessionSeam:
 def fake_session() -> Iterator[SessionSeam]:
     """Stand the in-memory fake in for the integration's session factory."""
     seam = SessionSeam()
-    with patch.object(runtime_module(), "_build_session", side_effect=seam.build):
+    with patch(
+        "homeassistant.components.loxone_miniserver.entry.MiniserverClient",
+        side_effect=seam.build,
+    ):
         yield seam
 
 

@@ -810,7 +810,7 @@ async def test_token_change_drops_optional_keys_the_new_token_omits(
     """
     await setup_integration(hass, mock_config_entry)
     assert CONF_TOKEN_RIGHTS in mock_config_entry.data
-    handler = entry_module._SessionEvents(hass, mock_config_entry)  # noqa: SLF001 - the entry's own handler
+    handler = entry_module.SessionEvents(hass, mock_config_entry)
     token = TokenData(token="synthetic-token", valid_until=1, hash_alg="SHA256")  # noqa: S106 - synthetic
 
     handler.handle(TokenChanged(token=token))

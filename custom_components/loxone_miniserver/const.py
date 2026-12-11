@@ -149,8 +149,8 @@ PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
 
 #: The feature modules that join the entry's steps (``features.py``, WP-P.21r), in
 #: the order they run inside one step: each name is a module of this package with a
-#: module-level ``FEATURE``. Like a line in :data:`PLATFORMS`, a line here is a
-#: feature's whole registration.
+#: feature's whole registration. The tuple itself rides ``features.py``, its only
+#: reader, scheduled with row 8 of the export map (review P.23a M2).
 FEATURES: Final[tuple[str, ...]] = (
     "structure_cache",
     "issues",

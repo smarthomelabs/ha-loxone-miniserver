@@ -131,6 +131,33 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   core-layout flow tests import the flow module before reading
   `config_entries.HANDLERS`, so every hook test passes on its own.
 
+- The flow-hook tests ship with the pull request that ships the hooks
+  (WP-P.23a, core review B1); no user-visible change, tests and export
+  metadata only. The six `FeatureHooks` tests left
+  `tests_core/loxone_miniserver/test_config_flow.py` for their own
+  `test_feature_hooks.py`, listed on row 27 of `docs/core/export-map.yaml`
+  (the row that exports the last hook they steer): PR 1's exported
+  `config_flow.py` carries neither the hook methods nor the `features`
+  binding they patch — proven by running the file against the PR 1 export
+  (5 failed) and against the row 27 export (6 passed). PR 1's own flow
+  tests keep the exported `config_flow.py` at 100 % coverage (19 tests).
+  Fix round P.23a2 (review M1): the custom build's two takeover setup steps
+  run inside the core hook's error mapping again — the extension seam gained
+  `after_platforms` / `after_start`, and the overlay registers their bodies —
+  so the "not continued" report stays ahead of the first push update and a
+  failing step maps to a translated setup error, as before the seam moved.
+  Fix round P.23a2 (review M2, Minor 1, Minor 2): three seam timings moved
+  into `docs/core/export-map.yaml` where a reviewer can see them —
+  `const.FEATURES` ships with row 8 (its first reader) instead of an emptied
+  tuple in row 1, the structure store is the caller's decision passed into
+  `build_session` (the kill-token pass simply builds without one), and the
+  five static state attributes and `STATIC_ATTRIBUTES` ship with row 21, so
+  PR 1's `SHARED_ATTRIBUTES` keeps only the lock attributes; the subentry
+  hook ships with row 28, the row that ships `subentry_flow.py`; and the
+  flow-hook tests split so the options-hook tests ship with row 20 (they
+  failed 4/4 on the row 19 export and pass 4/4 on row 20's; the subentry
+  file passes 2/2 on row 28's).
+
 ### Changed
 
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
@@ -224,6 +251,33 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The user-facing documentation names no internal check or work-package ids
   any more; each limitation says in plain words which hardware evidence it
   waits for.
+- The core-layout tests patch one plain place per seam (WP-P.23a, core
+  review M6 and minor 2); no user-visible change. The session seam is
+  `entry.MiniserverClient` — the one constructor call `build_session`
+  makes — so the real session builder (identity, 401 ledger, TLS choice)
+  still runs under test and only the client is the library's in-memory
+  fake; that spelling resolves to the same module object in a core
+  checkout and in the local alias run, so `conftest.py`'s
+  `flow_module`/`init_module`/`runtime_module` probing, the `_core`
+  fallback and the custom-build logger spelling are gone. The four
+  helpers `__init__.py` imports from `entry.py` (`build_session`,
+  `auth_failure_key`, `async_run_session`, `SessionEvents`) are public
+  now.
+
+- PR 1's core export is cut to what PR 1 actually runs (WP-P.23a, core
+  review B2, M6-adjacent minors 1 and the page metadata); no
+  user-visible change, source structure and export metadata only.
+  `features.py` and `extension.py` are retimed to rows 8 and 18 (their
+  call sites carry `# feature:` markers, the later modules import them
+  so the overlay could not take them), the domain hooks
+  (`CONFIG_SCHEMA`, `async_setup`, `async_get_options_flow`,
+  `async_remove_config_entry_device`, `async_get_supported_subentry_types`)
+  are member-timed to their rows, the entity's legacy-compat members ride
+  row 21, and `registry.py`'s runtime rows lose the `live_checks`,
+  `evidence` and `notes` columns — the supported-types page reads that
+  metadata from a generator-side table instead, byte for byte. The
+  module-level contract assert in `switch.py` became a test. PR 1's
+  export went 4332 to 3768 lines.
 
 ### Fixed
 

@@ -96,8 +96,11 @@ STATIC_ATTRIBUTES = frozenset({ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID, ATT
 #: they belong on the state (audit M3 keeps exactly these).
 LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
 
-#: Everything the entity classes keep out of the recorder, whatever ends up on the state.
-SHARED_ATTRIBUTES = STATIC_ATTRIBUTES | LOCK_ATTRIBUTES
+#: Everything the entity classes keep out of the recorder, whatever ends up on
+#: the state. The static half rides ``STATIC_ATTRIBUTES`` (row 21 of the core
+#: export map, review P.23a M2): an export without it keeps only the locks.
+SHARED_ATTRIBUTES = LOCK_ATTRIBUTES
+SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES  # feature: STATIC_ATTRIBUTES
 
 
 def _always_available(_entity: LoxoneEntity) -> bool:
@@ -273,7 +276,7 @@ class LoxoneEntity(Entity):
         self._stream_unsubs: dict[str, CALLBACK_TYPE] = {}
         # Decided once at construction: the entry never gains takeover data
         # without a reload, so this cannot change under a live entity.
-        self._legacy_static_attributes = _legacy_state_attributes_wanted(entry)
+        self._legacy_static_attributes = _legacy_state_attributes_wanted(entry)  # feature: LEGACY_DEVICE_TYPES
         self._attr_unique_id = description.unique_id_fn(control)
         # The device is created by the platform setup before the entity is added
         # (``foundation.md`` §1.2 / §3 order); the entity only names it, so it can
@@ -341,7 +344,7 @@ class LoxoneEntity(Entity):
         if lock.is_locked:
             attributes[ATTR_LOCKED_BY] = lock.locked.value
             attributes[ATTR_LOCK_REASON] = lock.reason
-        if self._legacy_static_attributes:
+        if self._legacy_static_attributes:  # feature: _legacy_state_attributes_wanted
             attributes |= static_attributes_of(self.control, self.entity_description, self._structure())
         extra = self.entity_description.attrs_fn(self.control, self._values)
         return {**extra, **attributes}

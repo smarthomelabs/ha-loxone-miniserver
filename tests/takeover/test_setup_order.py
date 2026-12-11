@@ -25,12 +25,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from aioloxone import ConnectionState
 from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
 from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_PHASE,
     TAKEOVER_PHASE_ADOPTED,
     TAKEOVER_PHASE_DONE,
+    adopt,
+)
+from custom_components.loxone_miniserver.compat.takeover import (
+    scanner as takeover_scanner,
 )
 from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_KEY_REPLACED
@@ -170,3 +175,56 @@ async def test_a_different_miniserver_answering_still_adopts(  # noqa: PLR0913 -
     # the identity check still guards everything after it: no hub device for the stranger
     dev_reg = dr.async_get(hass)
     assert dev_reg.async_get_device_by_identifier((DOMAIN, OTHER_SERIAL), config_entry_id=entry.entry_id) is None
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_takeover_steps_run_around_the_first_push_update(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The core hook runs the compat steps at their positions inside the error mapping (WP P.23a2, review M1).
+
+    ``after_platforms`` closes the takeover phase while the session is still
+    ``CONNECTING`` — before ``start_updates()`` arms the push stream, which is
+    what keeps the "not continued" report ahead of the first mood list
+    (``scene.py`` reads the closed phase there). ``after_start`` — scanner,
+    takeover issues, alias re-check, event bridge, bridge card — runs last,
+    with the stream up. Both ride the extension seam (``extension.py``), so
+    an error from either one maps like every other setup error.
+
+    Non-vacuity: moving the marked ``after_platforms`` call after
+    ``start_updates()`` records ``CONNECTED`` and fails the first order
+    assertion; moving ``after_start`` before it records ``CONNECTING`` and
+    fails the second (``prove_nonvacuous.sh``).
+    """
+    await boot(legacy_storage)
+    entry = await _confirm_takeover(hass, loxone_harness, LEGACY_ENTRY_ID)
+
+    seen: list[tuple[str, ConnectionState]] = []
+    real_finish = adopt.async_finish_after_platforms
+    real_scanner = takeover_scanner.async_setup_scanner
+
+    async def watch_finish(*args: Any, **kwargs: Any) -> Any:
+        seen.append(("after_platforms", entry.runtime_data.session.state))
+        return await real_finish(*args, **kwargs)
+
+    async def watch_scanner(*args: Any, **kwargs: Any) -> Any:
+        seen.append(("after_start", entry.runtime_data.session.state))
+        return await real_scanner(*args, **kwargs)
+
+    # The hooks resolve both through their modules at call time (compat/hooks.py),
+    # so patching the target is what the registered step actually runs.
+    monkeypatch.setattr(adopt, "async_finish_after_platforms", watch_finish)
+    monkeypatch.setattr(takeover_scanner, "async_setup_scanner", watch_scanner)
+
+    await entry.async_setup_locked(hass)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert [label for label, _ in seen] == ["after_platforms", "after_start"]
+    assert seen[0][1] is ConnectionState.CONNECTING  # the report precedes the first push
+    assert seen[1][1] is ConnectionState.CONNECTED  # the compat start follows the stream
+    assert _phase(entry) == TAKEOVER_PHASE_DONE

@@ -216,7 +216,7 @@ def _unplanned_reason(  # noqa: PLR0911 - one return per Unplanned reason, the e
         return Unplanned.EXCLUDED
     if not item.schema.wanted_by(item.control, parent, options):
         return Unplanned.NOT_WANTED
-    if features.control_excluded(options, item.control, parent):
+    if features.control_excluded(options, item.control, parent):  # feature: features
         # An excluding entry option (the selective import, WP-B.26, D18, joins here
         # through features.py) switched it off, so the sweep below removes the
         # entities and emptied devices.
@@ -272,7 +272,7 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
     wait for that same gate: a moved record may be exactly what the owner is
     comparing.
     """
-    if extension.current().cleanup_held(hass, entry):
+    if extension.current().cleanup_held(hass, entry):  # feature: extension
         return
     switched_off = [item for item in plan.unplanned if item.reason is Unplanned.NOT_WANTED]
     refused = [item for item in plan.unplanned if item.reason is Unplanned.NOT_ADVERTISED]

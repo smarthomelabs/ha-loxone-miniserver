@@ -12,6 +12,7 @@ DHCP step (P.22a review blocker 1).
 
 from __future__ import annotations
 
+import importlib
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
@@ -25,7 +26,6 @@ import pytest
 from aioloxone import ApiKeyInfo, LoxoneConnectionError, TokenData
 from aioloxone.testing import FakeClient, Fault
 from aioloxone.testing.device import FAKE_DEVICE_NAME, FAKE_FIRMWARE_VERSION, FAKE_PASSWORD, FAKE_USER
-from homeassistant import config_entries
 from homeassistant.components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -37,14 +37,8 @@ from homeassistant.components.loxone_miniserver.const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from homeassistant.config_entries import (
-    ConfigEntryState,
-    ConfigFlowResult,
-    ConfigSubentryFlow,
-    OptionsFlow,
-)
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType, UnknownHandler
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -53,7 +47,6 @@ from .conftest import (
     FakeDevice,
     _probe_answer,
     address,
-    flow_module,
     marker,
     start_user,
     submit,
@@ -159,7 +152,7 @@ async def test_each_error_shows_and_then_recovers(
 ) -> None:
     """Every error key is shown on the form, only ``unknown`` logs, and the next try creates the entry."""
     result = await start_user(hass)
-    flow = flow_module()
+    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
     caplog.set_level(logging.DEBUG, logger=flow.__name__)
     with breaker.arm(miniserver):
         result = await submit(hass, result["flow_id"], user_input(miniserver, **breaker.overrides))
@@ -222,7 +215,7 @@ async def test_a_device_without_serial_aborts(hass: HomeAssistant, miniserver: F
         message = "the API-key probe answer cannot be read"
         raise LoxoneConnectionError(message, reason=PROBE_UNPARSABLE_REASON)
 
-    with patch.object(flow_module(), "probe", side_effect=no_serial_probe):
+    with patch("homeassistant.components.loxone_miniserver.config_flow.probe", side_effect=no_serial_probe):
         result = await start_user(hass)
         result = await submit(hass, result["flow_id"], user_input(miniserver))
 
@@ -246,7 +239,7 @@ def test_the_package_runs_no_threaded_udp_discovery() -> None:
     which ``async-dependency`` does not allow; the prefill comes back only once
     the library probes on the event loop (``create_datagram_endpoint``).
     """
-    flow_file = flow_module().__file__
+    flow_file = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow").__file__
     assert flow_file is not None  # an imported module here always has a source file
     package = Path(flow_file).parent
     offenders = [
@@ -298,7 +291,7 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, 
         return _probe_answer(miniserver)
 
     result = await start_user(hass)
-    flow = flow_module()
+    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
     with (
         patch.object(flow, "MiniserverClient", side_effect=build),
         patch.object(flow, "probe", side_effect=one_probe),
@@ -351,135 +344,9 @@ async def test_a_different_serial_at_login_is_checked_again(hass: HomeAssistant,
         return identity
 
     miniserver.serial = stored  # the login's session answers with this serial
-    with patch.object(flow_module(), "probe", side_effect=identity_probe):
+    with patch("homeassistant.components.loxone_miniserver.config_flow.probe", side_effect=identity_probe):
         result = await start_user(hass)
         result = await submit(hass, result["flow_id"], user_input(miniserver))
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-
-
-# --------------------------------------------------------------------- feature hooks
-
-
-class SyntheticSubentryFlow(ConfigSubentryFlow):
-    """A subentry flow type standing in for a feature's (rule 2: invented)."""
-
-
-@dataclass
-class FeatureHooks:
-    """The two ``features.py`` accessors the flow hooks read, steered per test.
-
-    The hooks ask ``features`` — never ``const.FEATURES`` — so a test steers
-    them by patching the accessor on the features module the flow module
-    actually reads (the I.7 lesson, as with ``flow_module()`` above). PR 1's
-    core export cuts the optional feature modules, so there ``options_flow()``
-    answers None and ``subentry_types()`` {} on its own; in this custom
-    checkout the options and subentry features are registered, so the None/{}
-    cases are produced through this seam, and the registered-side tests patch
-    the same seam to look the same in both layouts.
-    """
-
-    options_flow: Any = None
-    subentry_types: dict[str, Any] | None = None
-
-    def __call__(self, name: str) -> AbstractContextManager[Any]:
-        return patch.object(
-            flow_module().features,
-            name,
-            return_value=self.options_flow if name == "options_flow" else self.subentry_types or {},
-        )
-
-
-def entry_for_hass(hass: HomeAssistant, *, loaded: bool) -> MockConfigEntry:
-    """Return an added entry for the domain in *loaded* state.
-
-    Entry setup is patched away suite-wide, so nothing is dialled either way.
-    """
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=MINISERVER_SERIAL,
-        data={CONF_HOST: "192.0.2.10", CONF_USERNAME: FAKE_USER, CONF_PASSWORD: FAKE_PASSWORD},
-        state=ConfigEntryState.LOADED if loaded else ConfigEntryState.NOT_LOADED,
-    )
-    entry.add_to_hass(hass)
-    return entry
-
-
-def ensure_handler_registered() -> None:
-    """Make Home Assistant's public entry properties consult our flow class.
-
-    ``entry.supports_options`` and ``entry.supported_subentry_types`` read
-    ``config_entries.HANDLERS``, which the class definition fills at import.
-    Importing the flow module here guarantees that happened, so the assertions
-    cannot pass vacuously on an empty handler registry. The custom build
-    registers the takeover subclass of the same flow; core registers the flow
-    itself — either inherits the hooks under test unchanged.
-    """
-    base = flow_module().LoxoneConfigFlow
-    handler = config_entries.HANDLERS.get(DOMAIN)
-    assert handler is not None
-    assert issubclass(handler, base)
-
-
-async def test_no_options_flow_means_the_entry_offers_no_options(hass: HomeAssistant) -> None:
-    """No feature brings an options flow: Home Assistant's public answer is "no options"."""
-    ensure_handler_registered()
-    entry = entry_for_hass(hass, loaded=True)
-    with FeatureHooks(options_flow=None)("options_flow"):
-        assert entry.supports_options is False
-
-
-async def test_an_options_flow_from_a_feature_is_offered(hass: HomeAssistant) -> None:
-    """A feature registers a factory: the entry reports options support."""
-    ensure_handler_registered()
-    entry = entry_for_hass(hass, loaded=True)
-    with FeatureHooks(options_flow=SyntheticOptionsFlow)("options_flow"):
-        assert entry.supports_options is True
-
-
-async def test_no_options_flow_factory_raises_unknown_handler(hass: HomeAssistant) -> None:
-    """Options requested with no factory behind them: the flow is refused, not half-built.
-
-    ``async_get_options_flow`` itself has no public route; the options
-    manager's ``async_init`` is the public call that reaches it. The
-    supports-options test above already proves the UI would not ask.
-    """
-    entry = entry_for_hass(hass, loaded=True)
-    with FeatureHooks(options_flow=None)("options_flow"), pytest.raises(UnknownHandler):
-        await hass.config_entries.options.async_init(entry.entry_id)
-
-
-class SyntheticOptionsFlow(OptionsFlow):
-    """An options flow standing in for a feature's (rule 2: invented)."""
-
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_abort(reason="synthetic")
-
-
-async def test_an_options_flow_factory_builds_the_flow(hass: HomeAssistant) -> None:
-    """A feature's factory is called through the options manager: the flow runs.
-
-    Covers ``async_get_options_flow`` returning the built flow, the other
-    side of the ``UnknownHandler`` refusal above, through the same public call.
-    """
-    entry = entry_for_hass(hass, loaded=True)
-    with FeatureHooks(options_flow=SyntheticOptionsFlow)("options_flow"):
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "synthetic"
-
-
-async def test_an_unloaded_entry_offers_no_subentry_types(hass: HomeAssistant) -> None:
-    """A not-loaded entry offers nothing, both in this checkout and in PR 1's export."""
-    ensure_handler_registered()
-    entry = entry_for_hass(hass, loaded=False)
-    assert entry.supported_subentry_types == {}
-
-
-async def test_a_subentry_type_from_a_feature_is_offered(hass: HomeAssistant) -> None:
-    """A feature's subentry type shows up as Home Assistant reports it (reconfigure-aware)."""
-    ensure_handler_registered()
-    entry = entry_for_hass(hass, loaded=True)
-    with FeatureHooks(subentry_types={"synthetic": SyntheticSubentryFlow})("subentry_types"):
-        assert entry.supported_subentry_types == {"synthetic": {"supports_reconfigure": False}}

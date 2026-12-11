@@ -66,6 +66,16 @@ registrations:
 # PR 1's runtime and flow do not carry the fields, steps, comments and parameter
 # of later pull requests).
 members_from:
+  __init__.py:
+    # The domain hook and its schema exist to register the actions, and the
+    # device-removal hook to ask the features (review P.23 B1): PR 1 registers
+    # no action and ships no feature, so both leave with the cut. The schema
+    # comes back with services.py, the first row that registers an action in
+    # async_setup (row 8); the device hook with stale.py, the row whose Feature
+    # answers it (row 24).
+    CONFIG_SCHEMA: 8
+    async_setup: 8
+    async_remove_config_entry_device: 24
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
     # use, the host update whose only caller is the DHCP step, the parameter
@@ -82,6 +92,46 @@ members_from:
     # The token-stripping helper the reauth and reconfigure steps call; PR 1
     # cuts both of them, so nothing is left to call it (WP P.22e).
     _without_token: 3
+    # The options and subentry hooks ask features.py, which brings their
+    # modules only from row 20 (options_flow.py) and row 28 (subentry_flow.py)
+    # on (review P.23 B1); PR 1's flow is the user flow alone. The subentry
+    # hook ships with the row that ships subentry_flow.py itself (review P.23a
+    # Minor 1): row 27 exported it a row early, answering {} until 28.
+    async_get_options_flow: 20
+    async_supports_options_flow: 20
+    async_get_supported_subentry_types: 28
+  entity.py:
+    # The frozen legacy labels and the static-attribute path behind them
+    # (review P.23 B2): PR 1's entity carries the lock attributes only; the
+    # compat surface for taken-over entries (owner decision D-4) rides the
+    # diagnostics row, which is its other reader.
+    LEGACY_DEVICE_TYPES: 21
+    device_type_of: 21
+    static_attributes_of: 21
+    # The two helpers only static_attributes_of calls (diagnostics reads them
+    # through it) would strand in the PR 1 export without this.
+    state_uuid_of: 21
+    placement_of: 21
+    _legacy_state_attributes_wanted: 21
+    # the state attributes static_attributes_of() copies ride the dynamic
+    # entity layer (row 21): nothing before it reads them (review P.23a M2).
+    STATIC_ATTRIBUTES: 21
+    # the description field, however, is written by energy.py (row 6) and
+    # light.py (row 7): the field's first writer schedules it, or those rows'
+    # exports raise TypeError building their schemas. device_type_of and the
+    # static-attribute path keep their row 21.
+    device_type: 6
+  const.py:
+    # FEATURES is the feature-seam schedule; const.py ships in row 1, so the
+    # tuple rides row 8, the first PR with a feature that reads it (review P.23a M2).
+    FEATURES: 8
+    # the five attributes static_attributes_of() copies onto the state, with it in row 21;
+    # ATTR_DEVICE_TYPE_SUB and the lock attributes do not: an earlier row reads them.
+    ATTR_UUID: 21
+    ATTR_DEVICE_TYPE: 21
+    ATTR_STATE_UUID: 21
+    ATTR_ROOM: 21
+    ATTR_CATEGORY: 21
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
@@ -133,13 +183,15 @@ prs:
     tier: bronze
     files:
       - __init__.py
-      # entry.py holds the setup helpers __init__.py calls (P.12 kept them apart);
-      # extension.py is the seam module entity.py imports (P.20a); features.py is
-      # the hook list every later module joins through (P.21r, so PR 1 ships it
-      # with an empty const.FEATURES).
+      # entry.py holds the setup helpers __init__.py calls (P.12 kept them apart).
+      # features.py and extension.py are deliberately NOT here (review P.23 B1):
+      # PR 1 has no feature registered and no wrapping build, so every call into
+      # them is marked `# feature: features` / `# feature: extension` and leaves
+      # with this row. The files ship with the first row that puts something
+      # behind them: features.py with services.py (row 8, the first module that
+      # registers a Feature), extension.py with scene.py (row 18, its first
+      # reader once PR 1's legacy path is gone).
       - entry.py
-      - extension.py
-      - features.py
       - config_flow.py
       - const.py
       - runtime.py
@@ -270,7 +322,7 @@ prs:
     tests: []
   8:
     title: cover and its entity actions
-    files: [cover.py, services.py, services.yaml]
+    files: [cover.py, services.py, services.yaml, features.py]
     tests: []
     quality_scale:
       action-setup: {status: done, files: [services.py], tests: [test_services.py]}
@@ -314,7 +366,7 @@ prs:
     tests: []
   18:
     title: scene (moods)
-    files: [scene.py]
+    files: [scene.py, extension.py]
     tests: []
   19:
     title: media_player and media diagnostics
@@ -324,7 +376,8 @@ prs:
     title: Options flow (selective.py only if O-5 says core)
     tier: silver
     files: [options_flow.py, selective.py]
-    tests: []
+    # the options hooks ship here; their tests ship with them (review P.23a Minor 2)
+    tests: [test_options_flow_hooks.py]
     quality_scale:
       docs-configuration-parameters: done
       # test-coverage not claimed yet (P.22a2 recheck N2): the exporter takes
@@ -382,7 +435,8 @@ prs:
   28:
     title: Value link subentries (O-6)
     files: [value_links.py, subentry_flow.py]
-    tests: []
+    # the subentry hook and its module ship together here (review P.23a Minor 1, 2)
+    tests: [test_feature_hooks.py]
   29:
     title: Platinum claim
     tier: platinum

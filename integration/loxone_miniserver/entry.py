@@ -19,10 +19,11 @@ as :func:`custom_components.loxone_miniserver.async_setup_entry` runs it:
    structure; nothing is pushed yet (there is no separate HTTP-only step);
 3. ``takeover.async_adopt_if_needed`` (WP-C.3), then the hub device;
 4. ``entry.runtime_data``, then the control devices and their areas (WP-B.5,
-   ``foundation.md`` §1.2/§1.4), then ``async_forward_entry_setups``, then
-   ``takeover.async_finish_after_platforms`` (WP-C.3: once the platforms have
-   registered what they build, the moved records they do not build are the
-   "not continued" list);
+   ``foundation.md`` §1.2/§1.4), then ``async_forward_entry_setups``, then the
+   wrapping build's ``after_platforms`` step (:mod:`.extension`; the custom
+   build runs ``takeover.async_finish_after_platforms`` there — WP-C.3: once
+   the platforms have registered what they build, the moved records they do
+   not build are the "not continued" list);
 5. the features' ``before_updates`` steps (:mod:`.features`): ``dynamic.async_watch_structure`` (WP-B.25);
 6. ``await session.start_updates()`` — ``enablebinstatusupdate`` and the first
    ``CONNECTED``; nothing reaches a subscriber before this (``transport.md``
@@ -30,7 +31,9 @@ as :func:`custom_components.loxone_miniserver.async_setup_entry` runs it:
 7. the features' ``after_updates`` steps, in ``const.FEATURES`` order:
    ``value_links.async_setup_value_links`` (WP-B.27; the link listeners start
    after the push stream does, so a link's first send is not racing the tables),
-   the unsupported-control sensors and the health pass;
+   the unsupported-control sensors and the health pass; then the wrapping
+   build's ``after_start`` step (:mod:`.extension`), last inside the error
+   mapping (WP P.23a2, review M1);
 8. the session's supervision (``run()``) becomes an entry-owned background task.
 
 Library errors map to translated ``ConfigEntryNotReady`` /
@@ -71,7 +74,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from . import features
+from . import features  # feature: features
 from .const import (
     CONF_PASSWORD,
     CONF_SSL,
@@ -91,7 +94,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from typing import Any
 
-    from aioloxone import SessionEvent
+    from aioloxone import SessionEvent, StructureStore
     from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
 
@@ -117,7 +120,9 @@ FIRMWARE_BELOW_FLOOR: Final = "firmware-below-floor"
 KILL_TOKEN_TIMEOUT: Final = 30.0
 
 
-def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_cache: bool = True) -> MiniserverClient:
+def build_session(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_store: StructureStore | None = None
+) -> MiniserverClient:
     """Build the library session for an entry on Home Assistant's own aiohttp session.
 
     Every session of the entry shares the entry's 401 ledger
@@ -130,11 +135,11 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_c
     verification, which ``async_get_clientsession(verify_ssl=…)`` already set up
     — so no SSL context is built here, in or out of the loop.
 
-    ``structure_cache`` attaches the entry-scoped structure cache
-    (:mod:`.structure_cache`, library contract §StructureStore, CG-F12-7): the
-    entry's sessions read and write it, so a restart whose ``LoxAPPversion3``
-    is unchanged skips the download. ``async_remove_entry`` passes False — its
-    kill-token pass must not write back the cache file it just deleted.
+    ``structure_store`` is the caller's: a session built with one reads and
+    writes it (library contract §StructureStore, CG-F12-7), so a reconnect whose
+    ``LoxAPPversion3`` is unchanged skips the download; ``None`` (the library's
+    default) caches nothing. Which store an entry uses, and whether removal
+    builds a session without one, is the caller's decision, not this builder's.
     """
     data = entry.data
     use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
@@ -147,7 +152,7 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_c
         ssl=None if use_tls else False,
         token=_stored_token(data),
         auth_failures=auth_failure_ledger(hass, entry.entry_id),
-        structure_store=features.structure_store(hass, entry.entry_id) if structure_cache else None,
+        structure_store=structure_store,
     )
 
 
@@ -166,7 +171,7 @@ def _stored_token(data: Mapping[str, Any]) -> TokenData | None:
         return None
 
 
-def _auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:
+def auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:
     """Return the translation key for an authentication refusal (contract §Errors)."""
     if isinstance(err, LoxoneUserBlockedError):
         return "user_blocked"
@@ -175,7 +180,7 @@ def _auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:
     return "invalid_auth"
 
 
-async def _async_run_session(session: MiniserverClient) -> None:
+async def async_run_session(session: MiniserverClient) -> None:
     """Supervise the session for as long as the entry is loaded.
 
     ``run()`` after ``connect()`` and ``start_updates()`` only waits while the
@@ -192,7 +197,7 @@ async def _async_run_session(session: MiniserverClient) -> None:
         _LOGGER.debug("The Miniserver session ended: %s", type(err).__name__)
 
 
-class _SessionEvents:
+class SessionEvents:
     """Turn one entry's session events into Home Assistant actions (one subscriber)."""
 
     def __init__(self, hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -266,7 +271,7 @@ class _SessionEvents:
         if runtime is None:  # pragma: no cover - the library emits nothing before start_updates()
             return
         runtime.structure = runtime.session.structure
-        for step in features.structure_changed_steps():
+        for step in features.structure_changed_steps():  # feature: features
             self._entry.async_create_task(
                 self._hass,
                 step(self._hass, self._entry, event),
