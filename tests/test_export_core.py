@@ -42,24 +42,26 @@ def test_map_assigns_every_core_bound_file_to_exactly_one_pr() -> None:
 
 
 def test_real_pr1_exports_strictly() -> None:
-    """PR 1's row files import no module of a later row: the strict export needs no closure (P.21r seams)."""
+    """PR 1's row files import no module of a later row: the strict export needs no closure (P.23a seams cut)."""
     export = exporter.build_export(REPO_ROOT, 1)
     assert export.closure_added == []
     modules = {name for name in export.component if name.endswith(".py")}
     assert modules == set(exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP).files(1))
-    assert "features.py" in modules
+    # Review P.23 B1: the seam modules leave PR 1; nothing core imports them.
+    assert "features.py" not in modules
+    assert "extension.py" not in modules
 
 
 def test_real_pr1_fails_when_a_seam_module_is_scheduled_later(tmp_path: Path) -> None:
-    """The loud path still exists on the real tree: a seam module in a later row stops the export by name."""
+    """The loud path still exists on the real tree: a module core imports, scheduled later, stops the export by name."""
     root = _real_copy(tmp_path)
     path = root / exporter.DEFAULT_MAP
     export_map = yaml.safe_load(path.read_text(encoding="utf-8"))
-    export_map["prs"][1]["files"].remove("features.py")
-    export_map["prs"][26]["files"].append("features.py")
+    export_map["prs"][1]["files"].remove("platform_setup.py")
+    export_map["prs"][26]["files"].append("platform_setup.py")
     path.write_text(yaml.safe_dump(export_map, sort_keys=False), encoding="utf-8")
     problems = _expect_error(root)
-    assert any(p.startswith("features.py: imported by __init__.py:") for p in problems), problems
+    assert any(p.startswith("platform_setup.py: imported by __init__.py:") for p in problems), problems
     assert any(" (move the code, add the file to a row, or export with --with-closure)" in p for p in problems)
 
 
@@ -926,6 +928,35 @@ class Pulse:
     assert any(
         "`# feature: ghost` names neither a scheduled member of switch nor a module" in p for p in _expect_error(root)
     ), _expect_error(root)
+
+
+def test_a_partial_single_line_import_loses_the_unused_name(tmp_path: Path) -> None:
+    """One line, two names: the cut name leaves the statement, the kept name stays (the P.23a entity import).
+
+    Non-vacuity: with `_prune_imports`' early return back (only `removed`, not
+    `replacements`), `late` stays on the line and the first assert fails.
+    """
+    switch = '''"""Switch."""
+
+from . import keeper, late
+
+
+def uses() -> str:
+    """Only the keeper."""
+    return keeper.NAME
+
+
+def also() -> str:
+    """Of a later row."""
+    return late.NAME
+'''
+    export_map = default_map()
+    del export_map["computed_translation_keys"]
+    export_map["members_from"] = {"switch.py": {"also": 2}}
+    root = make_repo(tmp_path, export_map=export_map, files={"switch.py": switch})
+    text = exporter.build_export(root, 1).component["switch.py"].decode()
+    assert "from . import keeper\n" in text
+    assert "late" not in text
 
 
 def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:

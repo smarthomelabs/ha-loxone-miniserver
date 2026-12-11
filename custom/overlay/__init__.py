@@ -140,9 +140,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
     # options before the connection-dependent setup. Home Assistant saves the
     # options before scheduling the reload, so an entry whose Miniserver is
     # unreachable still loses the card when the owner turns the switch off:
-    # the after_start hook alone never runs on a retrying setup.
+    # the post-start step alone never runs on a retrying setup.
     async_refresh_bridge_issue(hass, entry)
-    await _core_async_setup_entry(hass, entry, after_platforms=_async_finish_takeover, after_start=_async_start_compat)
+    # WP P.23a (review B1): the core hook takes no extra steps (PR 1 has nothing
+    # behind them); the takeover runs its two steps right after, once the core
+    # setup has returned without error.
+    await _core_async_setup_entry(hass, entry)
+    await _async_finish_takeover(hass, entry)
+    await _async_start_compat(hass, entry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

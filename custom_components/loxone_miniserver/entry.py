@@ -71,7 +71,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from . import features
+from . import features  # feature: features
 from .const import (
     CONF_PASSWORD,
     CONF_SSL,
@@ -91,7 +91,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from typing import Any
 
-    from aioloxone import SessionEvent
+    from aioloxone import SessionEvent, StructureStore
     from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
 
@@ -139,6 +139,9 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_c
     data = entry.data
     use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
     http = async_get_clientsession(hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
+    store: StructureStore | None = None
+    if structure_cache:  # feature: features
+        store = features.structure_store(hass, entry.entry_id)
     return MiniserverClient(
         http,
         str(miniserver_url(data)),
@@ -147,7 +150,7 @@ def _build_session(hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_c
         ssl=None if use_tls else False,
         token=_stored_token(data),
         auth_failures=auth_failure_ledger(hass, entry.entry_id),
-        structure_store=features.structure_store(hass, entry.entry_id) if structure_cache else None,
+        structure_store=store,
     )
 
 
@@ -266,7 +269,7 @@ class _SessionEvents:
         if runtime is None:  # pragma: no cover - the library emits nothing before start_updates()
             return
         runtime.structure = runtime.session.structure
-        for step in features.structure_changed_steps():
+        for step in features.structure_changed_steps():  # feature: features
             self._entry.async_create_task(
                 self._hass,
                 step(self._hass, self._entry, event),

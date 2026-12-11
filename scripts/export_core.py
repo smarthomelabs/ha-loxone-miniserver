@@ -732,7 +732,7 @@ def _prune_imports(text: str) -> tuple[str, list[str]]:  # noqa: C901 - one bran
             removed.update(range(first, last + 1))
             for stmt in block.body:
                 replacements.pop(_span(stmt)[0], None)
-    if not removed:
+    if not removed and not replacements:
         return text, []
     out: list[str] = []
     boundaries: set[int] = set()

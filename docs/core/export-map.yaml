@@ -82,6 +82,19 @@ members_from:
     # The token-stripping helper the reauth and reconfigure steps call; PR 1
     # cuts both of them, so nothing is left to call it (WP P.22e).
     _without_token: 3
+  entity.py:
+    # The frozen legacy labels and the static-attribute path behind them
+    # (review P.23 B2): PR 1's entity carries the lock attributes only; the
+    # compat surface for taken-over entries (owner decision D-4) rides the
+    # diagnostics row, which is its other reader.
+    LEGACY_DEVICE_TYPES: 21
+    device_type_of: 21
+    static_attributes_of: 21
+    # The two helpers only static_attributes_of calls (diagnostics reads them
+    # through it) would strand in the PR 1 export without this.
+    state_uuid_of: 21
+    placement_of: 21
+    _legacy_state_attributes_wanted: 21
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
@@ -133,13 +146,15 @@ prs:
     tier: bronze
     files:
       - __init__.py
-      # entry.py holds the setup helpers __init__.py calls (P.12 kept them apart);
-      # extension.py is the seam module entity.py imports (P.20a); features.py is
-      # the hook list every later module joins through (P.21r, so PR 1 ships it
-      # with an empty const.FEATURES).
+      # entry.py holds the setup helpers __init__.py calls (P.12 kept them apart).
+      # features.py and extension.py are deliberately NOT here (review P.23 B1):
+      # PR 1 has no feature registered and no wrapping build, so every call into
+      # them is marked `# feature: features` / `# feature: extension` and leaves
+      # with this row. The files ship with the first row that puts something
+      # behind them: features.py with services.py (row 8, the first module that
+      # registers a Feature), extension.py with scene.py (row 18, its first
+      # reader once PR 1's legacy path is gone).
       - entry.py
-      - extension.py
-      - features.py
       - config_flow.py
       - const.py
       - runtime.py
@@ -270,7 +285,7 @@ prs:
     tests: []
   8:
     title: cover and its entity actions
-    files: [cover.py, services.py, services.yaml]
+    files: [cover.py, services.py, services.yaml, features.py]
     tests: []
     quality_scale:
       action-setup: {status: done, files: [services.py], tests: [test_services.py]}
@@ -314,7 +329,7 @@ prs:
     tests: []
   18:
     title: scene (moods)
-    files: [scene.py]
+    files: [scene.py, extension.py]
     tests: []
   19:
     title: media_player and media diagnostics
