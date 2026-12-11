@@ -30,6 +30,7 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from aioloxone import LoxoneAuthError, LoxoneError, LoxoneUnsupportedError
+from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -182,7 +183,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             # (``services-and-events.md`` §4 — never an issue for an entry
             # that does not exist; this one does).
             features.firmware_refused(hass, entry)  # feature: features
-            raise FirmwareUnsupportedError from err
+            floor = ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE)
+            raise FirmwareUnsupportedError(floor) from err
         raise CannotConnectError from err
     entry.async_create_background_task(hass, async_run_session(session), name=f"{DOMAIN} session {entry.entry_id}")
 

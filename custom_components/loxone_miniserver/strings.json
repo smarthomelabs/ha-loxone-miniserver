@@ -926,7 +926,7 @@
       "message": "A Loxone audio zone plays its favourites by number only: pass the favourite's number as the media content id with media content type \"favorite\". Favourite names are project data this integration cannot look up."
     },
     "firmware_unsupported": {
-      "message": "The Miniserver runs firmware older than 10.2, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
+      "message": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
     },
     "gate_position_unverified": {
       "message": "This gate cannot be moved to a position yet: the position command is not confirmed for gates. Use open, close or stop."

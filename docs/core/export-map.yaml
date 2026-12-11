@@ -414,7 +414,7 @@ prs:
       # Bronze
       action-setup:
         status: exempt
-        comment: This pull request adds no actions. The integration's actions arrive with later pull requests and are registered in async_setup.
+        comment: This pull request adds no actions, so there is nothing to register. Actions arrive with a later pull request of this series and are registered in the integration's async_setup then.
       appropriate-polling:
         status: done
         comment: All control state is pushed by the Miniserver over its websocket; nothing polls.

@@ -926,7 +926,7 @@
       "message": "Een Loxone-audiozone speelt haar favorieten alleen op nummer af: geef het nummer van de favoriet op als media-inhoud-id met media-inhoudtype „favorite“. Favorietennamen zijn projectgegevens die deze integratie niet kan opzoeken."
     },
     "firmware_unsupported": {
-      "message": "De Miniserver draait firmware ouder dan 10.2, die deze integratie niet ondersteunt. Werk de Miniserver bij met Loxone Config en herlaad de integratie."
+      "message": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk de Miniserver bij met Loxone Config en herlaad de integratie."
     },
     "gate_position_unverified": {
       "message": "Deze poort kan nog niet naar een positie worden bewogen: de positieopdracht is voor poorten niet bevestigd. Gebruik open, sluit of stop."

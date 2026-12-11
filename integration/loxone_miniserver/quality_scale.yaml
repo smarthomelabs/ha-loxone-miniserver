@@ -54,8 +54,8 @@ rules:
   docs-removal-instructions: done
   docs-triggers:
     status: exempt
-    comment: No triggers.yaml; automation triggers are event entities
-      (WP-B.16). Revisit this exemption if integration triggers are added.
+    comment: No triggers.yaml; automation triggers are event entities.
+      Revisit this exemption if integration triggers are added.
   entity-event-setup: done
   entity-unique-id: done
   has-entity-name: done

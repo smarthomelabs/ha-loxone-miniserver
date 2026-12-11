@@ -232,6 +232,30 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   Non-vacuity: stripping the entity subscription marker, or the map row
   `claim_unique_id: 25`, each fails a named export test.
 
+- Core pull request 1 exports only the strings its own flows reach (WP
+  P.23b, core review Minor 3, Minor 6): the exporter now keys
+  `config.flow_title` and every nested `issues.<key>.fix_flow` child
+  (`abort`, `error`, `step`) against the identifiers the exported code
+  spells, so the DHCP-only `flow_title` and the unreached repair-flow
+  strings drop from the PR 1 export and return with their row; a flow that
+  sets `context["title_placeholders"]` implies `flow_title` even though no
+  string reference names it. The firmware message now fills its
+  `{minimum_firmware}` placeholder from the library floor at the raise, so
+  a user turned away for old firmware reads the floor's version where the
+  text used to show the bare `{minimum_firmware}` token; the quality-scale
+  raise check recognises an exception whose `__init__` carries the
+  translation (the `exceptions.py` pattern) instead of calling its
+  constructor arguments a positional message; and the action-setup note in
+  the export map states plainly that PR 1 registers no actions. The PR 1
+  export's `strings.json` drops from 144 to 131 lines and its `icons.json`
+  is empty; the component's `.py` stays at 2752 plus four lines for the
+  floor join, still 46 tests green in a core checkout. The custom build
+  keeps every string. Non-vacuity: emptying the keyed-plain set and
+  flattening the issues branch each fail a named export test
+  (`test_real_pr1_drops_the_strings_no_exported_step_reaches`,
+  `test_strings_subset_keeps_exactly_what_pr1_uses`,
+  `test_title_placeholders_imply_flow_title`).
+
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
   probe result, the auth ledger, one `Structure` type and the raw-command gate
   come from the library's package root, and the ~90 lines of command-path rules

@@ -100,12 +100,17 @@ SECTION_OWNER = {
 }
 #: Flow sub-sections whose children are keyed by an identifier the code names.
 FLOW_KEYED = frozenset({"step", "error", "abort", "progress", "create_entry"})
+#: ``config``/``options`` children that are keyed strings: kept only while the exported code names them.
+KEYED_PLAIN = frozenset({"flow_title"})
 #: Home Assistant flow helpers that abort with a fixed reason the code never spells out.
 IMPLIED_KEYS = {
     "_abort_if_unique_id_configured": frozenset({"already_configured"}),
     "_abort_if_unique_id_mismatch": frozenset({"unique_id_mismatch"}),
     "async_update_reload_and_abort": frozenset({"reauth_successful", "reconfigure_successful"}),
 }
+#: Literals the code spells whose presence justifies a key it never spells: a step that sets
+#: ``context["title_placeholders"]`` is what makes ``config.flow_title`` the shown title.
+IMPLIED_LITERALS = {"title_placeholders": frozenset({"flow_title"})}
 #: Data files a module cannot work without; a closure that adds the module adds them.
 COMPANIONS = {"services.py": SERVICES_YAML}
 #: Rules that a PR without core tests cannot honestly claim, and the test they need by default.
@@ -1140,6 +1145,18 @@ class Usage:
         return key in self.literals or any(key.startswith(p) for p in self.prefixes)
 
 
+def _implied(referenced: set[str], literals: set[str]) -> set[str]:
+    """Keys implied by an exported helper call or an exported literal the code never spells itself."""
+    pool: set[str] = set()
+    for helper, keys in IMPLIED_KEYS.items():
+        if helper in referenced:
+            pool |= keys
+    for literal, keys in IMPLIED_LITERALS.items():
+        if literal in literals:
+            pool |= keys
+    return pool
+
+
 def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str]) -> Usage:
     """The identifier pool: literals of exported modules; of ``const``-like modules only referenced constants."""
     referenced: set[str] = set()
@@ -1148,9 +1165,6 @@ def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str
             referenced |= info.used_names
     literals: set[str] = set()
     prefixes: set[str] = set()
-    for helper, keys in IMPLIED_KEYS.items():
-        if helper in referenced:
-            literals |= keys
     for info in infos.values():
         prefixes |= info.prefixes
         if info.name == "const":
@@ -1159,11 +1173,25 @@ def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str
                     literals |= found
             continue
         literals |= info.literals
+    literals |= _implied(referenced, literals)
     return Usage(literals=literals, prefixes=prefixes, files=files, services=services)
 
 
 def _keyed(section: dict[str, Any], usage: Usage) -> dict[str, Any]:
     return {key: value for key, value in section.items() if usage.uses(key)}
+
+
+def _fix_flow(flow: dict[str, Any], usage: Usage) -> dict[str, Any]:
+    """A repair fix flow's children are keyed by abort reasons, error keys and step names the code names."""
+    reduced: dict[str, Any] = {}
+    for key, child in flow.items():
+        if isinstance(child, dict):
+            kept = _keyed(child, usage)
+            if kept:
+                reduced[key] = kept
+        else:
+            reduced[key] = child
+    return reduced
 
 
 def reduce_strings(strings: dict[str, Any], usage: Usage) -> dict[str, Any]:  # noqa: C901, PLR0912 - one branch per strings.json section
@@ -1183,6 +1211,9 @@ def reduce_strings(strings: dict[str, Any], usage: Usage) -> dict[str, Any]:  # 
                     kept = _keyed(child, usage)
                     if kept:
                         section[key] = kept
+                elif key in KEYED_PLAIN:
+                    if usage.uses(key):
+                        section[key] = child
                 else:
                     section[key] = child
             reduced: dict[str, Any] = section
@@ -1195,8 +1226,14 @@ def reduce_strings(strings: dict[str, Any], usage: Usage) -> dict[str, Any]:  # 
                         reduced[platform] = kept
         elif top == "services":
             reduced = {key: child for key, child in value.items() if key in usage.services}
-        elif top == "system_health":
-            reduced = value
+        elif top == "issues":
+            reduced = {}
+            for issue, body in _keyed(value, usage).items():
+                flow = body.get("fix_flow") if isinstance(body, dict) else None
+                if isinstance(flow, dict):
+                    reduced[issue] = {**body, "fix_flow": _fix_flow(flow, usage)}
+                else:
+                    reduced[issue] = body
         else:
             reduced = _keyed(value, usage)
         if reduced:

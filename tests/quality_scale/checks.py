@@ -705,15 +705,13 @@ def _raise_problems(module: str, raise_node: ast.Raise, ctx: _ExceptionCheckCont
         if name not in init_keys:
             return [f"{module}: line {raise_node.lineno} raises {name} without translation arguments"]
         key, placeholders = init_keys[name]
+    elif _translated_init(name, call, ctx):
+        # the class's __init__ supplies the translation arguments (the exceptions.py
+        # pattern); the positional arguments of the raise are its own parameters
+        key, placeholders = init_keys[name]
     else:
-        if call.args:
-            problems.append(f"{module}: line {raise_node.lineno} raises {name} with a positional message")
-        if not _has_translation_domain(call, domain):
-            problems.append(f"{module}: line {raise_node.lineno} raises without translation_domain={domain!r}")
-        raised_key = _keyword_string(call, "translation_key")
-        placeholders = _placeholder_keys(call)
+        problems, raised_key, placeholders = _direct_raise_problems(module, name, raise_node, call, domain)
         if raised_key is None:
-            problems.append(f"{module}: line {raise_node.lineno} raises without a translation_key")
             return problems
         key = raised_key
     message = en.get("exceptions", {}).get(key, {}).get("message")
@@ -726,6 +724,31 @@ def _raise_problems(module: str, raise_node: ast.Raise, ctx: _ExceptionCheckCont
             f"{module}: exceptions.{key} uses placeholders {sorted(wanted)} but the raise passes {sorted(placeholders)}"
         )
     return problems
+
+
+def _translated_init(name: str, call: ast.Call, ctx: _ExceptionCheckContext) -> bool:
+    """Whether ``name``'s ``__init__`` supplies the translation and this raise does not override it."""
+    return (
+        name in ctx.init_keys
+        and _keyword_string(call, "translation_key") is None
+        and not _has_translation_domain(call, ctx.domain)
+    )
+
+
+def _direct_raise_problems(
+    module: str, name: str, raise_node: ast.Raise, call: ast.Call, domain: str
+) -> tuple[list[str], str | None, set[str]]:
+    """Problems of a raise that spells its own translation; the key and placeholders it declares."""
+    problems: list[str] = []
+    if call.args:
+        problems.append(f"{module}: line {raise_node.lineno} raises {name} with a positional message")
+    if not _has_translation_domain(call, domain):
+        problems.append(f"{module}: line {raise_node.lineno} raises without translation_domain={domain!r}")
+    raised_key = _keyword_string(call, "translation_key")
+    if raised_key is None:
+        problems.append(f"{module}: line {raise_node.lineno} raises without a translation_key")
+        return problems, None, set()
+    return problems, raised_key, _placeholder_keys(call)
 
 
 def _has_translation_domain(call: ast.Call, domain: str) -> bool:

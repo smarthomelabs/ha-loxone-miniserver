@@ -12,7 +12,18 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.core_export_helpers import CONST, DOMAIN, REPO_ROOT, default_map, load_script, make_core, make_repo
+from tests.core_export_helpers import (
+    BASE_STRINGS,
+    CONFIG_FLOW,
+    CONST,
+    DOMAIN,
+    REPO_ROOT,
+    SWITCH,
+    default_map,
+    load_script,
+    make_core,
+    make_repo,
+)
 
 exporter = load_script("export_core")
 
@@ -266,7 +277,7 @@ def test_strings_subset_keeps_exactly_what_pr1_uses(tmp_path: Path) -> None:
     root = make_repo(tmp_path)
     assert _strings(exporter.build_export(root, 1)) == {
         "config": {
-            "flow_title": "{name}",
+            # flow_title is pruned: no exported step sets context["title_placeholders"]
             "step": {"user": {"title": "Add", "data": {"host": "Host"}}},
             "error": {"cannot_connect": "No"},
             # implied by _abort_if_unique_id_configured, never spelled in the code
@@ -1820,3 +1831,93 @@ def test_real_guard_and_migration_strings_ride_their_rows() -> None:
     assert "unknown_entry_version" in strings24
     strings25 = json.dumps(_strings(exporter.build_export(REPO_ROOT, 25, with_closure=True)))
     assert "duplicate_uuid_across_miniservers" in strings25
+
+
+def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
+    """PR 1 shows no discovered-flow title and no repair fix flow: those keys must not ride along."""
+    strings = _strings(exporter.build_export(REPO_ROOT, 1))
+    assert "flow_title" not in strings["config"]
+    # the fix flow of the replaced repair is row 25's; PR 1 ships no repairs.py
+    assert "entry_not_found" not in json.dumps(strings["issues"]["miniserver_replaced"])
+    # the firmware exception text is filled from the library floor, not hard-coded
+    assert "{minimum_firmware}" in strings["exceptions"]["firmware_unsupported"]["message"]
+
+
+def test_flow_title_returns_with_the_discovery_row() -> None:
+    """The dhcp step sets context["title_placeholders"], and flow_title rides row 2 with it."""
+    two = _strings(exporter.build_export(REPO_ROOT, 2))
+    assert two["config"]["flow_title"] == "Miniserver {serial} ({host})"
+
+
+def test_repair_fix_flow_strings_return_with_the_repairs_row() -> None:
+    """Row 25's repairs.py aborts entry_not_found: the nested key comes back with it."""
+    strings = _strings(exporter.build_export(REPO_ROOT, 25, with_closure=True))
+    fix = strings["issues"]["miniserver_replaced"]["fix_flow"]
+    assert "entry_not_found" in fix["abort"]
+    assert "confirm" in fix["step"]
+
+
+def test_title_placeholders_imply_flow_title(tmp_path: Path) -> None:
+    """A step that sets context["title_placeholders"] is what keeps config.flow_title; without it, pruned."""
+    flow = (
+        CONFIG_FLOW
+        + '''
+    async def async_step_dhcp(self, discovery_info):
+        """Discovered Miniserver."""
+        self.context["title_placeholders"] = {"name": discovery_info.hostname}
+        return await self.async_step_dhcp_confirm()
+
+    async def async_step_dhcp_confirm(self, user_input=None):
+        """Confirm step."""
+        return self.async_create_entry(title="x", data={})
+'''
+    )
+    export_map = default_map()
+    export_map["members_from"] = {}
+    root = make_repo(tmp_path, files={"config_flow.py": flow})
+    assert _strings(exporter.build_export(root, 1))["config"]["flow_title"] == "{name}"
+    plain = make_repo(tmp_path / "b", files={"config_flow.py": CONFIG_FLOW})
+    assert "flow_title" not in _strings(exporter.build_export(plain, 1))["config"]
+
+
+def test_fix_flow_children_prune_to_the_names_the_flow_spells(tmp_path: Path) -> None:
+    """A repair flow's abort, error and step children are keyed; unused ones drop, the title stays."""
+    strings = {
+        **BASE_STRINGS,
+        "issues": {
+            "weak_password": {
+                "title": "Weak",
+                "fix_flow": {
+                    "step": {"confirm": {"title": "Fix"}},
+                    "abort": {"done": "Done", "never": "Never"},
+                    "error": {"cannot_connect": "No", "never": "Never"},
+                },
+            }
+        },
+    }
+    flow = SWITCH.replace(
+        """    def cause(self, kind):
+        \"\"\"Built at runtime.\"\"\"
+        return Desc(translation_key=f"cause_{kind}")
+
+""",
+        "",
+    ).replace(
+        "class Pulse:",
+        '''class Pulse:
+    """Entity."""
+
+    async def fix(self):
+        """Repair flow."""
+        self.async_abort(reason="done")
+        return self.async_show_form(step_id="confirm", errors={"base": "cannot_connect"})
+''',
+    )
+    flow += '\nISSUE_KEY = "weak_password"\n'
+    root = make_repo(tmp_path, files={"switch.py": flow}, strings=strings)
+    issues = _strings(exporter.build_export(root, 1))["issues"]["weak_password"]
+    assert issues["title"] == "Weak"
+    assert sorted(issues["fix_flow"]) == ["abort", "error", "step"]
+    assert sorted(issues["fix_flow"]["abort"]) == ["done"]
+    assert sorted(issues["fix_flow"]["error"]) == ["cannot_connect"]
+    assert sorted(issues["fix_flow"]["step"]) == ["confirm"]

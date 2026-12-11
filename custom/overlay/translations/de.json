@@ -926,7 +926,7 @@
       "message": "Eine Loxone-Audiozone spielt ihre Favoriten nur nach Nummer: Gib die Nummer des Favoriten als Medieninhalts-ID mit dem Medieninhaltstyp „favorite“ an. Favoritennamen sind Projektdaten, die diese Integration nicht nachschlagen kann."
     },
     "firmware_unsupported": {
-      "message": "Der Miniserver läuft mit einer älteren Firmware als 10.2, die diese Integration nicht unterstützt. Aktualisiere den Miniserver mit Loxone Config und lade die Integration neu."
+      "message": "Der Miniserver läuft mit einer älteren Firmware als {minimum_firmware}, die diese Integration nicht unterstützt. Aktualisiere den Miniserver mit Loxone Config und lade die Integration neu."
     },
     "gate_position_unverified": {
       "message": "Dieses Tor kann noch nicht zu einer Position gefahren werden: Der Positionsbefehl ist für Tore nicht bestätigt. Verwende Öffnen, Schließen oder Stop."

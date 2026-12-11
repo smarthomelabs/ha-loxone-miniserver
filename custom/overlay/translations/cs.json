@@ -926,7 +926,7 @@
       "message": "Zóna Loxone audio přehrává své oblíbené pouze podle čísla: předejte číslo oblíbené položky jako ID média s typem média „favorite“. Názvy oblíbených jsou projektová data, která tato integrace nedokáže vyhledat."
     },
     "firmware_unsupported": {
-      "message": "Miniserver má firmware starší než 10.2, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Configu a integraci znovu načtěte."
+      "message": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Configu a integraci znovu načtěte."
     },
     "gate_position_unverified": {
       "message": "Tato vrata zatím nelze přesunout na pozici: příkaz pozice není u vrat potvrzen. Použijte otevřít, zavřít nebo stop."
