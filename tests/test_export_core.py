@@ -1584,3 +1584,43 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
     full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "self._discovered_host" in full
     assert "_abort_if_unique_id_configured(updates=" in full
+
+
+def test_real_pr1_devices_suggests_the_room_area() -> None:
+    """M3 on the real tree: without the §1.4 pass, PR 1 suggests the room and ships none of its parts."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    devices = export.component["devices.py"].decode()
+    init = export.component["__init__.py"].decode()
+    const = export.component["const.py"].decode()
+    assert "USE_ROOM_AREA = True" in devices
+    assert "suggested_area=area," in devices
+    # the pass, its parameter, its store and its option are all later rows
+    for gone in (
+        "USE_ROOM_AREA = False",
+        "_async_apply_area_pass",
+        "async_apply_room_areas",
+        "async_seed_room_areas",
+        "AREA_STORE_VERSION",
+        "area_store_key",
+        "create_areas",
+        "helpers.storage import Store",
+    ):
+        assert gone not in devices, gone
+    assert "CONF_CREATE_AREAS" not in const
+    for gone in ("_async_remove_area_store", "area_store_key", "helpers.storage import Store"):
+        assert gone not in init, gone
+    assert 'return {"devices_moved": 0, "areas_created": 0}' in devices
+
+
+def test_real_areas_row_ships_the_pass_again() -> None:
+    """M3's other half: the row that ships dynamic devices brings the §1.4 pass back whole."""
+    export = exporter.build_export(REPO_ROOT, 24, with_closure=True)
+    devices = export.component["devices.py"].decode()
+    init = export.component["__init__.py"].decode()
+    const = export.component["const.py"].decode()
+    assert "USE_ROOM_AREA = False" in devices
+    assert "_async_apply_area_pass" in devices
+    assert "create_areas: bool | None = None" in devices
+    assert "AREA_STORE_VERSION" in devices
+    assert "CONF_CREATE_AREAS" in const
+    assert "await _async_remove_area_store(hass, entry)" in init

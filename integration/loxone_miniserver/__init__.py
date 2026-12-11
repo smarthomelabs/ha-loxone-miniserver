@@ -215,6 +215,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
         hass.config_entries.async_update_entry(entry, minor_version=CONFIG_ENTRY_MINOR_VERSION)
 
 
+async def _async_remove_area_store(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Delete the entry's §1.4 area record (``foundation.md`` §1.4)."""
+    await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Revoke the entry's token on the Miniserver: the one place ``killtoken`` is sent.
 
@@ -230,7 +235,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     first; the kill-token session builds without a structure store, so it
     cannot write the deleted cache file back.
     """
-    await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
+    await _async_remove_area_store(hass, entry)  # feature: _async_remove_area_store
     await features.async_remove_entry(hass, entry.entry_id)  # feature: features
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)

@@ -176,6 +176,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   `reconfigure_successful` join the abort strings in all four languages. No
   behaviour change for the custom integration.
 
+- Core pull request 1 suggests the room as the area (WP P.23b, core review
+  M3): the §1.4 area pass is not in PR 1, and a device that carries no area
+  at all is one of the things a core reviewer flags. `control_device_info`
+  now sets `suggested_area` from the control's room through a module flag,
+  `USE_ROOM_AREA`, whose `False` override marks itself
+  `# feature: async_apply_room_areas`; `export-map.yaml` schedules the pass
+  (`async_apply_room_areas`, `async_seed_room_areas`, `_async_apply_area_pass`,
+  `_apply_room_area`, `area_store_key`, `AREA_STORE_VERSION`) and the
+  `create_areas` parameter on row 24, `CONF_CREATE_AREAS` and
+  `DEFAULT_CREATE_AREAS` on row 20 (the options flow is their first reader
+  outside devices.py) and the entry-removal store delete on row 24, so PR 1
+  lets Home Assistant place the device at creation and later rows restore
+  the pass-owned rule verbatim. No behaviour change for the custom
+  integration: the flag runs `False` there, as before.
+
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
   probe result, the auth ledger, one `Structure` type and the raw-command gate
   come from the library's package root, and the ~90 lines of command-path rules

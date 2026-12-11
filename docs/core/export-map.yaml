@@ -88,6 +88,10 @@ members_from:
     CONFIG_SCHEMA: 8
     async_setup: 8
     async_remove_config_entry_device: 24
+    # M3 (WP P.23b): deleting the entry's §1.4 area record only means something
+    # once the pass writes one; PR 1 removes it whole (the marked call line and
+    # the store import go with it).
+    _async_remove_area_store: 24
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
     # use, the host update whose only caller is the DHCP step, the parameter
@@ -141,6 +145,11 @@ members_from:
     # FEATURES is the feature-seam schedule; const.py ships in row 1, so the
     # tuple rides row 8, the first PR with a feature that reads it (review P.23a M2).
     FEATURES: 8
+    # the option the §1.4 area pass honours leaves with it; options_flow.py
+    # (row 20) is its first reader outside devices.py, so the constant cannot
+    # wait for row 24 (M3, WP P.23b).
+    CONF_CREATE_AREAS: 20
+    DEFAULT_CREATE_AREAS: 20
     # the five attributes static_attributes_of() copies onto the state, with it in row 21;
     # ATTR_DEVICE_TYPE_SUB and the lock attributes do not: an earlier row reads them.
     ATTR_UUID: 21
@@ -148,6 +157,18 @@ members_from:
     ATTR_STATE_UUID: 21
     ATTR_ROOM: 21
     ATTR_CATEGORY: 21
+  devices.py:
+    # M3 (WP P.23b): the §1.4 area pass ships with the row that ships the
+    # dynamic devices; until then PR 1 suggests the room through
+    # suggested_area. The USE_ROOM_AREA override line, the create_areas
+    # parameter and the store record all leave with the pass itself.
+    create_areas: 24
+    async_apply_room_areas: 24
+    async_seed_room_areas: 24
+    _async_apply_area_pass: 24
+    _apply_room_area: 24
+    area_store_key: 24
+    AREA_STORE_VERSION: 24
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
