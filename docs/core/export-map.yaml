@@ -55,6 +55,18 @@ manifest_loggers:
 registrations:
   module: const.py
   tuples: [PLATFORMS, FEATURES]
+# Strings a range of pull requests ships differently from `strings.json` (the
+# source stays the custom truth; the override rewrites the exported text).
+# PRs 1 to 24 have no Miniserver-replaced repair: `issues.miniserver_replaced`
+# arrives with row 25 (repairs), so an exception text pointing at it would be a
+# dangling promise; the later override restores the source wording at row 25.
+strings_overrides:
+  - key: [exceptions, miniserver_replaced, message]
+    until: 24
+    text: "A different Miniserver answered at this entry's address. Remove the Miniserver and add it again."
+  - key: [exceptions, miniserver_replaced, message]
+    until: 29
+    text: "A different Miniserver answered at this entry's address. Use the Miniserver replaced repair offered on this entry to move it onto the new device."
 # What a module carries only from a given PR on: the exporter removes it from an
 # earlier PR's copy and removes the imports the cut left unused. A scheduled
 # member goes whole (the definition with its decorators, its section divider and
@@ -87,11 +99,15 @@ members_from:
     _host_updates: 2
     discovered_host: 2
     __init__: 2
-    async_step_reauth*: 3
+    # The reauth steps ship in PR 1 (review P.23 B3, owner decision): setup and
+    # the runtime close-4003 path start a reauth flow, so PR 1 must answer it.
+    # They stay listed at row 1 because the `_async_claim_serial` branch marks
+    # itself `# feature: async_step_reauth`, and a marker needs a scheduled
+    # member; a row-1 schedule never cuts anything. The token-stripping helper
+    # goes with them (its first caller is async_step_reauth_confirm).
+    async_step_reauth*: 1
+    _without_token: 1
     async_step_reconfigure: 3
-    # The token-stripping helper the reauth and reconfigure steps call; PR 1
-    # cuts both of them, so nothing is left to call it (WP P.22e).
-    _without_token: 3
     # The options and subentry hooks ask features.py, which brings their
     # modules only from row 20 (options_flow.py) and row 28 (subentry_flow.py)
     # on (review P.23 B1); PR 1's flow is the user flow alone. The subentry
@@ -209,6 +225,7 @@ prs:
       - conftest.py
       - test_config_flow.py
       - test_init.py
+      - test_reauth.py
       - test_switch.py
       - snapshots/test_switch.ambr
     quality_scale:
@@ -220,8 +237,9 @@ prs:
         status: done
         comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
       common-modules: done
-      config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
-      config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py]}
+      config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py, test_reauth.py]}
+      config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py, test_reauth.py]}
+      reauthentication-flow: {status: done, files: [config_flow.py], tests: [test_reauth.py]}
       dependency-transparency:
         status: done
         comment: aioloxone 0.2.0 is published on PyPI from the public repository's release workflow with provenance attestations, and this manifest pins aioloxone==0.2.0 exactly.
@@ -277,29 +295,26 @@ prs:
     # unreached. Claim discovery and discovery-update-info when the PR 2
     # package ports tests/config_flow/test_dhcp.py.
     quality_scale:
-      # The DHCP/reauth/reconfigure flow tests are not ported yet, so the
-      # exported config_flow.py sits below 100 % (91 % for PR 2). Claim
-      # config-flow-test-coverage done again when those tests arrive.
+      # The DHCP flow tests are not ported yet, so the exported
+      # config_flow.py sits below 100 %. Claim config-flow-test-coverage
+      # done again when they arrive.
       config-flow-test-coverage:
         status: todo
         comment: The DHCP flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
   3:
-    title: Reauthentication and reconfigure
+    title: Reconfigure
     files: []
-    tests:
-      - test_reauth.py
-    # Not claimed yet (same reason as PR 2): the flow tests for the reauth
-    # and reconfigure steps arrive with that package. ``test_reauth.py``
-    # holds the tests that need the reauth step to exist (the runtime
-    # close-4003 one and the setup-auth one, P.22c2; PR 1's cut
-    # ``config_flow.py`` has no ``async_step_reauth``), so it rides here; the
-    # claim needs the flow tests, not these.
+    tests: []
+    # The reauth steps ship in PR 1 (owner decision, review P.23 B3) with
+    # ``test_reauth.py``; what rides here is ``async_step_reconfigure``
+    # alone.
     quality_scale:
-      # Same override carries past PR 3 (claims are cumulative) until the
-      # reauth and reconfigure flow tests are ported (81 % on this export).
+      # The reconfigure flow tests are not ported yet, so the exported
+      # config_flow.py sits below 100 % (the reconfigure step is this row's
+      # only addition over PR 1's flow).
       config-flow-test-coverage:
         status: todo
-        comment: The reauth and reconfigure flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
+        comment: The reconfigure flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
   4:
     title: binary_sensor and window contacts
     files: [binary_sensor.py, window_contacts.py]

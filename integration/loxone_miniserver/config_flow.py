@@ -278,8 +278,8 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Password-only form; success replaces the password and the token, then reloads.
 
-        Reauth and reconfigure replace the token keys **as a set**: the old token
-        never survives in ``entry.data``.
+        The token keys are replaced **as a set**: the old token never survives
+        in ``entry.data``.
         """
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
@@ -340,11 +340,18 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         and a user or discovery flow then aborts ``already_configured`` for a
         known serial.
         """
-        # A reauth or reconfigure flow aborts ``unique_id_mismatch`` when the
-        # serial is not its entry's own (D-3: the replacement is the
-        # ``miniserver_replaced`` repair, not this flow).
-        if self.source in (SOURCE_REAUTH, SOURCE_RECONFIGURE):  # feature: async_step_reauth
-            entry = self._get_reauth_entry() if self.source == SOURCE_REAUTH else self._get_reconfigure_entry()
+        # A flow started from an existing entry aborts ``unique_id_mismatch``
+        # when the serial is not its entry's own (D-3: the replacement is the
+        # ``miniserver_replaced`` repair, not this flow). One branch per source
+        # so each ships with the step that starts it.
+        if self.source == SOURCE_REAUTH:  # feature: async_step_reauth
+            entry = self._get_reauth_entry()
+            stored = entry.unique_id
+            await self.async_set_unique_id(stored if same_serial(stored, serial) else serial, raise_on_progress=False)
+            self._abort_if_unique_id_mismatch()
+            return
+        if self.source == SOURCE_RECONFIGURE:  # feature: async_step_reconfigure
+            entry = self._get_reconfigure_entry()
             stored = entry.unique_id
             await self.async_set_unique_id(stored if same_serial(stored, serial) else serial, raise_on_progress=False)
             self._abort_if_unique_id_mismatch()

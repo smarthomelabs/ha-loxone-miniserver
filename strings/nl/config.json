@@ -4,7 +4,9 @@
       "already_configured": "Deze Miniserver is al geconfigureerd.",
       "no_serial": "Het apparaat meldde geen serienummer, het kan daarom niet als Miniserver worden toegevoegd.",
       "not_loxone_miniserver": "Het gevonden Loxone-apparaat is geen Miniserver.",
-      "unique_id_mismatch": "Op dat adres antwoordde een andere Miniserver dan degene die bij dit item hoort. Corrigeer het adres als de oude Miniserver nog in gebruik is. Heb je de hardware vervangen? Behoud dit item. Bij dit item verschijnt een reparatie waarmee je het item kunt overzetten naar het nieuwe apparaat."
+      "unique_id_mismatch": "Op dat adres antwoordde een andere Miniserver dan degene die bij dit item hoort. Corrigeer het adres als de oude Miniserver nog in gebruik is. Heb je de hardware vervangen? Behoud dit item. Bij dit item verschijnt een reparatie waarmee je het item kunt overzetten naar het nieuwe apparaat.",
+      "reauth_successful": "De inloggegevens voor deze Miniserver zijn bijgewerkt.",
+      "reconfigure_successful": "Het adres en de inloggegevens van deze Miniserver zijn bijgewerkt."
     },
     "error": {
       "cannot_connect": "Kon geen verbinding maken met de Miniserver. Controleer host, poort en de HTTPS-instelling, en of de Miniserver draait.",

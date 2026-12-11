@@ -193,6 +193,15 @@ class Registrations:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class StringsOverride:
+    """A ``strings.json`` text one range of pull requests rewrites (a promise a later row ships)."""
+
+    key: tuple[str, ...]
+    until: int
+    value: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ExportMap:
     """``docs/core/export-map.yaml``, validated."""
 
@@ -208,6 +217,7 @@ class ExportMap:
     entity_platforms: dict[str, str] = field(default_factory=dict)
     registrations: Registrations | None = None
     members_from: dict[str, dict[str, int]] = field(default_factory=dict)
+    strings_overrides: tuple[StringsOverride, ...] = ()
 
     def rows(self, pr: int) -> list[PrRow]:
         """The rows an export for ``pr`` covers, in order."""
@@ -312,6 +322,23 @@ def _members_from(raw: Any, prs: dict[int, PrRow], path: Path) -> dict[str, dict
     return scheduled
 
 
+def _strings_overrides(raw: Any, prs: dict[int, PrRow], path: Path) -> tuple[StringsOverride, ...]:
+    """Texts a range of PRs rewrites: key path, last row carrying the rewrite, new text."""
+    overrides: list[StringsOverride] = []
+    for item in raw or ():
+        if not isinstance(item, dict) or not {"key", "until", "text"} <= set(item):
+            raise ExportError([f"{path.name}: strings_overrides entries need key, until, text"])
+        key = item["key"]
+        if not isinstance(key, list) or not key or not all(isinstance(part, str) for part in key):
+            raise ExportError([f"{path.name}: strings_overrides key must be a non-empty list of strings"])
+        if not isinstance(item["until"], int) or item["until"] not in prs:
+            raise ExportError([f"{path.name}: strings_overrides needs an integer until naming a row"])
+        if not isinstance(item["text"], str):
+            raise ExportError([f"{path.name}: strings_overrides needs a text"])
+        overrides.append(StringsOverride(key=tuple(key), until=item["until"], value=item["text"]))
+    return tuple(overrides)
+
+
 def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, each branch one map rule
     """Read and validate the export map."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -367,6 +394,7 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
         entity_platforms=dict(data.get("entity_platforms") or {}),
         registrations=_registrations(data.get("registrations"), prs, path),
         members_from=_members_from(data.get("members_from"), prs, path),
+        strings_overrides=_strings_overrides(data.get("strings_overrides"), prs, path),
     )
 
 
@@ -1190,6 +1218,15 @@ def _insert(tree: dict[str, Any], path: list[str], value: Any) -> None:
     for part in path[:-1]:
         node = node.setdefault(part, {})
     node[path[-1]] = value
+
+
+def apply_strings_overrides(strings: dict[str, Any], overrides: tuple[StringsOverride, ...], pr: int) -> None:
+    """Rewrite each overridden text whose range covers this PR: the first listing wins."""
+    applied: set[tuple[str, ...]] = set()
+    for override in overrides:
+        if override.until >= pr and override.key not in applied:
+            applied.add(override.key)
+            _insert(strings, list(override.key), override.value)
 
 
 def _leaves(tree: Any) -> list[str]:
@@ -2144,6 +2181,7 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     for key_ref in refs:
         usage.literals |= key_ref.keys
     subset = reduce_strings(full, usage)
+    apply_strings_overrides(subset, export_map.strings_overrides, pr)
     problems += resolve_placeholders(subset, full, export_map.domain)
     problems += check_translation_keys(refs, subset, file_set)
     problems += resolver.stale_declarations(file_set)

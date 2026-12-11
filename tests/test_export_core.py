@@ -291,6 +291,49 @@ def test_pr2_adds_its_platform_strings(tmp_path: Path) -> None:
     assert "sensor_only" in strings["exceptions"]
 
 
+def test_strings_override_rewrites_the_text_for_its_pr_range(tmp_path: Path) -> None:
+    """A `strings_overrides` row rewrites one text for every PR up to `until`; the source text returns after."""
+    export_map = default_map()
+    export_map["strings_overrides"] = [
+        {"key": ["exceptions", "command_failed", "message"], "until": 1, "text": "Failed later"},
+    ]
+    root = make_repo(tmp_path, export_map=export_map)
+    one = _strings(exporter.build_export(root, 1))
+    assert one["exceptions"]["command_failed"] == {"message": "Failed later"}
+    two = _strings(exporter.build_export(root, 2))
+    assert two["exceptions"]["command_failed"] == {"message": "Failed"}
+
+
+def test_first_strings_override_wins_for_a_key(tmp_path: Path) -> None:
+    """Two ranges for one key: the first whose `until` covers the PR is the text (an earlier row narrows)."""
+    export_map = default_map()
+    export_map["strings_overrides"] = [
+        {"key": ["exceptions", "command_failed", "message"], "until": 1, "text": "One"},
+        {"key": ["exceptions", "command_failed", "message"], "until": 2, "text": "Two"},
+    ]
+    root = make_repo(tmp_path, export_map=export_map)
+    assert _strings(exporter.build_export(root, 1))["exceptions"]["command_failed"]["message"] == "One"
+    assert _strings(exporter.build_export(root, 2))["exceptions"]["command_failed"]["message"] == "Two"
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        pytest.param({"key": "dotted.string", "until": 1, "text": "x"}, id="key-not-a-list"),
+        pytest.param({"key": [], "until": 1, "text": "x"}, id="key-empty"),
+        pytest.param({"key": ["exceptions", "command_failed", "message"], "until": 9, "text": "x"}, id="until-no-row"),
+        pytest.param({"key": ["exceptions", "command_failed", "message"], "until": 1}, id="no-text"),
+    ],
+)
+def test_strings_override_validation(tmp_path: Path, override: dict[str, Any]) -> None:
+    """A malformed override fails the map, not the export: key list, known row, text."""
+    export_map = default_map()
+    export_map["strings_overrides"] = [override]
+    root = make_repo(tmp_path, export_map=export_map)
+    with pytest.raises(exporter.ExportError):
+        exporter.load_map(root / "docs" / "core" / "export-map.yaml")
+
+
 def test_icons_follow_the_strings_subset(tmp_path: Path) -> None:
     """icons.json drops entity keys and actions the subset does not keep."""
     root = make_repo(tmp_path)
@@ -1115,13 +1158,12 @@ def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
 
 
 def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: Path) -> None:
-    """Part A3 on the real tree: PR 1's flow carries the user step only, and the cut module imports."""
+    """Part A3 on the real tree: PR 1's flow carries the user and reauth steps, and the cut module imports."""
     export = exporter.build_export(REPO_ROOT, 1)
     text = export.component["config_flow.py"].decode()
     for gone in (
         "async def async_step_dhcp",
         "async_step_discovery_confirm",
-        "async_step_reauth",
         "async_step_reconfigure",
         "def _host_updates",
         "DHCP_PROBE_PORT",
@@ -1131,7 +1173,7 @@ def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: 
     assert "async def async_step_user" in text
     assert "async def _async_validate" in text
     result = _import_exported(export, tmp_path)
-    assert result["steps"] == ["async_step_user"]
+    assert result["steps"] == ["async_step_user", "async_step_reauth", "async_step_reauth_confirm"]
     assert result["platforms"] == ["switch"]
     assert result["features"] == []
     assert result["modules"] == sorted(
@@ -1142,10 +1184,10 @@ def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: 
 
 
 def test_real_token_helper_rides_the_reauth_pull_request() -> None:
-    """WP P.22e: PR 1 cuts the token-stripping helper with its two callers; PR 3 carries it."""
+    """WP P.22e, retargeted by WP P.23b B3: the token-stripping helper ships with reauth in PR 1."""
     one = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
-    assert "_without_token" not in one
-    assert "TOKEN_DATA_KEYS" not in one
+    assert "_without_token" in one
+    assert "TOKEN_DATA_KEYS" in one
     three = exporter.build_export(REPO_ROOT, 3).component["config_flow.py"].decode()
     assert "_without_token" in three
     assert "TOKEN_DATA_KEYS" in three
@@ -1530,10 +1572,14 @@ def test_real_pr1_config_flow_carries_no_cut_step() -> None:
 
 
 def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
-    """Minor 1 on the real tree: PR 1's flow names no step a later row brings and keeps no state for one."""
+    """Minor 1 on the real tree: PR 1's flow names no step a later row brings and keeps no state for one.
+
+    Reauth is not in the list: PR 1 ships it (owner decision, review P.23 B3).
+    """
     text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
-    for word in ("reauth", "reconfigure", "dhcp", "DHCP", "discovered", "updates"):
+    for word in ("reconfigure", "dhcp", "DHCP", "discovered", "updates"):
         assert word not in text, word
+    assert "async def async_step_reauth" in text
     assert "self._abort_if_unique_id_configured()" in text
     full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "self._discovered_host" in full

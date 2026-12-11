@@ -47,6 +47,8 @@
       "legacy_entry_missing": "Er is geen oude Loxone-configuratie om over te nemen: die werd verwijderd terwijl dit venster open was, of het verzoek noemde geen opgeslagen configuratie. Er is niets gewijzigd.",
       "no_serial": "Het apparaat meldde geen serienummer, het kan daarom niet als Miniserver worden toegevoegd.",
       "not_loxone_miniserver": "Het gevonden Loxone-apparaat is geen Miniserver.",
+      "reauth_successful": "De inloggegevens voor deze Miniserver zijn bijgewerkt.",
+      "reconfigure_successful": "Het adres en de inloggegevens van deze Miniserver zijn bijgewerkt.",
       "smartmacherei_not_supported": "Deze Loxone-configuratie komt van de smartmacherei-distributie, die haar entiteiten per hardware in plaats van per aansturing groepeert. Overname wordt nog niet ondersteund. Stel de Miniserver in als een nieuw Loxone Miniserver-item; overname voor deze distributie kan in een latere versie komen.",
       "takeover_merged": "De overname is geregistreerd op het Loxone Miniserver-item dat deze Miniserver al bezit, en Home Assistant is verzocht dat item opnieuw te laden; de oude configuratie is uitgeschakeld, niet verwijderd. Er is geen tweede item aangemaakt.",
       "unique_id_mismatch": "Op dat adres antwoordde een andere Miniserver dan degene die bij dit item hoort. Corrigeer het adres als de oude Miniserver nog in gebruik is. Heb je de hardware vervangen? Behoud dit item. Bij dit item verschijnt een reparatie waarmee je het item kunt overzetten naar het nieuwe apparaat.",

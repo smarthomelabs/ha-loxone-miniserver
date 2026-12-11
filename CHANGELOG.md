@@ -160,6 +160,22 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- Core pull request 1 answers reauthentication (WP P.23b, core review B3,
+  owner decision): `docs/core/export-map.yaml` schedules `async_step_reauth`,
+  `async_step_reauth_confirm` and `_without_token` on row 1, because setup and
+  the runtime close-4003 path already start a reauth flow there. The four flow
+  tests are ported to `tests_core/loxone_miniserver/test_reauth.py` (56 core
+  tests, was 52), the `reauthentication-flow` claim moves to row 1, and the
+  exported `config_flow.py` stays at 100 % coverage from the exported tests
+  alone (49 tests in a core checkout, was 41). Two new map mechanisms carry
+  the rest: the `_async_claim_serial` branch marks itself
+  `# feature: async_step_reauth` so the row-1 schedule cuts the reconfigure
+  branch cleanly, and a top-level `strings_overrides` block rewrites one text
+  per PR range — PRs 1 to 24 ship a `miniserver_replaced` message without the
+  dangling pointer to the row-25 repair. `reauth_successful` and
+  `reconfigure_successful` join the abort strings in all four languages. No
+  behaviour change for the custom integration.
+
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
   probe result, the auth ledger, one `Structure` type and the raw-command gate
   come from the library's package root, and the ~90 lines of command-path rules
