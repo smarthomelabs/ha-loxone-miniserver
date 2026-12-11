@@ -141,6 +141,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   binding they patch — proven by running the file against the PR 1 export
   (5 failed) and against the row 27 export (6 passed). PR 1's own flow
   tests keep the exported `config_flow.py` at 100 % coverage (19 tests).
+  Fix round P.23a2 (review M1): the custom build's two takeover setup steps
+  run inside the core hook's error mapping again — the extension seam gained
+  `after_platforms` / `after_start`, and the overlay registers their bodies —
+  so the "not continued" report stays ahead of the first push update and a
+  failing step maps to a translated setup error, as before the seam moved.
 
 ### Changed
 

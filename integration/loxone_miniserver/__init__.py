@@ -17,8 +17,10 @@ stale devices — joins these hooks through :mod:`.features` (WP-P.21r) and is
 not named here; the calls into that seam carry a ``# feature:`` marker, so
 Home Assistant core pull request 1 exports this module with none of them and
 the feature file itself ships with the first row that registers a feature.
-The custom distribution's own ``__init__.py`` (``custom/overlay/``) runs those
-steps itself, right after calling this module's ``async_setup_entry``.
+The custom distribution's own ``__init__.py`` (``custom/overlay/``) registers
+answers to :mod:`.extension`; its two setup steps are the marked calls inside
+the error mapping below, so they run at the same positions as the feature
+steps (WP P.23a2, review M1). PR 1 cuts those lines with the seam itself.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from . import entry as entry_helpers
-from . import features  # feature: features
+from . import extension, features
 from .const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from .entry import SessionEvents, async_run_session, auth_failure_key, build_session
@@ -143,9 +145,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
         await hass.config_entries.async_forward_entry_setups(entry, entry_helpers.PLATFORMS)
         forwarded = True
+        # The wrapping build's takeover report, before the first push update:
+        # a mood list can arrive inside start_updates(), and its judgement
+        # reads the phase this step closes (WP P.23a2, review M1).
+        await extension.current().after_platforms(hass, entry)  # feature: extension
         await features.async_before_updates(hass, entry)  # feature: features
         await session.start_updates()
         await features.async_after_updates(hass, entry)  # feature: features
+        # Last inside the error mapping: nothing after it may fail the setup,
+        # and the compat steps' failures reach the same translated errors.
+        await extension.current().after_start(hass, entry)  # feature: extension
     except LoxoneError as err:
         # The library sets the probe before any login, so a swapped box that
         # also refuses the stored credentials is still recognised by its serial

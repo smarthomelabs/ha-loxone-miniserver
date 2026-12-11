@@ -25,9 +25,9 @@ step; the step order is fixed here and in the callers:
 3. ``identity_mismatch`` / ``identity_confirmed`` from the identity check;
 4. ``control_excluded`` while the entry is planned;
 5. ``before_updates`` after the platforms are forwarded (and after a wrapping
-   build's ``after_platforms``), before ``start_updates()``;
+   build's ``after_platforms``, :mod:`.extension`), before ``start_updates()``;
 6. ``after_updates`` after ``start_updates()``, before a wrapping build's
-   ``after_start``;
+   ``after_start`` (:mod:`.extension`);
 7. ``structure_changed`` on each ``StructureChanged`` event, as an entry task;
 8. ``firmware_refused`` when ``connect()`` refuses the firmware;
 9. ``remove_entry`` from ``async_remove_entry``, after the area record is gone;

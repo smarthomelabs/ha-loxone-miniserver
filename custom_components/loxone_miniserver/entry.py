@@ -19,10 +19,11 @@ as :func:`custom_components.loxone_miniserver.async_setup_entry` runs it:
    structure; nothing is pushed yet (there is no separate HTTP-only step);
 3. ``takeover.async_adopt_if_needed`` (WP-C.3), then the hub device;
 4. ``entry.runtime_data``, then the control devices and their areas (WP-B.5,
-   ``foundation.md`` §1.2/§1.4), then ``async_forward_entry_setups``, then
-   ``takeover.async_finish_after_platforms`` (WP-C.3: once the platforms have
-   registered what they build, the moved records they do not build are the
-   "not continued" list);
+   ``foundation.md`` §1.2/§1.4), then ``async_forward_entry_setups``, then the
+   wrapping build's ``after_platforms`` step (:mod:`.extension`; the custom
+   build runs ``takeover.async_finish_after_platforms`` there — WP-C.3: once
+   the platforms have registered what they build, the moved records they do
+   not build are the "not continued" list);
 5. the features' ``before_updates`` steps (:mod:`.features`): ``dynamic.async_watch_structure`` (WP-B.25);
 6. ``await session.start_updates()`` — ``enablebinstatusupdate`` and the first
    ``CONNECTED``; nothing reaches a subscriber before this (``transport.md``
@@ -30,7 +31,9 @@ as :func:`custom_components.loxone_miniserver.async_setup_entry` runs it:
 7. the features' ``after_updates`` steps, in ``const.FEATURES`` order:
    ``value_links.async_setup_value_links`` (WP-B.27; the link listeners start
    after the push stream does, so a link's first send is not racing the tables),
-   the unsupported-control sensors and the health pass;
+   the unsupported-control sensors and the health pass; then the wrapping
+   build's ``after_start`` step (:mod:`.extension`), last inside the error
+   mapping (WP P.23a2, review M1);
 8. the session's supervision (``run()``) becomes an entry-owned background task.
 
 Library errors map to translated ``ConfigEntryNotReady`` /
