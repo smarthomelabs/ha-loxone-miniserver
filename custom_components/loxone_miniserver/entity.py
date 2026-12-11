@@ -370,7 +370,9 @@ class LoxoneEntity(Entity):
         self.async_on_remove(
             async_dispatcher_connect(self.hass, signal_connection(self._entry.entry_id), self._on_connection)
         )
-        self.async_on_remove(self._runtime.session.subscribe_structure_changed(self._on_structure_changed))
+        self.async_on_remove(  # feature: async_structure_updated
+            self._runtime.session.subscribe_structure_changed(self._on_structure_changed)
+        )
         self._present = self._in_structure()
 
     def _subscribe(self, name: str, uuid: str, snapshot: Snapshot | None) -> bool:

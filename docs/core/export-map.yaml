@@ -92,6 +92,17 @@ members_from:
     # once the pass writes one; PR 1 removes it whole (the marked call line and
     # the store import go with it).
     _async_remove_area_store: 24
+    # M2 #14 (WP P.23b): the call line into the stale-entity sweep is marked
+    # `# feature: async_remove_unplanned`; the sweep ships with the options
+    # that turn rows off (row 20). This row only names the marker's owner — the
+    # definition itself is scheduled in platform_setup.py.
+    async_remove_unplanned: 20
+    # M2 #14: the entry-version migration hook only matters once later rows
+    # (and their unique-id and entity changes) define what an old entry has to
+    # be lifted to; a fresh PR 1 install is at the current version. The hook's
+    # tests ride row 24 (test_entry_migration.py); the __all__ entry and the
+    # UnknownEntryVersionError import go with the hook.
+    async_migrate_entry: 24
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
     # use, the host update whose only caller is the DHCP step, the parameter
@@ -145,6 +156,14 @@ members_from:
     # exports raise TypeError building their schemas. device_type_of and the
     # static-attribute path keep their row 21.
     device_type: 6
+    # M2 #11 (WP P.23b): the structure-change subscription line in
+    # async_added_to_hass is marked `# feature: async_structure_updated`; the
+    # handler and the re-point method ship with the dynamic row (24) whose
+    # diff pass acts on a changed control. `_structure` and `_in_structure`
+    # stay: PR 1's presence check reads them. The event.py overrides of the
+    # handler are unreachable before row 24 (nothing subscribes) and harmless.
+    _on_structure_changed: 24
+    async_structure_updated: 24
   switch.py:
     # M2 #4 (WP P.23b): the four rows whose platform ships later leave with
     # that platform — each `SCHEMAS +=` line is marked for its row's builder
@@ -189,7 +208,7 @@ members_from:
     CONF_CREATE_AREAS: 20
     DEFAULT_CREATE_AREAS: 20
     # the five attributes static_attributes_of() copies onto the state, with it in row 21;
-    # ATTR_DEVICE_TYPE_SUB and the lock attributes do not: an earlier row reads them.
+    # ATTR_DEVICE_TYPE_SUB rides the binary_sensor row that sets it (M2 #5).
     ATTR_UUID: 21
     ATTR_DEVICE_TYPE: 21
     ATTR_STATE_UUID: 21
@@ -200,6 +219,51 @@ members_from:
     ATTR_LOCKED: 21
     ATTR_LOCKED_BY: 21
     ATTR_LOCK_REASON: 21
+    # M2 #5-12 (WP P.23b): the option keys and their bounds ride the row that
+    # reads them — each constant's only readers outside const.py are that row's
+    # platform or options_flow.py (row 20), whichever comes first.
+    # binary_sensor's sub-control attributes (row 4).
+    ATTR_DEVICE_TYPE_SUB: 4
+    # light's lighting-controller sub-circuits (row 7) and moods-as-scenes (18).
+    CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: 7
+    DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: 7
+    CONF_GENERATE_SCENES: 18
+    DEFAULT_GENERATE_SCENES: 18
+    # climate's auto-mode write (row 10) and fan's setTimer bounds (row 11).
+    CONF_CLIMATE_AUTO_MODE: 10
+    CLIMATE_AUTO_MODES: 10
+    DEFAULT_CLIMATE_AUTO_MODE: 10
+    CONF_FAN_OVERRIDE_DURATION: 11
+    DEFAULT_FAN_OVERRIDE_DURATION: 11
+    FAN_OVERRIDE_MIN: 11
+    FAN_OVERRIDE_MAX: 11
+    # the alarm's secured-code prompt shape (row 12); the option tuple itself
+    # is only rendered by options_flow.py (row 20).
+    CONF_ALARM_CODE_FORMAT: 12
+    ALARM_CODE_FORMAT_TEXT: 12
+    ALARM_CODE_FORMAT_NUMBER: 12
+    DEFAULT_ALARM_CODE_FORMAT: 12
+    ALARM_CODE_FORMATS: 20
+    # the selective-import exclusions (row 20, D18).
+    CONF_EXCLUDED: 20
+  platform_setup.py:
+    # M2 #5/#6 (WP P.23b): the why-not-built reasons, the duplicate-uuid
+    # refusal inside `_plan`, the stale sweep and the option-disabled key set
+    # all arrive with the options that can turn a row off (row 20). The
+    # `_plan` loop keeps a floor (build = True) so PR 1 builds every applying
+    # row; the refusal keeps `refused = False`. The two enum members the sweep
+    # acts on are marked for their readers; EXCLUDED, READ_ONLY and REFUSED
+    # stay (the reasons PR 1 still judges). `claim_unique_id` and
+    # `unmatched_controls` are no-op rows: they only name the owners of the
+    # markers in this file (the members themselves are scheduled in devices.py
+    # and registry.py).
+    _unplanned_reason: 20
+    option_disabled_keys: 20
+    async_remove_unplanned: 20
+    NOT_WANTED: 20
+    NOT_ADVERTISED: 20
+    claim_unique_id: 25
+    unmatched_controls: 26
   devices.py:
     # M3 (WP P.23b): the §1.4 area pass ships with the row that ships the
     # dynamic devices; until then PR 1 suggests the room through
@@ -212,6 +276,61 @@ members_from:
     _apply_room_area: 24
     area_store_key: 24
     AREA_STORE_VERSION: 24
+    # M2 #7 (WP P.23b): the duplicate-uuid guard (C.4) rides the repairs row
+    # that shows its clash; the `_model_of` floor keeps PR 1's control device
+    # model the plain control type until the sensor row brings the meter-aware
+    # one, and the contact devices ride their binary_sensor row.
+    duplicate_issue_id: 25
+    claim_unique_id: 25
+    _DUPLICATE_LOGGED: 25
+    contact_device_info: 4
+    meter_model: 5
+    METER_MODEL_SUFFIX: 5
+  unique_ids.py:
+    # M2 #8 (WP P.23b): PR 1 builds ids through `primary` only (the entity's
+    # default unique_id_fn). Every other builder, and the frozen/new-id tables
+    # they read, arrives with the first row that calls it: the frozen suffixes,
+    # the state ids and the new-id family (with their table keys HUB,
+    # ANY_CONTROL and the NewId record) with binary_sensor (4), the hub
+    # diagnostics with the sensor row (5) that reads them, the sub-control id
+    # with the light row (7) that builds sub-circuits, and the mood id with
+    # the scene row (18).
+    HUB: 4
+    ANY_CONTROL: 4
+    NewId: 4
+    NEW_SUFFIXES: 4
+    new_id: 4
+    HubDiagnostic: 5
+    miniserver_diag: 5
+    sub_control: 7
+    state: 4
+    suffixed: 4
+    FROZEN_SUFFIXES: 4
+    mood: 18
+  registry.py:
+    # M2 #9 (WP P.23b): the nothing-builds default energy/climate pass as their
+    # exclude, and the sweep helpers with their readers — `type_unsupported_
+    # controls` with the unsupported sensor behind dynamic.py's report (20),
+    # `schemas_for` and `unmatched_controls` with the coordinator's unmatched
+    # health key (26); the entry's own unmatched list is marked in
+    # platform_setup.py.
+    nothing_built: 6
+    type_unsupported_controls: 20
+    schemas_for: 26
+    unmatched_controls: 26
+  commands.py:
+    # M2 #10 (WP P.23b): the visualisation-password path (the parameter, the
+    # secured send branch, its two error keys and the library's refusal word)
+    # ships with the alarm panel that supplies a code (row 12); PR 1 sends
+    # every command through the plain path. The unverified-write signal ships
+    # with the coordinator that listens for it (row 26); PR 1 logs nothing
+    # beyond the debug line's floor. `wrong_code_key` rebuilds the signature of
+    # both functions; the docstrings that described the cut steps went with it.
+    secured_code: 12
+    wrong_code_key: 12
+    SECURED_CONTROL: 12
+    on_unverified: 26
+    signal_unverified: 26
 
 # Translation keys the code computes (an f-string over an enum or a table, an
 # attribute): the exporter cannot read them from the code, so their full key
@@ -481,7 +600,7 @@ prs:
   24:
     title: Areas, stale devices, dynamic devices, structure cache
     files: [dynamic.py, stale.py, structure_cache.py]
-    tests: []
+    tests: [test_entry_migration.py]
     quality_scale:
       # Not claimed yet (P.22c rule audit): test_init.py is PR 1's entry
       # lifecycle file and reaches neither module; gutting the stale removal

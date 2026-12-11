@@ -1717,3 +1717,106 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
         "presence_detection",
         "presence_simulation",
     }
+
+
+# --- M2 #5-12 (WP P.23b): the planner/guard/id/structure/secured cuts -------------
+
+
+def test_real_pr1_ships_only_the_setup_machinery() -> None:
+    """PR 1 carries no planner reasons, guard, extra ids, secured path or migration hook."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    init = export.component["__init__.py"].decode()
+    platform_setup = export.component["platform_setup.py"].decode()
+    commands = export.component["commands.py"].decode()
+    devices = export.component["devices.py"].decode()
+    unique_ids = export.component["unique_ids.py"].decode()
+    registry = export.component["registry.py"].decode()
+    const = export.component["const.py"].decode()
+    entity = export.component["entity.py"].decode()
+    assert "async_migrate_entry" not in init
+    assert "def async_remove_unplanned" not in platform_setup
+    assert "def _unplanned_reason" not in platform_setup
+    assert "NOT_WANTED =" not in platform_setup
+    assert "NOT_ADVERTISED =" not in platform_setup
+    assert "def claim_unique_id" not in devices
+    # (docstrings still name the gone helpers: assert the definitions are gone)
+    for name in ("def new_id", "def mood", "def state", "def suffixed", "def sub_control", "NEW_SUFFIXES:"):
+        assert name not in unique_ids, name
+    # PR 1's registry has no later-row sweeps and no energy/climate exclude
+    for name in ("def nothing_built", "def schemas_for", "def unmatched_controls", "def type_unsupported_controls"):
+        assert name not in registry, name
+    # the secured path and the unverified signal
+    assert "secured_command" not in commands.replace("``command()`` / ``secured_command()``", "")
+    assert "wrong_code_key" not in commands
+    assert "on_unverified" not in commands.replace(":func:`on_unverified`", "").replace(":func:`signal_unverified`", "")
+    # the structure subscription
+    assert "subscribe_structure_changed" not in entity
+    # the option keys
+    for name in (
+        "CONF_ALARM_CODE_FORMAT",
+        "CONF_CLIMATE_AUTO_MODE",
+        "CONF_EXCLUDED",
+        "CONF_FAN_OVERRIDE_DURATION",
+        "CONF_GENERATE_SCENES",
+        "ATTR_DEVICE_TYPE_SUB",
+    ):
+        assert name not in const, name
+    # the migration/guard strings leave with their rows
+    strings = json.dumps(_strings(export))
+    assert "unknown_entry_version" not in strings
+    assert "duplicate_uuid_across_miniservers" not in strings
+
+
+def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
+    """PR 1's floors: plain sends, model = control type, read-only rows still refused."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    commands = export.component["commands.py"].decode()
+    devices = export.component["devices.py"].decode()
+    platform_setup = export.component["platform_setup.py"].decode()
+    compact = "".join(commands.split())
+    assert "code:str|None=None" in compact
+    assert "result=awaitsession.command(command)" in compact
+    assert "model=_model_of(control)" in devices
+    assert "returncontrol.type" in "".join(devices.split())
+    # the write-on-read-only guard survives as the loop's floor
+    assert "item.schema.description.writes" in "".join(platform_setup.split())
+
+
+@pytest.mark.parametrize(
+    ("pr", "member", "file"),
+    [
+        # row 4 itself does not export yet (health.py's sensor keys are a known
+        # pre-existing gap), so everything scheduled at 4 is asserted from the
+        # next exportable row
+        (5, "def contact_device_info", "devices.py"),
+        (5, "def new_id", "unique_ids.py"),
+        (5, "ATTR_DEVICE_TYPE_SUB", "const.py"),
+        (5, "def meter_model", "devices.py"),
+        (7, "def sub_control", "unique_ids.py"),
+        (12, "secured_command(command, code)", "commands.py"),
+        (12, "CONF_ALARM_CODE_FORMAT", "const.py"),
+        (18, "def mood", "unique_ids.py"),
+        (20, "def _unplanned_reason", "platform_setup.py"),
+        (20, "NOT_WANTED", "platform_setup.py"),
+        (20, "CONF_EXCLUDED", "const.py"),
+        (24, "async def async_migrate_entry", "__init__.py"),
+        (24, "subscribe_structure_changed", "entity.py"),
+        (25, "def claim_unique_id", "devices.py"),
+        (26, "def unmatched_controls", "registry.py"),
+        (26, "on_unverified(entity, command, result)", "commands.py"),
+    ],
+)
+def test_real_later_rows_bring_back_their_machinery(pr: int, member: str, file: str) -> None:
+    """Each cut returns with exactly the row that owns it."""
+    source = exporter.build_export(REPO_ROOT, pr, with_closure=True).component[file].decode()
+    assert member in source
+
+
+def test_real_guard_and_migration_strings_ride_their_rows() -> None:
+    """The clash repair arrives at 25 and the migration reason at 24 — not before."""
+    export24 = exporter.build_export(REPO_ROOT, 24, with_closure=True)
+    strings24 = json.dumps(_strings(export24))
+    assert "duplicate_uuid_across_miniservers" not in strings24
+    assert "unknown_entry_version" in strings24
+    strings25 = json.dumps(_strings(exporter.build_export(REPO_ROOT, 25, with_closure=True)))
+    assert "duplicate_uuid_across_miniservers" in strings25

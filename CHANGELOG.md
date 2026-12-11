@@ -210,6 +210,28 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   integration: every floor runs its full value there. PR 1 export: 3671
   component lines before, 3443 after.
 
+- Core pull request 1 keeps the later rows' machinery out of its files (WP
+  P.23b, core review M2 #5-12): the planner's why-not-built reasons
+  (`_unplanned_reason`, the `NOT_WANTED`/`NOT_ADVERTISED` members and the
+  stale `async_remove_unplanned` sweep) schedule on row 20 behind
+  `_plan`'s read-only floor, the duplicate-uuid guard (`claim_unique_id`,
+  `duplicate_issue_id`) on the repairs row (25), every unique-id builder but
+  `primary` with its first caller (binary_sensor 4, sensor 5, light 7, scene
+  18), the registry sweeps on 6/20/26, the device model behind a `_model_of`
+  floor the sensor row (5) overrides, the visualisation-password path
+  (`secured_code`, `wrong_code_key`, `SECURED_CONTROL`) on the alarm row (12)
+  behind a plain-send floor, the unverified-write signal on the coordinator
+  row (26) and the structure subscription on the dynamic row (24); the
+  option keys and their bounds each ride the row that reads them.
+  `async_migrate_entry` moves to row 24 and its two tests with it
+  (`tests_core/loxone_miniserver/test_entry_migration.py`); the dead
+  `ALREADY_CONFIGURED` constant is gone (the flows use the literal). PR 1's
+  export runs its 46 tests green in a core checkout and drops from 3443 to
+  2752 component lines. No behaviour change for the custom integration:
+  every floor there runs its marked override.
+  Non-vacuity: stripping the entity subscription marker, or the map row
+  `claim_unique_id: 25`, each fails a named export test.
+
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
   probe result, the auth ledger, one `Structure` type and the raw-command gate
   come from the library's package root, and the ~90 lines of command-path rules

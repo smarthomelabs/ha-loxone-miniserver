@@ -73,10 +73,10 @@ class Unplanned(StrEnum):
     #: The spec never builds it through this row (``ControlSchema.exclude``, a controller's master).
     EXCLUDED = "excluded"
     #: The entry's options switched it off (``ControlSchema.wanted``).
-    NOT_WANTED = "not_wanted"
+    NOT_WANTED = "not_wanted"  # feature: option_disabled_keys
     #: The control's own named capability detail answers ``false`` (the ventilation ``has*``
     #: details, ``LC-I.F9-5``) — the second reason the sweep acts, gated on the takeover review.
-    NOT_ADVERTISED = "not_advertised"
+    NOT_ADVERTISED = "not_advertised"  # feature: async_remove_unplanned
     #: A writing row on a control the structure marks read-only.
     READ_ONLY = "read_only"
     #: The duplicate-uuid hook refused the id (C.4).
@@ -192,15 +192,21 @@ def _plan(  # noqa: PLR0913 - the planner's inputs, keyword-only beyond the firs
     for control in structure.all_controls.values():
         parent = parent_of(control, structure)
         applying = [row for row in rows if row.matches(control, parent)]
-        if is_unmatched(control, applying):
+        if is_unmatched(control, applying):  # feature: unmatched_controls
             unmatched.append(control)
         for row in applying:
             item = PlannedEntity(control, row, device_control(control, structure))
-            reason = _unplanned_reason(item, parent, options, hass, entry_id)
-            if reason is None:
-                planned.append(item)
-            else:
+            # PR 1's floor (WP-P.23b M2 #5): a writing row on a read-only control
+            # builds nothing — the same predicate `_unplanned_reason` names READ_ONLY
+            # for; its other reasons arrive with the options and guards that can
+            # produce them (row 20+).
+            build = not (item.schema.description.writes and not is_writable(item.control, UNLOCKED))
+            reason = _unplanned_reason(item, parent, options, hass, entry_id)  # feature: _unplanned_reason
+            build = reason is None  # feature: _unplanned_reason
+            if reason is not None:  # feature: _unplanned_reason
                 unplanned.append(PlannedEntity(item.control, row, item.device_control, reason))
+            if build:
+                planned.append(item)
     return EntryPlan(tuple(planned), tuple(unplanned), tuple(unmatched))
 
 
@@ -227,7 +233,8 @@ def _unplanned_reason(  # noqa: PLR0911 - one return per Unplanned reason, the e
         return Unplanned.NOT_ADVERTISED
     if item.schema.description.writes and not is_writable(item.control, UNLOCKED):
         return Unplanned.READ_ONLY
-    refused = (
+    refused = False
+    refused = (  # feature: claim_unique_id
         hass is not None
         and entry_id is not None
         and not claim_unique_id(hass, item.schema.platform, item.unique_id, entry_id)

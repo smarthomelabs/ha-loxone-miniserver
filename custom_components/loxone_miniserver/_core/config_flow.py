@@ -125,10 +125,6 @@ NO_SERIAL: Final = "no_serial"
 #: (``core:homeassistant/helpers/discovery_flow.py:38-82``).
 _SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER, SOURCE_INTEGRATION_DISCOVERY)
 
-#: Abort of a replace pass that found its serial claimed by a *different*
-#: configured entry (the conflict the first pass could not have seen).
-ALREADY_CONFIGURED: Final = "already_configured"
-
 #: Authentication refusals, the specific classes before their parent.
 _AUTH_ERROR_KEYS: Final[tuple[tuple[type[LoxoneError], str], ...]] = (
     (LoxoneInvalidCredentialsError, "invalid_auth"),

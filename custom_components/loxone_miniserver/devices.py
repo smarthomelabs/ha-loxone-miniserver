@@ -108,6 +108,16 @@ def meter_model(control: Control) -> str:
     return f"{text[:1].upper()}{text[1:]} {METER_MODEL_SUFFIX}"
 
 
+#: The model a control device card shows: the meter-aware one from row 5, the
+#: plain control type in core PR 1 (WP-P.23b M2#7).
+def _model_of(control: Control) -> str:
+    """Return the control type: PR 1's device model; a later row replaces this with the meter-aware one."""
+    return control.type
+
+
+_model_of = meter_model  # feature: meter_model
+
+
 def miniserver_url(data: Mapping[str, Any]) -> URL:
     """Return the Miniserver's own base address from an entry's ``data``.
 
@@ -206,7 +216,7 @@ def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
         identifiers={(DOMAIN, control.uuid_action)},
         name=control.name,
         manufacturer=MANUFACTURER,
-        model=meter_model(control),
+        model=_model_of(control),
         via_device_id=runtime.hub_device_id,
         suggested_area=area,
     )

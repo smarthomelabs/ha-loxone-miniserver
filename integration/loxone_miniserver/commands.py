@@ -152,7 +152,7 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
 ) -> HomeAssistantError:
     """Map one library error to its translated Home Assistant error, most specific class first.
 
-    ``wrong_code_key`` is the translation a refused visualisation password
+    The keyword argument is the translation a refused visualisation password
     carries; every caller keeps B.5's ``secured_code_wrong`` unless it names
     the code in its own error text (the alarm panel: ``invalid_code``).
     """
@@ -162,16 +162,16 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
         return _error("control_read_only", validation=True)
     if isinstance(err, LoxoneArgumentError):
         return _error("command_argument_invalid", validation=True)
-    if isinstance(err, LoxoneSecuredCodeError):
-        return _error(wrong_code_key)
+    if isinstance(err, LoxoneSecuredCodeError):  # feature: wrong_code_key
+        return _error(wrong_code_key)  # feature: wrong_code_key
     if isinstance(err, LoxoneCommandError):
         return _error("command_failed")
     if isinstance(err, LoxoneTimeoutError):
         return _error("command_timeout")
     if isinstance(err, LoxoneConnectionError):
         return _error("not_connected")
-    if isinstance(err, LoxoneUnsupportedError) and err.reason == SECURED_CONTROL:
-        return _error("secured_code_required", validation=True)
+    if isinstance(err, LoxoneUnsupportedError) and err.reason == SECURED_CONTROL:  # feature: SECURED_CONTROL
+        return _error("secured_code_required", validation=True)  # feature: SECURED_CONTROL
     return _error("command_failed")
 
 
@@ -188,12 +188,8 @@ async def async_send(
     Args:
         entity: The entity the write is for; its decoded lock is checked first.
         command: The command, built by the library's typed builders.
-        secured_code: The visualisation password of an ``isSecured`` control;
-            never logged.
         verify: Keep the command's read-back (``VerifySpec``); ``False`` sends
             it without one, and the result is honestly ``verified=None``.
-        wrong_code_key: The translation key a refused ``secured_code`` raises
-            with; only a platform whose error text names the code changes it.
 
     Raises:
         ServiceValidationError: locked or read-only control, argument refused,
@@ -207,14 +203,21 @@ async def async_send(
         command = dataclasses.replace(command, verify=None)
     session = entity.runtime.session
     try:
-        if secured_code is not None:
-            result = await session.secured_command(command, secured_code)
-        else:
+        # PR 1's floor (WP-P.23b M2 #10): no visualisation password exists yet,
+        # so every command goes over the plain path; the secured branch arrives
+        # with the alarm panel that supplies a code (row 12).
+        code: str | None = None
+        code = secured_code  # feature: secured_code
+        if code is None:
             result = await session.command(command)
+        if code is not None:  # feature: secured_code
+            result = await session.secured_command(command, code)
     except LoxoneError as err:
-        raise translate_error(entity, err, wrong_code_key=wrong_code_key) from err
-    if result.verified is False:
-        on_unverified(entity, command, result)
+        err_out = translate_error(entity, err)
+        err_out = translate_error(entity, err, wrong_code_key=wrong_code_key)  # feature: wrong_code_key
+        raise err_out from err
+    if result.verified is False:  # feature: on_unverified
+        on_unverified(entity, command, result)  # feature: on_unverified
     return result
 
 

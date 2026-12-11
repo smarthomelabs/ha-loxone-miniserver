@@ -146,7 +146,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         )
         events.runtime = runtime
         entry.runtime_data = runtime
-        async_remove_unplanned(hass, entry, runtime.plan)
+        async_remove_unplanned(hass, entry, runtime.plan)  # feature: async_remove_unplanned
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
         await hass.config_entries.async_forward_entry_setups(entry, entry_helpers.PLATFORMS)
         forwarded = True
