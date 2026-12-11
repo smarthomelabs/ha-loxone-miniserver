@@ -234,7 +234,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
         drop_auth_failure_ledger(hass, entry.entry_id)
 
 
-async def async_remove_config_entry_device(  # feature: features
+async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry
 ) -> bool:
     """Let the user delete a device that is no longer in the structure (WP-B.25, ``foundation.md`` §1.3).

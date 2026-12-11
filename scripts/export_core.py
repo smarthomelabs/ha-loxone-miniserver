@@ -700,6 +700,42 @@ def _import_line(node: ast.Import | ast.ImportFrom, aliases: list[ast.alias], in
     return [*body, f"{indent}){tail}\n"]
 
 
+def _prune_exports(text: str, gone: set[str]) -> tuple[str, list[str]]:
+    """Drop the ``__all__`` entries naming a cut member; a now-empty ``__all__`` goes whole.
+
+    A module that schedules members for later rows lists them in ``__all__``;
+    leaving the names behind would export a module that does not define them.
+    Only a plain ``__all__ = [...]`` of string constants is touched — anything
+    computed stays as the author wrote it.
+    """
+    tree = ast.parse(text)
+    lines = text.splitlines(keepends=True)
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and _string_targets(node) == ["__all__"]):
+            continue
+        if not isinstance(node.value, ast.List):
+            return text, []
+        names = [
+            element.value
+            for element in node.value.elts
+            if isinstance(element, ast.Constant) and isinstance(element.value, str)
+        ]
+        if len(names) != len(node.value.elts):
+            return text, []  # a computed entry: leave the author's __all__ alone
+        dropped = [name for name in names if name in gone]
+        if not dropped:
+            return text, []
+        first, last = _span(node)
+        kept = [name for name in names if name not in gone]
+        if kept:
+            body = "\n".join(f'    "{name}",' for name in kept)
+            replacement = f"__all__ = [\n{body}\n]\n"
+        else:
+            replacement = ""
+        return "".join([*lines[: first - 1], replacement, *lines[last:]]), [f"__all__ {name}" for name in dropped]
+    return text, []
+
+
 def _prune_imports(text: str) -> tuple[str, list[str]]:  # noqa: C901 - one branch per import shape
     """Drop the import names a cut left unused, and a ``TYPE_CHECKING`` block that lost them all."""
     tree = ast.parse(text)
@@ -795,7 +831,7 @@ def _empty_suite(node: ast.stmt, parents: dict[int, ast.AST], removed: set[int])
     return None
 
 
-def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
+def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     name: str, source: str, *, export_map: ExportMap, pr: int, exported: set[str], modules: set[str]
 ) -> Cut:
     """Apply one PR's cuts to ``name``: members of later rows, lines marked for something not exported, unused imports.
@@ -814,6 +850,7 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
     members = export_map.members_from.get(f"{name}.py", {})
     removed: set[int] = set()
     labels: list[str] = []
+    gone: set[str] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.stmt):
             continue
@@ -834,6 +871,7 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
                     )
                 removed.update(range(first, last + 1))
                 labels.append(member)
+                gone.add(member)
     for number, line in enumerate(lines, 1):
         if not (marker := _MARKER.search(line)) or "# feature:" not in line:
             continue
@@ -847,6 +885,8 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
                 [f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no statement"]
             )
         first, last = _span(statement)
+        if all(line in removed for line in range(first, last + 1)):
+            continue  # a scheduled member already carried this line out
         if (block := _empty_suite(statement, parents, removed)) is not None:
             raise ExportError(
                 [
@@ -856,6 +896,7 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
             )
         removed.update(range(first, last + 1))
         labels.append(f"{_defines(statement) or 'statement'} (feature: {marker['owner']})")
+        gone.update(filter(None, (_defines(statement),)))
     if removed:
         for start in sorted(removed):
             first = start
@@ -870,7 +911,9 @@ def cut_module(  # noqa: C901, PLR0912 - one branch per cut rule
                 boundaries.add(len(out))
                 continue
             out.append(line)
-        text, dropped = _prune_imports("".join(_settle(out, boundaries)))
+        text, dropped = _prune_exports("".join(_settle(out, boundaries)), gone)
+        labels += dropped
+        text, dropped = _prune_imports(text)
         labels += dropped
     else:
         text = source

@@ -50,6 +50,19 @@ def test_real_pr1_exports_strictly() -> None:
     # Review P.23 B1: the seam modules leave PR 1; nothing core imports them.
     assert "features.py" not in modules
     assert "extension.py" not in modules
+    # Review P.23 B1: the hooks nothing in PR 1 registers behind leave too —
+    # the domain hook with its schema, the device hook, the options/subentry
+    # classmethods — and their `__all__` names with them.
+    init = export.component["__init__.py"].decode()
+    flow = export.component["config_flow.py"].decode()
+    for gone in ("CONFIG_SCHEMA", "async_setup(", "async_remove_config_entry_device"):
+        assert gone not in init, gone
+    for gone in (
+        "async_get_options_flow",
+        "async_supports_options_flow",
+        "async_get_supported_subentry_types",
+    ):
+        assert gone not in flow, gone
 
 
 def test_real_pr1_fails_when_a_seam_module_is_scheduled_later(tmp_path: Path) -> None:

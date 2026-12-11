@@ -66,6 +66,16 @@ registrations:
 # PR 1's runtime and flow do not carry the fields, steps, comments and parameter
 # of later pull requests).
 members_from:
+  __init__.py:
+    # The domain hook and its schema exist to register the actions, and the
+    # device-removal hook to ask the features (review P.23 B1): PR 1 registers
+    # no action and ships no feature, so both leave with the cut. The schema
+    # comes back with services.py, the first row that registers an action in
+    # async_setup (row 8); the device hook with stale.py, the row whose Feature
+    # answers it (row 24).
+    CONFIG_SCHEMA: 8
+    async_setup: 8
+    async_remove_config_entry_device: 24
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
     # use, the host update whose only caller is the DHCP step, the parameter
@@ -82,6 +92,12 @@ members_from:
     # The token-stripping helper the reauth and reconfigure steps call; PR 1
     # cuts both of them, so nothing is left to call it (WP P.22e).
     _without_token: 3
+    # The options and subentry hooks ask features.py, which brings their
+    # modules only from row 20 (options_flow.py) and row 27 (subentry_flow.py)
+    # on (review P.23 B1); PR 1's flow is the user flow alone.
+    async_get_options_flow: 20
+    async_supports_options_flow: 20
+    async_get_supported_subentry_types: 27
   entity.py:
     # The frozen legacy labels and the static-attribute path behind them
     # (review P.23 B2): PR 1's entity carries the lock attributes only; the

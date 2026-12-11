@@ -167,7 +167,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         """Start with nothing discovered."""
         self._discovered_host = ""
 
-    @staticmethod  # feature: features
+    @staticmethod
     @callback
     @override
     def async_get_options_flow(config_entry: LoxoneConfigEntry) -> OptionsFlow:
@@ -177,14 +177,14 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             raise data_entry_flow.UnknownHandler
         return factory()
 
-    @classmethod  # feature: features
+    @classmethod
     @callback
     @override
     def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
         """Offer options only while a feature brings the options flow (Home Assistant asks this first)."""
         return features.options_flow() is not None
 
-    @classmethod  # feature: features
+    @classmethod
     @callback
     @override
     def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
