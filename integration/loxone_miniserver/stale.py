@@ -30,8 +30,6 @@ sweep, so skipping a held entry cannot delay any genuine cleanup. Core holds
 nothing.
 """
 
-from __future__ import annotations
-
 import logging
 import re
 from collections.abc import Mapping

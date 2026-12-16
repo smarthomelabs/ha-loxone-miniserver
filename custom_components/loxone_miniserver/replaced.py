@@ -42,8 +42,6 @@ flow removes the card when the fix flow finishes
 (``services-and-events.md`` §4).
 """
 
-from __future__ import annotations
-
 import logging
 from typing import TYPE_CHECKING, Any, cast
 

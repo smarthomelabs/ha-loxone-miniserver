@@ -21,8 +21,6 @@ Dropped keys (``storage-layout.md`` §1 "Dropped keys"): ``generate_groups`` and
 form key (``climate.md`` §1.4, owner decision O6).
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Any, Final
 
 import probatio

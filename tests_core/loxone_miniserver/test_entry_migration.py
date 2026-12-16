@@ -7,8 +7,6 @@ these tests call the hook itself, so it ships with the row that documents
 it (export-map row 24, WP-P.23b M2#14).
 """
 
-from __future__ import annotations
-
 import homeassistant.components.loxone_miniserver as integration
 import pytest
 from aioloxone.testing import FakeClient

@@ -1,7 +1,5 @@
 """Provide Miniserver fakes and fixtures for integration tests."""
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import importlib
@@ -90,6 +88,7 @@ class FakeDevice:
     """Provide scripted identity and login responses for a synthetic Miniserver."""
 
     def __init__(self) -> None:
+        """Initialize a synthetic Miniserver with no injected faults."""
         self.client = FakeClient(serial=MINISERVER_SERIAL)
         self.serial = MINISERVER_SERIAL
         self.version = FAKE_FIRMWARE_VERSION
@@ -200,6 +199,7 @@ class SessionSeam:
     """Supply queued fake clients and record each session construction."""
 
     def __init__(self) -> None:
+        """Initialize empty queues for pending and constructed clients."""
         self.queued: list[FakeClient] = []
         self.built: list[FakeClient] = []
 

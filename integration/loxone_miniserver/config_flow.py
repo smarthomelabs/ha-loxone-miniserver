@@ -1,7 +1,5 @@
 """Configure and authenticate a Loxone Miniserver."""
 
-from __future__ import annotations
-
 import asyncio
 import logging
 from dataclasses import dataclass, field

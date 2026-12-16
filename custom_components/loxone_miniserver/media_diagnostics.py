@@ -34,8 +34,6 @@ rows need are B.11's, defined further down that same file — a module-level
 ``energy.py`` documents).
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Final, cast
 
 from aioloxone.controls.media import AudioZoneV2

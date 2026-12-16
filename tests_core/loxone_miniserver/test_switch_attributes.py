@@ -7,8 +7,6 @@ nor the TimedSwitch countdown pair. It rides the diagnostics row (21), the
 row that brings both back.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform

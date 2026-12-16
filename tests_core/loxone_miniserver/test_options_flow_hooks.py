@@ -14,8 +14,6 @@ against its own row's export, and the exporter takes files, not a shared
 helper module.
 """
 
-from __future__ import annotations
-
 import importlib
 from contextlib import AbstractContextManager
 from dataclasses import dataclass

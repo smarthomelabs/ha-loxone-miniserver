@@ -1,7 +1,5 @@
 """Test switch discovery, reported state, availability, subscriptions, and commands."""
 
-from __future__ import annotations
-
 import itertools
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, Final

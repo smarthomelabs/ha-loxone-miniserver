@@ -21,8 +21,6 @@ The wording rules of §1.2 — counter versus level, humidity and battery percen
 CO₂ ppm — are [I] and live behind :func:`keyword_class` (``LC-R.5a-10``).
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from enum import StrEnum

@@ -1,7 +1,5 @@
 """Expose Loxone Switch and TimedSwitch controls as switches."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, cast
 

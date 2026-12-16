@@ -39,8 +39,6 @@ constant (10.2 [D — library ``auth.md`` §4.9 / SR-2.3]), so the integration
 keeps no floor of its own and raises this repair from that signal.
 """
 
-from __future__ import annotations
-
 import re
 from typing import TYPE_CHECKING, Final
 

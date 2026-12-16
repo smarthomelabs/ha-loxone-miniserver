@@ -66,8 +66,6 @@ Every protocol detail stays with the library: the command word
 (``foundation.md`` §4). This module hands those builders raw values.
 """
 
-from __future__ import annotations
-
 import logging
 import math
 from dataclasses import dataclass

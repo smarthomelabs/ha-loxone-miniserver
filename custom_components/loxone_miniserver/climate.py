@@ -31,8 +31,6 @@ No state is ever set from a command (§6): mode, preset and targets stay what th
 Miniserver last reported.
 """
 
-from __future__ import annotations
-
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final

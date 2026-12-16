@@ -129,8 +129,6 @@ pair is not reproduced. ``PARALLEL_UPDATES`` is 0
 — read-only platform (``foundation.md`` §3, owner decision O2).
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Final
 
 from aioloxone import SessionEvent, WeatherEvent

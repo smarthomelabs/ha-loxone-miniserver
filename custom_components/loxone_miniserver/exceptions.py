@@ -1,7 +1,5 @@
 """Define translated setup and migration errors."""
 
-from __future__ import annotations
-
 from typing import Literal
 
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady

@@ -40,8 +40,6 @@ so they load in Home Assistant's import executor like the platform modules do
 (``registry.py``), never in the event loop.
 """
 
-from __future__ import annotations
-
 import importlib
 import sys
 from dataclasses import dataclass

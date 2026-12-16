@@ -32,8 +32,6 @@ is, its build path calls :func:`is_excluded` (WP-B.26 card, Inputs: "add one cal
 ``selective.is_excluded(entry, control)`` where B.25 builds entities").
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal

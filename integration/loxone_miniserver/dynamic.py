@@ -38,8 +38,6 @@ and never re-registered as a main device — converting a child back needs
 remove plus recreate and is unsupported here.
 """
 
-from __future__ import annotations
-
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final

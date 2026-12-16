@@ -1,7 +1,5 @@
 """Compare Miniserver serials across different spellings."""
 
-from __future__ import annotations
-
 
 def normalise_serial(value: str) -> str:
     """Return *value* in the comparison form: lowercase, colons removed."""

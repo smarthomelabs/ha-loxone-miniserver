@@ -14,8 +14,6 @@ transform — and both the create path and the reconfigure path walk them, so a
 reconfigure shows the same form with the stored link filled in.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Any, Final
 
 import probatio

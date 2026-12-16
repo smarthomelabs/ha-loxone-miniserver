@@ -1,7 +1,5 @@
 """Share Miniserver entity state and subscription handling across platforms."""
 
-from __future__ import annotations
-
 import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -248,12 +246,18 @@ class LoxoneEntity(Entity):
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return the entity's state attributes."""
-        attributes = dict(self.entity_description.attrs_fn(self.control, self._values))
-        lock = self._lock_state  # feature: LOCK_ATTRIBUTES
-        attributes |= {ATTR_LOCKED: lock.is_locked}  # feature: LOCK_ATTRIBUTES
-        if lock.is_locked:  # feature: LOCK_ATTRIBUTES
+        return {
+            **self.entity_description.attrs_fn(self.control, self._values),
+            **self._shared_state_attributes(),  # feature: _shared_state_attributes
+        }
+
+    def _shared_state_attributes(self) -> dict[str, Any]:
+        """Return the attributes shared across platforms."""
+        lock = self._lock_state
+        attributes: dict[str, Any] = {ATTR_LOCKED: lock.is_locked}
+        if lock.is_locked:
             attributes |= {ATTR_LOCKED_BY: lock.locked.value, ATTR_LOCK_REASON: lock.reason}
-        if self._legacy_static_attributes:  # feature: _legacy_state_attributes_wanted
+        if self._legacy_static_attributes:
             attributes |= static_attributes_of(self.control, self.entity_description, self._structure())
         return attributes
 

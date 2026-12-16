@@ -1,7 +1,5 @@
 """Test reauthentication after setup and session failures and verify credential updates."""
 
-from __future__ import annotations
-
 from typing import Any
 from unittest.mock import Mock, PropertyMock, patch
 

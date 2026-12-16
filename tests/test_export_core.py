@@ -194,6 +194,24 @@ def test_export_is_cumulative_and_exact(tmp_path: Path) -> None:
     assert one.closure_added == []
 
 
+def test_export_strips_local_noqa_codes(tmp_path: Path) -> None:
+    """Keep core suppressions and literal text in both kinds of exported Python file."""
+    root = make_repo(tmp_path)
+    component = root / "integration" / DOMAIN / "__init__.py"
+    local_noqa = "# noqa: ARG001, ARG002, ASYNC110, FBT001, PLR0911, PLR0913, S101, S105"
+    source = component.read_text(encoding="utf-8") + f'\nVALUE = 1  {local_noqa}\nTEXT = "# noqa: S105"\n'
+    component.write_text(source, encoding="utf-8")
+    test = root / "tests_core" / DOMAIN / "test_init.py"
+    test.write_text('"""Test module."""\n\nVALUE = 1  # noqa: S105, RUF012 - Core reason.\n', encoding="utf-8")
+
+    export = exporter.build_export(root, 1)
+
+    assert b"\nVALUE = 1\n" in export.component["__init__.py"]
+    assert b'TEXT = "# noqa: S105"' in export.component["__init__.py"]
+    assert b"VALUE = 1  # noqa: RUF012 - Core reason." in export.tests["test_init.py"]
+    assert component.read_text(encoding="utf-8") == source
+
+
 def test_import_of_a_later_row_fails_and_closure_adds_it(tmp_path: Path) -> None:
     """A row file importing a later row's module fails; --with-closure adds it and says so."""
     switch = (
@@ -931,12 +949,8 @@ def test_const_keeps_one_line_per_exported_module() -> None:
         ],
     }
     assert "const.py" not in last.cuts
-    # nothing is cut from the last row; core's formatter only wraps the one line that does not fit in 88 columns
     source = (REPO_ROOT / "integration" / DOMAIN / "const.py").read_text(encoding="utf-8")
-    assert last.component["const.py"].decode() == source.replace(
-        'CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = "generate_lightcontroller_subcontrols"',
-        'CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = (\n    "generate_lightcontroller_subcontrols"\n)',
-    )
+    assert ast.dump(ast.parse(last.component["const.py"])) == ast.dump(ast.parse(source))
 
 
 @pytest.mark.parametrize(
@@ -1822,7 +1836,8 @@ def test_real_pr1_entity_ships_no_lock_attributes() -> None:
     assert "SHARED_ATTRIBUTES" not in entity
     assert "_unrecorded_attributes" not in entity
     assert "LOCK_ATTRIBUTES" not in entity
-    assert "attributes = dict(self.entity_description.attrs_fn(" in entity
+    assert "**self.entity_description.attrs_fn(" in entity
+    assert "_shared_state_attributes" not in entity
     assert "ATTR_LOCKED" not in entity
     for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
         assert gone not in const, gone
@@ -1854,7 +1869,8 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
     entity = export.component["entity.py"].decode()
     switch = export.component["switch.py"].decode()
     assert "SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES" in entity
-    assert "attributes |= {ATTR_LOCKED: lock.is_locked}" in entity
+    assert "**self._shared_state_attributes()" in entity
+    assert "ATTR_LOCKED: lock.is_locked" in entity
     assert "_COUNTDOWN: frozenset[str] = frozenset(" in switch
     assert "attrs_fn=timed_switch_attributes," in switch
     # the core formatter may parenthesise the long union assignment

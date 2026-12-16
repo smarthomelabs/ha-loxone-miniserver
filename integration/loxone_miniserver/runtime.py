@@ -1,7 +1,5 @@
 """Store runtime data and connection state for Miniserver entries."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 

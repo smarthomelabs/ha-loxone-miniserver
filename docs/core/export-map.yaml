@@ -165,6 +165,7 @@ members_from:
     # diagnostics row brings the locks back.
     LOCK_ATTRIBUTES: 21
     SHARED_ATTRIBUTES: 21
+    _shared_state_attributes: 21
     # the description field, however, is written by energy.py (row 6) and
     # light.py (row 7): the field's first writer schedules it, or those rows'
     # exports raise TypeError building their schemas. device_type_of and the

@@ -39,8 +39,6 @@ no acknowledge: ``quit`` is the *Acknowledge* **button** of ``WP-B.15``
 commands).
 """
 
-from __future__ import annotations
-
 import logging
 import math
 from dataclasses import dataclass

@@ -162,4 +162,49 @@ test 30 consecutive times.
 
 STEP 2 READY: export: reject internal references in core PR 1
 
-WP P.23c STATUS: BLOCKED | head 8836414 | Awaiting the integrator's step 2 commit.
+The integrator committed step 2 as `e9e20ca` and reported green hooks.
+
+## Step 3 — Core Ruff
+
+Removed the future annotations import from 52 component source files and
+10 core-layout test files. Python 3.14 defers annotations by default.
+The regenerated custom integration imported all 52 component modules and
+resolved annotation and field metadata for 38 dataclasses. All 76 tests
+passed against the isolated PR 1 export.
+
+Core Ruff 0.17.6 at the dry-run checkout revision `a8bcc64987` reported
+35 findings before this step. It now reports `All checks passed!` and
+`20 files already formatted` for the PR 1 export.
+
+- Added the two missing fixture constructor docstrings in source (D107).
+  Core Ruff already reported zero F401 and D102 findings in this export.
+- Fixed RET504 by building entity attributes directly. The shared lock and
+  optional static attributes still enter at row 21. Exporter tests check
+  the property on both sides of that row.
+- Strip only the local suppression codes `ARG001`, `ARG002`, `ASYNC110`,
+  `FBT001`, `PLR0911`, `PLR0913`, `S101`, and `S105` from exported
+  Python comments. A mixed directive keeps its core codes. The current
+  core run also confirmed `ARG002` is disabled.
+
+Non-vacuity proof from `prove_nonvacuous.sh`.
+`test_export_strips_local_noqa_codes` reported `1 failed, 5 warnings` with
+stripping disabled and `1 passed, 5 warnings` after it was restored.
+
+The last-row constants test compares syntax trees so it still checks the
+exported statements after formatting and suppression filtering.
+
+| Frozen check | Result |
+|---|---|
+| `pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py` | 165 passed |
+| `pytest -q -p no:cacheprovider tests_core` | 85 passed and the known connection recovery test failed. The rerun reported 86 passed and four passing snapshots. |
+| Core-boundary and quality-scale tests | 49 passed, one skipped, and one fake-server setup error under the sandbox loopback restriction |
+| `mypy` | No issues in 236 files |
+| Ruff check and format | Passed. 306 files already formatted. |
+| Custom build, complete strings, and supported controls checks | Generated files are current |
+
+The subprocess PR 1 smoke test again failed under the sandbox's loopback
+restriction.
+
+STEP 3 READY: core: align PR 1 with Home Assistant Ruff
+
+WP P.23c STATUS: BLOCKED | head e9e20ca | Awaiting the integrator's step 3 commit.

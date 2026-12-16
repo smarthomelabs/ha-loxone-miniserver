@@ -23,8 +23,6 @@ them a flow Home Assistant could run. The text of each issue says what to do
 (``strings/<lang>/issues.json``).
 """
 
-from __future__ import annotations
-
 import logging
 from typing import TYPE_CHECKING, Final
 

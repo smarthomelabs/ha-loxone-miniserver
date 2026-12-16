@@ -43,8 +43,6 @@ honoured: an excluded control gets no unsupported sensor either, and the stale s
 in :func:`async_setup_unsupported` removes what an earlier load built.
 """
 
-from __future__ import annotations
-
 import json
 import logging
 import re

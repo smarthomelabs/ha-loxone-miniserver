@@ -27,8 +27,6 @@ protocol: every scale, sentinel and command word is the library's
 (``aioloxone.controls.climate``).
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 

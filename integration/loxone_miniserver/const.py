@@ -1,7 +1,5 @@
 """Define constants for the Loxone Miniserver integration."""
 
-from __future__ import annotations
-
 from typing import Final
 
 from homeassistant import const as ha_const

@@ -21,8 +21,6 @@ option shown is what the Miniserver reported, never what was just asked for
 ``foundation.md`` §3.
 """
 
-from __future__ import annotations
-
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast

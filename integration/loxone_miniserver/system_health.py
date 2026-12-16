@@ -14,8 +14,6 @@ The Home Assistant 2026.11 platform shape: ``async_register(hass, register)``
 [D — ``homeassistant/components/system_health/__init__.py``]).
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntryState

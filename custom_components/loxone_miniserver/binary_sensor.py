@@ -24,8 +24,6 @@ contacts, §5 the extra attributes. Nothing here decides on its own:
 Aggregates ``health`` (B.29) under the one name ``SCHEMAS``.
 """
 
-from __future__ import annotations
-
 import dataclasses
 import functools
 import logging

@@ -1,7 +1,5 @@
 """Test config entry setup, retries, device registration, unload, removal, and migration."""
 
-from __future__ import annotations
-
 import asyncio
 import json
 import logging

@@ -1,7 +1,5 @@
 """Test Miniserver setup, identity checks, connection settings, and error recovery."""
 
-from __future__ import annotations
-
 import importlib
 import logging
 from collections.abc import Callable

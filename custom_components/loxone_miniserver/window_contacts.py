@@ -14,8 +14,6 @@ binary sensors use :func:`monitored_contacts` and
 contact set and the same one-device-per-contact model (``foundation.md`` §1.2).
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 

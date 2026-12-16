@@ -1,7 +1,5 @@
 """Build entity unique IDs from Loxone identifiers."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType

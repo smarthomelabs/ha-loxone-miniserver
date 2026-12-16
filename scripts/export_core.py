@@ -56,12 +56,14 @@ from __future__ import annotations
 import argparse
 import ast
 import importlib.util
+import io
 import json
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import tokenize
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -636,6 +638,12 @@ CORE_RUFF_CONFIG: dict[str, Any] = {
 }
 #: The two ruff runs that produce that style: the import sections, then the formatter.
 _CORE_RUFF_RUNS = (("check", "--select", "I", "--fix"), ("format",))
+# Core Ruff leaves these repository lint rules disabled.
+_LOCAL_NOQA_CODES = frozenset({"ARG001", "ARG002", "ASYNC110", "FBT001", "PLR0911", "PLR0913", "S101", "S105"})
+_NOQA = re.compile(
+    r"(?P<prefix>#\s*(?:(?:ruff|flake8):\s*)?noqa:\s*)(?P<codes>[A-Z]+\d+(?:[, \t]+[A-Z]+\d+)*)",
+    re.IGNORECASE,
+)
 _MAX_STAGES = 40
 
 
@@ -2097,6 +2105,33 @@ def _dump_json(data: dict[str, Any]) -> bytes:
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
 
 
+def _strip_local_noqa(source: bytes) -> bytes:
+    """Drop repository-only lint codes from Python comments."""
+    text = io.StringIO(source.decode("utf-8"))
+    lines = text.readlines()
+    text.seek(0)
+    for token in tokenize.generate_tokens(text.readline):
+        if token.type != tokenize.COMMENT or not (directive := _NOQA.match(token.string)):
+            continue
+        codes = re.split(r"[, \t]+", directive["codes"])
+        kept = [code for code in codes if code.upper() not in _LOCAL_NOQA_CODES]
+        if kept == codes:
+            continue
+
+        suffix = token.string[directive.end() :]
+        if kept:
+            comment = directive["prefix"] + ", ".join(kept) + suffix
+        else:
+            # Keep a separate trailing directive, such as a feature marker.
+            _, marker, detail = suffix.partition("#")
+            comment = marker + detail
+        row, start = token.start
+        line = lines[row - 1]
+        prefix = line[:start] if comment else line[:start].rstrip()
+        lines[row - 1] = prefix + comment + line[token.end[1] :]
+    return "".join(lines).encode()
+
+
 def _core_style(files: dict[str, bytes]) -> dict[str, bytes]:
     """Rewrite the export's Python to the style core's ruff enforces: its isort sections, then its formatter.
 
@@ -2108,7 +2143,7 @@ def _core_style(files: dict[str, bytes]) -> dict[str, bytes]:
     repository sorts it third-party. Both are ruff's job, on the written text, so
     nothing here has to re-implement the rules.
     """
-    pythons = {name: content for name, content in files.items() if name.endswith(".py")}
+    pythons = {name: _strip_local_noqa(content) for name, content in files.items() if name.endswith(".py")}
     if not pythons:
         return dict(files)
     if importlib.util.find_spec("ruff") is None:

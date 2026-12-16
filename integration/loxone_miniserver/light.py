@@ -29,8 +29,6 @@ position rescale and every command segment are the library's
 (``light.md`` §9): every property reads what the Miniserver reported.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, cast
 

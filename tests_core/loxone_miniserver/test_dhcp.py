@@ -7,8 +7,6 @@ the user form, so the test cannot live in ``test_config_flow.py`` where P.22a
 review blocker 1 found it red.
 """
 
-from __future__ import annotations
-
 from typing import Any
 from unittest.mock import patch
 

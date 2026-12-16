@@ -1,7 +1,5 @@
 """Plan and set up entities for a Miniserver config entry."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
