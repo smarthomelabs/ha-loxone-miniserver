@@ -251,4 +251,27 @@ observed flips were `[False, True, True, False]` in place of
 
 STEP 4 READY: core: address Home Assistant Pylint findings
 
-WP P.23c STATUS: BLOCKED | head fee7c6c | Awaiting the integrator's step 4 commit.
+The integrator committed step 4 as `07c67b4` and reported green hooks,
+2,489 passing tests, and a passing coverage gate.
+
+## Step 5 — Config form copy and hub MAC
+
+Shortened the English host and HTTPS descriptions for setup and
+reconfiguration to one sentence per field. The host text keeps the dynamic
+DNS guidance for HTTPS, and the HTTPS text names the supported models.
+Regenerated the core strings and shipped English translation from
+`strings/en/config.json` and updated the connection fields in the
+integration documentation.
+
+Added a comment at the hub connection explaining that the Miniserver serial
+is its MAC address and lets DHCP track address changes.
+
+The matching descriptions in PR 1 setup and PR 3 setup and reconfiguration
+each have one sentence and match the shipped English translation. All 35
+focused tests passed, including translation generation, config flow, hub
+device registration, and the strict PR 1 export. Frozen mypy, Ruff, custom
+build, complete strings, and supported controls checks passed.
+
+STEP 5 READY: core: shorten connection help and explain the hub MAC
+
+WP P.23c STATUS: BLOCKED | head 07c67b4 | Awaiting the integrator's step 5 commit.

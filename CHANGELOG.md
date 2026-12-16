@@ -10,6 +10,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Shorten the host and HTTPS field descriptions for setup and reconfiguration.
+
 - Simplify comments and docstrings shared by the custom integration and the
   first Home Assistant core export.
 
