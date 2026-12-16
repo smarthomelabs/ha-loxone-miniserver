@@ -20,6 +20,7 @@ from aioloxone import ConnectionState, TokenChanged, TokenData
 from aioloxone.testing import Fault, LlCode401, MiniserverHarness
 from aioloxone.transport import AuthFailureLedger, MiniserverClient
 from custom_components.loxone_miniserver import entry as entry_module
+from custom_components.loxone_miniserver.config_flow import LoxoneConfigFlow
 from custom_components.loxone_miniserver.const import (
     CONF_CLIENT_UUID,
     CONF_PASSWORD,
@@ -30,7 +31,6 @@ from custom_components.loxone_miniserver.const import (
     CONF_VERIFY_SSL,
     DOMAIN,
 )
-from custom_components.loxone_miniserver.exceptions import UnknownEntryVersionError
 from custom_components.loxone_miniserver.runtime import AUTH_FAILURES, signal_connection
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import Platform
@@ -496,19 +496,16 @@ async def test_newer_major_version_is_a_migration_error(
 
 
 async def test_migrate_refuses_an_unknown_version_with_a_translated_reason(hass: HomeAssistant) -> None:
-    """``async_migrate_entry`` raises the translated ``unknown_entry_version`` for a newer major version.
+    """Expose the translated migration error on the config entry."""
+    entry = MockConfigEntry(domain=DOMAIN, data={}, version=2, minor_version=0)
 
-    Home Assistant 2026.11 refuses such an entry before it calls the hook
-    (test above), so the hook is called directly here: the rule stays true for
-    any caller, and its text exists.
-    """
-    entry = MockConfigEntry(domain=DOMAIN, data={}, version=2, minor_version=1)
+    # Let Home Assistant accept the major version and call the migration hook.
+    with patch.object(LoxoneConfigFlow, "VERSION", entry.version):
+        await _set_up(hass, entry)
 
-    with pytest.raises(UnknownEntryVersionError) as raised:
-        await integration.async_migrate_entry(hass, entry)
-
-    assert raised.value.translation_key == "unknown_entry_version"
-    assert raised.value.translation_placeholders == {"version": "2"}
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR
+    assert entry.error_reason_translation_key == "unknown_entry_version"
+    assert entry.error_reason_translation_placeholders == {"version": "2"}
     translations = await async_get_translations(hass, "en", "exceptions", [DOMAIN])
     assert "{version}" in translations[f"component.{DOMAIN}.exceptions.unknown_entry_version.message"]
 

@@ -207,4 +207,48 @@ restriction.
 
 STEP 3 READY: core: align PR 1 with Home Assistant Ruff
 
-WP P.23c STATUS: BLOCKED | head e9e20ca | Awaiting the integrator's step 3 commit.
+The integrator committed step 3 as `fee7c6c` and reported green hooks,
+2,489 passing tests, and a passing coverage gate.
+
+## Step 4 — Core Pylint
+
+Core Pylint at `a8bcc64987` reported 15 findings against the current PR 1
+baseline. It exited successfully on the updated component and tests without
+diagnostics.
+
+| Finding | Resolution |
+|---|---|
+| W7464 | Use `runtime.LoxoneConfigEntry` in the serial lookup and in the option, subentry, DHCP, replacement, and link helpers that handle Loxone entries. The global entry-change callback accepts entries from any integration. |
+| W7429 | Pass the serial as the MAC connection. The device registry test continues to verify the normalized connection, and the DeviceInfo test checks the raw serial. |
+| E7402 | The session builder already takes variadic arguments. The baseline reported zero argument-type errors. |
+| W7440 | Assert the stored unique ID after successful TLS, plain HTTP, host trimming, and DHCP-related setup. |
+| W7441 | After the refused login, resubmit with valid credentials in the same flow and assert entry creation and identity. The test still checks that the initial refusal leaves no entry. |
+| R7404 | Inject device, area, and entity registries as fixtures. The switch helpers use entity IDs resolved through the fixture. |
+| R7407 | Remove the redundant DEBUG level settings. The connection tests still check the INFO records. |
+| W7421 | PR 1 already exercises newer-version rejection through setup. The later migration test and its custom-build counterpart now use setup for the defensive migration error too. |
+
+The defensive migration tests adjust the integration flow's supported
+version so Home Assistant reaches the hook. They assert the migration
+state, translation key, and interpolation values on the resulting entry.
+
+To check the four strengthened user-flow assertions, discarded the claimed
+serial just before entry creation in a scratch export. All four failed
+because the created entry's unique ID was empty. The clean isolated export
+passed them.
+
+| Check | Result |
+|---|---|
+| Core Pylint and Ruff on PR 1 | No diagnostics. All 20 Python files formatted. |
+| Core-layout tests and the custom migration test | 87 passed on rerun, with four snapshots. |
+| Isolated PR 1 tests | 76 passed on rerun. |
+| Isolated hub connection check | The device info carries the serial and the registry stores the normalized MAC. |
+| Exporter and PR 1 smoke tests | 165 passed. The subprocess smoke test failed on the sandbox loopback bind. |
+| Frozen mypy, Ruff, custom build, complete strings, and supported controls checks | Passed. |
+
+Both initial runtime runs hit the known connection recovery flake. The
+observed flips were `[False, True, True, False]` in place of
+`[False, True, False, True]`. The timing fix remains scheduled for step 6.
+
+STEP 4 READY: core: address Home Assistant Pylint findings
+
+WP P.23c STATUS: BLOCKED | head fee7c6c | Awaiting the integrator's step 4 commit.

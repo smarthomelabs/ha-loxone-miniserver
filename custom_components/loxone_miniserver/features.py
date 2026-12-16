@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 
     from aioloxone import StructureChanged, StructureStore
     from aioloxone.structure import Control
-    from homeassistant.config_entries import ConfigEntry, ConfigSubentryFlow, OptionsFlow
+    from homeassistant.config_entries import ConfigSubentryFlow, OptionsFlow
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import AnyDeviceEntry
 
@@ -96,7 +96,7 @@ class Feature:
     #: The entry's options flow.
     options_flow: Callable[[], OptionsFlow] | None = None
     #: The subentry types the entry offers right now.
-    subentry_types: Callable[[ConfigEntry], dict[str, type[ConfigSubentryFlow]]] | None = None
+    subentry_types: Callable[[LoxoneConfigEntry], dict[str, type[ConfigSubentryFlow]]] | None = None
 
 
 def load() -> None:
@@ -209,7 +209,7 @@ def options_flow() -> Callable[[], OptionsFlow] | None:
     return None
 
 
-def subentry_types(config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+def subentry_types(config_entry: LoxoneConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
     """Collect the subentry types every feature offers for ``config_entry`` now."""
     types: dict[str, type[ConfigSubentryFlow]] = {}
     for feature in features():

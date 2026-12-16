@@ -26,7 +26,6 @@ from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
     SOURCE_USER,
-    ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
@@ -140,14 +139,14 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     @classmethod
     @callback
     @override
-    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+    def async_supports_options_flow(cls, config_entry: LoxoneConfigEntry) -> bool:
         """Offer options only while a feature brings the options flow (Home Assistant asks this first)."""
         return features.options_flow() is not None
 
     @classmethod
     @callback
     @override
-    def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+    def async_get_supported_subentry_types(cls, config_entry: LoxoneConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
         """Collect the types the features offer (``subentry_flow.py`` adds ``value_link``, WP-B.27)."""
         return features.subentry_types(config_entry)
 
@@ -265,7 +264,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders=_FIRMWARE_PLACEHOLDER.copy(),
         )
 
-    def _entry_with_serial(self, serial: str) -> ConfigEntry | None:
+    def _entry_with_serial(self, serial: str) -> LoxoneConfigEntry | None:
         """Find the entry whose normalized unique ID matches the serial."""
         for entry in self._async_current_entries(include_ignore=True):
             if same_serial(entry.unique_id, serial):
@@ -407,7 +406,7 @@ def _library_error_key(err: LoxoneError) -> str:
     return "cannot_connect"
 
 
-def _host_updates(entry: ConfigEntry, ip: str) -> dict[str, Any] | None:
+def _host_updates(entry: LoxoneConfigEntry, ip: str) -> dict[str, Any] | None:
     """Return the host update a DHCP advertisement may write to *entry*, or ``None``.
 
     The advertised IP replaces a stored host only when that host is itself an

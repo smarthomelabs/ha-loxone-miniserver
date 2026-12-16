@@ -131,7 +131,6 @@ async def test_each_error_shows_and_then_recovers(
     """Check the expected form error and complete the flow on retry."""
     result = await start_user(hass)
     flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
-    caplog.set_level(logging.DEBUG, logger=flow.__name__)
     with breaker.arm(miniserver):
         result = await submit(hass, result["flow_id"], user_input(miniserver, **breaker.overrides))
     assert result["type"] is FlowResultType.FORM
@@ -160,6 +159,10 @@ async def test_the_probe_answer_identifies_the_box_before_the_login(
     assert result["errors"] == {"base": "invalid_auth"}
     assert hass.config_entries.async_entries(DOMAIN) == []
     assert miniserver.logins == [(FAKE_USER, "wrong")]
+
+    result = await submit(hass, result["flow_id"], user_input(miniserver))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == miniserver.serial
 
 
 @pytest.mark.parametrize(
@@ -234,6 +237,7 @@ async def test_plain_entry_stores_no_tls_only_key(hass: HomeAssistant, miniserve
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_VERIFY_SSL not in result["result"].data
+    assert result["result"].unique_id == miniserver.serial
 
 
 async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, miniserver: FakeDevice) -> None:
@@ -262,6 +266,7 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].data[CONF_SSL] is True
     assert result["result"].data[CONF_VERIFY_SSL] is False
+    assert result["result"].unique_id == miniserver.serial
     http, url, ssl = seen[0]
     assert url.startswith("https://")
     assert ssl is None
@@ -281,6 +286,7 @@ async def test_host_is_stored_without_surrounding_spaces(hass: HomeAssistant, mi
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].data[CONF_HOST] == host
+    assert result["result"].unique_id == miniserver.serial
 
 
 async def test_a_different_serial_at_login_is_checked_again(hass: HomeAssistant, miniserver: FakeDevice) -> None:

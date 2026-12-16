@@ -91,7 +91,6 @@ async def test_unreachable_miniserver_retries_quietly(
     refused.inject(Fault.REFUSE_CONNECTIONS)  # every connection attempt is refused
     fake_session.add(refused)
     entry = synthetic_entry()
-    caplog.set_level(logging.DEBUG)
 
     await setup_entry(hass, entry)
 
@@ -149,6 +148,7 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     hass: HomeAssistant,
     fake_session: SessionSeam,
     caplog: pytest.LogCaptureFixture,
+    entity_registry: er.EntityRegistry,
 ) -> None:
     """Unload the forwarded platforms before retrying a failed stream start."""
     fake_session.add(_RefusesStreamArming(serial=MINISERVER_SERIAL), FakeClient(serial=MINISERVER_SERIAL))
@@ -157,7 +157,7 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert entry.error_reason_translation_key == "cannot_connect"
-    orphaned = hass.states.get(_switch_entity(hass, entry))
+    orphaned = hass.states.get(_switch_entity(entity_registry, entry))
     # Home Assistant can retain a restored state after the live entity is unloaded.
     assert orphaned is not None
     assert orphaned.state == STATE_UNAVAILABLE
@@ -168,17 +168,17 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     await hass.async_block_till_done()
     # mypy keeps the SETUP_RETRY narrowing across the reload; the state did change.
     assert entry.state is ConfigEntryState.LOADED  # type: ignore[comparison-overlap]
-    assert hass.states.get(_switch_entity(hass, entry)).state == "off"
+    assert hass.states.get(_switch_entity(entity_registry, entry)).state == "off"
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-def _switch_entity(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+def _switch_entity(entity_registry: er.EntityRegistry, entry: MockConfigEntry) -> str:
     """Return the entity id of the fake's switch for *entry*."""
     return next(
         entity.entity_id
-        for entity in er.async_get(hass).entities.values()
-        if entity.config_entry_id == entry.entry_id and entity.unique_id == SWITCH_ACTION_UUID
+        for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+        if entity.unique_id == SWITCH_ACTION_UUID
     )
 
 
@@ -186,6 +186,7 @@ async def test_unload_closes_the_session_and_keeps_the_token(
     hass: HomeAssistant,
     fake_session: SessionSeam,
     caplog: pytest.LogCaptureFixture,
+    entity_registry: er.EntityRegistry,
 ) -> None:
     """Close the session and release the platform at unload while keeping the token."""
     entry = synthetic_entry()
@@ -199,7 +200,7 @@ async def test_unload_closes_the_session_and_keeps_the_token(
 
     assert entry.state is ConfigEntryState.NOT_LOADED
     assert session.state is ConnectionState.CLOSED
-    orphaned = hass.states.get(_switch_entity(hass, entry))
+    orphaned = hass.states.get(_switch_entity(entity_registry, entry))
     # Home Assistant can retain a restored state after the live entity is unloaded.
     assert orphaned is not None
     assert orphaned.attributes.get(ATTR_RESTORED)
@@ -247,14 +248,15 @@ async def test_two_entries_are_isolated(
 async def test_the_hub_device_is_registered_in_full(
     hass: HomeAssistant,
     fake_session: SessionSeam,
+    device_registry: dr.DeviceRegistry,
+    area_registry: ar.AreaRegistry,
 ) -> None:
     """Check the hub's registry identity and metadata and the control's suggested area."""
     entry = synthetic_entry()
     await setup_entry(hass, entry)
 
-    registry = dr.async_get(hass)
-    by_id = registry.async_get(entry.runtime_data.hub_device_id)
-    hub = registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry.entry_id)
+    by_id = device_registry.async_get(entry.runtime_data.hub_device_id)
+    hub = device_registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry.entry_id)
 
     assert by_id is not None
     assert hub is by_id
@@ -269,10 +271,10 @@ async def test_the_hub_device_is_registered_in_full(
     assert hub.via_device_id is None
     assert hub.area_id is None
 
-    control = registry.async_get_device_by_identifier((DOMAIN, SWITCH_ACTION_UUID), entry.entry_id)
+    control = device_registry.async_get_device_by_identifier((DOMAIN, SWITCH_ACTION_UUID), entry.entry_id)
     assert control is not None
     assert control.area_id is not None
-    room = ar.async_get(hass).async_get_area(control.area_id)
+    room = area_registry.async_get_area(control.area_id)
     assert room is not None
     assert room.name == "Synthetic Room"
 
@@ -280,6 +282,7 @@ async def test_the_hub_device_is_registered_in_full(
 async def test_two_hubs_keep_distinct_devices(
     hass: HomeAssistant,
     fake_session: SessionSeam,
+    device_registry: dr.DeviceRegistry,
 ) -> None:
     """Register separate hub devices for two Miniservers."""
     first = FakeClient(serial=MINISERVER_SERIAL)
@@ -294,9 +297,8 @@ async def test_two_hubs_keep_distinct_devices(
     await setup_entry(hass, entry_one)
     await setup_entry(hass, entry_two)
 
-    registry = dr.async_get(hass)
-    hub_one = registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry_one.entry_id)
-    hub_two = registry.async_get_device_by_identifier((DOMAIN, SECOND_SERIAL), entry_two.entry_id)
+    hub_one = device_registry.async_get_device_by_identifier((DOMAIN, MINISERVER_SERIAL), entry_one.entry_id)
+    hub_two = device_registry.async_get_device_by_identifier((DOMAIN, SECOND_SERIAL), entry_two.entry_id)
 
     assert hub_one is not None
     assert hub_two is not None
@@ -310,6 +312,7 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
     hass: HomeAssistant,
     fake_session: SessionSeam,
     caplog: pytest.LogCaptureFixture,
+    entity_registry: er.EntityRegistry,
 ) -> None:
     """Log connection loss and recovery once each and update entity availability."""
     entry = synthetic_entry()
@@ -317,7 +320,7 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
     session = entry.runtime_data.session
     flips: list[bool] = []
     written: list[str] = []
-    entity_id = _switch_entity(hass, entry)
+    entity_id = _switch_entity(entity_registry, entry)
 
     @callback
     def record(event: Event[Any]) -> None:
@@ -476,7 +479,6 @@ async def test_removal_proceeds_when_the_token_cannot_be_revoked(
     unreachable = FakeClient(serial=MINISERVER_SERIAL)
     unreachable.inject(Fault.REFUSE_CONNECTIONS)
     fake_session.add(unreachable)
-    caplog.set_level(logging.DEBUG)
 
     await hass.config_entries.async_remove(entry.entry_id)
 
@@ -504,7 +506,6 @@ async def test_an_unreadable_stored_token_falls_back_to_the_password(
         CONF_TOKEN_HASH_ALG: "SHA256",
     }
     entry = synthetic_entry(**unreadable)
-    caplog.set_level(logging.DEBUG)
 
     assert await setup_entry(hass, entry)
 
@@ -562,7 +563,6 @@ async def test_a_session_that_ends_is_logged_quietly(
     """Log a final session error at debug level while keeping the entry loaded."""
     fake_session.add(_Ends(serial=MINISERVER_SERIAL))
     entry = synthetic_entry()
-    caplog.set_level(logging.DEBUG)
 
     assert await setup_entry(hass, entry)
 

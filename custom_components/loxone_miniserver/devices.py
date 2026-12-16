@@ -9,7 +9,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.util.hass_dict import HassKey
@@ -102,7 +102,7 @@ def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfig
     info = structure.ms_info
     return DeviceInfo(
         identifiers={(DOMAIN, probe.serial)},
-        connections={(CONNECTION_NETWORK_MAC, format_mac(probe.serial))},
+        connections={(CONNECTION_NETWORK_MAC, probe.serial)},
         manufacturer=MANUFACTURER,
         model=hub_model(info.generation),
         name=info.ms_name if info.ms_name is not None else entry.title,
