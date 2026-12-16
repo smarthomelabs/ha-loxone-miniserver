@@ -141,7 +141,7 @@ async def test_reauth_replaces_password_and_token_and_reloads(
     hass: HomeAssistant, miniserver: FakeDevice, mock_setup_entry: Mock
 ) -> None:
     """Wrong password shows ``invalid_auth``; the right one replaces password and token, then reloads."""
-    entry = _stale_entry()
+    entry = _stale_entry(serial=MINISERVER_SERIAL.lower())
     entry.add_to_hass(hass)
 
     result = dict(await entry.start_reauth_flow(hass))
@@ -159,6 +159,7 @@ async def test_reauth_replaces_password_and_token_and_reloads(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
+    assert entry.unique_id == MINISERVER_SERIAL.lower()
     assert entry.data[CONF_PASSWORD] == FAKE_PASSWORD
     assert entry.data[CONF_TOKEN] == SYNTHETIC_TOKEN  # the stale token did not survive …
     assert entry.data[CONF_TOKEN_VALID_UNTIL] == 1  # … the login's fresh one replaced it, as a set
@@ -182,6 +183,7 @@ async def test_reauth_recovers_from_a_blocked_user(hass: HomeAssistant, miniserv
         result = await submit(hass, result["flow_id"], {CONF_PASSWORD: FAKE_PASSWORD})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
+    assert entry.unique_id == MINISERVER_SERIAL
 
 
 @pytest.mark.usefixtures("mock_setup_entry")

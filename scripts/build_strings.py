@@ -45,8 +45,11 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 import subprocess
 import sys
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +60,7 @@ OVERLAY = Path("custom") / "overlay"
 CUSTOM_STRINGS = Path("custom") / "strings"
 
 LANGUAGES = ("en", "de", "nl", "cs")
+_COMMON_REFERENCE = re.compile(r"\[%key:(common::[\w:]+)%\]")
 AREAS = (
     "config",
     "options",
@@ -140,6 +144,28 @@ def render(tree: dict[str, Any]) -> str:
     return json.dumps(tree, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+@cache
+def _ha_strings() -> dict[str, Any]:
+    """Load the pinned Home Assistant version's English strings when needed."""
+    strings: dict[str, Any] = json.loads(files("homeassistant").joinpath("strings.json").read_text(encoding="utf-8"))
+    return strings
+
+
+def resolve_common_references(tree: dict[str, Any]) -> dict[str, Any]:
+    """Render common Home Assistant references for the custom build."""
+    rendered: dict[str, Any] = {}
+    for key, value in tree.items():
+        resolved = value
+        if isinstance(value, dict):
+            resolved = resolve_common_references(value)
+        elif isinstance(value, str) and (reference := _COMMON_REFERENCE.fullmatch(value)):
+            resolved = _ha_strings()
+            for segment in reference[1].split("::"):
+                resolved = resolved[segment]
+        rendered[key] = resolved
+    return rendered
+
+
 def _language_fragments(root: Path, lang: str) -> tuple[list[tuple[str, dict[str, Any]]], ...]:
     """The core and the custom-only fragments of one language, each named by its tree."""
     core = [(f"strings/{lang}/{name}", tree) for name, tree in _load_fragments(root / "strings" / lang)]
@@ -164,7 +190,9 @@ def build_targets(root: Path) -> dict[Path, str]:
         if lang == "en":
             targets[core / "strings.json"] = render(merge_fragments(core_fragments))
             targets[overlay / "strings.json"] = render(merge_fragments(custom_fragments))
-        targets[overlay / "translations" / f"{lang}.json"] = render(merged)
+        targets[overlay / "translations" / f"{lang}.json"] = render(
+            resolve_common_references(merged) if lang == "en" else merged
+        )
     targets[core / "icons.json"] = render(merge_fragments(_load_fragments(icons_dir)))
     return targets
 

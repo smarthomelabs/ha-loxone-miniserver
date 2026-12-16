@@ -58,7 +58,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .config_flow import NO_SERIAL, _flow_error, _placeholders, _without_token
+from .config_flow import _FIRMWARE_PLACEHOLDER, NO_SERIAL, _flow_error, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
 from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
@@ -135,11 +135,11 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         The firmware floor rides along for the ``firmware_unsupported`` error
         text, the one error of :func:`._flow_error` that names a value.
         """
-        return _placeholders(
-            username=str(entry.data.get(CONF_USERNAME, "")),
-            old_serial=str(entry.unique_id or ""),
-            new_serial=str((self.data or {}).get("new_serial", "")),
-        )
+        return _FIRMWARE_PLACEHOLDER | {
+            "username": str(entry.data.get(CONF_USERNAME, "")),
+            "old_serial": str(entry.unique_id or ""),
+            "new_serial": str((self.data or {}).get("new_serial", "")),
+        }
 
     async def async_step_init(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
         """Ask for the new Miniserver's password."""

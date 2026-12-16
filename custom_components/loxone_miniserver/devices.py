@@ -16,15 +16,7 @@ device per contact (``binary_sensor.md`` §4). Lookups use
 ``async_get_device_by_identifier`` only, and a device's entry is read as
 ``DeviceEntry.config_entry_id``, never ``config_entries``.
 
-**Areas (``foundation.md`` §1.4).** Home Assistant applies a ``suggested_area``
-once, when it creates a device: :func:`_suggested_area` suggests the control's
-room there.
-
-The §1.4 pass takes areas over while it ships: :func:`async_setup_control_devices`  # feature: async_apply_room_areas
-and friends move each device to its room's area, remember what they applied        # feature: async_apply_room_areas
-per device in an entry-scoped store, honour the entry's ``areas`` option and       # feature: async_apply_room_areas
-never touch an area the owner placed; ``control_device_info`` then suggests         # feature: async_apply_room_areas
-nothing, because a suggestion would bypass the option at creation.                 # feature: async_apply_room_areas
+Home Assistant applies a room suggestion when creating a control device.
 """
 
 from __future__ import annotations
@@ -210,9 +202,8 @@ def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
     Identifier ``(loxone_miniserver, <uuidAction>)`` (the value is frozen, the
     namespace is this integration's), ``name`` the control's **own** name,
     ``model`` the Loxone control type string, ``manufacturer`` Loxone,
-    ``via_device_id`` the hub. No serial, no connections; ``suggested_area``
-    follows the areas rule of the module docstring. Pass the control **whose
-    device it is** (:func:`device_control`), never a part riding on it.
+    and ``via_device_id`` the hub. Pass the control that owns the device
+    (:func:`device_control`).
     """
     return DeviceInfo(
         identifiers={(DOMAIN, control.uuid_action)},

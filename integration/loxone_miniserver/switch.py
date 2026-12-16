@@ -6,13 +6,7 @@ three functions: ``is_on_fn`` (the read), ``turn_on_cmd`` and ``turn_off_cmd``
 
 * ``Switch`` - ``active``; ``on`` / ``off``;
 * ``TimedSwitch`` - the countdown alone decides; turn-on per ``isStairwayLs``
-  (:func:`timed_switch_turn_on`), turn-off ``off``; remaining and total are
-  attributes (the countdown pair rides the diagnostics row, M4, WP P.23b);
-* mute, comfort override, presence detection and presence simulation - the
-  four rows whose platform ships in a later pull request (M2 #4, WP P.23b);
-  their ``SCHEMAS`` lines and their helpers ride that row
-  (``docs/core/export-map.yaml``), so the plain rows above are what PR 1
-  exports and ``SCHEMAS +=`` stays a base tuple until they are appended.
+  (:func:`timed_switch_turn_on`), turn-off ``off``.
 
 Every write is addressed to the **control** with the documented sub-command
 (``switch.md`` §2) and goes through the one command path (``commands.py``); the
@@ -185,9 +179,8 @@ def timed_switch_turn_on(control: Control) -> str:
             translation_key="timed_switch_kind_unknown",
             translation_placeholders={"detail": STAIRWAY_DETAIL},
         )
-    # One plain comment, owner decision (M5): a stairwell block counts down
-    # from `pulse`; on a comfort/multifunction block `pulse` would switch it
-    # OFF, so that kind gets `on` and never the impulse.
+    # A pulse starts the stairwell countdown and switches a comfort block off,
+    # so a comfort block needs the on command.
     return timed.command_pulse() if stairway else timed.command_on()
 
 
@@ -334,12 +327,8 @@ def _zone_presence_allowed(control: Control) -> bool:
     return _has_presence_state(control) and cast("AudioZoneV2", control).presence_allowed
 
 
-#: The four rows whose platform ships in a later pull request are built by
-#: functions of their own: a ``SCHEMAS +=`` line per row carries the
-#: ``# feature:`` marker, so the export map schedules each row to its
-#: platform's pull request (M2 #4, WP P.23b). Row order is unchanged.
 def _mute_schemas() -> tuple[ControlSchema, ...]:
-    """Return the ``IntercomV2`` mute row (camera row, M2 #4)."""
+    """Return the ``IntercomV2`` mute row."""
     return (
         ControlSchema(
             control_types=frozenset({IntercomV2.loxone_type}),
@@ -359,7 +348,7 @@ def _mute_schemas() -> tuple[ControlSchema, ...]:
 
 
 def _comfort_override_schemas() -> tuple[ControlSchema, ...]:
-    """Return the ``IRoomControllerV2`` comfort-override row (climate row, M2 #4)."""
+    """Return the ``IRoomControllerV2`` comfort-override row."""
     return (
         ControlSchema(
             control_types=frozenset({IRoomControllerV2.loxone_type}),
@@ -380,7 +369,7 @@ def _comfort_override_schemas() -> tuple[ControlSchema, ...]:
 
 
 def _lcv2_presence_schemas() -> tuple[ControlSchema, ...]:
-    """Return the ``LightControllerV2`` presence-detection row (light row, M2 #4)."""
+    """Return the ``LightControllerV2`` presence-detection row."""
     return (
         ControlSchema(
             control_types=frozenset({LightControllerV2.loxone_type}),
@@ -402,7 +391,7 @@ def _lcv2_presence_schemas() -> tuple[ControlSchema, ...]:
 
 
 def _zone_presence_schemas() -> tuple[ControlSchema, ...]:
-    """Return the ``AudioZoneV2`` presence-simulation row (media_player row, M2 #4)."""
+    """Return the ``AudioZoneV2`` presence-simulation row."""
     return (
         ControlSchema(
             control_types=frozenset({AudioZoneV2.loxone_type}),

@@ -8,6 +8,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ## Unreleased
 
+### Fixed
+
+- Keep the core export's repair texts, secured-command messages, and recorder
+  exclusions with the rows that use them. The first core pull request suggests
+  Loxone room names for control devices and uses Home Assistant's shared
+  messages for duplicate configuration and successful reauthentication.
+
 ### Added
 
 - Core export tooling for the Home Assistant core submission (WP-P.21, core

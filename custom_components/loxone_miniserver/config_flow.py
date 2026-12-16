@@ -25,10 +25,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, override
 
 from ._core.config_flow import (
+    _FIRMWARE_PLACEHOLDER,
     NO_SERIAL,
     ValidatedMiniserver,
     _flow_error,
-    _placeholders,
     _without_token,
 )
 from ._core.config_flow import LoxoneConfigFlow as CoreLoxoneConfigFlow
@@ -40,10 +40,10 @@ if TYPE_CHECKING:
 
 __all__ = [
     "NO_SERIAL",
+    "_FIRMWARE_PLACEHOLDER",
     "LoxoneConfigFlow",
     "ValidatedMiniserver",
     "_flow_error",
-    "_placeholders",
     "_without_token",
 ]
 

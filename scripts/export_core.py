@@ -106,7 +106,6 @@ KEYED_PLAIN = frozenset({"flow_title"})
 IMPLIED_KEYS = {
     "_abort_if_unique_id_configured": frozenset({"already_configured"}),
     "_abort_if_unique_id_mismatch": frozenset({"unique_id_mismatch"}),
-    "async_update_reload_and_abort": frozenset({"reauth_successful", "reconfigure_successful"}),
 }
 #: Literals the code spells whose presence justifies a key it never spells: a step that sets
 #: ``context["title_placeholders"]`` is what makes ``config.flow_title`` the shown title.
@@ -1172,20 +1171,30 @@ def _implied(referenced: set[str], literals: set[str]) -> set[str]:
     for helper, keys in IMPLIED_KEYS.items():
         if helper in referenced:
             pool |= keys
-    # ``async_update_reload_and_abort`` aborts with the reason of the step that calls it, so each
-    # text rides only while its own step is exported (WP-P.23b2, review M1 #2). A call site that
-    # spells neither step name (a shared helper) keeps the pair.
-    if "async_update_reload_and_abort" in referenced:
-        steps = {s for s in literals if s in {"reauth", "reauth_confirm", "reconfigure"}}
-        if steps:
-            if "reauth_confirm" not in steps:
-                pool -= {"reauth_successful"}
-            if "reconfigure" not in steps:
-                pool -= {"reconfigure_successful"}
     for literal, keys in IMPLIED_LITERALS.items():
         if literal in literals:
             pool |= keys
     return pool
+
+
+def _reload_abort_keys(flow: ModuleInfo | None) -> set[str]:
+    """Return HA's default reload abort reasons for the flow's exported steps."""
+    if flow is None or flow.tree is None:
+        return set()
+    nodes = list(ast.walk(flow.tree))
+    if not any(
+        isinstance(node, ast.Call)
+        and _callee(node.func) == "async_update_reload_and_abort"
+        and all(keyword.arg != "reason" for keyword in node.keywords)
+        for node in nodes
+    ):
+        return set()
+    steps = {node.name for node in nodes if isinstance(node, ast.AsyncFunctionDef)}
+    return {
+        f"{source}_successful"
+        for source in ("reauth", "reconfigure")
+        if any(step == f"async_step_{source}" or step.startswith(f"async_step_{source}_") for step in steps)
+    }
 
 
 def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str], refs: list[KeyRef]) -> Usage:
@@ -1205,6 +1214,7 @@ def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str
             continue
         literals |= info.literals
     literals |= _implied(referenced, literals)
+    literals |= _reload_abort_keys(infos.get("config_flow"))
     entity_keys: dict[str, set[str]] = {}
     issue_keys: set[str] = set()
     for ref in refs:

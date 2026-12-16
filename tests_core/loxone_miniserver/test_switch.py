@@ -37,8 +37,10 @@ from aioloxone import (
     LoxoneError,
     LoxoneLockedError,
 )
+from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault
 from homeassistant.components.loxone_miniserver.const import DOMAIN
+from homeassistant.components.loxone_miniserver.switch import LoxoneSwitchDescription
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
     STATE_OFF,
@@ -319,6 +321,16 @@ async def test_every_writable_row_ships_a_command_builder(
         await _call(hass, "turn_on", uid)
         await _call(hass, "turn_off", uid)
     assert _writes(loaded.client) == [f"{HALL}/on", f"{HALL}/off", f"{PORCH}/on", f"{PORCH}/off"]
+
+
+def test_an_incomplete_switch_description_refuses_to_write() -> None:
+    """The description defaults preserve unknown state and reject an undefined write."""
+    control = parse_structure(SWITCH_HOUSE).all_controls[HALL]
+    description = LoxoneSwitchDescription(key="incomplete")
+
+    assert description.is_on_fn(control, {}) is None
+    with pytest.raises(NotImplementedError):
+        description.turn_on_cmd(control)
 
 
 # --------------------------------------------------------------- timed switches

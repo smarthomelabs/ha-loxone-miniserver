@@ -234,7 +234,12 @@ class LoxoneLight(LoxoneEntity, LightEntity):
     """What every light shares: the circuit attribute and the one send helper."""
 
     entity_description: LoxoneLightDescription
-    _unrecorded_attributes = SHARED_ATTRIBUTES | {ATTR_LIGHT_CONTROLLER}
+    _unrecorded_attributes = frozenset(
+        {
+            ATTR_LIGHT_CONTROLLER,
+            *SHARED_ATTRIBUTES,  # feature: diagnostics
+        }
+    )
 
     def __init__(
         self,

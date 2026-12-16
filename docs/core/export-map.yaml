@@ -60,9 +60,7 @@ registrations:
 # PRs 1 to 24 have no Miniserver-replaced repair: `issues.miniserver_replaced`
 # arrives with row 25 (repairs), so an abort or exception text pointing at it
 # would be a dangling promise (review P.23b M1 #3). The texts without the
-# promise live only here — `strings.json` stays the custom truth; from row 25
-# on no override applies and the source wording ships (P.23b2 drops the old
-# until-29 override, which only repeated the source text).
+# repair promise apply through row 24. From row 25 the source wording ships.
 strings_overrides:
   - key: [exceptions, miniserver_replaced, message]
     until: 24
@@ -132,6 +130,10 @@ members_from:
     async_step_reauth*: 1
     _without_token: 1
     async_step_reconfigure: 3
+    # The bridge takeover card (SOURCE_INTEGRATION_DISCOVERY, whose step lives
+    # in the compat overlay's flow) rides with extension.py, row 18; PR 1's
+    # flow has no integration-discovery step, so the tuple member is marked
+    # for it (review P.23b M3).
     # The options and subentry hooks ask features.py, which brings their
     # modules only from row 20 (options_flow.py) and row 28 (subentry_flow.py)
     # on (review P.23 B1); PR 1's flow is the user flow alone. The subentry
@@ -160,6 +162,7 @@ members_from:
     # extra_state_attributes keeps only the platform's own until the
     # diagnostics row brings the locks back.
     LOCK_ATTRIBUTES: 21
+    SHARED_ATTRIBUTES: 21
     # the description field, however, is written by energy.py (row 6) and
     # light.py (row 7): the field's first writer schedules it, or those rows'
     # exports raise TypeError building their schemas. device_type_of and the
@@ -256,13 +259,9 @@ members_from:
     # the selective-import exclusions (row 20, D18).
     CONF_EXCLUDED: 20
   platform_setup.py:
-    # M2 #5/#6 (WP P.23b): the why-not-built reasons, the duplicate-uuid
-    # refusal inside `_plan`, the stale sweep and the option-disabled key set
-    # all arrive with the options that can turn a row off (row 20). The
-    # `_plan` loop keeps a floor (build = True) so PR 1 builds every applying
-    # row; the refusal keeps `refused = False`. The two enum members the sweep
-    # acts on are marked for their readers; EXCLUDED, READ_ONLY and REFUSED
-    # stay (the reasons PR 1 still judges). `claim_unique_id` and
+    # PR 1's planner records only read-only refusals. The row predicates and
+    # stale-entity sweep arrive with options in row 20. Duplicate UUID refusals
+    # arrive with the registry check in row 25. `claim_unique_id` and
     # `unmatched_controls` are no-op rows: they only name the owners of the
     # markers in this file (the members themselves are scheduled in devices.py
     # and registry.py).

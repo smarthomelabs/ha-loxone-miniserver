@@ -1,10 +1,10 @@
 {
   "config": {
     "abort": {
-      "already_configured": "This Miniserver is already configured.",
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "no_serial": "The device did not report a serial number, so it cannot be added as a Miniserver.",
       "not_loxone_miniserver": "The discovered Loxone device is not a Miniserver.",
-      "reauth_successful": "The credentials for this Miniserver were updated.",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
       "reconfigure_successful": "The address and credentials of this Miniserver were updated.",
       "unique_id_mismatch": "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, keep this entry: it will offer a Miniserver replaced repair that moves it to the new device."
     },

@@ -275,13 +275,19 @@ def test_generated_files_place_the_review_report_texts_in_the_common_category() 
 
 def test_build_regenerates_the_custom_tree(tmp_path: Path) -> None:
     """WP-P.19: a build writes the sources and then the generated custom_components/ tree."""
-    root = _mini_repo(tmp_path, {"config": {"config": {"title": "Loxone"}}})
+    reference = "[%key:common::config_flow::abort::reauth_successful%]"
+    root = _mini_repo(tmp_path, {"config": {"config": {"abort": {"reauth_successful": reference}}}})
     core = root / "integration" / "loxone_miniserver"
     core.mkdir(parents=True)
     (core / "manifest.json").write_text('{"domain": "loxone_miniserver", "name": "Loxone"}\n', encoding="utf-8")
     assert builder.main(["--root", str(root)]) == 0
     shipped = root / "custom_components" / "loxone_miniserver"
-    assert json.loads((shipped / "strings.json").read_text(encoding="utf-8")) == {"config": {"title": "Loxone"}}
+    assert json.loads((core / "strings.json").read_text(encoding="utf-8")) == {
+        "config": {"abort": {"reauth_successful": reference}},
+    }
+    assert json.loads((shipped / "strings.json").read_text(encoding="utf-8")) == {
+        "config": {"abort": {"reauth_successful": "Re-authentication was successful"}},
+    }
     assert (shipped / "translations" / "en.json").read_bytes() == (shipped / "strings.json").read_bytes()
     assert (shipped / "manifest.json").is_file()
 

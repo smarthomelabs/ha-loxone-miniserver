@@ -120,9 +120,10 @@ rows' rules are still `todo` at export time) — expected, unchanged from
 base. **Row 4 fails with the pre-existing `ExportError`**
 (`health.py:150: translation_key 'auth_errors' is not in strings.json
 entity.sensor`), proven at base in the P.23a report; not this WP's to fix.
-Rows whose exports this WP changed: 1, 2, 5, 7, 12, 18, 20, 21, 24, 25, 26
-(export-map schedule moves from steps 1–5 plus the options-flow test-file
-split already noted in P.23a's tail).
+P.23b changed every exportable row, 1–3 and 5–29. All inherit the PR 1 reauth
+flow, its tests and the `reauthentication-flow: done` claim. The firmware
+wording follows its exception and issue keys. Row 21 and later also carry
+the switch attributes snapshot split. Row 4 still fails to export.
 
 ## Gates (pinned HA versions, `--frozen`)
 
@@ -141,3 +142,107 @@ split already noted in P.23a's tail).
 - The three flips above are the named proofs for the PR text of this commit.
 
 WP P.23b STATUS: DONE | head 940240f | report docs/rework/reports/WP-P.23b.md | PR 1 export 2756 lines (1307 code-only), exported tests alone at 98.5 % with every file ≥95 %; all gates green.
+
+## Fix round P.23b2
+
+| Review item | Commit | Work |
+|---|---|---|
+| Major 1 | `5a1a4a7` and worktree | Prune issues by create sites and entity strings by translation sites. The reload aborts follow exported step definitions. Secured keys follow their command rows, and PR 1 contains no repair strings. |
+| Major 2 | `4ec38cb` and worktree | Cut secured dispatch branches, the structure store, and area-sync setup. The shared recorder exclusions now start at row 21, including their unions in the earlier platform classes. |
+| Major 3 | Worktree | A scanner connection error from `after_start` triggers a translated setup retry. Integration discovery returns at row 18, and the planner records only read-only refusals in PR 1. Forms and the replacement repair share the firmware placeholder. |
+| Minor 1 | Worktree | The registry test now checks the control's room area and the hub's lack of one. |
+| Minor 2 | Worktree | Both successful reauth tests preserve the entry's unique ID, including an entry with a lowercase serial. |
+| Minor 3 | Worktree | Cleaned up the touched switch, entity and device prose, including the TimedSwitch command comment. |
+| Minor 4 | Worktree | Core strings use the common abort keys. Both custom English artifacts resolve them to Home Assistant's English text. |
+| Minor 5 | `5a1a4a7` | Removed the duplicate through-row-29 string override. The early overrides end before the row 25 repair. |
+| Minor 6 | Worktree | Corrected the original changed-rows list and compared every row with `6b0431f`. |
+
+The branch in this checkout is `wp/P.23b2`. Git could read the linked
+worktree and its staged changes, but the sandbox denied creation of its
+`index.lock` on both restore and add. The pending edits are in the worktree.
+The inherited slow-test marker in `tests/dynamic/test_dynamic_full_platforms.py`
+is still staged and was outside the review fixes.
+
+### Non-vacuity
+
+- Restoring literal-based issue or entity keys, treating a form's step literal
+  as a reload-abort source, removing the early mismatch override, or exposing a
+  secured code key each failed its export regression test. Restoring the fix
+  made each test pass.
+- Removing the recorder exclusion marker, the integration discovery marker or
+  the planner exclusion marker each failed its PR 1 scope assertion.
+- Moving `after_start` below the mapping `except` failed the setup-retry test.
+  The original placement passed with the real Home Assistant fixture and
+  the library's in-memory fake.
+- In the isolated export, returning `None` from `_suggested_area` failed the
+  control area assertion. Forcing a replacement unique ID failed both reauth
+  success tests. All three passed after restoring the exported files.
+- Suppressing resolution of common abort references failed the custom build
+  test. Making the incomplete switch description silently return an empty
+  command failed the ported guard test. Both passed after restoration.
+
+### Stub-core exports
+
+PRs 1, 2 and 3 passed with 76, 77 and 77 tests respectively. All 76 PR 1
+tests also passed in individual invocations. The PR 1 component shrank from
+2,756 to 2,635 Python lines by `wc -l`, with 1,278 tokenized code lines after
+the fix round.
+The placeholder scan found no matches for the cut structure store, room flag,
+planner assignments, recorder exclusions, countdown, discovery source,
+secured parameters or general form-placeholder helper.
+
+| PR 1 exported module | Statements | Missed | Coverage |
+|---|---:|---:|---:|
+| `__init__.py` | 77 | 0 | 100% |
+| `commands.py` | 60 | 3 | 95.00% |
+| `config_flow.py` | 130 | 0 | 100% |
+| `const.py` | 25 | 0 | 100% |
+| `devices.py` | 42 | 0 | 100% |
+| `entity.py` | 129 | 6 | 95.35% |
+| `entry.py` | 82 | 0 | 100% |
+| `exceptions.py` | 15 | 0 | 100% |
+| `platform_setup.py` | 62 | 0 | 100% |
+| `registry.py` | 46 | 0 | 100% |
+| `runtime.py` | 29 | 0 | 100% |
+| `serial.py` | 7 | 0 | 100% |
+| `switch.py` | 59 | 0 | 100% |
+| `unique_ids.py` | 10 | 0 | 100% |
+| **Total** | **773** | **9** | **98.84%** |
+
+### Export sweep versus `6b0431f`
+
+- Rows 1–3, 5–29 have changes. All inherit the setup, planner, switch and
+  translation changes plus the registry, reauth and switch-description tests.
+- Rows 5–9 lose the premature comfort override name and icon. The switch
+  translation appears with the climate row at 10.
+- Later rows gain their platform-specific changes as the modules enter the
+  export. Integration-discovery precedence returns at row 18, option
+  exclusions at 20, shared recorder attributes at 21, area sync at 24, and
+  duplicate UUID handling, repair wording and the replacement flow at 25.
+- Rows 1–3 and 28–29 export strictly. Rows 5–27 export with closure.
+  Row 4 reports the same missing `health.py` sensor strings as the baseline.
+  That pre-existing row dependency is outside this fix round.
+
+### Gates
+
+- The pinned local Home Assistant and pytest plugin were both 2026.11.0.
+  `pytest -q tests_core` passed all 86 tests and four snapshots.
+- `pytest -q tests/test_export_core.py tests/test_core_pr1.py` passed 163
+  tests. Its wire-level smoke test failed because the sandbox denied the
+  fake Miniserver's loopback bind. The isolated child reproduced the bind
+  error.
+- The full `pytest -q` run reported 1,142 passed, 5 skipped, 66 failed and
+  1,279 errors. The sandbox denied fake Miniserver loopback binds and socket
+  creation in the takeover guard tests. The standalone core test also
+  reported a missing turbojpeg library. The repository coverage gate failed
+  on the resulting incomplete run.
+- mypy checked 236 files. Ruff lint and formatting, both build checks,
+  the supported-controls, entity-name and compatibility generators, and
+  the aioloxone ref check passed. The pinned HA matrix could not be verified
+  from this offline checkout.
+- `prek run --all-files` could not write to its default cache. With the
+  existing cache copied into a writable directory and network access disabled,
+  the end-of-file hook could not open the read-only file
+  `.agents/skills/ha-quality-scale/SKILL.md`.
+
+WP P.23b2 STATUS: BLOCKED | head 4ec38cb | Sandbox permissions blocked commits, the hook run and socket-based verification.

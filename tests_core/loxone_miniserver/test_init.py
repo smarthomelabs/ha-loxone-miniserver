@@ -55,6 +55,7 @@ from homeassistant.components.loxone_miniserver.serial import same_serial
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE, Platform
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
@@ -352,6 +353,14 @@ async def test_the_hub_device_is_registered_in_full(
     assert hub.sw_version == "17.0.0.0"
     assert hub.configuration_url == "http://127.0.0.1"
     assert hub.via_device_id is None
+    assert hub.area_id is None
+
+    control = registry.async_get_device_by_identifier((DOMAIN, SWITCH_ACTION_UUID), entry.entry_id)
+    assert control is not None
+    assert control.area_id is not None
+    room = ar.async_get(hass).async_get_area(control.area_id)
+    assert room is not None
+    assert room.name == "Synthetic Room"
 
 
 async def test_two_hubs_keep_distinct_devices(

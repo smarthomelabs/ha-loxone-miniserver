@@ -1775,20 +1775,21 @@ def test_real_pr1_switch_ships_only_the_plain_rows() -> None:
     ):
         assert gone not in switch, gone
     # M5: the kind guess is explained where it happens
-    assert "pulse` would switch it" in switch
+    assert "switches a comfort block off" in switch
     # the four rows' strings are not exported either
     strings = _strings(export)
     assert set(strings.get("entity", {}).get("switch", {})) == set()
 
 
 def test_real_pr1_entity_ships_no_lock_attributes() -> None:
-    """M4 on the real tree: the lock half of the shared attributes is a later row."""
+    """The entity base carries no lock attributes or recorder exclusions."""
     export = exporter.build_export(REPO_ROOT, 1)
     entity = export.component["entity.py"].decode()
     const = export.component["const.py"].decode()
-    assert "SHARED_ATTRIBUTES: frozenset[str] = frozenset()" in entity
+    assert "SHARED_ATTRIBUTES" not in entity
+    assert "_unrecorded_attributes" not in entity
     assert "LOCK_ATTRIBUTES" not in entity
-    assert "attributes: dict[str, Any] = {}" in entity
+    assert "attributes = dict(self.entity_description.attrs_fn(" in entity
     assert "ATTR_LOCKED" not in entity
     for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
         assert gone not in const, gone
@@ -1802,13 +1803,16 @@ def test_real_later_rows_bring_back_their_switch_row() -> None:
         "_lcv2_presence_schemas": 7,
         "_zone_presence_schemas": 19,
     }
-    for pr in (7, 10, 19, 23):
-        switch = exporter.build_export(REPO_ROOT, pr, with_closure=True).component["switch.py"].decode()
+    for pr in (7, 9, 10, 19, 23):
+        export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+        switch = export.component["switch.py"].decode()
         for member, first in schedule.items():
             if first <= pr:
                 assert f"SCHEMAS += {member}()" in switch, (pr, member)
             else:
                 assert member not in switch, (pr, member)
+        switch_strings = _strings(export).get("entity", {}).get("switch", {})
+        assert ("comfort_override" in switch_strings) == (pr >= 10), pr
 
 
 def test_real_diagnostics_row_restores_the_attributes() -> None:
@@ -1816,9 +1820,8 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
     export = exporter.build_export(REPO_ROOT, 21, with_closure=True)
     entity = export.component["entity.py"].decode()
     switch = export.component["switch.py"].decode()
-    assert "SHARED_ATTRIBUTES |= LOCK_ATTRIBUTES" in entity
-    assert "SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES" in entity
-    assert "attributes[ATTR_LOCKED] = lock.is_locked" in entity
+    assert "SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES" in entity
+    assert "attributes |= {ATTR_LOCKED: lock.is_locked}" in entity
     assert "_COUNTDOWN: frozenset[str] = frozenset(" in switch
     assert "attrs_fn=timed_switch_attributes," in switch
     # the core formatter may parenthesise the long union assignment
@@ -1844,6 +1847,7 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     devices = export.component["devices.py"].decode()
     unique_ids = export.component["unique_ids.py"].decode()
     registry = export.component["registry.py"].decode()
+    config_flow = export.component["config_flow.py"].decode()
     const = export.component["const.py"].decode()
     entity = export.component["entity.py"].decode()
     entry = export.component["entry.py"].decode()
@@ -1852,6 +1856,13 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "def _unplanned_reason" not in platform_setup
     assert "NOT_WANTED =" not in platform_setup
     assert "NOT_ADVERTISED =" not in platform_setup
+    assert "EXCLUDED =" not in platform_setup
+    assert 'READ_ONLY = "read_only"' in platform_setup
+    assert "REFUSED" not in platform_setup
+    assert "duplicate-uuid" not in platform_setup
+    assert "async_remove_unplanned" not in platform_setup
+    assert "SOURCE_INTEGRATION_DISCOVERY" not in config_flow
+    assert "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)" in config_flow
     assert "def claim_unique_id" not in devices
     # (docstrings still name the gone helpers: assert the definitions are gone)
     for name in ("def new_id", "def mood", "def state", "def suffixed", "def sub_control", "NEW_SUFFIXES:"):
@@ -1913,7 +1924,8 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     assert "model=_model_of(control)" in devices
     assert "returncontrol.type" in "".join(devices.split())
     # the write-on-read-only guard survives as the loop's floor
-    assert "item.schema.description.writes" in "".join(platform_setup.split())
+    assert "row.description.writes" in "".join(platform_setup.split())
+    assert "item.device_control,Unplanned.READ_ONLY" in "".join(platform_setup.split())
 
 
 @pytest.mark.parametrize(
@@ -1930,12 +1942,16 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (12, "session.secured_command(command, secured_code)", "commands.py"),
         (12, "CONF_ALARM_CODE_FORMAT", "const.py"),
         (18, "def mood", "unique_ids.py"),
+        (18, "SOURCE_INTEGRATION_DISCOVERY", "config_flow.py"),
         (20, "def _unplanned_reason", "platform_setup.py"),
+        (20, 'EXCLUDED = "excluded"', "platform_setup.py"),
         (20, "NOT_WANTED", "platform_setup.py"),
         (20, "CONF_EXCLUDED", "const.py"),
         (24, "async def async_migrate_entry", "__init__.py"),
         (24, "subscribe_structure_changed", "entity.py"),
         (25, "def claim_unique_id", "devices.py"),
+        (25, 'REFUSED = "refused"', "platform_setup.py"),
+        (25, "claim_unique_id(hass, row.platform", "platform_setup.py"),
         (26, "def unmatched_controls", "registry.py"),
         (26, "on_unverified(entity, command, result)", "commands.py"),
     ],
@@ -1965,8 +1981,12 @@ def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
     # and no leaf of PR 1 may promise a repair that does not exist yet.
     assert "issues" not in strings
     assert "repair" not in json.dumps(strings).lower()
+    assert not strings["exceptions"].keys() & {"invalid_code", "secured_code_required", "secured_code_wrong"}
     # reauth ships in row 1, reconfigure in row 3: the abort texts follow their own step
-    assert "reauth_successful" in strings["config"]["abort"]
+    assert strings["config"]["abort"]["reauth_successful"] == "[%key:common::config_flow::abort::reauth_successful%]"
+    assert strings["config"]["abort"]["already_configured"] == (
+        "[%key:common::config_flow::abort::already_configured_device%]"
+    )
     assert "reconfigure_successful" not in strings["config"]["abort"]
     three = _strings(exporter.build_export(REPO_ROOT, 3))
     assert "reconfigure_successful" in three["config"]["abort"]
@@ -2059,18 +2079,29 @@ def test_fix_flow_children_prune_to_the_names_the_flow_spells(tmp_path: Path) ->
 def test_reload_and_abort_reasons_follow_the_steps_the_flow_spells(tmp_path: Path) -> None:
     """Each abort text of async_update_reload_and_abort rides only while its own step is exported.
 
-    Non-vacuity: without the step gate PR 1's strings keep ``reconfigure_successful`` although the
-    row ships no reconfigure step, and case B below loses its pair when the gate fires blindly.
+    A form's string literal cannot imply a reload-and-abort reason.
     """
     strings = copy.deepcopy(BASE_STRINGS)
     strings["config"]["abort"]["reconfigure_successful"] = "Resized"
-    helper = "        return self.async_update_reload_and_abort(self._reauth_entry{})\n"
-    reauth = CONFIG_FLOW.replace(
-        '        return self.async_show_form(step_id="user", errors=errors)',
-        helper.format(', step_id="reauth_confirm"'),
+    reauth = (
+        CONFIG_FLOW
+        + """
+    async def async_step_reauth_confirm(self, data=None):
+        return self._finish()
+
+    def _finish(self):
+        return self.async_update_reload_and_abort(self._reauth_entry)
+
+    async def async_step_other(self, data=None):
+        return self.async_show_form(step_id="reconfigure")
+"""
     )
-    shared = CONFIG_FLOW.replace(
-        '        return self.async_show_form(step_id="user", errors=errors)', helper.format("")
+    shared = (
+        reauth
+        + """
+    async def async_step_reconfigure(self, data=None):
+        return self._finish()
+"""
     )
     only_reauth = make_repo(tmp_path / "a", files={"config_flow.py": reauth}, strings=strings)
     aborts = _strings(exporter.build_export(only_reauth, 1))["config"]["abort"]

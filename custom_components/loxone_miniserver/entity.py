@@ -96,12 +96,8 @@ STATIC_ATTRIBUTES = frozenset({ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID, ATT
 #: they belong on the state (audit M3 keeps exactly these).
 LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
 
-#: Everything the entity classes keep out of the recorder, whatever ends up on
-#: the state. An attribute joins this set with the code that actually shows it
-#: on the state, through a marked line below it.
-SHARED_ATTRIBUTES: frozenset[str] = frozenset()
-SHARED_ATTRIBUTES |= LOCK_ATTRIBUTES  # feature: LOCK_ATTRIBUTES
-SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES  # feature: STATIC_ATTRIBUTES
+#: Attributes all Loxone entities exclude from the recorder.
+SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES
 
 
 def _always_available(_entity: LoxoneEntity) -> bool:
@@ -244,7 +240,7 @@ class LoxoneEntity(Entity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
-    _unrecorded_attributes = SHARED_ATTRIBUTES
+    _unrecorded_attributes = SHARED_ATTRIBUTES  # feature: SHARED_ATTRIBUTES
     entity_description: LoxoneEntityDescription
 
     def __init__(
@@ -331,26 +327,15 @@ class LoxoneEntity(Entity):
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
-        """The platform's own attributes; the static five and the locks only on later rows.
-
-        Owner decision D-4 (audit M3): ``uuid``, ``device_type``, ``state_uuid``,
-        ``room`` and ``category`` never change at runtime and travel in device
-        diagnostics instead of the state; they appear here only while the entry
-        carries takeover data with ``legacy_compat`` on
-        (:func:`_legacy_state_attributes_wanted`). The lock attributes
-        (``locked``, ``locked_by``, ``lock_reason``) arrive with the
-        diagnostics row (M4, WP P.23b).
-        """
-        attributes: dict[str, Any] = {}
+        """Return the entity's state attributes."""
+        attributes = dict(self.entity_description.attrs_fn(self.control, self._values))
         lock = self._lock_state  # feature: LOCK_ATTRIBUTES
-        attributes[ATTR_LOCKED] = lock.is_locked  # feature: LOCK_ATTRIBUTES
+        attributes |= {ATTR_LOCKED: lock.is_locked}  # feature: LOCK_ATTRIBUTES
         if lock.is_locked:  # feature: LOCK_ATTRIBUTES
-            attributes[ATTR_LOCKED_BY] = lock.locked.value
-            attributes[ATTR_LOCK_REASON] = lock.reason
+            attributes |= {ATTR_LOCKED_BY: lock.locked.value, ATTR_LOCK_REASON: lock.reason}
         if self._legacy_static_attributes:  # feature: _legacy_state_attributes_wanted
             attributes |= static_attributes_of(self.control, self.entity_description, self._structure())
-        extra = self.entity_description.attrs_fn(self.control, self._values)
-        return {**extra, **attributes}
+        return attributes
 
     def _structure(self) -> Structure:
         """Return the structure the session has applied (contract §StructureChanged)."""
