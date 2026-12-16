@@ -147,21 +147,20 @@ WP P.23b STATUS: DONE | head 940240f | report docs/rework/reports/WP-P.23b.md | 
 
 | Review item | Commit | Work |
 |---|---|---|
-| Major 1 | `5a1a4a7` and worktree | Prune issues by create sites and entity strings by translation sites. The reload aborts follow exported step definitions. Secured keys follow their command rows, and PR 1 contains no repair strings. |
-| Major 2 | `4ec38cb` and worktree | Cut secured dispatch branches, the structure store, and area-sync setup. The shared recorder exclusions now start at row 21, including their unions in the earlier platform classes. |
-| Major 3 | Worktree | A scanner connection error from `after_start` triggers a translated setup retry. Integration discovery returns at row 18, and the planner records only read-only refusals in PR 1. Forms and the replacement repair share the firmware placeholder. |
-| Minor 1 | Worktree | The registry test now checks the control's room area and the hub's lack of one. |
-| Minor 2 | Worktree | Both successful reauth tests preserve the entry's unique ID, including an entry with a lowercase serial. |
-| Minor 3 | Worktree | Cleaned up the touched switch, entity and device prose, including the TimedSwitch command comment. |
-| Minor 4 | Worktree | Core strings use the common abort keys. Both custom English artifacts resolve them to Home Assistant's English text. |
+| Major 1 | `5a1a4a7` and `3ae3926` | Prune issues by create sites and entity strings by translation sites. The reload aborts follow exported step definitions. Secured keys follow their command rows, and PR 1 contains no repair strings. |
+| Major 2 | `4ec38cb` and `3ae3926` | Cut secured dispatch branches, the structure store, and area-sync setup. The shared recorder exclusions now start at row 21, including their unions in the earlier platform classes. |
+| Major 3 | `3ae3926` | A scanner connection error from `after_start` triggers a translated setup retry. Integration discovery returns at row 18, and the planner records only read-only refusals in PR 1. Forms and the replacement repair share the firmware placeholder. |
+| Minor 1 | `3ae3926` | The registry test now checks the control's room area and the hub's lack of one. |
+| Minor 2 | `3ae3926` | Both successful reauth tests preserve the entry's unique ID, including an entry with a lowercase serial. |
+| Minor 3 | `3ae3926` | Cleaned up the touched switch, entity and device prose, including the TimedSwitch command comment. |
+| Minor 4 | `3ae3926` | Core strings use the common abort keys. Both custom English artifacts resolve them to Home Assistant's English text. |
 | Minor 5 | `5a1a4a7` | Removed the duplicate through-row-29 string override. The early overrides end before the row 25 repair. |
-| Minor 6 | Worktree | Corrected the original changed-rows list and compared every row with `6b0431f`. |
+| Minor 6 | `3ae3926` | Corrected the original changed-rows list and compared every row with `6b0431f`. |
 
-The branch in this checkout is `wp/P.23b2`. Git could read the linked
-worktree and its staged changes, but the sandbox denied creation of its
-`index.lock` on both restore and add. The pending edits are in the worktree.
-The inherited slow-test marker in `tests/dynamic/test_dynamic_full_platforms.py`
-is still staged and was outside the review fixes.
+The builder's sandbox could not write the linked worktree's git index, so the
+integrator committed the remaining fix-round work as `3ae3926` with the full
+hooks. A slow-test marker an earlier run had staged in
+`tests/dynamic/test_dynamic_full_platforms.py` was dropped, not committed.
 
 ### Non-vacuity
 
@@ -245,4 +244,4 @@ secured parameters or general form-placeholder helper.
   the end-of-file hook could not open the read-only file
   `.agents/skills/ha-quality-scale/SKILL.md`.
 
-WP P.23b2 STATUS: BLOCKED | head 4ec38cb | Sandbox permissions blocked commits, the hook run and socket-based verification.
+WP P.23b2 STATUS: DONE | head 3ae3926 | integrator committed the builder's work; recheck P.0/reports/P.23b2-recheck.md says MERGE (tests_core 86, exporter 164, full suite 2482 passed).
