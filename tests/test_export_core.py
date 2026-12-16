@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import subprocess
@@ -1662,14 +1663,16 @@ def _helper() -> None:
 
 
 def test_real_pr1_config_flow_carries_no_cut_step() -> None:
-    """Minor 2 on the real tree: PR 1's flow carries the step it has; the full build keeps the rest."""
+    """Preserve the module docstring while cutting the DHCP step's details."""
     text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
-    assert text.startswith('"""The config flow: one step per way in, each validated before it writes (WP-B.4).\n')
+    full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
+    docstring = ast.get_docstring(ast.parse(full))
+    assert docstring
+    assert ast.get_docstring(ast.parse(text)) == docstring
     assert "DHCP_PROBE_PORT" not in text
     assert "The port the DHCP step probes" not in text
     assert "async def _async_claim_serial(self, serial: str) -> None:" in text
     assert "discovered_host: str | None" not in text
-    full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "async def _async_claim_serial(self, serial: str, *, discovered_host: str | None = None) -> None:" in full
 
 

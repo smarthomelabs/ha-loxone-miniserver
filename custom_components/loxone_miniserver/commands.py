@@ -1,52 +1,4 @@
-"""The one command path every write goes through (WP-B.5, ``foundation.md`` §4-§5).
-
-:func:`async_send` awaits the library's ``command()`` and returns its
-:class:`~aioloxone.CommandResult`.
-A write that carries a visualisation password goes over ``secured_command()``.  # feature: secured_code
-Nothing here is fire-and-forget
-(R7 ``action-exceptions``): a failure reaches the service caller as a translated
-Home Assistant error. Entity methods that build a command and may hit a library
-refusal before sending (an argument out of range) wrap themselves in
-:func:`loxone_command`, which translates the same way.
-
-Before anything is sent the entity's own decoded lock is checked with the
-library's write gate ``is_writable``: a locked control is refused with a
-``ServiceValidationError`` naming who holds the lock (``foundation.md`` §5 —
-sending anyway would be a silent no-op on the Miniserver), a read-only one with
-``control_read_only``. The library checks the same before sending and raises
-``LoxoneLockedError``; that maps to the same errors.
-
-Error translation matches **specific classes before their parents**
-(``foundation.md`` §5, contract §Errors):
-
-==============================  ==========================  ======================
-library error                   Home Assistant error        translation key
-==============================  ==========================  ======================
-``LoxoneLockedError``           ``ServiceValidationError``  ``control_locked_by_*`` /
-                                                            ``control_locked`` /
-                                                            ``control_read_only``
-``LoxoneArgumentError``         ``ServiceValidationError``  ``command_argument_invalid``
-``LoxoneSecuredCodeError``      ``HomeAssistantError``      ``secured_code_wrong``   # feature: wrong_code_key
-                                                             (a platform whose own   # feature: wrong_code_key
-                                                             error text names the    # feature: wrong_code_key
-                                                             code may pass another   # feature: wrong_code_key
-                                                             key: the alarm panel    # feature: wrong_code_key
-                                                             passes ``invalid_code``) # feature: wrong_code_key
-``LoxoneCommandError`` (rest)   ``HomeAssistantError``      ``command_failed``
-``LoxoneTimeoutError``          ``HomeAssistantError``      ``command_timeout``
-``LoxoneConnectionError``       ``HomeAssistantError``      ``not_connected``
-``LoxoneUnsupportedError``      ``ServiceValidationError``  ``secured_code_required``  # feature: SECURED_CONTROL
-  (``secured-control``)                                                               # feature: SECURED_CONTROL
-==============================  ==========================  ======================
-
-Read-back (``Code 200`` proves nothing [O] R4 §2.8): with ``verify=True`` the
-command's own ``VerifySpec`` (built by the library's command builders) is kept,
-and the result is returned honestly: ``verified`` may be ``None``.
-A result whose ``verified`` is ``False`` is logged at debug level and handed  # feature: on_unverified
-to :func:`on_unverified`, which sends the entry's :func:`signal_unverified` —  # feature: on_unverified
-the hook B.29 may turn into a repair. It never raises: the write was          # feature: on_unverified
-accepted, only its effect was not observed.                                    # feature: on_unverified
-"""
+"""Send Loxone commands and translate their errors."""
 
 from __future__ import annotations
 
@@ -82,8 +34,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-#: Every translation key a command can fail with (B.5's fragment
-#: ``strings/en/entry.json``; a platform's own code key is named by its row).
 type CommandErrorKey = Literal[
     "command_argument_invalid",
     "command_failed",
@@ -98,8 +48,7 @@ type CommandErrorKey = Literal[
     "secured_code_wrong",  # feature: wrong_code_key
 ]
 
-#: The library's refusal word for ``command()`` on an ``isSecured`` control
-#: (contract §Errors, ``LoxoneUnsupportedError.reason``).
+#: The library's refusal reason for a secured control sent a plain command.
 SECURED_CONTROL: Final = "secured-control"
 
 
@@ -127,22 +76,16 @@ def _error(key: CommandErrorKey, *, validation: bool = False, **fields: str) -> 
     return cls(translation_domain=DOMAIN, translation_key=key, translation_placeholders=fields)
 
 
-#: One translated sentence per lock holder (``foundation.md`` §5): the holder is
-#: part of the text, never an English enum value put into a translated sentence.
+#: Use a separate translation for each lock holder.
 _LOCK_KEYS: Final[dict[LockSource, CommandErrorKey]] = {
     LockSource.VISU: "control_locked_by_visualisation",
     LockSource.LOGIC: "control_locked_by_logic",
 }
-#: Shown when the Miniserver gave no reason text.
 NO_REASON: Final = "-"
 
 
 def _locked_error(entity: LoxoneEntity) -> HomeAssistantError:
-    """Name the lock holder and the reason; the generic ``control_locked`` when the holder is unknown.
-
-    The holder is unknown when the library refused a locked control before the
-    entity's own ``jLocked`` callback ran (the entity still reads unlocked).
-    """
+    """Translate a lock refusal using the latest reported holder and reason."""
     lock = entity.lock_state
     if (key := _LOCK_KEYS.get(lock.locked)) is None:
         return _error("control_locked", validation=True)
@@ -152,12 +95,7 @@ def _locked_error(entity: LoxoneEntity) -> HomeAssistantError:
 def translate_error(  # noqa: PLR0911 - one branch per contract error class
     entity: LoxoneEntity, err: LoxoneError, *, wrong_code_key: CommandErrorKey = "secured_code_wrong"
 ) -> HomeAssistantError:
-    """Map one library error to its translated Home Assistant error, most specific class first.
-
-    The keyword argument is the translation a refused visualisation password   # feature: wrong_code_key
-    carries; every caller keeps B.5's ``secured_code_wrong`` unless it names    # feature: wrong_code_key
-    the code in its own error text (the alarm panel: ``invalid_code``).         # feature: wrong_code_key
-    """
+    """Map a library error to its translated Home Assistant error."""
     if isinstance(err, LoxoneLockedError):
         if entity.lock_state.is_locked or err.reason == "jLocked":
             return _locked_error(entity)
@@ -195,19 +133,7 @@ async def async_send(
     verify: bool = True,
     wrong_code_key: CommandErrorKey = "secured_code_wrong",
 ) -> CommandResult:
-    """Send one command for ``entity``'s control and await its result.
-
-    Args:
-        entity: The entity the write is for; its decoded lock is checked first.
-        command: The command, built by the library's typed builders.
-        verify: Keep the command's read-back (``VerifySpec``); ``False`` sends
-            it without one, and the result is honestly ``verified=None``.
-
-    Raises:
-        ServiceValidationError: locked or read-only control, argument refused.
-        A secured control without a code raises the same.   # feature: secured_code
-
-    """
+    """Check that the control is writable, then send the command and await its reply."""
     control = entity.control
     if not is_writable(control, entity.lock_state):
         raise _locked_error(entity) if entity.lock_state.is_locked else _error("control_read_only", validation=True)
@@ -235,12 +161,7 @@ async def async_send(
 def loxone_command[**P, R](
     func: Callable[P, Awaitable[R]],
 ) -> Callable[P, Coroutine[Any, Any, R]]:
-    """Decorate an entity method so a library error raised in it is translated.
-
-    The method's first argument is the entity. ``async_send`` already
-    translates; this catches what the method's own command building raises
-    before it gets there (``LoxoneArgumentError`` from a builder).
-    """
+    """Translate library errors raised by a command method."""
 
     @functools.wraps(func)
     async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:

@@ -10,6 +10,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Simplify comments and docstrings shared by the custom integration and the
+  first Home Assistant core export.
+
 - Keep the core export's repair texts, secured-command messages, and recorder
   exclusions with the rows that use them. The first core pull request suggests
   Loxone room names for control devices and uses Home Assistant's shared

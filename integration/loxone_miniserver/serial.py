@@ -1,13 +1,4 @@
-"""The one serial normaliser (WP-B.4; ``foundation.md`` §1.2, R4 §2.2).
-
-A Miniserver's serial is spelled differently per source [O R4 §2.2]: the
-API-key probe's ``snr`` (the entry's unique id, stored **verbatim**), the
-structure file's ``msInfo.serialNr`` (the MAC without colons), and a DHCP
-advertisement's MAC (lowercase, maybe colon-separated). Only a *comparison*
-is normalised, and only through :func:`normalise_serial`, so the DHCP match
-and the takeover comparison (WP-C.2) can never disagree on what "the same
-Miniserver" means. Nothing stored is ever rewritten with it.
-"""
+"""Compare Miniserver serials across different spellings."""
 
 from __future__ import annotations
 

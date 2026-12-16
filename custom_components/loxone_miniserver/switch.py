@@ -1,18 +1,4 @@
-"""The ``switch`` platform (WP-B.14, ``docs/spec/entities/switch.md``).
-
-One entity class, :class:`LoxoneSwitchEntity`, driven by descriptions that carry
-three functions: ``is_on_fn`` (the read), ``turn_on_cmd`` and ``turn_off_cmd``
-(the library builder for each write). The rows (``switch.md`` §1):
-
-* ``Switch`` - ``active``; ``on`` / ``off``;
-* ``TimedSwitch`` - the countdown alone decides; turn-on per ``isStairwayLs``
-  (:func:`timed_switch_turn_on`), turn-off ``off``.
-
-Every write is addressed to the **control** with the documented sub-command
-(``switch.md`` §2) and goes through the one command path (``commands.py``); the
-state is what the Miniserver reports, never what was sent (``switch.md`` §5,
-``foundation.md`` §3). ``PARALLEL_UPDATES`` follows ``foundation.md`` §3.
-"""
+"""Expose Loxone Switch and TimedSwitch controls as switches."""
 
 from __future__ import annotations
 
@@ -45,24 +31,20 @@ if TYPE_CHECKING:
     from .entity import RawValue
     from .runtime import LoxoneConfigEntry
 
-#: commands are serialised per platform; the latency is the accepted cost (``foundation.md`` §3, owner decision O2).
 PARALLEL_UPDATES = 1
 
-#: ``switch.md`` §3: the countdown of a ``TimedSwitch`` - remaining seconds while it runs, and the configured total.
+#: TimedSwitch states for remaining and configured seconds.
 ATTR_DEACTIVATION_DELAY: Final = "deactivation_delay"  # feature: timed_switch_attributes
 ATTR_DEACTIVATION_DELAY_TOTAL: Final = "deactivation_delay_total"  # feature: timed_switch_attributes
 
-#: The countdown attributes kept out of the recorder; the whole set arrives
-#: with the diagnostics row — until then nothing on the switch state is
-#: recorded-away beyond the entity's shared set.
+#: Exclude the countdown attributes from the recorder.
 _COUNTDOWN: frozenset[str] = frozenset(  # feature: timed_switch_attributes
     {ATTR_DEACTIVATION_DELAY, ATTR_DEACTIVATION_DELAY_TOTAL}
 )
 
-#: The comfort-override reason code of ``overrideEntries`` [D Structure File v17 p. 74-76; library ``override_reason``].
+#: Reason code used for a comfort override.
 COMFORT_OVERRIDE_REASON: Final = 3
 
-#: The detail a ``TimedSwitch`` turn-on needs (``switch.md`` §2); named in the refusal.
 STAIRWAY_DETAIL: Final = "isStairwayLs"
 
 _DELAY: Final = "deactivationDelay"
@@ -70,20 +52,13 @@ _DELAY_TOTAL: Final = "deactivationDelayTotal"  # feature: timed_switch_attribut
 _PRESENCE: Final = "presence"
 
 
-# ----------------------------------------------------------------- reads
-
-
 def switch_is_on(control: Control, values: Mapping[str, RawValue]) -> bool | None:
-    """``Switch``: ``active`` above 0 through the shared decoder (``switch.md`` §2, ``foundation.md`` §7)."""
+    """Read the switch's reported active state."""
     return cast("Switch", control).decode("active", values.get("active"))
 
 
 def timed_switch_on(control: Control, values: Mapping[str, RawValue]) -> bool | None:
-    """``TimedSwitch``: the countdown alone - ``0`` off, ``-1`` permanently on, anything else running [D p. 133].
-
-    ``-1`` is this state's own documented "permanently on", not "no value"
-    (``switch.md`` §2); the library's ``timed_switch_is_on`` is the decoder.
-    """
+    """Read the countdown where zero is off and minus one is permanently on."""
     return timed_switch_is_on(cast("TimedSwitch", control).decode(_DELAY, values.get(_DELAY)))
 
 
@@ -148,29 +123,18 @@ def timed_switch_attributes(control: Control, values: Mapping[str, RawValue]) ->
     return attributes
 
 
-# ---------------------------------------------------------------- writes
-
-
 def switch_on(control: Control) -> str:
-    """``on`` [D p. 131]."""
+    """Build the switch-on command."""
     return cast("Switch", control).command_on()
 
 
 def switch_off(control: Control) -> str:
-    """``off`` [D p. 131]."""
+    """Build the switch-off command."""
     return cast("Switch", control).command_off()
 
 
 def timed_switch_turn_on(control: Control) -> str:
-    """Return the turn-on verb per ``isStairwayLs`` (``switch.md`` §2) [D p. 133 + I refusal ``LC-I.F8-3``].
-
-    * stairwell light (true): ``pulse`` - starts or restarts the countdown;
-    * comfort/multifunction (false): ``on`` - permanently on; ``pulse`` would
-      turn such a block **off**, so it is never sent here;
-    * detail missing: refused with a translated error naming the detail - an
-      impulse is never presented as "start the countdown" on a block whose
-      type was never published.
-    """
+    """Choose the turn-on command from the reported TimedSwitch kind."""
     timed = cast("TimedSwitch", control)
     stairway = timed.is_stairway_light
     if stairway is None:
@@ -185,7 +149,7 @@ def timed_switch_turn_on(control: Control) -> str:
 
 
 def timed_switch_off(control: Control) -> str:
-    """``off`` in every branch [D p. 133]."""
+    """Build the TimedSwitch turn-off command."""
     return cast("TimedSwitch", control).command_off()
 
 
@@ -243,29 +207,20 @@ def zone_presence_off(_control: Control) -> str:
     return presence_command(enabled=False)
 
 
-# --------------------------------------------------------------- entities
-
-
 def _unknown(_control: Control, _values: Mapping[str, RawValue]) -> bool | None:
-    """Default read: no information."""
+    """Leave the switch state unknown when the description has no reader."""
     return None
 
 
 def _no_command(_control: Control) -> str:
-    """Default write: a row without a command is a defect, never a silent no-op."""
+    """Reject a write when the description has no command builder."""
     msg = "a switch row without a command"
     raise NotImplementedError(msg)
 
 
 @dataclass(frozen=True, kw_only=True)
 class LoxoneSwitchDescription(LoxoneEntityDescription, SwitchEntityDescription):
-    """A Loxone switch: its read and its two library builders.
-
-    Attributes:
-        is_on_fn: On, off or ``None`` (unknown) from the reported values.
-        turn_on_cmd: The action segment that turns it on (may refuse by raising).
-        turn_off_cmd: The action segment that turns it off.
-    """
+    """Describe how to read and operate a Loxone switch."""
 
     is_on_fn: Callable[[Control, Mapping[str, RawValue]], bool | None] = _unknown
     turn_on_cmd: Callable[[Control], str] = _no_command
@@ -274,32 +229,29 @@ class LoxoneSwitchDescription(LoxoneEntityDescription, SwitchEntityDescription):
 
 
 class LoxoneSwitchEntity(LoxoneEntity, SwitchEntity):
-    """One switch; the state is read back, never set from a command (``switch.md`` §2, §5)."""
+    """Expose a switch whose state comes from Miniserver reports."""
 
     entity_description: LoxoneSwitchDescription
     _unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN  # feature: timed_switch_attributes
 
     @property
     def is_on(self) -> bool | None:
-        """What the Miniserver last reported; ``None`` (unknown) before that."""
+        """Return the last reported switch state, if available."""
         return self.entity_description.is_on_fn(self.control, self.values)
 
     @loxone_command
     async def async_turn_on(self, **_kwargs: Any) -> None:
-        """Send the row's turn-on builder at the control address."""
+        """Send the switch's turn-on command."""
         await self._send(self.entity_description.turn_on_cmd(self.control))
 
     @loxone_command
     async def async_turn_off(self, **_kwargs: Any) -> None:
-        """Send the row's turn-off builder at the control address."""
+        """Send the switch's turn-off command."""
         await self._send(self.entity_description.turn_off_cmd(self.control))
 
     async def _send(self, action: str) -> None:
-        """One command through the one command path (``foundation.md`` §4)."""
+        """Build and send a command for this switch."""
         await async_send(self, Command(uuid=self.control.uuid_action, action=action))
-
-
-# -------------------------------------------------------------------- rows
 
 
 def _mute_id(control: Control) -> str:

@@ -1,35 +1,4 @@
-"""The one generic entity every platform builds on (WP-B.5, ``foundation.md`` §2, §3, §5, §8).
-
-A platform is "data plus a thin entity class": it declares a
-:class:`LoxoneEntityDescription` (which Loxone states the entity reads, how its
-unique id is built, how its value is derived) and subclasses
-:class:`LoxoneEntity` together with Home Assistant's platform base class. This
-module owns everything the platforms share:
-
-* **Subscriptions** (``foundation.md`` §3): on attach the entity seeds itself from
-  the session ``snapshot()`` when one exists, then subscribes to exactly the
-  state uuids its description names plus the control's ``jLocked`` through the
-  library's per-uuid callbacks; every handle goes through ``async_on_remove``, so
-  add and remove are symmetric and a reload cannot leak a listener.
-* **Changed-only writes**: a value equal to the one already held writes nothing.
-* **Unknown until reported** (proposal §3 rule 3): :attr:`LoxoneEntity.values`
-  holds only what the Miniserver has sent; a command never writes it.
-* **Availability**: the entry's one connection signal (``runtime.connected``) and
-  the control's presence in the structure the session applied.
-* **Locks** (``foundation.md`` §5): the library decodes ``jLocked``
-  (``parse_lock``) and answers the write gate (``is_writable``); the entity only
-  holds the decoded :class:`~aioloxone.structure.LockState`.
-* **The eight shared attributes** of ``foundation.md`` §8, kept out of the recorder.
-
-Lifecycle hooks (Home Assistant 2026.10/2026.11): only ``async_added_to_hass``
-is used; no ``foundation.md`` rule needs work before the add, so
-``async_prepare_to_add_to_hass`` is not implemented. ``async_entity_id_changed``
-is implemented because this class implements ``async_added_to_hass`` — that is
-the opt-in to the in-place ``entity_id`` change [D — HA
-contributors.home-assistant.io/blog/2026/10/12/new-entity-lifecycle-hooks/].
-Nothing here is keyed on the ``entity_id`` (subscriptions are per state uuid,
-the connection signal per entry), so there is nothing to re-key.
-"""
+"""Share Miniserver entity state and subscription handling across platforms."""
 
 from __future__ import annotations
 
@@ -67,7 +36,6 @@ if TYPE_CHECKING:
 
     from .runtime import LoxoneConfigEntry, LoxoneRuntime
 
-#: A value as the Miniserver delivered it (``StateValue.value``).
 type RawValue = float | str
 
 #: The legacy ``device_type`` labels a takeover still sees, per control type
@@ -96,48 +64,27 @@ STATIC_ATTRIBUTES = frozenset({ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID, ATT
 #: they belong on the state (audit M3 keeps exactly these).
 LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
 
-#: Attributes all Loxone entities exclude from the recorder.
+#: Exclude shared metadata and lock details from the recorder.
 SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES
 
 
 def _always_available(_entity: LoxoneEntity) -> bool:
-    """Default ``available_fn``: the shared availability rule alone decides."""
+    """Use the shared availability condition alone."""
     return True
 
 
 def _no_value(_control: Control, _values: Mapping[str, RawValue]) -> None:
-    """Default ``value_fn``: no value of its own (a platform class derives one)."""
+    """Leave the value to the platform entity."""
 
 
 def _no_attributes(_control: Control, _values: Mapping[str, RawValue]) -> Mapping[str, Any]:
-    """Default ``attrs_fn``: no attributes beyond the shared eight."""
+    """Provide no additional attributes."""
     return {}
 
 
 @dataclass(frozen=True, kw_only=True)
 class LoxoneEntityDescription(EntityDescription):
-    """What a platform declares for one entity of one control.
-
-    Attributes:
-        state_keys: The Loxone **state names** (``control.states`` keys) this
-            entity reads; ``jLocked`` is always added (``foundation.md`` §5).
-            The first one is the ``state_uuid`` attribute (§8).
-        unique_id_fn: Builds the unique id from the control, through
-            :mod:`.unique_ids` only (frozen shapes, ``storage-layout.md`` §3).
-        value_fn: Derives the entity's value from the control and the values
-            the Miniserver has reported so far (only reported names are present;
-            return ``None`` while what you need is missing — unknown is a state).
-        available_fn: An extra availability condition on top of the shared one.
-        attrs_fn: The platform's extra attributes (never one of the shared eight).
-        writes: The entity sends commands; it is never created for a control the
-            structure marks read-only (``restrictions`` bit 1/5, the library's
-            ``is_writable``).
-        primary: The control's main entity: no name of its own, it takes the
-            device name (``foundation.md`` §2) — or, on a device it rides, the
-            control's own name with the device-name prefix stripped.
-        device_type: The frozen legacy ``device_type`` label when it is not the
-            control type (``foundation.md`` §9); ``None`` derives it.
-    """
+    """Describe the identity, state, and capabilities of a control entity."""
 
     state_keys: tuple[str, ...] = ()
     unique_id_fn: Callable[[Control], str] = unique_ids.primary
@@ -150,15 +97,7 @@ class LoxoneEntityDescription(EntityDescription):
 
 
 def strip_device_prefix(name: str, device_name: str) -> str:
-    """Return ``name`` without a leading ``device_name`` (``foundation.md`` §2) [O].
-
-    Installers name circuits after their controller ("Kitchen Downlight" on the
-    "Kitchen" controller), and Home Assistant 2026.11 prepends the device name
-    for the user, so the prefix would show twice. Only a whole leading word
-    sequence is stripped: the device name must be followed by whitespace. A name
-    equal to the whole device name is kept as it is, and a name that merely
-    contains the device name elsewhere is unchanged.
-    """
+    """Strip a leading device name when a distinct entity name remains."""
     if not device_name or not name.startswith(device_name):
         return name
     rest = name[len(device_name) :]
@@ -230,13 +169,7 @@ def _legacy_state_attributes_wanted(entry: LoxoneConfigEntry) -> bool:
 
 
 class LoxoneEntity(Entity):
-    """One Home Assistant entity for one Loxone control (``foundation.md`` §2-§5, §8).
-
-    Platform classes subclass this together with their Home Assistant base
-    class (``class LoxoneSwitch(LoxoneEntity, SwitchEntity)``) and read
-    :attr:`values`, :attr:`lock_state` and :attr:`control`; they never parse a
-    raw structure dict and never subscribe on their own.
-    """
+    """Track reported state and availability for a Loxone control entity."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
@@ -251,16 +184,7 @@ class LoxoneEntity(Entity):
         *,
         device_control: Control,
     ) -> None:
-        """Bind the entity to its control, description and the device it sits on.
-
-        Args:
-            entry: The loaded config entry (its ``runtime_data`` is the session).
-            control: The control this entity is built for.
-            description: The platform's description.
-            device_control: The control whose device the entity rides — the
-                control itself, or its parent for a sub-control without a device
-                of its own (owner decision I-D1, ``foundation.md`` §1.2).
-        """
+        """Bind the entity to its control, description, and device."""
         self.entity_description = description
         self.control = control
         self._entry = entry
@@ -275,49 +199,45 @@ class LoxoneEntity(Entity):
         # without a reload, so this cannot change under a live entity.
         self._legacy_static_attributes = _legacy_state_attributes_wanted(entry)  # feature: LEGACY_DEVICE_TYPES
         self._attr_unique_id = description.unique_id_fn(control)
-        # The device is created by the platform setup before the entity is added
-        # (``foundation.md`` §1.2 / §3 order); the entity only names it, so it can
-        # never rename or re-model the device it rides.
+        # Refer to the device already registered by platform setup without changing its metadata.
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_control.uuid_action)})
         if description.primary:
             self._attr_name = self._primary_name(control)
 
     def _primary_name(self, control: Control) -> str | None:
-        """Return the primary entity's name: none for the device's own, prefix-stripped for a riding one (§2)."""
+        """Return a separate name only when the entity shares another control's device."""
         if self._device_control is control or self._device_control.uuid_action == control.uuid_action:
             return None
         return strip_device_prefix(control.name, self._device_control.name)
 
-    # ----------------------------------------------------------------- reading
-
     @property
     def values(self) -> Mapping[str, RawValue]:
-        """The reported values by state name; a name is absent until the Miniserver sent it."""
+        """Return the states reported by the Miniserver."""
         return self._values
 
     @property
     def lock_state(self) -> LockState:
-        """The control's decoded lock (``foundation.md`` §5); unlocked until a value says otherwise."""
+        """Return the reported lock or assume it is unlocked until reported."""
         return self._lock_state
 
     @property
     def entry(self) -> LoxoneConfigEntry:
-        """The config entry this entity belongs to."""
+        """Return the entity's config entry."""
         return self._entry
 
     @property
     def runtime(self) -> LoxoneRuntime:
-        """The entry's runtime: the session, the structure, the connection flag."""
+        """Return the entry's runtime data."""
         return self._runtime
 
     @property
     def described_value(self) -> Any:
-        """The description's ``value_fn`` over the reported values (``None`` = unknown)."""
+        """Derive the entity value from its description and the reported states."""
         return self.entity_description.value_fn(self.control, self._values)
 
     @property
     def available(self) -> bool:
-        """Connected, the control still in the structure, and the description's own condition."""
+        """Require a connection, a present control, and the description's availability condition."""
         return (
             super().available
             and self._runtime.connected
@@ -338,10 +258,8 @@ class LoxoneEntity(Entity):
         return attributes
 
     def _structure(self) -> Structure:
-        """Return the structure the session has applied (contract §StructureChanged)."""
+        """Return the current structure applied by the session."""
         return self._runtime.session.structure
-
-    # -------------------------------------------------------------- lifecycle
 
     async def async_added_to_hass(self) -> None:
         """Seed from the snapshot, then subscribe; every handle is released by ``async_on_remove``."""
@@ -359,7 +277,7 @@ class LoxoneEntity(Entity):
         self._present = self._in_structure()
 
     def _subscribe(self, name: str, uuid: str, snapshot: Snapshot | None) -> bool:
-        """Subscribe one state name to one stream, seeded from the snapshot (§3); say whether a seed changed."""
+        """Subscribe to a state stream and report whether its initial value changed."""
         session = self._runtime.session
         self._stream_unsubs[name] = session.subscribe(uuid, functools.partial(self._on_value, name))
         self._stream_uuids[name] = uuid
@@ -369,7 +287,7 @@ class LoxoneEntity(Entity):
 
     @callback
     def _unsubscribe_streams(self) -> None:
-        """Release every stream subscription; add and remove stay symmetric (§3), reload cannot leak."""
+        """Release all state stream subscriptions."""
         for unsub in self._stream_unsubs.values():
             unsub()
         self._stream_unsubs.clear()
@@ -377,20 +295,18 @@ class LoxoneEntity(Entity):
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
-        """Opt in to the in-place ``entity_id`` change: nothing here is keyed on the ``entity_id``."""
+        """Accept in-place entity ID changes without rebuilding subscriptions."""
         super().async_entity_id_changed(old_entity_id)
 
     def _streams(self) -> dict[str, str]:
-        """State name -> uuid for every stream this entity reads, ``jLocked`` included (§5)."""
+        """Map each subscribed state name to its stream UUID."""
         states = self.control.states
         names = (*self.entity_description.state_keys, STATE_LOCKED)
         return {name: states[name] for name in names if name in states}
 
-    # -------------------------------------------------------------- callbacks
-
     @callback
     def _on_value(self, name: str, value: StateValue) -> None:
-        """One value for one state, in arrival order; write only when it changed."""
+        """Apply a pushed value and write state only when it changes."""
         if self._apply(name, value.value):
             self.async_write_ha_state()
 
@@ -409,7 +325,7 @@ class LoxoneEntity(Entity):
 
     @callback
     def _on_connection(self, _connected: bool) -> None:  # noqa: FBT001 - the dispatcher's positional payload
-        """Write the new availability: the entry's connection flipped (logged once by ``entry.py``)."""
+        """Write state when the connection changes."""
         self.async_write_ha_state()
 
     @callback
@@ -472,5 +388,5 @@ class LoxoneEntity(Entity):
             self.async_write_ha_state()
 
     def _in_structure(self) -> bool:
-        """Whether the control is still in the structure the session applied."""
+        """Return whether the control is still in the current structure."""
         return self.control.uuid in self._structure().all_controls

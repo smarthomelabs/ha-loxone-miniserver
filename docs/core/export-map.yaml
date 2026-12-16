@@ -426,20 +426,20 @@ prs:
       # Bronze
       action-setup:
         status: exempt
-        comment: This pull request adds no actions, so there is nothing to register. Actions arrive with a later pull request of this series and are registered in the integration's async_setup then.
+        comment: The integration registers no actions.
       appropriate-polling:
         status: done
-        comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
+        comment: The Miniserver pushes control state over its WebSocket.
       common-modules: done
       config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py, test_reauth.py]}
       config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py, test_reauth.py]}
       reauthentication-flow: {status: done, files: [config_flow.py], tests: [test_reauth.py]}
       dependency-transparency:
         status: done
-        comment: aioloxone 0.2.0 is published on PyPI from the public repository's release workflow with provenance attestations, and this manifest pins aioloxone==0.2.0 exactly.
+        comment: The manifest pins aioloxone to an exact PyPI release.
       docs-actions:
         status: exempt
-        comment: This pull request adds no actions.
+        comment: The integration provides no actions.
       docs-conditions: exempt
       docs-high-level-description: done
       docs-installation-instructions: done

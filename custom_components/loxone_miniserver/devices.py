@@ -1,23 +1,4 @@
-"""Device-registry shapes and the area rule: the hub (WP-B.3), the control devices (WP-B.5).
-
-Every device info here is Home Assistant 2026.11's ``DeviceInfo`` **dataclass**,
-built with keyword fields and read with attributes, never a dict literal
-(``foundation.md`` §1.2). A field this module does not set reads ``UNDEFINED``
-(which is truthy: test it with ``is UNDEFINED``) and never reaches the registry.
-
-**Device model (owner decision D13, I-D1 ruled 2026-11-05;
-``docs/decisions/B.5-device-model.md``).** One main device per control,
-``(loxone_miniserver, <uuidAction>)``, ``via_device_id`` the hub. A sub-control
-with no device of its own in the legacy record — a ``LightControllerV2`` circuit
-above all — **rides its parent control's device** and gets none: no child device
-is created and no ``ChildDeviceInfo`` is built here, because ``storage-layout.md``
-§2 lists no part that already has a device. Window-monitor contacts are one main
-device per contact (``binary_sensor.md`` §4). Lookups use
-``async_get_device_by_identifier`` only, and a device's entry is read as
-``DeviceEntry.config_entry_id``, never ``config_entries``.
-
-Home Assistant applies a room suggestion when creating a control device.
-"""
+"""Describe and register Miniserver hub and control devices."""
 
 from __future__ import annotations
 
@@ -63,9 +44,7 @@ _LOGGER = logging.getLogger(__name__)
 #: The area record's store (``foundation.md`` §1.4): ``{"applied": {device id: area id}}``.
 AREA_STORE_VERSION: Final = 1
 
-#: The hub model when the type code names no known generation — never blank, so
-#: a taken-over user keeps a model on the device page (``foundation.md`` §1.2;
-#: legacy devices stored this literal, ``storage-layout.md`` §2).
+#: Fallback model when the Miniserver generation is unknown.
 PLAIN_MODEL = "Miniserver"
 
 
@@ -95,65 +74,33 @@ def meter_model(control: Control) -> str:
 
 
 def _model_of(control: Control) -> str:
-    """Model on the control device card: the plain control type."""
+    """Return the model name for the control device."""
     return meter_model(control)  # feature: meter_model
     return control.type
 
 
 def _suggested_area(control: Control) -> UndefinedType | str:
-    """Area suggestion for the device card: suggest the control's room once, at creation.
-
-    Home Assistant applies a ``suggested_area`` only when it creates a device,
-    so this is Home Assistant's own convention.
-    The §1.4 area pass owns areas instead: a suggestion would bypass the       # feature: async_apply_room_areas
-    entry's ``areas`` option at creation, so there is none while the pass       # feature: async_apply_room_areas
-    ships.                                                                      # feature: async_apply_room_areas
-    """
+    """Return the initial area suggestion for the control device."""
     return UNDEFINED  # feature: async_apply_room_areas
+    # Home Assistant applies the suggestion only when it creates the device.
     return control.room.name if control.room is not None and control.room.name else UNDEFINED
 
 
 def miniserver_url(data: Mapping[str, Any]) -> URL:
-    """Return the Miniserver's own base address from an entry's ``data``.
-
-    The scheme follows the entry's TLS choice (``CONF_SSL``), never the port:
-    port 443 may be plain HTTP [O R4 §2.1, WP-B.4 evidence table]. The same URL
-    is the session's dial address and the hub's ``configuration_url``.
-    """
+    """Build the Miniserver base URL from the connection settings."""
     scheme = "https" if data.get(CONF_SSL, DEFAULT_SSL) else "http"
     return URL.build(scheme=scheme, host=str(data[CONF_HOST]), port=int(data[CONF_PORT]))
 
 
 def hub_model(generation: MiniserverType) -> str:
-    """Return the hub's ``model`` from the generation the structure layer classified.
-
-    ``aioloxone`` maps ``msInfo.miniserverType`` (codes ``0``-``4``) to the five
-    documented names (library ``structure.md`` SR-3.2); its ``UNKNOWN`` member,
-    for any other code, becomes the plain :data:`PLAIN_MODEL` label instead of
-    the library's "Unknown type" text (``foundation.md`` §1.2). The table itself
-    is the library's; whether the app shows the same labels is ``LC-R.5a-11``.
-    """
+    """Return the hub model name for the identified hardware generation."""
     if generation is MiniserverType.UNKNOWN:
         return PLAIN_MODEL
     return generation.value
 
 
 def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfigEntry) -> DeviceInfo:
-    """Return the hub device's ``DeviceInfo`` (``foundation.md`` §1.2, closed by WP-G.10).
-
-    * identifier ``(loxone_miniserver, <serial>)`` with the probe's ``snr``
-      **verbatim** — never ``msInfo.serialNr``, which is no identity source;
-    * ``connections``: the serial **is** the MAC address [O R4 §2.2], registered
-      as the device's network MAC (owner decision D-2, core plan P.15, which
-      replaces owner decision O1's "no connections") — this is what lets
-      ``registered_devices`` DHCP matching follow a Miniserver whose address
-      changes even when its MAC sits outside the advertised ``504F94*`` prefix;
-    * ``sw_version`` from the probe's ``version`` through the library's
-      ``software_version_string`` — the probe is the only firmware source;
-    * ``name`` from ``msInfo.msName`` (the entry title when the file has none);
-    * ``configuration_url`` from the entry's host, port and TLS choice;
-    * no ``suggested_area``: areas are set through ``foundation.md`` §1.4 only.
-    """
+    """Describe the hub using the identity and firmware reported by the probe."""
     info = structure.ms_info
     return DeviceInfo(
         identifiers={(DOMAIN, probe.serial)},
@@ -167,29 +114,20 @@ def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfig
     )
 
 
-# ------------------------------------------------------------------ control devices
-
-
 class NamedPart(Protocol):
-    """A window-monitor contact as the binary-sensor platform (B.13) hands it over."""
+    """Describe a window monitor contact."""
 
     @property
     def uuid(self) -> str:
-        """The contact's own uuid — its device identifier value."""
+        """Return the contact UUID used to identify its device."""
 
     @property
     def name(self) -> str:
-        """The contact's name — its device name."""
+        """Return the name of the contact device."""
 
 
 def device_control(control: Control, structure: Structure) -> Control:
-    """Return the control whose device an entity of ``control`` rides (I-D1, ``foundation.md`` §1.2).
-
-    A top-level control owns its device. A sub-control rides its parent's
-    device — a lighting-controller circuit is the controller's — so the parent
-    is returned; a sub-control whose parent is missing from the structure falls
-    back to itself rather than to no device.
-    """
+    """Use the parent device for a sub-control when its parent is present."""
     if control.parent is None:
         return control
     parent = structure.all_controls.get(control.parent)
@@ -197,14 +135,7 @@ def device_control(control: Control, structure: Structure) -> Control:
 
 
 def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
-    """Return the main device of one control (``foundation.md`` §1.2).
-
-    Identifier ``(loxone_miniserver, <uuidAction>)`` (the value is frozen, the
-    namespace is this integration's), ``name`` the control's **own** name,
-    ``model`` the Loxone control type string, ``manufacturer`` Loxone,
-    and ``via_device_id`` the hub. Pass the control that owns the device
-    (:func:`device_control`).
-    """
+    """Describe the main device for a control."""
     return DeviceInfo(
         identifiers={(DOMAIN, control.uuid_action)},
         name=control.name,
@@ -328,20 +259,7 @@ async def async_setup_control_devices(
     *,
     create_areas: bool | None = None,
 ) -> None:
-    """Create the device of every control that gets an entity.
-
-    Runs once per setup, after the hub device and before the platforms are
-    forwarded (``foundation.md`` §1.2/§3 order), so every entity names a device
-    that already exists and a riding entity can never create, rename or re-model
-    one. ``controls`` are device-owning controls (:func:`device_control`).
-
-    One call may override the entry's ``areas`` option for that run only (the    # feature: async_apply_room_areas
-    C.6 ``loxone.sync_areas`` alias, ``services-and-events.md`` §1); the          # feature: async_apply_room_areas
-    default keeps the option as the rule. This build then re-places every new    # feature: async_apply_room_areas
-    device by the room rule of ``foundation.md`` §1.4 — the marked line           # feature: async_apply_room_areas
-    delegates to :func:`async_apply_room_areas`, which reports what the run       # feature: async_apply_room_areas
-    applied.                                                                      # feature: async_apply_room_areas
-    """
+    """Register devices for controls that have planned entities."""
     runtime = entry.runtime_data
     registry = dr.async_get(hass)
     for control in controls:
