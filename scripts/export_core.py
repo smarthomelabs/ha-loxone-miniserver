@@ -88,6 +88,24 @@ CUSTOM_ONLY_ROOTS = frozenset({"compat", "takeover", "legacy_compat"})
 CUSTOM_ONLY_NAMES = re.compile(r"legacy_compat|LEGACY_COMPAT|takeover|TAKEOVER", re.IGNORECASE)
 #: Absolute spellings of this integration; core-bound code imports itself relatively.
 ABSOLUTE_SELF = ("custom_components", "homeassistant.components.{domain}", "{domain}")
+_INTERNAL_REFERENCE = re.compile(
+    r"\b(?:WP-|P\.\d|R\d §|D-\d|takeover|legacy|overlay|custom build|custom_components|PyLoxone)|§\d|\.md\b",
+    re.IGNORECASE,
+)
+_REFERENCE_EXCEPTIONS = {
+    "component/climate.py": {
+        # Error keys for writes on the older IRoomController generation.
+        'translation_key="legacy_room_controller_unverified",',
+        'translation_domain=DOMAIN, translation_key="legacy_target_index_unknown"',
+        # Schema key for that controller generation.
+        'key="legacy_room_controller",',
+    },
+    "component/strings.json": {
+        # Definitions for the IRoomController error keys above.
+        '"legacy_room_controller_unverified": {',
+        '"legacy_target_index_unknown": {',
+    },
+}
 #: Manifest order hassfest expects: these first, the rest sorted.
 MANIFEST_HEAD = ("domain", "name")
 #: ``strings.json`` sections that belong to one module: dropped when it is not exported.
@@ -217,6 +235,7 @@ class ExportMap:
     manifest_drop: tuple[str, ...]
     loggers: tuple[str, ...]
     prs: dict[int, PrRow]
+    guard_through: int = 0
     computed_keys: tuple[ComputedKeys, ...] = ()
     entity_platforms: dict[str, str] = field(default_factory=dict)
     registrations: Registrations | None = None
@@ -349,6 +368,9 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
     if not isinstance(data, dict) or not isinstance(data.get("prs"), dict) or not data["prs"]:
         raise ExportError([f"{path}: needs a mapping with a non-empty 'prs' mapping"])
     problems: list[str] = []
+    guard_through = data.get("guard_through", 0)
+    if not isinstance(guard_through, int) or isinstance(guard_through, bool) or guard_through < 0:
+        problems.append(f"{path.name}: guard_through must be a non-negative row number")
     prs: dict[int, PrRow] = {}
     seen: dict[str, int] = {}
     for number, raw in data["prs"].items():
@@ -394,6 +416,7 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
         manifest_drop=tuple(data.get("manifest_drop") or ("version", "issue_tracker")),
         loggers=tuple(data.get("manifest_loggers") or ("aioloxone",)),
         prs=prs,
+        guard_through=guard_through,
         computed_keys=_computed_keys(data.get("computed_translation_keys"), path),
         entity_platforms=dict(data.get("entity_platforms") or {}),
         registrations=_registrations(data.get("registrations"), prs, path),
@@ -2110,6 +2133,21 @@ def _core_style(files: dict[str, bytes]) -> dict[str, bytes]:
     return {**files, **styled}
 
 
+def _internal_reference_problems(component: dict[str, bytes], tests: dict[str, bytes]) -> list[str]:
+    """Find internal references in the files as they would be written."""
+    problems = []
+    for group, files in (("component", component), ("tests", tests)):
+        for name, blob in sorted(files.items()):
+            if Path(name).suffix not in (".py", ".json", ".yaml"):
+                continue
+            path = f"{group}/{name}"
+            allowed = _REFERENCE_EXCEPTIONS.get(path, set())
+            for lineno, line in enumerate(blob.decode("utf-8").splitlines(), 1):
+                if (match := _INTERNAL_REFERENCE.search(line)) and line.strip() not in allowed:
+                    problems.append(f"{path}:{lineno}: internal export reference {match[0]!r}")
+    return problems
+
+
 @dataclass(slots=True)
 class _Staged:
     """One pass over the file set: the cut modules and their analysis, and what the pass added or missed."""
@@ -2292,8 +2330,6 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     except ExportError as err:
         problems += err.problems
         quality = QualityResult("", {}, [], [])
-    if problems:
-        raise ExportError(problems)
     warnings = quality.warnings
     if not tests:
         warnings.append(f"no core tests for PRs 1..{pr} under {export_map.tests_source} (P.22 ports them)")
@@ -2303,10 +2339,16 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     component[STRINGS] = _dump_json(subset)
     component[ICONS] = _dump_json(reduce_icons(json.loads((core_dir / ICONS).read_text("utf-8")), subset, services))
     component[QUALITY_SCALE] = quality.text.encode()
+    component = _core_style(component)
+    tests = _core_style(tests)
+    if pr <= export_map.guard_through:
+        problems += _internal_reference_problems(component, tests)
+    if problems:
+        raise ExportError(problems)
     return Export(
         pr=pr,
-        component=_core_style(component),
-        tests=_core_style(tests),
+        component=component,
+        tests=tests,
         closure_added=closure_added,
         warnings=warnings,
         notes=notes,

@@ -20,6 +20,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Added
 
+- Reject internal references in component and test files exported for the
+  first Home Assistant core pull request.
+
 - Core export tooling for the Home Assistant core submission (WP-P.21, core
   plan §2.1, §2.4, §2.7, §3), no change to the shipped integration:
   `scripts/export_core.py --pr <n> --dest <core checkout>` writes one core

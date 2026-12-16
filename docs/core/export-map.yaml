@@ -36,6 +36,8 @@ domain: loxone_miniserver
 tests_source: tests_core/loxone_miniserver
 documentation: https://www.home-assistant.io/integrations/loxone_miniserver
 brands_merged: false
+# Reject internal references in exported component and test files through this row.
+guard_through: 1
 # Manifest keys of the core-bound manifest that only appear from a given PR on.
 manifest_keys_from:
   dhcp: 2

@@ -80,4 +80,86 @@ subprocess smoke test.
 
 STEP 1 READY: core: rewrite PR 1 comments and docstrings
 
-WP P.23c STATUS: BLOCKED | head 24211eb | Sandbox denies loopback binds and prek log access. Step 1 awaits the integrator's commit.
+The integrator committed step 1 as `8836414` and reported green hooks.
+
+## Step 2 — Export guard
+
+The exporter scans the final component and test files with Python, JSON, or
+YAML extensions through `guard_through: 1`. Each failure names the file, line,
+and matching reference. The synthetic case exercises all three extensions
+and checks that a later row with the same references still exports.
+
+The allow-list matches a complete trimmed line in a single exported file.
+
+| File | Allowed line | Reason |
+|---|---|---|
+| `component/climate.py` | `translation_key="legacy_room_controller_unverified",` | Error key for an unverified write on the older IRoomController generation |
+| `component/climate.py` | `translation_domain=DOMAIN, translation_key="legacy_target_index_unknown"` | Error key for an unknown target index on that controller |
+| `component/climate.py` | `key="legacy_room_controller",` | Schema key for that controller generation |
+| `component/strings.json` | `"legacy_room_controller_unverified": {` | Defines the translation for the unverified controller write |
+| `component/strings.json` | `"legacy_target_index_unknown": {` | Defines the translation for the unknown target index |
+
+Non-vacuity proof from `prove_nonvacuous.sh`.
+`test_export_guard_checks_written_component_and_test_files` reported
+`1 failed, 5 warnings` with the guard call removed and `1 passed, 5 warnings`
+with it restored. The real PR 1 export also passed with enforcement enabled.
+
+### Guard audit
+
+Ran every row with closure and a temporary map enabling the guard through
+row 29. **Every later row from 2 through 29 would fail the guard.** Row 4
+also reported 26 missing sensor translation keys from `health.py`, the
+existing export blocker. The committed map enforces the guard through row 1.
+
+| Row | Flagged lines | Files with references |
+|---|---:|---:|
+| 1 | 0 | 0 |
+| 2 | 5 | 2 |
+| 3 | 6 | 2 |
+| 4 | 109 | 7 |
+| 5 | 333 | 16 |
+| 6 | 334 | 17 |
+| 7 | 386 | 19 |
+| 8–9 | 459 each | 22 each |
+| 10 | 552 | 23 |
+| 11 | 579 | 24 |
+| 12 | 618 | 25 |
+| 13 | 636 | 26 |
+| 14 | 667 | 27 |
+| 15–16 | 699 each | 28 each |
+| 17 | 750 | 29 |
+| 18 | 826 | 32 |
+| 19 | 880 | 33 |
+| 20 | 914 | 36 |
+| 21 | 948 | 39 |
+| 22 | 1,032 | 40 |
+| 23 | 1,092 | 41 |
+| 24 | 1,128 | 45 |
+| 25 | 1,165 | 48 |
+| 26–27 | 1,180 each | 51 each |
+| 28–29 | 1,186 each | 53 each |
+
+Comments and docstrings in `config_flow.py` and `test_dhcp.py` account for
+all findings in rows 2 and 3.
+
+### Step 2 verification
+
+| Frozen check | Result |
+|---|---|
+| `pytest -q -p no:cacheprovider tests/test_export_core.py tests/test_core_pr1.py` | 164 passed. The subprocess smoke test failed on the sandbox loopback bind. |
+| `pytest -q -p no:cacheprovider tests_core` | 86 passed. All four snapshots passed. |
+| `mypy` | No issues in 236 files |
+| Ruff check and format | Passed. 306 files already formatted. |
+| Custom build, complete strings, and supported controls checks | Generated files are current |
+| Normal CLI exports for rows 2 and 29 | Exported successfully under the configured guard threshold |
+
+### Step 6 follow-up
+
+The integrator reported intermittent reordering of the availability writes
+in `test_connection_loss_and_recovery_log_once_each_at_info`. Step 6 will
+wait on the state transitions, preserve the current assertions, and run the
+test 30 consecutive times.
+
+STEP 2 READY: export: reject internal references in core PR 1
+
+WP P.23c STATUS: BLOCKED | head 8836414 | Awaiting the integrator's step 2 commit.

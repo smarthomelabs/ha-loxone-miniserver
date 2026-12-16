@@ -56,10 +56,12 @@ def test_map_assigns_every_core_bound_file_to_exactly_one_pr() -> None:
 
 def test_real_pr1_exports_strictly() -> None:
     """PR 1's row files import no module of a later row: the strict export needs no closure (P.23a seams cut)."""
+    export_map = exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP)
+    assert export_map.guard_through >= 1
     export = exporter.build_export(REPO_ROOT, 1)
     assert export.closure_added == []
     modules = {name for name in export.component if name.endswith(".py")}
-    assert modules == set(exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP).files(1))
+    assert modules == set(export_map.files(1))
     # Review P.23 B1: the seam modules leave PR 1; nothing core imports them.
     assert "features.py" not in modules
     assert "extension.py" not in modules
@@ -76,6 +78,34 @@ def test_real_pr1_exports_strictly() -> None:
         "async_get_supported_subentry_types",
     ):
         assert gone not in flow, gone
+
+
+def test_export_guard_checks_written_component_and_test_files(tmp_path: Path) -> None:
+    """Reject internal references in guarded rows and leave later rows available for porting."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    export_map["documentation"] = "https://example.invalid/internal/readiness.md"
+    export_map["prs"][1]["quality_scale"]["docs-triggers"] = {
+        "status": "exempt",
+        "comment": "Reviewed in P.42.",
+    }
+    root = make_repo(tmp_path, export_map=export_map)
+    component = root / "integration" / DOMAIN / "__init__.py"
+    component.write_text(component.read_text() + "\n# See WP-A for context.\n", encoding="utf-8")
+    test = root / "tests_core" / DOMAIN / "test_init.py"
+    test.write_text(test.read_text() + "\n# Ported from PyLoxone.\n", encoding="utf-8")
+
+    problems = _expect_error(root)
+    assert {problem.split(":", 1)[0] for problem in problems} == {
+        "component/__init__.py",
+        "component/manifest.json",
+        "component/quality_scale.yaml",
+        "tests/test_init.py",
+    }
+
+    later = exporter.build_export(root, 2)
+    assert b"# See WP-A for context." in later.component["__init__.py"]
+    assert b"# Ported from PyLoxone." in later.tests["test_init.py"]
 
 
 def test_real_pr1_fails_when_a_seam_module_is_scheduled_later(tmp_path: Path) -> None:
