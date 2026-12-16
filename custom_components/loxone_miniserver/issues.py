@@ -45,6 +45,7 @@ import re
 from typing import TYPE_CHECKING, Final
 
 from aioloxone.controls.system import Severity, message_center_issue_id
+from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from homeassistant.helpers import issue_registry as ir
 
 from .const import CONF_TOKEN_UNSECURE_PASSWORD, DOMAIN
@@ -126,8 +127,15 @@ def _create(  # noqa: PLR0913 - the issue's full shape, keyword-only beyond the 
 
 
 def async_raise_firmware_unsupported(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Raise the firmware repair: ``connect()`` refused the device below the 10.2 floor [D]."""
-    _create(hass, entry, _issue_id("firmware_unsupported", entry), "firmware_unsupported")
+    """Raise the firmware repair: ``connect()`` refused the device below the library floor [D]."""
+    floor = ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE)
+    _create(
+        hass,
+        entry,
+        _issue_id("firmware_unsupported", entry),
+        "firmware_unsupported",
+        placeholders={"minimum_firmware": floor},
+    )
 
 
 def async_raise_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEntry, *, new_serial: str) -> None:

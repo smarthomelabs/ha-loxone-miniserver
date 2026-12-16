@@ -47,6 +47,8 @@
       "legacy_entry_missing": "Es gibt keine alte Loxone-Konfiguration zur Übernahme: Sie wurde entfernt, während dieser Dialog offen war, oder die Anfrage hat keine gespeicherte benannt. Es wurde nichts geändert.",
       "no_serial": "Das Gerät hat keine Seriennummer gemeldet, es kann daher nicht als Miniserver hinzugefügt werden.",
       "not_loxone_miniserver": "Das gefundene Loxone-Gerät ist kein Miniserver.",
+      "reauth_successful": "Die Anmeldedaten für diesen Miniserver wurden aktualisiert.",
+      "reconfigure_successful": "Die Adresse und die Anmeldedaten dieses Miniservers wurden aktualisiert.",
       "smartmacherei_not_supported": "Diese Loxone-Konfiguration stammt aus der smartmacherei-Distribution, deren Entitäten nach Hardware statt nach Steuerung gruppiert sind. Eine Übernahme wird noch nicht unterstützt. Richte den Miniserver stattdessen als neuen Loxone-Miniserver-Eintrag ein; eine Übernahme für diese Distribution kann in einer späteren Version kommen.",
       "takeover_merged": "Die Übernahme wurde auf dem Loxone-Miniserver-Eintrag vermerkt, dem dieser Miniserver bereits gehört, und Home Assistant wurde gebeten, diesen Eintrag neu zu laden; die alte Konfiguration wurde deaktiviert, nicht entfernt. Es wurde kein zweiter Eintrag angelegt.",
       "unique_id_mismatch": "Der Miniserver, der unter dieser Adresse geantwortet hat, gehört nicht zu diesem Eintrag. Korrigiere die Adresse, wenn der alte Miniserver noch in Betrieb ist. Wenn du die Hardware ausgetauscht hast, behalte diesen Eintrag. Für diesen Eintrag wird eine Reparatur angeboten. Damit stellst du den Eintrag auf das neue Gerät um.",
@@ -924,7 +926,7 @@
       "message": "Eine Loxone-Audiozone spielt ihre Favoriten nur nach Nummer: Gib die Nummer des Favoriten als Medieninhalts-ID mit dem Medieninhaltstyp „favorite“ an. Favoritennamen sind Projektdaten, die diese Integration nicht nachschlagen kann."
     },
     "firmware_unsupported": {
-      "message": "Der Miniserver läuft mit einer älteren Firmware als 10.2, die diese Integration nicht unterstützt. Aktualisiere den Miniserver mit Loxone Config und lade die Integration neu."
+      "message": "Der Miniserver läuft mit einer älteren Firmware als {minimum_firmware}, die diese Integration nicht unterstützt. Aktualisiere den Miniserver mit Loxone Config und lade die Integration neu."
     },
     "gate_position_unverified": {
       "message": "Dieses Tor kann noch nicht zu einer Position gefahren werden: Der Positionsbefehl ist für Tore nicht bestätigt. Verwende Öffnen, Schließen oder Stop."
@@ -1031,7 +1033,7 @@
       "title": "Kein Ereignisplatz frei auf dem Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Dieser Miniserver verweigert Verbindungen, weil seine Firmware unter dem unterstützten Minimum von 10.2 liegt. Aktualisiere sie mit Loxone Config und lade diesen Integrations-Eintrag neu.\n\nEintrag: `{entry_id}`",
+      "description": "Dieser Miniserver verweigert Verbindungen, weil seine Firmware unter dem unterstützten Minimum von {minimum_firmware} liegt. Aktualisiere sie mit Loxone Config und lade diesen Integrations-Eintrag neu.\n\nEintrag: `{entry_id}`",
       "title": "Die Miniserver-Firmware ist zu alt ({entry_id})"
     },
     "legacy_compat_ends": {

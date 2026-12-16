@@ -9,7 +9,7 @@
       "title": "Žádný volný slot událostí na Miniserveru ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Configu a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
+      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem {minimum_firmware}. Aktualizujte jej pomocí Loxone Configu a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
       "title": "Firmware Miniserveru je příliš starý ({entry_id})"
     },
     "message_center_entry": {

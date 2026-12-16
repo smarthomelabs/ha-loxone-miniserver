@@ -6,14 +6,7 @@ three functions: ``is_on_fn`` (the read), ``turn_on_cmd`` and ``turn_off_cmd``
 
 * ``Switch`` - ``active``; ``on`` / ``off``;
 * ``TimedSwitch`` - the countdown alone decides; turn-on per ``isStairwayLs``
-  (:func:`timed_switch_turn_on`), turn-off ``off``; remaining and total are
-  attributes;
-* ``IntercomV2`` mute - ``muted``; ``mute/1`` / ``mute/0``;
-* ``IRoomControllerV2`` comfort override - on only for a comfort-reason entry
-  (:func:`comfort_override_is_on`); ``override/{comfortId}`` / ``stopOverride``;
-* ``LightControllerV2`` presence - both permission bits; ``presence/on`` / ``presence/off``;
-* ``AudioZoneV2`` presence simulation - only where the zone's permission allows
-  it; ``presence/on`` / ``presence/off``.
+  (:func:`timed_switch_turn_on`), turn-off ``off``.
 
 Every write is addressed to the **control** with the documented sub-command
 (``switch.md`` §2) and goes through the one command path (``commands.py``); the
@@ -56,8 +49,15 @@ if TYPE_CHECKING:
 PARALLEL_UPDATES = 1
 
 #: ``switch.md`` §3: the countdown of a ``TimedSwitch`` - remaining seconds while it runs, and the configured total.
-ATTR_DEACTIVATION_DELAY: Final = "deactivation_delay"
-ATTR_DEACTIVATION_DELAY_TOTAL: Final = "deactivation_delay_total"
+ATTR_DEACTIVATION_DELAY: Final = "deactivation_delay"  # feature: timed_switch_attributes
+ATTR_DEACTIVATION_DELAY_TOTAL: Final = "deactivation_delay_total"  # feature: timed_switch_attributes
+
+#: The countdown attributes kept out of the recorder; the whole set arrives
+#: with the diagnostics row — until then nothing on the switch state is
+#: recorded-away beyond the entity's shared set.
+_COUNTDOWN: frozenset[str] = frozenset(  # feature: timed_switch_attributes
+    {ATTR_DEACTIVATION_DELAY, ATTR_DEACTIVATION_DELAY_TOTAL}
+)
 
 #: The comfort-override reason code of ``overrideEntries`` [D Structure File v17 p. 74-76; library ``override_reason``].
 COMFORT_OVERRIDE_REASON: Final = 3
@@ -66,7 +66,7 @@ COMFORT_OVERRIDE_REASON: Final = 3
 STAIRWAY_DETAIL: Final = "isStairwayLs"
 
 _DELAY: Final = "deactivationDelay"
-_DELAY_TOTAL: Final = "deactivationDelayTotal"
+_DELAY_TOTAL: Final = "deactivationDelayTotal"  # feature: timed_switch_attributes
 _PRESENCE: Final = "presence"
 
 
@@ -179,6 +179,8 @@ def timed_switch_turn_on(control: Control) -> str:
             translation_key="timed_switch_kind_unknown",
             translation_placeholders={"detail": STAIRWAY_DETAIL},
         )
+    # A pulse starts the stairwell countdown and switches a comfort block off,
+    # so a comfort block needs the on command.
     return timed.command_pulse() if stairway else timed.command_on()
 
 
@@ -275,7 +277,7 @@ class LoxoneSwitchEntity(LoxoneEntity, SwitchEntity):
     """One switch; the state is read back, never set from a command (``switch.md`` §2, §5)."""
 
     entity_description: LoxoneSwitchDescription
-    _unrecorded_attributes = SHARED_ATTRIBUTES | {ATTR_DEACTIVATION_DELAY, ATTR_DEACTIVATION_DELAY_TOTAL}
+    _unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN  # feature: timed_switch_attributes
 
     @property
     def is_on(self) -> bool | None:
@@ -325,6 +327,91 @@ def _zone_presence_allowed(control: Control) -> bool:
     return _has_presence_state(control) and cast("AudioZoneV2", control).presence_allowed
 
 
+def _mute_schemas() -> tuple[ControlSchema, ...]:
+    """Return the ``IntercomV2`` mute row."""
+    return (
+        ControlSchema(
+            control_types=frozenset({IntercomV2.loxone_type}),
+            platform=Platform.SWITCH,
+            description=LoxoneSwitchDescription(
+                key="mute",
+                translation_key="mute",
+                state_keys=("muted",),
+                unique_id_fn=_mute_id,
+                is_on_fn=mute_is_on,
+                turn_on_cmd=mute_on,
+                turn_off_cmd=mute_off,
+            ),
+            entity_cls=LoxoneSwitchEntity,
+        ),
+    )
+
+
+def _comfort_override_schemas() -> tuple[ControlSchema, ...]:
+    """Return the ``IRoomControllerV2`` comfort-override row."""
+    return (
+        ControlSchema(
+            control_types=frozenset({IRoomControllerV2.loxone_type}),
+            platform=Platform.SWITCH,
+            description=LoxoneSwitchDescription(
+                key="comfort_override",
+                translation_key="comfort_override",
+                entity_category=EntityCategory.CONFIG,
+                state_keys=("overrideEntries",),
+                unique_id_fn=_override_id,
+                is_on_fn=comfort_override_is_on,
+                turn_on_cmd=comfort_override_on,
+                turn_off_cmd=comfort_override_off,
+            ),
+            entity_cls=LoxoneSwitchEntity,
+        ),
+    )
+
+
+def _lcv2_presence_schemas() -> tuple[ControlSchema, ...]:
+    """Return the ``LightControllerV2`` presence-detection row."""
+    return (
+        ControlSchema(
+            control_types=frozenset({LightControllerV2.loxone_type}),
+            platform=Platform.SWITCH,
+            description=LoxoneSwitchDescription(
+                key="presence_detection",
+                translation_key="presence_detection",
+                entity_category=EntityCategory.CONFIG,
+                state_keys=(_PRESENCE,),
+                unique_id_fn=_presence_id,
+                is_on_fn=lcv2_presence_is_on,
+                turn_on_cmd=lcv2_presence_on,
+                turn_off_cmd=lcv2_presence_off,
+            ),
+            entity_cls=LoxoneSwitchEntity,
+            predicate=_has_presence_state,
+        ),
+    )
+
+
+def _zone_presence_schemas() -> tuple[ControlSchema, ...]:
+    """Return the ``AudioZoneV2`` presence-simulation row."""
+    return (
+        ControlSchema(
+            control_types=frozenset({AudioZoneV2.loxone_type}),
+            platform=Platform.SWITCH,
+            description=LoxoneSwitchDescription(
+                key="presence_simulation",
+                translation_key="presence_simulation",
+                entity_category=EntityCategory.CONFIG,
+                state_keys=(_PRESENCE,),
+                unique_id_fn=_presence_id,
+                is_on_fn=zone_presence_is_on,
+                turn_on_cmd=zone_presence_on,
+                turn_off_cmd=zone_presence_off,
+            ),
+            entity_cls=LoxoneSwitchEntity,
+            predicate=_zone_presence_allowed,
+        ),
+    )
+
+
 SCHEMAS: tuple[ControlSchema, ...] = (
     ControlSchema(
         control_types=frozenset({Switch.loxone_type}),
@@ -344,77 +431,24 @@ SCHEMAS: tuple[ControlSchema, ...] = (
         platform=Platform.SWITCH,
         description=LoxoneSwitchDescription(
             key="timed_switch",
-            state_keys=(_DELAY, _DELAY_TOTAL),
+            state_keys=(
+                _DELAY,
+                _DELAY_TOTAL,  # feature: timed_switch_attributes
+            ),
             primary=True,
             is_on_fn=timed_switch_on,
-            attrs_fn=timed_switch_attributes,
+            attrs_fn=timed_switch_attributes,  # feature: timed_switch_attributes
             turn_on_cmd=timed_switch_turn_on,
             turn_off_cmd=timed_switch_off,
         ),
         entity_cls=LoxoneSwitchEntity,
     ),
-    ControlSchema(
-        control_types=frozenset({IntercomV2.loxone_type}),
-        platform=Platform.SWITCH,
-        description=LoxoneSwitchDescription(
-            key="mute",
-            translation_key="mute",
-            state_keys=("muted",),
-            unique_id_fn=_mute_id,
-            is_on_fn=mute_is_on,
-            turn_on_cmd=mute_on,
-            turn_off_cmd=mute_off,
-        ),
-        entity_cls=LoxoneSwitchEntity,
-    ),
-    ControlSchema(
-        control_types=frozenset({IRoomControllerV2.loxone_type}),
-        platform=Platform.SWITCH,
-        description=LoxoneSwitchDescription(
-            key="comfort_override",
-            translation_key="comfort_override",
-            entity_category=EntityCategory.CONFIG,
-            state_keys=("overrideEntries",),
-            unique_id_fn=_override_id,
-            is_on_fn=comfort_override_is_on,
-            turn_on_cmd=comfort_override_on,
-            turn_off_cmd=comfort_override_off,
-        ),
-        entity_cls=LoxoneSwitchEntity,
-    ),
-    ControlSchema(
-        control_types=frozenset({LightControllerV2.loxone_type}),
-        platform=Platform.SWITCH,
-        description=LoxoneSwitchDescription(
-            key="presence_detection",
-            translation_key="presence_detection",
-            entity_category=EntityCategory.CONFIG,
-            state_keys=(_PRESENCE,),
-            unique_id_fn=_presence_id,
-            is_on_fn=lcv2_presence_is_on,
-            turn_on_cmd=lcv2_presence_on,
-            turn_off_cmd=lcv2_presence_off,
-        ),
-        entity_cls=LoxoneSwitchEntity,
-        predicate=_has_presence_state,
-    ),
-    ControlSchema(
-        control_types=frozenset({AudioZoneV2.loxone_type}),
-        platform=Platform.SWITCH,
-        description=LoxoneSwitchDescription(
-            key="presence_simulation",
-            translation_key="presence_simulation",
-            entity_category=EntityCategory.CONFIG,
-            state_keys=(_PRESENCE,),
-            unique_id_fn=_presence_id,
-            is_on_fn=zone_presence_is_on,
-            turn_on_cmd=zone_presence_on,
-            turn_off_cmd=zone_presence_off,
-        ),
-        entity_cls=LoxoneSwitchEntity,
-        predicate=_zone_presence_allowed,
-    ),
 )
+
+SCHEMAS += _mute_schemas()  # feature: _mute_schemas
+SCHEMAS += _comfort_override_schemas()  # feature: _comfort_override_schemas
+SCHEMAS += _lcv2_presence_schemas()  # feature: _lcv2_presence_schemas
+SCHEMAS += _zone_presence_schemas()  # feature: _zone_presence_schemas
 
 
 async def async_setup_entry(

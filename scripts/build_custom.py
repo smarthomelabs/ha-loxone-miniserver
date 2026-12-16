@@ -46,6 +46,10 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.build_strings import resolve_common_references  # noqa: E402
+
 DOMAIN = "loxone_miniserver"
 CORE_DIR = Path("integration") / DOMAIN
 OVERLAY_DIR = Path("custom") / "overlay"
@@ -116,7 +120,7 @@ def merge_strings(core: bytes, overlay: bytes) -> bytes:
     if not isinstance(merged, dict) or not isinstance(additions, dict):
         raise LayoutError(f"{STRINGS} must be a JSON object on both sides")
     _merge_strings_into(merged, additions, ())
-    return (json.dumps(merged, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    return (json.dumps(resolve_common_references(merged), indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
 
 
 def deepen_relative_imports(source: bytes) -> bytes:

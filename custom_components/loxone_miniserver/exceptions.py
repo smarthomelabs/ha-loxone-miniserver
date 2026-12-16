@@ -37,9 +37,13 @@ class CannotConnectError(ConfigEntryNotReady):
 class FirmwareUnsupportedError(ConfigEntryError):
     """The Miniserver runs firmware below the library's floor; a retry cannot help."""
 
-    def __init__(self) -> None:
-        """Point at the translated exception text."""
-        super().__init__(translation_domain=DOMAIN, translation_key="firmware_unsupported")
+    def __init__(self, minimum_firmware: str) -> None:
+        """Point at the translated exception text; the raise site carries the library's floor."""
+        super().__init__(
+            translation_domain=DOMAIN,
+            translation_key="firmware_unsupported",
+            translation_placeholders={"minimum_firmware": minimum_firmware},
+        )
 
 
 class MiniserverReplacedError(ConfigEntryError):

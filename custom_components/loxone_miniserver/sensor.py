@@ -160,7 +160,12 @@ class LoxoneSensor(LoxoneEntity, SensorEntity):
 class LoxoneTrackerSensor(LoxoneSensor):
     """The tracker: an unreadable payload keeps the previous list (``sensor.md`` §4)."""
 
-    _unrecorded_attributes = SHARED_ATTRIBUTES | {"entries"}
+    _unrecorded_attributes = frozenset(
+        {
+            "entries",
+            *SHARED_ATTRIBUTES,  # feature: diagnostics
+        }
+    )
 
     def __init__(
         self,

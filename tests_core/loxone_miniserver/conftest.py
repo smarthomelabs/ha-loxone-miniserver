@@ -130,6 +130,8 @@ class FakeDevice:
         self.version = FAKE_FIRMWARE_VERSION
         #: Every ``(user, password)`` the flow's session factory was handed.
         self.logins: list[tuple[str, str]] = []
+        #: The ``auth_failures`` ledger the flow passed to the client (None if not passed).
+        self.ledger: Any = None
         self._faults: list[tuple[Fault, dict[str, Any]]] = []
 
     def inject(self, fault: Fault, **params: Any) -> None:
@@ -178,6 +180,7 @@ def miniserver() -> Iterator[FakeDevice]:
 
     def _factory(http: Any, url: str, **kwargs: Any) -> FakeClient:
         device.logins.append((str(kwargs["user"]), str(kwargs["password"])))
+        device.ledger = kwargs.get("auth_failures")
         if str(kwargs["password"]) != FAKE_PASSWORD:
             raise LoxoneInvalidCredentialsError(_REFUSAL)
         return device.build_client()

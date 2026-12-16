@@ -211,7 +211,12 @@ class LoxoneCover(LoxoneEntity, CoverEntity):
     """What every cover shares: motion and closed from reports only, the one send helper."""
 
     entity_description: LoxoneCoverDescription
-    _unrecorded_attributes = SHARED_ATTRIBUTES | _MOVING_ATTRIBUTES
+    _unrecorded_attributes = frozenset(
+        {
+            *_MOVING_ATTRIBUTES,
+            *SHARED_ATTRIBUTES,  # feature: diagnostics
+        }
+    )
 
     async def async_added_to_hass(self) -> None:
         """Register on the entry's runtime on top of the entity subscriptions (audit M6).

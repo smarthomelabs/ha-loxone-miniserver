@@ -31,6 +31,7 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from aioloxone import LoxoneAuthError, LoxoneError, LoxoneUnsupportedError
+from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -52,7 +53,7 @@ from ..runtime import LoxoneRuntime, drop_auth_failure_ledger
 from ..serial import same_serial
 
 if TYPE_CHECKING:
-    from aioloxone import ApiKeyInfo, StructureStore
+    from aioloxone import ApiKeyInfo
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.device_registry import AnyDeviceEntry
     from homeassistant.helpers.typing import ConfigType
@@ -109,11 +110,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
     :mod:`.entry` (WP-B.3, ``foundation.md`` §3); the hook itself is here
     because Home Assistant's checks read ``__init__.py`` (module docstring).
     """
-    # No feature offers a structure cache before its row (review P.23a M2);
-    # None is the library's own no-cache default.
-    store: StructureStore | None = None
-    store = features.structure_store(hass, entry.entry_id)  # feature: features
-    session = build_session(hass, entry, structure_store=store)
+    session = build_session(
+        hass,
+        entry,
+        structure_store=features.structure_store(hass, entry.entry_id),  # feature: features
+    )
     events = SessionEvents(hass, entry)
     unsubscribe = session.subscribe_events(events.handle)
     # Also on any failure path: Home Assistant runs these when the setup raises,
@@ -146,7 +147,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         )
         events.runtime = runtime
         entry.runtime_data = runtime
-        async_remove_unplanned(hass, entry, runtime.plan)
+        async_remove_unplanned(hass, entry, runtime.plan)  # feature: async_remove_unplanned
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
         await hass.config_entries.async_forward_entry_setups(entry, entry_helpers.PLATFORMS)
         forwarded = True
@@ -183,7 +184,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             # (``services-and-events.md`` §4 — never an issue for an entry
             # that does not exist; this one does).
             features.firmware_refused(hass, entry)  # feature: features
-            raise FirmwareUnsupportedError from err
+            floor = ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE)
+            raise FirmwareUnsupportedError(floor) from err
         raise CannotConnectError from err
     entry.async_create_background_task(hass, async_run_session(session), name=f"{DOMAIN} session {entry.entry_id}")
 
@@ -216,6 +218,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
         hass.config_entries.async_update_entry(entry, minor_version=CONFIG_ENTRY_MINOR_VERSION)
 
 
+async def _async_remove_area_store(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Delete the entry's §1.4 area record (``foundation.md`` §1.4)."""
+    await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Revoke the entry's token on the Miniserver: the one place ``killtoken`` is sent.
 
@@ -231,7 +238,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     first; the kill-token session builds without a structure store, so it
     cannot write the deleted cache file back.
     """
-    await Store[dict[str, object]](hass, AREA_STORE_VERSION, area_store_key(entry.entry_id)).async_remove()
+    await _async_remove_area_store(hass, entry)  # feature: _async_remove_area_store
     await features.async_remove_entry(hass, entry.entry_id)  # feature: features
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)

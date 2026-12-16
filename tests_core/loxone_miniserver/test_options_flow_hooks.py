@@ -97,10 +97,16 @@ def ensure_handler_registered() -> None:
 
 
 class SyntheticOptionsFlow(OptionsFlow):
-    """An options flow standing in for a feature's (rule 2: invented)."""
+    """An options flow standing in for a feature's (rule 2: invented).
+
+    It finishes with a create-entry result, not an invented abort reason:
+    core's test harness refuses an abort whose ``options.abort`` translation
+    does not exist (dry run P.23), and shipping a string for a flow that
+    only exists in this test would be worse.
+    """
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_abort(reason="synthetic")
+        return self.async_create_entry(title="Synthetic", data={})
 
 
 async def test_no_options_flow_means_the_entry_offers_no_options(hass: HomeAssistant) -> None:
@@ -140,5 +146,4 @@ async def test_an_options_flow_factory_builds_the_flow(hass: HomeAssistant) -> N
     entry = entry_for_hass(hass, loaded=True)
     with OptionsHookSeam(options_flow=SyntheticOptionsFlow)():
         result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "synthetic"
+    assert result["type"] is FlowResultType.CREATE_ENTRY

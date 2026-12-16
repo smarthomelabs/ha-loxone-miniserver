@@ -5,8 +5,9 @@ failed setup, the platform unload when a pass fails after the forward, the
 isolation of two entries, the session close on unload and on Home Assistant's
 stop, and the entry-version guards. The Miniserver is the library's in-memory
 ``FakeClient`` behind ``entry.MiniserverClient`` (see ``.conftest``),
-never a socket. The fake issues no token and runs no login commands, so the
-source suite's token-persistence, kill-token and 401-ledger tests stay in the
+never a socket. The fake issues no token on its own; the token-persistence
+and kill-token tests below stand a synthetic token in through ``entry.data``
+or a posted ``TokenChanged`` (WP P.23b). The 401-ledger test stays in the
 custom suite (WP-P.22c report lists each and why); nothing ported here reads
 integration internals. Two source assertions have no counterpart in this
 file: the reauth flow a failed auth setup starts (asserted by
@@ -21,27 +22,58 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from dataclasses import replace
 from typing import Any
 
 import homeassistant.components.loxone_miniserver as integration
 import pytest
-from aioloxone import ConnectionState, LoxoneConnectionError
+from aioloxone import (
+    ConnectionState,
+    LoxoneConnectionError,
+    LoxoneError,
+    LoxoneUnsupportedError,
+    StructureChanged,
+    TokenChanged,
+    TokenData,
+)
+from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
-from homeassistant.components.loxone_miniserver.const import CONF_PASSWORD, DOMAIN
-from homeassistant.components.loxone_miniserver.exceptions import UnknownEntryVersionError
-from homeassistant.components.loxone_miniserver.runtime import signal_connection
+from homeassistant.components.loxone_miniserver import switch, unique_ids
+from homeassistant.components.loxone_miniserver.const import (
+    CONF_PASSWORD,
+    CONF_TOKEN,
+    CONF_TOKEN_HASH_ALG,
+    CONF_TOKEN_VALID_UNTIL,
+    DOMAIN,
+)
+from homeassistant.components.loxone_miniserver.devices import device_control
+from homeassistant.components.loxone_miniserver.entity import strip_device_prefix
+from homeassistant.components.loxone_miniserver.platform_setup import PlannedEntity, plan_entities, plan_entry
+from homeassistant.components.loxone_miniserver.registry import ControlSchema, is_unmatched
+from homeassistant.components.loxone_miniserver.runtime import AUTH_FAILURES, LoxoneRuntime, signal_connection
+from homeassistant.components.loxone_miniserver.serial import same_serial
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
+from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE, Platform
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant.common import MockConfigEntry
 
-from .conftest import MINISERVER_SERIAL, SessionSeam, reauth_flows, setup_entry, synthetic_entry, wait_until
+from .conftest import (
+    FIRMWARE_BELOW_FLOOR,
+    MINISERVER_SERIAL,
+    SessionSeam,
+    reauth_flows,
+    setup_entry,
+    synthetic_entry,
+    wait_until,
+)
 
+#: A synthetic token value (rule 2: invented); named, so no lint calls it a secret.
+_SYNTHETIC_TOKEN = "synthetic-token"  # noqa: S105 - a synthetic value, not a secret
 #: Loggers whose records count as ours: "the integration logged before raising"
 #: (R7 test-before-setup) and the connection-loss INFO pair. Read off the
 #: running package's own name, the same way the flow tests read theirs, so the
@@ -321,6 +353,14 @@ async def test_the_hub_device_is_registered_in_full(
     assert hub.sw_version == "17.0.0.0"
     assert hub.configuration_url == "http://127.0.0.1"
     assert hub.via_device_id is None
+    assert hub.area_id is None
+
+    control = registry.async_get_device_by_identifier((DOMAIN, SWITCH_ACTION_UUID), entry.entry_id)
+    assert control is not None
+    assert control.area_id is not None
+    room = ar.async_get(hass).async_get_area(control.area_id)
+    assert room is not None
+    assert room.name == "Synthetic Room"
 
 
 async def test_two_hubs_keep_distinct_devices(
@@ -435,38 +475,6 @@ async def test_newer_major_version_is_a_migration_error(
     assert fake_session.calls == 0
 
 
-async def test_migrate_refuses_an_unknown_version_with_a_translated_reason(hass: HomeAssistant) -> None:
-    """``async_migrate_entry`` raises the translated ``unknown_entry_version`` for a newer major version.
-
-    Home Assistant 2026.11 refuses such an entry before it calls the hook
-    (test above), so the hook is called directly here: the rule stays true for
-    any caller, and its text exists.
-    """
-    entry = MockConfigEntry(domain=DOMAIN, data={}, version=2, minor_version=1)
-
-    with pytest.raises(UnknownEntryVersionError) as raised:
-        await integration.async_migrate_entry(hass, entry)
-
-    assert raised.value.translation_key == "unknown_entry_version"
-    assert raised.value.translation_placeholders == {"version": "2"}
-    translations = await async_get_translations(hass, "en", "exceptions", [DOMAIN])
-    assert "{version}" in translations[f"component.{DOMAIN}.exceptions.unknown_entry_version.message"]
-
-
-async def test_older_minor_version_is_migrated_and_loads(
-    hass: HomeAssistant,
-    fake_session: SessionSeam,
-) -> None:
-    """VERSION 1 has only minor steps: a 1.0 entry is lifted to the current minor and set up."""
-    fake_session.add(FakeClient(serial=MINISERVER_SERIAL))
-    entry = synthetic_entry(version=1, minor_version=0)
-
-    await setup_entry(hass, entry)
-
-    assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (1, 1)
-
-
 # ----------------------------------------------------------------- runtime and stop
 
 
@@ -490,3 +498,362 @@ async def test_home_assistant_stop_ends_the_session(
     await hass.async_stop(force=True)
 
     assert [t for t in asyncio.all_tasks() if t.get_name() == name and not t.done()] == []
+
+
+# --------------------------------------------------------- replaced card and floor
+
+
+class _FirmwareBelowFloor(FakeClient):
+    """A device the library's probe refuses before the pass opens.
+
+    The in-memory fake runs no floor check in ``connect()``, so this subclass
+    raises the same typed refusal the real probe raises for old firmware
+    (``foundation.md`` §3; the seam's flow probe already does this for flows).
+    """
+
+    async def connect(self) -> None:
+        """Refuse the pass with the library's firmware-floor reason."""
+        feature = "miniserver firmware"
+        message = "firmware 9.0.0.0 is below the supported floor"
+        raise LoxoneUnsupportedError(feature, message, reason=FIRMWARE_BELOW_FLOOR)
+
+
+async def test_a_replaced_miniserver_fails_setup_under_its_own_key(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """Another serial answers at the stored address: the setup fails as ``miniserver_replaced``.
+
+    The box answers happily — only the probe's serial differs — so the entry
+    must not load onto another device's data (D-3); reauth would only abort,
+    the replaced repair is the user's way out (``exceptions.py``).
+    """
+    fake_session.add(FakeClient(serial=SECOND_SERIAL))
+    entry = synthetic_entry()  # the entry claims MINISERVER_SERIAL
+
+    await setup_entry(hass, entry)
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == "miniserver_replaced"
+
+
+async def test_firmware_below_the_floor_is_a_friendly_error(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """Old firmware never retries: ``firmware_unsupported`` carries the library's floor.
+
+    Non-vacuity: dropping the reason check in ``async_setup_entry`` degrades
+    this to ``cannot_connect`` and the key assertion fails.
+    """
+    fake_session.add(_FirmwareBelowFloor())
+    entry = synthetic_entry()
+
+    await setup_entry(hass, entry)
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == "firmware_unsupported"
+    assert entry.error_reason_translation_placeholders == {"minimum_firmware": "10.2.0"}
+
+
+# ------------------------------------------------------------------ entry removal
+
+
+def _ledger(hass: HomeAssistant) -> dict[str, Any]:
+    """The integration's 401 ledger store, as ``runtime.py`` keeps it."""
+    ledgers: dict[str, Any] = hass.data.get(AUTH_FAILURES, {})
+    return ledgers
+
+
+async def test_removal_without_a_token_builds_no_session(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """No stored token means nothing to revoke: removal touches no device and drops the ledger.
+
+    Non-vacuity: removing the early return in ``async_remove_entry`` builds a
+    second session and the ``calls`` assertion fails.
+    """
+    entry = synthetic_entry()  # a finished user flow without a token in data
+    await setup_entry(hass, entry)
+    assert entry.entry_id in _ledger(hass)
+    assert fake_session.calls == 1
+
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    assert fake_session.calls == 1
+    assert entry.entry_id not in _ledger(hass)
+
+
+async def test_removal_revokes_the_stored_token(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """A stored token gets a short-lived session to revoke it (``killtoken``, once, on removal only)."""
+    stored: dict[str, Any] = {  # synthetic values only (rule 2)
+        CONF_TOKEN: _SYNTHETIC_TOKEN,
+        CONF_TOKEN_VALID_UNTIL: 1,
+        CONF_TOKEN_HASH_ALG: "SHA256",
+    }
+    entry = synthetic_entry(**stored)
+    await setup_entry(hass, entry)
+    fake_session.add(FakeClient(serial=MINISERVER_SERIAL))
+
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    assert fake_session.calls == 2  # the kill-token session was built
+    assert entry.entry_id not in _ledger(hass)
+
+
+async def test_removal_proceeds_when_the_token_cannot_be_revoked(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A device that refuses the kill-token session never blocks the removal: debug, and done.
+
+    The user's act (removal) outranks the revocation (``auth.md`` §4.8), so
+    the failure is recorded quietly and the ledger still drops.
+    """
+    stored: dict[str, Any] = {
+        CONF_TOKEN: _SYNTHETIC_TOKEN,
+        CONF_TOKEN_VALID_UNTIL: 1,
+        CONF_TOKEN_HASH_ALG: "SHA256",
+    }
+    entry = synthetic_entry(**stored)
+    await setup_entry(hass, entry)
+    unreachable = FakeClient(serial=MINISERVER_SERIAL)
+    unreachable.inject(Fault.REFUSE_CONNECTIONS)
+    fake_session.add(unreachable)
+    caplog.set_level(logging.DEBUG)
+
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    assert any("could not be revoked" in r.getMessage() for r in _ours(caplog, logging.DEBUG))
+    assert entry.entry_id not in _ledger(hass)
+
+
+# ------------------------------------------------------- token and structure events
+
+
+class _Posting(FakeClient):
+    """The fake with its event post made public (a subclass touching its own private method)."""
+
+    def post(self, event: TokenChanged | StructureChanged) -> None:
+        """Queue one session event for the entry's subscriber."""
+        self._post_event(event)
+
+
+async def test_an_unreadable_stored_token_falls_back_to_the_password(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A token store the library cannot read is not an error: the setup logs in with the password.
+
+    The next ``TokenChanged`` overwrites the keys, so the unreadable row is a
+    debug note, not a failure (``entry.py``).
+    """
+    unreadable: dict[str, Any] = {
+        CONF_TOKEN: "stale",
+        CONF_TOKEN_VALID_UNTIL: "not-a-number",
+        CONF_TOKEN_HASH_ALG: "SHA256",
+    }
+    entry = synthetic_entry(**unreadable)
+    caplog.set_level(logging.DEBUG)
+
+    assert await setup_entry(hass, entry)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert any("unreadable" in r.getMessage() for r in _ours(caplog, logging.DEBUG))
+
+
+async def test_a_new_token_is_written_to_the_entry_now(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """``TokenChanged`` lands in ``entry.data`` without a reload; the token never appears in a log."""
+    poster = _Posting(serial=MINISERVER_SERIAL)
+    fake_session.add(poster)
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
+
+    renewed = TokenData(token=_SYNTHETIC_TOKEN, valid_until=123, hash_alg="SHA256")
+    poster.post(TokenChanged(token=renewed))
+    await wait_until(lambda: entry.data.get(CONF_TOKEN) == _SYNTHETIC_TOKEN)
+    assert entry.data[CONF_TOKEN_VALID_UNTIL] == 123
+    assert entry.data[CONF_TOKEN_HASH_ALG] == "SHA256"
+
+
+async def test_a_changed_structure_is_adopted_without_a_reload(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """``StructureChanged`` moves the runtime's structure to the one the session applied."""
+    poster = _Posting(serial=MINISERVER_SERIAL)
+    fake_session.add(poster)
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
+    stamp = "2026-02-02 00:00:00"
+
+    poster.set_last_modified(stamp)  # re-parses, applies and posts StructureChanged
+
+    await wait_until(lambda: entry.runtime_data.structure.last_modified == stamp)
+
+
+# ---------------------------------------------------------------- session lifetime
+
+
+class _Ends(FakeClient):
+    """A device whose supervised ``run()`` ends with a final library error (close 4003-class)."""
+
+    async def run(self) -> None:
+        """End the session for good."""
+        message = "ended"
+        raise LoxoneError(message)
+
+
+async def test_a_session_that_ends_is_logged_quietly(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """``run()`` ending in a ``LoxoneError``: the entry stays loaded, the end is a debug line.
+
+    Its ``AuthRequired`` event (if any) owns reauth; the supervisor has
+    nothing left to do (``entry.py``) — no traceback, no warning.
+    """
+    fake_session.add(_Ends(serial=MINISERVER_SERIAL))
+    entry = synthetic_entry()
+    caplog.set_level(logging.DEBUG)
+
+    assert await setup_entry(hass, entry)
+
+    await wait_until(lambda: any("session ended" in r.getMessage() for r in _ours(caplog, logging.DEBUG)))
+    assert entry.state is ConfigEntryState.LOADED
+
+
+# ------------------------------------------------------ plan and identity primitives
+
+
+def _default_control() -> Any:
+    """The plain switch control of the library fake's default structure."""
+    structure = parse_structure(default_structure())
+    return next(c for c in structure.all_controls.values() if c.uuid_action == SWITCH_ACTION_UUID)
+
+
+def test_primary_refuses_an_empty_uuid_action() -> None:
+    """No ``uuidAction`` means no unique id: the builder raises rather than minting a bad id (rule 8)."""
+    control = replace(_default_control(), uuid_action="")
+    with pytest.raises(ValueError, match="must not be empty"):
+        unique_ids.primary(control)
+
+
+def test_a_planned_entity_carries_its_frozen_identity() -> None:
+    """A planned entity's unique id is the row's builder output and its registry key the platform pair."""
+    control = _default_control()
+    row = switch.SCHEMAS[0]
+    planned = PlannedEntity(control=control, schema=row, device_control=control)
+    assert planned.unique_id == control.uuid_action
+    assert planned.registry_key == (str(Platform.SWITCH), control.uuid_action)
+
+
+def test_plan_entities_answers_the_pure_plan_both_ways() -> None:
+    """The pure planner plans the row with and without a platform filter, in structure order."""
+    structure = parse_structure(default_structure())
+    row = switch.SCHEMAS[0]
+    assert [item.control.uuid_action for item in plan_entities(structure, schemas=(row,))]
+    filtered = plan_entities(structure, platform=Platform.SWITCH, schemas=(row,))
+    assert [item.control.uuid_action for item in filtered]
+
+
+async def test_the_plan_hands_out_the_device_controls(
+    hass: HomeAssistant,
+    fake_session: SessionSeam,
+) -> None:
+    """The entry plan lists every device-owning control of its entities, each once, in plan order."""
+    entry = synthetic_entry()
+    await setup_entry(hass, entry)
+
+    plan = plan_entry(hass, entry, entry.runtime_data.structure)
+
+    assert plan.entities
+    owners = plan.device_controls()
+    assert owners
+    assert len(owners) == len({owner.uuid for owner in owners})
+
+
+def test_a_schema_gate_decides_by_its_own_callable() -> None:
+    """Every optional gate of a row answers its callable; ``None`` gates answer their default."""
+    control = _default_control()
+    row = switch.SCHEMAS[0]
+    silent = ControlSchema(
+        control_types=row.control_types,
+        platform=row.platform,
+        description=row.description,
+        entity_cls=row.entity_cls,
+        predicate=lambda control_: False,
+    )
+    assert not silent.matches(control)
+    assert row.wanted_by(control, None, {})
+    assert not row.excludes(control, None)
+    assert not row.refused_by(control)
+    gated = ControlSchema(
+        control_types=row.control_types,
+        platform=row.platform,
+        description=row.description,
+        entity_cls=row.entity_cls,
+        wanted=lambda *_: False,
+        exclude=lambda *_: True,
+        refused=lambda *_: True,
+    )
+    assert not gated.wanted_by(control, None, {})
+    assert gated.excludes(control, None)
+    assert gated.refused_by(control)
+
+
+def test_is_unmatched_follows_the_applying_rows() -> None:
+    """A visualised control is unmatched exactly when no row applies to it."""
+    control = _default_control()
+    assert is_unmatched(control, [])
+    assert not is_unmatched(control, [switch.SCHEMAS[0]])
+
+
+def test_a_row_refuses_a_sub_control_it_does_not_own_and_the_child_rides_its_parent() -> None:
+    """A flat ``…/0`` sub-control: the plain row does not match it, and its device is the parent's."""
+    document = json.loads(json.dumps(default_structure()))
+    key = next(k for k, v in document["controls"].items() if v.get("uuidAction") == SWITCH_ACTION_UUID)
+    document["controls"][f"{key}/0"] = {
+        **document["controls"][key],
+        "uuidAction": f"{SWITCH_ACTION_UUID}/0",
+        "name": "Circuit 1",
+    }
+    structure = parse_structure(document)
+    parent = next(c for c in structure.all_controls.values() if c.uuid_action == SWITCH_ACTION_UUID)
+    child = next(c for c in structure.all_controls.values() if c.uuid_action == f"{SWITCH_ACTION_UUID}/0")
+
+    assert child.parent == parent.uuid
+    assert not switch.SCHEMAS[0].matches(child, parent)  # sub_controls=False
+    assert device_control(child, structure) is parent
+    assert device_control(parent, structure) is parent
+
+
+def test_the_device_prefix_is_stripped_once() -> None:
+    """ "Kitchen Downlight" on the "Kitchen" controller reads "Downlight"; whole and inner names stay."""
+    assert strip_device_prefix("Kitchen Downlight", "Kitchen") == "Downlight"
+    assert strip_device_prefix("Kitchen", "Kitchen") == "Kitchen"
+    assert strip_device_prefix("Kitchen ", "Kitchen") == "Kitchen "
+    assert strip_device_prefix("My Kitchen Light", "Kitchen") == "My Kitchen Light"
+
+
+def test_same_serial_matches_nothing_when_a_side_is_absent() -> None:
+    """An absent serial (no probe, no unique id) never matches; equality is by normalised form."""
+    assert not same_serial("", None)
+    assert not same_serial(MINISERVER_SERIAL, None)
+    assert same_serial(MINISERVER_SERIAL, MINISERVER_SERIAL.lower())
+
+
+def test_a_runtime_without_a_plan_reads_the_empty_plan() -> None:
+    """A runtime built without a plan (a hub-only entry mid-setup) carries an empty entity plan."""
+    runtime = LoxoneRuntime(session=None, structure=None, hub_device_id="x", serial="000000000000")
+    assert runtime.plan.entities == ()

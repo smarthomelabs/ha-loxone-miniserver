@@ -4,7 +4,7 @@
       "message": "Es konnte keine Verbindung zum Miniserver hergestellt werden. Home Assistant versucht es im Hintergrund weiter."
     },
     "firmware_unsupported": {
-      "message": "Der Miniserver läuft mit einer älteren Firmware als 10.2, die diese Integration nicht unterstützt. Aktualisiere den Miniserver mit Loxone Config und lade die Integration neu."
+      "message": "Der Miniserver läuft mit einer älteren Firmware als {minimum_firmware}, die diese Integration nicht unterstützt. Aktualisiere den Miniserver mit Loxone Config und lade die Integration neu."
     },
     "invalid_auth": {
       "message": "Der Miniserver hat den Benutzernamen oder das Passwort abgelehnt. Gib die Anmeldedaten erneut ein, um sich wieder zu verbinden."

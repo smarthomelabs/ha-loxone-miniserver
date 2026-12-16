@@ -118,16 +118,17 @@ PROBE_UNPARSABLE: Final = "probe-reply-unparsable"
 NO_SERIAL: Final = "no_serial"
 
 #: Sources that win over a pending card for the same Miniserver instead of
-#: yielding ``already_in_progress``: a typed form, an open bridge takeover
-#: card is the user's deliberate act, and creating the entry ends that card
-#: (WP-C.4 review r2, finding N5). A second discovery card of the same kind
-#: still de-duplicates on its own unique id
+#: yielding ``already_in_progress``: a typed form is the user's deliberate
+#: act (WP-C.4 review r2, finding N5). A second discovery card of the same
+#: kind still de-duplicates on its own unique id
 #: (``core:homeassistant/helpers/discovery_flow.py:38-82``).
-_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER, SOURCE_INTEGRATION_DISCOVERY)
-
-#: Abort of a replace pass that found its serial claimed by a *different*
-#: configured entry (the conflict the first pass could not have seen).
-ALREADY_CONFIGURED: Final = "already_configured"
+_SOURCES_WINNING_OVER_PROGRESS: Final = (
+    SOURCE_USER,
+    SOURCE_INTEGRATION_DISCOVERY,  # feature: extension
+)
+_FIRMWARE_PLACEHOLDER: Final = {
+    "minimum_firmware": ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE),
+}
 
 #: Authentication refusals, the specific classes before their parent.
 _AUTH_ERROR_KEYS: Final[tuple[tuple[type[LoxoneError], str], ...]] = (
@@ -213,7 +214,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             defaults = {}
         schema = probatio.Schema({**_connection_schema(defaults), **_credentials_schema(defaults)})
         return self.async_show_form(
-            step_id=step_id, data_schema=schema, errors=errors, description_placeholders=_placeholders()
+            step_id=step_id, data_schema=schema, errors=errors, description_placeholders=_FIRMWARE_PLACEHOLDER.copy()
         )
 
     # ---------------------------------------------------------------------------- dhcp
@@ -267,7 +268,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="discovery_confirm",
             data_schema=probatio.Schema(_credentials_schema(user_input or {})),
             errors=errors,
-            description_placeholders=_placeholders(host=host),
+            description_placeholders=_FIRMWARE_PLACEHOLDER | {"host": host},
         )
 
     # -------------------------------------------------------------------------- reauth
@@ -279,8 +280,8 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Password-only form; success replaces the password and the token, then reloads.
 
-        Reauth and reconfigure replace the token keys **as a set**: the old token
-        never survives in ``entry.data``.
+        The token keys are replaced **as a set**: the old token never survives
+        in ``entry.data``.
         """
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
@@ -293,7 +294,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reauth_confirm",
             data_schema=probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD}),
             errors=errors,
-            description_placeholders=_placeholders(**{CONF_USERNAME: str(entry.data.get(CONF_USERNAME, ""))}),
+            description_placeholders=_FIRMWARE_PLACEHOLDER | {CONF_USERNAME: str(entry.data.get(CONF_USERNAME, ""))},
         )
 
     # --------------------------------------------------------------------- reconfigure
@@ -321,7 +322,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reconfigure",
             data_schema=probatio.Schema(_connection_schema(defaults)),
             errors=errors,
-            description_placeholders=_placeholders(),
+            description_placeholders=_FIRMWARE_PLACEHOLDER.copy(),
         )
 
     # ------------------------------------------------------------------------- helpers
@@ -341,11 +342,18 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         and a user or discovery flow then aborts ``already_configured`` for a
         known serial.
         """
-        # A reauth or reconfigure flow aborts ``unique_id_mismatch`` when the
-        # serial is not its entry's own (D-3: the replacement is the
-        # ``miniserver_replaced`` repair, not this flow).
-        if self.source in (SOURCE_REAUTH, SOURCE_RECONFIGURE):  # feature: async_step_reauth
-            entry = self._get_reauth_entry() if self.source == SOURCE_REAUTH else self._get_reconfigure_entry()
+        # A flow started from an existing entry aborts ``unique_id_mismatch``
+        # when the serial is not its entry's own (D-3: the replacement is the
+        # ``miniserver_replaced`` repair, not this flow). One branch per source
+        # so each ships with the step that starts it.
+        if self.source == SOURCE_REAUTH:  # feature: async_step_reauth
+            entry = self._get_reauth_entry()
+            stored = entry.unique_id
+            await self.async_set_unique_id(stored if same_serial(stored, serial) else serial, raise_on_progress=False)
+            self._abort_if_unique_id_mismatch()
+            return
+        if self.source == SOURCE_RECONFIGURE:  # feature: async_step_reconfigure
+            entry = self._get_reconfigure_entry()
             stored = entry.unique_id
             await self.async_set_unique_id(stored if same_serial(stored, serial) else serial, raise_on_progress=False)
             self._abort_if_unique_id_mismatch()
@@ -498,11 +506,6 @@ def _flow_error(err: Exception) -> str:
     if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
         raise AbortFlow(NO_SERIAL) from err
     return _library_error_key(err)
-
-
-def _placeholders(**extra: str) -> dict[str, str]:
-    """Return a form's description placeholders: the firmware floor (from the library) plus *extra*."""
-    return {"minimum_firmware": ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE), **extra}
 
 
 def _library_error_key(err: LoxoneError) -> str:

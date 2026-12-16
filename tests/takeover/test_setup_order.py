@@ -25,8 +25,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from aioloxone import ConnectionState
-from aioloxone.testing import FakeMiniserverConfig, MiniserverHarness
+from aioloxone import ConnectionState, LoxoneConnectionError
+from aioloxone.testing import FakeClient, FakeMiniserverConfig, MiniserverHarness
+from aioloxone.testing.device import FAKE_PASSWORD, FAKE_USER
+from custom_components.loxone_miniserver import entry as core_entry
 from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_PHASE,
@@ -37,13 +39,23 @@ from custom_components.loxone_miniserver.compat.takeover import (
 from custom_components.loxone_miniserver.compat.takeover import (
     scanner as takeover_scanner,
 )
-from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, DOMAIN
+from custom_components.loxone_miniserver.const import (
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_PORT,
+    CONF_SSL,
+    CONF_USERNAME,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
+    DOMAIN,
+)
 from custom_components.loxone_miniserver.issues import ISSUE_KEY_REPLACED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant.common import MockConfigEntry
 from tests.config_flow.conftest import address
 from tests.conftest import FakeConfigFactory, HarnessFactory, Loxapp3With
 from tests.takeover.test_adopt import SERIAL, _confirm_takeover
@@ -228,3 +240,40 @@ async def test_the_takeover_steps_run_around_the_first_push_update(
     assert seen[0][1] is ConnectionState.CONNECTING  # the report precedes the first push
     assert seen[1][1] is ConnectionState.CONNECTED  # the compat start follows the stream
     assert _phase(entry) == TAKEOVER_PHASE_DONE
+
+
+async def test_an_error_from_the_last_step_maps_like_every_other_setup_error(
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A connection error from ``after_start`` puts the entry into a setup retry."""
+    await boot({})
+    fake = FakeClient(serial=SERIAL)
+    monkeypatch.setattr(core_entry, "MiniserverClient", lambda *args, **kwargs: fake)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=SERIAL,
+        version=CONFIG_ENTRY_VERSION,
+        minor_version=CONFIG_ENTRY_MINOR_VERSION,
+        data={
+            CONF_HOST: "127.0.0.1",
+            CONF_PORT: 80,
+            CONF_SSL: False,
+            CONF_USERNAME: FAKE_USER,
+            CONF_PASSWORD: FAKE_PASSWORD,
+        },
+    )
+    entry.add_to_hass(hass)
+
+    async def refuse(*args: Any, **kwargs: Any) -> None:
+        message = "scanner refused in the test"
+        raise LoxoneConnectionError(message)
+
+    monkeypatch.setattr(takeover_scanner, "async_setup_scanner", refuse)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.error_reason_translation_key == "cannot_connect"

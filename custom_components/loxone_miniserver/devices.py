@@ -16,11 +16,7 @@ device per contact (``binary_sensor.md`` §4). Lookups use
 ``async_get_device_by_identifier`` only, and a device's entry is read as
 ``DeviceEntry.config_entry_id``, never ``config_entries``.
 
-**Areas (``foundation.md`` §1.4).** ``suggested_area`` is never set — Home
-Assistant applies it unconditionally at creation, which would bypass the entry's
-``create_areas`` option. :func:`async_setup_control_devices` applies the room's area
-itself and remembers what it applied, per device, in an entry-scoped store
-written in the same pass.
+Home Assistant applies a room suggestion when creating a control device.
 """
 
 from __future__ import annotations
@@ -36,6 +32,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.util.hass_dict import HassKey
 from yarl import URL
 
@@ -61,6 +58,7 @@ if TYPE_CHECKING:
     from .runtime import LoxoneConfigEntry, LoxoneRuntime
 
 _LOGGER = logging.getLogger(__name__)
+
 
 #: The area record's store (``foundation.md`` §1.4): ``{"applied": {device id: area id}}``.
 AREA_STORE_VERSION: Final = 1
@@ -94,6 +92,25 @@ def meter_model(control: Control) -> str:
     if not isinstance(text, str) or not (text := text.strip()):
         return control.type
     return f"{text[:1].upper()}{text[1:]} {METER_MODEL_SUFFIX}"
+
+
+def _model_of(control: Control) -> str:
+    """Model on the control device card: the plain control type."""
+    return meter_model(control)  # feature: meter_model
+    return control.type
+
+
+def _suggested_area(control: Control) -> UndefinedType | str:
+    """Area suggestion for the device card: suggest the control's room once, at creation.
+
+    Home Assistant applies a ``suggested_area`` only when it creates a device,
+    so this is Home Assistant's own convention.
+    The §1.4 area pass owns areas instead: a suggestion would bypass the       # feature: async_apply_room_areas
+    entry's ``areas`` option at creation, so there is none while the pass       # feature: async_apply_room_areas
+    ships.                                                                      # feature: async_apply_room_areas
+    """
+    return UNDEFINED  # feature: async_apply_room_areas
+    return control.room.name if control.room is not None and control.room.name else UNDEFINED
 
 
 def miniserver_url(data: Mapping[str, Any]) -> URL:
@@ -185,16 +202,16 @@ def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
     Identifier ``(loxone_miniserver, <uuidAction>)`` (the value is frozen, the
     namespace is this integration's), ``name`` the control's **own** name,
     ``model`` the Loxone control type string, ``manufacturer`` Loxone,
-    ``via_device_id`` the hub. No ``suggested_area``, no serial, no connections.
-    Pass the control **whose device it is** (:func:`device_control`), never a
-    part riding on it.
+    and ``via_device_id`` the hub. Pass the control that owns the device
+    (:func:`device_control`).
     """
     return DeviceInfo(
         identifiers={(DOMAIN, control.uuid_action)},
         name=control.name,
         manufacturer=MANUFACTURER,
-        model=meter_model(control),
+        model=_model_of(control),
         via_device_id=runtime.hub_device_id,
+        suggested_area=_suggested_area(control),
     )
 
 
@@ -310,37 +327,45 @@ async def async_setup_control_devices(
     controls: Iterable[Control],
     *,
     create_areas: bool | None = None,
-) -> dict[str, int]:
-    """Create the device of every control that gets an entity, then run the area pass.
+) -> None:
+    """Create the device of every control that gets an entity.
 
     Runs once per setup, after the hub device and before the platforms are
     forwarded (``foundation.md`` §1.2/§3 order), so every entity names a device
     that already exists and a riding entity can never create, rename or re-model
     one. ``controls`` are device-owning controls (:func:`device_control`).
 
-    ``create_areas`` overrides the entry's ``areas`` option for **this run
-    only** (the C.6 ``loxone.sync_areas`` alias, ``services-and-events.md``
-    §1); ``None`` keeps the option as the rule. The return reports what the
-    area pass applied, which is what that alias answers with.
+    One call may override the entry's ``areas`` option for that run only (the    # feature: async_apply_room_areas
+    C.6 ``loxone.sync_areas`` alias, ``services-and-events.md`` §1); the          # feature: async_apply_room_areas
+    default keeps the option as the rule. This build then re-places every new    # feature: async_apply_room_areas
+    device by the room rule of ``foundation.md`` §1.4 — the marked line           # feature: async_apply_room_areas
+    delegates to :func:`async_apply_room_areas`, which reports what the run       # feature: async_apply_room_areas
+    applied.                                                                      # feature: async_apply_room_areas
     """
     runtime = entry.runtime_data
     registry = dr.async_get(hass)
-    pairs = []
     for control in controls:
-        device = registry.async_get_or_create_from_info(
+        registry.async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=control_device_info(control, runtime)
         )
-        pairs.append((device, control))
-    return await _async_apply_area_pass(hass, entry, registry, pairs, create_areas=create_areas)
+    await async_apply_room_areas(hass, entry, controls, create_areas=create_areas)  # feature: async_apply_room_areas
 
 
-async def async_apply_room_areas(hass: HomeAssistant, entry: LoxoneConfigEntry, controls: Iterable[Control]) -> None:
+async def async_apply_room_areas(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    controls: Iterable[Control],
+    *,
+    create_areas: bool | None = None,
+) -> dict[str, int]:
     """Run the area rule of ``foundation.md`` §1.4 again for controls that already have devices.
 
     WP-B.25's structure-change pass calls this for the device-owning controls
     whose entry moved: a room change moves a machine-placed device to the new
     room's area, and anything the owner placed stays put. A control whose
-    device does not (or no longer) exists is skipped.
+    device does not (or no longer) exists is skipped. ``create_areas`` lets the
+    C.6 ``loxone.sync_areas`` alias override the entry's option for one run;
+    the return reports what the pass applied.
     """
     registry = dr.async_get(hass)
     pairs = []
@@ -348,7 +373,7 @@ async def async_apply_room_areas(hass: HomeAssistant, entry: LoxoneConfigEntry, 
         device = registry.async_get_device_by_identifier((DOMAIN, control.uuid_action), entry.entry_id)
         if device is not None:
             pairs.append((device, control))
-    await _async_apply_area_pass(hass, entry, registry, pairs)
+    return await _async_apply_area_pass(hass, entry, registry, pairs, create_areas=create_areas)
 
 
 async def async_seed_room_areas(hass: HomeAssistant, entry: LoxoneConfigEntry, seeds: Mapping[str, str]) -> None:

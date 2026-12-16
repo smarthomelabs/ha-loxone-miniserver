@@ -8,6 +8,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ## Unreleased
 
+### Fixed
+
+- Keep the core export's repair texts, secured-command messages, and recorder
+  exclusions with the rows that use them. The first core pull request suggests
+  Loxone room names for control devices and uses Home Assistant's shared
+  messages for duplicate configuration and successful reauthentication.
+
 ### Added
 
 - Core export tooling for the Home Assistant core submission (WP-P.21, core
@@ -152,13 +159,140 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   tuple in row 1, the structure store is the caller's decision passed into
   `build_session` (the kill-token pass simply builds without one), and the
   five static state attributes and `STATIC_ATTRIBUTES` ship with row 21, so
-  PR 1's `SHARED_ATTRIBUTES` keeps only the lock attributes; the subentry
-  hook ships with row 28, the row that ships `subentry_flow.py`; and the
+  PR 1's `SHARED_ATTRIBUTES` is an empty floor (the lock attributes joined
+  them there with WP P.23b); the subentry
   flow-hook tests split so the options-hook tests ship with row 20 (they
   failed 4/4 on the row 19 export and pass 4/4 on row 20's; the subentry
   file passes 2/2 on row 28's).
 
 ### Changed
+
+- Core pull request 1 answers reauthentication (WP P.23b, core review B3,
+  owner decision): `docs/core/export-map.yaml` schedules `async_step_reauth`,
+  `async_step_reauth_confirm` and `_without_token` on row 1, because setup and
+  the runtime close-4003 path already start a reauth flow there. The four flow
+  tests are ported to `tests_core/loxone_miniserver/test_reauth.py` (56 core
+  tests, was 52), the `reauthentication-flow` claim moves to row 1, and the
+  exported `config_flow.py` stays at 100 % coverage from the exported tests
+  alone (49 tests in a core checkout, was 41). Two new map mechanisms carry
+  the rest: the `_async_claim_serial` branch marks itself
+  `# feature: async_step_reauth` so the row-1 schedule cuts the reconfigure
+  branch cleanly, and a top-level `strings_overrides` block rewrites one text
+  per PR range — PRs 1 to 24 ship a `miniserver_replaced` message without the
+  dangling pointer to the row-25 repair. `reauth_successful` and
+  `reconfigure_successful` join the abort strings in all four languages. No
+  behaviour change for the custom integration.
+
+- Core pull request 1 suggests the room as the area (WP P.23b, core review
+  M3): the §1.4 area pass is not in PR 1, and a device that carries no area
+  at all is one of the things a core reviewer flags. `control_device_info`
+  now sets `suggested_area` from the control's room through a module flag,
+  `USE_ROOM_AREA`, whose `False` override marks itself
+  `# feature: async_apply_room_areas`; `export-map.yaml` schedules the pass
+  (`async_apply_room_areas`, `async_seed_room_areas`, `_async_apply_area_pass`,
+  `_apply_room_area`, `area_store_key`, `AREA_STORE_VERSION`) and the
+  `create_areas` parameter on row 24, `CONF_CREATE_AREAS` and
+  `DEFAULT_CREATE_AREAS` on row 20 (the options flow is their first reader
+  outside devices.py) and the entry-removal store delete on row 24, so PR 1
+  lets Home Assistant place the device at creation and later rows restore
+  the pass-owned rule verbatim. No behaviour change for the custom
+  integration: the flag runs `False` there, as before.
+
+- Core pull request 1 ships the two plain switch rows only (WP P.23b, core
+  review M2 #4, M4, M5): the mute, comfort-override, LCV2-presence and
+  zone-presence rows move out of the base `SCHEMAS` tuple into a builder
+  function each — `_mute_schemas`, `_comfort_override_schemas`,
+  `_lcv2_presence_schemas`, `_zone_presence_schemas` — whose
+  `SCHEMAS += …()` line marks itself, so each row arrives with its platform
+  (7, 10, 19, 23) with the same strings, icons and write commands; the
+  timed-switch countdown pair and the lock state attributes ride the
+  diagnostics row (21) through the `_COUNTDOWN`, `_TIMED_ATTRS` and
+  `SHARED_ATTRIBUTES` floors and the `LOCK_ATTRIBUTES` member schedule; and
+  the stairwell kind guess in `timed_switch_turn_on` now carries the one
+  plain comment a core reviewer asked for (M5, owner decision).
+  `tests_core/loxone_miniserver/test_switch.py` drops the snapshot test —
+  it asserts the `locked` attribute and the four late rows, which PR 1 does
+  not ship — and row 21 gains `test_switch_attributes.py`, which snapshots
+  the attributes when they arrive. No behaviour change for the custom
+  integration: every floor runs its full value there. PR 1 export: 3671
+  component lines before, 3443 after.
+
+- Core pull request 1 keeps the later rows' machinery out of its files (WP
+  P.23b, core review M2 #5-12): the planner's why-not-built reasons
+  (`_unplanned_reason`, the `NOT_WANTED`/`NOT_ADVERTISED` members and the
+  stale `async_remove_unplanned` sweep) schedule on row 20 behind
+  `_plan`'s read-only floor, the duplicate-uuid guard (`claim_unique_id`,
+  `duplicate_issue_id`) on the repairs row (25), every unique-id builder but
+  `primary` with its first caller (binary_sensor 4, sensor 5, light 7, scene
+  18), the registry sweeps on 6/20/26, the device model behind a `_model_of`
+  floor the sensor row (5) overrides, the visualisation-password path
+  (`secured_code`, `wrong_code_key`, `SECURED_CONTROL`) on the alarm row (12)
+  behind a plain-send floor, the unverified-write signal on the coordinator
+  row (26) and the structure subscription on the dynamic row (24); the
+  option keys and their bounds each ride the row that reads them.
+  `async_migrate_entry` moves to row 24 and its two tests with it
+  (`tests_core/loxone_miniserver/test_entry_migration.py`); the dead
+  `ALREADY_CONFIGURED` constant is gone (the flows use the literal). PR 1's
+  export runs its 46 tests green in a core checkout and drops from 3443 to
+  2752 component lines. No behaviour change for the custom integration:
+  every floor there runs its marked override.
+  Non-vacuity: stripping the entity subscription marker, or the map row
+  `claim_unique_id: 25`, each fails a named export test.
+
+- Core pull request 1 exports only the strings its own flows reach (WP
+  P.23b, core review Minor 3, Minor 6): the exporter now keys
+  `config.flow_title` and every nested `issues.<key>.fix_flow` child
+  (`abort`, `error`, `step`) against the identifiers the exported code
+  spells, so the DHCP-only `flow_title` and the unreached repair-flow
+  strings drop from the PR 1 export and return with their row; a flow that
+  sets `context["title_placeholders"]` implies `flow_title` even though no
+  string reference names it. The firmware message now fills its
+  `{minimum_firmware}` placeholder from the library floor at the raise, so
+  a user turned away for old firmware reads the floor's version where the
+  text used to show the bare `{minimum_firmware}` token; the quality-scale
+  raise check recognises an exception whose `__init__` carries the
+  translation (the `exceptions.py` pattern) instead of calling its
+  constructor arguments a positional message; and the action-setup note in
+  the export map states plainly that PR 1 registers no actions. The PR 1
+  export's `strings.json` drops from 144 to 131 lines and its `icons.json`
+  is empty; the component's `.py` stays at 2752 plus four lines for the
+  floor join, still 46 tests green in a core checkout. The custom build
+  keeps every string. Non-vacuity: emptying the keyed-plain set and
+  flattening the issues branch each fail a named export test
+  (`test_real_pr1_drops_the_strings_no_exported_step_reaches`,
+  `test_strings_subset_keeps_exactly_what_pr1_uses`,
+  `test_title_placeholders_imply_flow_title`).
+
+- Core pull request 1's synthetic options flow now finishes with a created
+  entry instead of an invented `options.abort.synthetic` abort (WP P.23b,
+  core dry-run finding): Home Assistant's options-flow test harness refuses
+  an abort reason the integration's strings do not define, and a created
+  entry is the honest shape of the hooks being exercised — the row-20 hooks
+  run inside `async_update_entry`, then the flow ends. The test's docstring
+  records why the abort was dropped (dry-run `P.23-core-dryrun.md`).
+
+- The exported tests of core pull request 1 now meet Home Assistant's
+  coverage bar on their own (WP P.23b, core review: every exported file at
+  least 95 % from the exported tests alone, measured in a stub core tree):
+  `test_switch.py` gains the timed-switch rows (countdown-only read, the
+  per-kind turn-on verbs, the unknown-kind refusal), the confirmed-snapshot
+  seed and the command-error translations (`control_locked`,
+  `control_read_only`, `command_argument_invalid`, `not_connected`,
+  `command_failed`, `command_timeout`) through a device that fails every
+  command; `test_init.py` gains the replaced-card and firmware-floor setup
+  failures, the three removal paths (no token builds no session, a stored
+  token gets its kill-token session, a refusing device only logs at debug),
+  the unreadable token store, the `TokenChanged` and `StructureChanged`
+  persistence paths, the quiet session end and direct tests of the plan and
+  identity primitives (`primary`, `PlannedEntity`, `plan_entities`,
+  `plan_entry`, `ControlSchema`, `is_unmatched`, `device_control`,
+  `strip_device_prefix`, `same_serial`, the empty runtime plan). The
+  exported tree measures 98.5 % (787 statements) with every file at or
+  above 95 %; the twelve lines still open are listed with their reason in
+  `docs/rework/reports/WP-P.23b.md`. Non-vacuity: disabling the serial check
+  in `_check_identity`, the no-token early return in `async_remove_entry`
+  or the unknown-kind refusal in `timed_switch_turn_on` each fails its named
+  test.
 
 - The integration builds against **aioloxone 0.2.0** (WP-I.6): the client, its
   probe result, the auth ledger, one `Structure` type and the raw-command gate

@@ -9,7 +9,7 @@
       "title": "Kein Ereignisplatz frei auf dem Miniserver ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Dieser Miniserver verweigert Verbindungen, weil seine Firmware unter dem unterstützten Minimum von 10.2 liegt. Aktualisiere sie mit Loxone Config und lade diesen Integrations-Eintrag neu.\n\nEintrag: `{entry_id}`",
+      "description": "Dieser Miniserver verweigert Verbindungen, weil seine Firmware unter dem unterstützten Minimum von {minimum_firmware} liegt. Aktualisiere sie mit Loxone Config und lade diesen Integrations-Eintrag neu.\n\nEintrag: `{entry_id}`",
       "title": "Die Miniserver-Firmware ist zu alt ({entry_id})"
     },
     "message_center_entry": {

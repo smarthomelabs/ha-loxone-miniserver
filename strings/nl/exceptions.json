@@ -4,7 +4,7 @@
       "message": "Kon geen verbinding maken met de Miniserver. Home Assistant blijft op de achtergrond proberen."
     },
     "firmware_unsupported": {
-      "message": "De Miniserver draait firmware ouder dan 10.2, die deze integratie niet ondersteunt. Werk de Miniserver bij met Loxone Config en herlaad de integratie."
+      "message": "De Miniserver draait firmware ouder dan {minimum_firmware}, die deze integratie niet ondersteunt. Werk de Miniserver bij met Loxone Config en herlaad de integratie."
     },
     "invalid_auth": {
       "message": "De Miniserver weigerde de gebruikersnaam of het wachtwoord. Voer de aanmeldgegevens opnieuw in om verbinding te maken."

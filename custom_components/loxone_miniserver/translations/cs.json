@@ -47,6 +47,8 @@
       "legacy_entry_missing": "Neexistuje žádná stará konfigurace Loxone k převzetí: byla odstraněna, zatímco tento průvodce byl otevřen, nebo požadavek neuvedl žádnou uloženou. Nic se nezměnilo.",
       "no_serial": "Zařízení neoznámilo sériové číslo, nelze jej tedy přidat jako Miniserver.",
       "not_loxone_miniserver": "Nalezené zařízení Loxone není Miniserver.",
+      "reauth_successful": "Přihlašovací údaje pro tento Miniserver byly aktualizovány.",
+      "reconfigure_successful": "Adresa a přihlašovací údaje tohoto Miniserveru byly aktualizovány.",
       "smartmacherei_not_supported": "Tato konfigurace Loxone pochází z distribuce smartmacherei, která seskupuje entity podle hardwaru místo podle prvků. Její převzetí zatím není podporováno. Nastavte Miniserver raději jako novou položku Loxone Miniserver; převzetí pro tuto distribuci může přijít v pozdější verzi.",
       "takeover_merged": "Převzetí bylo zaznamenáno na položce Loxone Miniserver, která tento Miniserver již vlastní, a Home Assistant byl požádán o znovu načtení této položky; stará konfigurace byla zakázána, ne odstraněna. Nebyla vytvořena druhá položka.",
       "unique_id_mismatch": "Na této adrese odpověděl jiný Miniserver než ten, ke kterému patří tato položka. Pokud je starý Miniserver stále v provozu, opravte adresu. Pokud jste hardware vyměnili, ponechte tuto položku. U položky se zobrazí oprava. Pomocí této opravy převedete položku na nové zařízení.",
@@ -924,7 +926,7 @@
       "message": "Zóna Loxone audio přehrává své oblíbené pouze podle čísla: předejte číslo oblíbené položky jako ID média s typem média „favorite“. Názvy oblíbených jsou projektová data, která tato integrace nedokáže vyhledat."
     },
     "firmware_unsupported": {
-      "message": "Miniserver má firmware starší než 10.2, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Configu a integraci znovu načtěte."
+      "message": "Miniserver má firmware starší než {minimum_firmware}, který tato integrace nepodporuje. Aktualizujte Miniserver pomocí Loxone Configu a integraci znovu načtěte."
     },
     "gate_position_unverified": {
       "message": "Tato vrata zatím nelze přesunout na pozici: příkaz pozice není u vrat potvrzen. Použijte otevřít, zavřít nebo stop."
@@ -1031,7 +1033,7 @@
       "title": "Žádný volný slot událostí na Miniserveru ({entry_id})"
     },
     "firmware_unsupported": {
-      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem 10.2. Aktualizujte jej pomocí Loxone Configu a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
+      "description": "Tento Miniserver odmítá spojení, protože jeho firmware je pod podporovaným minimem {minimum_firmware}. Aktualizujte jej pomocí Loxone Configu a znovu načtěte tuto položku integrace.\n\nPoložka: `{entry_id}`",
       "title": "Firmware Miniserveru je příliš starý ({entry_id})"
     },
     "legacy_compat_ends": {

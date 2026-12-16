@@ -100,12 +100,16 @@ SECTION_OWNER = {
 }
 #: Flow sub-sections whose children are keyed by an identifier the code names.
 FLOW_KEYED = frozenset({"step", "error", "abort", "progress", "create_entry"})
+#: ``config``/``options`` children that are keyed strings: kept only while the exported code names them.
+KEYED_PLAIN = frozenset({"flow_title"})
 #: Home Assistant flow helpers that abort with a fixed reason the code never spells out.
 IMPLIED_KEYS = {
     "_abort_if_unique_id_configured": frozenset({"already_configured"}),
     "_abort_if_unique_id_mismatch": frozenset({"unique_id_mismatch"}),
-    "async_update_reload_and_abort": frozenset({"reauth_successful", "reconfigure_successful"}),
 }
+#: Literals the code spells whose presence justifies a key it never spells: a step that sets
+#: ``context["title_placeholders"]`` is what makes ``config.flow_title`` the shown title.
+IMPLIED_LITERALS = {"title_placeholders": frozenset({"flow_title"})}
 #: Data files a module cannot work without; a closure that adds the module adds them.
 COMPANIONS = {"services.py": SERVICES_YAML}
 #: Rules that a PR without core tests cannot honestly claim, and the test they need by default.
@@ -193,6 +197,15 @@ class Registrations:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class StringsOverride:
+    """A ``strings.json`` text one range of pull requests rewrites (a promise a later row ships)."""
+
+    key: tuple[str, ...]
+    until: int
+    value: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ExportMap:
     """``docs/core/export-map.yaml``, validated."""
 
@@ -208,6 +221,7 @@ class ExportMap:
     entity_platforms: dict[str, str] = field(default_factory=dict)
     registrations: Registrations | None = None
     members_from: dict[str, dict[str, int]] = field(default_factory=dict)
+    strings_overrides: tuple[StringsOverride, ...] = ()
 
     def rows(self, pr: int) -> list[PrRow]:
         """The rows an export for ``pr`` covers, in order."""
@@ -312,6 +326,23 @@ def _members_from(raw: Any, prs: dict[int, PrRow], path: Path) -> dict[str, dict
     return scheduled
 
 
+def _strings_overrides(raw: Any, prs: dict[int, PrRow], path: Path) -> tuple[StringsOverride, ...]:
+    """Texts a range of PRs rewrites: key path, last row carrying the rewrite, new text."""
+    overrides: list[StringsOverride] = []
+    for item in raw or ():
+        if not isinstance(item, dict) or not {"key", "until", "text"} <= set(item):
+            raise ExportError([f"{path.name}: strings_overrides entries need key, until, text"])
+        key = item["key"]
+        if not isinstance(key, list) or not key or not all(isinstance(part, str) for part in key):
+            raise ExportError([f"{path.name}: strings_overrides key must be a non-empty list of strings"])
+        if not isinstance(item["until"], int) or item["until"] not in prs:
+            raise ExportError([f"{path.name}: strings_overrides needs an integer until naming a row"])
+        if not isinstance(item["text"], str):
+            raise ExportError([f"{path.name}: strings_overrides needs a text"])
+        overrides.append(StringsOverride(key=tuple(key), until=item["until"], value=item["text"]))
+    return tuple(overrides)
+
+
 def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, each branch one map rule
     """Read and validate the export map."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -367,6 +398,7 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
         entity_platforms=dict(data.get("entity_platforms") or {}),
         registrations=_registrations(data.get("registrations"), prs, path),
         members_from=_members_from(data.get("members_from"), prs, path),
+        strings_overrides=_strings_overrides(data.get("strings_overrides"), prs, path),
     )
 
 
@@ -881,9 +913,23 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
             (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and _span(node)[0] == number), None
         )
         if statement is None:
-            raise ExportError(
-                [f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no statement"]
-            )
+            # A marker may sit on one element of a multi-line statement (a Literal member,
+            # one keyword of a call): drop just that line when the rest still parses (P.23b2).
+            rest = "".join(ln for n, ln in enumerate(lines, 1) if n != number and n not in removed)
+            try:
+                ast.parse(rest)
+            except SyntaxError as err:
+                raise ExportError(
+                    [
+                        f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no"
+                        f" statement and dropping it alone leaves text that is not Python ({err.msg},"
+                        f" line {err.lineno}) — put the marker on a line that starts a statement or on"
+                        " one element of a multi-line statement"
+                    ]
+                ) from err
+            removed.add(number)
+            labels.append(f"line {number} (feature: {marker['owner']})")
+            continue
         first, last = _span(statement)
         if all(line in removed for line in range(first, last + 1)):
             continue  # a scheduled member already carried this line out
@@ -918,6 +964,11 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     else:
         text = source
     trimmed, parameters = _cut_parameters(text, name, members, pr)
+    if parameters:
+        # a cut parameter can strand the type its annotation named (P.23b2
+        # Major 2: `structure_store: StructureStore | None` in entry.py)
+        trimmed, dropped = _prune_imports(trimmed)
+        labels += dropped
     return Cut(name=name, text=trimmed, removed=labels + parameters)
 
 
@@ -1095,9 +1146,6 @@ def cut_registrations(
     return Cut(name=registrations.module, text="".join(lines), removed=dropped)
 
 
-# --- strings -------------------------------------------------------------------------
-
-
 @dataclass(slots=True)
 class Usage:
     """String identifiers the exported code names."""
@@ -1106,13 +1154,50 @@ class Usage:
     prefixes: set[str]
     files: set[str]
     services: set[str]
+    #: Entity translation keys the exported code can set, per platform; ``"*"`` is a site whose
+    #: platform is only known at runtime. From resolved ``translation_key=`` sites, not literals.
+    entity_keys: dict[str, set[str]] = field(default_factory=dict)
+    #: Issue ids an exported ``async_create_issue`` call can raise (WP-P.23b2, review M1 #1).
+    issue_keys: set[str] = field(default_factory=set)
 
     def uses(self, key: str) -> bool:
         """Whether ``key`` is named by the code, literally or by an f-string prefix."""
         return key in self.literals or any(key.startswith(p) for p in self.prefixes)
 
 
-def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str]) -> Usage:
+def _implied(referenced: set[str], literals: set[str]) -> set[str]:
+    """Keys implied by an exported helper call or an exported literal the code never spells itself."""
+    pool: set[str] = set()
+    for helper, keys in IMPLIED_KEYS.items():
+        if helper in referenced:
+            pool |= keys
+    for literal, keys in IMPLIED_LITERALS.items():
+        if literal in literals:
+            pool |= keys
+    return pool
+
+
+def _reload_abort_keys(flow: ModuleInfo | None) -> set[str]:
+    """Return HA's default reload abort reasons for the flow's exported steps."""
+    if flow is None or flow.tree is None:
+        return set()
+    nodes = list(ast.walk(flow.tree))
+    if not any(
+        isinstance(node, ast.Call)
+        and _callee(node.func) == "async_update_reload_and_abort"
+        and all(keyword.arg != "reason" for keyword in node.keywords)
+        for node in nodes
+    ):
+        return set()
+    steps = {node.name for node in nodes if isinstance(node, ast.AsyncFunctionDef)}
+    return {
+        f"{source}_successful"
+        for source in ("reauth", "reconfigure")
+        if any(step == f"async_step_{source}" or step.startswith(f"async_step_{source}_") for step in steps)
+    }
+
+
+def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str], refs: list[KeyRef]) -> Usage:
     """The identifier pool: literals of exported modules; of ``const``-like modules only referenced constants."""
     referenced: set[str] = set()
     for info in infos.values():
@@ -1120,9 +1205,6 @@ def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str
             referenced |= info.used_names
     literals: set[str] = set()
     prefixes: set[str] = set()
-    for helper, keys in IMPLIED_KEYS.items():
-        if helper in referenced:
-            literals |= keys
     for info in infos.values():
         prefixes |= info.prefixes
         if info.name == "const":
@@ -1131,11 +1213,40 @@ def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str
                     literals |= found
             continue
         literals |= info.literals
-    return Usage(literals=literals, prefixes=prefixes, files=files, services=services)
+    literals |= _implied(referenced, literals)
+    literals |= _reload_abort_keys(infos.get("config_flow"))
+    entity_keys: dict[str, set[str]] = {}
+    issue_keys: set[str] = set()
+    for ref in refs:
+        if ref.section == "entity":
+            entity_keys.setdefault(ref.platform or "*", set()).update(ref.keys)
+        elif ref.section == "issues":
+            issue_keys |= ref.keys
+    return Usage(
+        literals=literals,
+        prefixes=prefixes,
+        files=files,
+        services=services,
+        entity_keys=entity_keys,
+        issue_keys=issue_keys,
+    )
 
 
 def _keyed(section: dict[str, Any], usage: Usage) -> dict[str, Any]:
     return {key: value for key, value in section.items() if usage.uses(key)}
+
+
+def _fix_flow(flow: dict[str, Any], usage: Usage) -> dict[str, Any]:
+    """A repair fix flow's children are keyed by abort reasons, error keys and step names the code names."""
+    reduced: dict[str, Any] = {}
+    for key, child in flow.items():
+        if isinstance(child, dict):
+            kept = _keyed(child, usage)
+            if kept:
+                reduced[key] = kept
+        else:
+            reduced[key] = child
+    return reduced
 
 
 def reduce_strings(strings: dict[str, Any], usage: Usage) -> dict[str, Any]:  # noqa: C901, PLR0912 - one branch per strings.json section
@@ -1155,20 +1266,29 @@ def reduce_strings(strings: dict[str, Any], usage: Usage) -> dict[str, Any]:  # 
                     kept = _keyed(child, usage)
                     if kept:
                         section[key] = kept
+                elif key in KEYED_PLAIN:
+                    if usage.uses(key):
+                        section[key] = child
                 else:
                     section[key] = child
             reduced: dict[str, Any] = section
         elif top == "entity":
             reduced = {}
+            shared = usage.entity_keys.get("*", set())
             for platform, keys in value.items():
                 if f"{platform}.py" in usage.files and isinstance(keys, dict):
-                    kept = _keyed(keys, usage)
+                    reach = usage.entity_keys.get(platform, set()) | shared
+                    kept = {key: child for key, child in keys.items() if key in reach}
                     if kept:
                         reduced[platform] = kept
-        elif top == "services":
-            reduced = {key: child for key, child in value.items() if key in usage.services}
-        elif top == "system_health":
-            reduced = value
+        elif top == "issues":
+            reduced = {}
+            for issue, body in ((k, v) for k, v in value.items() if k in usage.issue_keys):
+                flow = body.get("fix_flow") if isinstance(body, dict) else None
+                if isinstance(flow, dict):
+                    reduced[issue] = {**body, "fix_flow": _fix_flow(flow, usage)}
+                else:
+                    reduced[issue] = body
         else:
             reduced = _keyed(value, usage)
         if reduced:
@@ -1190,6 +1310,15 @@ def _insert(tree: dict[str, Any], path: list[str], value: Any) -> None:
     for part in path[:-1]:
         node = node.setdefault(part, {})
     node[path[-1]] = value
+
+
+def apply_strings_overrides(strings: dict[str, Any], overrides: tuple[StringsOverride, ...], pr: int) -> None:
+    """Rewrite each overridden text whose range covers this PR: the first listing wins."""
+    applied: set[tuple[str, ...]] = set()
+    for override in overrides:
+        if override.until >= pr and override.key not in applied:
+            applied.add(override.key)
+            _insert(strings, list(override.key), override.value)
 
 
 def _leaves(tree: Any) -> list[str]:
@@ -2135,15 +2264,16 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     problems += action_problems
     problems += _action_disagreement(actions, described, file_set)
     services = actions | described
-    usage = build_usage(infos, file_set, services)
     full = json.loads((core_dir / STRINGS).read_text("utf-8"))
     resolver = KeyResolver(infos, export_map.computed_keys)
     platforms = {name for name in full.get("entity", {}) if f"{name}.py" in file_set}
     platforms |= {name for name in infos if name in full.get("entity", {})}
     refs = resolver.refs(platforms, export_map.entity_platforms)
-    for key_ref in refs:
-        usage.literals |= key_ref.keys
+    # The strings ride what the exported code can reach: resolved translation-key sites pick the
+    # entity and issue keys; literals pick everything else (WP-P.23b2, review M1 #1).
+    usage = build_usage(infos, file_set, services, refs)
     subset = reduce_strings(full, usage)
+    apply_strings_overrides(subset, export_map.strings_overrides, pr)
     problems += resolve_placeholders(subset, full, export_map.domain)
     problems += check_translation_keys(refs, subset, file_set)
     problems += resolver.stale_declarations(file_set)

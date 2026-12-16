@@ -6,25 +6,25 @@ they cannot disagree:
 
 * the control devices (``entry.py``: :meth:`EntryPlan.device_controls`) — a
   control none of whose entities is planned gets no device;
-* the duplicate-uuid hook (:func:`.devices.claim_unique_id`, C.4 fills it) —
-  asked here, during planning, so a refused id creates no device either;
+* the duplicate-uuid hook (:func:`.devices.claim_unique_id`, C.4 fills it) —  # feature: claim_unique_id
+  asked here, during planning, so a refused id creates no device either;  # feature: claim_unique_id
 * the unmatched list (:attr:`EntryPlan.unmatched`, B.26's input);
 * every platform build (:func:`async_setup_platform`);
-* the stale sweep of rows the plan no longer builds
-  (:func:`async_remove_unplanned`) — an option turned off.
+* the stale sweep of rows the plan no longer builds  # feature: async_remove_unplanned
+  (:func:`async_remove_unplanned`) — an option turned off.  # feature: async_remove_unplanned
 
 The rules applied in planning, once for every platform:
 
 * a row applies by the structure alone (:meth:`.registry.ControlSchema.matches`,
   parent-aware) and is built only when the entry wants it
   (:meth:`.registry.ControlSchema.wanted_by`, the entry's ``options``);
-* the selective-import option (:mod:`.selective`, WP-B.26) plans an excluded
-  control's rows as :attr:`Unplanned.NOT_WANTED` too — it is an entry option
-  like any ``wanted`` gate, so the sweep treats it alike;
+* the selective-import option (:mod:`.selective`, WP-B.26) plans an excluded  # feature: async_remove_unplanned
+  control's rows as :attr:`Unplanned.NOT_WANTED` too — it is an entry option  # feature: async_remove_unplanned
+  like any ``wanted`` gate, so the sweep treats it alike;  # feature: async_remove_unplanned
 * a description that ``writes`` is never built for a control the structure marks
   read-only (``restrictions`` bit 1/5 [D] R4 §2.9) — the library's
   ``is_writable`` answers, with the side unknown (fail closed);
-* every unique id passes the duplicate-uuid hook;
+* every unique id passes the duplicate-uuid hook;  # feature: claim_unique_id
 * the entity rides the device of :func:`.devices.device_control` (I-D1).
 
 Each platform module's ``async_setup_entry`` is one call to
@@ -70,17 +70,17 @@ if TYPE_CHECKING:
 class Unplanned(StrEnum):
     """Why a row that applies to a control builds nothing on this entry."""
 
-    #: The spec never builds it through this row (``ControlSchema.exclude``, a controller's master).
-    EXCLUDED = "excluded"
+    #: The row excludes this control.  # feature: _unplanned_reason
+    EXCLUDED = "excluded"  # feature: _unplanned_reason
     #: The entry's options switched it off (``ControlSchema.wanted``).
-    NOT_WANTED = "not_wanted"
+    NOT_WANTED = "not_wanted"  # feature: option_disabled_keys
     #: The control's own named capability detail answers ``false`` (the ventilation ``has*``
     #: details, ``LC-I.F9-5``) — the second reason the sweep acts, gated on the takeover review.
-    NOT_ADVERTISED = "not_advertised"
+    NOT_ADVERTISED = "not_advertised"  # feature: async_remove_unplanned
     #: A writing row on a control the structure marks read-only.
     READ_ONLY = "read_only"
-    #: The duplicate-uuid hook refused the id (C.4).
-    REFUSED = "refused"
+    #: The duplicate-uuid hook refused the id.  # feature: claim_unique_id
+    REFUSED = "refused"  # feature: claim_unique_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,11 +114,11 @@ class EntryPlan:
     Attributes:
         entities: The entities to build, in structure order then row order.
         unplanned: The rows that apply to a control but build nothing on this
-            entry, each with its :class:`Unplanned` reason. The sweep
-            (:func:`async_remove_unplanned`) acts only on
-            :attr:`Unplanned.NOT_WANTED` and :attr:`Unplanned.NOT_ADVERTISED`.
-        unmatched: Every visualised control no row applies to (B.26's input;
-            :func:`.registry.unmatched_controls`, same rule).
+            entry, each with its :class:`Unplanned` reason.
+            The sweep  # feature: async_remove_unplanned
+            (:func:`async_remove_unplanned`) acts only on  # feature: async_remove_unplanned
+            :attr:`Unplanned.NOT_WANTED` and :attr:`Unplanned.NOT_ADVERTISED`.  # feature: async_remove_unplanned
+        unmatched: Visualised controls with no applicable row, when collected.
     """
 
     entities: tuple[PlannedEntity, ...] = ()
@@ -154,8 +154,7 @@ def plan_entities(
 ) -> list[PlannedEntity]:
     """Every (control, row) pair that builds an entity under ``options``, optionally for one platform.
 
-    The pure part of :func:`plan_entry`: no duplicate-uuid hook, no registry.
-    ``options`` are an entry's options; ``None`` reads as no options at all, so
+    The pure part of :func:`plan_entry`. ``options`` are an entry's options; ``None`` reads as no options at all, so
     every ``wanted`` gate answers its own default. The order is the
     structure's control order, then the row order, so a reload plans the same
     list.
@@ -170,7 +169,10 @@ def plan_entry(
     *,
     schemas: Iterable[ControlSchema] | None = None,
 ) -> EntryPlan:
-    """Return the entry's one plan: :func:`plan_entities` under its options, past the duplicate-uuid hook."""
+    """Return the entry's one plan: :func:`plan_entities` under its options.
+
+    Past the duplicate-uuid hook, so a refused unique id builds nothing.  # feature: claim_unique_id
+    """
     return _plan(structure, schemas, entry.options, hass=hass, entry_id=entry.entry_id)
 
 
@@ -192,26 +194,33 @@ def _plan(  # noqa: PLR0913 - the planner's inputs, keyword-only beyond the firs
     for control in structure.all_controls.values():
         parent = parent_of(control, structure)
         applying = [row for row in rows if row.matches(control, parent)]
-        if is_unmatched(control, applying):
+        if is_unmatched(control, applying):  # feature: unmatched_controls
             unmatched.append(control)
         for row in applying:
             item = PlannedEntity(control, row, device_control(control, structure))
-            reason = _unplanned_reason(item, parent, options, hass, entry_id)
-            if reason is None:
-                planned.append(item)
-            else:
+            if (reason := _unplanned_reason(item, parent, options)) is not None:  # feature: _unplanned_reason
                 unplanned.append(PlannedEntity(item.control, row, item.device_control, reason))
+                continue
+            if row.description.writes and not is_writable(control, UNLOCKED):
+                unplanned.append(PlannedEntity(control, row, item.device_control, Unplanned.READ_ONLY))
+                continue
+            if (  # feature: claim_unique_id
+                hass is not None
+                and entry_id is not None
+                and not claim_unique_id(hass, row.platform, item.unique_id, entry_id)
+            ):
+                unplanned.append(PlannedEntity(control, row, item.device_control, Unplanned.REFUSED))
+                continue
+            planned.append(item)
     return EntryPlan(tuple(planned), tuple(unplanned), tuple(unmatched))
 
 
-def _unplanned_reason(  # noqa: PLR0911 - one return per Unplanned reason, the enum is the point
+def _unplanned_reason(
     item: PlannedEntity,
     parent: Control | None,
     options: Mapping[str, Any],
-    hass: HomeAssistant | None,
-    entry_id: str | None,
 ) -> Unplanned | None:
-    """Why one applying row builds nothing (``None``: it builds): excluded, not wanted, read-only, refused."""
+    """Return exclusions from the row, the entry's options or the control's capabilities."""
     if item.schema.excludes(item.control, parent):
         return Unplanned.EXCLUDED
     if not item.schema.wanted_by(item.control, parent, options):
@@ -225,15 +234,6 @@ def _unplanned_reason(  # noqa: PLR0911 - one return per Unplanned reason, the e
         # The control's own named capability detail answers false (the ventilation has*
         # details, LC-I.F9-5): the block refuses the feature on itself.
         return Unplanned.NOT_ADVERTISED
-    if item.schema.description.writes and not is_writable(item.control, UNLOCKED):
-        return Unplanned.READ_ONLY
-    refused = (
-        hass is not None
-        and entry_id is not None
-        and not claim_unique_id(hass, item.schema.platform, item.unique_id, entry_id)
-    )
-    if refused:
-        return Unplanned.REFUSED
     return None
 
 

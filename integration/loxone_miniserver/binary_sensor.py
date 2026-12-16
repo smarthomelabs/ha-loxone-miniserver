@@ -169,7 +169,13 @@ class LoxoneBinarySensor(LoxoneEntity, BinarySensorEntity):
 
     entity_description: LoxoneBinarySensorDescription
     #: ``timeServiceMode`` is a countdown: recording it would write a row per tick.
-    _unrecorded_attributes = SHARED_ATTRIBUTES | {ATTR_DEVICE_TYPE_SUB, _TIME_SERVICE_MODE}
+    _unrecorded_attributes = frozenset(
+        {
+            ATTR_DEVICE_TYPE_SUB,
+            _TIME_SERVICE_MODE,
+            *SHARED_ATTRIBUTES,  # feature: diagnostics
+        }
+    )
     _is_on: bool | None = None
 
     @property

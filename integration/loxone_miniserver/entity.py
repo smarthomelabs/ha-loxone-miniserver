@@ -96,11 +96,8 @@ STATIC_ATTRIBUTES = frozenset({ATTR_UUID, ATTR_DEVICE_TYPE, ATTR_STATE_UUID, ATT
 #: they belong on the state (audit M3 keeps exactly these).
 LOCK_ATTRIBUTES = frozenset({ATTR_LOCKED, ATTR_LOCKED_BY, ATTR_LOCK_REASON})
 
-#: Everything the entity classes keep out of the recorder, whatever ends up on
-#: the state. The static half rides ``STATIC_ATTRIBUTES`` (row 21 of the core
-#: export map, review P.23a M2): an export without it keeps only the locks.
-SHARED_ATTRIBUTES = LOCK_ATTRIBUTES
-SHARED_ATTRIBUTES |= STATIC_ATTRIBUTES  # feature: STATIC_ATTRIBUTES
+#: Attributes all Loxone entities exclude from the recorder.
+SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES
 
 
 def _always_available(_entity: LoxoneEntity) -> bool:
@@ -243,7 +240,7 @@ class LoxoneEntity(Entity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
-    _unrecorded_attributes = SHARED_ATTRIBUTES
+    _unrecorded_attributes = SHARED_ATTRIBUTES  # feature: SHARED_ATTRIBUTES
     entity_description: LoxoneEntityDescription
 
     def __init__(
@@ -330,24 +327,15 @@ class LoxoneEntity(Entity):
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
-        """The lock attributes plus the platform's own; the static five only on the taken-over compat path.
-
-        Owner decision D-4 (audit M3): ``uuid``, ``device_type``, ``state_uuid``,
-        ``room`` and ``category`` never change at runtime and travel in device
-        diagnostics instead of the state; they appear here only while the entry
-        carries takeover data with ``legacy_compat`` on
-        (:func:`_legacy_state_attributes_wanted`). ``locked_by`` and
-        ``lock_reason`` appear only while the control is locked.
-        """
-        lock = self._lock_state
-        attributes: dict[str, Any] = {ATTR_LOCKED: lock.is_locked}
-        if lock.is_locked:
-            attributes[ATTR_LOCKED_BY] = lock.locked.value
-            attributes[ATTR_LOCK_REASON] = lock.reason
+        """Return the entity's state attributes."""
+        attributes = dict(self.entity_description.attrs_fn(self.control, self._values))
+        lock = self._lock_state  # feature: LOCK_ATTRIBUTES
+        attributes |= {ATTR_LOCKED: lock.is_locked}  # feature: LOCK_ATTRIBUTES
+        if lock.is_locked:  # feature: LOCK_ATTRIBUTES
+            attributes |= {ATTR_LOCKED_BY: lock.locked.value, ATTR_LOCK_REASON: lock.reason}
         if self._legacy_static_attributes:  # feature: _legacy_state_attributes_wanted
             attributes |= static_attributes_of(self.control, self.entity_description, self._structure())
-        extra = self.entity_description.attrs_fn(self.control, self._values)
-        return {**extra, **attributes}
+        return attributes
 
     def _structure(self) -> Structure:
         """Return the structure the session has applied (contract §StructureChanged)."""
@@ -365,7 +353,9 @@ class LoxoneEntity(Entity):
         self.async_on_remove(
             async_dispatcher_connect(self.hass, signal_connection(self._entry.entry_id), self._on_connection)
         )
-        self.async_on_remove(self._runtime.session.subscribe_structure_changed(self._on_structure_changed))
+        self.async_on_remove(  # feature: async_structure_updated
+            self._runtime.session.subscribe_structure_changed(self._on_structure_changed)
+        )
         self._present = self._in_structure()
 
     def _subscribe(self, name: str, uuid: str, snapshot: Snapshot | None) -> bool:
