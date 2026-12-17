@@ -420,3 +420,45 @@ Read platform descriptions from the loaded modules during setup, preview,
 and diagnostics. Leave explicit platform imports to the command-line
 generator. The event-loop regression test exercises the same unsupported
 control lookup as entry setup with Home Assistant's blocking-call guard active.
+
+The integrator committed step 7 as `dd96f77`. The hooks and coverage gate
+passed, and the full custom suite reported 2,508 passed.
+
+## Step 8 — Defer the remaining optional planner fields
+
+- The first binary-sensor predicates ship at row 4. Identity deduplication
+  starts at row 5, where both sensor platforms read the shared health
+  descriptions. The parent lookup starts with the exclusion callback at row 6.
+  The light circuit's parent predicate starts at row 7. The planned unique ID
+  accessor ships with the registry-key helpers at row 20.
+- The availability transition guard handles repeated reports during an
+  outage. The test comment now sits on the retry event that arrives after
+  the initial loss.
+- The changelog leads with the English setup error messages and points to the
+  troubleshooting hints. The English setup description explains why HTTPS
+  needs the DNS name, and the replacement form confirms that an authentication
+  failure made no changes.
+
+The scratch Core export compiled translations and passed 69 tests. Core Ruff
+check, format, and Pylint passed. Every component file exceeded 95% line
+coverage. The registry, planner, and session entry modules each reached 100%.
+Row 4 reproduced its 26 health translation diagnostics.
+
+Non-vacuous: tests/test_export_core.py::test_real_pr1_ships_only_the_setup_machinery fails with export-deduplication-before-shared-rows.patch applied (1 failed, 5 warnings in 0.56s), passes without it (1 passed, 5 warnings in 0.46s).
+
+Non-vacuous: tests_core/loxone_miniserver/test_init.py::test_connection_loss_and_recovery_log_once_each_at_info fails with remove-connection-state-guard.patch applied (1 failed, 5 warnings in 0.38s), passes without it (1 passed, 5 warnings in 0.29s).
+
+| Gate | Result |
+| --- | --- |
+| `tests_core`, registry, strings, and documentation checks | 133 passed, 1 skipped, four snapshots matched |
+| `tests/test_export_core.py` | 191 passed |
+| String, documentation, and selected export checks after regenerating the final English text | 41 passed, 1 skipped |
+| `tests/test_core_pr1.py` | Sandbox denies the wire fake's loopback bind. |
+| Mypy, Ruff, custom build, complete strings, supported controls, and integrator coverage report | Passed |
+
+STEP 8 READY: core: defer optional planner helpers and clarify setup guidance
+
+Ship planner predicates, parent lookup, schema deduplication, and registry
+keys with their first consumers. Rely on the connection-state guard to avoid
+repeat loss logs, and explain the shared English errors and the HTTPS host
+requirement in the setup guidance.

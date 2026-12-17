@@ -19,7 +19,7 @@
           "password": "Password"
         },
         "data_description": {
-          "host": "The Miniserver's host or IP address on your network. For HTTPS, use its dynamic DNS name. The certificate covers the name.",
+          "host": "The Miniserver's host or IP address on your network. For HTTPS, use its dynamic DNS name because the certificate does not cover an IP address.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
           "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust.",

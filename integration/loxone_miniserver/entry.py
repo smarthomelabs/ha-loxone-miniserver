@@ -133,7 +133,7 @@ class SessionEvents:
         if connected and self._loss_logged:
             self._loss_logged = False
             _LOGGER.info("The connection to the Miniserver (entry %s) is back", self._entry.entry_id)
-        elif not connected and event.state is not ConnectionState.CLOSED and not self._loss_logged:
+        elif not connected and event.state is not ConnectionState.CLOSED:
             self._loss_logged = True
             _LOGGER.info(
                 "Lost the connection to the Miniserver (entry %s); its entities are unavailable until it returns",

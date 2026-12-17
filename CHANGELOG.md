@@ -10,34 +10,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
-- Record verified coverage, session injection, and availability logging in the
-  first Core export's quality assessment.
-
-- Use Home Assistant's shared setup labels and connection, authentication, and
-  unexpected-error messages.
-
-- Keep discovery flow priority and later logging with the core exports that use
-  them, and process connection and structure events once the runtime exists.
-
-- Load platform descriptions during entry setup through Home Assistant.
-
-- Keep planner options, refusal bookkeeping, and unmatched-control reporting
-  with the core exports that use them.
-
-- Use Home Assistant's own reauthentication success translation in core exports.
-
-- Clean up feature markers and empty icon metadata in core exports, and
-  match reauthentication guidance to the options in the first two exports.
+- The English setup form now uses Home Assistant's **Failed to connect**,
+  **Invalid authentication**, and **Unexpected error** messages. The
+  troubleshooting hints are in the integration guide.
 
 - Shorten the host and HTTPS field descriptions for setup and reconfiguration.
 
-- Simplify comments and docstrings shared by the custom integration and the
-  first Home Assistant core export.
-
-- Keep the core export's repair texts, secured-command messages, and recorder
-  exclusions with the rows that use them. The first core pull request suggests
-  Loxone room names for control devices and uses Home Assistant's shared
-  messages for duplicate configuration and successful reauthentication.
+- Align the staged Home Assistant Core exports with the platform and planner
+  features, translations, and quality claims that each pull request ships.
 
 ### Added
 

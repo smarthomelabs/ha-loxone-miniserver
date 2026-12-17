@@ -2025,7 +2025,14 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "NOT_WANTED =" not in platform_setup
     assert "NOT_ADVERTISED =" not in platform_setup
     assert "EXCLUDED =" not in platform_setup
-    for member in ("class Unplanned", "unplanned:", "unmatched:", "def plan_entities", "def registry_key"):
+    for member in (
+        "class Unplanned",
+        "unplanned:",
+        "unmatched:",
+        "def plan_entities",
+        "def registry_key",
+        "def unique_id",
+    ):
         assert member not in platform_setup
     assert "def plan_entry(structure: Structure, schemas: Iterable[ControlSchema])" in platform_setup
     assert "REFUSED" not in platform_setup
@@ -2051,6 +2058,9 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
         "def wanted_by",
         "def excludes",
         "def refused_by",
+        "predicate:",
+        "def parent_of",
+        "id(schema)",
     ):
         assert name not in registry, name
     # the secured path and the unverified signal (P.23b2 Major 2: the whole
@@ -2130,11 +2140,15 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (5, "ATTR_DEVICE_TYPE_SUB", "const.py"),
         (5, "def meter_model", "devices.py"),
         (5, "def refused_by", "registry.py"),
+        (5, "predicate: Callable[[Control], bool]", "registry.py"),
+        (5, "{id(schema): schema for schema in rows}.values()", "registry.py"),
         (5, "def _unplanned_reason", "platform_setup.py"),
         (6, 'EXCLUDED = "excluded"', "platform_setup.py"),
         (6, "def excludes", "registry.py"),
+        (6, "def parent_of", "registry.py"),
         (7, "def sub_control", "unique_ids.py"),
         (7, "def wanted_by", "registry.py"),
+        (7, "parent_predicate: Callable", "registry.py"),
         (7, "NOT_WANTED", "platform_setup.py"),
         (12, "session.secured_command(command, secured_code)", "commands.py"),
         (12, "CONF_ALARM_CODE_FORMAT", "const.py"),
@@ -2142,6 +2156,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (18, "SOURCE_INTEGRATION_DISCOVERY", "config_flow.py"),
         (20, "def plan_entities", "platform_setup.py"),
         (20, "def registry_key", "platform_setup.py"),
+        (20, "def unique_id", "platform_setup.py"),
         (20, "unplanned: tuple[PlannedEntity, ...]", "platform_setup.py"),
         (20, "CONF_EXCLUDED", "const.py"),
         (24, "async def async_migrate_entry", "__init__.py"),

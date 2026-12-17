@@ -119,8 +119,15 @@ def plan_entry(
     unplanned: list[PlannedEntity] = []
     unmatched: list[Control] = []
     for control in structure.all_controls.values():
-        parent = parent_of(control, structure)
-        applying = [row for row in rows if row.matches(control, parent)]
+        parent = parent_of(control, structure)  # feature: parent_of
+        applying = [
+            row
+            for row in rows
+            if row.matches(
+                control,
+                control_parent=parent,  # feature: parent_predicate
+            )
+        ]
         if is_unmatched(control, applying):  # feature: unmatched_controls
             unmatched.append(control)
         for row in applying:

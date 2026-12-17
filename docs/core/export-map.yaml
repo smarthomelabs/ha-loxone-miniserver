@@ -281,14 +281,17 @@ members_from:
     # skipped entities starts with the options cleanup.
     Unplanned: 4
     _unplanned_reason: 4
+    parent_of: 6
     EXCLUDED: 6
     row_parent: 6
     NOT_WANTED: 7
+    parent_predicate: 7
     plan_options: 7
     config_entry: 7
     READ_ONLY: 20
     reason: 20
     unplanned: 20
+    unique_id: 20
     registry_key: 20
     plan_entities: 20
     option_overrides: 20
@@ -354,6 +357,12 @@ members_from:
     # health key (26); the entry's own unmatched list is marked in
     # platform_setup.py.
     nothing_built: 6
+    predicate: 4
+    # Binary sensor and sensor both read the shared health descriptions.
+    deduplicate_schemas: 5
+    parent_of: 6
+    parent_predicate: 7
+    control_parent: 7
     refused: 4
     refused_by: 4
     exclude: 6

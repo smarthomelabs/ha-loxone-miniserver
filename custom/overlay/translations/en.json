@@ -115,7 +115,7 @@
           "verify_ssl": "Verify the certificate"
         },
         "data_description": {
-          "host": "The Miniserver's host or IP address on your network. For HTTPS, use its dynamic DNS name. The certificate covers the name.",
+          "host": "The Miniserver's host or IP address on your network. For HTTPS, use its dynamic DNS name because the certificate does not cover an IP address.",
           "password": "The password of that Miniserver user.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
           "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
@@ -1057,7 +1057,7 @@
         "error": {
           "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
           "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
-          "invalid_auth": "The new Miniserver refused the username or password.",
+          "invalid_auth": "The new Miniserver refused the username or password, so nothing was changed.",
           "unknown": "Unexpected error. The Home Assistant log has the details.",
           "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
           "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."

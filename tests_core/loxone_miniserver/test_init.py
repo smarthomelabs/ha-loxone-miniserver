@@ -387,8 +387,8 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
         await wait_for_transitions(4)
         assert session.stats.reconnects == 2
 
-        # A retry changes the session state while the entity is already unavailable.
         poster.post(ConnectionChanged(state=ConnectionState.RECONNECTING))
+        # This retry arrives while the entity is already unavailable.
         poster.post(ConnectionChanged(state=ConnectionState.CONNECTING))
         poster.post(ConnectionChanged(state=ConnectionState.CONNECTED))
         await wait_for_transitions(6)
