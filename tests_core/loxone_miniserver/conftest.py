@@ -2,7 +2,6 @@
 
 import asyncio
 import contextlib
-import importlib
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from typing import Any, NamedTuple
 from unittest.mock import Mock, patch
@@ -139,10 +138,9 @@ def miniserver() -> Iterator[FakeDevice]:
             raise LoxoneInvalidCredentialsError(_REFUSAL)
         return device.build_client()
 
-    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
     with (
-        patch.object(flow, "probe", side_effect=_probe),
-        patch.object(flow, "MiniserverClient", side_effect=_factory),
+        patch("homeassistant.components.loxone_miniserver.config_flow.probe", side_effect=_probe),
+        patch("homeassistant.components.loxone_miniserver.config_flow.MiniserverClient", side_effect=_factory),
     ):
         yield device
 

@@ -12,8 +12,8 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
-from .. import const, extension, features
-from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
+from .. import extension, features
+from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN, PLATFORMS
 from ..devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from ..entry import (
     FIRMWARE_BELOW_FLOOR,
@@ -121,7 +121,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         entry.runtime_data = runtime
         async_remove_unplanned(hass, entry, runtime.plan)  # feature: async_remove_unplanned
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
-        await hass.config_entries.async_forward_entry_setups(entry, const.PLATFORMS)
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         forwarded = True
         # Starting updates can deliver the first mood list before the call returns.
         await extension.current().after_platforms(hass, entry)  # feature: extension
@@ -140,7 +140,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             )
         if forwarded:
             # Release the forwarded platforms so the next setup attempt can forward them again.
-            await hass.config_entries.async_unload_platforms(entry, const.PLATFORMS)
+            await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         if isinstance(err, LoxoneAuthError):
             key = auth_failure_key(err)
             if key == "user_blocked":
@@ -158,7 +158,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
 
 async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Unload the entry's platforms."""
-    await hass.config_entries.async_unload_platforms_or_raise(entry, const.PLATFORMS)
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

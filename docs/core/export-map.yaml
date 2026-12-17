@@ -132,6 +132,7 @@ members_from:
     _host_updates: 2
     discovered_host: 2
     __init__: 2
+    _SOURCES_WINNING_OVER_PROGRESS: 2
     # The reauth steps ship in PR 1 (review P.23 B3, owner decision): setup and
     # the runtime close-4003 path start a reauth flow, so PR 1 must answer it.
     # They stay listed at row 1 because the `_async_claim_serial` branch marks
@@ -298,6 +299,7 @@ members_from:
     unmatched: 26
     unmatched_controls: 26
   devices.py:
+    _LOGGER: 25
     # M3 (WP P.23b), reshaped in P.23b2 Major 2: the §1.4 area pass ships with
     # the row that ships the dynamic devices. `_suggested_area`'s marked first
     # line (no suggestion while the pass owns areas) leaves PR 1 with Home
@@ -366,6 +368,7 @@ members_from:
   runtime.py:
     add_entities: 24
   commands.py:
+    _LOGGER: 26
     # Light introduces builders that can raise an argument error (row 7).
     loxone_command: 7
     # M2 #10 (WP P.23b), reshaped in P.23b2 Major 2: the visualisation-password

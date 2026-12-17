@@ -200,7 +200,7 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     record = install_probe_platform(monkeypatch, loxone_harness, TEMPERATURE_VALUE_UUID)
     loxone_harness.inject(Fault.LL_CODE_503, route="jdev/sps/enablebinstatusupdate")
 
-    with patch("custom_components.loxone_miniserver.const.PLATFORMS", (Platform.SENSOR,)):
+    with patch("custom_components.loxone_miniserver._core.PLATFORMS", (Platform.SENSOR,)):
         await _set_up(hass, mock_config_entry)
         assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
         assert mock_config_entry.error_reason_translation_key == "cannot_connect"

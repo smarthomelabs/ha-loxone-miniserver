@@ -170,7 +170,7 @@ UNIMPORTABLE_PLATFORMS: frozenset[Platform] = frozenset()
 def forward_importable_platforms() -> Iterator[list[Platform]]:
     """Forward every platform but the unimportable ones in every test (``setup_integration`` may narrow it)."""
     platforms = [platform for platform in PLATFORMS if platform not in UNIMPORTABLE_PLATFORMS]
-    with patch("custom_components.loxone_miniserver.const.PLATFORMS", tuple(platforms)):
+    with patch("custom_components.loxone_miniserver._core.PLATFORMS", tuple(platforms)):
         yield platforms
 
 
@@ -447,7 +447,7 @@ async def setup_integration(hass: HomeAssistant) -> AsyncIterator[SetupIntegrati
             hass: HomeAssistant, entry: MockConfigEntry, *, platforms: list[Platform] | None = None
         ) -> None:
             if platforms is not None:
-                patches.enter_context(patch("custom_components.loxone_miniserver.const.PLATFORMS", tuple(platforms)))
+                patches.enter_context(patch("custom_components.loxone_miniserver._core.PLATFORMS", tuple(platforms)))
             if hass.config_entries.async_get_entry(entry.entry_id) is None:
                 entry.add_to_hass(hass)
             entries.append(entry)

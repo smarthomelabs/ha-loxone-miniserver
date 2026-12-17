@@ -116,3 +116,44 @@ config-flow imports leave the switch platform unloaded. Install the two test
 probes on the sensor module's setup hook so the loader, planner, and forwarding
 use the same platform module. The tests retain their setup-order, first-value,
 unload, and retry assertions.
+
+The integrator committed step 2 as `610e5fd`. The hooks and coverage gate
+passed, and the full custom suite reported 2,505 passed.
+
+## Step 3 — Simplify session dispatch and keep discovery code with DHCP
+
+The session dispatcher passes the runtime to connection and structure handlers
+once it exists. Token and reauthentication events still use the entry directly
+while the session is connecting. The structure handler's docstring now
+describes the update it applies. PR 1 claims a manual flow's serial with
+`raise_on_progress=False`, and row 2 adds the DHCP priority rule and host
+updates. The duplicate-device and unverified-command loggers arrive with
+their callers in rows 25 and 26.
+
+Entry setup, retry, and unload read the platform list directly. Test fixtures
+patch the forwarding module's binding, and flow tests patch the module paths
+used by the Core and custom builds. The exported suite drops the threaded UDP
+source scan and retains the behaviour tests for manual setup and DHCP.
+
+Non-vacuous: tests/test_export_core.py::test_real_pr1_config_flow_mentions_only_the_steps_it_carries fails with restore-pr1-discovery-priority.patch applied (1 failed, 5 warnings in 0.57s), passes without it (1 passed, 5 warnings in 0.47s).
+
+Non-vacuous: tests/test_export_core.py::test_real_pr1_floors_keep_the_behaviour_it_can_still_show fails with export-the-command-logger-early.patch applied (1 failed, 5 warnings in 0.58s), passes without it (1 passed, 5 warnings in 0.49s).
+
+| Gate | Result |
+| --- | --- |
+| Scratch Core PR 1 export, including translations | 70 passed, all component files above 95% line coverage, Core Ruff and Pylint passed |
+| Scratch Core row 2 export, including translations | 71 passed |
+| `tests_core`, custom registry tests, and supported-page tests | 101 passed, four snapshots matched |
+| `tests/test_export_core.py` | 185 passed |
+| Custom DHCP host-update and ignore cases | 6 passed |
+| Custom DHCP probe socket test and `tests/test_core_pr1.py` | Sandbox denies loopback binds |
+| `scripts/check_coverage.py` with the integrator's step 2 report | Passed for 71 modules |
+| Mypy, Ruff, custom build, complete strings, supported controls, entity names, and compatibility checks | Passed |
+| Full custom suite and hooks | Integrator gates. The loopback and protected-file restrictions recorded in step 1 still apply locally. |
+
+STEP 3 READY: core: simplify session event and discovery setup
+
+Keep the initial token and authentication callbacks available during connection
+while directing connection and structure events to the initialized runtime.
+Keep discovery priority and later loggers in their owning exports. Patch the
+real forwarding and flow bindings in the tests.

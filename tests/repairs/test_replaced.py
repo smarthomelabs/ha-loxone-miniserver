@@ -131,7 +131,7 @@ async def test_the_card_goes_once_the_entrys_own_serial_answers_again(
     entry = loxone_entry_factory(loxone_harness)
     entry.add_to_hass(hass)
     loxone_harness.fake.config.serial = NEW_SERIAL  # another box answers at the stored address
-    with patch("custom_components.loxone_miniserver.const.PLATFORMS", (Platform.SENSOR,)):
+    with patch("custom_components.loxone_miniserver._core.PLATFORMS", (Platform.SENSOR,)):
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         assert entry.state is ConfigEntryState.SETUP_ERROR

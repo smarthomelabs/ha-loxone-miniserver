@@ -288,14 +288,14 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_mismatch()
             return
         known = self._entry_with_serial(serial)
-        await self.async_set_unique_id(
-            serial if known is None else known.unique_id,
-            raise_on_progress=self.source not in _SOURCES_WINNING_OVER_PROGRESS,
-        )
-        # The abort of a known Miniserver carries the address the probe found
-        # into its entry where the stored host is an address.
-        if known is not None and discovered_host:  # feature: async_step_dhcp
-            self._abort_if_unique_id_configured(updates=_host_updates(known, discovered_host))
+        unique_id = serial if known is None else known.unique_id
+        if self.source not in _SOURCES_WINNING_OVER_PROGRESS:  # feature: _SOURCES_WINNING_OVER_PROGRESS
+            await self.async_set_unique_id(unique_id)
+            # A discovery for a known Miniserver can update its stored address.
+            updates = _host_updates(known, discovered_host) if known is not None and discovered_host else None
+            self._abort_if_unique_id_configured(updates=updates)
+            return
+        await self.async_set_unique_id(unique_id, raise_on_progress=False)
         self._abort_if_unique_id_configured()
 
     async def _async_validate(

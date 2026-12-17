@@ -10,6 +10,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Keep discovery flow priority and later logging with the core exports that use
+  them, and process connection and structure events once the runtime exists.
+
 - Load platform descriptions during entry setup through Home Assistant.
 
 - Keep planner options, refusal bookkeeping, and unmatched-control reporting

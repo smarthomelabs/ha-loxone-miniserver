@@ -1828,7 +1828,7 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
     Reauth is not in the list: PR 1 ships it (owner decision, review P.23 B3).
     """
     text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
-    for word in ("reconfigure", "dhcp", "DHCP", "discovered", "updates"):
+    for word in ("reconfigure", "dhcp", "DHCP", "discovered", "updates", "_SOURCES_WINNING_OVER_PROGRESS"):
         assert word not in text, word
     assert "async def async_step_reauth" in text
     assert "self._abort_if_unique_id_configured()" in text
@@ -2029,7 +2029,7 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "duplicate-uuid" not in platform_setup
     assert "async_remove_unplanned" not in platform_setup
     assert "SOURCE_INTEGRATION_DISCOVERY" not in config_flow
-    assert "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)" in config_flow
+    assert "raise_on_progress=False" in config_flow
     assert "def claim_unique_id" not in devices
     assert "class NamedPart" not in devices
     # (docstrings still name the gone helpers: assert the definitions are gone)
@@ -2098,10 +2098,15 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     init = export.component["__init__.py"].decode()
     devices = export.component["devices.py"].decode()
     platform_setup = export.component["platform_setup.py"].decode()
+    entry = export.component["entry.py"].decode()
     compact = "".join(commands.split())
     assert "result=awaitsession.command(command)" in compact
     assert "_send_plain" not in commands
     assert "session = build_session(hass, entry)" in init
+    assert "const.PLATFORMS" not in init
+    assert "pragma: no cover" not in entry
+    assert "_LOGGER" not in commands
+    assert "_LOGGER" not in devices
     assert "raise translate_error(entity, err) from err" in commands
     assert "model=_model_of(control)" in devices
     assert "returncontrol.type" in "".join(devices.split())
@@ -2112,6 +2117,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
 @pytest.mark.parametrize(
     ("pr", "member", "file"),
     [
+        (2, "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)", "config_flow.py"),
         # row 4 itself does not export yet (health.py's sensor keys are a known
         # pre-existing gap), so everything scheduled at 4 is asserted from the
         # next exportable row
@@ -2138,12 +2144,14 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (24, "async def async_migrate_entry", "__init__.py"),
         (24, "subscribe_structure_changed", "entity.py"),
         (25, "def claim_unique_id", "devices.py"),
+        (25, "_LOGGER = logging.getLogger(__name__)", "devices.py"),
         (25, 'REFUSED = "refused"', "platform_setup.py"),
         (25, "claim_hass, row.platform, item.unique_id, config_entry.entry_id", "platform_setup.py"),
         (26, "def is_unmatched", "registry.py"),
         (26, "unmatched: tuple[Control, ...]", "platform_setup.py"),
         (26, "def unmatched_controls", "registry.py"),
         (26, "on_unverified(entity, command, result)", "commands.py"),
+        (26, "_LOGGER = logging.getLogger(__name__)", "commands.py"),
     ],
 )
 def test_real_later_rows_bring_back_their_machinery(pr: int, member: str, file: str) -> None:

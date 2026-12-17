@@ -14,7 +14,6 @@ duplicated there on purpose: each file must run alone against its own row's
 export.
 """
 
-import importlib
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +22,7 @@ from unittest.mock import patch
 import pytest
 from aioloxone.testing.device import FAKE_PASSWORD, FAKE_USER
 from homeassistant import config_entries
+from homeassistant.components.loxone_miniserver.config_flow import LoxoneConfigFlow
 from homeassistant.components.loxone_miniserver.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -60,8 +60,10 @@ class SubentryHookSeam:
     subentry_types: dict[str, Any] | None = None
 
     def __call__(self) -> AbstractContextManager[Any]:
-        flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
-        return patch.object(flow.features, "subentry_types", return_value=self.subentry_types or {})
+        return patch(
+            "homeassistant.components.loxone_miniserver.config_flow.features.subentry_types",
+            return_value=self.subentry_types or {},
+        )
 
 
 def entry_for_hass(hass: HomeAssistant, *, loaded: bool) -> MockConfigEntry:
@@ -89,11 +91,9 @@ def ensure_handler_registered() -> None:
     of the same flow; core registers the flow itself — either inherits the
     hook under test unchanged.
     """
-    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
-    base = flow.LoxoneConfigFlow
     handler = config_entries.HANDLERS.get(DOMAIN)
     assert handler is not None
-    assert issubclass(handler, base)
+    assert issubclass(handler, LoxoneConfigFlow)
 
 
 async def test_an_unloaded_entry_offers_no_subentry_types(hass: HomeAssistant) -> None:

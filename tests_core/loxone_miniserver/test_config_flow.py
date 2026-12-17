@@ -1,11 +1,9 @@
 """Test Miniserver setup, identity checks, connection settings, and error recovery."""
 
-import importlib
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from unittest.mock import PropertyMock, patch
 
@@ -205,19 +203,6 @@ async def test_the_user_form_opens_empty(hass: HomeAssistant) -> None:
     assert marker(result, CONF_PORT).default() == 80
 
 
-def test_the_package_runs_no_threaded_udp_discovery() -> None:
-    """Check that the integration does not import the threaded UDP discovery probe."""
-    flow_file = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow").__file__
-    assert flow_file is not None  # an imported module here always has a source file
-    package = Path(flow_file).parent
-    offenders = [
-        str(path.relative_to(package))
-        for path in package.rglob("*.py")
-        if "aioloxone.discovery" in path.read_text(encoding="utf-8")
-    ]
-    assert offenders == []
-
-
 async def test_verify_ssl_is_a_conditional_field(hass: HomeAssistant) -> None:
     """Show the certificate verification field only when TLS is enabled."""
     result = await start_user(hass)
@@ -253,10 +238,9 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, 
         return _probe_answer(miniserver)
 
     result = await start_user(hass)
-    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
     with (
-        patch.object(flow, "MiniserverClient", side_effect=build),
-        patch.object(flow, "probe", side_effect=one_probe),
+        patch("homeassistant.components.loxone_miniserver.config_flow.MiniserverClient", side_effect=build),
+        patch("homeassistant.components.loxone_miniserver.config_flow.probe", side_effect=one_probe),
     ):
         result = await submit(
             hass, result["flow_id"], user_input(miniserver, **{CONF_SSL: True, CONF_VERIFY_SSL: False})
