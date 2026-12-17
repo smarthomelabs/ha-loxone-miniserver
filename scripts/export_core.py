@@ -1230,7 +1230,7 @@ def _implied(referenced: set[str], literals: set[str]) -> set[str]:
 
 
 def _reload_abort_keys(flow: ModuleInfo | None) -> set[str]:
-    """Return HA's default reload abort reasons for the flow's exported steps."""
+    """Keep the integration's reconfigure text when the exported flow can reconfigure."""
     if flow is None or flow.tree is None:
         return set()
     nodes = list(ast.walk(flow.tree))
@@ -1241,12 +1241,15 @@ def _reload_abort_keys(flow: ModuleInfo | None) -> set[str]:
         for node in nodes
     ):
         return set()
-    steps = {node.name for node in nodes if isinstance(node, ast.AsyncFunctionDef)}
-    return {
-        f"{source}_successful"
-        for source in ("reauth", "reconfigure")
-        if any(step == f"async_step_{source}" or step.startswith(f"async_step_{source}_") for step in steps)
-    }
+    # Home Assistant supplies the default reauth text. Exporting a copy fails core's
+    # translation check. The integration's reconfigure text has different wording.
+    if any(
+        isinstance(node, ast.AsyncFunctionDef)
+        and (node.name == "async_step_reconfigure" or node.name.startswith("async_step_reconfigure_"))
+        for node in nodes
+    ):
+        return {"reconfigure_successful"}
+    return set()
 
 
 def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str], refs: list[KeyRef]) -> Usage:

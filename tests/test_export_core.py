@@ -2065,8 +2065,8 @@ def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
     assert "issues" not in strings
     assert "repair" not in json.dumps(strings).lower()
     assert not strings["exceptions"].keys() & {"invalid_code", "secured_code_required", "secured_code_wrong"}
-    # reauth ships in row 1, reconfigure in row 3: the abort texts follow their own step
-    assert strings["config"]["abort"]["reauth_successful"] == "[%key:common::config_flow::abort::reauth_successful%]"
+    # Home Assistant provides the default reauth success text.
+    assert "reauth_successful" not in strings["config"]["abort"]
     assert strings["config"]["abort"]["already_configured"] == (
         "[%key:common::config_flow::abort::already_configured_device%]"
     )
@@ -2166,9 +2166,10 @@ def test_fix_flow_children_prune_to_the_names_the_flow_spells(tmp_path: Path) ->
 
 
 def test_reload_and_abort_reasons_follow_the_steps_the_flow_spells(tmp_path: Path) -> None:
-    """Each abort text of async_update_reload_and_abort rides only while its own step is exported.
+    """Keep the integration's reconfigure text with the reconfigure step.
 
-    A form's string literal cannot imply a reload-and-abort reason.
+    Home Assistant provides the reauth text, and a form's step ID alone
+    cannot imply a reload-and-abort reason.
     """
     strings = copy.deepcopy(BASE_STRINGS)
     strings["config"]["abort"]["reconfigure_successful"] = "Resized"
@@ -2193,10 +2194,10 @@ def test_reload_and_abort_reasons_follow_the_steps_the_flow_spells(tmp_path: Pat
 """
     )
     only_reauth = make_repo(tmp_path / "a", files={"config_flow.py": reauth}, strings=strings)
-    aborts = _strings(exporter.build_export(only_reauth, 1))["config"]["abort"]
-    assert "reauth_successful" in aborts
+    aborts = _strings(exporter.build_export(only_reauth, 1))["config"].get("abort", {})
+    assert "reauth_successful" not in aborts
     assert "reconfigure_successful" not in aborts
     both = make_repo(tmp_path / "b", files={"config_flow.py": shared}, strings=strings)
     aborts = _strings(exporter.build_export(both, 1))["config"]["abort"]
-    assert "reauth_successful" in aborts
+    assert "reauth_successful" not in aborts
     assert "reconfigure_successful" in aborts
