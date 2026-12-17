@@ -32,7 +32,6 @@ from .const import (
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
-from .const import PLATFORMS as ALL_PLATFORMS
 from .devices import miniserver_url
 from .runtime import LoxoneConfigEntry, LoxoneRuntime, auth_failure_ledger, signal_connection
 
@@ -41,14 +40,11 @@ if TYPE_CHECKING:
     from typing import Any
 
     from aioloxone import SessionEvent, StructureStore
-    from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
 
     from .exceptions import AuthFailureKey
 
 _LOGGER = logging.getLogger(__name__)
-
-PLATFORMS: list[Platform] = list(ALL_PLATFORMS)
 
 #: The probe refusal reason for firmware below the library's minimum.
 FIRMWARE_BELOW_FLOOR: Final = "firmware-below-floor"

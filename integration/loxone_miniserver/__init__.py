@@ -11,11 +11,17 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
-from . import entry as entry_helpers
-from . import extension, features
+from . import const, extension, features
 from .const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
-from .entry import SessionEvents, async_run_session, auth_failure_key, build_session
+from .entry import (
+    FIRMWARE_BELOW_FLOOR,
+    KILL_TOKEN_TIMEOUT,
+    SessionEvents,
+    async_run_session,
+    auth_failure_key,
+    build_session,
+)
 from .exceptions import (
     CannotConnectError,
     FirmwareUnsupportedError,
@@ -57,14 +63,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa:
 
 
 def _check_identity(
-    hass: HomeAssistant, entry: LoxoneConfigEntry, probe: ApiKeyInfo, *, cause: LoxoneError | None = None
+    entry: LoxoneConfigEntry,
+    probe: ApiKeyInfo,
+    *,
+    repair_hass: HomeAssistant,
+    cause: LoxoneError | None = None,
 ) -> None:
     """Reject a Miniserver whose serial differs from the configured serial."""
     if not same_serial(probe.serial, entry.unique_id):
-        features.identity_mismatch(hass, entry, probe.serial)  # feature: features
+        features.identity_mismatch(repair_hass, entry, probe.serial)  # feature: repair_hass
         raise MiniserverReplacedError from cause
-    if cause is None:  # feature: features
-        features.identity_confirmed(hass, entry)
+    if cause is None:  # feature: repair_hass
+        features.identity_confirmed(repair_hass, entry)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -75,16 +85,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         structure_store=features.structure_store(hass, entry.entry_id),  # feature: features
     )
     events = SessionEvents(hass, entry)
-    unsubscribe = session.subscribe_events(events.handle)
     # Home Assistant also runs these callbacks if setup fails.
     entry.async_on_unload(session.close)
-    entry.async_on_unload(unsubscribe)
+    entry.async_on_unload(session.subscribe_events(events.handle))
     forwarded = False
     try:
         await session.connect()
         # Check the serial before registering devices or forwarding platforms.
         probe = cast("ApiKeyInfo", session.probe)
-        _check_identity(hass, entry, probe)
+        _check_identity(
+            entry,
+            probe,
+            repair_hass=hass,  # feature: repair_hass
+        )
         structure = session.structure
         hub = dr.async_get(hass).async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=hub_device_info(probe, structure, entry)
@@ -94,14 +107,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             structure=structure,
             hub_device_id=hub.id,
             serial=probe.serial,
-            unsubs=[unsubscribe],
             plan=plan_entry(hass, entry, structure),
         )
         events.runtime = runtime
         entry.runtime_data = runtime
         async_remove_unplanned(hass, entry, runtime.plan)  # feature: async_remove_unplanned
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
-        await hass.config_entries.async_forward_entry_setups(entry, entry_helpers.PLATFORMS)
+        await hass.config_entries.async_forward_entry_setups(entry, const.PLATFORMS)
         forwarded = True
         # Starting updates can deliver the first mood list before the call returns.
         await extension.current().after_platforms(hass, entry)  # feature: extension
@@ -112,10 +124,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
     except LoxoneError as err:
         # The probe reports the serial before login, even if authentication fails.
         if (refused_by := session.probe) is not None:
-            _check_identity(hass, entry, refused_by, cause=err)
+            _check_identity(
+                entry,
+                refused_by,
+                cause=err,
+                repair_hass=hass,  # feature: repair_hass
+            )
         if forwarded:
             # Release the forwarded platforms so the next setup attempt can forward them again.
-            await hass.config_entries.async_unload_platforms(entry, entry_helpers.PLATFORMS)
+            await hass.config_entries.async_unload_platforms(entry, const.PLATFORMS)
         if isinstance(err, LoxoneAuthError):
             key = auth_failure_key(err)
             if key == "user_blocked":
@@ -123,7 +140,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             if key == "user_disabled":
                 raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="user_disabled") from err
             raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth") from err
-        if isinstance(err, LoxoneUnsupportedError) and err.reason == entry_helpers.FIRMWARE_BELOW_FLOOR:
+        if isinstance(err, LoxoneUnsupportedError) and err.reason == FIRMWARE_BELOW_FLOOR:
             features.firmware_refused(hass, entry)  # feature: features
             floor = ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE)
             raise FirmwareUnsupportedError(floor) from err
@@ -132,12 +149,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Unload the platforms, close the session, and release subscriptions."""
-    await hass.config_entries.async_unload_platforms_or_raise(entry, entry_helpers.PLATFORMS)
-    runtime = entry.runtime_data
-    await runtime.session.close()
-    for unsub in runtime.unsubs:
-        unsub()
+    """Unload the entry's platforms."""
+    await hass.config_entries.async_unload_platforms_or_raise(entry, const.PLATFORMS)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -173,7 +186,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
         return
     session = build_session(hass, entry)
     try:
-        async with asyncio.timeout(entry_helpers.KILL_TOKEN_TIMEOUT):
+        async with asyncio.timeout(KILL_TOKEN_TIMEOUT):
             await session.connect()
             await session.kill_token()
     except (LoxoneError, TimeoutError) as err:

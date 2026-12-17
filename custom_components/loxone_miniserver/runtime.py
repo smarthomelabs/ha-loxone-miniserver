@@ -13,7 +13,7 @@ from .const import DOMAIN
 if TYPE_CHECKING:
     from aioloxone import MiniserverClient, Structure
     from homeassistant.const import Platform
-    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+    from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .coordinator import LoxoneHealthCoordinator, MessageCenterSensorView  # feature: coordinator
@@ -40,7 +40,6 @@ class LoxoneRuntime:
     serial: str
     connected: bool = False
     add_entities: dict[Platform, AddConfigEntryEntitiesCallback] = field(default_factory=dict)
-    unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     plan: EntryPlan = field(default_factory=_no_plan)
     health: LoxoneHealthCoordinator | None = None  # feature: coordinator
     structure_watch: StructureWatch | None = None  # feature: dynamic

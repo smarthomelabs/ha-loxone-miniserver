@@ -10,6 +10,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Use Home Assistant's own reauthentication success translation in core exports.
+
 - Clean up feature markers and empty icon metadata in core exports, and
   match reauthentication guidance to the options in the first two exports.
 

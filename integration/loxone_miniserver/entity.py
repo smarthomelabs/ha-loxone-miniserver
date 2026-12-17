@@ -219,7 +219,7 @@ class LoxoneEntity(Entity):
         return self._lock_state
 
     @property
-    def entry(self) -> LoxoneConfigEntry:
+    def entry(self) -> LoxoneConfigEntry:  # feature: climate
         """Return the entity's config entry."""
         return self._entry
 
@@ -246,10 +246,10 @@ class LoxoneEntity(Entity):
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return the entity's state attributes."""
-        return {
-            **self.entity_description.attrs_fn(self.control, self._values),
-            **self._shared_state_attributes(),  # feature: _shared_state_attributes
-        }
+        return (
+            dict(self.entity_description.attrs_fn(self.control, self._values))
+            | self._shared_state_attributes()  # feature: _shared_state_attributes
+        )
 
     def _shared_state_attributes(self) -> dict[str, Any]:
         """Return the attributes shared across platforms."""
@@ -296,11 +296,6 @@ class LoxoneEntity(Entity):
             unsub()
         self._stream_unsubs.clear()
         self._stream_uuids.clear()
-
-    @callback
-    def async_entity_id_changed(self, old_entity_id: str) -> None:
-        """Accept in-place entity ID changes without rebuilding subscriptions."""
-        super().async_entity_id_changed(old_entity_id)
 
     def _streams(self) -> dict[str, str]:
         """Map each subscribed state name to its stream UUID."""

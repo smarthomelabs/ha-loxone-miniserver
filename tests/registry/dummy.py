@@ -109,12 +109,8 @@ class DummySwitch(LoxoneEntity, SwitchEntity):
 
     async def async_toggle(self, **kwargs: Any) -> None:
         """Send ``pulse`` without its read-back: the result is honestly ``verified=None``."""
-        command = Command(
-            uuid=self.control.uuid_action,
-            action="pulse",
-            verify=VerifySpec(state_uuid=self.control.states["active"], predicate="== 1", timeout=VERIFY_TIMEOUT),
-        )
-        self.results.append(await async_send(self, command, verify=False))
+        command = Command(uuid=self.control.uuid_action, action="pulse")
+        self.results.append(await async_send(self, command))
 
     @loxone_command
     async def async_turn_off(self, **kwargs: Any) -> None:

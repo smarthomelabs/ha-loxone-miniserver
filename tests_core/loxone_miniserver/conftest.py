@@ -47,16 +47,11 @@ async def fake_miniserver(hass: HomeAssistant) -> AsyncIterator[Callable[..., Aw
     entries: list[MockConfigEntry] = []
     with contextlib.ExitStack() as patches:
 
-        async def start(*, structure: Any = None, states: Any = None, platforms: Any = None) -> Loaded:
+        async def start(*, structure: Any = None, states: Any = None) -> Loaded:
             client = FakeClient(structure=structure, states=states)
             patches.enter_context(
                 patch("homeassistant.components.loxone_miniserver.entry.MiniserverClient", return_value=client)
             )
-            if platforms is not None:
-                # The setup hook reads entry.PLATFORMS when forwarding platforms.
-                patches.enter_context(
-                    patch("homeassistant.components.loxone_miniserver.entry.PLATFORMS", list(platforms))
-                )
             entry = MockConfigEntry(
                 domain=DOMAIN,
                 title="Synthetic Miniserver",

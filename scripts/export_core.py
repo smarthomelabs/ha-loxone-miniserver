@@ -91,6 +91,7 @@ CUSTOM_ONLY_NAMES = re.compile(r"legacy_compat|LEGACY_COMPAT|takeover|TAKEOVER",
 #: Absolute spellings of this integration; core-bound code imports itself relatively.
 ABSOLUTE_SELF = ("custom_components", "homeassistant.components.{domain}", "{domain}")
 _INTERNAL_REFERENCE = re.compile(
+    r"(?-i:\b[A-Z][.-]\d+\b)|"
     r"\b(?:WP-|P\.\d|R\d §|D-\d|takeover|legacy|overlay|custom build|custom_components|PyLoxone)|§\d|\.md\b",
     re.IGNORECASE,
 )
@@ -961,11 +962,11 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
         if _owner(marker["owner"], name, members, pr, exported, modules):
             continue
         statement = next(
-            (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and _span(node)[0] == number), None
+            (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and node.lineno == number), None
         )
         if statement is None:
-            # A marker may sit on one element of a multi-line statement (a Literal member,
-            # one keyword of a call): drop just that line when the rest still parses (P.23b2).
+            # A marker on a decorator, a Literal member or a call keyword drops
+            # just that line when the rest still parses.
             rest = "".join(ln for n, ln in enumerate(lines, 1) if n != number and n not in removed)
             try:
                 ast.parse(rest)
@@ -1230,7 +1231,7 @@ def _implied(referenced: set[str], literals: set[str]) -> set[str]:
 
 
 def _reload_abort_keys(flow: ModuleInfo | None) -> set[str]:
-    """Return HA's default reload abort reasons for the flow's exported steps."""
+    """Keep the integration's reconfigure text when the exported flow can reconfigure."""
     if flow is None or flow.tree is None:
         return set()
     nodes = list(ast.walk(flow.tree))
@@ -1241,12 +1242,15 @@ def _reload_abort_keys(flow: ModuleInfo | None) -> set[str]:
         for node in nodes
     ):
         return set()
-    steps = {node.name for node in nodes if isinstance(node, ast.AsyncFunctionDef)}
-    return {
-        f"{source}_successful"
-        for source in ("reauth", "reconfigure")
-        if any(step == f"async_step_{source}" or step.startswith(f"async_step_{source}_") for step in steps)
-    }
+    # Home Assistant supplies the default reauth text. Exporting a copy fails core's
+    # translation check. The integration's reconfigure text has different wording.
+    if any(
+        isinstance(node, ast.AsyncFunctionDef)
+        and (node.name == "async_step_reconfigure" or node.name.startswith("async_step_reconfigure_"))
+        for node in nodes
+    ):
+        return {"reconfigure_successful"}
+    return set()
 
 
 def build_usage(infos: dict[str, ModuleInfo], files: set[str], services: set[str], refs: list[KeyRef]) -> Usage:

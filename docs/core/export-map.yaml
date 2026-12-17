@@ -109,6 +109,10 @@ members_from:
     # tests ride row 24 (test_entry_migration.py); the __all__ entry and the
     # UnknownEntryVersionError import go with the hook.
     async_migrate_entry: 24
+    # Only the later feature hooks need Home Assistant for identity checks.
+    repair_hass: 8
+  exceptions.py:
+    UnknownEntryVersionError: 24
   entry.py:
     # P.23b2 Major 2: PR 1 builds the session without a structure cache. The
     # parameter, the docstring paragraph that names it and the keyword argument
@@ -148,6 +152,9 @@ members_from:
     async_supports_options_flow: 20
     async_get_supported_subentry_types: 28
   entity.py:
+    described_value: 5
+    value_fn: 5
+    _no_value: 5
     # The frozen legacy labels and the static-attribute path behind them
     # (review P.23 B2): PR 1's entity carries the lock attributes only; the
     # compat surface for taken-over entries (owner decision D-4) rides the
@@ -265,6 +272,7 @@ members_from:
     # the selective-import exclusions (row 20, D18).
     CONF_EXCLUDED: 20
   platform_setup.py:
+    add_entities: 24
     # PR 1's planner records only read-only refusals. The row predicates and
     # stale-entity sweep arrive with options in row 20. Duplicate UUID refusals
     # arrive with the registry check in row 25. `claim_unique_id` and
@@ -299,6 +307,7 @@ members_from:
     duplicate_issue_id: 25
     claim_unique_id: 25
     _DUPLICATE_LOGGED: 25
+    NamedPart: 4
     contact_device_info: 4
     meter_model: 5
     METER_MODEL_SUFFIX: 5
@@ -314,6 +323,7 @@ members_from:
     HUB: 4
     ANY_CONTROL: 4
     NewId: 4
+    UnregisteredIdError: 4
     NEW_SUFFIXES: 4
     new_id: 4
     HubDiagnostic: 5
@@ -334,7 +344,11 @@ members_from:
     type_unsupported_controls: 20
     schemas_for: 26
     unmatched_controls: 26
+  runtime.py:
+    add_entities: 24
   commands.py:
+    # Light introduces builders that can raise an argument error (row 7).
+    loxone_command: 7
     # M2 #10 (WP P.23b), reshaped in P.23b2 Major 2: the visualisation-password
     # path (the parameter, the marked secured branch and its helper, its two
     # error keys and the library's refusal word) ships with the alarm panel
@@ -447,7 +461,9 @@ prs:
       docs-high-level-description: done
       docs-installation-instructions: done
       docs-removal-instructions: done
-      docs-triggers: exempt
+      docs-triggers:
+        status: exempt
+        comment: The integration provides no triggers.
       entity-event-setup: {status: done, files: [entity.py], tests: [test_switch.py]}
       entity-unique-id: {status: done, files: [unique_ids.py, switch.py], tests: [test_switch.py]}
       has-entity-name: {status: done, files: [entity.py], tests: [test_switch.py]}
@@ -480,7 +496,7 @@ prs:
       # their control types in later pull requests; claim
       # entity-translations there.
       exception-translations: {status: done, files: [exceptions.py, commands.py], tests: [test_init.py, test_switch.py]}
-      icon-translations: done
+      icon-translations: todo
   2:
     title: DHCP discovery and discovery-update-info
     files: []
@@ -524,6 +540,8 @@ prs:
     title: sensor and units
     files: [sensor.py, units.py]
     tests: []
+    quality_scale:
+      icon-translations: done
   6:
     title: Energy sensors
     files: [energy.py]
@@ -531,7 +549,7 @@ prs:
   7:
     title: light
     files: [light.py]
-    tests: []
+    tests: [test_builder_refusal.py]
   8:
     title: cover and its entity actions
     files: [cover.py, services.py, services.yaml, features.py]

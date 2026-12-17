@@ -29,8 +29,7 @@ from typing import TYPE_CHECKING, Final, cast
 import pytest
 from aioloxone.controls.inputs import text_input_command
 from custom_components.loxone_miniserver import text
-from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.entry import PLATFORMS
+from custom_components.loxone_miniserver.const import DOMAIN, PLATFORMS
 from homeassistant.components.text import ATTR_VALUE
 from homeassistant.components.text import DOMAIN as TEXT_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNKNOWN, Platform

@@ -8,6 +8,7 @@ row that brings both back.
 """
 
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -31,9 +32,11 @@ async def test_every_switch_entity(
     snapshot: SnapshotAssertion,
 ) -> None:
     """Registry entry and state of every switch the plain rows build, one of them reported."""
-    loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={}, platforms=[Platform.SWITCH])
-    loaded.client.push(HALL_ACTIVE, 1.0)
-    await hass.async_block_till_done()
-    assert _state(hass, _entity_id(entity_registry, HALL)).state == "on"
+    with patch("homeassistant.components.loxone_miniserver.const.PLATFORMS", (Platform.SWITCH,)):
+        loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
+        loaded.client.push(HALL_ACTIVE, 1.0)
+        await hass.async_block_till_done()
+        assert _state(hass, _entity_id(entity_registry, HALL)).state == "on"
 
-    await snapshot_platform(hass, entity_registry, snapshot, loaded.entry.entry_id)
+        await snapshot_platform(hass, entity_registry, snapshot, loaded.entry.entry_id)
+        assert await hass.config_entries.async_unload(loaded.entry.entry_id)

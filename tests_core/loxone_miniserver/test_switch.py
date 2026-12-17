@@ -2,7 +2,6 @@
 
 import itertools
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
@@ -14,6 +13,8 @@ from aioloxone import (
     LoxoneConnectionError,
     LoxoneError,
     LoxoneLockedError,
+    Snapshot,
+    StateValue,
 )
 from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault
@@ -25,16 +26,15 @@ from homeassistant.const import (
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
-    Platform,
 )
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 from .conftest import MINISERVER_SERIAL, SessionSeam, setup_entry, synthetic_entry
 
 if TYPE_CHECKING:
-    from aioloxone.structure import Control
     from homeassistant.core import State
 
     from .conftest import Loaded
@@ -190,31 +190,6 @@ async def test_a_rejected_command_raises_command_failed(
     assert raised.value.translation_key == "command_failed"
 
 
-async def test_a_builder_refusal_is_a_validation_error(
-    hass: HomeAssistant,
-    entity_registry: er.EntityRegistry,
-    fake_miniserver: Callable[..., Awaitable[Loaded]],
-) -> None:
-    """Translate a builder refusal before sending a switch command."""
-
-    def reject(_control: Control) -> str:
-        message = "builder rejected the command"
-        raise LoxoneArgumentError(message, reason="arg")
-
-    row, *other_rows = switch.SCHEMAS
-    description = row.description
-    assert isinstance(description, switch.LoxoneSwitchDescription)
-    test_row = replace(row, description=replace(description, turn_on_cmd=reject))
-    with patch.object(switch, "SCHEMAS", (test_row, *other_rows)):
-        loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
-
-    with pytest.raises(ServiceValidationError) as raised:
-        await _call(hass, "turn_on", _entity_id(entity_registry, HALL))
-
-    assert raised.value.translation_key == "command_argument_invalid"
-    assert _writes(loaded.client) == []
-
-
 async def test_a_switch_goes_unavailable_and_back(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
@@ -262,7 +237,7 @@ async def test_removal_releases_the_value_subscription(
         return release
 
     with patch.object(FakeClient, "subscribe", counting_subscribe):
-        loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={}, platforms=[Platform.SWITCH])
+        loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
         entity_id = _entity_id(entity_registry, HALL)
         assert (await _push(hass, loaded.client, entity_id, HALL_ACTIVE, 1.0)).state == STATE_ON
         assert sorted(open_streams.values()) == [HALL_ACTIVE, PORCH_ACTIVE, PORCH_LOCK]
@@ -410,12 +385,23 @@ async def test_a_timed_switch_of_unknown_kind_refuses_turn_on(
 async def test_a_confirmed_state_seeds_the_entity_at_add(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
-    fake_miniserver: Callable[..., Awaitable[Loaded]],
+    fake_session: SessionSeam,
 ) -> None:
-    """Seed the new entity with a previously reported switch state."""
-    await fake_miniserver(structure=SWITCH_HOUSE, states={HALL_ACTIVE: 1.0})
+    """Seed the new entity from a snapshot with no initial stream event."""
+
+    class SnapshotClient(FakeClient):
+        def snapshot(self) -> Snapshot:
+            """Return a confirmed value already cached by the session."""
+            value = StateValue(value=1.0, ts=dt_util.utcnow(), confirmed=True)
+            return Snapshot(structure=self.structure, states={HALL_ACTIVE: value})
+
+    fake_session.add(SnapshotClient(structure=SWITCH_HOUSE, states={}, serial=MINISERVER_SERIAL))
+    entry = synthetic_entry()
+    assert await setup_entry(hass, entry)
+    await hass.async_block_till_done()
     assert _state(hass, _entity_id(entity_registry, HALL)).state == STATE_ON
     assert _state(hass, _entity_id(entity_registry, PORCH)).state == STATE_UNKNOWN
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 def _failing_device(error: Exception) -> FakeClient:

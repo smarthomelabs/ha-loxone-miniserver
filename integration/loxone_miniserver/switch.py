@@ -237,12 +237,12 @@ class LoxoneSwitchEntity(LoxoneEntity, SwitchEntity):
         """Return the last reported switch state, if available."""
         return self.entity_description.is_on_fn(self.control, self.values)
 
-    @loxone_command
+    @loxone_command  # feature: light
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Send the switch's turn-on command."""
         await self._send(self.entity_description.turn_on_cmd(self.control))
 
-    @loxone_command
+    @loxone_command  # feature: light
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Send the switch's turn-off command."""
         await self._send(self.entity_description.turn_off_cmd(self.control))

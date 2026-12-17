@@ -108,6 +108,54 @@ def test_export_guard_checks_written_component_and_test_files(tmp_path: Path) ->
     assert b"# Ported from PyLoxone." in later.tests["test_init.py"]
 
 
+def test_export_guard_rejects_short_internal_ids(tmp_path: Path) -> None:
+    """Report both internal ID shapes and keep other spellings out of the report."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    source = '"""Init."""\n\n# See I.7.\n# See J-2.\n# Strings i.7 and j-2.\n'
+    root = make_repo(tmp_path, export_map=export_map, files={"__init__.py": source})
+
+    assert _expect_error(root) == [
+        "component/__init__.py:3: internal export reference 'I.7'",
+        "component/__init__.py:4: internal export reference 'J-2'",
+    ]
+
+
+def test_export_guard_allows_only_the_exact_line_in_its_original_file(tmp_path: Path) -> None:
+    """Allow the schema key on its own line and file only."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    export_map["prs"][1]["files"].append("climate.py")
+    allowed = 'key="legacy_room_controller",'
+    source = f'"""Describe a controller."""\n\nSCHEMA = dict(\n    {allowed}\n    enabled=True,\n)\n'
+    root = make_repo(tmp_path, export_map=export_map, files={"climate.py": source})
+    export = exporter.build_export(root, 1)
+    assert allowed.encode() in export.component["climate.py"]
+
+    climate = root / "integration" / DOMAIN / "climate.py"
+    climate.write_text(source.replace(allowed, f"{allowed}  # Added context."), encoding="utf-8")
+    test = root / "tests_core" / DOMAIN / "test_init.py"
+    test.write_text(source, encoding="utf-8")
+    assert _expect_error(root) == [
+        "component/climate.py:4: internal export reference 'legacy'",
+        "tests/test_init.py:4: internal export reference 'legacy'",
+    ]
+
+
+def test_export_guard_reports_references_alongside_other_export_errors(tmp_path: Path) -> None:
+    """Include a quality-scale error and a reference in the same failure."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    export_map["prs"][1]["quality_scale"]["no-such-rule"] = "done"
+    source = '"""Init."""\n\n# See WP-A for context.\n'
+    root = make_repo(tmp_path, export_map=export_map, files={"__init__.py": source})
+
+    assert _expect_error(root) == [
+        "quality_scale: PR claim for unknown rule 'no-such-rule'",
+        "component/__init__.py:3: internal export reference 'WP-'",
+    ]
+
+
 def test_real_pr1_fails_when_a_seam_module_is_scheduled_later(tmp_path: Path) -> None:
     """The loud path still exists on the real tree: a module core imports, scheduled later, stops the export by name."""
     root = _real_copy(tmp_path)
@@ -631,7 +679,33 @@ def test_real_pr1_claims_only_what_it_can_back() -> None:
     assert rules["dependency-transparency"]["status"] == "done"
     assert rules["action-setup"]["status"] == "exempt"
     assert rules["docs-actions"]["status"] == "exempt"
+    assert rules["docs-triggers"] == {"status": "exempt", "comment": "The integration provides no triggers."}
+    assert rules["icon-translations"] == "todo"
     assert not export.ready
+
+
+def test_icon_translation_claim_follows_sensor_icons() -> None:
+    """The sensor row is the first export with icons to translate."""
+    for pr in (2, 3):
+        export = exporter.build_export(REPO_ROOT, pr)
+        assert "icons.json" not in export.component
+        assert yaml.safe_load(export.component["quality_scale.yaml"])["rules"]["icon-translations"] == "todo"
+    sensor_export = exporter.build_export(REPO_ROOT, 5, with_closure=True)
+    assert json.loads(sensor_export.component["icons.json"])["entity"]["sensor"]
+    assert yaml.safe_load(sensor_export.component["quality_scale.yaml"])["rules"]["icon-translations"] == "done"
+
+
+@pytest.mark.parametrize(("pr", "includes_builder_refusal"), [(1, False), (6, False), (7, True)])
+def test_builder_refusal_support_starts_with_light(pr: int, *, includes_builder_refusal: bool) -> None:
+    """Keep the decorator, its switch uses and the refusal test on the same row."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    assert (b"def loxone_command" in export.component["commands.py"]) is includes_builder_refusal
+    switch = export.component["switch.py"]
+    assert (b"@loxone_command" in switch) is includes_builder_refusal
+    assert b"async def async_turn_on" in switch
+    assert b"async def async_turn_off" in switch
+    assert b"test_a_builder_refusal_is_a_validation_error" not in export.tests["test_switch.py"]
+    assert ("test_builder_refusal.py" in export.tests) is includes_builder_refusal
 
 
 def test_coverage_claim_is_overridden_until_the_flow_tests_arrive() -> None:
@@ -1643,11 +1717,8 @@ def test_the_strict_pr1_export_is_clean_under_cores_ruff(tmp_path: Path) -> None
     const = (component_dir / "const.py").read_text(encoding="utf-8")
     assert "PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (ha_const.Platform.SWITCH,)" in const
     runtime = (component_dir / "runtime.py").read_text(encoding="utf-8")
-    assert (
-        "    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback\n"
-        "\n"
-        "    from .platform_setup import EntryPlan\n"
-    ) in runtime
+    assert "    from .platform_setup import EntryPlan\n" in runtime
+    assert "AddConfigEntryEntitiesCallback" not in runtime
 
 
 def test_a_cut_statement_takes_its_comment_block(tmp_path: Path) -> None:
@@ -1867,7 +1938,7 @@ def test_real_pr1_entity_ships_no_lock_attributes() -> None:
     assert "SHARED_ATTRIBUTES" not in entity
     assert "_unrecorded_attributes" not in entity
     assert "LOCK_ATTRIBUTES" not in entity
-    assert "**self.entity_description.attrs_fn(" in entity
+    assert "return dict(self.entity_description.attrs_fn(self.control, self._values))" in entity
     assert "_shared_state_attributes" not in entity
     assert "ATTR_LOCKED" not in entity
     for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
@@ -1900,7 +1971,10 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
     entity = export.component["entity.py"].decode()
     switch = export.component["switch.py"].decode()
     assert "SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES" in entity
-    assert "**self._shared_state_attributes()" in entity
+    assert (
+        "dict(self.entity_description.attrs_fn(self.control, self._values)) | self._shared_state_attributes()"
+        in ast.unparse(ast.parse(entity))
+    )
     assert "ATTR_LOCKED: lock.is_locked" in entity
     assert "_COUNTDOWN: frozenset[str] = frozenset(" in switch
     assert "attrs_fn=timed_switch_attributes," in switch
@@ -1930,7 +2004,19 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     const = export.component["const.py"].decode()
     entity = export.component["entity.py"].decode()
     entry = export.component["entry.py"].decode()
+    runtime = export.component["runtime.py"].decode()
     assert "async_migrate_entry" not in init
+    assert b"class UnknownEntryVersionError" not in export.component["exceptions.py"]
+    assert "class UnregisteredIdError" not in unique_ids
+    assert "def entry(" not in entity
+    assert "def described_value(" not in entity
+    assert "def async_entity_id_changed(" not in entity
+    assert "add_entities:" not in runtime
+    assert "runtime.add_entities" not in platform_setup
+    assert "verify:" not in commands
+    assert "entry_helpers" not in init
+    assert "PLATFORMS" not in entry
+    assert "repair_hass" not in init
     assert "def async_remove_unplanned" not in platform_setup
     assert "def _unplanned_reason" not in platform_setup
     assert "NOT_WANTED =" not in platform_setup
@@ -1943,6 +2029,7 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "SOURCE_INTEGRATION_DISCOVERY" not in config_flow
     assert "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)" in config_flow
     assert "def claim_unique_id" not in devices
+    assert "class NamedPart" not in devices
     # (docstrings still name the gone helpers: assert the definitions are gone)
     for name in ("def new_id", "def mood", "def state", "def suffixed", "def sub_control", "NEW_SUFFIXES:"):
         assert name not in unique_ids, name
@@ -2015,6 +2102,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         # row 4 itself does not export yet (health.py's sensor keys are a known
         # pre-existing gap), so everything scheduled at 4 is asserted from the
         # next exportable row
+        (5, "class NamedPart", "devices.py"),
         (5, "def contact_device_info", "devices.py"),
         (5, "def new_id", "unique_ids.py"),
         (5, "ATTR_DEVICE_TYPE_SUB", "const.py"),
@@ -2065,8 +2153,8 @@ def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
     assert "issues" not in strings
     assert "repair" not in json.dumps(strings).lower()
     assert not strings["exceptions"].keys() & {"invalid_code", "secured_code_required", "secured_code_wrong"}
-    # reauth ships in row 1, reconfigure in row 3: the abort texts follow their own step
-    assert strings["config"]["abort"]["reauth_successful"] == "[%key:common::config_flow::abort::reauth_successful%]"
+    # Home Assistant provides the default reauth success text.
+    assert "reauth_successful" not in strings["config"]["abort"]
     assert strings["config"]["abort"]["already_configured"] == (
         "[%key:common::config_flow::abort::already_configured_device%]"
     )
@@ -2166,9 +2254,10 @@ def test_fix_flow_children_prune_to_the_names_the_flow_spells(tmp_path: Path) ->
 
 
 def test_reload_and_abort_reasons_follow_the_steps_the_flow_spells(tmp_path: Path) -> None:
-    """Each abort text of async_update_reload_and_abort rides only while its own step is exported.
+    """Keep the integration's reconfigure text with the reconfigure step.
 
-    A form's string literal cannot imply a reload-and-abort reason.
+    Home Assistant provides the reauth text, and a form's step ID alone
+    cannot imply a reload-and-abort reason.
     """
     strings = copy.deepcopy(BASE_STRINGS)
     strings["config"]["abort"]["reconfigure_successful"] = "Resized"
@@ -2193,10 +2282,10 @@ def test_reload_and_abort_reasons_follow_the_steps_the_flow_spells(tmp_path: Pat
 """
     )
     only_reauth = make_repo(tmp_path / "a", files={"config_flow.py": reauth}, strings=strings)
-    aborts = _strings(exporter.build_export(only_reauth, 1))["config"]["abort"]
-    assert "reauth_successful" in aborts
+    aborts = _strings(exporter.build_export(only_reauth, 1))["config"].get("abort", {})
+    assert "reauth_successful" not in aborts
     assert "reconfigure_successful" not in aborts
     both = make_repo(tmp_path / "b", files={"config_flow.py": shared}, strings=strings)
     aborts = _strings(exporter.build_export(both, 1))["config"]["abort"]
-    assert "reauth_successful" in aborts
+    assert "reauth_successful" not in aborts
     assert "reconfigure_successful" in aborts

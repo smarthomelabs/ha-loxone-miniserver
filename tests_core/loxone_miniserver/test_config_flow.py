@@ -130,13 +130,12 @@ async def test_each_error_shows_and_then_recovers(
 ) -> None:
     """Check the expected form error and complete the flow on retry."""
     result = await start_user(hass)
-    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
     with breaker.arm(miniserver):
         result = await submit(hass, result["flow_id"], user_input(miniserver, **breaker.overrides))
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": breaker.error}
-    ours = [r for r in caplog.records if r.name.startswith(flow.__name__.rsplit(".", 1)[0])]
+    ours = [record for record in caplog.records if DOMAIN in record.name.split(".")]
     assert any(r.levelno >= logging.ERROR for r in ours) is breaker.logged
 
     miniserver.clear_faults()
