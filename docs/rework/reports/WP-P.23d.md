@@ -202,4 +202,37 @@ Ship shared helpers with the features that use them. Let Home Assistant own
 session cleanup, remove test-only production paths and suppressions, and
 exercise the entity's initial state through the session snapshot.
 
-WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 4` before step 5.
+The integrator committed step 4 as `8b9c868` and reported green hooks and
+2,495 passing tests. The fresh branch coverage report put the generated
+core config flow at 99.59%. Its sole missing arc was `334 -> 336`.
+
+## Step 4b — Login cleanup coverage
+
+The missing arc would fall through from the cleanup guard to the second
+identity check without constructing a session. A probe or constructor
+failure returns a form error or aborts, so it cannot take that arc. The
+login helper now registers `session.close` with an `AsyncExitStack` as soon
+as construction succeeds. The existing error handler still maps probe,
+constructor and connect failures. Cleanup stays outside that handler and
+finishes before the second identity check.
+
+The same 27 config-flow and reauth tests passed before and after the change
+with frozen pytest, `--cov-branch`, and `-p no:cacheprovider`. In the
+generated module, `_async_validate` went from 24 of 24 lines and one of two
+branch exits covered to 23 of 23 lines and zero branch exits. The missing
+arc disappeared, and the module's total branch exits fell from 44 to 42.
+
+The core-layout suite and two PR 1 exporter checks passed all 89 tests with
+four snapshots. Core compiled translations, passed all 76 PR 1 tests, and
+passed Ruff check and format. The frozen repository Ruff, mypy, custom build,
+complete strings, and supported controls checks passed. The full-suite
+coverage gate awaits a fresh report from the integrator because the sandbox
+denies the full suite's fake server loopback bind.
+
+STEP 4b READY: config-flow: register login cleanup after client construction
+
+Register cleanup for the client that was actually constructed. This keeps
+cleanup outside login error mapping and removes the unreachable fallthrough
+that lowered branch coverage for the custom config flow.
+
+WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for the integrator's step 4b reply before step 5.

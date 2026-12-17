@@ -3,6 +3,7 @@
 
 import asyncio
 import logging
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from ipaddress import ip_address
 from typing import TYPE_CHECKING, Any, Final, cast, override
@@ -307,32 +308,30 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             return None, {"base": "invalid_host"}
         use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
         http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
-        session: MiniserverClient | None = None
-        try:
-            # With TLS enabled, use the URL scheme and the shared HTTP client's certificate settings.
-            info = await probe(http, url, ssl=False if not use_tls else None)
-            # Claim the serial before login so an identity conflict leaves no new token.
-            await self._async_claim_serial(info.serial)
-            session = MiniserverClient(
-                http,
-                url,
-                user=str(data[CONF_USERNAME]),
-                password=str(data[CONF_PASSWORD]),
-                ssl=None if use_tls else False,
-                auth_failures=ledger,
-            )
-            await session.connect()
-            # A successful connection sets the session's probe.
-            logged_in = cast("ApiKeyInfo", session.probe)
-            token = session.token
-            name = session.structure.ms_info.ms_name
-        except AbortFlow:
-            raise
-        except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
-            return None, {"base": _flow_error(err)}
-        finally:
-            if session is not None:
-                await session.close()
+        async with AsyncExitStack() as cleanup:
+            try:
+                # With TLS enabled, use the URL scheme and the shared HTTP client's certificate settings.
+                info = await probe(http, url, ssl=False if not use_tls else None)
+                # Claim the serial before login so an identity conflict leaves no new token.
+                await self._async_claim_serial(info.serial)
+                session = MiniserverClient(
+                    http,
+                    url,
+                    user=str(data[CONF_USERNAME]),
+                    password=str(data[CONF_PASSWORD]),
+                    ssl=None if use_tls else False,
+                    auth_failures=ledger,
+                )
+                cleanup.push_async_callback(session.close)
+                await session.connect()
+                # A successful connection sets the session's probe.
+                logged_in = cast("ApiKeyInfo", session.probe)
+                token = session.token
+                name = session.structure.ms_info.ms_name
+            except AbortFlow:
+                raise
+            except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
+                return None, {"base": _flow_error(err)}
         await self._async_claim_serial(logged_in.serial)
         mapping = token.to_mapping() if token is not None else {}
         return ValidatedMiniserver(serial=logged_in.serial, name=name, token=mapping), {}
