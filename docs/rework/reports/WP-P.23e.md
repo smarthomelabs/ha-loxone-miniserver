@@ -385,3 +385,38 @@ exports and record the existing closure limitations and repository gate
 results.
 
 WP P.23e STATUS: DONE | head 76e4526 (integrator commits) | PR 1 passed all 69 Core tests together and individually, every component file exceeded 95% line coverage, and the 29-row sweep matched the planned changes.
+
+## Step 7 — Read the loaded registry on the event loop
+
+The final verification report was committed as `2e8f8a2`. This follow-up
+addresses the findings assigned by `wt/opencode/P.23e-fix-prompt.md`.
+
+Runtime schema consumers read the platform modules Home Assistant already
+loaded, in platform order, from `sys.modules`. The supported-controls command
+loads those modules by absolute name before generating the page. Tests that
+use a registry consumer without setting up an entry first load platforms
+through Home Assistant or the generator, according to the path they exercise.
+
+The regression test loads platforms through the real `hass` fixture, enables
+Home Assistant's blocking-call guard with its test bypass disabled, and
+classifies unsupported controls on the loop. It failed on the original code
+because Home Assistant logged the relative `import_module` calls.
+
+Non-vacuous: tests/registry/test_registry.py::test_runtime_registry_reads_schemas_without_blocking_imports fails with restore-relative-runtime-platform-import.patch applied (1 failed, 5 warnings in 0.17s), passes without it (1 passed, 5 warnings in 0.08s).
+
+| Gate | Result |
+| --- | --- |
+| Registry tests with the import guard regression | 9 passed |
+| Supported-controls tests in a fresh process | 7 passed |
+| Selective preview and unsupported-control checks | 7 passed |
+| `tests_core` with the in-process session test | 86 passed, four snapshots matched |
+| `tests/test_export_core.py` | 186 passed. PR 1's exported component and test bytes match `2e8f8a2`. |
+| `tests/test_core_pr1.py` | Sandbox denies the wire fake's loopback bind. |
+| Mypy, Ruff, custom build, complete strings, supported controls, and integrator coverage report | Passed |
+
+STEP 7 READY: registry: reuse platform modules already loaded by Home Assistant
+
+Read platform descriptions from the loaded modules during setup, preview,
+and diagnostics. Leave explicit platform imports to the command-line
+generator. The event-loop regression test exercises the same unsupported
+control lookup as entry setup with Home Assistant's blocking-call guard active.

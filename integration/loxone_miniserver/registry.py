@@ -1,6 +1,6 @@
 """Map Loxone controls to Home Assistant entities."""
 
-import importlib
+import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -102,8 +102,8 @@ def _collect_schemas(modules: Iterable[ModuleType]) -> tuple[ControlSchema, ...]
 
 
 def all_schemas() -> tuple[ControlSchema, ...]:
-    """Collect descriptions for tools and for consumers after entry setup."""
-    return _collect_schemas(importlib.import_module(f".{platform}", __package__) for platform in PLATFORMS)
+    """Collect descriptions after Home Assistant has loaded the platforms."""
+    return _collect_schemas(sys.modules[f"{__package__}.{platform}"] for platform in PLATFORMS)
 
 
 def schemas_for(

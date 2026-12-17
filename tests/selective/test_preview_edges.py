@@ -13,11 +13,14 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+import pytest
 from aioloxone.structure import parse_structure
 from custom_components.loxone_miniserver.selective import PreviewRow, preview
 
 if TYPE_CHECKING:
     from tests.conftest import Loxapp3With
+
+pytestmark = pytest.mark.usefixtures("loaded_platform_schemas")
 
 ROOMLESS_UID = "00000000-0000-0000-000000000000d901"
 HALL_LIGHT = "00000000-0000-0000-0000000000001001"
