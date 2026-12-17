@@ -77,6 +77,7 @@ from pathlib import Path
 
 from aioloxone.testing import FakeMiniserverConfig, run_harness
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant.common import MockConfigEntry
@@ -118,11 +119,11 @@ async def test_pr1_sets_an_entry_up_with_a_switch(hass, enable_custom_integratio
             domain=const.DOMAIN,
             title=config.device_name,
             data={
-                const.CONF_HOST: url.host,
-                const.CONF_PORT: url.port,
-                const.CONF_USERNAME: "test",
-                const.CONF_PASSWORD: "test",
-                const.CONF_SSL: False,
+                CONF_HOST: url.host,
+                CONF_PORT: url.port,
+                CONF_USERNAME: "test",
+                CONF_PASSWORD: "test",
+                CONF_SSL: False,
             },
             version=const.CONFIG_ENTRY_VERSION,
             minor_version=const.CONFIG_ENTRY_MINOR_VERSION,

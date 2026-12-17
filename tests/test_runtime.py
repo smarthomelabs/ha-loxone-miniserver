@@ -18,10 +18,10 @@ from aioloxone.testing import Fault, MiniserverHarness
 from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import dynamic, health
 from custom_components.loxone_miniserver.compat.takeover import shims
-from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, CONF_SSL, DOMAIN, MANUFACTURER
+from custom_components.loxone_miniserver.const import DOMAIN, MANUFACTURER
 from custom_components.loxone_miniserver.devices import PLAIN_MODEL, hub_device_info, hub_model, miniserver_url
 from custom_components.loxone_miniserver.runtime import LoxoneRuntime, signal_connection
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC

@@ -36,6 +36,7 @@ import aioloxone
 from aioloxone.protocol.timebase import loxone_time_to_2009_epoch
 from aioloxone.redaction import redacted_payload
 from aioloxone.structure import software_version_string
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.const import __version__ as ha_version
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -47,13 +48,10 @@ from .const import (
     ATTR_DEVICE_TYPE,
     ATTR_STATE_UUID,
     ATTR_UUID,
-    CONF_HOST,
-    CONF_PASSWORD,
     CONF_TOKEN,
     CONF_TOKEN_RIGHTS,
     CONF_TOKEN_UNSECURE_PASSWORD,
     CONF_TOKEN_VALID_UNTIL,
-    CONF_USERNAME,
     DOMAIN,
 )
 from .devices import hub_model

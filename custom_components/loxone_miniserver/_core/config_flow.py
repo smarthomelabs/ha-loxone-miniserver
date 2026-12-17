@@ -33,6 +33,7 @@ from homeassistant.config_entries import (
     ConfigSubentryFlow,
     OptionsFlow,
 )
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -48,12 +49,6 @@ from homeassistant.helpers.selector import (
 
 from .. import features  # feature: features
 from ..const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DEFAULT_PORT,
@@ -408,10 +403,9 @@ def _library_error_key(err: LoxoneError) -> str:
 def _host_updates(entry: LoxoneConfigEntry, ip: str) -> dict[str, Any] | None:
     """Return the host update a DHCP advertisement may write to *entry*, or ``None``.
 
-    The advertised IP replaces a stored host only when that host is itself an
-    IP. A host name — the dynamic-DNS name a TLS entry needs for its
-    certificate (aioloxone ``transport.md`` §2.4), or any name the owner chose —
-    is never overwritten with an address.
+    The advertised IP replaces a stored IP address. A named host, such as the
+    dynamic DNS name used for a TLS certificate (aioloxone ``transport.md`` §2.4),
+    keeps its configured name.
     """
     try:
         ip_address(str(entry.data.get(CONF_HOST)))

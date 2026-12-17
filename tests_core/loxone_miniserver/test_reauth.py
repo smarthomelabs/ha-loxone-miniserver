@@ -8,16 +8,15 @@ from aioloxone import ConnectionState, TokenData
 from aioloxone.testing import FakeClient, Fault
 from aioloxone.testing.device import FAKE_PASSWORD
 from homeassistant.components.loxone_miniserver.const import (
-    CONF_PASSWORD,
     CONF_TOKEN,
     CONF_TOKEN_HASH_ALG,
     CONF_TOKEN_UNSECURE_PASSWORD,
     CONF_TOKEN_VALID_UNTIL,
-    CONF_USERNAME,
     TOKEN_DATA_KEYS,
 )
 from homeassistant.components.loxone_miniserver.runtime import auth_failure_ledger
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry

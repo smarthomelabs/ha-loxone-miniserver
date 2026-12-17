@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util.signal_type import SignalType
 
-from .const import DOMAIN
+from .const import DOMAIN, STATE_LOCKED
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine
@@ -94,7 +94,7 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
 ) -> HomeAssistantError:
     """Map a library error to its translated Home Assistant error."""
     if isinstance(err, LoxoneLockedError):
-        if entity.lock_state.is_locked or err.reason == "jLocked":
+        if entity.lock_state.is_locked or err.reason == STATE_LOCKED:
             return _locked_error(entity)
         return _error("control_read_only", validation=True)
     if isinstance(err, LoxoneArgumentError):

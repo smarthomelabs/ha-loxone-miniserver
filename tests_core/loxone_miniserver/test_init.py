@@ -24,7 +24,6 @@ from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
 from homeassistant.components.loxone_miniserver import unique_ids
 from homeassistant.components.loxone_miniserver.const import (
-    CONF_PASSWORD,
     CONF_TOKEN,
     CONF_TOKEN_HASH_ALG,
     CONF_TOKEN_VALID_UNTIL,
@@ -34,7 +33,7 @@ from homeassistant.components.loxone_miniserver.entity import strip_device_prefi
 from homeassistant.components.loxone_miniserver.runtime import AUTH_FAILURES, LoxoneRuntime, signal_connection
 from homeassistant.components.loxone_miniserver.serial import same_serial
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
+from homeassistant.const import ATTR_RESTORED, CONF_PASSWORD, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr

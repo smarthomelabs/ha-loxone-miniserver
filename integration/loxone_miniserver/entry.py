@@ -16,22 +16,13 @@ from aioloxone import (
     TokenChanged,
     TokenData,
 )
+from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from . import features  # feature: features
-from .const import (
-    CONF_PASSWORD,
-    CONF_SSL,
-    CONF_TOKEN,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
-    DEFAULT_SSL,
-    DEFAULT_VERIFY_SSL,
-    DOMAIN,
-    TOKEN_DATA_KEYS,
-)
+from .const import CONF_TOKEN, DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN, TOKEN_DATA_KEYS
 from .devices import miniserver_url
 from .runtime import LoxoneConfigEntry, LoxoneRuntime, auth_failure_ledger, signal_connection
 

@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
+from scripts.build_strings import resolve_common_references
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -54,7 +55,7 @@ CUSTOM_STRINGS_EN = REPO_ROOT / "custom" / "strings" / "en"
 
 
 def _english_fragment(name: str) -> dict[str, Any]:
-    """The English fragment *name* as the custom build ships it: core and custom-only halves merged."""
+    """Render the merged core and custom English fragment."""
 
     def merge(into: dict[str, Any], extra: dict[str, Any]) -> None:
         for key, value in extra.items():
@@ -67,7 +68,7 @@ def _english_fragment(name: str) -> dict[str, Any]:
     for base in (STRINGS_EN, CUSTOM_STRINGS_EN):
         if (base / name).is_file():
             merge(tree, json.loads((base / name).read_text(encoding="utf-8")))
-    return tree
+    return resolve_common_references(tree)
 
 
 #: §1's ``areas`` is realised as this form key (``const.CONF_CREATE_AREAS``);
@@ -436,8 +437,8 @@ def test_rule_installation_instructions(integration_doc: str) -> None:
 def test_rule_installation_parameters(integration_doc: str) -> None:
     """``docs-installation-parameters``: every field of the user step, titled as the flow titles it."""
     section = _section(integration_doc, "Configuration")
-    raw = _english_fragment("config.json")
-    user_data = raw["config"]["step"]["user"]["data"]
+    rendered = _english_fragment("config.json")
+    user_data = rendered["config"]["step"]["user"]["data"]
     for label in user_data.values():
         assert str(label) in section, f"the config flow field {label!r} is not documented"
     for seam in ("DHCP", "Reauth", "Reconfigure", "Take over"):

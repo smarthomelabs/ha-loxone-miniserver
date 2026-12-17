@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from aioloxone.controls.energy import Meter, MeterType
 from aioloxone.structure import MiniserverType, software_version_string
+from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -15,16 +16,7 @@ from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.util.hass_dict import HassKey
 from yarl import URL
 
-from .const import (
-    CONF_CREATE_AREAS,
-    CONF_HOST,
-    CONF_PORT,
-    CONF_SSL,
-    DEFAULT_CREATE_AREAS,
-    DEFAULT_SSL,
-    DOMAIN,
-    MANUFACTURER,
-)
+from .const import CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS, DEFAULT_SSL, DOMAIN, MANUFACTURER
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping

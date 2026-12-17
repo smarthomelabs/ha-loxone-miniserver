@@ -53,18 +53,13 @@ from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_PHASE_DONE,
 )
 from custom_components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
-    CONF_USERNAME,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     PLATFORMS,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, Platform
 from pytest_homeassistant.common import MockConfigEntry
 from tests.snapshot_compat import CapabilityNeutralSnapshotExtension
 from yarl import URL

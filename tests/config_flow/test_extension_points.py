@@ -18,9 +18,10 @@ from unittest.mock import patch
 
 import pytest
 from custom_components.loxone_miniserver.config_flow import LoxoneConfigFlow
-from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, DOMAIN
+from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.serial import same_serial
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry

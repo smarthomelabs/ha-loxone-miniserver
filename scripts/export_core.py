@@ -711,7 +711,7 @@ def _owner(owner: str, name: str, members: dict[str, int], pr: int, exported: se
 
 
 def _settle(lines: list[str], boundaries: set[int]) -> list[str]:
-    """Settle the blank runs a cut left behind: one blank line inside a body, two at module level, none at the end."""
+    """Keep one blank line at a cut boundary and let the formatter space definitions."""
     kept: list[str] = []
     index = 0
     while index < len(lines):
@@ -726,10 +726,8 @@ def _settle(lines: list[str], boundaries: set[int]) -> list[str]:
             kept.extend(lines[index:end])
             index = end
             continue
-        following = lines[end] if end < len(lines) else ""
-        indented = following[:1] in {" ", "\t"}
-        want = 0 if not following or not kept else 1 if indented else 2
-        kept.extend(["\n"] * want)
+        if kept and end < len(lines):
+            kept.append("\n")
         index = end
     return kept
 

@@ -48,11 +48,6 @@ from custom_components.loxone_miniserver.const import (
     CONF_ALARM_CODE_FORMAT,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     CONF_GENERATE_SCENES,
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
     DEFAULT_ALARM_CODE_FORMAT,
     DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     DEFAULT_GENERATE_SCENES,
@@ -63,6 +58,7 @@ from homeassistant.config_entries import (
     ConfigEntryDisabler,
     UnknownEntry,
 )
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er

@@ -20,18 +20,9 @@ from aioloxone import ApiKeyInfo, MiniserverClient, probe
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import config_flow
 from custom_components.loxone_miniserver._core import config_flow as core_config_flow
-from custom_components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
-    CONF_TOKEN,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
-    DOMAIN,
-    TOKEN_DATA_KEYS,
-)
+from custom_components.loxone_miniserver.const import CONF_TOKEN, DOMAIN, TOKEN_DATA_KEYS
 from homeassistant.config_entries import SOURCE_DHCP
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo

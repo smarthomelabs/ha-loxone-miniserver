@@ -157,3 +157,65 @@ Keep the initial token and authentication callbacks available during connection
 while directing connection and structure events to the initialized runtime.
 Keep discovery priority and later loggers in their owning exports. Patch the
 real forwarding and flow bindings in the tests.
+
+The integrator committed step 3 as `6964ad9`. The hooks and coverage gate
+passed, and the full custom suite reported 2,508 passed.
+
+## Step 4 — Share Home Assistant setup labels and errors
+
+PR 1 now references the common host, port, username, and password labels and
+the common connection, authentication, and unexpected error messages. Core
+compiled those references. With the pinned Home Assistant 2026.11.0,
+`build_strings.py` rendered the same labels and messages into the custom
+English translations. The integration guide carries the connection and
+credential checks and the pointer to Home Assistant logs.
+
+Integration, takeover, and test callers import the connection field constants
+from `homeassistant.const`. Command errors use the existing `STATE_LOCKED`
+constant for the lock reason. The exporter keeps one blank separator when
+cutting a section, and Ruff spaces function and class definitions.
+
+Non-vacuous: tests/test_export_core.py::test_real_pr1_uses_home_assistants_config_labels_and_errors fails with restore-literal-host-label.patch applied (1 failed, 5 warnings in 0.57s), passes without it (1 passed, 5 warnings in 0.47s).
+
+Non-vacuous: tests/test_export_core.py::test_const_keeps_one_line_per_exported_module fails with restore-double-blank-lines-after-cuts.patch applied (1 failed, 5 warnings in 0.58s), passes without it (1 passed, 5 warnings in 2.61s).
+
+| Gate | Result |
+| --- | --- |
+| Scratch Core PR 1 export, including translations | 70 passed, all component files above 95% line coverage, Core Ruff and Pylint passed |
+| `tests_core`, string builder, registry, and supported-page tests | 115 passed, four snapshots matched |
+| `tests/test_export_core.py` | 186 passed |
+| Custom DHCP matching, fake sessions, and takeover unit tests | 123 passed. Two DHCP cases require loopback sockets that the sandbox denies. |
+| `tests/test_core_pr1.py` and `tests/test_core_standalone.py` | Sandbox denies the socket fixtures' loopback binds. |
+| `scripts/check_coverage.py` with the integrator's step 3 report | Passed for 71 modules |
+| Mypy, Ruff, custom build, complete strings, supported controls, entity names, and compatibility checks | Passed |
+| Full custom suite and hooks | Integrator gates. The loopback and protected-file restrictions recorded in step 1 still apply locally. |
+
+STEP 4 (superseded) READY: core: use shared setup strings and connection constants
+
+Use the common Home Assistant setup labels and errors so Core compiles them
+and the custom build renders them from the pinned version. Import Home
+Assistant's connection keys at their users, reuse the existing lock name,
+and remove extra blank separators introduced by export cuts.
+
+### Integrator follow-up
+
+The documentation test resolves shared references in the merged English
+fragment with the same resolver as `build_strings.py`. It still checks that
+the configuration documentation includes every rendered field label. The
+takeover test checks the two distinct shared messages and still verifies the
+`cannot_connect` form error and that the corrected host and port are saved.
+
+- `tests/test_docs.py` reported 25 passed and 1 skipped.
+- `tests/takeover/test_steps.py` reported 8 passed and 38 setup errors. Every
+  setup error was a sandbox-denied loopback bind.
+- The affected takeover test body passed with the real `hass` fixture and a
+  temporary in-process Miniserver fake. The adapter was removed after the run.
+- Mypy, Ruff check, and Ruff format passed.
+
+STEP 4 READY: core: use shared setup strings and connection constants
+
+Use the common Home Assistant setup labels and errors, and resolve those
+references in the docs check just as the custom build does. Check the shared
+takeover error messages while verifying that the corrected address is saved.
+Import connection keys at their users, reuse the lock name, and tidy spacing
+left by export cuts.

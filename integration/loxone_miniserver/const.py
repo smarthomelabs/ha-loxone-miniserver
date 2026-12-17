@@ -6,17 +6,7 @@ from homeassistant import const as ha_const
 
 DOMAIN = "loxone_miniserver"
 
-
 MANUFACTURER = "Loxone"
-
-
-CONF_HOST: Final = ha_const.CONF_HOST
-CONF_PORT: Final = ha_const.CONF_PORT
-CONF_USERNAME: Final = ha_const.CONF_USERNAME
-CONF_PASSWORD: Final = ha_const.CONF_PASSWORD
-CONF_SSL: Final = ha_const.CONF_SSL
-#: Certificate verification is stored only for TLS connections.
-CONF_VERIFY_SSL: Final = ha_const.CONF_VERIFY_SSL
 
 DEFAULT_SSL: Final = False
 DEFAULT_VERIFY_SSL: Final = True
@@ -43,7 +33,6 @@ TOKEN_DATA_KEYS: Final = frozenset(
 
 CONFIG_ENTRY_VERSION: Final = 1
 CONFIG_ENTRY_MINOR_VERSION: Final = 1
-
 
 DEFAULT_PORT: Final = 80
 

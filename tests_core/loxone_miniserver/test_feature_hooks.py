@@ -23,16 +23,12 @@ import pytest
 from aioloxone.testing.device import FAKE_PASSWORD, FAKE_USER
 from homeassistant import config_entries
 from homeassistant.components.loxone_miniserver.config_flow import LoxoneConfigFlow
-from homeassistant.components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_USERNAME,
-    DOMAIN,
-)
+from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigSubentryFlow,
 )
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 

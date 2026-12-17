@@ -11,17 +11,9 @@ from aioloxone import ApiKeyInfo, LoxoneInvalidCredentialsError, LoxoneUnsupport
 from aioloxone.structure import meets_minimum_firmware
 from aioloxone.testing import FakeClient, Fault
 from aioloxone.testing.device import FAKE_FIRMWARE_VERSION, FAKE_PASSWORD, FAKE_SERIAL, FAKE_USER
-from homeassistant.components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
-    CONF_USERNAME,
-    CONFIG_ENTRY_MINOR_VERSION,
-    CONFIG_ENTRY_VERSION,
-    DOMAIN,
-)
+from homeassistant.components.loxone_miniserver.const import CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
 from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_USER, ConfigEntryState
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 

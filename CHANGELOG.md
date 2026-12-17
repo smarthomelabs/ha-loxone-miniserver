@@ -10,6 +10,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Use Home Assistant's shared setup labels and connection, authentication, and
+  unexpected-error messages.
+
 - Keep discovery flow priority and later logging with the core exports that use
   them, and process connection and structure events once the runtime exists.
 

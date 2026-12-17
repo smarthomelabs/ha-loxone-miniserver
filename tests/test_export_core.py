@@ -976,9 +976,12 @@ def _registrations(text: str) -> dict[str, list[str]]:
 def test_const_keeps_one_line_per_exported_module() -> None:
     """Part A1: PR 1 registers the switch and no feature; the last row registers all 17 and 11, uncut."""
     one = exporter.build_export(REPO_ROOT, 1)
+    const = one.component["const.py"].decode()
     # FEATURES ships with row 8, its first reader (review P.23a M2): gone wholesale, not emptied.
-    assert _registrations(one.component["const.py"].decode()) == {"PLATFORMS": ["switch"]}
-    assert "FEATURES" not in one.component["const.py"].decode()
+    assert _registrations(const) == {"PLATFORMS": ["switch"]}
+    assert "FEATURES" not in const
+    assert "\n\n\n" not in const
+    assert "ha_const.CONF_" not in const
     eight = exporter.build_export(REPO_ROOT, 8, with_closure=True)
     assert _registrations(eight.component["const.py"].decode())["FEATURES"] == [
         "selective",
@@ -2168,6 +2171,26 @@ def test_real_guard_and_migration_strings_ride_their_rows() -> None:
     assert "unknown_entry_version" in strings24
     strings25 = json.dumps(_strings(exporter.build_export(REPO_ROOT, 25, with_closure=True)))
     assert "duplicate_uuid_across_miniservers" in strings25
+
+
+def test_real_pr1_uses_home_assistants_config_labels_and_errors() -> None:
+    """Keep shared references in the export and render their English text in the custom build."""
+    config = _strings(exporter.build_export(REPO_ROOT, 1))["config"]
+    custom_path = REPO_ROOT / "custom_components" / DOMAIN / "translations" / "en.json"
+    custom = json.loads(custom_path.read_text(encoding="utf-8"))["config"]
+    builder = load_script("build_strings")
+    for section, keys, exported, rendered in (
+        (
+            "data",
+            ("host", "password", "port", "username"),
+            config["step"]["user"]["data"],
+            custom["step"]["user"]["data"],
+        ),
+        ("error", ("cannot_connect", "invalid_auth", "unknown"), config["error"], custom["error"]),
+    ):
+        references = {key: f"[%key:common::config_flow::{section}::{key}%]" for key in keys}
+        assert {key: exported[key] for key in keys} == references
+        assert {key: rendered[key] for key in keys} == builder.resolve_common_references(references)
 
 
 def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:

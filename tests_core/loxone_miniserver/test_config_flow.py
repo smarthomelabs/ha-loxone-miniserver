@@ -12,17 +12,8 @@ import pytest
 from aioloxone import ApiKeyInfo, LoxoneConnectionError, TokenData
 from aioloxone.testing import FakeClient, Fault
 from aioloxone.testing.device import FAKE_DEVICE_NAME, FAKE_FIRMWARE_VERSION, FAKE_PASSWORD, FAKE_USER
-from homeassistant.components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
-    CONF_TOKEN,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
-    DOMAIN,
-    TOKEN_DATA_KEYS,
-)
+from homeassistant.components.loxone_miniserver.const import CONF_TOKEN, DOMAIN, TOKEN_DATA_KEYS
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession

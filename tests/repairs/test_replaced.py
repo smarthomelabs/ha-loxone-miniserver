@@ -21,10 +21,10 @@ from aioloxone.testing import Fault, LlCode401
 from custom_components.loxone_miniserver import config_flow, issues
 from custom_components.loxone_miniserver import repairs as integration_repairs
 from custom_components.loxone_miniserver._core import config_flow as core_config_flow
-from custom_components.loxone_miniserver.const import CONF_PASSWORD, CONF_TOKEN, DOMAIN
+from custom_components.loxone_miniserver.const import CONF_TOKEN, DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import Platform
+from homeassistant.const import CONF_PASSWORD, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er

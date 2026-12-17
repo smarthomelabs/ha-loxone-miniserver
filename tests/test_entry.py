@@ -23,17 +23,14 @@ from custom_components.loxone_miniserver import entry as entry_module
 from custom_components.loxone_miniserver.config_flow import LoxoneConfigFlow
 from custom_components.loxone_miniserver.const import (
     CONF_CLIENT_UUID,
-    CONF_PASSWORD,
-    CONF_SSL,
     CONF_TOKEN,
     CONF_TOKEN_RIGHTS,
     CONF_TOKEN_VALID_UNTIL,
-    CONF_VERIFY_SSL,
     DOMAIN,
 )
 from custom_components.loxone_miniserver.runtime import AUTH_FAILURES, signal_connection
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
-from homeassistant.const import Platform
+from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_VERIFY_SSL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_connect

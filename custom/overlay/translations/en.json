@@ -55,13 +55,13 @@
       "unknown_variant_not_supported": "This Loxone configuration was written by a version or distribution this takeover does not know. Nothing was taken over and nothing was changed. Set the Miniserver up as a new Loxone Miniserver entry instead; support for this shape may come in a later version."
     },
     "error": {
-      "cannot_connect": "Could not connect to the Miniserver. Check the host, the port and the HTTPS setting, and that the Miniserver is running.",
+      "cannot_connect": "Failed to connect",
       "different_miniserver": "{host} answered as a different Miniserver than the one the old configuration was for. Correct the address or choose another configuration; nothing was taken over.",
       "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
-      "invalid_auth": "The Miniserver refused the user name or password. User names are case-sensitive.",
-      "invalid_host": "This is not a valid host name or IP address.",
+      "invalid_auth": "Invalid authentication",
+      "invalid_host": "Enter a valid host or IP address.",
       "password_required": "You changed the address, so type the password again: the password the old configuration stored is never sent to an address you typed.",
-      "unknown": "Unexpected error. The Home Assistant log has the details.",
+      "unknown": "Unexpected error",
       "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
       "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."
     },
@@ -74,7 +74,7 @@
         },
         "data_description": {
           "password": "The password of that Miniserver user.",
-          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+          "username": "The case-sensitive username of the Miniserver user created for Home Assistant in Loxone Config."
         },
         "description": "A Loxone Miniserver was found at {host}. Enter the user Home Assistant logs in as.",
         "title": "Add the discovered Miniserver"
@@ -97,7 +97,7 @@
           "verify_ssl": "Verify the certificate"
         },
         "data_description": {
-          "host": "Enter the Miniserver's hostname or IP address, using its dynamic DNS name for HTTPS.",
+          "host": "Enter the Miniserver's host or IP address. For HTTPS, use its dynamic DNS name.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
           "ssl": "Connect over HTTPS on a Miniserver Gen 2 or Compact.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
@@ -115,11 +115,11 @@
           "verify_ssl": "Verify the certificate"
         },
         "data_description": {
-          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "host": "The Miniserver's host or IP address on your network. For HTTPS, use its dynamic DNS name. The certificate covers the name.",
           "password": "The password of that Miniserver user.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
           "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
-          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "username": "The case-sensitive username of the Miniserver user created for Home Assistant in Loxone Config.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
         },
         "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
@@ -140,7 +140,7 @@
           "host": "Only shown when the Miniserver could not be reached: the address the new entry should use.",
           "password": "The password of that Miniserver user. Leave empty to keep the password in use so far: what the old configuration stored, unless you replaced it in this flow. After you change the address, typing it is required - the stored password is never sent to an address you typed.",
           "port": "Only shown when the Miniserver could not be reached: the port the new entry should use.",
-          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+          "username": "The case-sensitive username of the Miniserver user created for Home Assistant in Loxone Config."
         },
         "description": "Home Assistant could not use the settings the old configuration ({title}) stored for {host}: it could not reach that address or the Miniserver refused the sign-in - the error above says which. Confirm or correct the values below. The password field starts empty and never shows the stored password; leaving it empty keeps the password in use so far, but after you change the address the password must be typed again.",
         "title": "Check the credentials"
@@ -156,7 +156,7 @@
         "data_description": {
           "legacy_entry": "Each choice shows the stored title, the address and the distribution that wrote the configuration. One that another entry already took over says so on its label: choosing it ends this flow with nothing changed."
         },
-        "description": "Choose the existing Loxone configuration to take over. Home Assistant reads the address, user name and password stored by the old integration; it never copies the old session token.",
+        "description": "Choose the existing Loxone configuration to take over. Home Assistant uses its stored address, username and password to request a fresh Miniserver session token.",
         "title": "Take over an existing Loxone configuration"
       },
       "user": {
@@ -169,11 +169,11 @@
           "verify_ssl": "Verify the certificate"
         },
         "data_description": {
-          "host": "Enter the Miniserver's hostname or IP address, using its dynamic DNS name for HTTPS.",
+          "host": "Enter the Miniserver's host or IP address. For HTTPS, use its dynamic DNS name.",
           "password": "The password of that Miniserver user.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
           "ssl": "Connect over HTTPS on a Miniserver Gen 2 or Compact.",
-          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "username": "The case-sensitive username of the Miniserver user created for Home Assistant in Loxone Config.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
         },
         "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
@@ -935,7 +935,7 @@
       "message": "This room controller cannot be set to \"{mode}\" from Home Assistant yet: which operating mode that should send is not confirmed on a Miniserver. Nothing was sent; choose it in the Loxone app, or use \"auto\" or \"heat_cool\"."
     },
     "invalid_auth": {
-      "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
+      "message": "The Miniserver refused the username or password. Enter the credentials again to reconnect."
     },
     "invalid_code": {
       "message": "The Miniserver rejected the visualisation password for this alarm. Check the code and try again."
@@ -1057,7 +1057,7 @@
         "error": {
           "cannot_connect": "Could not reach a Miniserver at the entry's address. Check the device and the address; nothing was changed.",
           "firmware_unsupported": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update it with Loxone Config first.",
-          "invalid_auth": "The new Miniserver refused that user name and password; nothing was changed.",
+          "invalid_auth": "The new Miniserver refused the username or password.",
           "unknown": "Unexpected error. The Home Assistant log has the details.",
           "user_blocked": "The Miniserver has temporarily blocked this user after failed logins. Wait for the block to expire, then try again.",
           "user_disabled": "This Miniserver user is disabled or has expired. Enable it in Loxone Config, then try again."
