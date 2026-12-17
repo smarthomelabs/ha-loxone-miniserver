@@ -84,7 +84,7 @@ PROBE_UNPARSABLE: Final = "probe-reply-unparsable"
 
 NO_SERIAL: Final = "no_serial"
 
-#: These sources take precedence over a pending discovery flow for the same Miniserver.
+#: These sources can set a unique ID while another flow for the same Miniserver is in progress.
 _SOURCES_WINNING_OVER_PROGRESS: Final = (
     SOURCE_USER,
     SOURCE_INTEGRATION_DISCOVERY,  # feature: extension

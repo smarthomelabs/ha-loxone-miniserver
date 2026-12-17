@@ -56,4 +56,46 @@ translation domain. Omit the duplicate from core exports so the reauth tests
 pass Core's translation check, and retain the translations the custom build
 and later export rows carry.
 
-WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 1` before step 2.
+The integrator committed step 1 as `2f397f3` and reported green hooks and
+2,490 passing tests for the full suite.
+
+## Step 2 — Quality claims and member scheduling
+
+- PR 1's `docs-triggers` exemption now says the integration provides no
+  triggers. The `icon-translations` claim stays `todo` through the early rows
+  and becomes `done` in row 5. Rows 1 through 3 export without icons, and
+  row 5 exports sensor icons with `--with-closure`. Row 4 still reports its
+  existing missing health sensor translations with that option.
+- `NamedPart` is scheduled with `contact_device_info` in row 4. PR 1 has
+  neither definition, and the next exportable row contains both.
+- The flow-source comment describes when a flow can set its unique ID while
+  another flow is in progress. The source and regenerated custom config flow
+  both match their step 1 Python ASTs.
+
+`prove_nonvacuous.sh` caught the old PR 1 claims, the early icon claim, and
+`NamedPart` leaking into PR 1. Each of the three tests failed with the step 1
+map restored and passed with the new map. The row 5 `NamedPart` case failed
+when its schedule was moved to row 6 and passed after restoring row 4.
+
+| Gate | Result |
+| --- | --- |
+| PR 1 Core harness, using the step 1 commands | All translations compiled, 77 passed in 2.85s |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests_core` | 87 passed, four snapshots passed |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py tests/test_core_pr1.py` | 168 passed. The PR 1 subprocess smoke test failed because the sandbox denied the fake server's loopback bind. |
+| Custom quality-scale docs and icon checks | `test_docs_sections` and `test_no_attr_icon_and_mdi_icons_exist` passed against the cached rule text and icon list |
+| `uv run --frozen python scripts/check_coverage.py` | Passed for 71 modules using the integrator's step 1 coverage report |
+| `uv run --frozen mypy` | No issues in 236 source files |
+| `uv run --frozen ruff check` | All checks passed |
+| `uv run --frozen ruff format --check` | 306 files already formatted |
+| `uv run --frozen python scripts/build_custom.py --check` | Custom component current |
+| `uv run --frozen python scripts/build_strings.py --check --require-complete` | Translations and icons current |
+| `uv run --frozen python scripts/gen_supported.py --check` | Supported controls current |
+
+STEP 2 READY: core: align quality claims and contact typing with export rows
+
+Make the trigger exemption describe the switch-only export and defer the icon
+translation claim until the sensor icons ship. Schedule the contact protocol
+with the helper that uses it and describe the flow-source flag in terms that
+apply before discovery is added.
+
+WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 2` before step 3.

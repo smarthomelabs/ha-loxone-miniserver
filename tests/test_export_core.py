@@ -631,7 +631,20 @@ def test_real_pr1_claims_only_what_it_can_back() -> None:
     assert rules["dependency-transparency"]["status"] == "done"
     assert rules["action-setup"]["status"] == "exempt"
     assert rules["docs-actions"]["status"] == "exempt"
+    assert rules["docs-triggers"] == {"status": "exempt", "comment": "The integration provides no triggers."}
+    assert rules["icon-translations"] == "todo"
     assert not export.ready
+
+
+def test_icon_translation_claim_follows_sensor_icons() -> None:
+    """The sensor row is the first export with icons to translate."""
+    for pr in (2, 3):
+        export = exporter.build_export(REPO_ROOT, pr)
+        assert "icons.json" not in export.component
+        assert yaml.safe_load(export.component["quality_scale.yaml"])["rules"]["icon-translations"] == "todo"
+    sensor_export = exporter.build_export(REPO_ROOT, 5, with_closure=True)
+    assert json.loads(sensor_export.component["icons.json"])["entity"]["sensor"]
+    assert yaml.safe_load(sensor_export.component["quality_scale.yaml"])["rules"]["icon-translations"] == "done"
 
 
 def test_coverage_claim_is_overridden_until_the_flow_tests_arrive() -> None:
@@ -1943,6 +1956,7 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "SOURCE_INTEGRATION_DISCOVERY" not in config_flow
     assert "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)" in config_flow
     assert "def claim_unique_id" not in devices
+    assert "class NamedPart" not in devices
     # (docstrings still name the gone helpers: assert the definitions are gone)
     for name in ("def new_id", "def mood", "def state", "def suffixed", "def sub_control", "NEW_SUFFIXES:"):
         assert name not in unique_ids, name
@@ -2015,6 +2029,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         # row 4 itself does not export yet (health.py's sensor keys are a known
         # pre-existing gap), so everything scheduled at 4 is asserted from the
         # next exportable row
+        (5, "class NamedPart", "devices.py"),
         (5, "def contact_device_info", "devices.py"),
         (5, "def new_id", "unique_ids.py"),
         (5, "ATTR_DEVICE_TYPE_SUB", "const.py"),

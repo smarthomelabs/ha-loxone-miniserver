@@ -299,6 +299,7 @@ members_from:
     duplicate_issue_id: 25
     claim_unique_id: 25
     _DUPLICATE_LOGGED: 25
+    NamedPart: 4
     contact_device_info: 4
     meter_model: 5
     METER_MODEL_SUFFIX: 5
@@ -447,7 +448,9 @@ prs:
       docs-high-level-description: done
       docs-installation-instructions: done
       docs-removal-instructions: done
-      docs-triggers: exempt
+      docs-triggers:
+        status: exempt
+        comment: The integration provides no triggers.
       entity-event-setup: {status: done, files: [entity.py], tests: [test_switch.py]}
       entity-unique-id: {status: done, files: [unique_ids.py, switch.py], tests: [test_switch.py]}
       has-entity-name: {status: done, files: [entity.py], tests: [test_switch.py]}
@@ -480,7 +483,7 @@ prs:
       # their control types in later pull requests; claim
       # entity-translations there.
       exception-translations: {status: done, files: [exceptions.py, commands.py], tests: [test_init.py, test_switch.py]}
-      icon-translations: done
+      icon-translations: todo
   2:
     title: DHCP discovery and discovery-update-info
     files: []
@@ -524,6 +527,8 @@ prs:
     title: sensor and units
     files: [sensor.py, units.py]
     tests: []
+    quality_scale:
+      icon-translations: done
   6:
     title: Energy sensors
     files: [energy.py]
