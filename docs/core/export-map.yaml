@@ -290,7 +290,6 @@ members_from:
     unplanned: 20
     registry_key: 20
     plan_entities: 20
-    schemas: 20
     option_overrides: 20
     option_disabled_keys: 20
     async_remove_unplanned: 20
@@ -359,6 +358,7 @@ members_from:
     excludes: 6
     wanted: 7
     wanted_by: 7
+    all_schemas: 20
     type_unsupported_controls: 20
     schemas_for: 26
     is_unmatched: 26

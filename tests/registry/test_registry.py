@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from aioloxone.structure import Structure, parse_structure
-from custom_components.loxone_miniserver import const, registry
+from custom_components.loxone_miniserver import registry
 from custom_components.loxone_miniserver.platform_setup import device_controls, plan_entities
 from homeassistant.const import Platform
 from tests.registry import dummy
@@ -153,13 +153,6 @@ def test_all_schemas_collects_every_platform_module_once(monkeypatch: pytest.Mon
     monkeypatch.setattr(sensor, "SCHEMAS", (dummy.READING_ROW,))
 
     assert registry.all_schemas() == (dummy.READING_ROW, dummy.LIGHT_ROW, dummy.SWITCH_ROW)
-
-
-def test_every_platform_module_is_collected() -> None:
-    """The registry's module list is ``const.PLATFORMS``, in order (no platform is skipped)."""
-    names = [module.__name__.rsplit(".", 1)[1] for module in registry._PLATFORM_MODULES]  # noqa: SLF001 - the module list itself is under test
-
-    assert names == [platform.value for platform in const.PLATFORMS]
 
 
 @pytest.mark.usefixtures("dummy_registry")

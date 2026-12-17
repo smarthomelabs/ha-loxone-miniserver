@@ -35,9 +35,8 @@ step; the step order is fixed here and in the callers:
     feature that answers decides; none refuses);
 11. ``options_flow`` and ``subentry_types`` from the config flow's classmethods.
 
-The modules are imported once, from the bottom of the package's ``__init__.py``,
-so they load in Home Assistant's import executor like the platform modules do
-(``registry.py``), never in the event loop.
+The feature modules load with the package in Home Assistant's import executor.
+Entry setup loads the platform modules through Home Assistant's platform loader.
 """
 
 import importlib

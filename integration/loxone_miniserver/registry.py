@@ -4,7 +4,9 @@ import importlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .const import PLATFORMS
+from homeassistant.loader import async_get_integration
+
+from .const import DOMAIN, PLATFORMS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -12,6 +14,7 @@ if TYPE_CHECKING:
 
     from aioloxone.structure import Control, Structure
     from homeassistant.const import Platform
+    from homeassistant.core import HomeAssistant
 
     from .entity import LoxoneEntity, LoxoneEntityDescription
 
@@ -79,16 +82,28 @@ def nothing_built(_control: Control | None, _parent: Control | None) -> bool:
     return True
 
 
-def all_schemas() -> tuple[ControlSchema, ...]:
-    """Return the entity descriptions in platform order."""
+async def async_get_schemas(hass: HomeAssistant) -> tuple[ControlSchema, ...]:
+    """Load platform descriptions through Home Assistant before planning."""
+    integration = await async_get_integration(hass, DOMAIN)
+    modules = await integration.async_get_platforms(PLATFORMS)
+    return _collect_schemas(modules[platform] for platform in PLATFORMS)
+
+
+def _collect_schemas(modules: Iterable[ModuleType]) -> tuple[ControlSchema, ...]:
+    """Collect each description once in platform order."""
     seen: set[int] = set()
     rows: list[ControlSchema] = []
-    for module in _PLATFORM_MODULES:
+    for module in modules:
         for schema in module.SCHEMAS:
             if id(schema) not in seen:
                 seen.add(id(schema))
                 rows.append(schema)
     return tuple(rows)
+
+
+def all_schemas() -> tuple[ControlSchema, ...]:
+    """Collect descriptions for tools and for consumers after entry setup."""
+    return _collect_schemas(importlib.import_module(f".{platform}", __package__) for platform in PLATFORMS)
 
 
 def schemas_for(
@@ -136,11 +151,3 @@ def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | 
         for control in structure.all_controls.values()
         if is_unmatched(control, schemas_for(control, rows, parent=parent_of(control, structure)))
     ]
-
-
-# Import the platforms before entering the event loop. They import ControlSchema above.
-_PACKAGE = __name__.rpartition(".")[0]
-
-_PLATFORM_MODULES: tuple[ModuleType, ...] = tuple(
-    importlib.import_module(f"{_PACKAGE}.{platform}") for platform in PLATFORMS
-)

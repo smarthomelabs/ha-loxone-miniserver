@@ -96,23 +96,22 @@ def plan_entities(
     options: Mapping[str, Any] | None = None,
 ) -> list[PlannedEntity]:
     """Yield entities permitted by the control, its schema, and the entry options."""
+    rows = all_schemas() if schemas is None else schemas
     if platform is not None:
-        schemas = tuple(row for row in (all_schemas() if schemas is None else schemas) if row.platform == platform)
-    return list(plan_entry(None, None, structure, schemas=schemas, option_overrides=options).entities)
+        rows = (row for row in rows if row.platform == platform)
+    return list(plan_entry(None, None, structure, rows, option_overrides=options).entities)
 
 
 def plan_entry(
     claim_hass: HomeAssistant | None,
     config_entry: LoxoneConfigEntry | None,
     structure: Structure,
+    schemas: Iterable[ControlSchema],
     *,
-    schemas: Iterable[ControlSchema] | None = None,
     option_overrides: Mapping[str, Any] | None = None,
 ) -> EntryPlan:
     """Build the entity plan for the entry."""
-    rows = all_schemas()
-    if schemas is not None:  # feature: plan_entities
-        rows = tuple(schemas)
+    rows = tuple(schemas)
     row_options = {} if config_entry is None else config_entry.options  # feature: NOT_WANTED
     if option_overrides is not None:  # feature: plan_entities
         row_options = option_overrides

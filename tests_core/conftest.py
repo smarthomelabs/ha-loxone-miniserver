@@ -39,6 +39,8 @@ _ALIASES: dict[str, str] = {
     "homeassistant.components.loxone_miniserver.entry": f"{_PACKAGE}.entry",
     # The builder-refusal test replaces a row on the switch module the registry reads.
     "homeassistant.components.loxone_miniserver.switch": f"{_PACKAGE}.switch",
+    # The ported registry tests must resolve platform modules in the custom package.
+    "homeassistant.components.loxone_miniserver.registry": f"{_PACKAGE}.registry",
 }
 
 for _ha_name, _custom_name in _ALIASES.items():

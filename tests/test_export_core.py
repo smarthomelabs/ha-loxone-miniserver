@@ -1410,7 +1410,7 @@ def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
 
 
 def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: Path) -> None:
-    """Part A3 on the real tree: PR 1's flow carries the user and reauth steps, and the cut module imports."""
+    """PR 1 exposes the user and reauth steps without importing the switch platform."""
     export = exporter.build_export(REPO_ROOT, 1)
     text = export.component["config_flow.py"].decode()
     for gone in (
@@ -1428,11 +1428,11 @@ def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: 
     assert result["steps"] == ["async_step_user", "async_step_reauth", "async_step_reauth_confirm"]
     assert result["platforms"] == ["switch"]
     assert result["features"] == []
-    assert result["modules"] == sorted(
+    assert set(result["modules"]) <= {
         f"pr1_export_probe.{name.removesuffix('.py')}"
         for name in export.component
-        if name.endswith(".py") and name != "__init__.py"
-    )
+        if name.endswith(".py") and name not in {"__init__.py", "switch.py"}
+    }
 
 
 def test_real_token_helper_rides_the_reauth_pull_request() -> None:
@@ -2024,7 +2024,7 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "EXCLUDED =" not in platform_setup
     for member in ("class Unplanned", "unplanned:", "unmatched:", "def plan_entities", "def registry_key"):
         assert member not in platform_setup
-    assert "def plan_entry(structure: Structure)" in platform_setup
+    assert "def plan_entry(structure: Structure, schemas: Iterable[ControlSchema])" in platform_setup
     assert "REFUSED" not in platform_setup
     assert "duplicate-uuid" not in platform_setup
     assert "async_remove_unplanned" not in platform_setup

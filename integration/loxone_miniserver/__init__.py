@@ -29,6 +29,7 @@ from .exceptions import (
     UnknownEntryVersionError,
 )
 from .platform_setup import async_remove_unplanned, plan_entry
+from .registry import async_get_schemas
 from .runtime import LoxoneRuntime, drop_auth_failure_ledger
 from .serial import same_serial
 
@@ -99,6 +100,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             repair_hass=hass,  # feature: repair_hass
         )
         structure = session.structure
+        schemas = await async_get_schemas(hass)
         hub = dr.async_get(hass).async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=hub_device_info(probe, structure, entry)
         )
@@ -111,6 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
                 hass,  # feature: claim_unique_id
                 entry,  # feature: plan_options
                 structure,
+                schemas,
             ),
         )
         events.runtime = runtime

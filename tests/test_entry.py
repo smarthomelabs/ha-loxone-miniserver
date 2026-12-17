@@ -187,8 +187,8 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
-    setup_integration: SetupIntegration,
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A pass that fails after the platforms were forwarded retries cleanly: the platforms unload first.
 
@@ -197,7 +197,7 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     probe platform is set up once only and an error is logged (review B.3
     finding 2).
     """
-    record = await install_probe_platform(hass, loxone_harness, TEMPERATURE_VALUE_UUID)
+    record = install_probe_platform(monkeypatch, loxone_harness, TEMPERATURE_VALUE_UUID)
     loxone_harness.inject(Fault.LL_CODE_503, route="jdev/sps/enablebinstatusupdate")
 
     with patch("custom_components.loxone_miniserver.const.PLATFORMS", (Platform.SENSOR,)):

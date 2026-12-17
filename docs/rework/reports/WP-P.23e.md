@@ -48,3 +48,71 @@ unmatched-control reporting with the features that use them. Keep PR 1's
 read-only switch guard and verify nested switch exclusion through Home
 Assistant's registries. The full custom build keeps its planner features and
 the later exports carry their corresponding tests.
+
+The integrator committed step 1 as `21fdd28`. The hooks and coverage gate
+passed, and the full custom suite reported 2,506 passed.
+
+## Step 2 — Load platform descriptions during entry setup
+
+The registry asks Home Assistant's integration loader for the platform modules
+after the Miniserver connects and passes their descriptions into the planner.
+The loader uses the same modules when setup forwards the entry. Description
+order still follows `PLATFORMS`, with shared descriptions included once.
+Dynamic replanning uses the same loader. The later rows retain the synchronous
+schema lookup for previews and reports, and the supported-controls generator
+can still read the descriptions without a Home Assistant instance.
+
+The export import probe now checks that importing the config flow leaves the
+switch platform unloaded. The exported tests exercise the subsequent setup and
+switch registration through Home Assistant. The local ported-test alias points
+at the custom registry so a combined run reads and patches the same platform
+modules as the custom tests.
+
+The scratch Core checkout compiled translations. The exported suite reported
+`71 passed in 1.90s`, and every component file exceeded 95% line coverage.
+`registry.py` was the lowest at 96.88%. Core Ruff check, Ruff format, and
+Pylint passed.
+
+Non-vacuous: tests/test_export_core.py::test_real_pr1_config_flow_drops_the_later_steps_and_still_imports fails with restore-import-time-platform-loading.patch applied (1 failed, 5 warnings in 1.37s), passes without it (1 passed, 5 warnings in 1.10s).
+
+| Gate | Result |
+| --- | --- |
+| `tests_core`, custom registry tests, and supported-page tests | 102 passed, four snapshots matched |
+| `tests/test_export_core.py` | 182 passed |
+| `tests/test_core_pr1.py` | The socket test still hits the sandbox's loopback restriction recorded in step 1. |
+| `scripts/check_coverage.py` with the integrator's step 1 report | Passed for 71 modules |
+| Mypy, Ruff check and Ruff format | Passed |
+| Custom build, complete strings, supported controls, entity names, and compatibility checks | Generated files current |
+| Full custom suite and hooks | Integrator gates. The loopback and protected-file restrictions recorded in step 1 still apply locally. |
+
+STEP 2 (superseded) READY: core: load descriptions through the platform loader
+
+Resolve platform descriptions through Home Assistant during setup so importing
+the integration or its config flow leaves the switch platform unloaded. Use the
+loaded descriptions for the entry plan and keep the synchronous schema lookup
+with the later exports that use it for previews and reports.
+
+### Integrator follow-up
+
+The integrator found that the retry and setup-order tests never reached their
+probe platform. Home Assistant's batch platform load can replace an object
+injected into the loader cache when it loads the other platforms. The shared
+test helper now replaces the real sensor module's setup hook, so the loader
+uses the platform's descriptions and forwarding invokes the probe.
+
+The two named tests reached the sandbox's loopback restriction during fixture
+setup. The full requested run of `tests/test_entry.py tests/test_runtime.py
+tests/registry` reported 46 passed, 11 failed, and 100 setup errors. All 111
+failures and errors were denied loopback binds. Both original test bodies
+passed with their existing assertions using the real `hass` fixture and a
+temporary in-process `aioloxone.testing.FakeClient` adapter for session arming
+and retry. The adapter was removed after verification. Mypy, Ruff, the
+generated-file checks, and the coverage gate on the integrator's report passed.
+
+STEP 2 READY: core: load descriptions through the platform loader
+
+Load the platform descriptions through Home Assistant during entry setup so
+config-flow imports leave the switch platform unloaded. Install the two test
+probes on the sensor module's setup hook so the loader, planner, and forwarding
+use the same platform module. The tests retain their setup-order, first-value,
+unload, and retry assertions.

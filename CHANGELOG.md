@@ -10,6 +10,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Load platform descriptions during entry setup through Home Assistant.
+
 - Keep planner options, refusal bookkeeping, and unmatched-control reporting
   with the core exports that use them.
 
