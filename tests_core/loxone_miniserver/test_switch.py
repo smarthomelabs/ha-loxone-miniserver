@@ -2,7 +2,6 @@
 
 import itertools
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
@@ -31,6 +30,7 @@ from homeassistant.const import (
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 from .conftest import MINISERVER_SERIAL, SessionSeam, setup_entry, synthetic_entry
 
@@ -392,7 +392,7 @@ async def test_a_confirmed_state_seeds_the_entity_at_add(
     class SnapshotClient(FakeClient):
         def snapshot(self) -> Snapshot:
             """Return a confirmed value already cached by the session."""
-            value = StateValue(value=1.0, ts=datetime.now(UTC), confirmed=True)
+            value = StateValue(value=1.0, ts=dt_util.utcnow(), confirmed=True)
             return Snapshot(structure=self.structure, states={HALL_ACTIVE: value})
 
     fake_session.add(SnapshotClient(structure=SWITCH_HOUSE, states={}, serial=MINISERVER_SERIAL))
