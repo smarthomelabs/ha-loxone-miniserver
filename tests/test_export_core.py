@@ -647,6 +647,19 @@ def test_icon_translation_claim_follows_sensor_icons() -> None:
     assert yaml.safe_load(sensor_export.component["quality_scale.yaml"])["rules"]["icon-translations"] == "done"
 
 
+@pytest.mark.parametrize(("pr", "includes_builder_refusal"), [(1, False), (6, False), (7, True)])
+def test_builder_refusal_support_starts_with_light(pr: int, *, includes_builder_refusal: bool) -> None:
+    """Keep the decorator, its switch uses and the refusal test on the same row."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    assert (b"def loxone_command" in export.component["commands.py"]) is includes_builder_refusal
+    switch = export.component["switch.py"]
+    assert (b"@loxone_command" in switch) is includes_builder_refusal
+    assert b"async def async_turn_on" in switch
+    assert b"async def async_turn_off" in switch
+    assert b"test_a_builder_refusal_is_a_validation_error" not in export.tests["test_switch.py"]
+    assert ("test_builder_refusal.py" in export.tests) is includes_builder_refusal
+
+
 def test_coverage_claim_is_overridden_until_the_flow_tests_arrive() -> None:
     """PR 1 exports config-flow-test-coverage done; PRs 2, 3 and later export the
     row override todo, because their flow tests (DHCP, reauth, reconfigure) are

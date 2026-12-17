@@ -961,11 +961,11 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
         if _owner(marker["owner"], name, members, pr, exported, modules):
             continue
         statement = next(
-            (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and _span(node)[0] == number), None
+            (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and node.lineno == number), None
         )
         if statement is None:
-            # A marker may sit on one element of a multi-line statement (a Literal member,
-            # one keyword of a call): drop just that line when the rest still parses (P.23b2).
+            # A marker on a decorator, a Literal member or a call keyword drops
+            # just that line when the rest still parses.
             rest = "".join(ln for n, ln in enumerate(lines, 1) if n != number and n not in removed)
             try:
                 ast.parse(rest)

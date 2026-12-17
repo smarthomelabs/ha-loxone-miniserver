@@ -336,6 +336,8 @@ members_from:
     schemas_for: 26
     unmatched_controls: 26
   commands.py:
+    # Light introduces builders that can raise an argument error (row 7).
+    loxone_command: 7
     # M2 #10 (WP P.23b), reshaped in P.23b2 Major 2: the visualisation-password
     # path (the parameter, the marked secured branch and its helper, its two
     # error keys and the library's refusal word) ships with the alarm panel
@@ -536,7 +538,7 @@ prs:
   7:
     title: light
     files: [light.py]
-    tests: []
+    tests: [test_builder_refusal.py]
   8:
     title: cover and its entity actions
     files: [cover.py, services.py, services.yaml, features.py]

@@ -98,4 +98,54 @@ translation claim until the sensor icons ship. Schedule the contact protocol
 with the helper that uses it and describe the flow-source flag in terms that
 apply before discovery is added.
 
-WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 2` before step 3.
+The integrator committed step 2 as `8918a76` and reported green hooks and
+2,492 passing tests for the full suite.
+
+## Step 3 — Schedule builder refusals with light
+
+Row 7 adds the first builders that can raise `LoxoneArgumentError`, including
+the light effect builder's `command_change_mood` call. The `loxone_command`
+decorator, its switch uses, and the moved `test_builder_refusal.py` all start
+in that row. The exporter now handles a feature marker on a single-line
+decorator by dropping the decorator line and keeping the method. The source
+and generated custom switch ASTs match the step 2 commit. The local switch
+alias is still used by the moved test's schema patch.
+
+All three `test_builder_refusal_support_starts_with_light` cases failed with
+the previous scheduling restored by `prove_nonvacuous.sh` and passed with the
+change. The moved refusal test passed in `tests_core`. The scratch row 7 Core
+export with dependencies included stops during import because `features.py`
+expects `FEATURES` in `const.py`. The step 2 commit reproduced the same error.
+The scratch row 8 check stops during import on `CONF_EXCLUDED` in `const.py`.
+
+PR 1 Core verification used the step 1 export and translation commands and
+ran pytest under line coverage with only the exported integration tests.
+
+```bash
+"$CORE_PYTHON" -m coverage run --include='homeassistant/components/loxone_miniserver/*' \
+  -m pytest -q -p no:cacheprovider tests/components/loxone_miniserver
+"$CORE_PYTHON" -m coverage json -o ../step3-core-coverage.json
+```
+
+All 76 tests passed. `commands.py` covered 46 of 47 lines (97.87%), and the
+export covered 714 of 721 lines (99.03%) overall.
+
+| Gate | Result |
+| --- | --- |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests_core` | 88 passed, four snapshots passed |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py tests/test_core_pr1.py` | 171 passed. The PR 1 subprocess smoke test failed because the sandbox denied the fake server's loopback bind. |
+| `uv run --frozen python scripts/check_coverage.py` | Passed for 71 modules using the integrator's step 2 coverage report |
+| `uv run --frozen mypy` | No issues in 237 source files |
+| `uv run --frozen ruff check` | All checks passed |
+| `uv run --frozen ruff format --check` | 307 files already formatted |
+| `uv run --frozen python scripts/build_custom.py --check` | Custom component current |
+| `uv run --frozen python scripts/build_strings.py --check --require-complete` | Translations and icons current |
+| `uv run --frozen python scripts/gen_supported.py --check` | Supported controls current |
+
+STEP 3 READY: core: defer builder refusal support to the light export
+
+Start the decorator and its exported test with the light builders that can
+raise a library argument error. Keep PR 1's switch methods and their command
+error translation in the earlier export.
+
+WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 3` before step 4.
