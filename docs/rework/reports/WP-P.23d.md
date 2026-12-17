@@ -148,4 +148,58 @@ Start the decorator and its exported test with the light builders that can
 raise a library argument error. Keep PR 1's switch methods and their command
 error translation in the earlier export.
 
-WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 3` before step 4.
+The integrator committed step 3 as `b2f8dce` and reported green hooks and
+2,495 passing tests for the full suite. Isolated collection from that commit
+found 87 core-layout tests. The earlier 88-pass run overlapped the regression
+probe that temporarily restored the refusal test in its old location.
+
+## Step 4 — PR 1 code and test cleanup
+
+- `UnregisteredIdError` starts with the row 4 ID builders. The sensor value
+  accessor and its description field start in row 5. The entity's entry
+  accessor starts with climate in row 10. The platform callback cache and
+  `UnknownEntryVersionError` start with dynamic devices and migration in row
+  24. Verified the retained definitions in the first exportable rows.
+- Entry setup and unload use the registered platform tuple directly. The
+  mutable copy and entry-module alias are gone, and tests that narrow the
+  platform set patch the tuple where setup reads it. Home Assistant now calls
+  the session close and event unsubscribe once through `async_on_unload`.
+- Removed the entity ID change override and the test-only `async_send`
+  verification switch. The read-back test now sends a command without a
+  verification request and still checks that no unverified signal is emitted.
+- The identity helper takes a Home Assistant instance from row 8, when repair
+  hooks use it. The login flow uses the probe guaranteed by successful
+  `connect()`. The decorator uses a typed cast for its entity argument, the
+  reload test reads the entry from the config-entry registry, and the flow
+  log assertion uses the integration domain.
+- The switch seed test returns a confirmed snapshot value with an empty
+  initial stream. It asserts the seeded switch turns on and the other switch
+  starts unknown. The unload test tracks closes and each event unsubscribe
+  on the fake session.
+
+`prove_nonvacuous.sh` failed each updated assertion with the defect restored
+and passed it after removal. The probes skipped applying the snapshot value,
+closed the session twice, and exported `UnknownEntryVersionError` early.
+
+| Gate | Result |
+| --- | --- |
+| PR 1 Core harness, using the step 1 commands | All translations compiled and all 76 tests passed |
+| Core Ruff check and format | All checks passed, 20 files already formatted |
+| PR 1 line coverage from the exported suite, using the step 3 commands | 693 of 696 lines (99.57%). `commands.py` 44 of 44, `config_flow.py` 126 of 126, and `entity.py` 113 of 115. |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests_core` | 87 passed, four snapshots passed |
+| Core layout, unique ID and quality-scale suites together | 184 passed, one skipped. The config-flow translation fixture hit the sandbox's loopback restriction. |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py tests/test_core_pr1.py` | 171 passed. The PR 1 subprocess smoke test hit the sandbox's loopback restriction. |
+| `uv run --frozen python scripts/check_coverage.py` | Passed for 71 modules using the integrator's step 3 coverage report |
+| `uv run --frozen mypy` | No issues in 237 source files |
+| `uv run --frozen ruff check` and `uv run --frozen ruff format --check` | All checks passed, 307 files already formatted |
+| `uv run --frozen python scripts/build_custom.py --check` | Custom component current |
+| `uv run --frozen python scripts/build_strings.py --check --require-complete` | Translations and icons current |
+| `uv run --frozen python scripts/gen_supported.py --check` | Supported controls current |
+
+STEP 4 READY: core: trim PR 1 setup and entity code to active paths
+
+Ship shared helpers with the features that use them. Let Home Assistant own
+session cleanup, remove test-only production paths and suppressions, and
+exercise the entity's initial state through the session snapshot.
+
+WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 4` before step 5.

@@ -55,7 +55,7 @@ async def install_probe_platform(hass: HomeAssistant, harness: MiniserverHarness
         record.snapshot_at_setup = runtime.session.snapshot()
         record.enable_sent_at_setup = any("enablebinstatusupdate" in sent.command for sent in harness.sent)
         runtime.add_entities[Platform.SENSOR] = async_add_entities
-        runtime.unsubs.append(runtime.session.subscribe(uuid, record.values.append))
+        entry.async_on_unload(runtime.session.subscribe(uuid, record.values.append))
 
     await loader.async_get_integration(hass, DOMAIN)  # the real integration, so only the platform is added
     mock_platform(hass, f"{DOMAIN}.sensor", MockPlatform(async_setup_entry=async_setup_entry))

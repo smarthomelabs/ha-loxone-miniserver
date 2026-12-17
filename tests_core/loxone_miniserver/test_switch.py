@@ -2,6 +2,7 @@
 
 import itertools
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
@@ -13,6 +14,8 @@ from aioloxone import (
     LoxoneConnectionError,
     LoxoneError,
     LoxoneLockedError,
+    Snapshot,
+    StateValue,
 )
 from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault
@@ -24,7 +27,6 @@ from homeassistant.const import (
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
-    Platform,
 )
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -235,7 +237,7 @@ async def test_removal_releases_the_value_subscription(
         return release
 
     with patch.object(FakeClient, "subscribe", counting_subscribe):
-        loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={}, platforms=[Platform.SWITCH])
+        loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
         entity_id = _entity_id(entity_registry, HALL)
         assert (await _push(hass, loaded.client, entity_id, HALL_ACTIVE, 1.0)).state == STATE_ON
         assert sorted(open_streams.values()) == [HALL_ACTIVE, PORCH_ACTIVE, PORCH_LOCK]
@@ -383,12 +385,23 @@ async def test_a_timed_switch_of_unknown_kind_refuses_turn_on(
 async def test_a_confirmed_state_seeds_the_entity_at_add(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
-    fake_miniserver: Callable[..., Awaitable[Loaded]],
+    fake_session: SessionSeam,
 ) -> None:
-    """Seed the new entity with a previously reported switch state."""
-    await fake_miniserver(structure=SWITCH_HOUSE, states={HALL_ACTIVE: 1.0})
+    """Seed the new entity from a snapshot with no initial stream event."""
+
+    class SnapshotClient(FakeClient):
+        def snapshot(self) -> Snapshot:
+            """Return a confirmed value already cached by the session."""
+            value = StateValue(value=1.0, ts=datetime.now(UTC), confirmed=True)
+            return Snapshot(structure=self.structure, states={HALL_ACTIVE: value})
+
+    fake_session.add(SnapshotClient(structure=SWITCH_HOUSE, states={}, serial=MINISERVER_SERIAL))
+    entry = synthetic_entry()
+    assert await setup_entry(hass, entry)
+    await hass.async_block_till_done()
     assert _state(hass, _entity_id(entity_registry, HALL)).state == STATE_ON
     assert _state(hass, _entity_id(entity_registry, PORCH)).state == STATE_UNKNOWN
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 def _failing_device(error: Exception) -> FakeClient:

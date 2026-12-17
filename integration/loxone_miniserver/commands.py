@@ -1,9 +1,8 @@
 """Send Loxone commands and translate their errors."""
 
-import dataclasses
 import functools
 import logging
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final, Literal, cast
 
 from aioloxone import (
     LoxoneArgumentError,
@@ -123,15 +122,12 @@ async def async_send(
     command: Command,
     *,
     secured_code: str | None = None,
-    verify: bool = True,
     wrong_code_key: CommandErrorKey = "secured_code_wrong",
 ) -> CommandResult:
     """Check that the control is writable, then send the command and await its reply."""
     control = entity.control
     if not is_writable(control, entity.lock_state):
         raise _locked_error(entity) if entity.lock_state.is_locked else _error("control_read_only", validation=True)
-    if not verify and command.verify is not None:
-        command = dataclasses.replace(command, verify=None)
     session = entity.runtime.session
     try:
         if secured_code is not None:  # feature: secured_code
@@ -161,7 +157,7 @@ def loxone_command[**P, R](
         try:
             return await func(*args, **kwargs)
         except LoxoneError as err:
-            entity: LoxoneEntity = args[0]  # type: ignore[assignment]
+            entity = cast("LoxoneEntity", args[0])
             raise translate_error(entity, err) from err
 
     return wrapper

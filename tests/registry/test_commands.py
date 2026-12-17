@@ -273,7 +273,7 @@ async def test_a_write_without_read_back_is_unverified_none(
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
 ) -> None:
-    """``verify=False`` drops the command's read-back: the result says ``verified=None``, not False."""
+    """A command without read-back reports ``verified=None`` and emits no signal."""
     await setup_integration(hass, mock_config_entry, platforms=DUMMY_PLATFORMS)
     signalled: list[tuple[Any, ...]] = []
     async_dispatcher_connect(

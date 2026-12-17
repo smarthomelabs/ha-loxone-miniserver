@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
 
@@ -13,9 +14,11 @@ from aioloxone import (
     LoxoneConnectionError,
     LoxoneError,
     LoxoneUnsupportedError,
+    SessionEvent,
     StructureChanged,
     TokenChanged,
     TokenData,
+    Unsubscribe,
 )
 from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
@@ -166,9 +169,12 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     caplog.clear()
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    # mypy keeps the SETUP_RETRY narrowing across the reload; the state did change.
-    assert entry.state is ConfigEntryState.LOADED  # type: ignore[comparison-overlap]
-    assert hass.states.get(_switch_entity(entity_registry, entry)).state == "off"
+    reloaded = hass.config_entries.async_get_entry(entry.entry_id)
+    assert reloaded is not None
+    assert reloaded.state is ConfigEntryState.LOADED
+    state = hass.states.get(_switch_entity(entity_registry, entry))
+    assert state is not None
+    assert state.state == "off"
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -189,9 +195,32 @@ async def test_unload_closes_the_session_and_keeps_the_token(
     entity_registry: er.EntityRegistry,
 ) -> None:
     """Close the session and release the platform at unload while keeping the token."""
+    event_unsubscribes: list[int] = []
+
+    class TrackedSession(FakeClient):
+        close_calls = 0
+
+        async def close(self) -> None:
+            """Record each requested close, including redundant ones."""
+            self.close_calls += 1
+            await super().close()
+
+        def subscribe_events(self, cb: Callable[[SessionEvent], Awaitable[None] | None]) -> Unsubscribe:
+            """Record each call to the returned event unsubscribe."""
+            unsubscribe = super().subscribe_events(cb)
+            subscription = len(event_unsubscribes)
+            event_unsubscribes.append(0)
+
+            def tracked_unsubscribe() -> None:
+                event_unsubscribes[subscription] += 1
+                unsubscribe()
+
+            return tracked_unsubscribe
+
+    session = TrackedSession(serial=MINISERVER_SERIAL)
+    fake_session.add(session)
     entry = synthetic_entry()
     await setup_entry(hass, entry)
-    session = entry.runtime_data.session
     data_before = dict(entry.data)
     caplog.set_level(logging.INFO)
 
@@ -200,6 +229,9 @@ async def test_unload_closes_the_session_and_keeps_the_token(
 
     assert entry.state is ConfigEntryState.NOT_LOADED
     assert session.state is ConnectionState.CLOSED
+    assert session.close_calls == 1
+    assert event_unsubscribes
+    assert event_unsubscribes == [1] * len(event_unsubscribes)
     orphaned = hass.states.get(_switch_entity(entity_registry, entry))
     # Home Assistant can retain a restored state after the live entity is unloaded.
     assert orphaned is not None

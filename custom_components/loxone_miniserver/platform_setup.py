@@ -239,7 +239,7 @@ async def async_setup_platform(
 ) -> None:
     """Add this platform's planned entities."""
     runtime = entry.runtime_data
-    runtime.add_entities[platform] = async_add_entities
+    runtime.add_entities[platform] = async_add_entities  # feature: add_entities
     entities: list[LoxoneEntity] = [
         item.schema.entity_cls(entry, item.control, item.schema.description, device_control=item.device_control)
         for item in runtime.plan.for_platform(platform)

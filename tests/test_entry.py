@@ -200,7 +200,7 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     record = await install_probe_platform(hass, loxone_harness, TEMPERATURE_VALUE_UUID)
     loxone_harness.inject(Fault.LL_CODE_503, route="jdev/sps/enablebinstatusupdate")
 
-    with patch.object(entry_module, "PLATFORMS", [Platform.SENSOR]):
+    with patch("custom_components.loxone_miniserver.const.PLATFORMS", (Platform.SENSOR,)):
         await _set_up(hass, mock_config_entry)
         assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
         assert mock_config_entry.error_reason_translation_key == "cannot_connect"
@@ -619,7 +619,7 @@ async def test_token_revoke_on_removal_is_bounded_by_its_timeout(
     loxone_harness.inject(Fault.STALL)
     caplog.clear()
 
-    with patch.object(entry_module, "KILL_TOKEN_TIMEOUT", 0.3):
+    with patch("custom_components.loxone_miniserver._core.KILL_TOKEN_TIMEOUT", 0.3):
         async with asyncio.timeout(10):
             await hass.config_entries.async_remove(mock_config_entry.entry_id)
         await hass.async_block_till_done()

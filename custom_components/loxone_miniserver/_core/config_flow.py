@@ -5,7 +5,7 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 from ipaddress import ip_address
-from typing import TYPE_CHECKING, Any, Final, override
+from typing import TYPE_CHECKING, Any, Final, cast, override
 
 import probatio
 from aioloxone import (
@@ -69,7 +69,7 @@ from ..serial import same_serial
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from aioloxone import AuthFailureLedger
+    from aioloxone import ApiKeyInfo, AuthFailureLedger
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
     from ..runtime import LoxoneConfigEntry
@@ -322,7 +322,8 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
                 auth_failures=ledger,
             )
             await session.connect()
-            logged_in = session.probe
+            # A successful connection sets the session's probe.
+            logged_in = cast("ApiKeyInfo", session.probe)
             token = session.token
             name = session.structure.ms_info.ms_name
         except AbortFlow:
@@ -332,8 +333,6 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         finally:
             if session is not None:
                 await session.close()
-        if logged_in is None:  # pragma: no cover - connect() returned, so the pass's probe is set
-            raise AbortFlow(NO_SERIAL)
         await self._async_claim_serial(logged_in.serial)
         mapping = token.to_mapping() if token is not None else {}
         return ValidatedMiniserver(serial=logged_in.serial, name=name, token=mapping), {}

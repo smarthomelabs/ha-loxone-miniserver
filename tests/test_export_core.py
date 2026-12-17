@@ -1669,11 +1669,8 @@ def test_the_strict_pr1_export_is_clean_under_cores_ruff(tmp_path: Path) -> None
     const = (component_dir / "const.py").read_text(encoding="utf-8")
     assert "PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (ha_const.Platform.SWITCH,)" in const
     runtime = (component_dir / "runtime.py").read_text(encoding="utf-8")
-    assert (
-        "    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback\n"
-        "\n"
-        "    from .platform_setup import EntryPlan\n"
-    ) in runtime
+    assert "    from .platform_setup import EntryPlan\n" in runtime
+    assert "AddConfigEntryEntitiesCallback" not in runtime
 
 
 def test_a_cut_statement_takes_its_comment_block(tmp_path: Path) -> None:
@@ -1956,7 +1953,19 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     const = export.component["const.py"].decode()
     entity = export.component["entity.py"].decode()
     entry = export.component["entry.py"].decode()
+    runtime = export.component["runtime.py"].decode()
     assert "async_migrate_entry" not in init
+    assert b"class UnknownEntryVersionError" not in export.component["exceptions.py"]
+    assert "class UnregisteredIdError" not in unique_ids
+    assert "def entry(" not in entity
+    assert "def described_value(" not in entity
+    assert "def async_entity_id_changed(" not in entity
+    assert "add_entities:" not in runtime
+    assert "runtime.add_entities" not in platform_setup
+    assert "verify:" not in commands
+    assert "entry_helpers" not in init
+    assert "PLATFORMS" not in entry
+    assert "repair_hass" not in init
     assert "def async_remove_unplanned" not in platform_setup
     assert "def _unplanned_reason" not in platform_setup
     assert "NOT_WANTED =" not in platform_setup
